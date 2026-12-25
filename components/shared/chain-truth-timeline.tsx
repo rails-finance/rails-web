@@ -162,6 +162,7 @@ import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/sh
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
+import { matchDays } from "@/lib/shared/match-days";
 import { FilterPillChip, PILL_NEUTRAL, PILL_SET_TONE } from "@/components/shared/filter-bar/filter-pill";
 import {
   folderAggregates,
@@ -1512,6 +1513,25 @@ function ChainTruthTimelineBody({
   const dateRange = tl.dateRange;
   const pane = useEventPane();
   const paneHere = pane != null;
+  // The days the scrubber keeps at full strength under a filter.
+  const found = useMemo(() => {
+    if (!paneHere || !tl.isFiltered) return null;
+    if (!tl.matchesWhole) return "unread";
+    return (
+      matchDays({
+        events: tl.displayedEvents,
+        groups: tl.displayedRows?.flatMap((r) => (r.kind === "folder" ? [r] : [])) ?? [],
+        axes: tl.folderAxes,
+        membersOf: (folder) => {
+          const state = folders.stateOf(folder.responseId);
+          return state?.status === "ready" ? state.events : undefined;
+        },
+        passes: tl.memberPasses,
+      }) ?? "unread"
+    );
+  }, [paneHere, tl, folders]);
+  useLayoutEffect(() => pane?.set({ matches: found }), [pane, found]);
+  const scrubbed = useEventPaneState((s) => s.placeBy === "strip");
   const rows = useMemo<TimelineRow[]>(() => {
     if (servedRows) return servedRows;
     if (!activeRuns || activeRuns.length === 0) {
@@ -3037,7 +3057,12 @@ function ChainTruthTimelineBody({
         countDraft={countDraft}
         countTooltip={countTooltip}
         countDetail={countDetail}
-        countNote={countNote}
+        countNote={
+          countNote ??
+          (scrubbed && found === "unread" && tl.reach !== "failed"
+            ? "All days shown until every match is loaded"
+            : undefined)
+        }
         still={still}
         // The Date pill's panel hangs from the toolbar; the second path a
         // month click can take travels to it here. A tied timeline draws

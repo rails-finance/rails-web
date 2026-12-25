@@ -12,9 +12,10 @@ export const resolve = (specifier, context, next) =>
   next(specifier.startsWith("@/") ? new URL(specifier.slice(2) + ".ts", ROOT).href : specifier, context);
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
-const { dayFlows, flowBars, gapAssets, markGroups } = await import("../../lib/shared/flow-bars.ts");
+const { barMost, binShare, dayFlows, flowBars, gapAssets, markGroups } = await import("../../lib/shared/flow-bars.ts");
 const { dayMarks, daysInWords, markWords } = await import("../../lib/shared/flow-marks.ts");
 
+const BOTH = ["collateral", "debt"];
 const side = (collateral = 0, debt = 0) => ({ collateral, debt });
 
 test("a day's bar goes up for what came in and down for what went out", () => {
@@ -49,14 +50,15 @@ test("a movement with no event name is in the bar, and one with no price is name
     { day: 4, cum: { sold: 30, add: 5 }, leftOut: [{ bucket: "sold", symbol: "XYZ", events: 2 }] },
   ];
   const flows = dayFlows({ rows, buckets });
-  assert.deepEqual(flows.get(0), { into: side(), out: side(30), gaps: { into: ["ABC"], out: [] } });
+  const [ABC, XYZ] = ["ABC", "XYZ"].map((symbol) => ({ side: "collateral", symbol }));
+  assert.deepEqual(flows.get(0), { into: side(), out: side(30), gaps: { into: [ABC], out: [] } });
   assert.deepEqual(gapAssets(flows.get(1)), ["ABC", null]);
   assert.equal(flows.get(2).gaps, undefined);
-  assert.deepEqual(flows.get(3), { into: side(5), out: side(), gaps: { into: ["ABC"], out: [] } });
-  assert.deepEqual(flows.get(4).gaps, { into: [], out: ["XYZ"] });
+  assert.deepEqual(flows.get(3), { into: side(5), out: side(), gaps: { into: [ABC], out: [] } });
+  assert.deepEqual(flows.get(4).gaps, { into: [], out: [XYZ] });
   // The day with nothing but the unpriced movement keeps its place.
   assert.deepEqual(
-    flowBars([0, 1, 2, 3, 4], flows, (d) => d * 20).bars.map((b) => b.from),
+    flowBars([0, 1, 2, 3, 4], flows, (d) => d * 20).map((b) => b.from),
     [0, 1, 3, 4],
   );
 });
@@ -79,9 +81,9 @@ test("every line with no event name says whether it is a movement or interest", 
 
 test("days that would touch are added up, and days apart are not", () => {
   const flows = new Map([0, 1, 2].map((d) => [d, { into: side(1), out: side() }]));
-  assert.equal(flowBars([0, 1, 2], flows, (d) => d * 20).bars.length, 3);
+  assert.equal(flowBars([0, 1, 2], flows, (d) => d * 20).length, 3);
   const tight = flowBars([0, 1, 2], flows, (d) => d);
-  assert.deepEqual([tight.bars.length, tight.most, tight.bars[0].from, tight.bars[0].to], [1, 3, 0, 2]);
+  assert.deepEqual([tight.length, barMost(tight, BOTH), tight[0].from, tight[0].to, tight[0].days], [1, 3, 0, 2, 3]);
 });
 
 test("the strongest marks that fit are drawn, and each other one is the nearest's", () => {
@@ -148,4 +150,38 @@ test("a mark's words count its events by kind, or its days where a row holds no 
     ]),
     ["Liquidation on 2 days, 11 and 12 Dec '25", "Redemption, 11 Dec '25", "Rate change, 11 Dec '25"],
   );
+});
+
+test("each side has its own longest bar where the two share no unit", () => {
+  const bars = flowBars(
+    [0, 5],
+    new Map([
+      [0, { into: side(4, 90), out: side() }],
+      [5, { into: side(), out: side(9) }],
+    ]),
+    (d) => d * 9,
+  );
+  assert.deepEqual([barMost(bars, ["collateral"]), barMost(bars, ["debt"]), barMost(bars, BOTH)], [9, 90, 94]);
+});
+
+test("under a filter a bar is at full strength where any day in it matches, and keeps its size", () => {
+  const flows = new Map([0, 1, 9].map((d) => [d, { into: side(1), out: side() }]));
+  const all = flowBars([0, 1, 9], flows, (d) => d);
+  const some = flowBars([0, 1, 9], flows, (d) => d, new Set([1]));
+  assert.deepEqual(
+    all.map((b) => b.on),
+    [true, true],
+  );
+  assert.deepEqual(
+    some.map((b) => b.on),
+    [true, false],
+  );
+  assert.deepEqual(
+    some.map((b) => b.into),
+    all.map((b) => b.into),
+  );
+});
+
+test("a bar's share is the square root of its part of the longest", () => {
+  assert.deepEqual([binShare(25, 100), binShare(0, 100), binShare(0, 0)], [0.5, 0, 0]);
 });

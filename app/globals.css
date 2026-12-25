@@ -3781,7 +3781,7 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   position: static;
 }
 [data-pane-base] > [data-pane-head] {
-  height: calc(var(--pane-base-h) - var(--pane-foot-h) - var(--pane-marks-h, 0px));
+  height: calc(var(--pane-base-h) - var(--pane-foot-h));
 }
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
@@ -3851,9 +3851,9 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* Where the scrubber is the Chart tab's bars, they are whole in the raised
-   sheet on a short screen. */
-html:has([data-pane-bare]) {
+/* The scrubber's bars, in the Chart tab, are whole in the raised sheet on a
+   short screen. */
+html:has([data-flow-marks-strip]) {
   --pane-sheet-least: min(26.5rem, 100dvh - 7rem);
 }
 html.dark {
@@ -3895,234 +3895,6 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
     transition: none;
   }
 }
-/* The rail stands beside the list under the docked strip: at its left, in the
-   page's margin where that has the room, or at the screen's right edge, clear
-   of the sheet and of the feedback button. */
-[data-pane-railed] {
-  position: relative;
-}
-[data-pane-railed="right"] {
-  padding-right: 1.5rem;
-}
-[data-pane-rail-column] {
-  position: absolute;
-  inset-block: 0 calc(-1 * var(--pane-run, 0px));
-  z-index: 1;
-}
-/* Beside the pane it stands over the page, for show, while a press on the chart
-   or the strip under it moves the day. */
-[data-pane-railed="over"] > [data-pane-rail-column] {
-  left: -1.75rem;
-  pointer-events: none;
-  transition: opacity 180ms ease-out;
-}
-[data-pane-rail-column="away"] {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-pane-railed="over"] > [data-pane-rail-column] {
-    transition: none;
-  }
-}
-/* The strip under the pane's cards, on every tab, but where the scrubber is the
-   Chart tab's bars (`data-pane-bare`). */
-body:has([data-pane-railed="over"]:not([data-pane-bare])) {
-  --pane-marks-h: 3.25rem;
-  --pane-base-h: calc(7.25rem + var(--pane-marks-h));
-}
-[data-pane-base] > [data-pane-slot="marks"] {
-  height: var(--pane-marks-h);
-}
-[data-pane-railed="right"] > [data-pane-rail-column] {
-  right: -1rem;
-}
-[data-pane-rail] {
-  --rail-foot: 0.75rem;
-  position: sticky;
-  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + 0.75rem);
-  height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
-}
-[data-pane-slot="rail"] {
-  height: 100%;
-}
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  [data-pane-railed="over"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1400px) {
-  [data-pane-railed="over"] > [data-pane-rail-column] {
-    left: -3rem;
-  }
-}
-@media (max-width: 767.98px) {
-  [data-pane-rail] {
-    --rail-foot: calc(var(--pane-peek) + 4.5rem);
-    height: calc(100dvh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
-  }
-  body:has([data-pane-sheet="open"]) [data-pane-rail] {
-    --rail-foot: calc(50dvh + 0.75rem);
-  }
-}
-/* The line stands one closed row under the docked strip, and the row before
-   the place stands whole between them. */
-:root {
-  --pane-duck: 4.5rem;
-  --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
-}
-/* Beside the pane, the synced list's first row is level with its card, under
-   the date and the event's word (event-pane.tsx). */
-@media (min-width: 768px) {
-  :root {
-    --pane-duck: 5.5rem;
-  }
-}
-/* That room, whose height pane-scroll.tsx reads. */
-[data-pane-list]::before {
-  content: "";
-  display: block;
-  height: var(--pane-duck);
-  margin-bottom: calc(-1 * var(--pane-duck));
-  pointer-events: none;
-}
-/* The list has that room over it. */
-[data-pane-list] [data-spine-list] {
-  margin-top: var(--pane-duck);
-}
-/* A list that scrolls free has no line to clear: the frame of its first row,
-   5px over the row, is level with the rail's loupe, which stands 5.5px over
-   the rail at today. */
-[data-pane-list="free"]::before {
-  display: none;
-}
-[data-pane-list="free"] [data-spine-list] {
-  margin-top: 0;
-}
-[data-pane-list="free"] [data-spine-list]:first-child {
-  margin-top: -0.5px;
-}
-[data-pane-snap] {
-  scroll-snap-type: y proximity;
-}
-/* A closed note is no place to rest: the page's place is an event. */
-[data-pane-snap] .pane-row,
-[data-pane-snap] :is([data-market-note-open], [data-market-note-run-open]) {
-  scroll-snap-align: start;
-  /* From the header's foot, which the page's scroll padding clears. */
-  scroll-margin-top: calc(var(--pane-strip-h, 9rem) + var(--pane-duck));
-}
-/* The list at today, over its first row. */
-[data-pane-snap] [data-pane-dock] {
-  scroll-snap-align: start;
-}
-/* A note's words are as wide as they are drawn, so they shrink in place. */
-[data-pane-list] [data-note-caption] > span > [data-head-kind] {
-  flex: 0 1 auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-pane-snap] {
-    scroll-snap-type: none;
-  }
-}
-[data-pane-list] {
-  /* Its captions and nodes pass under the docked strip. */
-  isolation: isolate;
-  /* The first row's margin moves the row, and not the rail beside it. */
-  display: flow-root;
-  --pane-quiet: var(--color-rb-500);
-  --spine-flank-l: 5.5rem;
-  --spine-flank-r: 5.5rem;
-  --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
-  --spine-phone-x: calc(var(--card-pad) + var(--spine-node-x));
-  --row-tools-w: 0rem;
-  /* The last row reaches the line under the strip (pane-scroll.tsx). */
-  padding-bottom: var(--pane-tail, 0px);
-}
-.dark [data-pane-list] {
-  --pane-quiet: color-mix(in oklab, var(--color-rb-400) 35%, var(--color-rb-500));
-}
-@media (max-width: 359.98px) {
-  [data-pane-list] {
-    --spine-flank-l: 4.5rem;
-    --spine-flank-r: 4.75rem;
-  }
-}
-@media (min-width: 640px) {
-  [data-pane-list] {
-    --row-tools-w: 2.5rem;
-  }
-  .pane-row [data-row-tools] {
-    top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
-  }
-}
-@media (min-width: 1280px) {
-  [data-pane-list] {
-    --spine-flank-l: 7.25rem;
-    --spine-flank-r: 7.5rem;
-  }
-}
-.pane-row {
-  cursor: pointer;
-  border-radius: 1rem;
-  outline: 2px solid transparent;
-  outline-offset: -2px;
-}
-[data-pane-list] [data-spine-toggle] {
-  outline: none;
-}
-.pane-row:has(:is(.disc-row, [data-spine-toggle]):focus-visible) {
-  outline-color: var(--focus-ring);
-}
-/* The drawing's column is the flanks' width; a right flank's figure too long
-   for it ("<0.000001") widens its own row's column, so the word stands
-   the column gap clear of it, and every other row keeps its place. */
-.pane-row.evt-row.spine-seg {
-  grid-template-columns:
-    minmax(calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)), max-content)
-    minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  column-gap: 0.75rem;
-}
-.pane-row > .spine-cell {
-  grid-row: 1 / span 2;
-  grid-column: 1;
-  min-width: 0;
-  justify-content: flex-start;
-  padding-right: 0;
-}
-.pane-row .spine-pill-grid {
-  width: auto;
-  padding-left: var(--spine-gutter);
-  grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) minmax(var(--spine-flank-r), max-content);
-}
-/* The disc's slot is measured from the row's top. */
-.pane-row > .spine-end-slot {
-  grid-row: 1;
-}
-.pane-row > .spine-end > span,
-[data-pane-list] .group-pill-seat > .group-pill {
-  left: var(--spine-node-x);
-}
-/* A note's node above its row stands on the line, off the list's middle. */
-[data-pane-list] [data-note-phone-node] {
-  width: calc(2 * var(--spine-phone-x));
-  padding-right: 0;
-}
-/* The row for today: its dot on the line, level with its words. */
-[data-today-dot] {
-  position: absolute;
-  top: calc(var(--node-y) + 14px);
-  /* The centre of a node's 1px anchor. */
-  left: calc(var(--spine-node-x) + 0.5px);
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 9999px;
-  background-color: var(--spine-band, var(--spine-ink));
-  transform: translate(-50%, -50%);
-}
-[data-pane-list] [data-pane-today] {
-  min-height: 4rem;
-}
 /* The word on the first flank's line. The place's row is the one in full ink. */
 .pane-row-title {
   display: flex;
@@ -4137,12 +3909,6 @@ body:has([data-pane-railed="over"]:not([data-pane-bare])) {
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--pane-quiet);
-}
-/* On the narrowest phones a long word would run under the rail. */
-@media (max-width: 359.98px) {
-  [data-pane-railed="right"] :is(.pane-row-title, .pane-row-title [data-t1-word]) {
-    font-size: 0.75rem;
-  }
 }
 /* The spine carries the tone; the word's ink says which row is the place. */
 .pane-row-title [data-t1-word] {

@@ -10,11 +10,9 @@
 // with the flows' bars at that day, the protocol's activity on the same axis, and
 // the selected event, its figures over its explanation (event-explanation.tsx), and its
 // place on the map. Each is a card, swiped or slid to between the place line and
-// the tabs (swipe-cards.tsx). The events' rail stands
-// at the list's left, or at the screen's right edge over the sheet, where the
-// list is long enough to want one; the timeline's filters narrow both.
+// the tabs (swipe-cards.tsx).
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
-// flows panel hands its bars and charts to the pane, and its events to the rail (lifetime-flows-combined.tsx). On a page with no provider, and in the
+// flows panel hands its bars and charts to the pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
 // server's render, `useEventPane` is null and each draws as before.
 
 import { otherLayerOpen } from "@/components/shared/use-escape-close";
@@ -35,15 +33,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { TryAgain } from "@/components/shared/try-again";
-import {
-  FLOWS_PARTS,
-  hasPaneTab,
-  paneWhy,
-  shownPaneTab,
-  type PaneParts,
-  type PaneTab,
-  type PaneWhy,
-} from "@/lib/shared/pane-tabs";
+import { hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab, type PaneWhy } from "@/lib/shared/pane-tabs";
 import {
   figureTabSearch,
   figureTabsOf,
@@ -62,9 +52,6 @@ import { LwNotice } from "@/components/shared/lw-attribution";
 
 const PANE_QUERY = "(min-width: 768px)";
 
-/** A list this long has the rail beside it. */
-const RAIL_FROM = 12;
-
 /** The pane's `card` while the row over the timeline is chosen, the position
  *  as it stands today (today-row.tsx). */
 export const TODAY_CARD = "today";
@@ -72,8 +59,6 @@ export const TODAY_CARD = "today";
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot =
   | "filters"
-  | "rail"
-  | "marks"
   | "risk"
   | "place"
   | "title"
@@ -136,6 +121,9 @@ interface PaneState {
   newest: boolean;
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
+  /** The UTC days that hold a match, under a filter; "unread" while one may be
+   *  missing, and null with no filter. */
+  matches: ReadonlySet<number> | "unread" | null;
   /** What draws the place line: the strip where the page has one, else the
    *  list (pane-place-line.tsx). */
   placeBy: "strip" | "list" | null;
@@ -157,12 +145,8 @@ interface PaneState {
   sheetCol: SheetCol;
   /** The Figures card is in view, whole or part way through a swipe. */
   eventSeen: boolean;
-  /** A press on the chart or the strip under it is under way, or the list still
-   *  moves from one: the upright scrubber shows. */
-  scrubbing: boolean;
-  /** The scrubber's bars stand in the Chart tab, and the price chart under
-   *  Risk and limits, which every row then has. */
-  joined: boolean;
+  /** The price chart stands under Risk and limits, which every row then has. */
+  riskChart: boolean;
   /** The price chart under Risk was asked for before the history was read. */
   riskAsked: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
@@ -224,6 +208,7 @@ function createPane(still = false): EventPane {
     stopped: false,
     newest: true,
     noMatch: null,
+    matches: null,
     placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
@@ -233,8 +218,7 @@ function createPane(still = false): EventPane {
     sheetCol: "usd",
     eventSeen: still,
     synced: false,
-    scrubbing: false,
-    joined: false,
+    riskChart: false,
     riskAsked: false,
     stripOpen: false,
     figuresWhy: null,
@@ -294,8 +278,8 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
 }
 
 /** The parts the row has a tab for: its own figures', and Risk's chart. */
-const heldTabs = ({ figureHeld: held, joined }: PaneState): readonly FigurePart[] | null =>
-  held && joined && !held.includes("risk") ? [...held, "risk"] : held;
+const heldTabs = ({ figureHeld: held, riskChart }: PaneState): readonly FigurePart[] | null =>
+  held && riskChart && !held.includes("risk") ? [...held, "risk"] : held;
 
 /** The tab under Figures that stands open. */
 export const openFigureTab = (s: PaneState): FigureTab => shownFigureTab(s.figureTab, heldTabs(s));
@@ -377,7 +361,7 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     const measure = () => {
       const part = el.querySelector<HTMLElement>("[data-strip-part]")?.offsetHeight ?? 0;
       root.style.setProperty("--pane-strip-h", `${el.offsetHeight - part}px`);
-      // Its ground runs from edge to edge of the window, under the rail.
+      // Its ground runs from edge to edge of the window.
       const { left, right } = el.getBoundingClientRect();
       el.style.setProperty("--strip-l", `${-left}px`);
       el.style.setProperty("--strip-r", `${right - root.clientWidth}px`);
@@ -452,21 +436,12 @@ export function PaneSplit({
   useFigureParts(pane, figureParts);
   const side = useEventPaneState((s) => s.place === "side");
   const synced = useEventPaneState((s) => s.synced) || pane?.still === true;
-  // The rail's column is kept while the history is read.
-  const rail = useEventPaneState(
-    (s) => s.total >= RAIL_FROM && (s.parts.flows === "drawn" || s.parts.flows === FLOWS_PARTS.reading.flows),
-  );
   useLayoutEffect(() => {
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
-  const scrubbing = useEventPaneState((s) => s.scrubbing);
   const chartTab = useEventPaneState((s) => hasPaneTab("chart", s.parts));
   const charts = chartTab || activity != null;
-  // The scrubber is the Chart tab's bars, so no strip stands under the cards.
-  const bare = useEventPaneState((s) => s.joined);
-  // The rail is sized by the window, which a picture of the page has none of.
-  const railed = rail && pane?.still !== true;
-  // The rail and the pane run on to the page's end, past the list and what
+  // The pane runs on to the page's end, past the list and what
   // stands under it, so the end of the list never carries them up.
   const split = useRef<HTMLDivElement>(null);
   const still = pane?.still === true;
@@ -495,16 +470,7 @@ export function PaneSplit({
     if (by && list.getBoundingClientRect().top - by < strip) window.scrollBy({ top: by, behavior: "instant" });
   }, [synced, still]);
   return (
-    <div
-      ref={split}
-      className={
-        pane && side
-          ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
-          : undefined
-      }
-      {...(pane && railed && (side || !bare) ? { "data-pane-railed": side ? "over" : "right" } : {})}
-      {...(bare ? { "data-pane-bare": "" } : {})}
-    >
+    <div ref={split} className={pane && side ? "grid grid-cols-2 items-start gap-x-6 lg:gap-x-10" : undefined}>
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
       {pane && side && (
@@ -515,7 +481,6 @@ export function PaneSplit({
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
-                {railed && !bare && <Slot name="marks" pane={pane} />}
                 <PaneTabs pane={pane} map={map} activity={activity} />
                 <PaneFoot />
               </div>
@@ -533,17 +498,6 @@ export function PaneSplit({
           </p>
         )}
       </div>
-      {pane && railed && !bare && (
-        // Beside the pane it is a picture, drawn while a press moves the day.
-        <div
-          data-pane-rail-column={side && !scrubbing ? "away" : ""}
-          {...(side ? { "aria-hidden": true, inert: true } : {})}
-        >
-          <div data-pane-rail="" data-anatomy="Z2.4">
-            <Slot name="rail" pane={pane} />
-          </div>
-        </div>
-      )}
       {pane && !side && <Pane pane={pane} map={map} activity={activity} />}
     </div>
   );
@@ -596,10 +550,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
-  const rowHeld = useEventPaneState((s) => s.figureHeld);
-  const joined = useEventPaneState((s) => s.joined);
+  const figureHeld = useEventPaneState((s) => heldTabs(s)?.join(" ") ?? null)?.split(" ");
+  const riskChart = useEventPaneState((s) => s.riskChart);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
-  const figureHeld = joined && rowHeld && !rowHeld.includes("risk") ? [...rowHeld, "risk" as const] : rowHeld;
   const figureTab = useFigureTab() ?? "overview";
   // A row with nothing but its overview draws no tabs.
   const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
@@ -682,7 +635,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         )}
         {why("figures")}
         <Slot name="risk" pane={pane} hidden={!!before || figureTab !== "risk"} />
-        {joined && !before && figureTab === "risk" && riskAsked && why("chart")}
+        {riskChart && !before && figureTab === "risk" && riskAsked && why("chart")}
         <Slot
           name="figures"
           pane={pane}

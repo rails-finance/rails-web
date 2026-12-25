@@ -100,7 +100,7 @@ import {
   TrackEnds,
   type FlowsTotalsData,
 } from "@/components/shared/lifetime-flows-busy";
-import { type StripMark, CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
+import { CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
 import {
   binInputFromTimeline,
   binSeries,
@@ -594,13 +594,9 @@ export type FlowSeriesSource = { path: string; params: Record<string, string> };
  *  window is busy. Without a series the bars keep their date slider. */
 export function LifetimeFlowsScrubber({
   timeline,
-  marks,
   series: seriesSource,
 }: {
   timeline: FlowTimeline;
-  /** The days the events row marks where the timeline's filters narrow it
-   *  (`StripMark`), beside a pane; null marks every day with events. */
-  marks?: readonly StripMark[] | null;
   /** The family's series route; absent, the line bins the timeline's day rows
    *  (a page that holds them all, Sky Savings), and without a daily price
    *  series there is no line. */
@@ -749,7 +745,6 @@ export function LifetimeFlowsScrubber({
             failed={lifetime?.failed ?? false}
             priceOnly={life === "price"}
             chartAlone={life === "full" && timeline.chartAlone === true}
-            marks={marks ?? null}
             renderBars={(shown, stop, when, isLive, atLive) => (
               <PlainBars
                 model={shown}

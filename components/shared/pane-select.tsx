@@ -224,13 +224,6 @@ export function usePaneSelect<R>({
       if (!seat || !strip) return 0;
       return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
     };
-    /** How far it may go on before the list's end carries the rail up. */
-    const leave = () => {
-      const rail = document.querySelector<HTMLElement>("[data-pane-rail]");
-      const column = rail?.parentElement;
-      if (!rail || !column) return Infinity;
-      return Math.max(0, column.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom);
-    };
     /** The chosen row is in the window, and the raised sheet covers some of it. */
     const underSheet = () => {
       const { place, open } = pane.get();
@@ -283,9 +276,9 @@ export function usePaneSelect<R>({
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
       goes = more;
-      // Under a drag the rail stays docked, beneath the pointer.
+      // Under a drag the strip stays docked.
       window.scrollBy({
-        top: down ? Math.min(Math.max(by, undock()), leave()) : by,
+        top: down ? Math.max(by, undock()) : by,
         behavior: still || far ? "instant" : how,
       });
     };

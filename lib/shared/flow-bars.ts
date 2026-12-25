@@ -3,7 +3,15 @@
 // stretches.
 
 import type { FlowBucket, FlowSide } from "@/lib/shared/flows-timeline";
-import { BIN_PX, sum } from "@/lib/shared/rail-bins";
+
+/** A bar's room along the axis where days would touch, its gap included, px. */
+const BIN_PX = 4;
+
+const sum = (n: Sides): number => n.collateral + n.debt;
+
+/** A bar's share of the longest one, by the square root, so a small movement
+ *  still shows beside a large one. */
+export const binShare = (n: number, most: number): number => (n > 0 && most > 0 ? Math.sqrt(n / most) : 0);
 
 /** The balance chart's height over the bars, where the window has the room. */
 export const VALUE_H = 96;
@@ -13,7 +21,12 @@ export interface DayFlow {
   into: Sides;
   out: Sides;
   /** The assets that moved with no price, which the amounts leave out. */
-  gaps?: { into: (string | null)[]; out: (string | null)[] };
+  gaps?: { into: BarGap[]; out: BarGap[] };
+}
+/** An asset a bar leaves out, by its side; no symbol where it has no name. */
+export interface BarGap {
+  side: FlowSide;
+  symbol: string | null;
 }
 export interface FlowBarAt extends DayFlow {
   /** The bar's middle, px along the axis. */
@@ -21,6 +34,10 @@ export interface FlowBarAt extends DayFlow {
   /** The days it stands for, first and last. */
   from: number;
   to: number;
+  /** How many of them moved something. */
+  days: number;
+  /** An event in it matches the filters, or none is on. */
+  on: boolean;
 }
 
 /** A mark's width with a little room beside it. */
@@ -82,7 +99,8 @@ export function dayFlows(m: { rows: readonly BarDay[]; buckets: readonly FlowBuc
       const to = ((b.side === "collateral") === (b.dir === "in")) === by >= 0 ? "into" : "out";
       if (Math.abs(by) > 1e-9) f[to][b.side] += Math.abs(by);
       const at = (b.side === "collateral") === (b.dir === "in") ? "into" : "out";
-      for (const g of unpriced) if (g.bucket === b.key) (f.gaps ??= { into: [], out: [] })[at].push(g.symbol ?? null);
+      for (const g of unpriced)
+        if (g.bucket === b.key) (f.gaps ??= { into: [], out: [] })[at].push({ side: b.side, symbol: g.symbol ?? null });
     }
     prev = r.cum;
     out.set(r.day, f);
@@ -95,14 +113,16 @@ export const hasGap = (f: DayFlow): boolean => f.gaps != null && f.gaps.into.len
 
 /** The assets a bar leaves out, each once; null for one with no name. */
 export const gapAssets = (f: DayFlow): (string | null)[] =>
-  f.gaps ? [...new Set([...f.gaps.into, ...f.gaps.out])] : [];
+  f.gaps ? [...new Set([...f.gaps.into, ...f.gaps.out].map((g) => g.symbol))] : [];
 
-/** The bars to draw for `days`, left to right, and the most one holds one way. */
+/** The bars to draw for `days`, left to right. `match` holds the days the
+ *  filters leave an event on; null, no filter is on. */
 export function flowBars(
   days: readonly number[],
   flows: ReadonlyMap<number, DayFlow>,
   x: (day: number) => number,
-): { bars: FlowBarAt[]; most: number } {
+  match: ReadonlySet<number> | null = null,
+): FlowBarAt[] {
   const at = [...days].sort((a, b) => a - b).map((d) => ({ d, x: x(d) }));
   const tight = at.some((p, i) => i > 0 && p.x - at[i - 1].x < BIN_PX);
   const by = new Map<number, FlowBarAt>();
@@ -111,8 +131,10 @@ export function flowBars(
     if (!f || (sum(f.into) + sum(f.out) <= 0 && !hasGap(f))) continue;
     const n = tight ? Math.floor(px / BIN_PX) : d;
     let bar = by.get(n);
-    if (!bar) by.set(n, (bar = { x: tight ? (n + 0.5) * BIN_PX : px, from: d, to: d, ...none() }));
+    if (!bar) by.set(n, (bar = { x: tight ? (n + 0.5) * BIN_PX : px, from: d, to: d, days: 0, on: false, ...none() }));
     bar.to = d;
+    bar.days++;
+    bar.on ||= !match || match.has(d);
     for (const to of ["into", "out"] as const) for (const s of ["collateral", "debt"] as const) bar[to][s] += f[to][s];
     if (f.gaps) {
       bar.gaps ??= { into: [], out: [] };
@@ -120,6 +142,12 @@ export function flowBars(
       bar.gaps.out.push(...f.gaps.out);
     }
   }
-  const bars = [...by.values()];
-  return { bars, most: Math.max(0, ...bars.flatMap((b) => [sum(b.into), sum(b.out)])) };
+  return [...by.values()];
 }
+
+/** What `sides` moved one way in a bar. */
+export const barSum = (n: Sides, sides: readonly FlowSide[]): number => sides.reduce((t, s) => t + n[s], 0);
+
+/** The most any bar holds one way, over `sides`. */
+export const barMost = (bars: readonly DayFlow[], sides: readonly FlowSide[]): number =>
+  Math.max(0, ...bars.flatMap((b) => [barSum(b.into, sides), barSum(b.out, sides)]));
