@@ -80,9 +80,34 @@ const twoHubs = (() => {
     card: { debt: card.totalDebtUsd, supply: card.totalSupplyUsd, hf: card.healthFactor, liq: card.assetLiqPrices },
   };
 })();
+// The count line of a page whose api left events out uncounted.
+const { eventCountLine } = await import("../../components/shared/timeline-toolbar.tsx");
+const { aaveV4SpokeShareCardModel } = await import("../../lib/aave-v4/share-card.ts");
+const uncounted = JSON.parse(
+  readFileSync(new URL("../fixtures/aave-v4-position-page/uncounted.json", import.meta.url), "utf8"),
+);
+const rows = uncounted.timeline.events;
+const counted = (olderCountIsFloor) =>
+  eventCountLine({
+    historyWindow: { state: "whole" },
+    olderCount: 0,
+    olderCountIsFloor,
+    totalCount: rows.length,
+    servedEventCount: rows.length,
+    filteredCount: rows.length,
+    sortedEvents: rows,
+  });
+const shared = (leftOutUnknown) =>
+  aaveV4SpokeShareCardModel(
+    { chain: null, events: rows, spokeTotalEvents: rows.length, leftOutUnknown, servedStatus: null },
+    uncounted.wallet,
+    { spokeName: "Main", market: "Main" },
+  );
 process.stdout.write(
   JSON.stringify({
     twoHubs,
+    counted: { whole: counted(false), floor: counted(true) },
+    shared: { whole: shared(false), unknown: shared(true) },
     room: render(spoke()),
     waiting: render(spoke(), null),
     failed: render(spoke(), "failed"),

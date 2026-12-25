@@ -21,7 +21,8 @@ import type { OracleRead } from "./use-oracle-prices";
  *  withdrawn; `windowed` serves the newest 14 of 60 events; `acting` holds
  *  no position and sent two transactions for another account; `two-hubs`
  *  supplies one token to two hubs and owes another from two; `one-hub-repaid`
- *  is that position with one hub repaid and withdrawn from. */
+ *  is that position with one hub repaid and withdrawn from; `uncounted` is
+ *  `closed` where the api left out events it could not count. */
 export const AAVE_V4_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "past-line",
@@ -30,6 +31,7 @@ export const AAVE_V4_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "acting",
   "two-hubs",
   "one-hub-repaid",
+  "uncounted",
 ]);
 
 /** The fixture file `name` names, or null. */
@@ -66,6 +68,7 @@ export async function readAaveV4PageFixture(file: string, wallet: string, spokeN
       chain: json.chain ?? null,
       positionsFailed: false,
       spokeTotalEvents: t.eventsBySpoke?.[spokeName] ?? null,
+      leftOutUnknown: t.leftOut === null,
       servedStatus: t.statusBySpoke?.[spokeName] ?? null,
       oracle: json.oracle,
       series: json.flows ?? undefined,

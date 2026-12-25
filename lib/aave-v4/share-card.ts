@@ -65,6 +65,8 @@ export function aaveV4SpokeShareCardModel(
     events: BaseActivityEvent[] | null;
     /** The spoke's events over its whole life, where the read was a window. */
     spokeTotalEvents?: number | null;
+    /** The read left events out and could not count them. */
+    leftOutUnknown?: boolean;
     servedStatus?: AaveV4ServedStatus | null;
   },
   wallet: string,
@@ -105,7 +107,7 @@ export function aaveV4SpokeShareCardModel(
   const supplies = chain ? chainSupplies : fallbackSupplies;
   const borrows = chain ? chainBorrows : fallbackBorrows;
   // Open or closed as the live card decides it; null where nothing says.
-  const whole = tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents;
+  const whole = !tail.leftOutUnknown && (tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents);
   const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
   const state = aaveV4OpenState({ lastLife: life, totalDebtUsd: 0 }, chain, spokeEvents, tail.servedStatus);
   const open = state?.holds === true;

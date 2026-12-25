@@ -243,7 +243,7 @@ export function TimelineNavigatorPanel({ tl, reach, onPicked, loadOlder }: Timel
         held={held}
         // Without the index's month read, a month the loaded rows hold in
         // part refuses the click and says it is not loaded (ui-jobs 764).
-        whole={tl.historyWindow.state === "whole" && tl.olderCount === 0}
+        whole={tl.historyWindow.state === "whole" && tl.olderCount === 0 && !tl.olderCountIsFloor}
         loadOlder={loadOlder}
         reachMonth={
           reach

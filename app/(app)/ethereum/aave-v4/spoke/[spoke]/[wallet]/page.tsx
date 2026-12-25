@@ -106,6 +106,7 @@ export default async function AaveV4SpokePage({ params, searchParams }: Props) {
           initialEvents={tail.events}
           initialPositionsFailed={tail.positionsFailed}
           initialSpokeTotalEvents={tail.spokeTotalEvents}
+          initialLeftOutUnknown={tail.leftOutUnknown}
           initialServedStatus={tail.servedStatus}
           fixtureOracle={fixture?.oracle}
           fixtureSeries={fixture?.series}
