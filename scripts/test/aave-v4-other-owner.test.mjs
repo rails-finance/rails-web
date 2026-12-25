@@ -14,8 +14,8 @@ const got = JSON.parse(
     { cwd: fileURLToPath(new URL("../../", import.meta.url)), encoding: "utf8" },
   ),
 );
-const { supply, borrow, repay, liquidation, own, summed, half } = got.events;
-const others = { supply, borrow, repay, liquidation, summed, half };
+const { supply, borrow, repay, liquidation, own, summed, half, noBefore } = got.events;
+const others = { supply, borrow, repay, liquidation, summed, half, noBefore };
 const [C, D] = [0, 1];
 
 test("each event sent for another owner has no list; the wallet's own keeps its lists", () => {
@@ -109,6 +109,14 @@ test("a balance not read from the spoke reads “—”, and the move stands", (
   );
 });
 
+test("with no balance before, the one after is not taken for the move", () => {
+  assert.deepEqual(
+    noBefore.sheet.sides[D].rows.map((r) => r.value),
+    ["+1000"],
+  );
+  assert.equal(noBefore.sheet.sides[D].assets[0].value, null);
+});
+
 test("a group of one other owner's events states no total", () => {
   for (const g of [got.group, got.ofOne]) {
     assert.deepEqual(
@@ -124,5 +132,6 @@ test("a group of one other owner's events states no total", () => {
 });
 
 test("events on two positions, or on ones not named, do not read as one sheet", () => {
-  assert.deepEqual(got.unmerged, [null, null, null, null]);
+  // The owner alone keeps each pair apart.
+  assert.deepEqual(got.pairs, Array(4).fill([false, true]));
 });

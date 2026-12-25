@@ -427,32 +427,39 @@ export function useAaveV4Cells({
       },
     });
   // On another account's position a side has the moved reserve alone, and its
-  // label names it. A switch moves none, and a balance not read there is left
+  // label names it. A switch moves none, and balances not read there are left
   // out (lib/aave-v4/other-owner.ts): either way the side reads "—".
   const sideLabel = (word: string, rows: AaveV4SnapshotItem[]) =>
     ctx.otherPosition ? `${word} in ${[...new Set(rows.map((r) => rowName(rows, r)))].join(" and ")}` : word;
-  const unstated = (key: string, label: string, changed: boolean) =>
+  const unstated = (key: string, word: string, moved: string | undefined) => {
+    const label = moved ? `${word} in ${aaveV4DisplaySymbol(moved)}` : word;
     cells.push({
       kind: "stat",
       key,
       label,
-      changed,
+      changed: moved != null,
       value: {
         after: {
           text: NO_FIGURE,
-          info: { kind: "derived", summary: `${label}. ${isToggle ? OTHER_POSITION_WHY : BALANCE_WHY}` },
+          info: { kind: "derived", summary: `${label}. ${moved ? BALANCE_WHY : OTHER_POSITION_WHY}` },
         },
       },
     });
-  const supplyMoved = isSupplySide || isLiq || recSupply != null;
-  const debtMoved = isDebtSide || isLiq || recDebt != null;
-  if (ctx.otherPosition && !hasSupplies && (isToggle || supplyMoved)) unstated("collateral", "Collateral", supplyMoved);
+  };
+  // The asset a side moved whose balances are left out.
+  const supplyLeg = isSupplySide || isLiq ? ctx : recSupply;
+  const debtLeg = isDebtSide || isLiq ? ctx : recDebt;
+  const supplyLeftOut =
+    supplyLeg?.supplyAfter == null ? (isLiq ? ctx.collateralSymbol : supplyLeg?.reserveSymbol) : undefined;
+  const debtLeftOut = debtLeg?.debtAfter == null ? debtLeg?.reserveSymbol : undefined;
+  if (ctx.otherPosition && !hasSupplies && (isToggle || supplyLeftOut))
+    unstated("collateral", "Collateral", supplyLeftOut);
   if (hasSupplies) {
     cells.push({
       kind: "stat",
       key: "collateral",
       label: sideLabel("Collateral", supplies),
-      changed: supplyMoved,
+      changed: supplyLeg != null,
       value: {
         lines: supplies.map((s, i) => {
           // The changed asset is the supply side's primary asset for
@@ -497,13 +504,13 @@ export function useAaveV4Cells({
       },
     });
   }
-  if (ctx.otherPosition && !hasDebts && (isToggle || debtMoved)) unstated("debt", "Debt", debtMoved);
+  if (ctx.otherPosition && !hasDebts && (isToggle || debtLeftOut)) unstated("debt", "Debt", debtLeftOut);
   if (hasDebts) {
     cells.push({
       kind: "stat",
       key: "debt",
       label: sideLabel("Debt", debts),
-      changed: debtMoved,
+      changed: debtLeg != null,
       value: {
         lines: debts.map((d, i) => {
           const leg = debtLegs.get(i) ?? ctx;

@@ -4,7 +4,7 @@
 // miss a debt.
 //
 // RULE: such an event carries no list, and keeps its moved reserve's balances
-// where they were read from the spoke at its block (`balanceBasis: "chain"`).
+// where both were read from the spoke at its block (`balanceBasis: "chain"`).
 // Any other balance adds up this wallet's events alone and can make a debt look
 // smaller, so it is left out. What needs a list or a balance left out reads "—"
 // with its reason.
@@ -34,10 +34,10 @@ export const aaveV4PositionOwner = (ctx: AaveV4Context, wallet: string): string 
 
 const withoutLists = (ctx: AaveV4Context): AaveV4Context => ({
   ...ctx,
-  ...(ctx.balanceBasis === "chain" && ctx.supplyAfter != null
+  ...(ctx.balanceBasis === "chain" && ctx.supplyBefore != null && ctx.supplyAfter != null
     ? {}
     : { supplyBefore: undefined, supplyAfter: undefined, supplyInterestSincePrevious: undefined }),
-  ...(ctx.balanceBasis === "chain" && ctx.debtAfter != null
+  ...(ctx.balanceBasis === "chain" && ctx.debtBefore != null && ctx.debtAfter != null
     ? {}
     : { debtBefore: undefined, debtAfter: undefined, debtInterestSincePrevious: undefined }),
   // The moved reserve's rate stands on its list row alone.

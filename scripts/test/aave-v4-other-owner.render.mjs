@@ -68,6 +68,8 @@ const served = {
     supplyBefore: undefined,
     supplyAfter: undefined,
   }),
+  // Read from the spoke once the event had run, and not before it.
+  noBefore: as(borrow, "noBefore", { debtBefore: undefined, debtAfter: "5000" }),
 };
 const read = {
   status: "ok",
@@ -129,13 +131,26 @@ console.log(
     ),
     group: said(mergeGroupSheet([card(0), card(1)], "Group")),
     // The wallet's own event and another owner's, either way round; two other
-    // owners; two events that name no owner.
-    unmerged: [
+    // owners; two events that name no owner. Each pair as it stands, and with
+    // one owner given to both.
+    pairs: [
       [4, 1],
       [1, 4],
       [1, 5],
       [3, 7],
-    ].map((of) => mergeGroupSheet(of.map(card), "Group")),
+    ].map((of) => [
+      mergeGroupSheet(of.map(card), "Group") != null,
+      mergeGroupSheet(
+        of.map(card).map((c) => ({
+          ...c,
+          sheet: {
+            sides: c.sheet.sides.map((s) => ({ ...s, movedOnly: { owner: "0xb0" } })),
+            panels: c.sheet.panels,
+          },
+        })),
+        "Group",
+      ) != null,
+    ]),
     ofOne: said(mergeGroupSheet([card(3)], "Group")),
   }),
 );
