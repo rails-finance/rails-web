@@ -10,7 +10,7 @@ import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
 const DAY = 86_400;
 const find = (id: string) => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`);
 const anchor = (id: string): RowAnchor => {
-  const ts = (utcDay(Date.now() / 1000) - 2 * (9 - Number(id))) * DAY + 3600;
+  const ts = (utcDay(Date.now() / 1000) - 2 * (9 - (o.oneTime ? 1 : Number(id)))) * DAY + 3600;
   return {
     top: ts,
     bottom: ts,
@@ -20,15 +20,19 @@ const anchor = (id: string): RowAnchor => {
   };
 };
 let pane: EventPane | null = null;
-let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean } = {};
+let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean; oneTime?: boolean } = {};
 const asked: string[] = [];
+let add: (n: number) => void;
 
 function List() {
   // Events 9 to 6 are held; 5 to 1 are not.
   const [low, setLow] = useState(6);
   const [, setMore] = useState(0);
+  // Rows a later read puts above the ones held.
+  const [added, setAdded] = useState(0);
+  add = setAdded;
   pane = useEventPane();
-  const rows = Array.from({ length: 10 - low }, (_, i) => String(9 - i));
+  const rows = Array.from({ length: 10 - low + added }, (_, i) => String(9 + added - i));
   const gap = { lo: 1, hi: low - 1, from: 0, to: 0 };
   const read = (to: number) => async () => {
     asked.push(to === 1 ? "opening" : "next");
@@ -67,6 +71,7 @@ function List() {
 }
 (window as unknown as { t: unknown }).t = {
   asked,
+  add: (n: number) => flushSync(() => add(n)),
   mount: (how: typeof o) => {
     o = how;
     const root = createRoot(document.getElementById("root")!);

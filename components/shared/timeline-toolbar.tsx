@@ -19,7 +19,7 @@
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { useEventPane } from "@/components/shared/event-pane";
 import { StripPart } from "@/components/shared/strip-part";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -396,6 +396,9 @@ export interface TimelineToolbarProps {
   countTooltip?: string;
   /** Words after an unfiltered whole-history count (ChainTruthTimelineProps.countDetail). */
   countDetail?: string;
+  /** A line under the count (`CountNote`). A page that sets `countTooltip` too
+   *  must shrink the note's button, whose reach goes up over the count. */
+  countNote?: ReactNode;
   /** A picture of the strip (the home page's live example): the leading words
    *  and the position's whole count, no controls. */
   still?: boolean;
@@ -610,6 +613,22 @@ export function dateRangeLabel(range: [number, number]): string {
     : `${formatDayMonth(range[0])} – ${formatDayMonth(range[1])}`;
 }
 
+/** A line under the count, at the foot of the count's row, which keeps its height
+ *  and raises the count to make the room: the line comes, goes and changes its
+ *  words over nothing below the row and without moving the strip or the list.
+ *  One short line, which a 320px page holds. `end`: the count stands at the row's
+ *  right on a phone too. */
+export function CountNote({ end, children }: { end: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={`absolute bottom-0 whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
+      data-count-note=""
+    >
+      {children}
+    </span>
+  );
+}
+
 export function TimelineToolbar({
   tl,
   displayItems,
@@ -620,6 +639,7 @@ export function TimelineToolbar({
   countDraft,
   countTooltip,
   countDetail,
+  countNote,
   monthReach,
   still,
   datesHeld,
@@ -776,9 +796,14 @@ export function TimelineToolbar({
   }, [dropdownOpen, tl.toggleHeatmap]);
 
   // In the docked bar the pane counts the events; the bar does where a filter
-  // narrows them or the count needs a word.
+  // narrows them or the count needs a word or a line under it.
   const countHidden =
-    oneRow && !tl.isFiltered && !countTooltip && countLine === baseCountLine && tl.historyWindow.state === "whole";
+    oneRow &&
+    !countNote &&
+    !tl.isFiltered &&
+    !countTooltip &&
+    countLine === baseCountLine &&
+    tl.historyWindow.state === "whole";
   const displayControls = !still && (beforeDisplay != null || projection != null || displayItems.length > 0) && (
     <div className={`flex shrink-0 items-center gap-2 ${oneRow ? "" : "ml-auto"}`}>
       {beforeDisplay}
@@ -917,7 +942,7 @@ export function TimelineToolbar({
             )}
           </div>
           <div
-            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
@@ -935,6 +960,7 @@ export function TimelineToolbar({
               </button>
             )}
             <span className={countHidden ? "sr-only" : "min-w-0 sm:ml-auto"}>{countNode}</span>
+            {countNote && <CountNote end={oneRow}>{countNote}</CountNote>}
           </div>
           {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}
         </div>

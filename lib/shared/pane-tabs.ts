@@ -18,15 +18,20 @@ export interface PaneParts {
   flows: PanePart;
 }
 
+const HISTORY_WAS = "the history was";
+
+/** A failed read with no other ask than a reload. */
+export const failedParts = (unread = HISTORY_WAS): PaneParts => ({
+  chart: { why: `No chart is drawn, because ${unread} not read. Reload to try again.` },
+  flows: { why: `No flows are drawn, because ${unread} not read. Reload to try again.` },
+});
+
 /** What the Chart tab, and the flows over its chart, have where the flow history is not drawn. */
 export const FLOWS_PARTS = {
   /** The protocol draws no flows, or the position has none. */
   none: { chart: "none", flows: "none" },
   reading: { chart: { why: "Reading the history…" }, flows: { why: "Reading the history…" } },
-  failed: {
-    chart: { why: "No chart is drawn, because the history was not read. Reload to try again." },
-    flows: { why: "No flows are drawn, because the history was not read. Reload to try again." },
-  },
+  failed: failedParts(),
   /** The page holds no position to draw them for. */
   unread: {
     chart: { why: "No chart is drawn, because the position is not read." },
@@ -34,13 +39,14 @@ export const FLOWS_PARTS = {
   },
 } as const satisfies Record<string, PaneParts>;
 
-/** A failed read that the chart's tab can make again. */
-export function withRetry(parts: PaneParts, again: () => void): PaneParts {
+/** A failed read that the chart's tab can make again; `unread` what was not
+ *  read ("the collateral's prices were"). */
+export function withRetry(parts: PaneParts, again: () => void, unread = HISTORY_WAS): PaneParts {
   const { chart, flows } = parts;
   if (typeof chart === "string") return parts;
   return {
-    chart: { why: "No chart is drawn, because the history was not read.", again },
-    flows: typeof flows === "string" ? flows : { why: "No flows are drawn, because the history was not read." },
+    chart: { why: `No chart is drawn, because ${unread} not read.`, again },
+    flows: typeof flows === "string" ? flows : { why: `No flows are drawn, because ${unread} not read.` },
   };
 }
 

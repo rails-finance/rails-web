@@ -310,7 +310,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : null,
     txs: t.txs,
     unit: t.unit,
-    turnover: collLeft ? null : t.turnover,
+    turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
     ...(collLeft ? { turnoverWhy: TURNOVER_LEFT_OUT } : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",

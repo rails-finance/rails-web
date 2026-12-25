@@ -138,7 +138,7 @@ for (const fx of FIXTURES) {
       const closed = page.locator(CLOSED_GROUP).first();
       if ((await closed.count()) === 0) break;
       const answered = page.waitForResponse((r) => FOLDER_READ.test(r.url()), { timeout: 120000 }).catch(() => null);
-      if (!(await openGroup(page, closed))) break;
+      if (!(await openGroup(page, closed, { allMembers: "held" }))) break;
       await answered;
     }
     await page.waitForFunction(

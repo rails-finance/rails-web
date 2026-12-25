@@ -253,7 +253,7 @@ await run("asymmetry run folder", async (page) => {
     "the row names the debt first (cleared before reduced)",
   );
 
-  assert(await openGroup(page, frame), "the folder's pill opens the members");
+  assert(await openGroup(page, frame, { allMembers: false }), "the folder's pill opens the members");
 });
 
 // ── 4. V2 regression — the shared-module pills still render on V2 ──

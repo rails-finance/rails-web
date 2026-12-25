@@ -27,6 +27,7 @@ export interface LendingPageServed
     | "closed"
     | "countDetail"
     | "notice"
+    | "countNote"
     | "tooLong"
     | "notes"
     | "liveNotes"
