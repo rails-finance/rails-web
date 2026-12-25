@@ -58,6 +58,8 @@ export interface MakerLiveRate {
   /** The vault's debt at that block (the overlay's art × rate). The live
    *  note's yearly interest is stated on it: today's debt. */
   debtNow?: number | null;
+  /** The art and the rate (ray) `debtNow` is the product of. */
+  debtOf?: { art: string; rate: string };
 }
 
 /** A folder the page holds in place of its members (lib/shared/timeline-folder.ts
@@ -197,6 +199,10 @@ function debtAt(d: MakerDAOContext): number | null {
   const dai = (art * rate) / 1e27;
   return Number.isFinite(dai) && dai > 0 ? dai : null;
 }
+
+/** The two figures `debtAt` multiplies, as the row holds them. */
+const debtPartsAt = (d: MakerDAOContext): { debtOf?: { art: string; rate: string } } =>
+  d.artAfter != null && d.rateAtBlock != null ? { debtOf: { art: d.artAfter, rate: d.rateAtBlock } } : {};
 
 /** The vault's own rows that can bound a stretch, oldest first, each already
  *  carrying the fee in force at it. Two rows in ONE BLOCK are one moment (the
@@ -340,7 +346,14 @@ export function makerRateStepNotesFor(
     const owedNothing = !(Number(a.d.artAfter) > 0);
     const interest =
       debt != null
-        ? { debt, before: debt * rateA, after: debt * rateB, atBlock: a.e.blockNumber, symbol: debtSymbol }
+        ? {
+            debt,
+            before: debt * rateA,
+            after: debt * rateB,
+            atBlock: a.e.blockNumber,
+            symbol: debtSymbol,
+            ...debtPartsAt(a.d),
+          }
         : undefined;
 
     out.push({
@@ -441,6 +454,7 @@ export function liveMakerRateStepNote(
           after: debt * live.aprPct,
           atBlock: today != null ? live.block : a.e.blockNumber,
           symbol: ilkDebtSymbol(market.ilk),
+          ...(today == null ? debtPartsAt(a.d) : live.debtOf ? { debtOf: live.debtOf } : {}),
         }
       : undefined;
 

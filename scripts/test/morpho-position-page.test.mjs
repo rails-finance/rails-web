@@ -318,3 +318,37 @@ test("the samples' lifetime flows are the figures they were", () => {
     supply: "95cb9b4f84ce",
   });
 });
+
+test("the Markdown's interest is the debt before less the previous row's stored debt, and the served one across a folder", async () => {
+  const { markdownHistoryScope } = await import(ROOT + "lib/shared/markdown-history.ts");
+  const { withHeldDebt } = await import(ROOT + "lib/morpho/held-debt.ts");
+  const { position: p, chain, timeline } = load("sample");
+  const view = { ...p, peakCollateral: p.peak.collateral, peakBorrowed: p.peak.borrowed, ...p.activity };
+  const at = timeline.events.findIndex((e, i) => i > 0 && e.context.data.interestSincePrevious);
+  const events = timeline.events.map((e, i) =>
+    i === at
+      ? { ...e, context: { ...e.context, data: { ...e.context.data, interestSincePrevious: "7777", debtLast: "1" } } }
+      : e,
+  );
+  const cell = (history) =>
+    morphoPositionToMarkdown({ view, chain, events, history, generatedAt: new Date(0) })
+      .split("\n")
+      .filter((l) => /^\| \d+ \|/.test(l))
+      [at].split(" | ")[7];
+  const { debtBefore } = events[at].context.data;
+  const stored = events[at - 1].context.data.debtAfter;
+  const n = (s) => Number(s.replace(/[^\d.-]/g, ""));
+  assert.ok(Math.abs(n(cell(undefined)) - (Number(debtBefore) - Number(stored))) < 0.01, cell(undefined));
+  // A folder of three between the two rows: the export does not hold the previous one.
+  const folder = { ordinalFirst: at + 1, ordinalLast: at + 3, count: 3, firstAt: 1, lastAt: 2 };
+  assert.equal(n(cell(markdownHistoryScope(undefined, events, [folder]))), 7777);
+  // Off a list there is no previous row, and the row stands as served.
+  assert.equal(withHeldDebt(events[at].id, events[at].context.data, null).ctx, events[at].context.data);
+});
+
+test("the last debt's receipt lists the interest its figure leaves out, one base unit included", async () => {
+  const { debtLastProv } = await import(ROOT + "lib/morpho/event-provenance.ts");
+  const row = { debtBefore: "12", debtLast: "11.999999" };
+  const { inputs } = debtLastProv("USDC", { marketId: "0x1" }, row);
+  assert.match(inputs.find((i) => i.label.startsWith("interest")).value, /^0\.000001 USDC$/);
+});

@@ -28,6 +28,7 @@ import { useLidoLendAtBlock, type LidoLendAtBlock } from "@/lib/lido-lend/use-at
 import { oraclePlaces } from "@/lib/lido-lend/head";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
 import type { ChainTruthDelta, ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
+import { useLidoLendRow } from "./use-lido-lend-row";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -119,10 +120,12 @@ export function LidoLendEventCard({
 }) {
   // One market is deployed; its tokens price every row.
   const market = WETH_WSTETH_MARKET;
-  const c = lidoLendView(event.context.data, market);
+  const { row, previous } = useLidoLendRow(event.id, event.context.data);
+  const c = lidoLendView(row, market);
   const kind = c.eventType;
   const page = useContext(EventPageContext) != null;
   const coords: LidoLendCoords = {
+    ...(previous ? { previous } : {}),
     txHash: event.txHash,
     blockNumber: event.blockNumber,
     marketId: market.id,
@@ -216,7 +219,7 @@ export function LidoLendEventCard({
   const sheetAt = (read: LidoLendAtBlock | null) =>
     lidoLendSheet(
       {
-        row: event.context.data,
+        row,
         steps: riders.map((r) => r.data),
         held: event.context.held,
         m: market,

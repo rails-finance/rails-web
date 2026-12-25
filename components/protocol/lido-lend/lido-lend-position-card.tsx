@@ -31,6 +31,8 @@ import { lidoLendMatured, type HeadAmount, type LidoLendHeadResponse } from "@/l
 import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords } from "@/lib/lido-lend/words";
 import {
   headFigureProv,
+  headRows,
+  shareRows,
   headRateProv,
   collateralAfterProv,
   debtProv,
@@ -79,6 +81,7 @@ function borrowRows(
   const grown = g
     ? " The activating lot is past its unlock time and nothing holds it, so it is counted as active."
     : "";
+  const read = headRows(m, head.pos, head.mkt.priceRaw);
   const rows: PositionPanelRow[] = [];
   if (head.pos.liquidationPrice != null)
     rows.push({
@@ -91,6 +94,7 @@ function borrowRows(
             source: "core",
             formula: "debt ÷ (collateral × LLTV)",
             body: `The ${m.collateral.symbol} price in ${m.loan.symbol} at which the debt reaches the LLTV on all of the collateral, the line the core's health test draws.`,
+            inputs: [read.debt, read.collateral, read.lltv],
           })}
         >
           {price4(head.pos.liquidationPrice)} {m.loan.symbol}
@@ -126,6 +130,13 @@ function borrowRows(
               ? "(active + activating) × price ÷ 1e36 × LLTV, 0 below minActivationAmount"
               : "active × price ÷ 1e36 × LLTV, 0 below minActivationAmount",
             body: `What the position's active collateral backs at the LLTV. The controller's borrow and withdraw checks count active collateral only, and active collateral under ${head.pos.minActivation ? `${formatCompact(head.pos.minActivation.n)} ${m.collateral.symbol}` : "the activation threshold"} backs nothing.${grown}`,
+            inputs: [
+              read.active,
+              ...(g ? [read.activating] : []),
+              read.price,
+              read.lltv,
+              ...(read.minActivation ? [read.minActivation] : []),
+            ],
             raw: cap.raw,
           })}
         >
@@ -143,8 +154,17 @@ function borrowRows(
           info={headFigureProv("Room to borrow", m, head.block, {
             account,
             source: "both",
-            formula: "borrow capacity − debt, not below 0",
+            formula: "max(0, borrow capacity − debt)",
             body: `Borrow capacity less the debt with interest to the block.${grown}`,
+            inputs: [
+              {
+                label: "borrow capacity",
+                value: read.weth(cap!.raw),
+                kind: "chain-derived",
+                note: "active collateral × price × LLTV",
+              },
+              read.debt,
+            ],
             raw: room.raw,
           })}
         >
@@ -233,6 +253,7 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
     surface === "detail" && live?.position && live.user === p.account
       ? { block: live.market.blockNumber, pos: live.position, mkt: live.market }
       : null;
+  const read = head && headRows(m, head.pos, head.mkt.priceRaw);
   // The debt at the head stands where the read's borrow shares are the index's.
   const headDebt =
     head && b && head.pos.borrowShares === b.borrowShares && head.pos.debt.n > 0 ? toAmount(head.pos.debt) : null;
@@ -268,6 +289,7 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
                     source: "core",
                     formula: "collateral × price ÷ 1e36",
                     body: "All of the position's collateral at the oracle's price, rounded down as the core values it.",
+                    inputs: [read!.collateral, read!.price],
                     raw: head.pos.collateralValue.raw,
                   })}
                 >
@@ -294,6 +316,11 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
               source: "core",
               formula: "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))",
               body: "Its borrow shares at the market's totals, with interest accrued to the block as the core accrues it on its next action, rounded up as the core rounds a debt. The market's controller gives the same figure.",
+              inputs: shareRows("Borrow", {
+                shares: head!.pos.borrowShares,
+                assets: head!.mkt.borrowAssets.raw,
+                total: head!.mkt.borrowShares,
+              }),
               raw: headDebt.raw,
             }),
           )
@@ -324,6 +351,7 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
               source: "core",
               formula: "debt ÷ (collateral × price ÷ 1e36)",
               body: "The debt with interest to the block over all of the position's collateral at the oracle's price: active, activating and dust, as the core's health test counts it.",
+              inputs: [read!.debt, read!.collateral, read!.price],
             })}
           >
             {pct(head.pos.ltv)}
@@ -345,8 +373,16 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
                 ? headFigureProv("The WETH the position has lent", m, l.headBlock, {
                     account: p.account,
                     source: "core",
-                    formula: "shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6)",
+                    formula: "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
                     body: "Its supply shares at the market's totals, with interest accrued to the block. Its newest events are not listed here yet.",
+                    inputs:
+                      head && head.block === l.headBlock
+                        ? shareRows("Supply", {
+                            shares: head.pos.supplyShares,
+                            assets: head.mkt.supplyAssets.raw,
+                            total: head.mkt.supplyShares,
+                          })
+                        : [],
                     raw: l.supplied.raw,
                   })
                 : suppliedProv(L.symbol, coords, {
@@ -387,9 +423,10 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
               vv.value,
               L,
               vaultValueProv(m, vCoords, {
-                shares: vv.shares.text,
+                shares: vv.shares.raw,
                 vaultTotalShares: vv.vaultTotalShares,
                 vaultCoreShares: vv.vaultCoreShares,
+                totals: p.totals ?? null,
               }),
             )
           ) : (

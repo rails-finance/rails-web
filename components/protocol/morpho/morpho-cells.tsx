@@ -224,7 +224,10 @@ export function useMorphoCells(
                 after: ctx.collateralAfter,
                 change: ctx.assetsDelta,
                 changeProv: assetsDeltaProv(ctx.collateralSymbol, "collateral", coords, ctx.eventType),
-                beforeProv: collateralBeforeProv(ctx.collateralSymbol, coords),
+                beforeProv: collateralBeforeProv(ctx.collateralSymbol, coords, {
+                  after: ctx.collateralAfter,
+                  change: ctx.assetsDelta,
+                }),
               }),
               ctx.collateralAfter != null ? subDecimal(ctx.collateralAfter, ctx.assetsDelta) : undefined,
               ctx.assetsDelta,
@@ -251,7 +254,7 @@ export function useMorphoCells(
                   after: ctx.debtAfter,
                   change: ctx.debtChange,
                   changeProv: debtChangeProv(ctx.loanSymbol, coords),
-                  beforeProv: debtBeforeProv(ctx.loanSymbol, coords),
+                  beforeProv: debtBeforeProv(ctx.loanSymbol, coords, ctx),
                 }),
                 ctx.debtBefore,
                 ctx.debtChange,
@@ -262,7 +265,7 @@ export function useMorphoCells(
                 interestSincePrevious: {
                   value: ctx.interestSincePrevious,
                   display: fmtMorphoPart(ctx.interestSincePrevious, ctx.debtBefore ?? ctx.debtAfter),
-                  prov: interestSincePreviousProv(ctx.loanSymbol, coords),
+                  prov: interestSincePreviousProv(ctx.loanSymbol, coords, ctx),
                 },
               }
             : {}),

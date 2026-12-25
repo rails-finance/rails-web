@@ -55,7 +55,13 @@ import {
   morphoBorrowRateNowProv,
   morphoYearlyCostProv,
 } from "@/lib/morpho/event-provenance";
-import { capacityProv, morphoHealthFactorProv, type MorphoChainCoords } from "@/lib/morpho/position-provenance";
+import {
+  capacityProv,
+  morphoHeadRows,
+  morphoHealthFactorProv,
+  morphoLtvProv,
+  type MorphoChainCoords,
+} from "@/lib/morpho/position-provenance";
 import { HEALTH_FACTOR_TIP, morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
 import { formatNumber, formatExact } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
@@ -432,6 +438,7 @@ export function useMorphoCardSlots({
     // The live read counts only when it is fresh.
     const chain = live && !live.chainStale ? live : null;
     const readBy = serverReadOf(chain);
+    const rows = chain && morphoHeadRows(chain);
     const chainCoords: MorphoChainCoords | undefined = live
       ? {
           marketId: live.marketId,
@@ -451,7 +458,13 @@ export function useMorphoCardSlots({
               {...figureReceipt(
                 listed
                   ? listed.R.collateralValue(collSym, v.loanSymbol, listed.L.block)
-                  : capacityProv("Collateral value", "collateral × oracle price", chainCoords, readBy),
+                  : capacityProv(
+                      "Collateral value",
+                      "collateral × oracle price",
+                      [rows!.collateral, rows!.oraclePrice],
+                      chainCoords,
+                      readBy,
+                    ),
                 collValue,
                 chain && !listed ? morphoPositionDigits(chain).collateralValue : undefined,
               )}
@@ -572,11 +585,8 @@ export function useMorphoCardSlots({
           ) : null,
         sub: ltvUsable ? (
           <span className="whitespace-nowrap">
-            LTV{" "}
-            <Prov info={capacityProv("Loan-to-value", "live debt ÷ collateral value", chainCoords, readBy)}>
-              {pct(ltvUsable.ltv as number)}
-            </Prov>{" "}
-            · LLTV {pct(lltvNow)}
+            LTV <Prov info={morphoLtvProv(ltvUsable, chainCoords, readBy)}>{pct(ltvUsable.ltv as number)}</Prov> · LLTV{" "}
+            {pct(lltvNow)}
           </span>
         ) : undefined,
       });
@@ -640,7 +650,13 @@ export function useMorphoCardSlots({
           value: (
             <Prov
               {...figureReceipt(
-                capacityProv("Available to borrow", "collateral value × lltv − live debt", chainCoords, readBy),
+                capacityProv(
+                  "Available to borrow",
+                  "collateral value × lltv − live debt",
+                  [rows!.collateralValue, rows!.lltv, rows!.debt],
+                  chainCoords,
+                  readBy,
+                ),
                 Math.max(0, chain.maxBorrow - chain.currentDebt),
                 morphoPositionDigits(chain).room,
               )}
@@ -665,6 +681,17 @@ export function useMorphoCardSlots({
                 info={capacityProv(
                   "Collateral price drop to liquidation",
                   "1 − 1 ÷ health factor",
+                  [
+                    {
+                      label: "health factor",
+                      value: formatExact(hf),
+                      kind: "chain-derived",
+                      note: "collateral value × lltv ÷ live debt",
+                    },
+                    rows!.collateralValue,
+                    rows!.lltv,
+                    rows!.debt,
+                  ],
                   chainCoords,
                   readBy,
                 )}

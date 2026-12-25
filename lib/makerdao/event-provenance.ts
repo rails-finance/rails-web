@@ -16,6 +16,8 @@ import { MAKER_PRICE_FORMULA, makerPriceNote } from "./price-notes";
 import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MakerDripRead } from "./drip";
+import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
+import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -114,23 +116,69 @@ export const inkAfterProv = (collSym: string, coords: MakerCoords): Provenance =
  *  dink) — both inputs are on-chain, so it is chain-derived and shows in the
  *  chain-state view alongside the after it pairs with. Exact (collateral doesn't
  *  accrue). */
-export const inkBeforeProv = (collSym: string, coords: MakerCoords): Provenance => ({
+export const inkBeforeProv = (
+  collSym: string,
+  coords: MakerCoords,
+  row: Pick<MakerDAOContext, "inkAfter" | "dink">,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `Collateral (${collSym}) the vault held BEFORE this event — the urn.ink after minus the signed dink this frob/grab/fork applied (after − change), reconstructed in the browser from the replayed ink and the LogNote dink. Exact (collateral doesn't accrue).`,
   contract: VAT,
   via: "urn.ink after − dink",
   formula: "after − change",
-  // Operand rows: the driver (reconstructTransition) fills the values it
-  // actually subtracted; the vocabulary owns the labels + grain.
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "indexed", note: `replayed urn.ink (${collSym}) after this event` },
-    { label: "change", kind: "chain", pclass: "emitted", note: "the LogNote dink (signed)" },
+    {
+      label: "after",
+      value: row.inkAfter,
+      kind: "chain",
+      pclass: "indexed",
+      note: `replayed urn.ink (${collSym}) after this event`,
+    },
+    { label: "change", value: row.dink, kind: "chain", pclass: "emitted", note: "the LogNote dink (signed)" },
   ]),
 });
 
+/** The debt fields of a row its debt receipts are worked from. */
+export type MakerDebtRow = Pick<
+  MakerDAOContext,
+  "dart" | "artAfter" | "rateAtBlock" | "previousRateAtBlock" | "debtAfter" | "debtChange"
+>;
+
+const rateRow = (row: Pick<MakerDebtRow, "rateAtBlock">): ProvInput => ({
+  label: "rate",
+  value: row.rateAtBlock,
+  kind: "chain-derived",
+  pclass: "indexed",
+  note: "Vat.ilks(ilk).rate at the block, ray",
+});
+
+const owedRow = (label: string, value: string | null | undefined, symbol: string, note?: string): ProvInput => ({
+  label,
+  value: value != null ? `${formatExactDecimal(value)} ${symbol}` : undefined,
+  kind: "chain-derived",
+  pclass: "indexed",
+  ...(note ? { note } : {}),
+});
+
+/** The art the vault held between its previous row and this one. */
+const artBeforeRow = (row: MakerDebtRow): ProvInput => ({
+  label: "art before",
+  value: (row.artAfter != null ? decimalSub(row.artAfter, row.dart) : null) ?? "—",
+  kind: "derived",
+  step: true,
+  note: `art after less dart: art after ${row.artAfter ?? "—"}, dart ${row.dart}`,
+});
+const previousRateRow = (row: MakerDebtRow): ProvInput => ({
+  label: "previous rate",
+  value: row.previousRateAtBlock ?? "—",
+  kind: "chain-derived",
+  pclass: "indexed",
+  note: "the rate at the previous event, ray",
+});
+
 /** Debt owed AFTER this event = urn.art after × the ilk's rate at the block. */
-export const debtAfterProv = (symbol: string, coords: MakerCoords): Provenance => ({
+export const debtAfterProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   verify: stateVerify(coords),
@@ -138,11 +186,14 @@ export const debtAfterProv = (symbol: string, coords: MakerCoords): Provenance =
   contract: VAT,
   via: `${MAKER_VIA} · Σ ±dart → urn.art × rate at the block (Σ captured fold deltas)`,
   formula: "art after × rate ÷ 10^27",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    { label: "art after", value: row.artAfter, kind: "chain", pclass: "indexed", note: "replayed urn.art" },
+    rateRow(row),
+  ]),
 });
 
 /** Debt owed BEFORE this event = debt after − the change. */
-export const debtBeforeProv = (symbol: string, coords: MakerCoords): Provenance => ({
+export const debtBeforeProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${symbol} the vault owed just BEFORE this event — the art before it (art after − dart) times the same block's rate accumulator. It includes the stability fee accrued since the previous row.`,
@@ -150,9 +201,20 @@ export const debtBeforeProv = (symbol: string, coords: MakerCoords): Provenance 
   via: "(urn.art after − dart) × rate at the block",
   formula: "after − change",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "indexed", note: `${symbol} owed after this event (art × rate)` },
-    { label: "change", kind: "chain-derived", pclass: "emitted", note: "dart × rate at the block (signed)" },
+    owedRow("after", row.debtAfter, symbol, "owed after this event (art × rate)"),
+    { ...owedRow("change", row.debtChange, symbol, "dart × rate at the block (signed)"), pclass: "emitted" },
   ]),
+});
+
+/** Debt owed once the vault's previous event had run. */
+export const debtLastProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${symbol} the vault owed once its previous event had run: the normalized debt (art) it held between the two events times the ilk's rate accumulator at the previous event's block.`,
+  contract: VAT,
+  via: "urn.art before × rate at the previous row",
+  formula: "floor(art before × previous rate ÷ 10^27)",
+  inputs: eventInputs(coords, [artBeforeRow(row), previousRateRow(row)]),
 });
 
 /** The collateral a transferred vault held: `give` moves none, so the figure
@@ -163,13 +225,17 @@ export const inkAtGiveProv = (collSym: string, coords: MakerCoords): Provenance 
 });
 
 /** The debt a transferred vault owed, at the transfer's block. */
-export const debtAtGiveProv = (symbol: string, coords: MakerCoords): Provenance => ({
-  ...debtAfterProv(symbol, coords),
+export const debtAtGiveProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
+  ...debtAfterProv(symbol, coords, row),
   summary: `${symbol} the vault owed when it was transferred${atBlock(coords)}. A transfer changes the owner and moves no debt, so this is the normalized debt (art) its last operation left times the ilk's rate accumulator at this block, the stability fee up to the block included.`,
 });
 
 /** The debt this event added or removed = dart × the rate at the block. */
-export const debtChangeProv = (symbol: string, coords: MakerCoords): Provenance => ({
+export const debtChangeProv = (
+  symbol: string,
+  coords: MakerCoords,
+  row: Pick<MakerDebtRow, "dart" | "rateAtBlock">,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
@@ -177,7 +243,10 @@ export const debtChangeProv = (symbol: string, coords: MakerCoords): Provenance 
   contract: VAT,
   via: `${MAKER_VIA} · frob/grab/fork LogNote · dart × rate at the block`,
   formula: "dart × rate ÷ 10^27",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    { label: "dart", value: row.dart, kind: "chain", pclass: "emitted", note: "the Vat LogNote's dart (signed)" },
+    rateRow(row),
+  ]),
 });
 
 /** The debt figure a row's header, spine and explainer draw for this event:
@@ -185,24 +254,24 @@ export const debtChangeProv = (symbol: string, coords: MakerCoords): Provenance 
  *  block's rate, the bare dart with an "art" tag where it does not. One source,
  *  so the three receipts key on the same value. */
 export function debtDeltaOf(
-  ctx: { dart: string; debtChange?: string },
+  ctx: Pick<MakerDebtRow, "dart" | "debtChange" | "rateAtBlock">,
   symbol: string,
   coords: MakerCoords,
 ): { value: number; raw: string; prov: Provenance; suffix?: string } {
   if (ctx.debtChange != null)
-    return { value: Number(ctx.debtChange) || 0, raw: ctx.debtChange, prov: debtChangeProv(symbol, coords) };
+    return { value: Number(ctx.debtChange) || 0, raw: ctx.debtChange, prov: debtChangeProv(symbol, coords, ctx) };
   return { value: Number(ctx.dart) || 0, raw: ctx.dart, prov: dartProv(coords), suffix: "art" };
 }
 
 /** Stability fee accrued between the previous row and this one. */
-export const interestSincePreviousProv = (symbol: string, coords: MakerCoords): Provenance => ({
+export const interestSincePreviousProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Stability fee the debt accrued since the vault's previous event, up to this one${atBlock(coords)} — the debt just before this event less the debt just after the previous one. Art did not move between them, so this is art × (the rate at this block − the rate at the previous row's block) ÷ 10^27.`,
+  summary: `Stability fee the debt accrued since the vault's previous event, up to this one${atBlock(coords)} — the debt just before this event less the debt just after the previous one. Art did not move between them, so this is art × the rate at this block, less art × the rate at the previous event, each rounded down to 1 wei.`,
   contract: VAT,
   via: "urn.art before × (rate at this block − rate at the previous row)",
-  formula: "art before × (rate − previous rate) ÷ 10^27",
-  inputs: eventInputs(coords),
+  formula: "floor(art before × rate ÷ 10^27) − floor(art before × previous rate ÷ 10^27)",
+  inputs: eventInputs(coords, [artBeforeRow(row), rateRow(row), previousRateRow(row)]),
 });
 
 /** Current debt = art × rate — the one §2 multiply, both operands chain reads.
@@ -530,6 +599,8 @@ export const stabilityFeeAprProv = (
   ilk: string,
   /** The vault's debt and the fee on it over a year, as shown. */
   onDebt?: { debt: string; yearly: string },
+  /** The live read's Jug figures; absent where the page has the yearly fee alone. */
+  jug?: Pick<MakerDripRead, "base" | "duty"> | null,
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -537,23 +608,34 @@ export const stabilityFeeAprProv = (
   contract: { name: "Jug", address: MAKER_ADDRESSES.JUG },
   via: "Jug.base + Jug.ilks(ilk).duty · compounded",
   formula: "((base + duty) ÷ RAY) ^ 31,536,000 − 1",
-  ...(onDebt
+  ...(jug || onDebt
     ? {
         inputs: [
-          {
-            label: "debt",
-            value: onDebt.debt,
-            kind: "chain-derived",
-            pclass: "state",
-            note: "art × rate, the Debt figure",
-          },
-          {
-            label: "debt × fee",
-            value: onDebt.yearly,
-            kind: "chain-derived",
-            note: "a year's fee, today's debt and rate held",
-            step: true,
-          },
+          ...(jug
+            ? [
+                { label: "base", value: jug.base, kind: "chain" as const, note: "Jug.base, ray per second" },
+                { label: "duty", value: jug.duty, kind: "chain" as const, note: "Jug.ilks(ilk).duty, ray per second" },
+                { label: "RAY", value: "10^27", kind: "chain" as const, definition: true as const },
+              ]
+            : []),
+          ...(onDebt
+            ? [
+                {
+                  label: "debt",
+                  value: onDebt.debt,
+                  kind: "chain-derived" as const,
+                  pclass: "state" as const,
+                  note: "art × rate, the Debt figure",
+                },
+                {
+                  label: "debt × fee",
+                  value: onDebt.yearly,
+                  kind: "chain-derived" as const,
+                  note: "a year's fee, today's debt and rate held",
+                  step: true as const,
+                },
+              ]
+            : []),
         ],
       }
     : {}),
@@ -884,43 +966,70 @@ export const matAtBlockProv = (ilk: string, coords: MakerCoords): Provenance => 
 });
 
 /** How much more DAI the vault could have drawn after a row. */
-export const roomAtBlockProv = (coords: MakerCoords): Provenance => ({
+export const roomAtBlockProv = (
+  coords: MakerCoords,
+  v: { collateralUsd: string; mat: string; debt: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   summary: `DAI the collateral allows the vault to draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event. The ilk's debt ceiling at this block is not read, and it can allow less.`,
   contract: VAT,
   via: "ink after × price at block ÷ mat − debt after",
-  formula: "ink × price ÷ mat − debt",
-  inputs: eventInputs(coords),
+  formula: "max(0, collateral value ÷ mat − debt)",
+  inputs: eventInputs(coords, [
+    {
+      label: "collateral value",
+      value: v.collateralUsd,
+      kind: "chain-derived",
+      pclass: "oracle",
+      note: "ink after × price",
+    },
+    { label: "mat", value: v.mat, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat at the block" },
+    { label: "debt", value: v.debt, kind: "chain-derived", pclass: "indexed", note: "after the event, art × rate" },
+  ]),
 });
 
 // ── The auction behind a liquidation (Dog.Bark, Clipper.Kick / Take) ────────
 
 const DOG = { name: "Dog", address: MAKER_ADDRESSES.DOG };
 
-export type MakerAuctionFigure = "ratio" | "tab" | "penalty" | "sold" | "raised" | "leftover" | "shortfall";
+export type MakerAuctionFigure =
+  | "ratio"
+  | "tab"
+  | "penalty"
+  | "penalty share"
+  | "sold"
+  | "raised"
+  | "leftover"
+  | "shortfall";
 
 export const auctionProv = (
   figure: MakerAuctionFigure,
   coords: MakerCoords,
   vals: { clip?: string; auctionId?: string; value?: string } = {},
+  /** The figures its formula names. */
+  operands: ProvInput[] = [],
 ): Provenance => {
   const where = vals.auctionId ? ` (auction ${vals.auctionId}${vals.clip ? ` on Clipper ${vals.clip}` : ""})` : "";
   const texts: Record<MakerAuctionFigure, { summary: string; via: string; formula?: string }> = {
     ratio: {
       summary: `Collateral ratio at seizure — the seized collateral at the OSM price of the block divided by the debt the liquidation cleared. The Dog could bark only because it was under the minimum.`,
       via: "Bark.ink × price at block ÷ Bark.due",
-      formula: "ink × price ÷ debt × 100",
+      formula: "collateral value ÷ debt × 100",
     },
     tab: {
       summary: `What the auction had to raise — the Clipper's Kick tab${where}: the debt cleared times the ilk's penalty factor.`,
       via: "Clipper Kick · tab ÷ 10^45",
-      formula: "due × chop",
     },
     penalty: {
       summary: `Liquidation penalty — the auction's tab less the debt cleared (Dog Bark · due)${where}. It went to the protocol's surplus.`,
       via: "Kick.tab − Bark.due",
       formula: "tab − due",
+    },
+    "penalty share": {
+      summary: `The liquidation penalty as a share of the debt cleared${where}, rounded to a whole percent. ${DIFFERENCE_NOTE}`,
+      via: "(Kick.tab − Bark.due) ÷ Bark.due",
+      formula: "penalty ÷ due × 100",
     },
     sold: {
       summary: `Collateral the auction sold — the lot at the Kick less what remained after the closing Take${where}.`,
@@ -947,9 +1056,13 @@ export const auctionProv = (
     pclass: "emitted",
     verify: txVerify(coords),
     summary: t.summary,
-    contract: figure === "ratio" || figure === "penalty" || !vals.clip ? DOG : { name: "Clipper", address: vals.clip },
+    contract:
+      figure === "ratio" || figure.startsWith("penalty") || !vals.clip ? DOG : { name: "Clipper", address: vals.clip },
     via: t.via,
     ...(t.formula ? { formula: t.formula } : {}),
-    inputs: eventInputs(coords, vals.value ? [{ label: figure, value: vals.value, kind: "chain" }] : []),
+    inputs: eventInputs(coords, [
+      ...operands,
+      ...(vals.value ? [{ label: figure, value: vals.value, kind: "chain" as const }] : []),
+    ]),
   };
 };

@@ -444,7 +444,7 @@ function ltvLine(chain: MorphoChainPositionResponse): ReactNode | null {
   return positionNodes("ltv", {
     ltv: (
       <H>
-        <Prov info={morphoLtvProv(coords, serverReadOf(chain))}>{pct(chain.ltv)}</Prov>
+        <Prov info={morphoLtvProv(chain, coords, serverReadOf(chain))}>{pct(chain.ltv)}</Prov>
       </H>
     ),
     lltv: <H>{pct(chain.lltv)}</H>,

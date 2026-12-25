@@ -8,6 +8,9 @@
 // is an event past the first ROWS on a page. A figure with no receipt scope has
 // no receipt to open, and is not read.
 //
+// An input counts as listed where it states a value, and a receipt that lists
+// none is short of every one.
+//
 // scripts/verify/fixtures/receipt-inputs-known.json holds the receipts known to
 // fall short, by page, each figure in a formula as "#". A receipt that falls short and is
 // not in it fails, and so does an entry no receipt needs any more, so the list
@@ -95,7 +98,13 @@ const drawn = (page) =>
         const info = f.memoizedProps?.info;
         if (info?.summary)
           return info.formula
-            ? [{ formula: info.formula, summary: info.summary, labels: (info.inputs ?? []).map((x) => x.label) }]
+            ? [
+                {
+                  formula: info.formula,
+                  summary: info.summary,
+                  labels: (info.inputs ?? []).filter((x) => x.value && x.value !== "—").map((x) => x.label),
+                },
+              ]
             : [];
       }
       return [];
@@ -208,7 +217,8 @@ for (const name of names) {
     const labels = r.labels.filter((l) => !["block", "tx"].includes(l.toLowerCase()));
     const missing = untracedInputs(
       r.formula,
-      labels.map((label) => ({ label })),
+      // A receipt that lists none is short of every one; the audit alone passes it.
+      (labels.length ? labels : ["\u0000"]).map((label) => ({ label })),
     );
     if (missing.length) short.set(entryOf(r.formula), { missing, summary: r.summary });
   }

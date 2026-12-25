@@ -725,7 +725,15 @@ export interface RateStepNote extends MarketNoteBase {
    *  market's own symbol: a Maker vault's chip is its collateral (wstETH) and
    *  its debt is the Vat's own unit (DAI or USDS), so the two part company.
    *  Absent on Polaris, where the market's stable is both. */
-  interest?: { debt: number; before: number; after: number; atBlock: number; symbol?: string };
+  interest?: {
+    debt: number;
+    before: number;
+    after: number;
+    atBlock: number;
+    symbol?: string;
+    /** MakerDAO only: the normalized art and the rate (ray) `debt` is the product of. */
+    debtOf?: { art: string; rate: string };
+  };
   /** How many selected stretches this note merged, when consecutive steps in
    *  the same direction were stated as one (≥ 2 — absent on a note that is
    *  its own single stretch). See `collapseSameDirectionRateSteps`. */

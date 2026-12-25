@@ -25,6 +25,7 @@
 //   rails-ops/decisions/0019-timeline-boundary-card.md
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { previousEventOf, type PreviousEventOf } from "@/lib/shared/event-order";
 import type { TimelineWindow } from "@/lib/shared/timeline-opening-balance";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { earliestHeldTimestamp, folderMembers } from "@/lib/shared/timeline-folder-reductions";
@@ -48,6 +49,8 @@ export type MarkdownHistoryScope = {
    *  and absent from `events`. Zero on an ungrouped page, and where it is not
    *  zero the listed rows are not the history's last N. */
   folderMembers: number;
+  /** Each event's number in the whole history. Null while the opening balance is out. */
+  numbers?: ReadonlyMap<string, number> | null;
 };
 
 type SliceOptions = {
@@ -106,6 +109,29 @@ export function markdownTimelineSlice<T extends BaseActivityEvent>(
   return { rows, heading, firstIndex: total - rows.length + 1 };
 }
 
+/** Each event's number, counted from `first` and past the members of each folder. */
+function numbersPast(events: BaseActivityEvent[], folders: readonly ServedFolder[] | null | undefined, first: number) {
+  const inOrder = [...(folders ?? [])].sort((a, b) => a.ordinalFirst - b.ordinalFirst);
+  let n = first;
+  let next = 0;
+  return new Map(
+    events.map((e) => {
+      for (; next < inOrder.length && inOrder[next].ordinalFirst <= n; next++)
+        n = Math.max(n, inOrder[next].ordinalLast + 1);
+      return [e.id, n++] as const;
+    }),
+  );
+}
+
+/** The export's `PreviousEventOf`, null across an event it does not hold. */
+export function markdownPreviousOf(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+): PreviousEventOf | null {
+  const numbers = history ? history.numbers : numbersPast(events, null, 1);
+  return numbers ? previousEventOf(events, (e) => numbers.get(e.id) ?? 0) : null;
+}
+
 /** Every event the position has — the window's own length only where the page
  *  loaded the whole history. */
 export function markdownTotalEvents(
@@ -153,6 +179,7 @@ export function markdownHistoryScope(
       totalEvents: events.length + members,
       firstTimestamp: earliestHeldTimestamp(events, folders),
       folderMembers: members,
+      numbers: numbersPast(events, folders, 1),
     };
   }
   if (window.state !== "ready") return { totalEvents: null, firstTimestamp: null, folderMembers: members };
@@ -160,6 +187,7 @@ export function markdownHistoryScope(
     totalEvents: window.opening.totalEvents + events.length + members,
     firstTimestamp: window.opening.firstTimestamp,
     folderMembers: members,
+    numbers: numbersPast(events, folders, window.opening.totalEvents + 1),
   };
 }
 

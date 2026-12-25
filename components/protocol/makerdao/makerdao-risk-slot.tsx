@@ -96,6 +96,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
                     yearly: `${amountText(Math.round(yearly * 100) / 100)} ${dsym}`,
                   }
                 : undefined,
+              v.drip,
             ),
             v.readBy,
           )}

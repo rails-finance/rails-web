@@ -44,7 +44,12 @@ import { morphoHasSupply } from "@/lib/morpho/position-legs";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
-import { capacityProv, morphoSupplyNowProv, morphoSupplyRateNowProv } from "@/lib/morpho/position-provenance";
+import {
+  capacityProv,
+  morphoHeadRows,
+  morphoSupplyNowProv,
+  morphoSupplyRateNowProv,
+} from "@/lib/morpho/position-provenance";
 import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
@@ -144,6 +149,7 @@ const roomWithNoDebt = (chain: MorphoChainPositionResponse): ReactNode => (
       capacityProv(
         "Available to borrow",
         "collateral value × lltv",
+        [morphoHeadRows(chain).collateralValue, morphoHeadRows(chain).lltv],
         {
           marketId: chain.marketId,
           marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),

@@ -2,7 +2,9 @@
   "_note": [
     "SYNTHETIC: composed from the page's own types and builders. No figure here was read from the chain or the api; the vault, its addresses and its transactions are made up.",
     "sample: an ETH-A vault given to a second owner, liquidated in January 2026, emptied and used again; governance has raised the minimum ratio since its newest event.",
-    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx)."
+    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx).",
+    "The Jug figures (chain.drip) are made up: a base of 0, the duty that compounds to the yearly fee, and a drip in the read block, so the rate is the stored one.",
+    "previousRateAtBlock is each event's predecessor's made-up rate."
   ],
   "vault": "99999999",
   "summary": {
@@ -38,6 +40,14 @@
     "lseIndex": null
   },
   "chain": {
+    "drip": {
+      "rateStored": "1372739830410956000000000000",
+      "base": "0",
+      "duty": "1000000002145441671308778766",
+      "rho": 1797768011,
+      "timestamp": 1797768011,
+      "rate": "1372739830410956000000000000"
+    },
     "cdpId": "99999999",
     "lse": false,
     "urn": "0x9999999999999999999999999999999999990001",
@@ -156,6 +166,7 @@
             "inkAfter": "100",
             "artAfter": "95871.452347104566287995",
             "rateAtBlock": "1256731243821400000000000000",
+            "previousRateAtBlock": "1250000000000000000000000000",
             "debtAfter": "120484.649555140799999999",
             "debtChange": "29999.999999999999999999",
             "interestSincePrevious": "484.6495551408",
@@ -186,6 +197,7 @@
             "inkAfter": "100",
             "artAfter": "95871.452347104566287995",
             "rateAtBlock": "1263756924467665000000000000",
+            "previousRateAtBlock": "1256731243821400000000000000",
             "debtAfter": "121158.211762425169760379",
             "debtChange": "0",
             "interestSincePrevious": "673.56220728436976038",
@@ -228,6 +240,7 @@
             "inkAfter": "100",
             "artAfter": "80146.9532419284754398",
             "rateAtBlock": "1271900609757199000000000000",
+            "previousRateAtBlock": "1263756924467665000000000000",
             "debtAfter": "101938.958698590545094158",
             "debtChange": "-19999.999999999999999998",
             "interestSincePrevious": "780.746936165375333777",
@@ -267,6 +280,7 @@
             "inkAfter": "90",
             "artAfter": "80146.9532419284754398",
             "rateAtBlock": "1282517856488279000000000000",
+            "previousRateAtBlock": "1271900609757199000000000000",
             "debtAfter": "102789.898675904431808416",
             "debtChange": "0",
             "interestSincePrevious": "850.939977313886714258",
@@ -314,6 +328,7 @@
             "inkAfter": "0",
             "artAfter": "0",
             "rateAtBlock": "1301786654048549000000000000",
+            "previousRateAtBlock": "1282517856488279000000000000",
             "debtAfter": "0",
             "debtChange": "-104334.23409299557698304",
             "interestSincePrevious": "1544.335417091145174624",
@@ -354,6 +369,7 @@
             "inkAfter": "16.401104961297010002",
             "artAfter": "0",
             "rateAtBlock": "1304884424898086000000000000",
+            "previousRateAtBlock": "1301786654048549000000000000",
             "debtAfter": "0",
             "debtChange": "0",
             "isOpen": false
@@ -392,6 +408,7 @@
             "inkAfter": "0",
             "artAfter": "0",
             "rateAtBlock": "1305124841651727000000000000",
+            "previousRateAtBlock": "1304884424898086000000000000",
             "debtAfter": "0",
             "debtChange": "0",
             "isOpen": false
@@ -438,6 +455,7 @@
             "inkAfter": "60",
             "artAfter": "45556.344929897051329266",
             "rateAtBlock": "1317050349239587000000000000",
+            "previousRateAtBlock": "1305124841651727000000000000",
             "debtAfter": "59999.999999999999999999",
             "debtChange": "59999.999999999999999999",
             "isOpen": false
@@ -476,6 +494,7 @@
             "inkAfter": "60",
             "artAfter": "56869.899439306295974994",
             "rateAtBlock": "1325843260623778000000000000",
+            "previousRateAtBlock": "1317050349239587000000000000",
             "debtAfter": "75400.572903956223726462",
             "debtChange": "15000",
             "interestSincePrevious": "400.572903956223726463",
@@ -515,6 +534,7 @@
             "inkAfter": "60",
             "artAfter": "49410.48506914648031729",
             "rateAtBlock": "1340587813435246000000000000",
+            "previousRateAtBlock": "1325843260623778000000000000",
             "debtAfter": "66239.094139621949809609",
             "debtChange": "-9999.999999999999999999",
             "interestSincePrevious": "838.521235665726083146",
@@ -554,6 +574,7 @@
             "inkAfter": "65",
             "artAfter": "49410.48506914648031729",
             "rateAtBlock": "1340655903279192000000000000",
+            "previousRateAtBlock": "1340587813435246000000000000",
             "debtAfter": "66242.458491839604156473",
             "debtChange": "0",
             "interestSincePrevious": "3.364352217654346864",
@@ -593,6 +614,7 @@
             "inkAfter": "65",
             "artAfter": "48672.437715324178387878",
             "rateAtBlock": "1354926611173472000000000000",
+            "previousRateAtBlock": "1340655903279192000000000000",
             "debtAfter": "65947.581091176076904799",
             "debtChange": "-999.999999999999999999",
             "interestSincePrevious": "705.122599336472748325",
@@ -643,6 +665,7 @@
             "inkAfter": "69",
             "artAfter": "44279.039808320141405846",
             "rateAtBlock": "1365685541579261000000000000",
+            "previousRateAtBlock": "1354926611173472000000000000",
             "debtAfter": "60471.244461235349495446",
             "debtChange": "-6000",
             "interestSincePrevious": "523.663370059272590647",
@@ -1362,7 +1385,6 @@
         "dueDai": "104334.23409299557698304",
         "tabDai": "117897.684525085001990835",
         "penaltyDai": "13563.450432089425007795",
-        "chop": 1.13,
         "mat": 1.45,
         "takes": [
           {
