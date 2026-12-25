@@ -44,10 +44,15 @@ export function UnpricedSentence({ census }: { census: readonly VaultCensusRow[]
   return (
     <span data-intro-unpriced data-unpriced-vaults={declined.length} data-unpriced-assets={assets.join(",")}>
       The oracle does not price {assets.length === 1 ? "the asset of" : "the assets of"}{" "}
-      <Prov info={unpricedVaultsProv(declined, held.length)}>{n(declined.length)} held vaults</Prov> (
-      {assets.join(", ")}
-      ). Their <Prov info={unpricedPositionsProv(declined)}>{n(positions)} open positions</Prov> carry no USD figure. An
-      oracle answer of zero counts as a decline.
+      <Prov info={unpricedVaultsProv(declined, held.length)}>
+        {n(declined.length)} held vault{declined.length === 1 ? "" : "s"}
+      </Prov>{" "}
+      ({assets.join(", ")}
+      ). {declined.length === 1 ? "Its" : "Their"}{" "}
+      <Prov info={unpricedPositionsProv(declined)}>
+        {n(positions)} open position{positions === 1 ? "" : "s"}
+      </Prov>{" "}
+      {positions === 1 ? "carries" : "carry"} no USD figure. An oracle answer of zero counts as a decline.
     </span>
   );
 }

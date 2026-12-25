@@ -15,18 +15,22 @@ const vaults = (v: number) => `${n(v)} vault${v === 1 ? "" : "s"}`;
 const LISTED = 20;
 
 /** The blocks a set of rows was censused at, for the end of a clause. */
-function atBlocks(rows: readonly CensusRow[]): string {
+function atBlocks(rows: readonly CensusRow[], read = "census"): string {
   const blocks = rows.map((r) => r.censusBlock);
   const [first, last] = [Math.min(...blocks), Math.max(...blocks)];
   return first === last
-    ? `at census block ${n(first)}`
-    : `each at its last census, from block ${n(first)} to block ${n(last)}`;
+    ? `at ${read} block ${n(first)}`
+    : `each at its last ${read}, from block ${n(first)} to block ${n(last)}`;
 }
 
 const source = (rows: readonly CensusRow[]) => ({ block: Math.max(...rows.map((r) => r.censusBlock)) });
 
 /** One row per vault, or none past LISTED. */
-function rowsOf(rows: readonly CensusRow[], value: (r: CensusRow) => string): { inputs?: ProvInput[] } {
+function rowsOf(
+  rows: readonly CensusRow[],
+  value: (r: CensusRow) => string,
+  at = "census block",
+): { inputs?: ProvInput[] } {
   if (rows.length > LISTED) return {};
   return {
     inputs: rows.map((r) => ({
@@ -34,7 +38,7 @@ function rowsOf(rows: readonly CensusRow[], value: (r: CensusRow) => string): { 
       value: value(r),
       kind: "chain-derived",
       pclass: "state",
-      note: `census block ${n(r.censusBlock)}`,
+      note: `${at} ${n(r.censusBlock)}`,
       contract: { name: r.symbol ?? "vault", address: r.vault },
     })),
   };
@@ -86,16 +90,23 @@ export const unprovenCountProv = (census: readonly (CensusRow & Pick<VaultCensus
   };
 };
 
-/** `declined` of the `held` vaults: those whose asset the oracle does not price. */
-export const unpricedVaultsProv = (declined: readonly CensusRow[], held: number): Provenance => ({
-  kind: "chain-derived",
-  pclass: "oracle",
-  source: source(declined),
-  summary: `Held vaults with no price — ${n(declined.length)} of the ${vaults(held)} that have been held, ${atBlocks(declined)}. The census asked the Aave V3 oracle for the price of each vault's asset, and for these the call failed or answered zero.`,
-  via: "vault census · IAaveOracle.getAssetPrice(asset) @ the census block",
-  rule: "count of held vaults whose asset the oracle does not price",
-  ...rowsOf(declined, () => "no price"),
-});
+/** `declined` of the `held` vaults: those whose asset the oracle does not
+ *  price, each asked at the block its price pass ran on. */
+export const unpricedVaultsProv = (
+  declined: readonly (CensusRow & Pick<VaultCensusRow, "pricedBlock">)[],
+  held: number,
+): Provenance => {
+  const asked = declined.map((c) => ({ ...c, censusBlock: c.pricedBlock ?? c.censusBlock }));
+  return {
+    kind: "chain-derived",
+    pclass: "oracle",
+    source: source(asked),
+    summary: `Held vaults with no price — ${n(declined.length)} of the ${vaults(held)} that have been held, ${atBlocks(asked, "price read")}. The census asked the Aave V3 oracle for the price of each vault's asset and, where that asset is a wrapper, of the token it wraps. For these no call gave a price: each failed or answered zero.`,
+    via: "vault census · IAaveOracle.getAssetPrice(asset), then of the wrapped token @ the price read's block",
+    rule: "count of held vaults whose asset the oracle does not price",
+    ...rowsOf(asked, () => "no price", "price read at block"),
+  };
+};
 
 /** The open positions in those vaults, which therefore carry no USD figure. */
 export const unpricedPositionsProv = (declined: readonly CensusRow[]): Provenance => ({

@@ -21,6 +21,7 @@ const row = (d, over = {}) => ({
   vault: addr(d),
   symbol: `V${d}`,
   censusBlock: 26_300_000,
+  loadedAt: "2026-12-14T06:00:00Z",
   participants: 9,
   liveCount: 4,
   sumMatches: true,
@@ -52,6 +53,9 @@ const served = {
 stub("lib/shared/listing-ssr.ts", { ssrHop: async () => ({}) });
 stub("lib/api/fetch-vault-positions.ts", { fetchVaultPositions: async () => ({ census: served.census }) });
 stub("lib/sources/chain/aave-ethereum-vault-directory.ts", { loadAaveEthereumVaultDirectory: async () => served.aave });
+stub("lib/metamorpho/vault-roster.ts", {
+  loadMetaMorphoVaultRoster: async () => ({ vaults: served.census, censusBlock: 26_200_000 }),
+});
 stub("lib/yearn/vault-census.ts", { loadYearnCensus: async () => served.yearnCensus });
 stub("lib/yearn/vault-roster.ts", { loadYearnVaultRoster: async () => served.roster });
 stub("lib/sources/chain/yearn-ethereum-vault-directory.ts", {
@@ -71,6 +75,8 @@ const { createElement: h, isValidElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { Prov } = await load("../../components/shared/provenance.tsx");
 const { UnpricedSentence } = await load("../../components/vaults/unpriced-sentence.tsx");
+const { LastCensus, UnprovenSentence } = await load("../../components/vaults/census-sentences.tsx");
+const { MetaMorphoVaultsInfo } = await load("../../components/vaults/metamorpho-vaults-info.tsx");
 const { AaveVaultsInfo } = await load("../../components/vaults/aave-vaults-info.tsx");
 const yearnPage = await load("../../app/(app)/ethereum/yearn/vaults/(views)/info/page.tsx");
 const YearnVaultsInfoPage = yearnPage.default ?? yearnPage;
@@ -84,7 +90,7 @@ function receipts(node, out = new Map()) {
   if (Array.isArray(node)) for (const x of node) receipts(x, out);
   else if (isValidElement(node)) {
     if (node.type === Prov) out.set(text(node.props.children), node.props.info);
-    else if (node.type === UnpricedSentence) receipts(UnpricedSentence(node.props), out);
+    else if ([LastCensus, UnprovenSentence, UnpricedSentence].includes(node.type)) receipts(node.type(node.props), out);
     else for (const v of Object.values(node.props)) receipts(v, out);
   } else if (node && typeof node === "object" && Object.getPrototypeOf(node) === Object.prototype)
     for (const v of Object.values(node)) receipts(v, out);
@@ -93,7 +99,7 @@ function receipts(node, out = new Map()) {
 const values = (info) => (info.inputs ?? []).map((i) => [i.label, i.value]);
 
 test("Yearn: each figure in the text has its receipt", async () => {
-  served.yearnCensus = [row(1), row(2, { censusBlock: 26_100_000 })];
+  served.yearnCensus = [row(1), row(2, { censusBlock: 26_100_000, loadedAt: "2026-11-09T06:00:00Z" })];
   const page = await YearnVaultsInfoPage();
   const got = receipts(page);
   assert.deepEqual(
@@ -103,7 +109,7 @@ test("Yearn: each figure in the text has its receipt", async () => {
       "two of the three factories",
       "1 of the 3 vaults on the roster are endorsed at block 26,400,000",
       "2 different assets",
-      "census block 26,300,000",
+      "each vault’s last census (9 Nov 2026 to 14 Dec 2026, up to block 26,300,000)",
     ],
   );
   // The factories' vaults add up to the roster.
@@ -113,7 +119,7 @@ test("Yearn: each figure in the text has its receipt", async () => {
     ["3.1.0 factory", "0"],
   ]);
   assert.match(
-    got.get("census block 26,300,000").summary,
+    got.get("each vault’s last census (9 Nov 2026 to 14 Dec 2026, up to block 26,300,000)").summary,
     /1 vault was last counted at an earlier block, the oldest at block 26,100,000/,
   );
 });
@@ -146,7 +152,7 @@ test("Aave V3: each figure in the text has its receipt", async () => {
     row(2, { participants: 0, liveCount: 0, censusBlock: 26_290_000 }),
     row(3, { participants: 0, liveCount: 0 }),
     row(4, { sumMatches: false }),
-    row(5, { oraclePriceE8: null, liveCount: 1_200 }),
+    row(5, { oraclePriceE8: null, liveCount: 1_200, pricedBlock: 26_280_000 }),
     row(6, { oraclePriceE8: null, liveCount: 34 }),
   ];
   const page = await AaveVaultsInfo();
@@ -157,9 +163,9 @@ test("Aave V3: each figure in the text has its receipt", async () => {
       "Aave’s contracts name 18 vaults at block 26,400,000",
       "13 static aTokens",
       "4 stake tokens",
-      "census block 26,300,000",
-      "2 catalogued vaults have never been held as of block 26,290,000",
-      "1 vaults",
+      "each vault’s last census (14 Dec 2026, up to block 26,300,000)",
+      "2 catalogued vaults have never been held as of each one’s last census, up to block 26,300,000",
+      "1 vault",
       "2 held vaults",
       "1,234 open positions",
     ],
@@ -170,17 +176,42 @@ test("Aave V3: each figure in the text has its receipt", async () => {
     18,
   );
   assert.match(
-    got.get("2 catalogued vaults have never been held as of block 26,290,000").summary,
+    got.get("2 catalogued vaults have never been held as of each one’s last census, up to block 26,300,000").summary,
     /2 of the 6 vaults .* from block 26,290,000 to block 26,300,000/,
   );
   assert.deepEqual(values(got.get("1,234 open positions")), [
     ["V5", "1,200"],
     ["V6", "34"],
   ]);
-  assert.match(got.get("2 held vaults").summary, /2 of the 4 vaults that have been held/);
+  // The oracle's answer stands at the block its price was read at.
+  assert.match(
+    got.get("2 held vaults").summary,
+    /2 of the 4 vaults that have been held, each at its last price read, from block 26,280,000 to block 26,300,000/,
+  );
   // The page draws every one of them inside its receipts scope, and the count
   // of Aave's pages in Sources with them.
   assert.equal(renderToStaticMarkup(page).match(/data-prov-covered=""/g).length, got.size + 1);
+});
+
+test("Morpho: each census figure in the text has its receipt, on both chains", async () => {
+  served.census = [
+    row(1),
+    row(2, { participants: 0, liveCount: 0 }),
+    row(3, { sumMatches: false }),
+    row(4, { sumMatches: false, oraclePriceE8: null, liveCount: 7 }),
+  ];
+  for (const chainId of [1, 8453])
+    assert.deepEqual(
+      [...receipts(await MetaMorphoVaultsInfo({ chainId })).keys()],
+      [
+        `the 4 vaults the two MetaMorpho factories had made on ${chainId === 1 ? "Ethereum" : "Base"} at block 26,200,000`,
+        "each vault’s last census (14 Dec 2026, up to block 26,300,000)",
+        "1 of the 4 catalogued vaults have never been held",
+        "2 vaults",
+        "1 held vault",
+        "7 open positions",
+      ],
+    );
 });
 
 test("a list past twenty is stated by its rule and its count", async () => {
@@ -195,5 +226,5 @@ test("no census leaves its figures unstated", async () => {
   served.census = [];
   served.yearnCensus = [];
   assert.equal(receipts(await AaveVaultsInfo()).size, 3);
-  assert.ok(![...receipts(await YearnVaultsInfoPage()).keys()].some((k) => k.startsWith("census block")));
+  assert.ok(![...receipts(await YearnVaultsInfoPage()).keys()].some((k) => k.includes("census")));
 });

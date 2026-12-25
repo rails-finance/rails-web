@@ -21,7 +21,7 @@ import { GlossaryLink, ProtocolInfoPage, type InfoTerm, type InfoView } from "@/
 import { Prov } from "@/components/shared/provenance";
 import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { loadYearnCensus } from "@/lib/yearn/vault-census";
-import { holdersCensusBlockProv } from "@/lib/vaults/census-provenance";
+import { LastCensus } from "@/components/vaults/census-sentences";
 import {
   yearnEndorsedCountProv,
   yearnOldRegistryProv,
@@ -106,7 +106,6 @@ export default async function YearnVaultsInfoPage() {
   const { vaults, factories, censusBlock } = roster;
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
   const endorsed = data.rows.filter((r) => r.endorsed === true).length;
-  const holdersBlock = census.length > 0 ? Math.max(...census.map((c) => c.censusBlock)) : null;
   const made = factories.map((f) => ({
     ...f,
     vaults: vaults.filter((v) => v.factory.toLowerCase() === f.address.toLowerCase()).length,
@@ -218,11 +217,10 @@ export default async function YearnVaultsInfoPage() {
             An empty vault answered zero to <code>totalAssets()</code>. A vault never funded looks the same as one whose
             holders have all left.
           </li>
-          {holdersBlock != null && (
+          {census.length > 0 && (
             <li>
-              Holders counts every address holding a share at{" "}
-              <Prov info={holdersCensusBlockProv(census)}>census block {n(holdersBlock)}</Prov>. It is a floor, since
-              one address is often a wrapper.
+              Holders counts every address holding a share at <LastCensus census={census} />. It is a floor, since one
+              address is often a wrapper.
             </li>
           )}
           <li>

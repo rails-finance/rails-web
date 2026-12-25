@@ -31,6 +31,7 @@ import {
   type MenuSection,
 } from "@/components/shared/protocol-info-page";
 import { Prov } from "@/components/shared/provenance";
+import { LastCensus, UnprovenSentence } from "@/components/vaults/census-sentences";
 import { hasUnpricedSentence, UnpricedSentence } from "@/components/vaults/unpriced-sentence";
 import { loadMetaMorphoCensus } from "@/components/vaults/metamorpho-roster-page";
 import { metaMorphoVaultRosterHref, metaMorphoVaultsListingHref } from "@/lib/vaults/routes";
@@ -38,7 +39,7 @@ import { loadMetaMorphoVaultRoster, type MetaMorphoChainId } from "@/lib/metamor
 import { vaultDirectoryCensusProv } from "@/lib/morpho-base/vault-provenance";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { chainMeta } from "@/lib/shared/chains";
-import { censusDays } from "@/lib/vaults/census-age";
+import { neverHeldCountProv } from "@/lib/vaults/census-provenance";
 import { metaMorphoLead } from "@/lib/vaults/family-leads";
 import { MORPHO_VAULT_V1_ROLES_DOCS } from "@/lib/vaults/family-docs";
 
@@ -116,8 +117,6 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
   const chain = chainId === 1 ? "Ethereum" : "Base";
   const neverHeld = census.filter((c) => c.participants === 0).length;
   const unproven = census.filter((c) => !c.sumMatches);
-  const censusBlock = census.length > 0 ? Math.max(...census.map((c) => c.censusBlock)) : null;
-  const censusOn = censusDays(census);
   const menu: readonly [MenuSection, ...MenuSection[]] = [
     { key: "roster", label: "Vault roster", href: metaMorphoVaultRosterHref(chainId) },
     { key: "positions", label: "Vault positions", href: metaMorphoVaultsListingHref(chainId) },
@@ -170,11 +169,10 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
           <li>
             An empty vault answered zero to <code>totalAssets()</code>.
           </li>
-          {censusBlock != null && (
+          {census.length > 0 && (
             <li>
-              Holders counts every address holding a share at each vault&rsquo;s last census (
-              {censusOn && `${censusOn}, `}up to block {n(censusBlock)}). It is a floor, since one address is often a
-              wrapper.
+              Holders counts every address holding a share at <LastCensus census={census} />. It is a floor, since one
+              address is often a wrapper.
             </li>
           )}
         </ul>
@@ -197,15 +195,16 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
           <li>Transfers, first seen, last activity and the kind of holding address all come from that sweep.</li>
           {neverHeld > 0 && (
             <li data-intro-empty>
-              {n(neverHeld)} of the {n(census.length)} catalogued vaults have never been held: the sweep found no{" "}
-              <code>Transfer</code> in their whole life. The roster marks each &ldquo;no holder yet&rdquo;, and the
-              vault filter leaves them out.
+              <Prov info={neverHeldCountProv(census)}>
+                {n(neverHeld)} of the {n(census.length)} catalogued vaults have never been held
+              </Prov>
+              : the sweep found no <code>Transfer</code> in their whole life. The roster marks each &ldquo;no holder
+              yet&rdquo;, and the vault filter leaves them out.
             </li>
           )}
           {unproven.length > 0 && (
             <li data-intro-unproven>
-              {n(unproven.length)} vaults failed the Σ <code>balanceOf</code> check at the last sweep, so their holder
-              sets are not stated as whole: {unproven.map((c) => c.symbol ?? c.vault).join(", ")}.
+              <UnprovenSentence census={census} />
             </li>
           )}
         </ul>
