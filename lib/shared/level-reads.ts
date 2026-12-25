@@ -126,7 +126,8 @@ const inTurn = (job: () => Promise<void>): Promise<void> => (turn = turn.then(jo
 
 /** Every pick's answer, a missed one absent; `live` false stops before the next
  *  group. `progress` is told the picks answered so far, and `unread` takes those
- *  answered to no use. `stop` ends the request under way and gives up its turn. */
+ *  answered to no use. `stop` ends the request under way, gives up its turn and
+ *  drops the groups behind it: a page aborts it when it is left. */
 export async function readGroups<P, R>(
   groups: readonly (readonly P[])[],
   f: GroupedReads<P, R>,
@@ -136,6 +137,7 @@ export async function readGroups<P, R>(
   stop?: AbortSignal,
 ): Promise<Map<P, R>> {
   const got = new Map<P, R>();
+  const on = () => live() && !stop?.aborted;
   const all = groups.flat();
   const takeHeld = (ps: readonly P[]) => {
     for (const p of ps) {
@@ -150,7 +152,7 @@ export async function readGroups<P, R>(
       await inTurn(async () => {
         takeHeld(g);
         const need = g.filter((p) => !got.has(p));
-        if (need.length === 0 || !live()) return;
+        if (need.length === 0 || !on()) return;
         const job = () => ask(f.url(need), stop);
         const answer = await until(f.slot ? f.slot(job) : job(), stop);
         for (const p of need) {
@@ -168,7 +170,7 @@ export async function readGroups<P, R>(
   await pass(groups);
   // A refused pick stays missing; it is not asked again.
   const again = all.filter((p) => !got.has(p) && !unread.refused.has(p));
-  if (again.length > 0 && live()) {
+  if (again.length > 0 && on()) {
     await until(new Promise((go) => setTimeout(go, RETRY_AFTER_MS)), stop);
     await pass(fewestGroups(again, f));
   }

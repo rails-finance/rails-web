@@ -19,6 +19,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent, FrankencoinContext } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
+import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { frankencoinEventMovesZchf, loadFrankencoinEventReads } from "@/lib/frankencoin/use-event-read";
 import {
   frankencoinFlowEvents,
@@ -101,10 +102,11 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
   );
   const readKey = rowsRead ? rowsRead.map((e) => e.id).join("|") : null;
   const [reads, setReads] = useState<{ key: string; map: Map<string, FrankencoinEventRead | null> } | null>(null);
+  const stop = useLeaveSignal((rowsRead?.[0]?.context?.data as FrankencoinContext | undefined)?.position ?? "");
   useEffect(() => {
     if (!rowsRead || readKey == null) return;
     let live = true;
-    loadFrankencoinEventReads(rowsRead, () => live).then((map) => {
+    loadFrankencoinEventReads(rowsRead, () => live, stop.current).then((map) => {
       if (live) setReads({ key: readKey, map });
     });
     return () => {

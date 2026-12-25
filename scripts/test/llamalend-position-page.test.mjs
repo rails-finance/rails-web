@@ -33,9 +33,8 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { llamalendFlowEvents, llamalendFlowMarks, llamalendFlowReplay, llamalendFlowTimeline } = await import(
-  ROOT + "lib/llamalend/flows.ts"
-);
+const { llamalendFlowEvents, llamalendFlowFacts, llamalendFlowMarks, llamalendFlowReplay, llamalendFlowTimeline } =
+  await import(ROOT + "lib/llamalend/flows.ts");
 const { assetsAt, buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { LLAMALEND_PAGE_FIXTURE_NAMES, llamalendPageFixturePath, readLlamalendPageFixture } = await import(
   ROOT + "lib/llamalend/position-page-fixture.ts"
@@ -91,6 +90,42 @@ test("a row with no price takes one within 7 days and names its day, else none, 
   // Unpriced a day ago, with today's price in hand.
   const late = llamalendFlowReplay([at(0, 3000), at(30, null)], { ...opts, now: rows[2].ts + 31 * DAY });
   assert.equal(late.replayed[1].price, null);
+});
+
+test("a row past the blocks the page asks for says it was not asked for, a failed one that it was not read", () => {
+  const bare = events.map((e, i) => {
+    const raw = Object.fromEntries(Object.entries(e.context.data.raw).filter(([k]) => !/AtBlock$|Before$/.test(k)));
+    if (i === 0) delete raw.debtAfter;
+    return { ...e, context: { ...e.context, data: { ...e.context.data, raw } } };
+  });
+  const blocks = bare.map((e) => e.blockNumber).sort((a, b) => a - b);
+  const said = (asked, prices) => {
+    const rp = llamalendFlowReplay(llamalendFlowEvents(bare, prices, null, asked), opts);
+    const t = llamalendFlowTimeline(llamalendFlowEvents(bare, prices, null, asked), opts);
+    return { why: t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why), facts: llamalendFlowFacts(rp, t) };
+  };
+  // Every block asked for and none answered.
+  const failed = said(new Set(blocks));
+  assert.ok(failed.why.length > 0);
+  assert.ok(failed.why.every((w) => !/ask/.test(w)));
+  assert.equal(failed.facts.notAsked, 0);
+  // The newest alone asked for, and answered.
+  const past = said(new Set(blocks.slice(-1)), new Map([[blocks.at(-1), 2000]]));
+  const why = past.why.join("\n");
+  assert.match(
+    why,
+    /WETH has no figure at an event where the page did not ask for the AMM's oracle price at the block, and read none within 7 days of it\. It asks for the newest 36 blocks the server has not stored\./,
+  );
+  assert.match(
+    why,
+    /Balances at this row not asked for: .* The page asks for the newest 36 blocks not stored\. The next row/,
+  );
+  assert.equal(past.facts.notAsked, blocks.length - 1);
+  // One within 7 days of a price names its day and the reason.
+  bare[1].timestamp = bare[0].timestamp + 3 * DAY;
+  const near = said(new Set(blocks.slice(0, 1)), new Map([[blocks[0], 2000]]));
+  assert.equal(near.facts.pricing.nearest, 1);
+  assert.match(near.why.join("\n"), /the nearest: the page did not ask for the one at the event's block\./);
 });
 
 test("an event with no price near it leaves its collateral line with no figure and the debt as it was", () => {

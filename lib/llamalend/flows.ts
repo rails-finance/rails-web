@@ -240,6 +240,9 @@ export interface LlamalendFlowEvent {
   /** The AMM's oracle price at the row's block (borrowed per collateral),
    *  where the server stored it or the page read it. */
   price: number | null;
+  /** The page did not ask for the row's block: it lies past the newest
+   *  LLAMALEND_BLOCK_READS not stored. */
+  notAsked?: true;
   /** The borrowed token the AMM holds in the position's bands after the
    *  row, base units: the server's stored user_state at the row's block,
    *  where the row is the position's last in it; else null. */
@@ -286,11 +289,13 @@ export interface LlamalendStateRead {
  *  not this position's), each with the price at its block (the server's
  *  stored price, else the page's read), and a row with no after-image given
  *  the position at the end of its block (the server's stored state, else the
- *  page's read) where it is the position's last row in that block. */
+ *  page's read) where it is the position's last row in that block. `asked`
+ *  names the blocks the page read. */
 export function llamalendFlowEvents(
   events: BaseActivityEvent[],
   prices?: Map<number, number> | null,
   states?: Map<number, LlamalendStateRead> | null,
+  asked?: ReadonlySet<number>,
 ): LlamalendFlowEvent[] {
   const rows = events
     .filter(isLlamalendEvent)
@@ -337,6 +342,7 @@ export function llamalendFlowEvents(
       collDecimals: c.collateralDecimals,
       debtDecimals: c.borrowedDecimals,
       price: p != null && p > 0 ? p : null,
+      ...(asked && !asked.has(e.blockNumber) ? { notAsked: true as const } : {}),
       convAfter: stored && lastInBlock ? (sDebt > ZERO ? sConv : ZERO) : null,
       stored,
       before: bColl != null && bConv != null ? { coll: bColl, conv: bConv } : null,
@@ -690,11 +696,19 @@ const CONV = "conv";
 /** Whether a balance moved by more than the AMM's rounding. */
 const tolOf = (amount: number, decimals: number) => Math.max(1000 / 10 ** decimals, amount * 1e-6);
 
+/** Which blocks the page asks for, where a row's is not among them. */
+const ASKS_FOR = `It asks for the newest ${LLAMALEND_BLOCK_READS} blocks the server has not stored.`;
+
 /** Why a row's price is not its block's: the day it is from, or that it has none. */
-const unpricedWhy = (symbol: string, r: LlamalendReplayed): string =>
-  r.near != null
+const unpricedWhy = (symbol: string, r: LlamalendReplayed): string => {
+  if (r.ev.notAsked)
+    return r.near != null
+      ? `${symbol} priced at the AMM's oracle price of ${formatDate(r.near * DAY_S)}, the nearest: the page did not ask for the one at the event's block. ${ASKS_FOR}`
+      : `${symbol} has no figure at an event where the page did not ask for the AMM's oracle price at the block, and read none within ${NEAR_DAYS} days of it. ${ASKS_FOR}`;
+  return r.near != null
     ? `${symbol} priced at the AMM's oracle price of ${formatDate(r.near * DAY_S)}, the nearest: the one at the event's block was not read.`
     : `${symbol} has no figure at an event where the AMM's oracle price at the block was not read, nor one within ${NEAR_DAYS} days of it.`;
+};
 
 /** A collateral leg at its row's price; with none it has no figure. */
 const collLeg = (r: LlamalendReplayed, l: LlamalendLeg, symbol: string, grain: number): FlowLeg =>
@@ -714,7 +728,7 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
     }
     const liq = r.ev.kind === "liquidation" && !r.ev.self;
     // What the row's figures rest on that the page did not read: its block's
-    // oracle price (past the reads' cap, or not landed), and its balances
+    // oracle price (not asked for past LLAMALEND_BLOCK_READS, or not landed), and its balances
     // where the row states none and no read stood in.
     const unsure: FlowUnsure[] = [];
     if (r.priceFrom !== "row" && (r.coll > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket) && !l.conv)))
@@ -723,7 +737,7 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
         why: unpricedWhy(o.collSymbol, r),
         held: true,
       });
-    const unread = `Balances at this row not read: it states none, the server has not stored its block yet, and the page reads the newest ${LLAMALEND_BLOCK_READS} blocks not stored; the next row that states its balances settles both sides.`;
+    const unread = `Balances at this row not ${r.ev.notAsked ? "asked for" : "read"}: it states none and the server has not stored its block yet. ${r.ev.notAsked ? `The page asks for the newest ${LLAMALEND_BLOCK_READS} blocks not stored. ` : ""}The next row that states its balances settles both sides.`;
     if (!r.collStated) unsure.push({ side: "collateral", why: unread, untilNext: true });
     if (!r.debtStated) unsure.push({ side: "debt", why: unread, untilNext: true });
     if (r.convUnread)
@@ -962,7 +976,7 @@ export function llamalendFlowWords(
     linePrices: `in ${debtSymbol}, with the collateral at the oracle price of its latest priced event and the debt grown at the market's rate since the last event`,
     moment: {
       noPrice: {
-        collateral: `No oracle price is recorded for this day, so the ${collSymbol} is stated in tokens.`,
+        collateral: `No oracle price was read for this day, so the ${collSymbol} is stated in tokens.`,
       },
       notes: [
         withConv
@@ -1059,6 +1073,9 @@ export interface LlamalendFlowFacts {
   /** Rows valued at their block's oracle price, at the nearest read row's
    *  within 7 days, and with no figure. */
   pricing: Record<LlamalendPriceFrom, number>;
+  /** Of the rows not at their block's price, those whose block the page did
+   *  not ask for. */
+  notAsked: number;
   /** Rows before which the AMM had sold collateral, or bought it back. */
   softSold: number;
   boughtBack: number;
@@ -1099,6 +1116,7 @@ export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeli
   const liq = rp.replayed.filter((r) => r.ev.kind === "liquidation");
   return {
     pricing,
+    notAsked: rp.replayed.filter((r) => r.priceFrom !== "row" && r.ev.notAsked).length,
     softSold: has(LL.softSold),
     boughtBack: has(LL.boughtBack),
     softSinceLast: pend === LL.softSold ? "sold" : pend === LL.boughtBack ? "bought" : null,

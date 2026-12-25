@@ -58,6 +58,7 @@ import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import { cutGroups, daysOf, LevelReads, readGroups } from "@/lib/shared/level-reads";
+import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { useLevelGroups } from "@/hooks/useLevelGroups";
 import type { HealthPick } from "@/hooks/useFlowsHealth";
 import { withChanges } from "@/lib/shared/flows-changes";
@@ -93,6 +94,7 @@ async function loadStatesAt(
   blocks: readonly number[],
   fixture: LlamalendFixtureReads | undefined,
   live: () => boolean,
+  stop?: AbortSignal,
 ): Promise<Map<number, StateAt>> {
   const out = new Map<number, StateAt>();
   const take = (block: number, a: LlamalendStateAt | null | undefined) => {
@@ -107,6 +109,8 @@ async function loadStatesAt(
       llamalendEventStateGroups<{ blockNumber: number }>(controller, user),
       live,
       () => {},
+      undefined,
+      stop,
     );
     for (const [p, r] of reads) take(p.blockNumber, r.after);
   }
@@ -212,10 +216,11 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     prices: Map<number, number>;
     states: Map<number, LlamalendStateRead>;
   } | null>(null);
+  const stop = useLeaveSignal(`${p.controller}:${p.user}`);
   useEffect(() => {
     if (!blocks || !blocksKey) return;
     let live = true;
-    loadStatesAt(p.controller, p.user, blocks, fixture, () => live).then((at) => {
+    loadStatesAt(p.controller, p.user, blocks, fixture, () => live, stop.current).then((at) => {
       if (!live) return;
       const prices = new Map<number, number>();
       const states = new Map<number, LlamalendStateRead>();
@@ -233,8 +238,8 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   }, [blocksKey]);
   const got = reads != null && reads.key === blocksKey ? reads : null;
   const rows = useMemo(
-    () => (source && got ? llamalendFlowEvents(source, got.prices, got.states) : null),
-    [source, got],
+    () => (source && got ? llamalendFlowEvents(source, got.prices, got.states, new Set(blocks)) : null),
+    [source, got, blocks],
   );
 
   // The market's discount and policy setter logs

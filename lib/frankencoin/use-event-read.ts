@@ -89,10 +89,12 @@ interface RowPick {
 
 /** The reads of several rows of one position, GROUP_BLOCKS a request, by event
  *  id: the Lifetime flows replay splits every mint and repayment with the
- *  cards' reads. One that failed is null; a kind that reads nothing is absent. */
+ *  cards' reads. One that failed is null; a kind that reads nothing is absent.
+ *  `stop` drops the groups not yet answered. */
 export async function loadFrankencoinEventReads(
   events: readonly BaseActivityEvent[],
   live: () => boolean = () => true,
+  stop?: AbortSignal,
 ): Promise<Map<string, FrankencoinEventRead | null>> {
   const out = new Map<string, FrankencoinEventRead | null>();
   const picks: RowPick[] = [];
@@ -121,7 +123,7 @@ export async function loadFrankencoinEventReads(
     },
   };
   const [got] = await Promise.all([
-    readGroups(cutGroups(picks), groups, live, () => {}),
+    readGroups(cutGroups(picks), groups, live, () => {}, undefined, stop),
     ...alone.map(async (a) => void out.set(a.id, await load(a.url))),
   ]);
   for (const p of picks) out.set(p.id, got.get(p) ?? null);
@@ -195,7 +197,7 @@ export function useFrankencoinEventRead(
 /** Start every read the timeline's cards will ask for, so
  *  the figures are in place when a card opens. At most `cap` of them, newest
  *  first. */
-export function prefetchFrankencoinEventReads(events: BaseActivityEvent[], cap = 24): void {
+export function prefetchFrankencoinEventReads(events: BaseActivityEvent[], stop?: AbortSignal, cap = 24): void {
   const rows: BaseActivityEvent[] = [];
   for (let i = events.length - 1; i >= 0 && rows.length < cap; i--) {
     const e = events[i];
@@ -204,7 +206,7 @@ export function prefetchFrankencoinEventReads(events: BaseActivityEvent[], cap =
     if (ctx.eventType === "ownership_transferred") continue;
     if (frankencoinEventReadUrl(ctx, e.txHash, e.id)) rows.push(e);
   }
-  void loadFrankencoinEventReads(rows);
+  void loadFrankencoinEventReads(rows, undefined, stop);
 }
 
 /** The split of a mint or a repayment, from the receipt, in ZCHF. */
