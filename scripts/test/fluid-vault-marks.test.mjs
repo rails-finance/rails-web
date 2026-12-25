@@ -1,4 +1,4 @@
-// A Fluid vault's page draws native ETH with ETH's mark and WETH with the wrapped one.
+// Fluid's vault pages draw native ETH with ETH's mark and WETH with the wrapped one.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const marks = JSON.parse(
+const { marks, pairs } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -29,4 +29,8 @@ test("Fluid: a vault's ETH wears ETH's mark, its WETH the wrapped one", () => {
     assert.ok(srcs.length > 0, symbol);
     assert.deepEqual([...new Set(srcs)], [`/icons/tokens/${symbol.toLowerCase()}.png`]);
   }
+});
+
+test("Fluid: the vault list's pair marks do the same", () => {
+  assert.deepEqual(pairs, ["/icons/tokens/eth.png", "/icons/tokens/weth.png"]);
 });

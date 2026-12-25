@@ -303,7 +303,10 @@ function rosterRow(v: FluidVaultRow, block: number, readBy?: ServerRead): Groupe
   return {
     key: v.vault,
     href: fluidVaultHref(v.vaultId),
-    icons: { first: { symbol: colOf(v) }, second: { symbol: debtOf(v) } },
+    icons: {
+      first: { symbol: colOf(v), address: fluidLegAddress(v.supplySymbol) },
+      second: { symbol: debtOf(v), address: fluidLegAddress(v.borrowSymbol) },
+    },
     name: (
       <span className="inline-block max-w-[12rem] truncate align-bottom" title={pairOf(v)}>
         <Prov info={fluidVaultIdentityProv(v.vaultType, c)}>{pairOf(v)}</Prov>
