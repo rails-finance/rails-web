@@ -145,7 +145,8 @@ export const loadAaveV3EventTail = cache(
         loadAaveV3PositionTail(wallet, market, grouped),
         grouped && hop ? places.readOpening({ wallet, market }, hop) : null,
       ]);
-      return { ...tail, place: place === "too long" ? null : place, event: null };
+      const tooLong = place === "too long";
+      return { ...tail, place: tooLong ? null : place, tooLong, event: null };
     }
     const tail = await loadAaveV3PositionTail(wallet, market, grouped);
     return withEventPlace(

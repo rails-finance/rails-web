@@ -36,7 +36,9 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 process.env.RAILS_API_URL = "https://box.example";
-const { loadCompoundV2PositionTail } = await import(ROOT + "lib/compound-v2/position-page-data.ts");
+const { loadCompoundV2EventTail, loadCompoundV2PositionTail } = await import(
+  ROOT + "lib/compound-v2/position-page-data.ts"
+);
 const { fetchPlaceCounts, fetchTimelinePlace, HistoryTooLong } = await import(ROOT + "lib/api/fetch-timeline-place.ts");
 
 const WALLET = "0x00000000000000000000000000000000000000aa";
@@ -75,6 +77,14 @@ test("a refused place read and days read open the page on its newest rows, and s
   assert.equal(got.days, null);
   assert.ok(got.events, "the newest rows are read");
   assert.ok(asked.includes("/api/compound-v2/timeline"));
+});
+
+test("an event's page knows it too, with groups and without", async () => {
+  for (const grouped of [true, false]) {
+    const wallet = WALLET.replace(/aa$/, grouped ? "ab" : "ac");
+    const { got } = await served(refused, () => loadCompoundV2EventTail(wallet, grouped, "mint:0x1:1"));
+    assert.deepEqual([got.tooLong, got.event, got.eventFailed], [true, null, false]);
+  }
 });
 
 test("any other failed place read opens the same rows with nothing to say", async () => {

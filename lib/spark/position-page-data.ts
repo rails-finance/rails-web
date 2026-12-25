@@ -125,7 +125,8 @@ export const loadSparkEventTail = cache(async (wallet: string, grouped: boolean,
       loadSparkPositionTail(wallet, grouped),
       grouped && hop ? places.readOpening({ wallet }, hop) : null,
     ]);
-    return { ...tail, place: place === "too long" ? null : place, event: null };
+    const tooLong = place === "too long";
+    return { ...tail, place: tooLong ? null : place, tooLong, event: null };
   }
   const tail = await loadSparkPositionTail(wallet, grouped);
   return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent({ wallet }, hop, eventId));

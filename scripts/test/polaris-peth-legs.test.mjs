@@ -334,6 +334,6 @@ test("the event page words a Swap router trade the ledger does not list", () => 
   // The shared notice takes the words in place of its sentence, and keeps the
   // sentence where a family passes none.
   const tl = readFileSync(path.join(REPO, "components/shared/chain-truth-timeline.tsx"), "utf8");
-  assert.equal(tl.split("words={pinnedNotFound}").length, 3, "both pinned not-found notices");
+  assert.equal(tl.split("words={pinnedNotFound ?? notLoaded}").length, 3, "both pinned not-found notices");
   assert.match(tl, /\{words \?\? <>This event isn&rsquo;t among the events Rails has served for this position\.<\/>\}/);
 });

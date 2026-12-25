@@ -113,8 +113,9 @@ function cutsTransaction(got: TimelinePlaceResult, eventId: string): boolean {
 
 /** What an event's page opens on: `tail`, the newest rows, and where they do
  *  not hold the event, the rows `round` it as `place`. `eventFailed`: those were
- *  asked for and not read. */
-export async function withEventPlace<T extends { events: BaseActivityEvent[] | null | undefined }>(
+ *  asked for and not read. `tooLong`: they were refused, the history being too
+ *  long. */
+export async function withEventPlace<T extends { events: BaseActivityEvent[] | null | undefined; tooLong: boolean }>(
   tail: T,
   eventId: string,
   hop: SsrHop | null,
@@ -126,7 +127,13 @@ export async function withEventPlace<T extends { events: BaseActivityEvent[] | n
     return { ...tail, event: eventIn(tail.events, eventId, is), eventFailed: false };
   const got = await round(hop);
   const place = typeof got === "string" ? null : got;
-  return { ...tail, place, event: eventIn(place?.events, eventId, is), eventFailed: got === "failed" };
+  return {
+    ...tail,
+    place,
+    tooLong: tail.tooLong || got === "too long",
+    event: eventIn(place?.events, eventId, is),
+    eventFailed: got === "failed",
+  };
 }
 
 /** The event, and the rows it was found among. `is`: another way an event

@@ -98,6 +98,29 @@ const noNaN = (all) => {
     assert.equal(/NaN|Infinity/.exec(t)?.index ?? null, null, t.match(/.{0,60}(NaN|Infinity).{0,60}/)?.[0]);
 };
 
+/** The line an event's page draws for an event it does not hold. */
+async function notHeld(family, how) {
+  const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width: 1440, height: 950 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.evaluate(([f, l]) => window.t.mount(f, "read", l), [family, how]);
+  const line = await page.locator("[data-event-not-found]").textContent({ timeout: 20_000 });
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  return line;
+}
+
+test("an event page says the event is not among those loaded only where the history is too long", opts, async () => {
+  const eventId = `supply:0x${"ab".repeat(32)}:1`;
+  for (const family of ["aave-v3", "spark", "compound-v2"]) {
+    const line = await notHeld(family, { tooLong: true, eventId });
+    assert.match(line, /^This account has too many events to load in full, and this event isn’t among those loaded\./);
+    assert.match(line, /View the transaction on/);
+    const plain = await notHeld(family, { eventId });
+    assert.match(plain, /^This event isn’t among the events Rails has served for this position\./);
+  }
+});
+
 test("Morpho, its live read refused: the collateral has no figure, and its receipt says why", opts, async () => {
   const p = await read("morpho", "refused");
   noNaN(p.all);
