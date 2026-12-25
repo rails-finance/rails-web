@@ -52,8 +52,6 @@ export const PROV_PREFERENCE_OFF: Readonly<Record<string, string>> = {
   "/ethereum/ipor-fusion/vaults/info": UNSWEPT,
   "/ethereum/lido-lend/assets/[token]": UNSWEPT,
   "/ethereum/lido-lend/info": UNSWEPT,
-  "/ethereum/lido-lend/map/[address]": UNSWEPT,
-  "/ethereum/lido-lend/markets/[marketId]": UNSWEPT,
   "/ethereum/lido/[wallet]/event/[eventId]": UNSWEPT,
   "/ethereum/liquity-v1/assets/[token]": UNSWEPT,
   "/ethereum/liquity-v1/stability-pool/[wallet]": HELD,

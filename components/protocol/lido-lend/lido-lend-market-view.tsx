@@ -38,6 +38,9 @@ import {
   headRateProv,
   vaultValueProv,
   controllerStateProv,
+  marketFromTotalsProv,
+  marketLifProv,
+  marketLltvProv,
   marketTotalProv,
   settlementProv,
   suppliedProv,
@@ -278,9 +281,11 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
       body: (
         <dl className="divide-y divide-rb-200 dark:divide-rb-800 text-sm">
           <Row label={MORPHO_TERMS.lltv} tip={LLTV_TIP}>
-            {pct(m.lltv)}
+            <Prov info={marketLltvProv(m)}>{pct(m.lltv)}</Prov>
           </Row>
-          <Row label={MORPHO_TERMS.lif}>{lifBonusText(morphoLif(m.lltv))}</Row>
+          <Row label={MORPHO_TERMS.lif}>
+            <Prov info={marketLifProv(m)}>{lifBonusText(morphoLif(m.lltv))}</Prov>
+          </Row>
           <Row label="Oracle">
             {m.oracle.name} · <AddressLink address={m.oracle.address} />
           </Row>
@@ -351,9 +356,20 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               label: "Available",
               tip: "Supplied less borrowed: the WETH a lender could withdraw now.",
               value: (
-                <span data-vital="available">
-                  {weth(s.available.n)} {L.symbol}
-                </span>
+                <Prov
+                  {...readReceipt(
+                    marketFromTotalsProv("Available", m, s.block, {
+                      supply: s.supplyAssets.raw,
+                      borrow: s.borrowAssets.raw,
+                    }),
+                    s.available.n,
+                    shiftDecimal(s.available.raw, L.decimals),
+                  )}
+                >
+                  <span data-vital="available">
+                    {weth(s.available.n)} {L.symbol}
+                  </span>
+                </Prov>
               ),
             },
             ...(hm
@@ -419,7 +435,24 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
             {
               slot: "usage",
               label: "Utilization",
-              value: <span data-vital="utilization">{s.utilization != null ? pct(s.utilization) : "—"}</span>,
+              value:
+                s.utilization != null ? (
+                  <Prov
+                    {...readReceipt(
+                      marketFromTotalsProv("Utilization", m, s.block, {
+                        supply: s.supplyAssets.raw,
+                        borrow: s.borrowAssets.raw,
+                      }),
+                      s.utilization,
+                      undefined,
+                      { percent: true },
+                    )}
+                  >
+                    <span data-vital="utilization">{pct(s.utilization)}</span>
+                  </Prov>
+                ) : (
+                  <span data-vital="utilization">—</span>
+                ),
             },
           ]
         : [],

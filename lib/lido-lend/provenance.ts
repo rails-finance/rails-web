@@ -296,6 +296,35 @@ export const marketTotalProv = (
   scaling: scaling(raw),
 });
 
+/** A figure worked from the market's two totals: what is left to withdraw, or
+ *  the share of the supply that is lent out. */
+export const marketFromTotalsProv = (
+  what: "Available" | "Utilization",
+  m: LidoLendMarket,
+  block: number,
+  raw: { supply: string; borrow: string },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: ask an archive node for LidoLend.market(${m.id.slice(0, 10)}…) at block ${n(block)}.`),
+  summary: `${what} at block ${n(block)}. ${what === "Available" ? "The WETH supplied less the WETH borrowed" : "The WETH borrowed over the WETH supplied"}, both from the index's replay of the market's logs.`,
+  contract: CORE,
+  via: `${VIA} · market state replay`,
+  formula: what === "Available" ? "totalSupplyAssets − totalBorrowAssets" : "totalBorrowAssets ÷ totalSupplyAssets",
+  inputs: (
+    [
+      ["totalSupplyAssets", raw.supply],
+      ["totalBorrowAssets", raw.borrow],
+    ] as const
+  ).map(([label, v]) => ({
+    label,
+    value: `${formatExactDecimal(shiftDecimal(v, m.loan.decimals))} ${m.loan.symbol}`,
+    kind: "chain-derived",
+    pclass: "indexed",
+    note: `market(id).${label}`,
+  })),
+});
+
 const atBlock = (block: number | null) => (block != null ? ` at block ${n(block)}` : "");
 
 /** A value the controller stores (supply cap, frozen, pause end). */
@@ -328,6 +357,27 @@ export const marketLltvProv = (m: LidoLendMarket): Provenance => ({
   inputs: [
     { label: "market", value: m.id, kind: "chain", note: "Lido Lend market id" },
     { label: "lltv", value: m.lltvRaw, kind: "chain", pclass: "state", note: "as the core stores it, 1e18 scale" },
+  ],
+});
+
+/** The liquidator's bonus: worked from the LLTV as on Morpho Blue; no
+ *  contract stores it. */
+export const marketLifProv = (m: LidoLendMarket): Provenance => ({
+  kind: "derived",
+  pclass: "state",
+  summary:
+    "Liquidation bonus. What a liquidator receives over the debt repaid: the Liquidation Incentive Factor less 1. The core works the factor out from the market's LLTV, so it cannot change.",
+  contract: CORE,
+  via: "the market's LLTV",
+  formula: "min(1.15, 1 ÷ (0.3 × LLTV + 0.7)) − 1",
+  inputs: [
+    {
+      label: "LLTV",
+      value: `${formatExactDecimal(shiftDecimal(m.lltvRaw, 16))}%`,
+      kind: "chain",
+      pclass: "state",
+      note: "market params",
+    },
   ],
 });
 
