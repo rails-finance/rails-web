@@ -198,7 +198,7 @@ const debtWorkingRows = (sym: string, w: NonNullable<MorphoContext["debtWorking"
     row(
       "totalBorrowAssets",
       w.totalBorrowAssets,
-      `the market's, in ${sym}'s smallest units, as the result is: ${groupDigits(`1${"0".repeat(w.decimals)}`)} make one ${sym}`,
+      `the market's, in ${sym}'s smallest unit. The formula's result is in it too: ${groupDigits(`1${"0".repeat(w.decimals)}`)} make one ${sym}`,
     ),
     row("totalBorrowShares", w.totalBorrowShares, "the market's"),
   ];

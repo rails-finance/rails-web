@@ -17,7 +17,7 @@ import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MakerDripRead } from "./drip";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal, groupDigits } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal, groupDigits, shiftDecimal } from "@/lib/utils/format";
 import type { MakerIlkAt } from "./chain-history-types";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
@@ -382,10 +382,10 @@ const RAY = BigInt(10) ** BigInt(27);
 function priceFactors(coords: MakerCoords, priceUsd: number): ProvInput[] | null {
   const { spotRaw, parRaw, matRaw } = coords.ilkAt ?? {};
   if (!spotRaw || !parRaw || !matRaw) return null;
-  // To twelve places: enough to tell that they give the price stated.
-  const worked =
-    Number((BigInt(spotRaw) * BigInt(parRaw) * BigInt(matRaw)) / RAY ** BigInt(2) / BigInt(10) ** BigInt(15)) / 1e12;
-  if (Math.abs(worked - priceUsd) > 1e-9 * priceUsd) return null;
+  // As the server works it, each product divided by RAY and rounded down; the
+  // rows are listed only where that is the printed price, to its last digit.
+  const worked = shiftDecimal(((((BigInt(spotRaw) * BigInt(parRaw)) / RAY) * BigInt(matRaw)) / RAY).toString(), 27);
+  if (coords.priceExact != null ? worked !== coords.priceExact : Number(worked) !== priceUsd) return null;
   const ray = (label: string, raw: string): ProvInput => ({
     label,
     value: groupDigits(raw),
@@ -401,6 +401,12 @@ function priceFactors(coords: MakerCoords, priceUsd: number): ProvInput[] | null
   ];
 }
 
+/** How the listed values give the price's last digit, where they are listed. */
+const factorSteps = (coords: MakerCoords, priceUsd: number): string =>
+  priceFactors(coords, priceUsd)
+    ? " Each multiplication is divided by RAY and rounded down, and the result is in units of 10^-27."
+    : "";
+
 /** The ilk's own OSM price at the grab block. */
 export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
@@ -413,7 +419,7 @@ export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd:
         ? `Re-run the Vat.ilks, Spotter.par and Spotter.ilks eth_calls at block ${coords.blockNumber.toLocaleString("en-US")} (archive node) and multiply spot × par × mat`
         : "Re-run the Vat.ilks, Spotter.par and Spotter.ilks eth_calls (archive node) and multiply spot × par × mat",
   },
-  summary: `${collSym}:USD at this event's block. The OSM price recovered from the protocol's risk state${atBlock(coords)}. Spotter.poke writes spot = price ÷ par ÷ mat, so spot × par × mat gives the OSM's figure back, the price the Dog's unsafety test (ink × spot < art × rate) judged this vault against. Read from public Vat and Spotter views at the block and captured into the index; the OSM is read-whitelisted.`,
+  summary: `${collSym}:USD at this event's block. The OSM price recovered from the protocol's risk state${atBlock(coords)}. Spotter.poke writes spot = price ÷ par ÷ mat, so spot × par × mat gives the OSM's figure back, the price the Dog's unsafety test (ink × spot < art × rate) judged this vault against. Read from public Vat and Spotter views at the block and captured into the index; the OSM is read-whitelisted.${factorSteps(coords, priceUsd)}`,
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat at the event's block",
   inputs: [
@@ -954,7 +960,7 @@ export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: n
         ? `Re-run the Vat.ilks and Spotter.ilks eth_calls at block ${coords.blockNumber} (archive node) and multiply spot × mat`
         : "Re-run the Vat.ilks and Spotter.ilks eth_calls (archive node) and multiply spot × mat",
   },
-  summary: `${collSym} OSM price at this event — the price the Vat checked this change against${atBlock(coords)}: the Spotter stores spot = price ÷ par ÷ mat, so spot × par × mat gives the price back. Read by eth_call at the block.`,
+  summary: `${collSym} OSM price at this event — the price the Vat checked this change against${atBlock(coords)}: the Spotter stores spot = price ÷ par ÷ mat, so spot × par × mat gives the price back. Read by eth_call at the block.${factorSteps(coords, priceUsd)}`,
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat, eth_call at the event's block",
   inputs: [
