@@ -150,6 +150,7 @@ const WORDS = {
   liquidatable: "At or above the threshold",
   none: "None",
   unread: "Not read on this page",
+  no_price: "No price read at this block",
 };
 
 /** Each row's read-more: what the figure is and where it is read. */
@@ -485,7 +486,7 @@ export function fluidSheet({
               info: ratioProv(colSym, debtSym, coords, { col: a.col!, debt: a.debt!, price }),
               value: pct2(ratio),
             }
-          : { none: noDebt ? WORDS.no_debt : WORDS.unread },
+          : { none: noDebt ? WORDS.no_debt : price == null ? WORDS.no_price : WORDS.unread },
       change:
         ratio != null && prevRatio != null
           ? {
@@ -535,7 +536,15 @@ export function fluidSheet({
       value:
         fall != null && fallProv
           ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
-          : { none: noDebt ? WORDS.no_debt : ratio != null && lt != null ? WORDS.liquidatable : WORDS.unread },
+          : {
+              none: noDebt
+                ? WORDS.no_debt
+                : ratio != null && lt != null
+                  ? WORDS.liquidatable
+                  : price == null
+                    ? WORDS.no_price
+                    : WORDS.unread,
+            },
       change:
         fall != null && fallPrev != null
           ? {
@@ -596,7 +605,7 @@ export function fluidSheet({
                   ],
                 },
               }
-            : { none: WORDS.unread },
+            : { none: price == null ? WORDS.no_price : WORDS.unread },
       change:
         room != null && roomPrev != null
           ? {

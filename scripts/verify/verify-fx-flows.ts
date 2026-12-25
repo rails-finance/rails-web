@@ -86,8 +86,6 @@ const rows = (f: Fixture) => fxFlowRows(events(f));
 function replayed(f: Fixture): FxReplayed[] {
   const r = replayFx(rows(f), f.reads, {
     normalizes: f.pool === "wsteth",
-    livePrice: f.live?.price ?? null,
-    now: f.now,
   });
   assert.ok(r.ok, `${f.name}: the replay runs (${r.ok ? "" : `${r.reason} ${r.blocks.join(",")}`})`);
   return r.replayed;
@@ -279,7 +277,7 @@ test("prices: an own row's snapshot, a pool-made row's min leg at the block befo
       }
     }
     const p = fxPricing(fxFlowReplay(rp));
-    assert.equal(p.nearest + p.today, 0, `${f.name}: every flow priced at its block`);
+    assert.equal(p.nearest + p.none, 0, `${f.name}: every flow priced at its block`);
   }
 });
 
@@ -395,7 +393,7 @@ test("between events each balance stays as its last event left it, at that event
     if (day >= Math.floor(b.row.ts / DAY)) continue;
     const st = stateAt(m, day - startDay);
     assert.ok(near(st.debt.now / G, a.debt, 1e-9), `debt after ${a.row.id}`);
-    assert.ok(near(st.collateral.now / G, a.coll * a.price, 1e-9), `collateral after ${a.row.id}`);
+    assert.ok(near(st.collateral.now / G, a.coll * a.price!, 1e-9), `collateral after ${a.row.id}`);
     const mo = flowMoment(m, focus, (day + 1) * DAY - 1);
     assert.ok(mo, "a state card between events");
     assert.ok(near(mo.sides.debt.assets[0].tokens, a.debt, 1e-9), "the state card's debt is the chart's");

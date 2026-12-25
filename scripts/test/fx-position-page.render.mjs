@@ -9,7 +9,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
-const { fxFlowMarks, fxFlowReplay, fxFlowRows, fxFlowTimeline, replayFx } = await import("@/lib/fx/flows");
+const { fxFlowMarks, fxFlowReplay, fxFlowRows, fxFlowTimeline, fxPricing, replayFx } = await import("@/lib/fx/flows");
 const { fxPoolMoved } = await import("@/lib/fx/pool-moved");
 const { fxRebalanceCost } = await import("@/lib/fx/rebalance-cost");
 const { fxLifeOf } = await import("@/lib/fx/life");
@@ -35,8 +35,6 @@ const wad = (s) => Number(s) / 1e18;
 const replayed = (f, events) =>
   replayFx(fxFlowRows(events), f.reads, {
     normalizes: f.pool === "wsteth",
-    livePrice: f.live?.price ?? null,
-    now: f.now ?? 1_791_000_000,
   });
 
 /** The totals from the pool's reads at the ends of each stretch between two of
@@ -189,6 +187,45 @@ const overview = (prices) =>
 const md = (m) =>
   fxPositionToMarkdown({ view: sample.position, events: sample.events, moved: m, generatedAt: new Date(0) });
 
+/** The "unpriced" file's flows: its event with no price near it, a day after
+ *  it and four days after it, and a last row with no price today. */
+const unpriced = await (async () => {
+  const f = await readFxFixture(fxFixturePath("unpriced", dev, cwd), "wsteth-249");
+  const rows = fxFlowRows(f.events);
+  const at = rows.findIndex((r) => r.price == null && r.kind === "operate");
+  const DAY = 86_400;
+  const run = (list, live = { price: 3000 }, days = 0) => {
+    const r = replayFx(list, f.reads.reads, { normalizes: true });
+    const rp = fxFlowReplay(r.replayed);
+    const t = fxFlowTimeline(rp, { collSymbol: "stETH", now: rows.at(-1).ts + days * DAY, open: true, live });
+    const x = rp.replayed[at];
+    return { from: x.priceFrom, price: x.price, near: x.near ?? null, t, pricing: fxPricing(rp) };
+  };
+  // The row before it moved to `days` before or after the event.
+  const beside = (days) => rows.map((r, i) => (i === at - 1 ? { ...r, ts: rows[at].ts + days * DAY } : r));
+  const none = run(rows);
+  const legs = none.t.days.flatMap((d) => d.legs ?? []).filter((l) => l.usd == null);
+  const pick = ({ from, price, near }) => [from, price, near == null ? null : near - Math.floor(rows[at].ts / DAY)];
+  return {
+    none: pick(none),
+    pricing: none.pricing,
+    legs: legs.map((l) => l.symbol),
+    stands: none.t.priceStands.coll.map(([d, n]) => [d - Math.floor(rows[at].ts / DAY), n]),
+    why: none.t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why),
+    before: pick(run(beside(-4))),
+    beforePrice: rows[at - 1].price,
+    far: pick(run(beside(-8))),
+    today: [3, 9].map((days) => {
+      const { live, todayPrices } = run(rows, { price: null }, days).t;
+      return {
+        priced: todayPrices.coll != null,
+        unpriced: live.assets[0].unpriced ?? false,
+        why: live.unsure?.[0].why,
+      };
+    }),
+  };
+})();
+
 /** A rebalance run's member sheets: closed cards inside a group's collector,
  *  on the page's read of the pool's events. */
 const RUN = sample.events.filter((e) => e.context.data.eventType === "tickRebalance").slice(0, 4);
@@ -250,6 +287,7 @@ process.stdout.write(
     lines,
     fixtures,
     runSheet,
+    unpriced,
     off: [fxFixturePath("sample", { NODE_ENV: "production" }, cwd), fxFixturePath("other", dev, cwd)],
     overview: { top: overview({ ...px, ticksAbove: 0 }), above: overview(px), unread: overview(null) },
     markdown: { read: md(moved), unread: md(null) },

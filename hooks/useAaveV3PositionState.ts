@@ -26,6 +26,8 @@
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { blockName } from "@/lib/shared/grouped-blocks";
+import type { GroupedReads } from "@/lib/shared/level-reads";
 
 export type AaveV3PositionStateResult =
   | { status: "loading" }
@@ -253,16 +255,49 @@ export function useAaveV3PositionState(args: {
   return enabled ? result : null;
 }
 
-/** One read for the price chart's health view (ui-jobs 328): queued behind
- *  every card's read, sharing the cache and the queue with the cards. */
-export function readAaveV3PositionStateInBackground(args: {
+interface PositionStateAt {
   wallet: string;
   market: string;
   block: number;
   txHash: string;
-}): Promise<AaveV3PositionStateResult> {
+}
+const keyOf = ({ wallet, market, block, txHash }: PositionStateAt) =>
+  `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}`;
+
+/** The price chart's reads several blocks a request, each held where the cards
+ *  hold theirs. A group waits for the cards' reads as one background read. An
+ *  answer that is not complete counts as missed and is not held. */
+export function positionStateGroups<P, R>(
+  at: (pick: P) => PositionStateAt,
+  read: (state: AaveV3PositionState) => R,
+): GroupedReads<P, R> {
+  const name = (p: P) => blockName(at(p).block, at(p).txHash);
+  return {
+    url: (picks) => {
+      const { wallet, market } = at(picks[0]);
+      return `${routeFor(market)}?${new URLSearchParams({ wallet, market })}&blocks=${picks.map(name).join(",")}`;
+    },
+    name,
+    route: (p) => at(p).market,
+    held: (p) => {
+      const kept = settled.get(keyOf(at(p)));
+      return kept?.status === "ready" && kept.data.complete ? read(kept.data) : null;
+    },
+    keep: (p, body) => {
+      const data = body as AaveV3PositionState | null;
+      if (!data || !Array.isArray(data.reserves) || !data.complete) return null;
+      settled.set(keyOf(at(p)), { status: "ready", data });
+      return read(data);
+    },
+    slot: (job) => limited(job, "group", true),
+  };
+}
+
+/** One read for the price chart's health view (ui-jobs 328): queued behind
+ *  every card's read, sharing the cache and the queue with the cards. */
+export function readAaveV3PositionStateInBackground(args: PositionStateAt): Promise<AaveV3PositionStateResult> {
   const { wallet, market, block, txHash } = args;
-  const key = `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}`;
+  const key = keyOf(args);
   const kept = settled.get(key);
   if (kept) return Promise.resolve(kept);
   const under = inFlight.get(key);

@@ -7,9 +7,8 @@
 // the whole history is a failed read, since a replay of part of a history
 // would state the wrong lifetime. The collateral's price comes from the
 // shared daily price store (/api/prices/daily, series `maker:<ILK>`), read
-// once per page; where that read fails or answers nothing, each row takes the
-// nearest priced moment (a liquidation's block or today's live read). Nothing
-// is read per row. It also gives the page the value that ties the panel to
+// once per page, and once more where that fails; then the rows it would have
+// priced say so, with a button that reads it again. Nothing is read per row. It also gives the page the value that ties the panel to
 // the timeline (components/shared/flow-focus-context.tsx).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -45,6 +44,8 @@ import {
 } from "@/lib/makerdao/flows";
 
 const DAY_S = 86_400;
+/** How long one read of the daily prices may take. */
+const DAILY_WAIT_MS = 15_000;
 const NO_EVENTS: never[] = [];
 
 /** One series of the store's answer: its `[day, usd]` prices and the block
@@ -90,6 +91,8 @@ export interface MakerFlowsInput {
   rateLog?: MakerRateLogResponse | null;
   /** The ilk's feed is capped (LockStake). */
   capped?: boolean;
+  /** The event whose page this is. */
+  viewed?: string;
 }
 
 /** The card's risk figures now. */
@@ -115,9 +118,9 @@ export interface MakerFlowsFacts {
   feeRows: number;
   /** Whether the live read set today's figures. */
   live: boolean;
-  /** "store": days between events at the store's price; "carried": the store
-   *  did not answer. */
-  between: "store" | "carried";
+  /** "store": days between events at the store's price; "carried": it holds
+   *  none for the ilk; "unread": its read failed. */
+  between: "store" | "carried" | "unread";
 }
 
 export function useMakerFlows(p: MakerFlowsInput): {
@@ -132,6 +135,8 @@ export function useMakerFlows(p: MakerFlowsInput): {
   lifeRows: MakerReplayed[] | null;
   /** The same history over some of its events, by id. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** Reads the daily prices again, where that read failed. */
+  again?: () => void;
 } {
   // A fixture page's reads are its file's.
   const fixture = useMakerFixtureReads();
@@ -167,7 +172,7 @@ export function useMakerFlows(p: MakerFlowsInput): {
   const rows = useMemo(() => (source ? makerFlowEvents(source, returnedIds) : null), [source, returnedIds]);
 
   // The daily store, one read per page from the first row's day. A failed or
-  // empty read leaves `prices` null.
+  // empty read leaves `prices` null, and a failed one says so.
   const want = useMemo(
     () => (p.ilk && rows && rows.length > 0 ? { ilk: p.ilk, from: Math.floor(rows[0].ts / DAY_S) } : null),
     [p.ilk, rows],
@@ -177,24 +182,39 @@ export function useMakerFlows(p: MakerFlowsInput): {
     key: string;
     prices: [number, number][] | null;
     blocks: Map<number, number> | null;
+    unread: boolean;
   } | null>(null);
+  const [ask, setAsk] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const askAgain = useCallback(() => {
+    setAsking(true);
+    setAsk((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (!want || !wantKey) return;
     const key = makerSeriesKey(want.ilk);
+    const land = (body: DailyAnswer | null) => {
+      setDaily({ key: wantKey, ...makerDailyRead(body, key), unread: body == null });
+      setAsking(false);
+    };
     if (fixture) {
-      setDaily({ key: wantKey, ...makerDailyRead(fixture.daily ?? null, key) });
+      land(fixture.daily ?? null);
       return;
     }
     const ac = new AbortController();
-    fetchDailyAnswer(1, [key], { from: want.from, signal: ac.signal })
-      .then((body) => setDaily({ key: wantKey, ...makerDailyRead(body, key) }))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setDaily({ key: wantKey, prices: null, blocks: null });
-      });
+    const read = () =>
+      fetchDailyAnswer(1, [key], {
+        from: want.from,
+        signal: AbortSignal.any([ac.signal, AbortSignal.timeout(DAILY_WAIT_MS)]),
+      }).catch(() => null);
+    void (async () => {
+      const body = (await read()) ?? (ac.signal.aborted ? null : await read());
+      if (!ac.signal.aborted) land(body);
+    })();
     return () => ac.abort();
     // `wantKey` stands for `want`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantKey, fixture]);
+  }, [wantKey, fixture, ask]);
   const dailySettled = want != null && daily?.key === wantKey;
 
   // The ilk's price feed log (/api/chain/makerdao/feed-log), one read per
@@ -225,6 +245,7 @@ export function useMakerFlows(p: MakerFlowsInput): {
   useEffect(() => setNow(Date.now() / 1000), []);
   const dailyPrices = dailySettled ? (daily?.prices ?? null) : null;
   const dailyBlocks = dailySettled ? (daily?.blocks ?? null) : null;
+  const dailyUnread = dailySettled && daily?.unread === true;
   const opts = useMemo<MakerFlowOptions | null>(
     () =>
       now != null && p.collSymbol && p.debtSymbol && p.liveSettled
@@ -235,10 +256,11 @@ export function useMakerFlows(p: MakerFlowsInput): {
             live: p.live,
             daily: dailyPrices,
             dailyBlocks,
+            dailyUnread,
             capped: p.capped,
           }
         : null,
-    [now, p.collSymbol, p.debtSymbol, p.live, p.liveSettled, dailyPrices, dailyBlocks, p.capped],
+    [now, p.collSymbol, p.debtSymbol, p.live, p.liveSettled, dailyPrices, dailyBlocks, dailyUnread, p.capped],
   );
   const ready = opts != null && rows != null && dailySettled;
   const replayed = useMemo(() => (ready && rows && opts ? replayMaker(rows, opts) : null), [ready, rows, opts]);
@@ -331,9 +353,9 @@ export function useMakerFlows(p: MakerFlowsInput): {
       returned: has(MK.returned),
       feeRows: has(MK.fee),
       live: p.live != null,
-      between: dailyPrices ? "store" : "carried",
+      between: dailyPrices ? "store" : dailyUnread ? "unread" : "carried",
     };
-  }, [replayed, rows, p.live, dailyPrices]);
+  }, [replayed, rows, p.live, dailyPrices, dailyUnread]);
   const read: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"
@@ -350,7 +372,14 @@ export function useMakerFlows(p: MakerFlowsInput): {
           : rows != null && rows.length > 0 && timeline == null
             ? "failed"
             : "done";
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
+  const tied = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
+  // The viewed event's day was not read; its block's price is the card's.
+  const viewedUnread =
+    read === "done" && !asking && replayed?.find((r) => r.ev.id === p.viewed)?.priceAt.unread === true;
+  const focus = useMemo<FlowFocusValue>(
+    () => (viewedUnread ? { ...tied, unread: { why: "The daily prices did not load.", again: askAgain } } : tied),
+    [tied, viewedUnread, askAgain],
+  );
   const prices = useMemo<MakerFlowPrices | null>(
     () => (replayed ? new Map(replayed.map((r) => [r.ev.id, { price: r.price, at: r.priceAt }])) : null),
     [replayed],
@@ -361,5 +390,14 @@ export function useMakerFlows(p: MakerFlowsInput): {
       replayed && collSymbol && debtSymbol ? makerFlowMarks(replayed, only, collSymbol, debtSymbol) : null,
     [replayed, collSymbol, debtSymbol],
   );
-  return { timeline, read, focus, facts, prices, lifeRows: read === "done" ? replayed : null, over };
+  return {
+    timeline,
+    read,
+    focus,
+    facts,
+    prices,
+    lifeRows: read === "done" ? replayed : null,
+    over,
+    ...(dailyUnread && !asking ? { again: askAgain } : {}),
+  };
 }

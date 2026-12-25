@@ -29,6 +29,9 @@ import { logOrder } from "@/lib/shared/log-order";
 import type { FactorRead, HealthSource } from "@/lib/shared/flows-health";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
+import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
+import { healthRead } from "@/lib/shared/health-reads";
+import { groupsByBlock } from "@/lib/shared/level-reads";
 
 const DAY_S = 86_400;
 
@@ -86,6 +89,24 @@ export function dolomiteRiskRead(a: DolomiteRiskAtAnswer, timestamp: number): Fa
     lt,
     ...(Object.keys(dw).length > 0 ? { dw } : {}),
     line,
+  };
+}
+
+const acceptRisk = (b: unknown) => (isDolomiteRiskAt(b) ? b : null);
+
+/** The reader for one account's risk figures. */
+export function dolomiteHealthReader(
+  owner: string,
+  accountNumber: string,
+  markets: readonly (string | number)[],
+): HealthReader {
+  const path = "/api/chain/dolomite/risk-at-block";
+  const query = `owner=${owner.toLowerCase()}&accountNumber=${accountNumber}&markets=${markets.join(",")}`;
+  const read = (a: DolomiteRiskAtAnswer, e: HealthPick) => dolomiteRiskRead(a, e.timestamp);
+  return {
+    key: `dolomite:${query}`,
+    load: (e) => healthRead(`${path}?${query}&block=${e.blockNumber}`, acceptRisk).then((a) => (a ? read(a, e) : null)),
+    groups: groupsByBlock({ path, query, accept: acceptRisk, read }),
   };
 }
 

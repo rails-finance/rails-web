@@ -338,9 +338,16 @@ async function runProtocol(proto, wallet, cases) {
       check(`${proto}: priced ordinary price-row chip renders`, (await footnote.count()) > 0);
       if ((await footnote.count()) > 0) {
         const text = await footnote.innerText();
+        // A dollar price prints as the receipts show it, six decimals from $1
+        // up (components/shared/event-price-row.tsx, ui-jobs 743): the figure
+        // is read whole and compared with the price to the cent.
+        const printed = /\$?([\d,]+\.(\d+))/.exec(text);
+        const cents = printed ? Number(printed[1].replace(/,/g, "")).toFixed(2) : null;
         check(
-          `${proto}: the chip reads "${priceText}", its tip "${symbol} … oracle at block"`,
-          text.includes(priceText),
+          `${proto}: the chip reads ${priceText} to the cent, in six decimals, its tip "${symbol} … oracle at block"`,
+          printed != null &&
+            printed[2].length === 6 &&
+            Number(cents).toLocaleString("en-US", { minimumFractionDigits: 2 }) === priceText,
           `${text.replace(/\s+/g, " ").trim()} · tip "${await footnote.getAttribute("title")}"`,
         );
       }

@@ -36,7 +36,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { llamalendFlowEvents, llamalendFlowMarks, llamalendFlowReplay, llamalendFlowTimeline } = await import(
   ROOT + "lib/llamalend/flows.ts"
 );
-const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
+const { assetsAt, buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { LLAMALEND_PAGE_FIXTURE_NAMES, llamalendPageFixturePath, readLlamalendPageFixture } = await import(
   ROOT + "lib/llamalend/position-page-fixture.ts"
 );
@@ -115,6 +115,18 @@ test("an event with no price near it leaves its collateral line with no figure a
       .join(),
     /nor one within 7 days/,
   );
+});
+
+test("with no price today, collateral the AMM sold since the last event has a line with no figure", () => {
+  const last = replay.replayed.at(-1);
+  const now = last.ev.ts + 30 * DAY;
+  const t = llamalendFlowTimeline(rows, { ...opts, now, live: { ...opts.live, price: null, coll: last.coll - 1 } });
+  const sold = t.live.pending.find((p) => p.symbol === "WETH");
+  assert.equal(sold.usd, null);
+  const m = buildFlowModel(t);
+  const line = (stop) => stateAt(m, stop).collateral.bar.find((s) => s.key === sold.bucket);
+  assert.deepEqual(line(m.liveStop).unpriced, ["WETH"]);
+  assert.ok(assetsAt(m, m.liveStop).held, "the live stop's assets still add up");
 });
 
 test("over every event the marks are the whole history's", () => {

@@ -6,12 +6,7 @@
 
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
-import {
-  aaveFamilyLaneTokens,
-  aaveFamilyPlaceOf,
-  WHOLE_ROWS,
-  type AaveFamilyPlaceFields,
-} from "@/lib/aave-v3/family-place";
+import { readAaveFamilyPlace } from "@/lib/aave-v3/family-place-read";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildSparkPositionRows, type RawSparkWalletRow } from "@/lib/sources/api/spark-positions";
 import {
@@ -21,7 +16,6 @@ import {
   withoutBaskets,
   type MvRow,
 } from "@/lib/sources/api/spark-timeline";
-import { placeBody, placeEventRows, readUpstreamPlace, type UpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
 import {
   folderLegAddresses,
@@ -257,49 +251,23 @@ export async function readSparkTimeline(sp: URLSearchParams, hop: SsrHop): Promi
   );
 }
 
-/** `/api/spark/timeline/place`: the grouped rows round one place in the history.
- *  `opening` is a page's first read, which also takes the lifetime interest
- *  and, where the history is short, all of it. */
-export async function readSparkPlace(sp: URLSearchParams, hop: SsrHop, opening = false): Promise<ProxyAnswer<unknown>> {
-  const filtered = ["hideActions", "hideAssets", "from", "to"].some((k) => sp.get(k));
-  const got = await readUpstreamPlace<MvRow>("/api/spark/timeline/place", sp, hop, hiddenAddresses, {
-    ...(filtered || sp.get("counts") ? {} : { held: "1" }),
-    ...(opening ? { lanes: "1", whole: String(WHOLE_ROWS) } : {}),
-  });
-  if ("refused" in got) return got.refused;
-  const { response } = got;
-  const upstream = got.upstream as UpstreamPlace<MvRow> & AaveFamilyPlaceFields;
-  const { earlier } = upstream;
-  const rows = placeEventRows(upstream);
-  const metas = await resolveErc20Meta([
-    ...rows.flatMap(sparkRowTokens),
-    ...folderLegAddresses(upstream.rows),
-    ...aaveFamilyLaneTokens(upstream),
-    ...(upstream.counts ?? []).flatMap((c) => c.assets),
-  ]);
-  const built = sparkRowsToEvents(rows, sp.get("wallet")!, metas, earlier?.held);
-  const unread = (key: string) => metas.get(key)?.unresolved === true;
-  const names = {
-    symbol: (key: string) => metas.get(key)?.symbol,
-    decimals: (key: string) => (unread(key) ? undefined : metas.get(key)?.decimals),
-  };
-  const body = {
-    ...placeBody(upstream, built, {
-      folder: (f) => toServedFolder(f, names),
-      asset: (key) => metas.get(key.toLowerCase())?.symbol ?? key,
-    }),
-    // The balances held beside an event are counted up from the first row: with
-    // none before it stated, or rows left out, they would miss some.
-    ...(filtered || (!earlier && upstream.before.events > 0) ? { events: built.events.map(withoutBaskets) } : {}),
-    ...aaveFamilyPlaceOf(upstream, sp.get("wallet")!, metas),
-  };
-  return proxyOk(
-    toTimelineWire(body, MAINNET_CHAIN_ID),
-    [...metas.values()].some((m) => m.unresolved)
-      ? { "Cache-Control": "no-store" }
-      : timelineCacheHeaders(built.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),
+/** `/api/spark/timeline/place` (lib/aave-v3/family-place-read.ts). */
+export const readSparkPlace = (sp: URLSearchParams, hop: SsrHop, opening = false): Promise<ProxyAnswer<unknown>> =>
+  readAaveFamilyPlace<MvRow>(
+    {
+      path: "/api/spark/timeline/place",
+      hidden: hiddenAddresses,
+      rowTokens: sparkRowTokens,
+      resolve: (addresses) => resolveErc20Meta(addresses),
+      build: (rows, wallet, metas, held) => {
+        const built = sparkRowsToEvents(rows, wallet, metas, held ?? []);
+        return held ? built : { ...built, events: built.events.map(withoutBaskets) };
+      },
+    },
+    sp,
+    hop,
+    opening,
   );
-}
 
 /** `/api/spark/timeline/summary`: the opening balance below `cutoffBlock`, its
  *  token addresses resolved to display symbols and decimals. */

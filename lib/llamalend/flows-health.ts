@@ -114,6 +114,8 @@ export function llamalendPriceView(
     debtSymbol: string;
     /** How many days with events the page reads. */
     cap: number;
+    /** The blocks whose read was missed: no band or health rests on one. */
+    missed?: ReadonlySet<number>;
     /** A change to the market's liquidation discount falls in the life. */
     discountChanged?: boolean;
   },
@@ -154,6 +156,7 @@ export function llamalendPriceView(
     return out;
   };
   const edges = (e: Ev): [number, number] | null => {
+    if (o.missed?.has(e.block)) return null;
     const r = reads.get(e.block);
     if (r?.hasLoan && r.pUp != null && r.pDown != null && r.pUp > 0 && r.pDown > 0) return [r.pUp, r.pDown];
     return workedAt(e);

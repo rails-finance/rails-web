@@ -58,6 +58,7 @@ import {
 } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE } from "./lib/host.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = Object.fromEntries(
@@ -524,7 +525,20 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   });
   await p2.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.mixed}`, { waitUntil: "networkidle", timeout: 120000 });
   // Each event's explanation and figures, read in the pane as its row is
-  // selected. A rate change's row is no event of the holder's.
+  // selected. A rate change's row is no event of the holder's. Beside a pane a
+  // long list draws only the rows near the window, so it is drawn whole for
+  // the ids, and Sync goes back off for the selects that follow.
+  // A list not drawn whole gives a part of the ids: the checks on them fail.
+  const whole = await drawWholeList(p2).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
+  check(
+    "mixed page: the list draws whole for the ids",
+    whole.complete === true,
+    whole.error ?? `${whole.drawn} of ${whole.loaded} rows`,
+  );
   const ids = await p2.evaluate(
     (ROW) =>
       [...document.querySelectorAll("[data-event-id]")]
@@ -532,6 +546,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
         .map((e) => e.dataset.eventId),
     PANE_ROW,
   );
+  await restoreNearRows(p2, whole.synced).catch(() => {});
   const said = { explanation: [], figures: [] };
   for (const tab of ["explanation", "figures"]) {
     for (const id of ids) {
@@ -543,7 +558,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     }
     check(
       `mixed page: the pane draws every event's ${tab}`,
-      ids.length > 0 && said[tab].length === ids.length,
+      whole.complete === true && ids.length > 0 && said[tab].length === ids.length,
       `${said[tab].length} of ${ids.length}`,
     );
   }

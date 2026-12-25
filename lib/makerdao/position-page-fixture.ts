@@ -16,7 +16,8 @@ import type { MakerFixtureReads } from "./fixture-reads";
  *  an open vault that was liquidated and used again, a LockStake urn under its
  *  minimum with its auctions off, and vaults a liquidation ended: its returned
  *  collateral taken out, that collateral waiting, used again and then closed by
- *  its owner, and liquidated twice. */
+ *  its owner, and liquidated twice; the first with days of its
+ *  collateral prices taken out. */
 export const MAKER_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "lockstake",
@@ -24,6 +25,7 @@ export const MAKER_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "waiting",
   "reopened",
   "seized-twice",
+  "unpriced",
 ]);
 
 /** The fixture file `name` names, or null. */

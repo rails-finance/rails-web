@@ -69,11 +69,10 @@ export async function drawnRows(page) {
 
 /** Beside a pane a long list draws only the rows near the window
  *  (`data-timeline-rows-near`). The reader's "Sync timeline" draws it from the
- *  top, with "Show more" at its foot. Turns that on for this page, where the
+ *  top, with "Show more" at its foot. Presses it for this page (on, or back off), where with it on the
  *  list's scroll then chooses the event the pane shows. The stored choice is
  *  put back, so the context's next page opens as it would have. */
-async function leaveNearRows(page) {
-  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return true;
+async function pressSync(page) {
   const item = page.locator("button:visible", { hasText: "Sync timeline" }).first();
   const KEY = "timeline-display-v3";
   const stored = await page.evaluate((k) => localStorage.getItem(k), KEY);
@@ -84,11 +83,6 @@ async function leaveNearRows(page) {
     }
     await item.click({ timeout: 5000 });
     await page.keyboard.press("Escape");
-    await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
-    return true;
-  } catch (err) {
-    console.warn(`The list still draws only the rows near the window: ${String(err?.message ?? err).split("\n")[0]}`);
-    return false;
   } finally {
     await page.evaluate(
       ([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)),
@@ -97,14 +91,50 @@ async function leaveNearRows(page) {
   }
 }
 
+/** `{ synced, near }`: whether it turned Sync on, and whether the list still
+ *  draws only the rows near the window (said in place of throwing). */
+async function leaveNearRows(page) {
+  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return { synced: false, near: false };
+  let synced = false;
+  try {
+    await pressSync(page);
+    synced = true;
+    await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
+    return { synced, near: false };
+  } catch (err) {
+    console.warn(`The list still draws only the rows near the window: ${String(err?.message ?? err).split("\n")[0]}`);
+    // A press that threw after Sync went on still left it on.
+    const near = (await page.locator("[data-timeline-rows-near]").count()) > 0;
+    return { synced: synced || !near, near };
+  }
+}
+
+/** Turn Sync back off where drawWholeList turned it on (`synced`), so the
+ *  page's later checks see the list as a reader opening it would. Where Sync
+ *  goes off, the chosen event stays (components/shared/pane-select.tsx). */
+export async function restoreNearRows(page, synced) {
+  if (!synced) return;
+  try {
+    await pressSync(page);
+  } catch (err) {
+    console.warn(`Sync timeline did not turn back off: ${String(err?.message ?? err).split("\n")[0]}`);
+    return;
+  }
+  await page
+    .locator("[data-timeline-rows-near]")
+    .waitFor({ state: "attached", timeout: 5000 })
+    .catch(() => {});
+}
+
 /** Draw the whole loaded list, then say so. `{ complete, drawn, loaded,
- *  presses }` — `complete` false means the cap was hit, the markers never
- *  agreed or the list would not leave its rows near the window, and a census taken on it counts a window. */
+ *  presses, synced }` — `complete` false means the cap was hit, the markers
+ *  never agreed or the list would not leave its rows near the window, and a
+ *  census taken on it counts a window. */
 export async function drawWholeList(page, opts) {
-  const near = !(await leaveNearRows(page));
+  const { synced, near } = await leaveNearRows(page);
   const presses = near ? 0 : await exhaustPaging(page, opts);
   const { drawn, loaded } = await drawnRows(page);
-  return { complete: !near && presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses };
+  return { complete: !near && presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses, synced };
 }
 
 /** Wait for the count line to state the position's lifetime figures. Returns

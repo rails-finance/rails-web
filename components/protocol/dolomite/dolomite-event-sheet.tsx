@@ -35,7 +35,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
+import { actedOn, movedBalances, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   amountsUsd,
@@ -43,6 +43,7 @@ import {
   grownNote,
   grownProv,
   marketMoveUsd,
+  sideTotals,
   oldPriceOf,
   type PricedAmount,
 } from "@/lib/shared/sheet-usd-rows";
@@ -188,26 +189,25 @@ function sheetSide(
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
-  const moved = state.moved[side]
-    ? balances.filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
-    : [];
+  const moved = movedBalances(state, side);
   const addr = (sym: string) => addresses?.[sym] ?? legs.find((l) => l.ctx.marketSymbol === sym)?.ctx.marketToken;
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
-  const total = (bs: readonly AssetBalance[], pick: (b: AssetBalance) => number, at: string) =>
-    amountsUsd(
-      `${sideWord} ${at}, in USD`,
-      bs.map((b) => ({ ...b, amount: pick(b) })),
-      {
-        amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
-        grownNote: grownNote(side),
-        via: VIA,
-      },
-    );
-  const heldCell = total(balances, (b) => b.amount, "after this event");
-  const beforeCell = total(balances, (b) => b.before, "before this event");
+  const amounts = (bs: readonly AssetBalance[], pick: (b: AssetBalance) => number) =>
+    bs.map((b) => ({ ...b, amount: pick(b) }));
+  const notes = (at: string) => ({
+    amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
+    grownNote: grownNote(side),
+    via: VIA,
+  });
   const ctxs = legs.map((l) => l.ctx);
 
   const acted = actedOn(balances, moved, moves);
+  const { before: beforeCell, after: heldCell } = sideTotals(
+    side,
+    { before: amounts(balances, (b) => b.before), after: amounts(balances, (b) => b.amount) },
+    acted.map((b) => b.symbol),
+    notes,
+  );
   const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
   // A market the transaction moved both ways draws each line under its word
   // and sign; the balances before and after stay the transaction's.
@@ -277,7 +277,11 @@ function sheetSide(
   const heldThen = prev?.balances[side].some((b) => b.amount > DUST) ?? false;
   const heldBeforeAny = balances.some((b) => b.before > DUST);
   if (prev && (heldThen || heldBeforeAny)) {
-    const lastCell = total(prev.balances[side], (b) => b.amount, "at the last event");
+    const lastCell = amountsUsd(
+      `${sideWord} at the last event, in USD`,
+      amounts(prev.balances[side], (b) => b.amount),
+      notes("at the last event"),
+    );
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,

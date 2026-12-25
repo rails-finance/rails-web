@@ -22,6 +22,10 @@
 import { BASKET_LEVEL_RULE, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { collAsset, DEBT_ASSET, SUPPLY_ASSET } from "@/lib/compound/flows";
+import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
+import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
+import { healthRead } from "@/lib/shared/health-reads";
+import { groupsByBlock } from "@/lib/shared/level-reads";
 
 const DAY_S = 86_400;
 
@@ -34,6 +38,26 @@ export function cometFactorRead(
   const lt: Record<string, number> = { [SUPPLY_ASSET]: 0 };
   for (const [token, f] of Object.entries(answer.factors)) lt[collAsset(token.toLowerCase())] = f.liquidate;
   return { day: Math.floor(timestamp / DAY_S), block: answer.block, lt, line: 1 };
+}
+
+type CometFactorsAt = Parameters<typeof cometFactorRead>[0];
+const acceptFactors = (b: unknown): CometFactorsAt | null => {
+  const a = b as { block?: number; factors?: Record<string, { liquidate: number }> } | null;
+  return a && typeof a.block === "number" && a.factors ? { block: a.block, factors: a.factors } : null;
+};
+
+/** The reader for one Comet's collaterals. */
+export function cometHealthReader(deployment: CompoundDeploymentKey, market: string, assets: string[]): HealthReader {
+  const path = "/api/chain/compound/factors-at-block";
+  const query = `deployment=${deployment}&market=${market}&assets=${assets.join(",")}`;
+  const read = (a: CometFactorsAt, e: HealthPick) => cometFactorRead(a, e.timestamp);
+  return {
+    key: `cv3:${query}`,
+    load: (e) =>
+      healthRead(`${path}?${query}&block=${e.blockNumber}`, acceptFactors).then((a) => (a ? read(a, e) : null)),
+    // Base and Arbitrum ask a block at a time.
+    ...(deployment === "ethereum" ? { groups: groupsByBlock({ path, query, accept: acceptFactors, read }) } : {}),
+  };
 }
 
 /** The card's read as today's factors. */

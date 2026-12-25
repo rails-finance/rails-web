@@ -1236,7 +1236,7 @@ export function compoundSideBalances(
   rp: CompoundFlowReplay,
   eventId: string,
   side: FlowSide,
-): { balances: AssetBalance[]; held: number | null; heldBefore: number | null } | null {
+): { balances: AssetBalance[]; held: number | null; heldBefore: number | null; moved: string[] } | null {
   const at = replayedIndex(rp.replayed, eventId);
   if (at < 0) return null;
   const r = rp.replayed[at];
@@ -1267,7 +1267,14 @@ export function compoundSideBalances(
   // a held balance has no price.
   const held = sideCents(balances);
   const heldBefore = sideCents(balances.map((x) => ({ amount: x.before, price: x.price })));
-  return { balances, held, heldBefore };
+  // What the transaction moved, by the sheet's rule: the base by its rows'
+  // acts, since interest changes it between events, and a collateral by balance.
+  const baseSym = rp.symbols.get(rp.base);
+  const baseMoved = tx.some((x) => x.ev.isBase && Math.abs(x.ev.delta) > rp.dust);
+  const moved = balances
+    .filter((b) => (b.symbol === baseSym ? baseMoved : Math.abs(b.amount - b.before) > DUST))
+    .map((b) => b.symbol);
+  return { balances, held, heldBefore, moved };
 }
 
 /** What the Explanation counts. */

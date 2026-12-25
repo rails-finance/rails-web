@@ -8,6 +8,7 @@ import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache"
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import { buildAaveV3PositionRows, type RawV3WalletRow } from "@/lib/sources/api/aave-v3-positions";
 import { AAVE_V3_CATALOG, asV3Market } from "@/lib/aave-v3/asset-catalog";
+import { readAaveFamilyPlace } from "@/lib/aave-v3/family-place-read";
 import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import {
@@ -26,7 +27,7 @@ import {
   type UpstreamGroupedTimeline,
 } from "@/lib/sources/api/timeline-folder-wire";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
-import { resolveV3Tokens } from "@/lib/sources/chain/aave-v3-tokens";
+import { resolveV3Tokens, type V3TokenMeta } from "@/lib/sources/chain/aave-v3-tokens";
 import { resolveOpeningAssetKeys, type UpstreamOpeningBalance } from "@/lib/shared/timeline-opening-balance-wire";
 import { proxyFail, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
@@ -302,6 +303,30 @@ export async function readAaveV3Timeline(sp: URLSearchParams, hop: SsrHop): Prom
   return proxyOk(
     toTimelineWire(windowed, MAINNET_CHAIN_ID),
     timelineCacheHeaders(data.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),
+  );
+}
+
+/** Answers `/api/aave-v3/timeline/place`, one market's
+ *  (lib/aave-v3/family-place-read.ts). */
+export async function readAaveV3Place(
+  sp: URLSearchParams,
+  hop: SsrHop,
+  opening = false,
+): Promise<ProxyAnswer<unknown>> {
+  const hidden = await hiddenReserves(sp, hop);
+  if (typeof hidden !== "string") return hidden.refused;
+  return readAaveFamilyPlace<MvRow, V3TokenMeta>(
+    {
+      path: "/api/aave-v3/timeline/place",
+      key: { market: asV3Market(sp.get("market")) },
+      hidden: () => hidden,
+      rowTokens: aaveV3RowTokens,
+      resolve: (addresses) => resolveV3Tokens(addresses),
+      build: aaveV3RowsToEvents,
+    },
+    sp,
+    hop,
+    opening,
   );
 }
 

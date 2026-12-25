@@ -13,8 +13,16 @@ import type { FxFixtureReads } from "./fixture-reads";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): an open position funded again after a liquidation, with
  *  rebalances and redemptions; one open since its first deposit; one whose last
- *  loan a liquidation ended; and one a pool-wide liquidation emptied. */
-export const FX_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "open", "liquidated", "pool-liquidation"]);
+ *  loan a liquidation ended; one a pool-wide liquidation emptied; and
+ *  `unpriced`, the open one with no oracle price at one event, nor within 7
+ *  days of it. */
+export const FX_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "open",
+  "liquidated",
+  "pool-liquidation",
+  "unpriced",
+]);
 
 /** The fixture file `name` names, or null. */
 export function fxFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

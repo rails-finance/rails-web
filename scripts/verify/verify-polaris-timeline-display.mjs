@@ -160,23 +160,17 @@ async function showAll(page) {
   }
 }
 
-/** The eye-menu trigger: the LAST FilterDropdown's own direct-child <button>
- *  in the toolbar's control row, anchored on the "N events" count span. The
- *  `>` direct-child combinator is load-bearing — once the panel is open its
- *  rows are ALSO <button>s inside the same wrapper (copied from
- *  verify-historic-usd-pills.mjs). */
+/** The Display menu's trigger: the FilterDropdown whose label is "Display"
+ *  (components/shared/timeline-toolbar.tsx, anatomy L1.9). Its accessible
+ *  name is the label, the hook the dropdown keeps for verifiers. */
 function menuTrigger(page) {
-  const countSpan = page.getByText(/^\d+ events?$/).first();
-  const row = countSpan.locator(
-    'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " gap-2 ") and contains(concat(" ", normalize-space(@class), " "), " items-center ")][1]',
-  );
-  return { countSpan, trigger: row.locator("div.relative.inline-flex.items-center > button").last() };
+  return { trigger: page.locator('[data-anatomy~="L1.9"] > button[aria-label="Display"]:visible').first() };
 }
 
 /** Open the eye menu and return the labels it offers (then close it). */
 async function readDisplayMenu(page) {
-  const { countSpan, trigger } = menuTrigger(page);
-  await countSpan.waitFor({ state: "visible", timeout: 30000 });
+  const { trigger } = menuTrigger(page);
+  await trigger.waitFor({ state: "visible", timeout: 30000 });
   // The dropdown title-cases its labels, so every comparison in this file is
   // case-insensitive.
   const anyItem = page.getByRole("radio", { name: /^Transaction hash$/i });
@@ -190,11 +184,13 @@ async function readDisplayMenu(page) {
     if (!opened) await page.waitForTimeout(700);
   }
   if (!opened) throw new Error(`Display menu never opened on ${page.url()}`);
-  // The panel: the trigger's wrapper's other buttons.
-  const panel = trigger.locator("xpath=..");
-  const labels = await panel.locator("button").allInnerTexts();
-  const items = labels.map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s && s !== "Display");
-  await countSpan.click();
+  // The panel: in the toolbar's strip it is drawn in the strip's slot as the
+  // group named Display; elsewhere it opens inside the dropdown's wrapper.
+  const group = page.locator('[role="group"][aria-label="Display"]:visible').first();
+  const panel = (await group.count()) > 0 ? group : page.locator('[data-anatomy~="L1.9"]:visible').first();
+  const labels = await panel.locator("button, [role='radio'], [role='checkbox']").allInnerTexts();
+  const items = [...new Set(labels.map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s && s !== "Display"))];
+  await trigger.click();
   return items;
 }
 

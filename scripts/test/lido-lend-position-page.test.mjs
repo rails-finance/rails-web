@@ -356,3 +356,9 @@ test("the last debt and the interest are the previous row's stored debt and what
   ]);
   assert.equal(last(carriedNotHeld).step, true);
 });
+
+test("a borrower's collateral says so where its price was not read", () => {
+  const { noPrice } = SAID();
+  assert.ok(noPrice.length > 0);
+  for (const said of noPrice) assert.deepEqual(said, ["", "No price read at this block"]);
+});

@@ -84,6 +84,15 @@ export const moveOf = (m: TxMoves | undefined, eventId: string, word: string, am
   own: m?.lines.some((l) => l.ids.includes(eventId)) ?? false,
 });
 
+/** The balances the transaction changed on a side. */
+export const movedBalances = (
+  state: { balances: Record<FlowSide, AssetBalance[]>; moved: Record<FlowSide, boolean> },
+  side: FlowSide,
+): AssetBalance[] =>
+  state.moved[side]
+    ? state.balances[side].filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
+    : [];
+
 /** The assets a side draws rows for: those whose balance the transaction
  *  changed, and those it moved both ways, whatever the net. */
 export const actedOn = (

@@ -120,6 +120,8 @@ export interface AaveV3PositionView {
    *  arrays. Either way the closed face reads "not recorded". */
   peakWithheld?: boolean;
   liquidationCount: number;
+  /** Unix seconds of its newest liquidation, where the index states it. */
+  lastLiquidationAt?: number | null;
   /** Non-liquidation transaction count (activity-meta). */
   txCount: number;
   /** The position's events, where the page knows them: the count's tip gives both. */
@@ -1206,6 +1208,7 @@ export function viewFromSummary(row: AaveV3PositionRow): AaveV3PositionView {
     peakBorrows,
     peakWithheld: row.peakWithheld,
     liquidationCount: row.liquidationCount,
+    lastLiquidationAt: row.lastLiquidationAt,
     txCount: row.txCount,
     lastActivityAt: row.lastActivityAt,
     priceByAddress: row.priceByAddress,

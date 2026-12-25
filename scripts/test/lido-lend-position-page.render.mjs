@@ -92,6 +92,22 @@ const carriedLines = (held) => {
   renderToString(React.createElement(PreviousEventContext.Provider, { value }, React.createElement(Probe)));
   return lines;
 };
+/** Each borrower row's collateral total where its price was read, is being read or was not. */
+const noPrice = load("sample")
+  .timeline.events.filter((e) => e.context.data.side === "borrow" && BigInt(e.context.data.coll_after ?? 0) > 0n)
+  .map((e) =>
+    ["loading", "miss"].map((status) => {
+      const { data: row, riders = [], held } = e.context;
+      const coords = {
+        marketId: WETH_WSTETH_MARKET.id,
+        account: e.owner,
+        blockNumber: e.blockNumber,
+        txHash: e.txHash,
+      };
+      const a = { row, steps: riders.map((r) => r.data), held, m: WETH_WSTETH_MARKET, coords, label: e.actionLabel };
+      return lidoLendSheet(a, { status }).sides[0].total.none;
+    }),
+  );
 const h = React.createElement;
 const clean = (html) => html.replace(/<!-- -->/g, "");
 const draw = (p, live) =>
@@ -133,6 +149,7 @@ const segments = (p) => {
 };
 process.stdout.write(
   JSON.stringify({
+    noPrice,
     sheets: ["sample", "vault", "closed"].flatMap(sheetsOf),
     carriedHeld: carriedLines(true),
     carriedNotHeld: carriedLines(false),

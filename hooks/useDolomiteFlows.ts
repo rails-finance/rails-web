@@ -43,13 +43,11 @@ import {
 import {
   DOLOMITE_HEALTH_SOURCE,
   dolomiteRiskChanges,
-  dolomiteRiskRead,
-  isDolomiteRiskAt,
+  dolomiteHealthReader,
   type DolomiteRisk,
   type DolomiteRiskLog,
 } from "@/lib/dolomite/flows-health";
 import { useFlowsHealth, type HealthPick, type HealthReader } from "@/hooks/useFlowsHealth";
-import { healthRead } from "@/lib/shared/health-reads";
 import { fetchChangeLog, type ChangeLogRead } from "@/lib/shared/change-log-read";
 import { withChanges } from "@/lib/shared/flows-changes";
 import { dolomiteHasRisk } from "@/components/protocol/dolomite/dolomite-risk-slot";
@@ -261,14 +259,7 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   const { accountNumber } = p;
   const reader = useMemo<HealthReader | null>(() => {
     if (!borrower || !want || fixturePrices) return null;
-    const qs = `owner=${owner.toLowerCase()}&accountNumber=${accountNumber}&markets=${want.markets.join(",")}`;
-    return {
-      key: `dolomite:${qs}`,
-      load: (e) =>
-        healthRead(`/api/chain/dolomite/risk-at-block?${qs}&block=${e.blockNumber}`, (b) =>
-          isDolomiteRiskAt(b) ? b : null,
-        ).then((a) => (a ? dolomiteRiskRead(a, e.timestamp) : null)),
-    };
+    return dolomiteHealthReader(owner, accountNumber, want.markets);
   }, [borrower, want, owner, accountNumber, fixturePrices]);
   const healthTimeline = useFlowsHealth(replayedTimeline, {
     reader,

@@ -23,7 +23,7 @@ import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
 import { useAaveV3EventBody } from "./aave-v3-ct-event-detail";
 import { AaveFamilyLedgers } from "./aave-family-cells";
 import { AaveV3EventExplainer, aaveV3LearnMoreContent } from "./aave-v3-event-explainer";
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
@@ -53,6 +53,8 @@ export interface AaveV3CtEventCardProps {
   /** The transaction before this one on the timeline, whose after-state is
    *  where this event's before-state started. */
   previous?: AaveV3Neighbours["previous"];
+  /** Why there is no `previous`, where the page has not read it. */
+  beforeUnread?: ReactNode;
   /** Another of the owner's transactions shares the block: the card shows
    *  balances only, with no health factor (`blocksSharedByTransactions`). */
   sharedBlock?: boolean;
@@ -90,6 +92,7 @@ export function AaveV3CtEventCard({
   market,
   siblings,
   previous,
+  beforeUnread,
   sharedBlock,
 }: AaveV3CtEventCardProps) {
   const indexed = event.context.data;
@@ -396,7 +399,14 @@ export function AaveV3CtEventCard({
             standard: "S129",
           }
         : { none: "No position read for this row: the sheet states the row's balances.", standard: "S129" },
-    notes: body.notes,
+    notes: beforeUnread ? (
+      <>
+        {beforeUnread}
+        {body.notes}
+      </>
+    ) : (
+      body.notes
+    ),
     // The index carries no gas for the Aave family's rows and the position read
     // reads none, so the row states no owner-paid gas.
     price: { gas: null, prices: body.prices },

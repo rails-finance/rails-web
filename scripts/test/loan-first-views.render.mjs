@@ -148,8 +148,6 @@ const fxReplayed = (name) => {
   const f = fxFixture(name);
   const r = replayFx(fxFlowRows(fxEvents(name)), f.reads, {
     normalizes: f.pool === "wsteth",
-    livePrice: f.live?.price ?? null,
-    now: f.now,
   });
   return r.ok ? r.replayed : null;
 };

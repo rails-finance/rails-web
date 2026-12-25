@@ -764,6 +764,11 @@ export function TimelineRunCard({
           <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} bars={null} />
           <p className="absolute inset-x-0 top-5 px-5 text-center text-xs text-rb-500" role="status">
             Reading {count.toLocaleString("en-US")} {count === 1 ? memberNoun : memberPlural}&hellip;
+            {rows > LARGE_GROUP && (
+              <span className="block" data-group-large="">
+                All {rows.toLocaleString("en-US")} events in this group load together, which can take a while.
+              </span>
+            )}
           </p>
         </div>
       ) : (
@@ -939,6 +944,9 @@ export function groupExplainer(bullets: ReactNode[], extra?: ReactNode) {
     ),
   };
 }
+
+/** Events past which a group that loads whole says its size while it loads. */
+const LARGE_GROUP = 2_000;
 
 /** The explanation's bullets at most (rails-ops standards/prose-limits-and-zones.md, Z2). */
 export const MAX_BULLETS = 5;
