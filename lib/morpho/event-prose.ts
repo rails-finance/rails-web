@@ -60,14 +60,14 @@ const WHOLE_DEBT: ReadonlySet<string> = new Set([
 ]);
 
 /** The variant that claims nothing of the whole debt, where one that does is
- *  picked: a first debt, a debt cleared in full, a position closed. The reason
+ *  picked: nothing owed before, a debt cleared in full, a position closed. The reason
  *  then stands under the id of the liquidation line. */
 const OPEN_VARIANT: Record<string, string> = { first: "more", full: "partial", closed: "partial", emptied: "partial" };
 const DEBT_VARIANT: ReadonlySet<string> = new Set(["morpho.borrow", "morpho.repay", "morpho.withdraw_collateral"]);
 
 /** A magnitude below this is a rounding leftover.
  *
- *  It guards the PRINCIPAL leg and the two "was this the first one?" reads,
+ *  It guards the PRINCIPAL leg and the two "was there none before?" reads,
  *  which are differences of display floats. It does NOT guard collateral: that
  *  figure is an exact clamped sum (`mig 045`) and the server words the
  *  position's status off `collateral_final > 0`, so any collateral at all is

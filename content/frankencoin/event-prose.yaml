@@ -708,7 +708,7 @@ templates:
     L5: minting
     variants:
       first: |-
-        the position's first debt
+        the position owed nothing before
       more: |-
         the position already owed
     sentences:
@@ -716,7 +716,7 @@ templates:
         when: |-
           first
         text: |-
-          This mint of {minted} ZCHF is the position's first debt.
+          Minted {minted} ZCHF against the collateral. The position owed nothing before this.
       mint.what:
         when: |-
           more, where the row carries the debt drawn

@@ -577,10 +577,11 @@ function fluidEventSlotsBase(
 
     case "borrow": {
       const debtBefore = rs.debtAfter - Number(ctx.debtDelta ?? 0);
-      const firstBorrow = debtBefore <= FLUID_EPS;
-      const happened = firstBorrow ? (
+      const fromNothing = debtBefore <= FLUID_EPS;
+      const happened = fromNothing ? (
         <>
-          Borrowed {debtDeltaFig()} against the position&rsquo;s collateral — its first debt, at {debtAfterFig()}.
+          Borrowed {debtDeltaFig()} against the position&rsquo;s collateral, taking the debt from nothing to{" "}
+          {debtAfterFig()}.
         </>
       ) : (
         <>

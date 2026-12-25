@@ -522,7 +522,7 @@ templates:
     L5: borrow
     variants:
       first: |-
-        the position's first debt
+        the position owed nothing before
       more: |-
         the position already owed
     sentences:
@@ -535,7 +535,7 @@ templates:
         when: |-
           first
         text: |-
-          Borrowed {amount} {loan_symbol} against the position's {coll_symbol} collateral, its first debt.
+          Borrowed {amount} {loan_symbol} against the position's {coll_symbol} collateral. The position owed no {loan_symbol} before this.
     order:
       - borrow.what
       - borrow.what_first
@@ -626,7 +626,7 @@ templates:
     L5: supply_collateral
     variants:
       first: |-
-        the position's first collateral
+        the position held no collateral before
       more: |-
         the position already held collateral
     sentences:
@@ -639,7 +639,7 @@ templates:
         when: |-
           first
         text: |-
-          Supplied {amount} {coll_symbol} of collateral, the position's first.
+          Supplied {amount} {coll_symbol} of collateral. The position held none before this.
     order:
       - collateral.what
       - collateral.what_first

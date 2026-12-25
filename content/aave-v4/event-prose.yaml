@@ -760,7 +760,7 @@ templates:
       default: |-
         a borrow from the spoke
       first: |-
-        the position's first debt in the asset
+        the position owed none of the asset before, to this hub or another
     sentences:
       borrow.what:
         when: |-
@@ -776,12 +776,12 @@ templates:
         when: |-
           first, the hub not named
         text: |-
-          Borrowed {amount} {symbol}, the position's first {symbol} debt here.
+          Borrowed {amount} {symbol}. The position owed no {symbol} before this.
       borrow.first_hub:
         when: |-
           first, on a spoke that borrows from more than one hub
         text: |-
-          Borrowed {amount} {symbol} from the {hub} hub, the position's first {symbol} debt here.
+          Borrowed {amount} {symbol} from the {hub} hub. The position owed no {symbol} before this.
     order:
       [
         borrow.what,
