@@ -148,6 +148,7 @@ const SPLIT = {
         "lido-event",
       ],
       ["cow-event", "cow-event-no-fee", "cow-swaps", "cow-swaps-fees", "cow-swaps-no-price"],
+      ["ipor-vaults", "ipor-vault", "ipor-vault-remainder"],
     ],
   },
   "verify-event-share.mjs": {

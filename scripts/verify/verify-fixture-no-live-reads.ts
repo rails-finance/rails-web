@@ -62,6 +62,7 @@ import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fi
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
+import { IPOR_FUSION_PAGE_FIXTURE_NAMES } from "../../lib/ipor-fusion/page-fixture";
 import { COW_PAGE_FIXTURE_NAMES } from "../../lib/cow/page-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
@@ -166,6 +167,16 @@ function cowPages(name: string): FixturePage[] {
   return [{ family: "cow", url: `/ethereum/cow/${t.owner}/event/${s.blockNumber}-0-${t.logIndex}?fixture=${name}` }];
 }
 
+/** The IPOR Fusion roster and each vault of the saved sample. */
+function iporPages(name: string): FixturePage[] {
+  const file = path.join(ROOT, `scripts/fixtures/ipor-fusion-vaults/${name}.json`);
+  const roster = "/ethereum/ipor-fusion/vaults";
+  return ["", ...Object.keys(JSON.parse(readFileSync(file, "utf8")).vaults).map((a) => `/${a}`)].map((p) => ({
+    family: "ipor-fusion",
+    url: `${roster}${p}?fixture=${name}`,
+  }));
+}
+
 const MADE_UP = "0x9630000000000000000000000000000000000001";
 
 const listed: FixturePage[] = [
@@ -248,6 +259,7 @@ const listed: FixturePage[] = [
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The Aave swap listings are not here: they read their sample through /api/.
   ...[...COW_PAGE_FIXTURE_NAMES].flatMap(cowPages),
+  ...[...IPOR_FUSION_PAGE_FIXTURE_NAMES].flatMap(iporPages),
   // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },
   ...RAIL_SHAPE_FIXTURES.map((f) => ({ family: "map-shapes", url: `/dev/map-shapes?shape=${f.key}` })),
@@ -274,6 +286,7 @@ const FIXTURE_MARK = [
   "[data-morpho-map-fixture]",
   "[data-lido-fixture]",
   "[data-cow-fixture]",
+  "[data-ipor-fusion-fixture]",
   "[data-lido-lend-fixtures]",
   "[data-map-shapes-fixture]",
 ].join(", ");

@@ -270,6 +270,8 @@ const nextConfig: NextConfig = {
           "/ethereum/cow/[wallet]/event/[eventId]": ["./scripts/fixtures/cow-settlement/**"],
           "/api/cow/ethereum/aave/[family]/totals": ["./scripts/fixtures/cow-aave-swaps/**"],
           "/api/cow/ethereum/aave/[family]/swaps": ["./scripts/fixtures/cow-aave-swaps/**"],
+          // An IPOR Fusion vault's `?fixture=` (lib/ipor-fusion/page-fixture.ts).
+          "/ethereum/ipor-fusion/vaults/[vault]": ["./scripts/fixtures/ipor-fusion-vaults/**"],
           // The Liquity V2 map's `?fixture=`, a dev aid (ui-jobs 997).
           "/ethereum/liquity-v2/map/[address]": ["./scripts/fixtures/liquity-v2-rail-map/**"],
           // The Trove page's `?fixture=`: its tail, its owner's map and the

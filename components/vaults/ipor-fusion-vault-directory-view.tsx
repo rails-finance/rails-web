@@ -34,7 +34,6 @@ export function IporFusionVaultDirectoryView({
   blockNumber,
   readBy,
   chainStale,
-  catalogSize,
 }: {
   chainId: ChainId;
   initialSearch?: string;
@@ -42,7 +41,6 @@ export function IporFusionVaultDirectoryView({
   blockNumber: number;
   readBy?: ServerRead | null;
   chainStale: boolean;
-  catalogSize: number;
 }) {
   const coords: IporFusionCoords = { chainId, blockNumber: blockNumber || undefined, readBy };
   return (
@@ -63,7 +61,7 @@ export function IporFusionVaultDirectoryView({
           holdersHrefOf={null}
           receiptsOf={(v) => iporFusionRowReceipts(coords, v)}
           hooksOf={(v) => ({ "data-release": v.release ?? "" })}
-          emptyCountProv={(count) => iporEmptyCountProv(coords, count, catalogSize)}
+          emptyCountProv={(count, rest) => iporEmptyCountProv(coords, count, rest)}
           // Miles, 19 Nov 2026: the roster carries its read stamp and nothing
           // else above the rows; what the list is lives on the about page.
           head={{ drawer: null }}
