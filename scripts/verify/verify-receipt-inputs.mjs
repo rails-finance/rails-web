@@ -1,5 +1,5 @@
 // Every receipt with a formula lists the inputs the formula names, on the
-// sample position pages of the Ethereum families.
+// sample pages of the Ethereum families: their positions, and one asset page.
 // ----------------------------------------------------------------------------
 // The rule is lib/shared/prov-untraced.ts, the one the receipt runs in
 // development. The pages are the `?fixture=` ones, so nothing is read live: a
@@ -67,6 +67,7 @@ const PAGES = {
   ebisu: fork("ebisu"),
   "aave-v3": at("aave-v3", ["wallet"], "sample", market),
   "aave-v3-closed": at("aave-v3", ["wallet"], "closed", market),
+  "aave-v3-asset": at("aave-v3/assets", ["token"], "sample", { dir: "asset-page" }),
   "aave-v4": at("aave-v4", ["wallet"], "sample", { path: "aave-v4/spoke/main" }),
   spark: at("spark", ["wallet"]),
   morpho: at("morpho", ["positionId"]),

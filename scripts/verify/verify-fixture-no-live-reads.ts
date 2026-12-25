@@ -48,6 +48,7 @@ import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixt
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
+import { ASSET_PAGE_FIXTURE_NAMES } from "../../lib/api/asset-page-fixture";
 import { FLUID_PAGE_FIXTURE_NAMES } from "../../lib/fluid/position-page-fixture";
 import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
@@ -188,6 +189,11 @@ const listed: FixturePage[] = [
   ...[...AAVE_V3_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("aave-v3", "aave-v3-position-page", n, "/ethereum/aave-v3", "wallet", (j) => `&market=${j.market}`),
   ),
+  ...[...ASSET_PAGE_FIXTURE_NAMES].map((n) => {
+    const file = path.join(ROOT, "scripts/fixtures/asset-page", `${n}.json`);
+    const { protocol, token } = JSON.parse(readFileSync(file, "utf8"));
+    return { family: "assets", url: `/ethereum/${protocol}/assets/${token}?fixture=${n}` };
+  }),
   ...[...MORPHO_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("morpho", "morpho-position-page", n, "/ethereum/morpho", "positionId"),
   ),

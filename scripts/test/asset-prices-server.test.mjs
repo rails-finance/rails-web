@@ -190,3 +190,33 @@ test("a token's roster: one read for two readers, and a 404 or a failure is not 
   assert.deepEqual(await fetchAssetRosterServer("0xab"), { assets: [] });
   assert.deepEqual(sent, ["203.0.113.7", "203.0.113.7", "203.0.113.7"]);
 });
+
+test("a fixture's page: its rows, chips and head come from the file, and nothing is fetched", async () => {
+  const { readAssetPageFixture, assetPageFixturePath } = await import(ROOT + "lib/api/asset-page-fixture.ts");
+  const { fetchAssetExplorerServer, fetchAssetHeadServer } = await import(
+    ROOT + "lib/api/fetch-asset-explorer-server.ts"
+  );
+  const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+  const file = assetPageFixturePath("sample", { NODE_ENV: "development" }, REPO);
+  assert.equal(assetPageFixturePath("sample", { NODE_ENV: "production", VERCEL_ENV: "production" }, REPO), null);
+  assert.equal(await readAssetPageFixture(file, "spark", WETH), null, "another explorer's page");
+  const saved = await readAssetPageFixture(file, "aave-v3", WETH);
+  const live = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(String(url));
+    throw new Error("no read");
+  };
+  try {
+    const { everyCard } = await fetchAssetExplorerServer(null, saved);
+    const card = everyCard.find((c) => c.chains.some((x) => x.token === WETH));
+    assert.ok(card.chips.some((c) => c.explorer === "aave-v3"));
+    const { row } = await fetchAssetHeadServer(1, WETH, "aave-v3", null, saved);
+    // The change is from 30 days before the file's day, whatever day it is read on.
+    assert.equal(row.day, Math.floor(saved.readAt / 86_400));
+    assert.equal(row.changeFrom[0], row.day - 30);
+    assert.deepEqual(asked, []);
+  } finally {
+    globalThis.fetch = live;
+  }
+});
