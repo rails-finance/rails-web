@@ -48,8 +48,7 @@ import {
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { cometCardLines, cometFactorRead, cometHealthSource, cometTodayRead } from "@/lib/compound/flows-health";
-import { healthRead } from "@/lib/shared/health-reads";
+import { cometCardLines, cometHealthReader, cometHealthSource, cometTodayRead } from "@/lib/compound/flows-health";
 import { cardLevels } from "@/lib/shared/flows-health";
 import { useFlowsHealth, type HealthReader } from "@/hooks/useFlowsHealth";
 import { useCometFactorChanges } from "@/hooks/useFactorChanges";
@@ -312,15 +311,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   );
   const reader = useMemo<HealthReader | null>(() => {
     if (collTokens.length === 0 || fixturePrices) return null;
-    const qs = `deployment=${p.deployment}&market=${market.key}&assets=${collTokens.join(",")}`;
-    return {
-      key: `cv3:${qs}`,
-      load: (e) =>
-        healthRead(`/api/chain/compound/factors-at-block?${qs}&block=${e.blockNumber}`, (b) => {
-          const a = b as { block?: number; factors?: Record<string, { liquidate: number }> } | null;
-          return a && typeof a.block === "number" && a.factors ? { block: a.block, factors: a.factors } : null;
-        }).then((a) => (a ? cometFactorRead(a, e.timestamp) : null)),
-    };
+    return cometHealthReader(p.deployment, market.key, collTokens);
   }, [collTokens, p.deployment, market.key, fixturePrices]);
   // The liquidate factor changes the Comet's upgrades carried in the life, on
   // the collaterals the account used (ui-jobs 328 step 8): markers, and a

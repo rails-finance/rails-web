@@ -19,27 +19,37 @@
 
 import { BASKET_LEVEL_FORMULA, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
 import type { CTokenProtocol } from "@/lib/api/fetch-ctoken-liquidity-at";
-import type { HealthReader } from "@/hooks/useFlowsHealth";
+import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
 import { healthRead } from "@/lib/shared/health-reads";
+import { groupsByBlock } from "@/lib/shared/level-reads";
 
 const DAY_S = 86_400;
+
+interface CTokenFactorsAt {
+  block: number;
+  factors: Record<string, number>;
+}
+const acceptFactors = (b: unknown): CTokenFactorsAt | null => {
+  const a = b as Partial<CTokenFactorsAt> | null;
+  return a && typeof a.block === "number" && a.factors ? { block: a.block, factors: a.factors } : null;
+};
 
 /** The reader for one account's markets (keyed as the timeline keys them). */
 export function ctokenHealthReader(protocol: CTokenProtocol, wallet: string, markets: string[]): HealthReader | null {
   if (markets.length === 0) return null;
-  const qs = `protocol=${protocol}&wallet=${wallet.toLowerCase()}&factors=${markets.join(",")}`;
+  const path = "/api/chain/ctoken-liquidity-at";
+  const query = `protocol=${protocol}&wallet=${wallet.toLowerCase()}&factors=${markets.join(",")}`;
+  const read = (a: CTokenFactorsAt, e: HealthPick): FactorRead => {
+    const lt: Record<string, number> = {};
+    for (const [k, v] of Object.entries(a.factors)) lt[k.toLowerCase()] = v;
+    return { day: Math.floor(e.timestamp / DAY_S), block: a.block, lt };
+  };
   return {
-    key: `ctoken:${qs}`,
+    key: `ctoken:${query}`,
     load: (e) =>
-      healthRead(`/api/chain/ctoken-liquidity-at?${qs}&block=${e.blockNumber}`, (b) => {
-        const a = b as { block?: number; factors?: Record<string, number> } | null;
-        return a && typeof a.block === "number" && a.factors ? { block: a.block, factors: a.factors } : null;
-      }).then((a) => {
-        if (!a) return null;
-        const lt: Record<string, number> = {};
-        for (const [k, v] of Object.entries(a.factors)) lt[k.toLowerCase()] = v;
-        return { day: Math.floor(e.timestamp / DAY_S), block: a.block, lt };
-      }),
+      healthRead(`${path}?${query}&block=${e.blockNumber}`, acceptFactors).then((a) => (a ? read(a, e) : null)),
+    // Moonwell on Base asks a block at a time.
+    ...(protocol !== "moonwell-base" ? { groups: groupsByBlock({ path, query, accept: acceptFactors, read }) } : {}),
   };
 }
 

@@ -53,20 +53,22 @@ import {
   llamalendLifeHasDiscountChange,
   type LlamalendConfigLog,
 } from "@/lib/llamalend/config-log";
-import { loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
+import { llamalendEventStateGroups, loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
 import type { LlamalendStateAt } from "@/lib/sources/chain/llamalend-event-state";
 import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
+import { cutGroups, daysOf, LevelReads } from "@/lib/shared/level-reads";
+import { useLevelGroups } from "@/hooks/useLevelGroups";
+import type { HealthPick } from "@/hooks/useFlowsHealth";
 import { withChanges } from "@/lib/shared/flows-changes";
 
 const DAY_S = 86_400;
 
-/** The position at the end of one block: its balances (base units) and
- *  its band and health; null where the read failed. */
+/** The position at the end of one block: its balances (base units), null
+ *  where the read failed, and the price. */
 interface StateAt {
   state: LlamalendStateRead | null;
-  band: LlamalendBandRead | null;
   /** AMM.price_oracle at the block's end, borrowed per collateral. */
   price: number | null;
 }
@@ -90,7 +92,7 @@ async function loadStateAt(
       ? null
       : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
   const raw = typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
-  return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
+  return { state, price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
 }
 
 /** Runs `load` over `items`, six at a time. */
@@ -192,14 +194,15 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     const picks = healthReadPicks(
       bare.map((e) => ({ blockNumber: e.block, timestamp: e.ts })),
       HEALTH_READS_MAX,
-    ).map((e) => e.blockNumber);
-    const from = picks[0] ?? Infinity;
-    const before = bare.flatMap((e, i) =>
-      i > 0 && e.debtAfter === BigInt(0) && bare[i - 1].block >= from && bare[i - 1].block !== e.block
-        ? [bare[i - 1].block]
-        : [],
     );
-    return [...new Set([...picks, ...before])].sort((a, b) => a - b);
+    const from = picks[0]?.blockNumber ?? Infinity;
+    const at = new Map(picks.map((e) => [e.blockNumber, e]));
+    bare.forEach((e, i) => {
+      const was = bare[i - 1];
+      if (was && e.debtAfter === BigInt(0) && was.block >= from && was.block !== e.block && !at.has(was.block))
+        at.set(was.block, { blockNumber: was.block, timestamp: was.ts });
+    });
+    return [...at.values()].sort((a, b) => a.blockNumber - b.blockNumber);
   }, [bare]);
   const blocksKey =
     blocks && stateBlocks ? `${p.controller}:${p.user}:${blocks.join(",")}:${stateBlocks.join(",")}` : null;
@@ -280,7 +283,8 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   // The band and health reads, after the timeline's own and once the
   // reader asks (lib/shared/health-read-gate.ts): the panel draws first
   // and the view joins when every read has settled. Once started they are kept.
-  const wantedKey = got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.join(",")}` : null;
+  const wantedKey =
+    got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.map((e) => e.blockNumber).join(",")}` : null;
   const wanted = healthReadsWanted({
     chartsShown: p.chartsShown,
     eventTimes: bare?.map((e) => e.ts) ?? [],
@@ -289,27 +293,45 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   const [startedFor, setStartedFor] = useState<string | null>(null);
   if (wantedKey && wanted && startedFor !== wantedKey) setStartedFor(wantedKey);
   const bandKey = wantedKey && (wanted || startedFor === wantedKey) ? wantedKey : null;
-  const [bandReads, setBandReads] = useState<{ key: string; bands: Map<number, LlamalendBandRead> } | null>(null);
+  const eventDays = useMemo(() => daysOf((bare ?? []).map((e) => ({ timestamp: e.ts }))), [bare]);
+  const groups = useMemo(
+    () => (bandKey && !fixture ? llamalendEventStateGroups<HealthPick>(p.controller, p.user) : null),
+    [bandKey, fixture, p.controller, p.user],
+  );
+  const [levelReads] = useState(() => new LevelReads());
+  const grouped = useLevelGroups(
+    groups,
+    () => cutGroups(bandBlocks ?? [], Math.max(0, eventDays - HEALTH_READS_MAX)),
+    bandKey ?? "",
+    levelReads,
+  );
+  const bands = useMemo(() => {
+    const at: (readonly [number, LlamalendStateAt])[] | null =
+      fixture && bandKey
+        ? (bandBlocks ?? []).flatMap(({ blockNumber: b }) =>
+            fixture.states[b] ? [[b, fixture.states[b]] as const] : [],
+          )
+        : (grouped?.reads.map((r) => [r.pick.blockNumber, r.read.after] as const) ?? null);
+    if (!at) return null;
+    const out = new Map<number, LlamalendBandRead>();
+    for (const [b, after] of at) {
+      const band = llamalendBandRead(after);
+      if (band) out.set(b, band);
+    }
+    return out;
+  }, [grouped, fixture, bandKey, bandBlocks]);
+  const missed = useMemo(() => new Set(grouped?.missed.map((m) => m.blockNumber)), [grouped]);
   useEffect(() => {
-    if (!bandKey || !bandBlocks) return;
-    let live = true;
-    sixAtATime(
-      bandBlocks,
-      (b) => loadStateAt(p.controller, p.user, b, fixture),
-      () => live,
-    ).then((at) => {
-      if (!live) return;
-      const bands = new Map<number, LlamalendBandRead>();
-      for (const [b, v] of at) if (v.band) bands.set(b, v.band);
-      setBandReads({ key: bandKey, bands });
+    levelReads.set({
+      missed: grouped?.missed.length
+        ? {
+            days: daysOf(grouped.missed),
+            of: daysOf(bandBlocks ?? []),
+            final: grouped.final.size === grouped.missed.length,
+          }
+        : null,
     });
-    return () => {
-      live = false;
-    };
-    // `bandKey` stands for the controller, the owner and the blocks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bandKey]);
-  const bands = bandReads != null && bandReads.key === bandKey ? bandReads.bands : null;
+  }, [levelReads, grouped, bandBlocks]);
   // Each change to the market's discounts or policy, marked on the events
   // row (lib/llamalend/config-log.ts).
   const changes = useMemo(
@@ -337,6 +359,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       collSymbol: p.collSymbol,
       debtSymbol: p.debtSymbol,
       cap: HEALTH_READS_MAX,
+      missed,
       discountChanged,
     });
     if (!v.health && !v.band) return plain;
@@ -352,10 +375,10 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
         },
       },
     };
-  }, [plain, rows, opts, bands, band, p.collSymbol, p.debtSymbol, discountChanged]);
+  }, [plain, rows, opts, bands, missed, band, p.collSymbol, p.debtSymbol, discountChanged]);
   const changed = useMemo(
-    () => withChanges(timeline, changes, configLogUnavailable),
-    [timeline, changes, configLogUnavailable],
+    () => withChanges(timeline && { ...timeline, levelReads }, changes, configLogUnavailable),
+    [timeline, levelReads, changes, configLogUnavailable],
   );
   const focusEvents = useMemo(
     () =>

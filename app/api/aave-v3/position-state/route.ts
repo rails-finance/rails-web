@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -32,7 +33,17 @@ const RAILS_API_URL = process.env.RAILS_API_URL;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
+/** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
+const AT_ONCE = 2;
+
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const readerIp = readerIpFromRequest(request);
   if (!RAILS_API_URL) {
     console.error("RAILS_API_URL environment variable is not set");
