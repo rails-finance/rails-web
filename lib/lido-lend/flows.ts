@@ -16,7 +16,8 @@ import { big, lidoLendActor } from "./view";
 import { vaultAssetsOf } from "./vault";
 
 /** At most this many UTC days' oracle reads for one page's flows; the rest
- *  take the nearest priced day's price, and the panel's note counts them. */
+ *  take the nearest price within 7 days, else none, and the panel's note counts
+ *  them. */
 export const LIDO_LEND_FLOW_PRICE_DAYS = 12;
 
 const ZERO = BigInt(0);

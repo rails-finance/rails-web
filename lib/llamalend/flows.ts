@@ -54,9 +54,10 @@
 // Prices. The rows carry none: each row's block is priced at the AMM's
 // price_oracle there, stored by the server, else the event-state read's at the
 // block per page view (/api/chain/llamalend/event-state), up to
-// LLAMALEND_PRICE_READS blocks a position; a row with neither takes the nearest priced moment in
-// time (a priced row, or today's live read). LlamaLend is not in the daily
-// price store, so between events the collateral keeps its latest event's
+// LLAMALEND_PRICE_READS blocks a position. A row with neither takes the nearest
+// priced row's within 7 days (lib/shared/near-price.ts), else its collateral has
+// no figure; today's live price values today alone. LlamaLend is not in the
+// daily price store, so between events the collateral keeps its latest event's
 // price.
 //
 // Between events the debt grows at the rate the rows imply
@@ -71,6 +72,7 @@ import type {
   FlowDayRow,
   FlowEvent,
   FlowIndexes,
+  FlowLeg,
   FlowTimeline,
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
@@ -79,6 +81,9 @@ import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, LlamalendContext, LlamalendEventType } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { scale1e18 } from "@/lib/llamalend/band-math";
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import type { PriceStands } from "@/lib/shared/price-series";
+import { formatDate } from "@/lib/date";
 
 const DAY_S = 86_400;
 const ONE_YEAR_S = 31_557_600;
@@ -86,7 +91,7 @@ const DUST = 1e-12;
 const ZERO = BigInt(0);
 
 /** At most this many blocks' price reads per position, among the rows the
- *  server has not stored; the rest take the nearest priced moment, and the
+ *  server has not stored; the rest take the nearest within 7 days, and the
  *  Explanation counts them. */
 export const LLAMALEND_PRICE_READS = 250;
 /** At most this many unstated rows' balances read per position, among the
@@ -361,8 +366,8 @@ export function llamalendStateBlocks(events: LlamalendFlowEvent[], cap = LLAMALE
 }
 
 /** Where a row's price came from: its block's price (stored or read), the
- *  nearest priced row's, or today's live read. */
-export type LlamalendPriceFrom = "row" | "nearest" | "today";
+ *  nearest priced row's within 7 days, or nowhere. */
+export type LlamalendPriceFrom = "row" | "nearest" | "none";
 
 /** One leg of a replayed row, in tokens: the collateral token, the borrowed
  *  token on the debt side, or (`conv`) the borrowed token in the bands. */
@@ -375,8 +380,11 @@ export interface LlamalendLeg {
 /** A replayed row's legs in tokens, by bucket. */
 export interface LlamalendReplayed {
   ev: LlamalendFlowEvent;
-  price: number;
+  /** Borrowed token per collateral; null with none within 7 days. */
+  price: number | null;
   priceFrom: LlamalendPriceFrom;
+  /** The UTC day a `nearest` price is from. */
+  near?: number;
   legs: LlamalendLeg[];
   /** Balances after the row, tokens; whether the row stated each. */
   coll: number;
@@ -404,25 +412,19 @@ const human = (v: bigint, decimals: number): number => Number(v) / 10 ** decimal
  *  carry the borrowed token in the bands. */
 export const llamalendHasConv = (events: LlamalendFlowEvent[]) => events.some((e) => e.convAfter != null);
 
-/** The per-row replay. `livePrice` (today's oracle, borrowed per collateral)
- *  is the nearest price for rows nearer today than any priced row. */
-export function replayLlamalend(
-  events: LlamalendFlowEvent[],
-  livePrice: number | null,
-  now: number,
-): LlamalendReplayed[] {
-  const priced = events.filter((e) => e.price != null);
-  let pi = 0;
-  const nearest = (ts: number): { price: number; from: LlamalendPriceFrom } => {
-    while (pi + 1 < priced.length && priced[pi + 1].ts <= ts) pi++;
-    const cands: { dt: number; price: number; from: LlamalendPriceFrom }[] = [];
-    const a = priced[pi];
-    const b = priced[pi + 1];
-    if (a) cands.push({ dt: Math.abs(a.ts - ts), price: a.price as number, from: "nearest" });
-    if (b) cands.push({ dt: Math.abs(b.ts - ts), price: b.price as number, from: "nearest" });
-    if (livePrice != null && livePrice > 0) cands.push({ dt: Math.abs(now - ts), price: livePrice, from: "today" });
-    cands.sort((x, y) => x.dt - y.dt);
-    return cands[0] ?? { price: 0, from: "nearest" };
+/** The rows' own prices, oldest first. */
+const pastPrices = (events: readonly LlamalendFlowEvent[]) =>
+  events.flatMap((e) =>
+    e.price != null && e.price > 0 ? [{ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price }] : [],
+  );
+
+/** The per-row replay. */
+export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed[] {
+  const past = pastPrices(events);
+  const priceOf = (ev: LlamalendFlowEvent): Pick<LlamalendReplayed, "price" | "priceFrom" | "near"> => {
+    if (ev.price != null && ev.price > 0) return { price: ev.price, priceFrom: "row" };
+    const { read } = nearestRead(past, ev.ts);
+    return read ? { price: read.price, priceFrom: "nearest", near: read.day } : { price: null, priceFrom: "none" };
   };
   const withConv = llamalendHasConv(events);
   let coll = ZERO;
@@ -441,7 +443,8 @@ export function replayLlamalend(
     };
     const liq = ev.kind === "liquidation";
     const taken = liq && !ev.self;
-    const p = ev.price != null ? { price: ev.price, from: "row" as const } : nearest(ev.ts);
+    const p = priceOf(ev);
+    const price = p.price ?? 0;
 
     // Debt: the interest since the row before, then the act.
     let debtAfter: bigint;
@@ -524,14 +527,14 @@ export function replayLlamalend(
             trades = pre.conv - conv;
             const late = pre.coll - (collAfter - ev.collDelta);
             const tol = BigInt(1000) > pre.coll / BigInt(1_000_000) ? BigInt(1000) : pre.coll / BigInt(1_000_000);
-            if ((late < -tol || late > tol) && p.price > 0) {
+            if ((late < -tol || late > tol) && price > 0) {
               convEstimated = true;
-              trades += BigInt(Math.round(human(late, cd) * p.price * 10 ** dd));
+              trades += BigInt(Math.round(human(late, cd) * price * 10 ** dd));
             }
             if (conv + trades < ZERO) trades = -conv;
-          } else if (collGap !== ZERO && p.price > 0) {
+          } else if (collGap !== ZERO && price > 0) {
             convEstimated = true;
-            trades = BigInt(Math.round(-human(collGap, cd) * p.price * 10 ** dd));
+            trades = BigInt(Math.round(-human(collGap, cd) * price * 10 ** dd));
             if (conv + trades < ZERO) trades = -conv;
           }
           handed = conv + trades;
@@ -556,8 +559,7 @@ export function replayLlamalend(
 
     out.push({
       ev,
-      price: p.price,
-      priceFrom: p.from,
+      ...p,
       legs,
       coll: human(collAfter, cd),
       debt: human(debtAfter, dd),
@@ -612,8 +614,7 @@ export interface LlamalendFlowReplay {
 const legOf = (r: LlamalendReplayed, k: string) => r.legs.find((l) => l.bucket === k && !l.conv)?.amount ?? 0;
 
 export function llamalendFlowReplay(events: LlamalendFlowEvent[], o: LlamalendFlowOptions): LlamalendFlowReplay {
-  const livePrice = o.live?.price != null && o.live.price > 0 ? o.live.price : null;
-  const replayed = replayLlamalend(events, livePrice, o.now);
+  const replayed = replayLlamalend(events);
   const borrowRate: number[] = [];
   const borrowIndex: number[] = [];
   let bi = 1;
@@ -649,10 +650,10 @@ export function llamalendFlowReplay(events: LlamalendFlowEvent[], o: LlamalendFl
     for (const l of r.legs) {
       if (OUT_KEYS.has(l.bucket)) continue;
       if (l.conv) inColl += l.amount;
-      else if (COLL_KEYS.has(l.bucket)) inColl += l.amount * r.price;
+      else if (COLL_KEYS.has(l.bucket)) inColl += l.amount * (r.price ?? 0);
       else inDebt += l.amount;
     }
-    peak = Math.max(peak, inColl, inDebt, r.coll * r.price + r.conv, r.debt);
+    peak = Math.max(peak, inColl, inDebt, r.coll * (r.price ?? 0) + r.conv, r.debt);
   }
   const scale = unitScaleFor(peak);
   return { replayed, borrowRate, borrowIndex, grain: 10 ** scale, scale };
@@ -671,10 +672,21 @@ const CONV = "conv";
 /** Whether a balance moved by more than the AMM's rounding. */
 const tolOf = (amount: number, decimals: number) => Math.max(1000 / 10 ** decimals, amount * 1e-6);
 
+/** Why a row's price is not its block's: the day it is from, or that it has none. */
+const unpricedWhy = (symbol: string, r: LlamalendReplayed): string =>
+  r.near != null
+    ? `${symbol} priced at the AMM's oracle price of ${formatDate(r.near * DAY_S)}, the nearest: the one at this event's block was not read.`
+    : `${symbol} at this event has no figure: the AMM's oracle price at its block was not read, nor one within ${NEAR_DAYS} days of it.`;
+
+/** A collateral leg at its row's price; with none it has no figure. */
+const collLeg = (r: LlamalendReplayed, l: LlamalendLeg, symbol: string, grain: number): FlowLeg =>
+  r.price != null
+    ? { bucket: l.bucket, usd: l.amount * r.price * grain, symbol }
+    : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol };
+
 /** The replayed rows as the chart's events, in grains of the borrowed token. */
 function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: boolean): FlowEvent[] {
   const { replayed, grain: G } = rp;
-  const cp = (r: LlamalendReplayed) => r.price * G;
   return replayed.map((r, i) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
@@ -690,10 +702,7 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
     if (r.priceFrom !== "row" && (r.coll > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket) && !l.conv)))
       unsure.push({
         side: "collateral",
-        why:
-          r.priceFrom === "today"
-            ? `${o.collSymbol} priced at the latest block's oracle price: the oracle at this block is not stored yet, and the page reads the latest ${LLAMALEND_PRICE_READS} such event blocks.`
-            : `${o.collSymbol} priced at the nearest priced row: the oracle at this block is not stored yet, and the page reads the latest ${LLAMALEND_PRICE_READS} such event blocks.`,
+        why: unpricedWhy(o.collSymbol, r),
         held: true,
       });
     const unread = `Balances at this row not read: it states none, the server has not stored its block yet, and the page reads up to ${LLAMALEND_STATE_READS} such rows; the next row that states its balances settles both sides.`;
@@ -720,7 +729,7 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
       ...(unsure.length ? { unsure } : {}),
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket) && !l.conv
-          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: o.collSymbol }
+          ? collLeg(r, l, o.collSymbol, G)
           : { bucket: l.bucket, usd: l.amount * G, symbol: o.debtSymbol },
       ),
       tx: r.ev.tx,
@@ -732,9 +741,11 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
           : []),
         { asset: DEBT, symbol: o.debtSymbol, side: "debt", amount: Math.max(0, r.debt), index: rp.borrowIndex[i] },
       ],
-      // Every row states the price its collateral flows were valued at (its
-      // own, or the nearest), so a card and the bars agree on its day.
-      prices: [{ asset: COLL, usd: cp(r) }, ...(withConv ? [{ asset: CONV, usd: G }] : []), { asset: DEBT, usd: G }],
+      prices: [
+        ...(r.priceFrom === "row" && r.price ? [{ asset: COLL, usd: r.price * G }] : []),
+        ...(withConv ? [{ asset: CONV, usd: G }] : []),
+        { asset: DEBT, usd: G },
+      ],
     };
   });
 }
@@ -762,14 +773,11 @@ export function llamalendFlowMarks(
 }
 
 /** The position's rows as the Lifetime flows panel's timeline, in the
- *  borrowed token. Null with no rows, or where the collateral has no price
- *  at all. */
+ *  borrowed token. Null with no rows. */
 export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: LlamalendFlowOptions): FlowTimeline | null {
   if (events.length === 0) return null;
   const rp = llamalendFlowReplay(events, o);
   const { replayed, grain: G, scale } = rp;
-  if (!replayed.some((r) => r.price > 0)) return null;
-  const cp = (r: LlamalendReplayed) => r.price * G;
   const buckets = llamalendFlowBuckets();
   const withConv = llamalendHasConv(events);
   const flowEvents = flowRows(rp, o, withConv);
@@ -792,12 +800,16 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
   const nowColl = open ? (o.live?.coll ?? last.coll) : 0;
   const nowConv = open && withConv ? (o.live?.converted ?? last.conv) : 0;
   const nowDebt = open ? (o.live?.debt ?? last.debt * grow(rp.borrowRate[li], sinceLast)) : 0;
-  const priceNow = (livePrice ?? last.price) * G;
+  // With no live price, the nearest row's within 7 days of now.
+  const past = pastPrices(events);
+  const nearNow = livePrice == null && open ? (nearestRead(past, o.now).read ?? null) : null;
+  const pricedNow = livePrice ?? nearNow?.price ?? null;
+  const priceNow = (pricedNow ?? 0) * G;
 
   // What the AMM sold or bought back since the last row, from the live read:
   // added to its line at the live stop.
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
-  if (open && o.live?.coll != null) {
+  if (open && o.live?.coll != null && pricedNow != null) {
     const gap = o.live.coll - last.coll;
     if (Math.abs(gap) > tolOf(last.coll, last.ev.collDecimals))
       pending.push({
@@ -816,10 +828,19 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       });
   }
 
-  // The collateral's price: each event day the price its flows were valued
-  // at, carried between, and today's.
+  // The collateral's price: each event day's last one, carried between, and
+  // today's. An event day with none takes the nearest within 7 days, else it is
+  // a gap.
   const collObs = new Map<number, number>();
-  for (const r of replayed) collObs.set(Math.floor(r.ev.ts / DAY_S), cp(r));
+  const stands: PriceStands = [];
+  for (const p of past) collObs.set(p.day, p.price * G);
+  const eventDays = replayed.map((r) => Math.floor(r.ev.ts / DAY_S));
+  for (const d of new Set(open && pricedNow == null ? [...eventDays, today] : eventDays)) {
+    if (collObs.has(d) || (d === today && livePrice != null)) continue;
+    const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+    collObs.set(d, near ? near.price * G : Number.NaN);
+    stands.push([d, near?.day ?? null]);
+  }
   if (livePrice != null && open) collObs.set(today, livePrice * G);
   // The debt's growth index at each day's close: the last row's, grown at the
   // rate since to the day's end; today's meets the live read.
@@ -844,7 +865,13 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
     if (nowColl > DUST)
-      assets.push({ side: "collateral", symbol: o.collSymbol, amount: nowColl, usd: nowColl * priceNow });
+      assets.push({
+        side: "collateral",
+        symbol: o.collSymbol,
+        amount: nowColl,
+        usd: nowColl * priceNow,
+        ...(pricedNow == null ? { unpriced: true as const } : {}),
+      });
     if (nowConv > DUST) assets.push({ side: "collateral", symbol: o.debtSymbol, amount: nowConv, usd: nowConv * G });
     if (nowDebt > DUST) assets.push({ side: "debt", symbol: o.debtSymbol, amount: nowDebt, usd: nowDebt * G });
   }
@@ -858,14 +885,26 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       debtUsd: open ? nowDebt * G : 0,
       assets,
       ...(pending.length > 0 ? { pending } : {}),
+      ...(nearNow && nowColl > DUST
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.collSymbol} is valued at the AMM's oracle price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
-    todayPrices: { [COLL]: priceNow, [DEBT]: G, ...(withConv ? { [CONV]: G } : {}) },
+    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G, ...(withConv ? { [CONV]: G } : {}) },
     dailyPrices: {
       [COLL]: [...collObs].sort((a, b) => a[0] - b[0]),
       [DEBT]: unitObs,
       ...(withConv ? { [CONV]: unitObs } : {}),
     },
+    ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
+    oldAfter: NEAR_DAYS,
     carriedWhy: {
       [COLL]: "LlamaLend is not in the daily price store, so a day between events keeps the last event's price.",
     },
@@ -893,7 +932,7 @@ export function llamalendFlowWords(
       debt: "the interest built up on the debt at the market's rate since the position's last event",
     },
     basis: {
-      collateral: `Every figure is in ${debtSymbol}, the market's borrowed token; each ${collSymbol} flow is converted at the market's oracle price at its block where it was read, else at the nearest one read.`,
+      collateral: `Every figure is in ${debtSymbol}, the market's borrowed token; each ${collSymbol} flow is converted at the market's oracle price at its block where it was read, else at the nearest one read within ${NEAR_DAYS} days.`,
       debt: `Every figure is in ${debtSymbol}, the market's borrowed token.`,
     },
     heldBasis: {
@@ -925,7 +964,6 @@ export function llamalendFlowWords(
  *  amount, so it is in the figures and not in the collateral's tokens. */
 export function llamalendFocusEvents(rp: LlamalendFlowReplay, collSymbol: string, debtSymbol: string): FocusEvent[] {
   const { replayed, grain: G } = rp;
-  const cp = (r: LlamalendReplayed) => r.price * G;
   const byTx = new Map<string, LlamalendReplayed[]>();
   for (const r of replayed) {
     const k = r.ev.tx ?? r.ev.id;
@@ -950,7 +988,7 @@ export function llamalendFocusEvents(rp: LlamalendFlowReplay, collSymbol: string
     const collHeld = Math.max(0, lastOf.coll);
     const convHeld = Math.max(0, lastOf.conv);
     const debtHeld = Math.max(0, lastOf.debt);
-    const collPrice = cp(lastOf);
+    const collPrice = (lastOf.price ?? Number.NaN) * G;
     return {
       id: r.ev.id,
       ts: r.ev.ts,
@@ -965,10 +1003,8 @@ export function llamalendFocusEvents(rp: LlamalendFlowReplay, collSymbol: string
             }
           : COLL_KEYS.has(l.bucket)
             ? {
-                bucket: l.bucket,
-                usd: l.amount * cp(r),
+                ...collLeg(r, l, collSymbol, G),
                 amount: l.amount,
-                symbol: collSymbol,
                 ...(BETWEEN_KEYS.has(l.bucket) ? { accrual: true } : {}),
               }
             : {
@@ -1002,9 +1038,9 @@ export function llamalendFocusEvents(rp: LlamalendFlowReplay, collSymbol: string
 
 /** What the Explanation counts. */
 export interface LlamalendFlowFacts {
-  /** Rows valued at their block's oracle price, at the nearest read
-   *  row's, and at today's live read. */
-  pricing: { row: number; nearest: number; today: number };
+  /** Rows valued at their block's oracle price, at the nearest read row's
+   *  within 7 days, and with no figure. */
+  pricing: Record<LlamalendPriceFrom, number>;
   /** Rows before which the AMM had sold collateral, or bought it back. */
   softSold: number;
   boughtBack: number;
@@ -1034,7 +1070,7 @@ export interface LlamalendFlowFacts {
 }
 
 export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeline | null): LlamalendFlowFacts {
-  const pricing = { row: 0, nearest: 0, today: 0 };
+  const pricing = { row: 0, nearest: 0, none: 0 };
   let convertedTaken = 0;
   for (const r of rp.replayed) {
     pricing[r.priceFrom]++;

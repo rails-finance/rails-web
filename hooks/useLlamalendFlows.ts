@@ -385,9 +385,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       ? fetched.read
       : now == null || !p.liveSettled || !p.collSymbol || !p.debtSymbol || rows == null || !configLogSettled
         ? "reading"
-        : // A position whose collateral has no price at all (no block read and
-          // no live read) cannot be drawn in the borrowed token.
-          rows.length > 0 && changed == null
+        : rows.length > 0 && changed == null
           ? "failed"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);

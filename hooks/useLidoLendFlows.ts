@@ -53,9 +53,11 @@ export interface LidoLendFlowsInput {
 
 export interface LidoLendFlowsNoteFacts {
   roles: MorphoRoles;
-  /** Collateral flows valued at a stored or a read price, and at the nearest priced day's. */
+  /** Collateral flows valued at a stored or a read price, at the nearest one's
+   *  within 7 days, and with none that near. */
   priced: number;
   nearest: number;
+  noFigure: number;
   /** Oracle reads the panel made for this page. */
   reads: number;
   liquidations: number;
@@ -139,7 +141,8 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
             lltv: market.lltv,
             now,
             live: p.open ? flowLive : null,
-            anyAge: true,
+            fewDays: true,
+            nearOnly: true,
           }
         : null,
     [now, market, p.open, flowLive],
@@ -195,12 +198,13 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
           l.bucket === MO.collSettled,
       ),
     );
-    const nearest = morphoUnpriced(replay).near;
+    const { near, none } = morphoUnpriced(replay);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     return {
       roles: replay.roles,
-      priced: collFlows.length - nearest,
-      nearest,
+      priced: collFlows.length - near - none,
+      nearest: near,
+      noFigure: none,
       reads: prices?.reads ?? 0,
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,

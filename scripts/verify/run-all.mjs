@@ -124,6 +124,16 @@ const SPLIT = {
   // Its fixture pages apart from its live ones, so a live page slow to answer
   // cannot run the fixtures out of time (the dry pass of 24 Dec 2026).
   "verify-disclosure-grammar.mjs": { env: "PARTS", parts: [["fixtures"], ["live"]] },
+  "verify-receipt-inputs.mjs": {
+    env: "PAGES",
+    parts: [
+      ["liquity-v2", "liquity-v2-redeemed", "liquity-v1"],
+      ["asymmetry", "ebisu", "aave-v3", "aave-v3-closed", "aave-v4", "spark"],
+      ["morpho", "morpho-supply", "lido-lend", "lido-lend-vault", "lido-lend-closed", "makerdao"],
+      ["fluid", "fx", "compound-v3", "compound-v3-closed", "compound-v2"],
+      ["moonwell", "alchemix", "frankencoin", "frankencoin-closed", "dolomite", "llamalend", "sky", "lido"],
+    ],
+  },
   "verify-event-share.mjs": {
     env: "FAMILIES",
     parts: [

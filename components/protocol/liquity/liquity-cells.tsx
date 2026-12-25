@@ -177,6 +177,7 @@ export function useLiquityCells({
       : [];
   const opCollChange = troveOperation ? Math.abs(troveOperation.collChangeFromOperation) : 0;
   const opDebtChange = troveOperation ? Math.abs(troveOperation.debtChangeFromOperation) : 0;
+  const redistributed = Math.max(0, troveOperation?.debtIncreaseFromRedist ?? 0);
   const isCloseRecon = isClose && !!troveOperation && stateBefore.debt === 0 && stateBefore.coll === 0;
 
   // The collateral's delta toggle's `after − before` figure usually IS the
@@ -325,8 +326,8 @@ export function useLiquityCells({
     (isRedemption && troveOperation) || (isLiquidation && liquidation) || isCloseRecon
       ? {
           kind: "derived",
-          summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that less this event's move: the operation, any upfront fee and the ${accrualNoun(accrual)} accrued since the previous event.`,
-          formula: "debt after − operation − upfront fee − accrual since the previous event",
+          summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that plus the debt the operation removed, less the ${accrualNoun(accrual)} accrued since the previous event${redistributed > 0 ? " and the debt redistributed to the trove" : ""}.`,
+          formula: `debt after + operation − accrual${redistributed > 0 ? " − redistributed debt" : ""}`,
           inputs: [
             {
               label: "debt after",
@@ -346,6 +347,16 @@ export function useLiquityCells({
               kind: accrual.source === "rate" ? "derived" : "chain",
               note: "since the previous event",
             },
+            ...(redistributed > 0
+              ? [
+                  {
+                    label: "redistributed debt",
+                    value: `${toLocaleStringHelper(redistributed)} ${debtSym}`,
+                    kind: "chain" as const,
+                    note: "TroveOperation · _debtIncreaseFromRedist",
+                  },
+                ]
+              : []),
           ],
         }
       : batchedDebtBefore
@@ -510,7 +521,7 @@ export function useLiquityCells({
         what === "interest"
           ? `A year's interest on the debt after this event at this rate (${debtSym}), before any management fee. Interest accrues simply, per second, on the recorded debt.`
           : `A year's batch management fee on the debt after this event (${debtSym}). It accrues the same way as interest, on top of it.`,
-      formula: what === "interest" ? "debt after × rate" : "debt after × management fee",
+      formula: what === "interest" ? "debt × rate" : "debt × management fee",
       inputs: [
         {
           label: "debt",
@@ -798,7 +809,7 @@ export function useLiquityCells({
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
-      formula: "debt at the previous event + accrual since",
+      formula: "debt at the previous event + accrual",
       inputs: [
         { label: "debt at the previous event", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain" },
         {
@@ -1384,7 +1395,7 @@ function atPriceProv(sym: string, amount: number, price: number, when: string): 
   return {
     kind: "chain-derived",
     summary: `${sym} held after ${when}, in US dollars. The amount times Liquity's price for ${sym} then, as the rows show them.`,
-    formula: "collateral × price then",
+    formula: `collateral × price at ${when}`,
     inputs: [
       { label: "collateral", value: `${amountText(amount)} ${sym}`, kind: "chain" },
       { label: `price at ${when}`, value: priceText(price), kind: "chain-derived", pclass: "oracle" },

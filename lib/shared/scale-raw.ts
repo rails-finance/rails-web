@@ -13,3 +13,13 @@ export function scaleRaw(raw: bigint, decimals: number): number {
   const v = Number(whole) + Number(frac) / Number(divisor);
   return neg ? -v : v;
 }
+
+/** An amount as the wire states it, in base units; 0 where it states none. */
+export function bigintOf(raw: string | null): bigint {
+  if (raw == null || raw === "") return BigInt(0);
+  try {
+    return BigInt(raw.split(".")[0]);
+  } catch {
+    return BigInt(0);
+  }
+}

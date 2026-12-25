@@ -155,7 +155,7 @@ export const morphoSupplyRateNowProv = (
       summary: `Supply APY now${marketNote(c)}. The market's per-second borrow rate times utilization, less the market's fee, compounded over a year as Morpho's docs state it. It moves with the market's utilization.`,
       contract: blueOf(c),
       via: `${LANE} · borrowRateView × utilization × (1 − fee) · ${MORPHO_APY_FORMULA}`,
-      formula: "e^(borrowRateView × utilization × (1 − fee) × 31,536,000) − 1",
+      formula: "e^(borrow rate a year × utilization × (1 − fee)) − 1",
       inputs: [
         { label: "borrow rate a year", value: String(p.borrowApr), kind: "chain", note: "before compounding" },
         { label: "utilization", value: `${(p.utilization * 100).toFixed(4)}%`, kind: "chain-derived" },

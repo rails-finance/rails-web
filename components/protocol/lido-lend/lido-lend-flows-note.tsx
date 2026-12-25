@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { LidoLendFlowsNoteFacts } from "@/hooks/useLidoLendFlows";
 import { LIDO_LEND_FLOW_PRICE_DAYS } from "@/lib/lido-lend/flows";
 import { LIDO_LEND_POSITION_DETAILS } from "@/lib/lido-lend/learn-more";
@@ -64,9 +65,14 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
           takes the oracle&apos;s price at the end of the last block with an event on its UTC day
           {facts.reads > 0 ? `, read for this page (${n(facts.reads, "one read", "reads")})` : ""}.
           {facts.nearest > 0
-            ? ` ${n(facts.nearest, "One collateral flow takes", "collateral flows take")} the nearest priced day's price: the page reads at most ${LIDO_LEND_FLOW_PRICE_DAYS} days.`
-            : ""}{" "}
-          Between days with events the collateral keeps the price of the latest priced day.
+            ? ` ${n(facts.nearest, "One collateral flow takes", "collateral flows take")} the nearest price within ${NEAR_DAYS} days; the asterisk beside the figure names each day.`
+            : ""}
+          {facts.noFigure > 0
+            ? ` ${n(facts.noFigure, "One collateral flow has", "collateral flows have")} no figure in WETH, with no price read within ${NEAR_DAYS} days.`
+            : ""}
+          {facts.nearest + facts.noFigure > 0 ? ` The page reads at most ${LIDO_LEND_FLOW_PRICE_DAYS} days.` : ""}{" "}
+          Between days with events the collateral keeps the price of the latest priced day, and a price more than{" "}
+          {NEAR_DAYS} days old is stated as such.
         </p>
       )}
     </div>

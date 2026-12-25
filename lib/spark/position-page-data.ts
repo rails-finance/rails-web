@@ -11,11 +11,8 @@ import { cache } from "react";
 import { loadPositionTail } from "@/lib/shared/position-tail-page-data";
 import { boxOnlyHop } from "@/lib/shared/listing-ssr";
 import { isEmodeEventId } from "@/lib/aave-v3/account-switches";
-import { placeAnswerOf } from "@/lib/api/fetch-timeline-place";
-import { heldEvents } from "@/lib/shared/timeline-place";
-import { placeLoader, withEventPlace, type OpeningPlace } from "@/lib/shared/timeline-place-load";
-import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
-import type { AaveFamilyEarlier } from "@/lib/aave-v3/market-notes";
+import { placeLoader, withEventPlace } from "@/lib/shared/timeline-place-load";
+import { opensOnWholeLife, placeSeed, type AaveFamilyOpeningPlace } from "@/lib/aave-v3/family-place";
 import { answerBody, answerEnvelope, answerTimeline } from "@/lib/shared/proxy-answer";
 import {
   readSparkOpeningBalance,
@@ -27,15 +24,6 @@ import type { SparkGroupedTimelineResult } from "@/lib/api/fetch-spark-timeline"
 import type { SparkTimelineResult } from "@/lib/sources/api/spark-timeline";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
-
-/** SparkLend's opening rows, and what its read carries beside them
- *  (`readSparkPlace`). */
-type SparkOpeningPlace = OpeningPlace & {
-  laneInterest?: AaveLaneInterest[] | null;
-  earlier?: AaveFamilyEarlier | null;
-  sinceZero?: SinceZeroLane[] | null;
-  whole?: boolean | null;
-};
 
 const places = placeLoader({
   label: "spark-position-page-data",
@@ -62,18 +50,7 @@ const places = placeLoader({
  */
 export const loadSparkPositionTail = cache(async (wallet: string, shape: boolean | "place" = false) => {
   const tail = await readTail(wallet, shape);
-  const status = tail.position?.status;
-  // A closed account is told by its last life, which takes its every event: one
-  // the older read holds whole opens on that read, so its words never change
-  // under a reader.
-  if (
-    tail.place &&
-    !tail.whole &&
-    heldEvents(placeAnswerOf(tail.place)) < tail.place.totalEvents &&
-    status &&
-    status !== "open" &&
-    tail.place.totalEvents <= TIMELINE_WINDOW_ROWS
-  ) {
+  if (opensOnWholeLife(tail, tail.position?.status)) {
     const read = await readTail(wallet, true, tail.positions);
     if (read.events) return read;
   }
@@ -90,7 +67,7 @@ async function readTail(
   let tooLong = false;
   const tail = await loadPositionTail<
     { data: SparkPositionSummary[] },
-    SparkTimelineResult | SparkGroupedTimelineResult | SparkOpeningPlace
+    SparkTimelineResult | SparkGroupedTimelineResult | AaveFamilyOpeningPlace
   >({
     label: "spark",
     readPositions: async (baseUrl, headers) =>
@@ -101,7 +78,7 @@ async function readTail(
         1,
       ),
     readTimeline: async (baseUrl, headers) => {
-      const placed = shape === "place" ? await places.readOpening(wallet, { baseUrl, headers }) : null;
+      const placed = shape === "place" ? await places.readOpening({ wallet }, { baseUrl, headers }) : null;
       tooLong = placed === "too long";
       if (placed && placed !== "too long") return placed;
       return answerTimeline<SparkTimelineResult | SparkGroupedTimelineResult>(
@@ -122,22 +99,12 @@ async function readTail(
       ) as TimelineOpeningBalance,
     hop: boxOnlyHop,
   });
-  const place: SparkOpeningPlace | null = tail.timeline && "plan" in tail.timeline ? tail.timeline : null;
   return {
     ...tail,
     /** The timeline is the newest rows alone, because the history is too long
      *  for the backend to read by place. */
     tooLong,
-    place,
-    /** What the account held before the opening rows; null where the read by
-     *  place did not say, or there is none. */
-    earlier: place?.earlier ?? null,
-    /** What each balance has moved since it last started from zero, on the same
-     *  terms. */
-    sinceZero: place?.sinceZero ?? null,
-    /** The opening rows are the whole history; null where the read by place did
-     *  not say. */
-    whole: place?.whole ?? null,
+    ...placeSeed(tail.timeline),
     position: tail.positions?.data[0] ?? null,
     // The flag alone does not prove a grouped answer arrived — a backend that
     // predates the grouping answers the flat shape.
@@ -156,10 +123,10 @@ export const loadSparkEventTail = cache(async (wallet: string, grouped: boolean,
     const hop = await boxOnlyHop();
     const [tail, place] = await Promise.all([
       loadSparkPositionTail(wallet, grouped),
-      grouped && hop ? places.readOpening(wallet, hop) : null,
+      grouped && hop ? places.readOpening({ wallet }, hop) : null,
     ]);
     return { ...tail, place: place === "too long" ? null : place, event: null };
   }
   const tail = await loadSparkPositionTail(wallet, grouped);
-  return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent(wallet, hop, eventId));
+  return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent({ wallet }, hop, eventId));
 });
