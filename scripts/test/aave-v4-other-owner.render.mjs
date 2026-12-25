@@ -45,6 +45,29 @@ const served = {
     supplyAfter: "1.8",
   }),
   own: as(borrow, "own", { owner: wallet }),
+  // Another owner's position, not the one `borrow` moved.
+  second: as(borrow, "second", { owner: "0x00000000000000000000000000000000000000b0" }),
+  // The balances add up this wallet's events: 400 where the owner owes more.
+  summed: as(borrow, "summed", {
+    eventType: "repay",
+    amount: "600",
+    balanceBasis: undefined,
+    debtBefore: "1000",
+    debtAfter: "400",
+  }),
+  // Read from the spoke, without the collateral's balances.
+  half: as(borrow, "half", {
+    eventType: "liquidation",
+    owner: undefined,
+    liquidator: wallet,
+    collateralSymbol: "WETH",
+    debtToCover: "400",
+    liquidatedCollateralAmount: "0.2",
+    debtBefore: "1000",
+    debtAfter: "600",
+    supplyBefore: undefined,
+    supplyAfter: undefined,
+  }),
 };
 const read = {
   status: "ok",
@@ -62,7 +85,11 @@ const sheets = events.map((e) => {
     hf: aaveV4PositionOwner(ctx, wallet) ? read : { status: "miss" },
   });
 });
-const amount = (r) => ({ label: r.label, value: r.amount?.value ?? null });
+const amount = (r) => ({
+  label: r.label,
+  value: r.amount?.value ?? null,
+  ...(r.amount?.text === "—" ? { why: r.amount.info.summary } : {}),
+});
 const said = (s) => ({
   sides: s.sides.map((x) => ({
     side: x.side,
@@ -71,7 +98,7 @@ const said = (s) => ({
     assets: (x.assets ?? []).map(amount),
     total: "none" in x.total ? x.total.none : x.total.text,
     totalAmount: x.totalAmount ?? null,
-    movedOnly: x.movedOnly ?? false,
+    movedOnly: x.movedOnly ?? null,
     tip: x.totalTip,
   })),
   stats: Object.fromEntries(
@@ -101,6 +128,14 @@ console.log(
       ]),
     ),
     group: said(mergeGroupSheet([card(0), card(1)], "Group")),
-    mixed: said(mergeGroupSheet([card(4), card(1)], "Group")),
+    // The wallet's own event and another owner's, either way round; two other
+    // owners; two events that name no owner.
+    unmerged: [
+      [4, 1],
+      [1, 4],
+      [1, 5],
+      [3, 7],
+    ].map((of) => mergeGroupSheet(of.map(card), "Group")),
+    ofOne: said(mergeGroupSheet([card(3)], "Group")),
   }),
 );

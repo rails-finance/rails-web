@@ -14,8 +14,8 @@ const got = JSON.parse(
     { cwd: fileURLToPath(new URL("../../", import.meta.url)), encoding: "utf8" },
   ),
 );
-const { supply, borrow, repay, liquidation, own } = got.events;
-const others = { supply, borrow, repay, liquidation };
+const { supply, borrow, repay, liquidation, own, summed, half } = got.events;
+const others = { supply, borrow, repay, liquidation, summed, half };
 const [C, D] = [0, 1];
 
 test("each event sent for another owner has no list; the wallet's own keeps its lists", () => {
@@ -30,10 +30,10 @@ test("no total of the position is stated, and each says why", () => {
       assert.equal(s.total, "—", `${name} ${s.side}`);
       assert.equal(s.totalAmount, null, `${name} ${s.side}`);
       // The Overview does not draw the moved balance as what the side holds.
-      assert.equal(s.movedOnly, true, `${name} ${s.side}`);
+      assert.deepEqual(s.movedOnly, { owner: e.owner?.toLowerCase() ?? null }, `${name} ${s.side}`);
       assert.match(s.tip, /^Not stated: this event moved another account's position/);
     }
-  assert.equal(own.sheet.sides[D].movedOnly, false);
+  assert.equal(own.sheet.sides[D].movedOnly, null);
   assert.match(own.sheet.sides[D].total, /^\$/);
 });
 
@@ -90,20 +90,39 @@ test("the words say nothing of what else the position holds or owes", () => {
     );
 });
 
-test("a group that ends on such an event states no total", () => {
-  for (const g of [got.group, got.mixed]) {
+test("a balance not read from the spoke reads “—”, and the move stands", () => {
+  const [row] = summed.sheet.sides[D].assets;
+  assert.equal(row.label, "USDC");
+  assert.equal(row.value, null);
+  assert.match(row.why, /that position's balance was not read at this block/);
+  assert.deepEqual(
+    summed.sheet.sides[D].rows.map((r) => r.value),
+    ["−600"],
+  );
+  // One side read, the other not.
+  assert.deepEqual(half.sheet.sides[D].assets, [{ label: "USDC", value: "600" }]);
+  assert.equal(half.sheet.sides[C].assets[0].value, null);
+  assert.match(half.sheet.sides[C].assets[0].why, /was not read at this block/);
+  assert.deepEqual(
+    half.sheet.sides[C].rows.map((r) => r.value),
+    ["−0.2"],
+  );
+});
+
+test("a group of one other owner's events states no total", () => {
+  for (const g of [got.group, got.ofOne]) {
     assert.deepEqual(
-      g.sides.map((s) => s.total),
-      ["—", "—"],
-    );
-    assert.deepEqual(
-      g.sides.map((s) => s.totalAmount),
-      [null, null],
-    );
-    assert.deepEqual(
-      g.sides.map((s) => s.movedOnly),
-      [true, true],
+      g.sides.map((s) => [s.total, s.totalAmount]),
+      [
+        ["—", null],
+        ["—", null],
+      ],
     );
     assert.equal(g.stats.ltv[0], "—");
   }
+  assert.deepEqual(got.group.sides[D].movedOnly, { owner: borrow.owner.toLowerCase() });
+});
+
+test("events on two positions, or on ones not named, do not read as one sheet", () => {
+  assert.deepEqual(got.unmerged, [null, null, null, null]);
 });
