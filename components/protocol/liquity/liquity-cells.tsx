@@ -326,7 +326,7 @@ export function useLiquityCells({
       ? {
           kind: "derived",
           summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that less this event's move: the operation, any upfront fee and the ${accrualNoun(accrual)} accrued since the previous event.`,
-          formula: "debt after − operation − upfront fee − accrual since the previous event",
+          formula: "debt after + operation − accrual",
           inputs: [
             {
               label: "debt after",
@@ -510,7 +510,7 @@ export function useLiquityCells({
         what === "interest"
           ? `A year's interest on the debt after this event at this rate (${debtSym}), before any management fee. Interest accrues simply, per second, on the recorded debt.`
           : `A year's batch management fee on the debt after this event (${debtSym}). It accrues the same way as interest, on top of it.`,
-      formula: what === "interest" ? "debt after × rate" : "debt after × management fee",
+      formula: what === "interest" ? "debt × rate" : "debt × management fee",
       inputs: [
         {
           label: "debt",
@@ -798,7 +798,7 @@ export function useLiquityCells({
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
-      formula: "debt at the previous event + accrual since",
+      formula: "debt at the previous event + accrual",
       inputs: [
         { label: "debt at the previous event", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain" },
         {
@@ -1384,7 +1384,7 @@ function atPriceProv(sym: string, amount: number, price: number, when: string): 
   return {
     kind: "chain-derived",
     summary: `${sym} held after ${when}, in US dollars. The amount times Liquity's price for ${sym} then, as the rows show them.`,
-    formula: "collateral × price then",
+    formula: `collateral × price at ${when}`,
     inputs: [
       { label: "collateral", value: `${amountText(amount)} ${sym}`, kind: "chain" },
       { label: `price at ${when}`, value: priceText(price), kind: "chain-derived", pclass: "oracle" },

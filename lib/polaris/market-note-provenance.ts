@@ -135,7 +135,7 @@ export const rateStepProv = (
     via: note.live
       ? "the position's own last PrimaryRateSet as-of figure · cdpManager.getInterestRate() at read time"
       : "PrimaryRateSet · newPrimaryRate ÷ 1e18, as-of each touch's block",
-    ...(part === "delta" ? { formula: "(rate after − rate before) × 100" } : {}),
+    ...(part === "delta" ? { formula: "(rate later − rate earlier) × 100" } : {}),
     verify: {
       kind: "recompute",
       text: note.live
@@ -236,7 +236,7 @@ const setsProv = (note: RateStepNote): Provenance => {
       `the count is stated.`,
     ...contractOf(note),
     via: "ordinal(PrimaryRateSet at the later touch) − ordinal(PrimaryRateSet at the earlier touch)",
-    formula: "to.ordinal − from.ordinal",
+    formula: "ordinal after − ordinal before",
     verify: {
       kind: "recompute",
       text:
@@ -291,11 +291,18 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   },
   inputs: [
     {
-      label: "timestamps",
-      value: `${note.from.timestamp} → ${note.to.timestamp}`,
+      label: "timestamp before",
+      value: String(note.from.timestamp),
       kind: "chain",
       pclass: "emitted",
-      note: `Unix seconds of blocks ${note.from.block} and ${note.to.block}`,
+      note: `Unix seconds of block ${note.from.block}`,
+    },
+    {
+      label: "timestamp after",
+      value: String(note.to.timestamp),
+      kind: "chain",
+      pclass: "emitted",
+      note: `Unix seconds of block ${note.to.block}`,
     },
   ],
 });

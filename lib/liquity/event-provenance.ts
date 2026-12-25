@@ -315,7 +315,7 @@ export function redemptionTodayProv(
     info: {
       kind: "derived",
       summary: `Gain or loss at the latest block's price. The gap between the ${coll} this redemption took, at that price, and the ${debt} debt it cleared, at its $1 face.`,
-      formula: `|debt cleared × $1 − ${coll} taken × price at the latest block|`,
+      formula: `|debt cleared × $1 − ${coll} taken × ${coll} price|`,
       via: streamVia(),
       inputs: eventInputs(coords, [
         { label: "debt cleared", value: `${formatExact(t.debtCleared)} ${debt}`, kind: "chain" },

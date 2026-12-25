@@ -639,7 +639,7 @@ export function ltvProv(
     pclass: "state",
     summary: "LTV — the debt over the collateral's value in the underlying, at one block",
     contract: alchemistContract(coords),
-    formula: `debt ÷ totalValue(tokenId) = ${ltvExact(Number(debtRaw) / Number(collateralValueRaw))}`,
+    formula: `debt ÷ collateral value = ${ltvExact(Number(debtRaw) / Number(collateralValueRaw))}`,
     via: `totalValue(${coords.tokenId}) and getCDP(${coords.tokenId}) at block ${asOfBlock}`,
     verify: {
       kind: "recompute",
@@ -733,7 +733,8 @@ export function redemptionNetProv(
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at blocks ${n.fromBlock} and ${n.atBlock}, and the ${mytSymbol} share price at block ${n.atBlock}`,
     formula:
-      `${fmtUnits(n.clearedRaw, 18)} ${syntheticSymbol} × 1 − ${fmtUnits(n.takenRaw, 18)} ${mytSymbol} × ${price} ${underlyingSymbol} ` +
+      `debt cleared × 1 − collateral taken × share price ` +
+      `= ${fmtUnits(n.clearedRaw, 18)} ${syntheticSymbol} × 1 − ${fmtUnits(n.takenRaw, 18)} ${mytSymbol} × ${price} ${underlyingSymbol} ` +
       `= ${fmtUnits(n.clearedRaw, 18)} − ${fmtUnits(n.takenValueRaw, 18)} = ${fmtUnits(n.netRaw, 18)} ${underlyingSymbol}`,
     verify: { kind: "recompute", text: "Recompute it from the debt cleared, the collateral taken and the share price" },
     source: { block: n.atBlock },
@@ -779,11 +780,9 @@ export function redemptionFeeProv(
     contract: alchemistContract(coords),
     via: `protocolFee() = ${fee.bps} bps · getCDP(${coords.tokenId}) at blocks ${n.fromBlock} and ${n.atBlock} · the ${mytSymbol} share price at block ${n.atBlock}`,
     formula:
-      `${fmtUnits(n.takenRaw, 18)} ${mytSymbol} × ${fee.bps} ÷ ${10000 + fee.bps} = ${fmtUnits(fee.sharesRaw, 18)} ${mytSymbol}` +
-      ` × ${price} = ${fmtUnits(fee.valueRaw, 18)} ${underlyingSymbol}` +
-      (n.restRaw != null
-        ? ` · the rest of the net: ${fmtUnits(n.netRaw, 18)} + ${fmtUnits(fee.valueRaw, 18)} = ${fmtUnits(n.restRaw, 18)} ${underlyingSymbol}`
-        : ""),
+      `collateral taken × protocolFee ÷ (10,000 + protocolFee) × share price ` +
+      `= ${fmtUnits(n.takenRaw, 18)} ${mytSymbol} × ${fee.bps} ÷ ${10000 + fee.bps} = ${fmtUnits(fee.sharesRaw, 18)} ${mytSymbol}` +
+      ` × ${price} = ${fmtUnits(fee.valueRaw, 18)} ${underlyingSymbol}`,
     verify: {
       kind: "recompute",
       text: `In the redemption's transaction, the ${mytSymbol} sent to the protocol fee receiver is ${fee.bps / 100}% of the ${mytSymbol} sent to the Transmuter`,
@@ -802,6 +801,22 @@ export function redemptionFeeProv(
         kind: "chain",
         note: `getCDP collateral at ${n.fromBlock} − at ${n.atBlock}, in ${mytSymbol} shares`,
       },
+      {
+        label: "share price",
+        value: n.sharePriceRaw,
+        kind: "chain",
+        note: `convertToAssets(1e18) at block ${n.atBlock}, ${n.underlyingDecimals} decimals of ${underlyingSymbol}`,
+      },
+      ...(n.restRaw != null
+        ? [
+            {
+              label: "rest of the net",
+              value: `${fmtUnits(n.restRaw, 18)} ${underlyingSymbol}`,
+              kind: "chain-derived" as const,
+              note: `the net plus this fee: ${fmtUnits(n.netRaw, 18)} + ${fmtUnits(fee.valueRaw, 18)}`,
+            },
+          ]
+        : []),
     ]),
   };
 }
@@ -852,6 +867,18 @@ export function sharePriceProv(
   };
 }
 
+/** The liquidation threshold as a receipt's step, worked from its getter. */
+export function thresholdRow(lowerBoundRaw: string): ProvInput {
+  const threshold = ltvOfCollateralization(lowerBoundRaw);
+  return {
+    label: "liquidation threshold",
+    value: threshold != null ? ltvExact(threshold) : "—",
+    kind: "derived",
+    step: true,
+    note: "1 ÷ collateralizationLowerBound",
+  };
+}
+
 /** How far the share price could fall before the liquidation threshold. */
 export function liquidationDistanceProv(
   collateralizationRaw: string,
@@ -877,14 +904,26 @@ export function liquidationDistanceProv(
         label: "totalValue ÷ debt",
         value: collateralizationRaw,
         kind: "chain-derived",
-        note: "1e18 is 100%; the LTV is 1 ÷ this",
+        note: "1e18 is 100%",
       },
+      ...(ltv != null
+        ? [
+            {
+              label: "LTV",
+              value: ltvExact(ltv),
+              kind: "derived" as const,
+              step: true as const,
+              note: "1 ÷ (totalValue ÷ debt)",
+            },
+          ]
+        : []),
       {
         label: "collateralizationLowerBound",
         value: lowerBoundRaw,
         kind: "chain",
-        note: "1e18 is 100%; the liquidation threshold is 1 ÷ this",
+        note: "1e18 is 100%",
       },
+      thresholdRow(lowerBoundRaw),
     ]),
   };
 }

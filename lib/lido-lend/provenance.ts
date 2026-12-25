@@ -144,7 +144,11 @@ export const fallAtEventProv = (
 ): Provenance => ({
   ...ltvAtEventProv(m, c, v),
   summary: `How far the market oracle's ${m.collateral.symbol} price can fall, the debt held, before the position's LTV after this event reaches the market's ${Math.round(m.lltv * 100)}% LLTV. The price is the oracle's at the end of block ${n(v.priceBlock)}.`,
-  formula: "1 − LTV ÷ LLTV; LTV = debt ÷ (collateral × price)",
+  formula: "1 − debt ÷ (collateral × price × LLTV)",
+  inputs: [
+    ...(ltvAtEventProv(m, c, v).inputs ?? []),
+    { label: "LLTV", value: `${Math.round(m.lltv * 100)}%`, kind: "chain", pclass: "state", note: "market params" },
+  ],
 });
 
 /** The collateral split as Rails states it now (the positions route's
@@ -442,8 +446,8 @@ export const headRateProv = (
   via: `${LANE} · borrowRateView`,
   formula:
     what === "Borrow APY"
-      ? "e^(rate per second × 31,536,000) − 1"
-      : "e^(rate per second × 31,536,000 × utilization × (1 − fee)) − 1",
+      ? "e^(borrowRateView ÷ 1e18 × 31,536,000) − 1"
+      : "e^(borrowRateView ÷ 1e18 × 31,536,000 × utilization × (1 − fee)) − 1",
   inputs: [
     { label: "borrowRateView", value: ratePerSecond, kind: "chain", pclass: "state", note: "per second, WAD" },
     ...(what === "Supply APY"

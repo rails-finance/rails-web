@@ -405,7 +405,7 @@ export function liquityForkSheet({
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${noun} accrued since.`,
-      formula: "debt at the previous event + accrual since",
+      formula: accrualProv ? "debt at the previous event + accrual" : "debt at the previous event",
       inputs: [
         { label: "debt at the previous event", value: `${forkAmount(debtBefore)} ${debtSym}`, kind: "chain" },
         ...(accrualProv
@@ -417,7 +417,7 @@ export function liquityForkSheet({
     const accrualUsdProv: Provenance = {
       kind: "derived",
       summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
-      formula: `${debtSym} × $1`,
+      formula: `${noun} × $1`,
       inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
     };
     const debtBeforeEventUsdProv: Provenance = {

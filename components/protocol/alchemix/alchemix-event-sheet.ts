@@ -47,6 +47,7 @@ import {
   readingCollateralValueProv,
   readingLtvProv,
   stateAtBlockFromReadingProv,
+  thresholdRow,
   type AlchemixCoords,
 } from "@/lib/alchemix/event-provenance";
 import {
@@ -152,7 +153,7 @@ const notRead = (what: string, block: number): SheetRow["amount"] => ({
 const faceProv = (what: string, sym: string, amount: string): Provenance => ({
   kind: "chain-derived",
   summary: `${what}, in US dollars. The ${sym} at its $1 face.`,
-  formula: `${sym} × $1`,
+  formula: "amount × $1",
   inputs: [{ label: "amount", value: `${amount} ${sym}`, kind: "chain" }],
 });
 
@@ -204,8 +205,9 @@ const thresholdDerivedProv = (
       label: "collateralizationLowerBound",
       value: ratios.lowerBoundRaw,
       kind: "chain",
-      note: `read at block ${ratios.asOfBlock}; 1e18 is 100%; the liquidation threshold is 1 ÷ this`,
+      note: `read at block ${ratios.asOfBlock}; 1e18 is 100%`,
     },
+    thresholdRow(ratios.lowerBoundRaw),
   ],
 });
 
@@ -713,7 +715,7 @@ export function alchemixSheet({
                     summary: `Still borrowable at block ${atBlock}. The ${mytSymbol} held valued in ${under} at the share price read with it, times the market's max LTV read at block ${ratios.asOfBlock}, less the debt, one debt unit counted as one ${under}.`,
                     contract: { name: "Alchemist V3", address: coords.emitter },
                     via: `getCDP(${coords.tokenId}) and the share price at block ${atBlock}; minimumCollateralization() at block ${ratios.asOfBlock}`,
-                    formula: "collateral × share price × max LTV − debt, max LTV = 1 ÷ minimumCollateralization",
+                    formula: "collateral × share price ÷ minimumCollateralization − debt",
                     verify: { kind: "recompute", text: "Recompute it from the reading and the market's max LTV" },
                     source: { block: atBlock },
                     inputs: [

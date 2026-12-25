@@ -865,7 +865,7 @@ export const eventRatioProv = (
   summary: `Collateral ratio ${side} this event — the collateral ${side} it times the OSM price at the block, divided by the debt ${side} it.`,
   contract: VAT,
   via: `ink ${side} × price at block ÷ debt ${side}`,
-  formula: "collateral × price ÷ debt × 100",
+  formula: "collateral value ÷ debt × 100",
   inputs: [
     { label: "collateral value", value: vals.collateralUsd, kind: "chain-derived", pclass: "oracle" },
     { label: "debt", value: vals.debt, kind: "chain-derived", pclass: "indexed", note: "art × rate@block" },

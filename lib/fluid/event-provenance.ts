@@ -361,7 +361,7 @@ export const liqSeizedValueProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  formula: "seized collateral × the vault's oracle price at block",
+  formula: "seized × price at block",
   verify: {
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition eth_call at B−1 and B, subtract, and multiply by the vault oracle's rate at B — all three reads against an archive node",
@@ -454,7 +454,7 @@ export const liqOwnerCostProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  formula: "seized collateral value − debt cleared",
+  formula: "seized − cleared",
   verify: {
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition at B−1 and B and the vault oracle's rate at B against an archive node; value the collateral difference at that rate and subtract the debt difference",

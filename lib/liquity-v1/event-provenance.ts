@@ -824,7 +824,7 @@ export const sheetLiqPriceProv = (
 export const sheetToMinimumProv = (debt: string, minimum: string): Provenance => ({
   kind: "chain-derived",
   summary: `LUSD above the minimum — the debt above the ${minimum} LUSD minimum a Trove must keep (1,800 LUSD of net debt plus the 200 LUSD liquidation reserve), counting the debt after this event.`,
-  formula: "debt after − minimum debt",
+  formula: "debt − minimum debt",
   inputs: [
     { label: "debt", value: `${debt} LUSD`, kind: "chain", note: "after" },
     {

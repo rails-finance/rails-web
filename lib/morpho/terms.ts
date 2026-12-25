@@ -16,7 +16,7 @@
 export const MORPHO_SECONDS_PER_YEAR = 31_536_000;
 
 /** The APY formula as a receipt states it. */
-export const MORPHO_APY_FORMULA = "e^(rate per second × 31,536,000) − 1";
+export const MORPHO_APY_FORMULA = "e^(borrowRateView ÷ 1e18 × 31,536,000) − 1";
 
 /** A rate a year (rate per second × 31,536,000, as a fraction) compounded as
  *  the docs state it: e^(rate a year) − 1. Null for a rate that is not a

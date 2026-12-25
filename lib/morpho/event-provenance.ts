@@ -559,7 +559,7 @@ export const liqSeizedValueProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  formula: "seized collateral × oracle price at block",
+  formula: "seized × price at block",
   verify: txVerify(coords),
   summary: `What the seized collateral was worth at the moment of the liquidation — in the market's loan asset: the Liquidate log's seizedAssets times the market oracle's price at the event's block. Both factors are chain values pinned to this block; the denomination is the loan asset because that is the only unit Morpho prices in.${priceNote(vals.price)}`,
   contract: blueOf(coords),
@@ -664,7 +664,7 @@ const apyInputs = (yearly: number, note: string) => [
     value: `${(morphoApy(yearly) * 100).toFixed(2)}%`,
     kind: "chain-derived" as const,
     pclass: "state" as const,
-    note: "e^(rate per second × 31,536,000) − 1",
+    note: MORPHO_APY_FORMULA,
   },
 ];
 
