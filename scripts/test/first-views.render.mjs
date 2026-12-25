@@ -1975,7 +1975,7 @@ process.stdout.write(
           read: "reading",
           timeline: null,
           replay: null,
-          told: { read: "reading", life: null, endedInLiquidation: false, ...how },
+          told: { read: "reading", life: null, endedInLiquidation: false, ask: () => {}, ...how },
         };
         const once = { everLiquidated: true, liquidationCount: 1 };
         return [
