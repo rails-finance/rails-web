@@ -73,7 +73,7 @@ import {
   type FlowsLevelsAsk,
 } from "@/components/shared/flows-charts-shown";
 import { TryAgain } from "@/components/shared/try-again";
-import { levelReadsAtRest } from "@/lib/shared/level-reads";
+import { levelReadsAtRest, missedWords } from "@/lib/shared/level-reads";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
@@ -1895,12 +1895,10 @@ function MissedLevels() {
       {reading ? (
         <span role="status">{readingWords(reading)}</span>
       ) : missed.final ? (
-        <span role="status">
-          {missed.days} of {missed.of} {missed.of === 1 ? "day" : "days"} can’t be read.
-        </span>
+        <span role="status">{missedWords(missed)}</span>
       ) : (
         <TryAgain ask={again} inLine>
-          {missed.days} of {missed.of} {missed.of === 1 ? "day" : "days"} not read.
+          {missedWords(missed)}
         </TryAgain>
       )}
     </span>

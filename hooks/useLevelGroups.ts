@@ -10,6 +10,7 @@ import {
   fewestGroups,
   noneUnread,
   readGroups,
+  sortAnswers,
   type GroupedReads,
   type LevelReads,
 } from "@/lib/shared/level-reads";
@@ -86,15 +87,15 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
         else if (round > 0 && unusable.has(name)) final.add(name);
         else unusable.add(name);
       }
-      const reads: { pick: P; read: R }[] = [];
-      const missed: P[] = [];
-      for (const pick of [...all].sort((a, b) => a.blockNumber - b.blockNumber)) {
-        const read = got.get(pick) ?? f.held(pick);
-        if (read != null) reads.push({ pick, read });
-        else missed.push(pick);
-      }
       told.set({ reading: null });
-      setResult({ stands, reads, missed, final: new Set(missed.filter((p) => final.has(f.name(p)))) });
+      setResult({
+        stands,
+        ...sortAnswers(
+          all,
+          (p) => got.get(p) ?? f.held(p),
+          (p) => final.has(f.name(p)),
+        ),
+      });
     });
     return () => {
       live = false;

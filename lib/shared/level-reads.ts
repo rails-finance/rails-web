@@ -166,12 +166,31 @@ export async function readGroups<P, R>(
       });
   };
   await pass(groups);
-  const missed = all.filter((p) => !got.has(p) && !unread.refused.has(p));
-  if (missed.length > 0 && live()) {
+  // A refused pick stays missing; it is not asked again.
+  const again = all.filter((p) => !got.has(p) && !unread.refused.has(p));
+  if (again.length > 0 && live()) {
     await until(new Promise((go) => setTimeout(go, RETRY_AFTER_MS)), stop);
-    await pass(fewestGroups(missed, f));
+    await pass(fewestGroups(again, f));
   }
   return got;
+}
+
+/** What the reads of `picks` came to, by block: the answers, and every pick
+ *  without one, those refused included. `final` names the ones no press can
+ *  fill. */
+export function sortAnswers<P extends { blockNumber: number }, R>(
+  picks: readonly P[],
+  answer: (pick: P) => R | null,
+  final: (pick: P) => boolean,
+): { reads: { pick: P; read: R }[]; missed: P[]; final: ReadonlySet<P> } {
+  const reads: { pick: P; read: R }[] = [];
+  const missed: P[] = [];
+  for (const pick of [...picks].sort((a, b) => a.blockNumber - b.blockNumber)) {
+    const read = answer(pick);
+    if (read != null) reads.push({ pick, read });
+    else missed.push(pick);
+  }
+  return { reads, missed, final: new Set(missed.filter(final)) };
 }
 
 /** The days a set of picks stands on. */
@@ -185,6 +204,9 @@ export interface LevelReadsState {
    *  asking again cannot fill any of them. */
   missed: { days: number; of: number; final: boolean } | null;
 }
+/** The note in the button's place on the days the line has a gap for. */
+export const missedWords = ({ days, of, final }: NonNullable<LevelReadsState["missed"]>): string =>
+  `${days} of ${of} ${of === 1 ? "day" : "days"} ${final ? "can’t be read" : "not read"}.`;
 const IDLE: LevelReadsState = { reading: null, missed: null };
 
 /** How far a page's reads are, told to the button's place without redrawing

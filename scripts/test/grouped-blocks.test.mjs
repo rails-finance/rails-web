@@ -184,7 +184,9 @@ const quiet = console.error;
 console.error = () => {};
 after(() => (console.error = quiet));
 
-const { readGroups, cutGroups, fewestGroups, noneUnread } = await import(ROOT + "lib/shared/level-reads.ts");
+const { readGroups, cutGroups, daysOf, fewestGroups, missedWords, noneUnread, sortAnswers } = await import(
+  ROOT + "lib/shared/level-reads.ts"
+);
 const { answerBlocks } = await import(ROOT + "lib/api/grouped-blocks.ts");
 const { GROUP_BLOCKS, parseBlocks } = await import(ROOT + "lib/shared/grouped-blocks.ts");
 const { ctokenHealthReader } = await import(ROOT + "lib/shared/ctoken-health.ts");
@@ -429,6 +431,33 @@ for (const [name, market] of [
     assert.deepEqual([...unread.refused], [picks[0]]);
     assert.equal(sent.length, 1);
   });
+
+test("a refused day is counted in the note, as one that can’t be read", async () => {
+  const picks = picksOf(3);
+  server.instead.set(picks[1].blockNumber, { status: 404, body: { code: "event_not_found" } });
+  const { groups } = aaveV3HealthReader(WALLET, "core");
+  const unread = noneUnread();
+  const got = await readGroups(
+    cutGroups(picks),
+    groups,
+    () => true,
+    () => {},
+    unread,
+  );
+  const { reads, missed, final } = sortAnswers(
+    picks,
+    (p) => got.get(p) ?? null,
+    (p) => unread.refused.has(p),
+  );
+  assert.deepEqual(
+    reads.map((r) => r.pick),
+    [picks[0], picks[2]],
+  );
+  assert.deepEqual([missed, [...final]], [[picks[1]], [picks[1]]]);
+  const note = { days: daysOf(missed), of: daysOf(picks) };
+  assert.equal(missedWords({ ...note, final: final.size === missed.length }), "1 of 3 days can’t be read.");
+  assert.equal(missedWords({ ...note, final: false }), "1 of 3 days not read.");
+});
 
 test("an Aave V3 state still incomplete goes out, and its group is not cached", async () => {
   const picks = picksOf(3);
