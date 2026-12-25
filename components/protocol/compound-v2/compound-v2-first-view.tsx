@@ -40,11 +40,12 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { computeCompoundV2CardCaptions, type CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
+import { COMPOUND_V2_FIRST_VIEW as W, COMPOUND_V2_LAST_PEAKS as LAST_PEAKS } from "@/lib/compound-v2/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
+import { formatDate } from "@/lib/date";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ctokenStatedDebts, unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 
@@ -61,7 +62,7 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
-type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks"> &
+type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks" | "lastPeaks"> &
   Partial<Pick<CompoundV2Told, "ask">>;
 
 /** What the overview reads of the life, from the history where the page has
@@ -83,6 +84,21 @@ export interface CompoundV2FirstViewProps {
   history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
+}
+
+/** The words of an account whose peaks are since it was last opened. */
+function sinceOpened(from: number) {
+  const { closedUnread, liquidatedUnread } = W.ended;
+  const said = (how: string, peaks: string) => `${how} ${peaks.replace("{opened}", formatDate(from))}`;
+  return {
+    ...W,
+    ended: {
+      ...W.ended,
+      closed: said(closedUnread, LAST_PEAKS.borrowed),
+      closedNoDebt: said(closedUnread, LAST_PEAKS.noDebt),
+      liquidated: said(liquidatedUnread, LAST_PEAKS.borrowed),
+    },
+  };
 }
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
@@ -235,7 +251,7 @@ export function CompoundV2FirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
-          words: W,
+          words: told.lastPeaks && r.told ? sinceOpened(r.told.from) : W,
           hook: "compound-v2-first-view",
           noun,
           protocol: { icon: "compound-v2", name: "Compound V2" },
@@ -280,7 +296,15 @@ export function CompoundV2FirstView({
           menu,
         })
       : null;
-  const overview = ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary");
+  const overview = ctokenOverviewSlots(
+    slots,
+    r,
+    v.status,
+    W,
+    note,
+    "the Compound V2 overview's summary",
+    told.lastPeaks,
+  );
   // A closed account's peaks and figures come from the read that failed.
   const again = overview?.outcome && told.read === "failed" ? told.ask : undefined;
   return (

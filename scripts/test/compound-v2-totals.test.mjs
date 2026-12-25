@@ -103,6 +103,36 @@ test("a side never held is not stated, and one with no rate is", () => {
   assert.equal(of([["eth", null, "0"]]).collateral.stated, true);
 });
 
+test("a reopened account's peaks are since it was last opened, where the backend has them", () => {
+  const t = answer(closed);
+  const none = { peak: null, unpriced: [] };
+  const line = (market, amount) => ({ market, symbol: market, decimals: 0, amount, amountRaw: String(amount) });
+  const lines = [line("eth", 9), line("dai", 8)];
+  const amounts = (over) => m.compoundV2PeakLines({ ...t, ...over }, lines, "supply").map((l) => [l.market, l.amount]);
+  const peaks = [
+    ["eth", "9", "0"],
+    ["dai", "8", "0"],
+  ];
+  const last = (rows) => ({ peaks: rows, peakValues: { collateral: none, debt: none } });
+  assert.deepEqual(
+    amounts({ peaks, lastLifePeaks: last([["eth", "3", "0"]]) }),
+    [["eth", 3]],
+    "the markets it then held",
+  );
+  // Not reopened, a backend that does not say, and a supply with no rate.
+  for (const lastLifePeaks of [null, undefined, last([["eth", null, "0"]])]) {
+    assert.deepEqual(amounts({ peaks, lastLifePeaks }), [
+      ["eth", 9],
+      ["dai", 8],
+    ]);
+    assert.equal(
+      m.compoundV2TotalsPeaks({ ...t, lastLifePeaks }).collateral.peak.usd,
+      closed.page.peakValues.collateral.usd,
+    );
+  }
+  assert.equal(m.compoundV2TotalsPeaks({ ...t, lastLifePeaks: last([["eth", "3", "0"]]) }).collateral.peak, null);
+});
+
 test("each market's peak keeps its last unit", () => {
   const got = m.compoundV2TotalsBalances(answer(closed)).get("eth");
   assert.deepEqual(got, { supply: BigInt("2003002421263440000"), debt: BigInt(0) });

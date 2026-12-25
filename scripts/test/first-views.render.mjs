@@ -1807,6 +1807,24 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    // The peaks are since it was last opened.
+    v2ClosedLast: v2(
+      v2Ended({
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      {
+        ...v2Flows("closed-repaid-transfers"),
+        told: {
+          read: "done",
+          life: ctokenLife(v2Flows("closed-repaid-transfers")),
+          endedInLiquidation: false,
+          lastPeaks: true,
+        },
+      },
+    ),
     v2Withheld: v2(v2Ended({ peakSupplies: [], peakBorrows: [], peakWithheld: true }), null, {
       read: "done",
       timeline: null,

@@ -761,6 +761,16 @@ test("Compound V2: a closed account states its last life; one that reopened says
   has("v2Closed", "Peak debt, all time");
   has("v2Closed", "100,000 DAI");
   // The api withholds a pass-through account's peaks: the place says why.
+  // With the last life's peaks, neither label nor receipt speaks of the history.
+  has("v2ClosedLast", "Peak supplied");
+  lacks("v2ClosedLast", "all time");
+  has("v2ClosedLast", "so this is the highest since the position was last opened. 714.07");
+  lacks("v2ClosedLast", "whole history");
+  has(
+    "v2ClosedLast",
+    "This account on Compound V2 was closed on 20 Mar 2022. Since it was last opened, on 17 Sep 2021,",
+  );
+  has("v2ClosedLast", "it supplied at most 714.07 ETH and owed at most 100.0K DAI");
   has("v2Withheld", "Peak supplied. Not shown: this account mostly supplies and withdraws within one transaction");
   has("v2Withheld", "This account on Compound V2 was closed on 21 Jan 2026.");
   lacks("v2Withheld", "At its peak");

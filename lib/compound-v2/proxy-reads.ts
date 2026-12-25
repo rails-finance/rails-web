@@ -259,14 +259,15 @@ export async function readCompoundV2State(sp: URLSearchParams, hop: SsrHop): Pro
 const FLOWS_PARTS = new Set(["totals", "values"]);
 
 /** `/api/compound-v2/flows/daily`: the account's life added up (`part=totals`),
- *  and by day (`part=values`). */
+ *  and by day (`part=values`). `life=1` adds a reopened account's peaks since
+ *  it was last opened, from a backend that has them. */
 export async function readCompoundV2FlowsPart(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
   const wallet = sp.get("wallet");
   const part = sp.get("part");
   if (!wallet) return proxyFail(400, { error: "wallet is required" });
   if (!part || !FLOWS_PARTS.has(part)) return proxyFail(400, { error: "part is not one this route serves" });
   const response = await fetch(
-    `${hop.baseUrl}/api/compound-v2/flows/daily?${new URLSearchParams({ wallet, part, near: "1" }).toString()}`,
+    `${hop.baseUrl}/api/compound-v2/flows/daily?${new URLSearchParams({ wallet, part, near: "1", life: "1" }).toString()}`,
     { headers: hop.headers },
   );
   if (!response.ok)

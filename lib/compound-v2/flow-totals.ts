@@ -14,6 +14,7 @@ import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows
 import { roundTurnover } from "@/lib/shared/flows-busy";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { highUnknown, leftOutWords, listWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
+import { withBalancePeaks, type PeakLine } from "@/lib/shared/ctoken-peaks";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 
 type Line =
@@ -75,6 +76,9 @@ export interface CompoundV2Totals {
   peaks: [market: string, supply: string | null, debt: string][];
   /** A closed account's: what each side was worth on its best day. */
   peakValues: { collateral: Peak; debt: Peak } | null;
+  /** The same two since a closed account was last opened: null where it was
+   *  opened once, absent from a backend that does not say. */
+  lastLifePeaks?: Pick<CompoundV2Totals, "peaks" | "peakValues"> | null;
   /** The most the collateral was worth, within a day too: over the days that have
    *  a price for all of it. */
   collateralHigh: number | null;
@@ -89,6 +93,8 @@ export interface CompoundV2Totals {
     rest: [amount: number, after: number, borrowedSince: number] | null,
   ][];
 }
+
+const ZERO = BigInt(0);
 
 const symbolOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.symbol ?? market.toUpperCase();
 
@@ -119,10 +125,31 @@ export function compoundV2TotalsStories(t: CompoundV2Totals): LiquidationStory[]
   }));
 }
 
+/** A reopened account's peaks since it was last opened. Null where the backend
+ *  has none, or a supply's is not known: the whole history's stand. */
+export const compoundV2LastPeaks = (t: CompoundV2Totals) =>
+  t.lastLifePeaks?.peaks.every(([, supply]) => supply != null) ? t.lastLifePeaks : null;
+
+/** The view's peak lines at the balances' peaks: since the account was last
+ *  opened where those are known, in the markets it then held. */
+export function compoundV2PeakLines<L extends PeakLine>(
+  t: CompoundV2Totals,
+  lines: readonly L[],
+  side: "supply" | "debt",
+): L[] {
+  const last = compoundV2LastPeaks(t);
+  const peaks = compoundV2TotalsBalances(last ?? t);
+  return withBalancePeaks(
+    last ? lines.filter((l) => (peaks.get(l.market)?.[side] ?? ZERO) > ZERO) : lines,
+    peaks,
+    side,
+  );
+}
+
 /** Each side's best day, for the closed card's dropdown (flows-peak.ts); null
  *  where the answer has none, as on an open account. */
 export function compoundV2TotalsPeaks(t: CompoundV2Totals): Record<FlowSide, SidePeakResult> | null {
-  const { peakValues } = t;
+  const { peaks, peakValues } = compoundV2LastPeaks(t) ?? t;
   if (!peakValues) return null;
   const of = (side: FlowSide): SidePeakResult => {
     const { peak, unpriced } = peakValues[side];
@@ -153,14 +180,16 @@ export function compoundV2TotalsPeaks(t: CompoundV2Totals): Record<FlowSide, Sid
       },
       unpriced: unpriced.map(symbolOf),
       unmatched: [],
-      stated: t.peaks.some(([, supply, debt]) => (side === "collateral" ? supply !== "0" : debt !== "0")),
+      stated: peaks.some(([, supply, debt]) => (side === "collateral" ? supply !== "0" : debt !== "0")),
     };
   };
   return { collateral: of("collateral"), debt: of("debt") };
 }
 
 /** Each market's peaks in base units, as `balancePeaks` gives them. */
-export function compoundV2TotalsBalances(t: CompoundV2Totals): Map<string, { supply: bigint | null; debt: bigint }> {
+export function compoundV2TotalsBalances(
+  t: Pick<CompoundV2Totals, "peaks">,
+): Map<string, { supply: bigint | null; debt: bigint }> {
   return new Map(
     t.peaks.map(([market, supply, debt]) => [
       market,

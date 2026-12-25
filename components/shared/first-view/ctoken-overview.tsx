@@ -9,6 +9,7 @@
 
 import type { ReactNode } from "react";
 import {
+  lastLifePeaks,
   lifePending,
   lifeUnread,
   openForFigure,
@@ -155,7 +156,8 @@ export function ctokenClosedFigures(
  *  are the whole history's (bars while that is not known yet, "—" where the
  *  read ended without the history); one the index
  *  calls liquidated whose last life had none reads closed; `note` under the
- *  summary. `name` labels the summary for `fillNodes`. */
+ *  summary. `name` labels the summary for `fillNodes`.
+ *  `lastPeaks`: the peaks are the last life's, and `slots.summary` says so. */
 export function ctokenOverviewSlots(
   slots: FirstViewSlots | null,
   r: CTokenLifeRead,
@@ -163,6 +165,7 @@ export function ctokenOverviewSlots(
   W: CTokenLifeWords,
   note: string | null,
   name: string,
+  lastPeaks = false,
 ): FirstViewSlots | null {
   if (!slots) return null;
   const { told, liquidated } = r;
@@ -179,9 +182,9 @@ export function ctokenOverviewSlots(
     status === "liquidated" && !liquidated && told?.to != null
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(told.to) }
       : slots.outcome;
-  // The peaks are the whole history's (the index's).
+  // The peaks are the whole history's (the index's), save with `lastPeaks`.
   const waits = r.reading && r.life == null;
-  const reopened = told?.reopened === true;
+  const again = told?.reopened === true;
   const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
   const ended: FirstViewSlots = {
@@ -189,7 +192,8 @@ export function ctokenOverviewSlots(
     outcome,
     ...(waits ? lifePending(slots) : {}),
     ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
-    ...(reopened && last
+    ...(again && lastPeaks ? { headlines: lastLifePeaks(slots.headlines) } : {}),
+    ...(again && !lastPeaks && last
       ? {
           headlines: wholeHistoryPeaks(slots.headlines),
           summary: fillNodes(last, { ended: outcome.date ?? "—" }, name),
