@@ -58,6 +58,7 @@ import { laneFor, splitHeld, type AaveLaneInterest } from "./lane-interest";
 import { laneInterestProv, laneNetProv } from "@/lib/aave-v3/event-provenance";
 import { isAaveCollector } from "./liquidation-fee";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 
 /** A WETH gateway on any chain the Aave V3 family runs on here. */
@@ -850,6 +851,8 @@ export type AaveV3TowerData = ChainTruthTowerData & {
   /** Every liquidation in the rows read a protocol fee of 0 at its block, so
    *  the liquidator kept the whole bonus (Seamless). */
   liquidationFeeZero?: true;
+  /** The assets with an event that no price within 7 days values: the ledger is in tokens. */
+  noNearPrice?: string[];
 };
 
 export function computeAaveV3Economics(
@@ -969,7 +972,7 @@ export function computeAaveV3Economics(
   const settledAtEvent = (r: ReserveFlows, leg: FlowLeg): boolean => {
     const amount = r[leg] ?? 0;
     const p = r.atEvent?.[leg];
-    return amount <= DUST || (p != null && amount - p.amount <= Math.max(DUST, amount * 1e-9));
+    return amount <= DUST || (p != null && !p.leftOut && amount - p.amount <= Math.max(DUST, amount * 1e-9));
   };
   const legUsd = (r: ReserveFlows, leg: FlowLeg): number | null => {
     const amount = r[leg] ?? 0;
@@ -980,6 +983,17 @@ export function computeAaveV3Economics(
     const rest = usdOf(r.address, amount - p.amount);
     return rest == null ? null : p.usd + rest;
   };
+  /** A flow with no dollar figure says why. */
+  const withReason = (prov: Provenance, r: ReserveFlows, leg: FlowLeg): Provenance =>
+    r.atEvent?.[leg]?.leftOut
+      ? {
+          ...prov,
+          summary: [
+            prov.summary,
+            `No dollar figure: an event in it has no ${r.symbol} price within ${NEAR_DAYS} days.`,
+          ].join(" "),
+        }
+      : prov;
   const flowLines = (leg: FlowLeg, flow: AaveV3LifetimeFlow, keyPrefix: string): TowerLine[] =>
     lifetime
       ? [...lifetime.values()]
@@ -989,7 +1003,7 @@ export function computeAaveV3Economics(
             symbol: r.symbol,
             amount: r[leg] ?? 0,
             usd: legUsd(r, leg),
-            prov: vocab.lifetimeFlow(flow, r.symbol),
+            prov: withReason(vocab.lifetimeFlow(flow, r.symbol), r, leg),
           }))
       : [];
 
@@ -1244,6 +1258,10 @@ export function computeAaveV3Economics(
     ...debtEarned,
   ];
   const valued = contributing.length > 0 && contributing.every((l) => l.usd != null);
+  // The assets with an event that no price within 7 days values.
+  const noNearPrice = [...(lifetime?.values() ?? [])]
+    .filter((r) => Object.values(r.atEvent ?? {}).some((p) => p?.leftOut))
+    .map((r) => r.symbol);
 
   // Lifetime inflow (the faded side bar) — USD when valued; a token amount is
   // only meaningful when one reserve flowed, else suppressed.
@@ -1349,6 +1367,7 @@ export function computeAaveV3Economics(
         : `Balances include the interest built up since each supply and borrow, so every figure is what the position holds now rather than the amount originally moved. The split between principal and accrued interest is shown only when the debt is a single asset whose history adds up cleanly. Dollar values use ${v3Possessive(vocab.brand ?? v3Brand(vocab.protocol ?? "Aave V3"), "'")} own price for each asset.`,
     ...(notLoaded.length > 0 ? { notLoaded } : {}),
     flowsPricedAtEvents: valued && flowsAtEventPrices,
+    ...(noNearPrice.length > 0 ? { noNearPrice } : {}),
     ...(liquidationSplit.length > 0 ? { liquidationSplit } : {}),
     ...(liquidationFeeZero ? { liquidationFeeZero: true as const } : {}),
   };

@@ -61,7 +61,7 @@ import {
 import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
-import { flowBins, highLeftOut, throughput, type FlowBin } from "@/lib/shared/flows-busy";
+import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
  *  headline, drawn on its own line over its bar, the bars 32px tall, and no
@@ -320,7 +320,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
       ? { turnoverWhy: TURNOVER_LEFT_OUT }
       : high.all
         ? { turnoverWhy: highUnknown(high.assets) }
-        : high.days > 0
+        : high.days > 0 || todayShort(model)
           ? { turnoverPart: true as const }
           : {}),
     since,

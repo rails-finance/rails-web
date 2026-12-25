@@ -863,6 +863,8 @@ export interface FlowModel {
     collateral: number;
     debt: number;
     held: FlowAssetHeld[];
+    /** The assets held then with no price: their side states no figure. */
+    unpriced?: Record<FlowSide, string[]>;
     events: number;
     txs: number | null;
   };
@@ -1992,6 +1994,7 @@ function sideState(
       ...partsOf(parts, b.key, served),
     };
   });
+  const openUnpriced = m.opening?.unpriced?.[side] ?? [];
   if (m.opening) {
     const v = side === "collateral" ? m.opening.collateral : m.opening.debt;
     exact.unshift({
@@ -1999,8 +2002,9 @@ function sideState(
       label: `Held on ${longDay(m.opening.ts)}`,
       fill: "in",
       hatch: "rings",
-      width: v,
+      width: openUnpriced.length ? 0 : v,
       value: v,
+      ...(openUnpriced.length ? { unpriced: openUnpriced } : {}),
     });
   }
   const rest = total - exact.reduce((s, x) => s + x.value, 0);
@@ -2019,7 +2023,7 @@ function sideState(
       }
     : { key: `${side}-market`, label: named ?? "Market move and interest", value: rest, signed: true, ...words };
   const sources = sourcesFor(exact, total, balancing).map((x) =>
-    x.unpriced?.length || (anyGap && x.fill === "estimate") ? { ...x, width: 0 } : x,
+    x.unpriced?.length || ((anyGap || openUnpriced.length > 0) && x.fill === "estimate") ? { ...x, width: 0 } : x,
   );
   withLegs(bar, parts);
   withLegs(sources, parts);
@@ -2034,6 +2038,13 @@ function sideState(
 /** What a side's headline prints: what is held or owed, or not a number
  *  where an asset held has no price (ui-jobs 743); the bar keeps `now`. */
 export const shownNow = (st: FlowSideState): number => (st.bar[0]?.unpriced?.length ? Number.NaN : st.now);
+
+/** What a segment prints: its value, or not a number where an asset in it has no price. */
+export const shownValue = (seg: FlowSegment): number => (seg.unpriced?.length ? Number.NaN : seg.value);
+
+/** Whether a side's bar is short of an amount with no price: no share or total of it is stated. */
+export const barShort = (st: FlowSideState): boolean =>
+  st.bar.some((s) => s.unpriced?.length || s.leftOut || s.leftOutBy);
 
 /** One side's bar and sources for a set of running totals and what is held
  *  or owed, as `stateAt` builds each stop's: the event card's lifetime sum
@@ -2269,6 +2280,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
       collateral: before?.collateral ?? 0,
       debt: before?.debt ?? 0,
       held: m.heldAt[from - 1] ?? [],
+      ...(m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
       events: baseRow?.events ?? 0,
       txs: baseRow?.txs ?? null,
     },

@@ -28,10 +28,13 @@ export async function serveFlowBinSeries(
     return NextResponse.json({ error: "bin is day, week or month" }, { status: 400 });
   }
   const bin: SeriesBin = binParam;
+  // The answer the scrubber's route reads, with the 7-day rule on prices.
+  const near = new URLSearchParams(qs);
+  near.set("near", "1");
   const t0 = Date.now();
   try {
     const hop = routeBoxHop(RAILS_API_URL, readerIpFromRequest(request));
-    const response = await fetch(`${hop.baseUrl}/api/${family}/flows/daily?${qs.toString()}`, {
+    const response = await fetch(`${hop.baseUrl}/api/${family}/flows/daily?${near.toString()}`, {
       headers: hop.headers,
     });
     if (!response.ok) {

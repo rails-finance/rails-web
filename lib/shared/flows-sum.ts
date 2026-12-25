@@ -117,8 +117,9 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length)) return unitGapRows(st, held, unit);
   if (!unit && held.unpriced?.length) return heldUnpricedRows(st, held);
   // A side whose lines carry their legs (ui-jobs 743) sums in cents, and one a
-  // served line of which leaves an event out.
-  if (!unit && [...st.sources, ...st.bar].some((x) => x.legs || x.leftOutBy)) return centsSumRows(st, held);
+  // served line of which leaves an event out, or has no figure.
+  if (!unit && [...st.sources, ...st.bar].some((x) => x.legs || x.leftOutBy || x.unpriced?.length))
+    return centsSumRows(st, held);
   const totalDollars = roundAway(heldCents(held, unit) ?? st.now);
   const raw: Omit<SumLine, "sign" | "amount">[] = [];
   for (const seg of st.sources) {

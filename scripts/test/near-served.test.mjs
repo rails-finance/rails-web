@@ -30,12 +30,15 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { flowSeriesTimeline, lifetimeFromSeries, AAVE_V3_FLOW_BUCKETS } = await import(
   "../../lib/aave-v3/flows-timeline.ts"
 );
-const { buildFlowModel, stateAt, windowModel } = await import("../../lib/shared/flows-timeline.ts");
+const { barShort, buildFlowModel, shownNow, shownValue, stateAt, windowModel } = await import(
+  "../../lib/shared/flows-timeline.ts"
+);
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { dollarLedger } = await import("../../lib/shared/event-ledger.ts");
-const { highLeftOut, isBusy, throughput } = await import("../../lib/shared/flows-busy.ts");
+const { highLeftOut, isBusy, throughput, todayShort } = await import("../../lib/shared/flows-busy.ts");
 const { eventCum, eventSideSum } = await import("../../lib/shared/flow-focus.ts");
+const { binInputFromWire, binSeries } = await import("../../lib/shared/flows-series.ts");
 const { compoundV2TotalsData } = await import("../../lib/compound-v2/flow-totals.ts");
 const { compoundV2ValuesTimeline } = await import("../../lib/compound-v2/flow-values.ts");
 const { compoundV2Opening } = await import("../../lib/compound-v2/flow-stretch.ts");
@@ -183,6 +186,53 @@ test("the turnover is over the days with a high, and not stated where there is n
   assert.deepEqual([throughput(cut).turnover, isBusy(cut)], [null, false]);
   assert.equal(cut.rows.at(-1).leftBy.deposited[0].symbol, "FEI");
   assert.equal(windowModel(m, 15).rows.at(-1).leftBy, undefined, "a window after the event");
+});
+
+test("a balance with a part missing is no figure anywhere", () => {
+  const m = model(near());
+  const held = stateAt(m, 12).collateral;
+  // $2,012 of WETH beside 500 FEI with no price that day.
+  assert.equal(held.now, 2012);
+  assert.ok([shownNow(held), shownValue(held.bar[0])].every(Number.isNaN), "neither the headline nor the bar's tip");
+  assert.equal(barShort(held), true, "and no share or total of the bar");
+  assert.equal(barShort(stateAt(m, 5).collateral), false);
+  // What the position held when a window opens, on such a day and before it.
+  const opens = (from, at) => {
+    const w = windowModel(m, from);
+    return sideSumRows(stateAt(w, at).collateral).lines.map((l) => [l.kind, l.amount]);
+  };
+  assert.deepEqual(opens(15, 16), [
+    ["opening", "—"],
+    ["out", "$2,100"],
+    ["rest", "—"],
+  ]);
+  assert.deepEqual(opens(5, 2)[0], ["opening", "$2,004"]);
+});
+
+test("today's worth with a part missing is no peak", () => {
+  const s = near();
+  s.live.pricedCollateralUsd = 9000;
+  const m = model(s);
+  assert.equal(todayShort(m), true);
+  const wide = windowModel(m, 0);
+  assert.deepEqual(throughput(wide), throughput(model(near())), "$9,000 is not taken as the most it was worth");
+  s.live = { collateralUsd: 9000, debtUsd: 0 };
+  assert.equal(todayShort(model(s)), false);
+});
+
+test("the Lifetime chart's bins take no price over 7 days before their end", () => {
+  const s = near();
+  const held = (x) => {
+    const b = binSeries(binInputFromWire(x), "month");
+    return b.points.map(([, to, c]) => [to, c]);
+  };
+  const { priceDays: _, ...old } = s;
+  const [now, was] = [held(s), held(old)];
+  assert.ok(
+    now.some(([, c], i) => c == null && was[i][1] != null),
+    "a month whose last price is older",
+  );
+  now.forEach(([to, c], i) => c != null && assert.equal(c, was[i][1], `day ${to}`));
 });
 
 test("the ledger values no leg that leaves an event out", () => {

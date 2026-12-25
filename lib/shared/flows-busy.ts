@@ -40,7 +40,13 @@ export function highLeftOut(m: Pick<FlowModel, "rows">): { days: number; assets:
  *  stop's high (`FlowModel.collateralHigh`), so a position opened and closed
  *  inside one day counts what it held between. 0 where no day with an event has
  *  one: it is not known. */
-const collateralPeak = (m: FlowModel) => (highLeftOut(m).all ? 0 : Math.max(m.live.collateralUsd, ...m.collateralHigh));
+const collateralPeak = (m: FlowModel) =>
+  highLeftOut(m).all ? 0 : Math.max(todayShort(m) ? 0 : m.live.collateralUsd, ...m.collateralHigh);
+
+/** Whether today's collateral holds an asset whose last price is over 7 days
+ *  old: its worth is then the priced part alone, and no candidate for the peak. */
+export const todayShort = (m: Pick<FlowModel, "live" | "liveHeld">): boolean =>
+  (m.live.old?.length ?? 0) > 0 && m.liveHeld.some((h) => h.side === "collateral" && h.unpriced);
 
 /** Busy: more than BUSY_EVENTS events in the model's stops, or deposits over
  *  BUSY_TURNOVER times the most the collateral has been in them. Measured

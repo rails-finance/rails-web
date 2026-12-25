@@ -15,6 +15,7 @@ import { AAVE_FAQ_URLS } from "@/lib/shared/faq-urls";
 import { SEAMLESS_DOCS_URL } from "@/lib/aave-v3/protocol-name";
 import { WRITTEN_OFF_KEY } from "@/lib/aave-v3/chain-truth-tower";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 
 /** "67.36 AAVE and 1.2 WETH" — each line's own token amount. */
 const tokenList = (lines: TowerLine[]): string =>
@@ -59,6 +60,17 @@ function sideSymbol(side: TowerSideData): string | null {
   );
   return syms.size === 1 ? [...syms][0] : null;
 }
+
+/** Every line of a side with an amount. */
+const sideLines = (side: TowerSideData): TowerLine[] =>
+  [
+    ...side.current,
+    ...side.exited,
+    ...side.liquidated,
+    ...(side.received ?? []),
+    ...(side.earned ?? []),
+    ...(side.interest ? [side.interest] : []),
+  ].filter((l) => l.amount > 0);
 
 /** Whole dollars: "$6,412,345". */
 export const wholeUsd = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -148,9 +160,16 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   };
   const outParts = [...outBy].filter(([, v]) => v > 0);
 
+  // In tokens because an event has no price near it, a side of several assets
+  // has no one figure: their amounts do not add.
+  const noNear = !valued && data.noNearPrice?.length ? data.noNearPrice : null;
+  const adds = (side: TowerSideData) =>
+    noNear == null || (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
+  const [collAdds, debtAdds] = [adds(data.collateral), adds(data.debt)];
+
   const items: ReactNode[] = [];
 
-  if (collSupplied > 0) {
+  if (collSupplied > 0 && collAdds) {
     // Deposited + received + earned − out = held now, as one sum.
     items.push(
       <span key="coll-flow">
@@ -221,7 +240,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (debtBorrowed > 0) {
+  if (debtBorrowed > 0 && debtAdds) {
     // Borrowed + interest − repaid − liquidated = owed now, stated as one sum.
     const liqFirst = debtRepaid > 0 ? " and " : ", then ";
     items.push(
@@ -284,7 +303,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (currentColl > 0 && collSupplied <= 0) {
+  if (currentColl > 0 && collSupplied <= 0 && collAdds) {
     items.push(
       <span key="current">
         The position currently holds <Fig>{fmt(currentColl, valued, collSym)}</Fig> supplied.
@@ -330,7 +349,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
           .
         </span>,
       );
-  } else if (collLiquidated > 0) {
+  } else if (collLiquidated > 0 && collAdds) {
     items.push(
       <span key="coll-liq">
         <Fig>{fmt(collLiquidated, valued, collSym)}</Fig> of collateral was seized in liquidation.
@@ -349,7 +368,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (debtWrittenOff > 0) {
+  if (debtWrittenOff > 0 && debtAdds) {
     items.push(
       <span key="debt-written-off">
         <Fig>{fmt(debtWrittenOff, valued, debtSym)}</Fig> of debt was written off as bad debt: a liquidation left no
@@ -360,8 +379,9 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   if (!valued) {
     items.push(
       <span key="token-units">
-        Bars are shown in token units rather than USD because {label} has no on-chain price captured for one or more of
-        the assets involved.
+        {noNear
+          ? `Bars are shown in token units rather than USD because ${noNear.join(" and ")} had an event with no price within ${NEAR_DAYS} days of it.`
+          : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
       </span>,
     );
   }

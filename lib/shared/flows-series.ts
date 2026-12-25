@@ -68,6 +68,8 @@ export interface BinInput {
   /** Prices are recorded only on some days (a family's events): a bin keeps
    *  the last one recorded by its end, however old. */
   carry?: boolean;
+  /** The most days before a bin's end its price may be (the route's `priceDays`). */
+  priceDays?: number;
   /** The reserves' indexes at each held day's close (the Aave family's route). */
   indexes?: FlowIndexes;
 }
@@ -135,7 +137,8 @@ export function binSeries(input: BinInput, bin: SeriesBin): FlowBinSeries | null
     let i = cursor.get(asset) ?? -1;
     while (i + 1 < list.length && list[i + 1][0] <= to) i++;
     cursor.set(asset, i);
-    return i >= 0 && (input.carry || list[i][0] >= from) ? list[i][1] : null;
+    const since = Math.max(from, to - (input.priceDays ?? Infinity));
+    return i >= 0 && (input.carry || list[i][0] >= since) ? list[i][1] : null;
   };
 
   const held = new Map<string, { side: FlowSide; asset: string; amount: number; index?: number; day: number }>();
@@ -212,6 +215,7 @@ export function binInputFromWire(s: FlowSeries): BinInput {
     prices: Object.fromEntries(Object.entries(s.prices).map(([a, p]) => [a, p.obs])),
     symbols: Object.fromEntries(Object.entries(s.assets).map(([a, x]) => [a, x.symbol])),
     today: s.today,
+    ...(s.priceDays != null ? { priceDays: s.priceDays } : {}),
     ...(s.indexes ? { indexes: s.indexes } : {}),
   };
 }
