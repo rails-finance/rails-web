@@ -80,7 +80,13 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   market?: string;
   noteOptions: AaveFamilyNoteOptions;
   /** The live Pool read, and whether it has answered. */
-  chain: { chainStale?: boolean; blockNumber: LiveRead["blockNumber"]; reserves: LiveRead["reserves"] } | null;
+  chain: {
+    chainStale?: boolean;
+    blockNumber: LiveRead["blockNumber"];
+    reserves: LiveRead["reserves"];
+    /** rails-server's stamp on the read: its block's time. */
+    head?: { blockTime: number };
+  } | null;
   chainSettled: boolean;
   /** The account is open. */
   open: boolean;
@@ -102,11 +108,12 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   const { rated: ratedOlder } = useNoteRates(older, route, market, fixture);
   const [head, setHead] = useState<{ blockNumber: number; blockTimestamp: number } | null>(null);
 
-  // The head's own timestamp, so a live note can state how long the stretch
-  // has run rather than leaving its elapsed cell blank. The overlay states the
-  // block it read at but not that block's time.
+  // The time a live note runs to: the live read's block's, where the answer
+  // states it. A read the web made of the chain does not, and takes the head's.
+  const readAt = chain?.head?.blockTime || null;
+  const untimed = chain != null && !chain.chainStale && readAt == null;
   useEffect(() => {
-    if (fixture) return;
+    if (fixture || !untimed) return;
     let cancelled = false;
     // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
     // read leaves the elapsed cell out.
@@ -116,7 +123,7 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
     return () => {
       cancelled = true;
     };
-  }, [fixture, chainId]);
+  }, [fixture, untimed, chainId]);
 
   // The reserve rate steps, once the rates land.
   const notes = useMemo<MarketNote[]>(
@@ -133,12 +140,12 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
         ? liveAaveFamilyRateStepNotes(
             rated.of.events,
             rated.rates,
-            { blockNumber: chain.blockNumber, timestamp: head?.blockTimestamp, reserves: chain.reserves },
+            { blockNumber: chain.blockNumber, timestamp: readAt ?? head?.blockTimestamp, reserves: chain.reserves },
             noteOptions,
             rated.of.earlier,
           )
         : [],
-    [rated, chain, head, noteOptions],
+    [rated, chain, readAt, head, noteOptions],
   );
 
   // Pending only while something still in flight could yield a live note: the
