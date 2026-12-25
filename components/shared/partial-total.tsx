@@ -12,7 +12,7 @@ import { cellOf, sideTotals, type PartialTotal } from "@/lib/shared/sheet-usd-ro
 /** The words under a total that leaves assets out. */
 export const WithoutLine = ({ partial }: { partial: PartialTotal | undefined }): ReactNode =>
   partial ? (
-    <span className="block text-xs font-normal text-rb-500" data-total-without="">
+    <span className="block text-xs font-normal text-rb-500" data-anatomy="T2.5" data-total-without="">
       {partial.words}
     </span>
   ) : null;
