@@ -458,11 +458,11 @@ export function useAaveV4SpokePosition({
 
   // For a repay that clears its reserve's debt: the interest that debt accrued
   // over its life, the repayments less the borrows since the debt was last
-  // zero. Only where the page holds the whole history (a window may start
-  // mid-life).
+  // zero. A reserve is one hub's: a token owed to two hubs is two debts. Only
+  // where the page holds the whole history (a window may start mid-life).
   const debtLifeInterest = useMemo(() => {
     const out = new Map<string, number>();
-    const life = new Map<string, { borrowed: number; repaid: number }>();
+    const life = new Map<string | number, { borrowed: number; repaid: number }>();
     for (const e of spokeScopedEvents) {
       if (!isAaveV4Event(e)) continue;
       const c = e.context.data;
@@ -470,14 +470,15 @@ export function useAaveV4SpokePosition({
       if (!sym || (c.eventType !== "borrow" && c.eventType !== "repay")) continue;
       const amt = parseFloat(c.amount ?? "");
       if (!Number.isFinite(amt)) continue;
-      const cur = life.get(sym) ?? { borrowed: 0, repaid: 0 };
+      const debt = c.reserveId ?? sym;
+      const cur = life.get(debt) ?? { borrowed: 0, repaid: 0 };
       if (c.eventType === "borrow") cur.borrowed += amt;
       else cur.repaid += amt;
-      life.set(sym, cur);
+      life.set(debt, cur);
       const after = parseFloat(c.debtAfter ?? "");
       if (c.eventType === "repay" && Number.isFinite(after) && after <= 1e-4) {
         if (cur.borrowed > 0) out.set(e.id, Math.max(0, cur.repaid - cur.borrowed));
-        life.delete(sym);
+        life.delete(debt);
       }
     }
     return out;

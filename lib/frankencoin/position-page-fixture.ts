@@ -16,8 +16,14 @@ import type { FrankencoinEventRead } from "../sources/chain/frankencoin-event";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is an open clone with a challenge running and two
  *  behind it; `expired` is past its expiry with its collateral on sale;
- *  `closed` was emptied by a challenge sale. */
-export const FRANKENCOIN_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "expired", "closed"]);
+ *  `closed` was emptied by a challenge sale; `minted-again` was repaid in
+ *  full and minted against again. */
+export const FRANKENCOIN_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "expired",
+  "closed",
+  "minted-again",
+]);
 
 /** The fixture file `name` names, or null. */
 export function frankencoinPageFixturePath(

@@ -346,6 +346,9 @@ export type AaveV4EventType =
 export interface AaveV4SnapshotItem {
   symbol: string;
   amount: string;
+  /** The hub this reserve draws on, as `AaveV4Context.hub`: one token held on two
+   *  hubs is two rows. Absent where the server has not indexed it. */
+  hub?: string;
   price?: { usd: number; source: AaveV4PriceSource; block?: number };
   /** Variable borrow rate for this asset at the event's block, as a decimal
    *  string (e.g. "0.0371" = 3.71% APR). Present on debt items only — it lets a

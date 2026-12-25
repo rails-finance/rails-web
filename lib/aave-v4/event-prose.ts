@@ -14,7 +14,7 @@
 // borrow rate) stay on the card. The health factor is said only where it
 // means something: at or close to the liquidation line, or no longer there.
 
-import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import type { AaveV4SnapshotItem, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import type { EventProvDetail } from "@/lib/aave-v4/position-provenance";
@@ -135,18 +135,52 @@ const SWAP_L5: Record<NonNullable<AaveV4Context["swap"]>["kind"], AaveV4L5Key> =
   leverage: "leverage",
 };
 
-/** Whether a borrow leaves the position owing its asset to another hub too:
- *  each hub's debt is a reserve of its own, and the row's debt before is that
- *  reserve's alone. True where the row lists no debts, which leaves it unknown. */
-function owedElsewhere(ctx: AaveV4Context): boolean {
-  if (!ctx.allDebts) return true;
-  return ctx.allDebts.filter((d) => d.symbol === ctx.reserveSymbol && (num(d.amount) ?? 0) > EPS).length > 1;
+/** What a side holds after the event of a token besides the moved reserve: each
+ *  hub's balance is a reserve of its own, and the row's before and after are the
+ *  moved reserve's alone. A list holds the position's balances after the event,
+ *  so of a balance still standing one entry is the moved reserve's. Null where
+ *  the row has no list, which leaves the other hubs unknown. */
+function onOtherHubs(
+  rows: AaveV4SnapshotItem[] | undefined,
+  symbol: string | undefined,
+  hub: string | undefined,
+  standing: boolean,
+): { count: number; amount: number; where: string } | null {
+  if (!rows) return null;
+  const held = rows.filter((r) => r.symbol === symbol && (num(r.amount) ?? 0) > EPS);
+  const own = standing ? held.findIndex((r) => r.hub === hub) : -1;
+  const others = held.filter((_, i) => i !== own);
+  const names = others.map((r) => hubName(r.hub));
+  const known = names.filter((n): n is string => n != null);
+  return {
+    count: standing && own < 0 ? others.length - 1 : others.length,
+    amount: others.reduce((t, r) => t + (num(r.amount) ?? 0), 0),
+    where:
+      known.length === 0 || known.length < names.length
+        ? V4_WORDS.hub_unnamed
+        : known.length > 1
+          ? PROSE.fillText(V4_WORDS.hub_many, { hubs: joinWords(known) })
+          : PROSE.fillText(V4_WORDS.hub_one, { hubs: known[0] }),
+  };
 }
+
+/** A hub's name, where it is one Rails names. */
+function hubName(hub: string | undefined): string | null {
+  const tier = hub ? debtHubsOf([{ hub, hasDebt: true }])[0] : undefined;
+  return tier ? HUB_TIER_LABEL[tier] : null;
+}
+
+/** The tokens a list holds, each named once however many hubs hold it. */
+const tokensOf = (rows: { symbol: string; amount: string }[] | undefined): string[] => [
+  ...new Set((rows ?? []).filter((r) => (num(r.amount) ?? 0) > EPS).map((r) => aaveV4DisplaySymbol(r.symbol))),
+];
 
 function pick(ctx: AaveV4Context): { id: string; variant: string } {
   if (ctx.swap) return { id: "aave4.swap", variant: ctx.swap.kind };
   const debtBefore = num(ctx.debtBefore) ?? 0;
   const debtAfter = num(ctx.debtAfter);
+  // No other hub is owed the token.
+  const soleDebt = onOtherHubs(ctx.allDebts, ctx.reserveSymbol, ctx.hub, (debtAfter ?? 0) > EPS)?.count === 0;
   switch (ctx.eventType) {
     case "supply":
       return { id: "aave4.supply", variant: ctx.alsoToggledCollateral ? "enabled" : "default" };
@@ -155,11 +189,12 @@ function pick(ctx: AaveV4Context): { id: string; variant: string } {
     case "borrow":
       return {
         id: "aave4.borrow",
-        variant: debtAfter != null && debtAfter > EPS && debtBefore <= EPS && !owedElsewhere(ctx) ? "first" : "default",
+        variant: debtAfter != null && debtAfter > EPS && debtBefore <= EPS && soleDebt ? "first" : "default",
       };
     case "repay": {
       const amount = num(ctx.amount) ?? 0;
-      if (debtAfter != null && debtAfter <= EPS && debtBefore > EPS) return { id: "aave4.repay", variant: "cleared" };
+      if (debtAfter != null && debtAfter <= EPS && debtBefore > EPS && soleDebt)
+        return { id: "aave4.repay", variant: "cleared" };
       return { id: "aave4.repay", variant: amount > 0 && amount < 0.000001 ? "dust" : "default" };
     }
     case "liquidation":
@@ -203,15 +238,16 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
     ctx.allDebts != null &&
     !live(ctx.allSupplies) &&
     !live(ctx.allDebts);
-  const otherDebts = (ctx.allDebts ?? [])
-    .filter((d) => d.symbol !== ctx.reserveSymbol && (num(d.amount) ?? 0) > EPS)
-    .map((d) => aaveV4DisplaySymbol(d.symbol));
+  const otherDebts = tokensOf(ctx.allDebts?.filter((d) => d.symbol !== ctx.reserveSymbol));
+  // The moved token on the position's other hubs.
+  const owedThere = onOtherHubs(ctx.allDebts, ctx.reserveSymbol, ctx.hub, (debtAfter ?? 0) > EPS);
+  const heldThere = onOtherHubs(ctx.allSupplies, ctx.reserveSymbol, ctx.hub, (supplyAfter ?? 0) > EPS);
+  const stillOwed = debtCleared && owedThere != null && owedThere.count > 0 ? owedThere : null;
 
-  // On a spoke that borrows from more than one hub, the hub this asset came
-  // from or went back to.
+  // On a spoke that borrows from more than one hub, or where another hub is owed
+  // the asset, the hub this asset came from or went back to.
   const meta = ctx.spokeName ? getSpokeMeta(ctx.spokeName) : null;
-  const tier = ctx.hub ? debtHubsOf([{ hub: ctx.hub, hasDebt: true }])[0] : undefined;
-  const hub = meta && meta.borrowHubs.length > 1 && tier ? HUB_TIER_LABEL[tier] : null;
+  const hub = (meta && meta.borrowHubs.length > 1) || (owedThere?.count ?? 0) > 0 ? hubName(ctx.hub) : null;
   if (hub) v.hub = hub;
 
   // Who called the spoke: a caller other than the owner is a position manager
@@ -285,6 +321,13 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
     sp.say("rate.moved");
   };
 
+  const sayStillOwed = (o: { amount: number; where: string }) => {
+    v.still_owed = o.amount;
+    v.other_hub = o.where;
+    if (otherDebts.length > 0) v.other_debt = joinWords(otherDebts);
+    sp.say(otherDebts.length > 0 ? "hub.owed_also" : "hub.owed");
+  };
+
   switch (t.id) {
     case "aave4.supply": {
       sp.say(variant === "enabled" ? "supply.enabled" : "supply.what", amount);
@@ -301,7 +344,12 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
       signedLine();
       if (closes) sp.say("closed");
       else {
-        if (supplyEmptied) sp.say("withdraw.all");
+        if (supplyEmptied && heldThere?.count === 0) sp.say("withdraw.all");
+        else if (supplyEmptied && heldThere) {
+          v.still_held = heldThere.amount;
+          v.other_hub = heldThere.where;
+          sp.say("withdraw.hub_held");
+        }
         hfLine();
       }
       break;
@@ -319,7 +367,7 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
       sp.say(cleared ? (hub ? "repay.all_hub" : "repay.all") : hub ? "repay.what_hub" : "repay.what", amount);
       whoLine();
       if (variant === "dust") sp.say("repay.dust");
-      if (cleared) {
+      if (debtCleared) {
         if (debtLifeInterest != null && debtLifeInterest > 0) {
           v.life_interest = debtLifeInterest;
           sp.say("repay.life");
@@ -328,23 +376,25 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
         // debts the transaction's last event lists, and the health factor at
         // the end of the block.
         const debtsAfterTx = borrowsLater
-          ? [...legs]
-              .reverse()
-              .find((l) => l.later && l.event.context.data.allDebts != null)
-              ?.event.context.data.allDebts?.filter((d) => (num(d.amount) ?? 0) > EPS)
-              .map((d) => aaveV4DisplaySymbol(d.symbol))
+          ? [...legs].reverse().find((l) => l.later && l.event.context.data.allDebts != null)?.event.context.data
+              .allDebts
           : undefined;
-        if (debtsAfterTx && debtsAfterTx.length > 0) {
-          v.other_debt = joinWords(debtsAfterTx);
+        const tokensAfterTx = tokensOf(debtsAfterTx);
+        if (tokensAfterTx.length > 0) {
+          v.other_debt = joinWords(tokensAfterTx);
           sp.say("repay.after_tx");
           hfLine();
         } else if (borrowsLater) hfLine();
         else if (closes) sp.say("closed");
-        else if (otherDebts.length > 0) {
-          v.other_debt = joinWords(otherDebts);
-          sp.say("repay.other");
-          hfLine();
-        } else sp.say("hf.cleared");
+        else {
+          if (stillOwed) sayStillOwed(stillOwed);
+          else if (otherDebts.length > 0) {
+            v.other_debt = joinWords(otherDebts);
+            sp.say("repay.other");
+          }
+          if (stillOwed || otherDebts.length > 0) hfLine();
+          else if (ctx.allDebts) sp.say("hf.cleared");
+        }
       } else {
         hfLine();
         if (variant !== "dust") rateLine();
@@ -382,11 +432,14 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
           sp.say("liq.bonus");
         }
       }
-      if (debtCleared) {
+      if (stillOwed) {
+        v.symbol = v.debt_symbol;
+        sayStillOwed(stillOwed);
+      } else if (debtCleared) {
         if (otherDebts.length > 0) {
           v.other_debt = joinWords(otherDebts);
           sp.say("liq.cleared_one");
-        } else sp.say("liq.cleared_only");
+        } else if (ctx.allDebts) sp.say("liq.cleared_only");
       } else if (debtAfter != null && debtAfter > EPS) sp.say("liq.again");
       break;
     }
@@ -459,15 +512,13 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
         }
       }
       if (variant === "collateral_swap") {
-        const supplies = (ctx.allSupplies ?? [])
-          .filter((r) => (num(r.amount) ?? 0) > EPS)
-          .map((r) => aaveV4DisplaySymbol(r.symbol));
+        const supplies = tokensOf(ctx.allSupplies);
         if (supplies.length > 0) {
           v.supplies = joinWords(supplies);
           sp.say("swap.supplies");
         }
       } else if (ctx.allDebts != null) {
-        const debts = ctx.allDebts.filter((d) => (num(d.amount) ?? 0) > EPS).map((d) => aaveV4DisplaySymbol(d.symbol));
+        const debts = tokensOf(ctx.allDebts);
         if (debts.length > 0) {
           v.other_debt = joinWords(debts);
           sp.say("swap.owes");
