@@ -247,6 +247,9 @@ test("the notice applies under a Size or Type filter on a page short of the hist
   assert.equal(size.searchedNotice({ ...spark, narrowed: false, windowUnread: true }), null);
   const floor = size.searchedNotice({ ...spark, totalCount: 1_001, totalIsFloor: true });
   assert.equal(size.searchedNoticeText(floor), "Searched the latest 1,000 events. At least 1 older one not searched.");
+  // A floor with every event of it on the page: older ones may stand below.
+  const all = size.searchedNotice({ ...spark, totalCount: 1_000, totalIsFloor: true });
+  assert.deepEqual(all, unread);
   // A history the backend refuses to search: the line says why, and offers nothing.
   assert.equal(
     size.searchedNoticeText(n, true),

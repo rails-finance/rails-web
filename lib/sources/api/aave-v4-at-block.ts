@@ -94,6 +94,7 @@ interface HealthFactorReads {
   before: string[];
   after: string[];
   reserve: {
+    id: number;
     decimals: string;
     before: { status: [boolean, boolean]; debt: [string, string] };
     after: { status: [boolean, boolean]; debt: [string, string] };
@@ -106,12 +107,14 @@ export async function serverAaveV4HealthFactorAround(
   walletRaw: string,
   block: number,
   underlying?: string,
+  reserveId?: number,
 ): Promise<AaveV4HealthFactorResponse | null> {
   const raw = await ask<HealthFactorReads>("health-factor", {
     spoke: spokeAddress.toLowerCase(),
     wallet: walletRaw.toLowerCase(),
     block: String(block),
     ...(underlying ? { underlying } : {}),
+    ...(underlying && reserveId != null ? { reserve: String(reserveId) } : {}),
   });
   if (!raw || raw.block !== block || !Array.isArray(raw.before) || !Array.isArray(raw.after)) return null;
   const big = (xs: string[]) => xs.map((x) => BigInt(x));
@@ -123,6 +126,7 @@ export async function serverAaveV4HealthFactorAround(
     after: settleHealthFactorAt(block, big(raw.after)),
     ...(r
       ? settleHealthFactorReserve(
+          r.id,
           Number(r.decimals),
           { status: r.before.status, debt: [BigInt(r.before.debt[0]), BigInt(r.before.debt[1])] },
           { status: r.after.status, debt: [BigInt(r.after.debt[0]), BigInt(r.after.debt[1])] },

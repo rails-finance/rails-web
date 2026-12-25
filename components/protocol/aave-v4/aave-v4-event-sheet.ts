@@ -539,7 +539,7 @@ function sheetSide({
                     b: raw?.hubAddedShares,
                   }
                 : { value: raw?.debtAfter, shares: raw?.drawnSharesAfter, a: raw?.hubDrawnIndex },
-              leg === "debt" ? premiumAt(hf, "after") : undefined,
+              leg === "debt" ? premiumAt(hf, "after", mv?.src.reserveId) : undefined,
             )
           : snapshotProv(
               "Balance after this event",

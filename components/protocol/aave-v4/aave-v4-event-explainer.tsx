@@ -21,7 +21,7 @@ import {
   type AaveV4Event,
 } from "@/lib/aave-v4/event-prose";
 import type { EventProvDetail } from "@/lib/aave-v4/position-provenance";
-import { useHealthFactorAround, hfOf } from "@/lib/aave-v4/use-health-factor-around";
+import { useHealthFactorAround, hfOf, readsReserve } from "@/lib/aave-v4/use-health-factor-around";
 import { amountProv, repaidProv, repaidValue, seizedProv, seizedValue } from "./aave-v4-head";
 import { aaveV4CowView } from "@/lib/aave-v4/swaps";
 import { shiftRaw } from "@/lib/cow/surplus";
@@ -123,10 +123,15 @@ export function AaveV4EventExplainer({
     ctx.owner ?? event.wallet,
     event.blockNumber,
     ctx.reserveSymbol,
+    ctx.reserveId,
   );
   const hf =
     hfRead.status === "ok"
-      ? { before: hfOf(hfRead.before.wad), after: hfOf(hfRead.after.wad), collateral: hfRead.collateral }
+      ? {
+          before: hfOf(hfRead.before.wad),
+          after: hfOf(hfRead.after.wad),
+          collateral: readsReserve(hfRead, ctx.reserveId) ? hfRead.collateral : undefined,
+        }
       : undefined;
   const prose = aaveV4EventProse({
     ctx,

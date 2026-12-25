@@ -53,7 +53,7 @@ export default function AaveV4PositionView({
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const p = useAaveV4SpokePosition(input);
-  const { activeCard, activeGroup, chainPosition, positionsLeg, oracleRead, olderCount, stripAssets } = p;
+  const { activeCard, activeGroup, chainPosition, positionsLeg, oracleRead, historyComplete, stripAssets } = p;
   const { closed, openUnknown } = { closed: activeCard?.isClosed ?? false, openUnknown: activeCard?.openUnknown };
 
   // The health view's reads wait until the reader asks for the liquidation
@@ -70,7 +70,7 @@ export default function AaveV4PositionView({
     priceBlock: oracleRead?.blockNumber ?? null,
     priceReadAt: p.oracleReadAt,
     sharesMatch: p.sharesMatch,
-    historyComplete: olderCount === 0,
+    historyComplete,
     events: p.positionEvents,
     liveHf: activeCard && !closed && !openUnknown ? activeCard.healthFactor : null,
     liveLevels: p.liveLevels,
@@ -156,7 +156,7 @@ export default function AaveV4PositionView({
         prices: p.prices,
         events: p.positionEvents,
         csvFilename: `${SESSION}-${spokeSlug}-${wallet.slice(0, 10)}-activity.csv`,
-        fetchAllEvents: olderCount > 0 ? p.fetchAllHistory : undefined,
+        fetchAllEvents: !historyComplete ? p.fetchAllHistory : undefined,
       })
     : null;
   return (
@@ -174,8 +174,8 @@ export default function AaveV4PositionView({
               spoke={activeCard}
               live={live}
               events={p.positionEvents}
-              historyComplete={olderCount === 0}
-              txCount={olderCount === 0 ? undefined : (flows.timeline?.totalTxs ?? null)}
+              historyComplete={historyComplete}
+              txCount={historyComplete ? undefined : (flows.timeline?.totalTxs ?? null)}
               riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
               owner={wallet}
               priceAssets={stripAssets}

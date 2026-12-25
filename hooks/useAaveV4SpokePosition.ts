@@ -77,6 +77,8 @@ export interface AaveV4SpokePositionInput {
    *  windowed read that seeded `initialEvents`. Null when the read answered
    *  the whole history (the events are the count) or did not answer at all. */
   initialSpokeTotalEvents?: number | null;
+  /** That read left events out and could not count them. */
+  initialLeftOutUnknown?: boolean;
   /** The index's status of the position, from the same read; null from an api
    *  before the field. */
   initialServedStatus?: AaveV4ServedStatus | null;
@@ -95,6 +97,7 @@ export function useAaveV4SpokePosition({
   initialChain,
   initialEvents,
   initialSpokeTotalEvents = null,
+  initialLeftOutUnknown = false,
   initialServedStatus = null,
   initialPositionsFailed = false,
   fixtureOracle,
@@ -135,6 +138,8 @@ export function useAaveV4SpokePosition({
   // holds fewer of its own rows than the spoke has; this is what it counts
   // them up from. Null means the answer was the whole history.
   const [spokeTotalEvents, setSpokeTotalEvents] = useState<number | null>(initialSpokeTotalEvents);
+  // The read left out events it could not count: `spokeTotalEvents` is a floor.
+  const [leftOutUnknown, setLeftOutUnknown] = useState(initialLeftOutUnknown);
   const [servedStatus, setServedStatus] = useState<AaveV4ServedStatus | null>(initialServedStatus);
 
   // hasHydrated only — the timeline's own filter/sort/date/heatmap state now
@@ -187,6 +192,7 @@ export function useAaveV4SpokePosition({
       if (got.timeline) {
         setEvents(got.timeline.events ?? []);
         setSpokeTotalEvents(got.timeline.eventsBySpoke?.[spokeName] ?? null);
+        setLeftOutUnknown(got.timeline.leftOut === null);
         setServedStatus(got.timeline.statusBySpoke?.[spokeName] ?? null);
       }
       if (got.positions !== undefined) setChainPosition(got.positions);
@@ -229,10 +235,11 @@ export function useAaveV4SpokePosition({
   // reach its own count.
   const wholeSpoke = useMemo(
     () =>
-      spokeTotalEvents == null ||
-      events.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName).length >=
-        spokeTotalEvents,
-    [spokeTotalEvents, events, spokeName],
+      !leftOutUnknown &&
+      (spokeTotalEvents == null ||
+        events.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName).length >=
+          spokeTotalEvents),
+    [leftOutUnknown, spokeTotalEvents, events, spokeName],
   );
   const spokeGroups = useMemo(() => groupBySpoke(sortedEvents, undefined, prices), [sortedEvents, prices]);
   const statusBySpoke = useMemo(
@@ -496,6 +503,7 @@ export function useAaveV4SpokePosition({
     () => (spokeTotalEvents == null ? 0 : Math.max(spokeTotalEvents - spokeDisplayEvents.length, 0)),
     [spokeTotalEvents, spokeDisplayEvents.length],
   );
+  const historyComplete = olderCount === 0 && !leftOutUnknown;
 
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // goes and reads the whole history at click time rather than handing over the
@@ -509,10 +517,9 @@ export function useAaveV4SpokePosition({
     const served = res.events ?? [];
     return {
       events: expandAaveV4Swaps(served).filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
-      // The route states no row ceiling of its own — its 5,000-row fetcher cap
-      // is unreported, and reporting a short file as whole is what `missing` is
-      // there to prevent. Nothing to pass through until the route says.
-      missing: 0,
+      // The position's own rows the api's read left out, where it says any;
+      // null where it could not count them.
+      missing: res.leftOut === null ? null : (res.leftOut?.bySpoke[spokeName]?.own ?? 0),
     };
   }, [wallet, spokeName, apiRoot]);
 
@@ -554,6 +561,7 @@ export function useAaveV4SpokePosition({
     storageKey: `aave-v4-${rawSpoke}-${wallet}`,
     protocolKey: "aave-v4",
     olderCount,
+    olderCountIsFloor: leftOutUnknown,
   });
 
   return {
@@ -581,7 +589,9 @@ export function useAaveV4SpokePosition({
     previousEvents,
     repaidAssets,
     debtLifeInterest,
-    olderCount,
+    historyComplete,
+    /** Said after the count of events, where some are left out uncounted. */
+    countDetail: leftOutUnknown ? " · older events left out, how many is not known" : undefined,
     fetchAllHistory,
     liveLevels,
     sharesMatch,

@@ -167,6 +167,15 @@ test("a token has a collateral factor by name only where every hub sets the same
   ]);
 });
 
+test("a debt receipt states the premium debt only where it was read for its own reserve", () => {
+  assert.match(got.premium.own, /it owed 12\.5 USDC of premium debt/);
+  for (const k of ["other", "otherAtZero", "older"]) {
+    assert.match(got.premium[k], /was not read for this hub's reserve/, k);
+    assert.doesNotMatch(got.premium[k], /12\.5|owed no premium/, k);
+  }
+  assert.deepEqual(got.premium.flag, [true, false, false]);
+});
+
 test("the share image and the listing add a token's hubs together", () => {
   assert.equal(got.card.find((s) => s.label === "Debt").value, "15.1K USDC");
   assert.equal(got.listed[1].length, 1);

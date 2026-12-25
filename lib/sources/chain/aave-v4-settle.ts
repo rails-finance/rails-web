@@ -113,11 +113,13 @@ export function settleHealthFactorAt(block: number, data: readonly bigint[]): Aa
 
 /** The asked reserve's collateral flag and premium debt either side. */
 export function settleHealthFactorReserve(
+  reserveId: number,
   decimals: number,
   before: { status: readonly [boolean, boolean]; debt: readonly [bigint, bigint] },
   after: { status: readonly [boolean, boolean]; debt: readonly [bigint, bigint] },
 ) {
   return {
+    reserveId,
     collateral: { before: before.status[0], after: after.status[0] },
     premiumDebt: { before: formatUnits(before.debt[1], decimals), after: formatUnits(after.debt[1], decimals) },
   };

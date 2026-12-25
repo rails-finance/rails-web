@@ -54,7 +54,7 @@ export function AaveV4PositionPage({
   emptyLabel,
   ...page
 }: AaveV4PositionPageProps) {
-  const { spokeDisplayEvents, activeCard, activeGroup, olderCount, tl } = p;
+  const { spokeDisplayEvents, activeCard, activeGroup, historyComplete, tl } = p;
   // A swap is one row of the timeline and two moves of the position.
   const over = useCallback(
     (only: ReadonlySet<string>) =>
@@ -101,6 +101,7 @@ export function AaveV4PositionPage({
           : { none: "This wallet has no position on this spoke.", standard: "S70" }
       }
       tl={tl}
+      countDetail={p.countDetail}
       emptyLabel={emptyLabel}
       // No live dot where nothing says the position is open.
       closed={activeCard?.isClosed || activeCard?.openUnknown}
@@ -116,7 +117,7 @@ export function AaveV4PositionPage({
             siblings={p.txSiblings.get(event.txHash ?? "")}
             previousRate={p.previousRates.get(event.id)}
             // A window may start mid-life.
-            debtLifeInterest={olderCount === 0 ? p.debtLifeInterest.get(event.id) : undefined}
+            debtLifeInterest={historyComplete ? p.debtLifeInterest.get(event.id) : undefined}
             previousEvent={p.previousEvents.get(event.id)}
             repaid={p.repaidAssets.get(event.id)}
             eventNumber={meta.eventNumber}

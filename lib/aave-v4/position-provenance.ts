@@ -285,8 +285,8 @@ export function snapshotProv(what: string, detail?: EventProvDetail, side?: "sup
 
 /** The position's premium at the block a debt balance is read at
  *  (lib/aave-v4/use-health-factor-around.ts `premiumAt`): its risk premium in
- *  basis points, and its premium debt on the reserve in token units (null when
- *  the reserve was not found on the spoke). */
+ *  basis points, and its premium debt on the reserve in token units (null where
+ *  the read is not of this reserve). */
 export interface AaveV4PremiumAt {
   /** The block whose end the premium was read at. */
   block: number;
@@ -301,12 +301,11 @@ function premiumSentence(premium: AaveV4PremiumAt | undefined, asset: string | u
     return " The spoke also charges premium debt, set by the position's risk premium; its read at this block has not loaded.";
   const pct = `${(premium.riskPremiumBps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   const debt = premium.premiumDebt != null ? Number(premium.premiumDebt) : null;
-  if (debt === 0 || (debt == null && premium.riskPremiumBps === 0))
+  if (debt == null)
+    return ` At the end of block ${premium.block} the position's risk premium was ${pct} (getUserAccountData). The premium debt the spoke charges on top of this figure was not read for this hub's reserve.`;
+  if (debt === 0)
     return ` At the end of block ${premium.block} the position's risk premium was ${pct} (getUserAccountData), and it owed no premium debt on this reserve.`;
-  const owed =
-    debt != null
-      ? `${debt.toLocaleString("en-US", { maximumFractionDigits: 6 })}${asset ? ` ${asset}` : ""} of premium debt (getUserDebt's second figure)`
-      : "premium debt";
+  const owed = `${debt.toLocaleString("en-US", { maximumFractionDigits: 6 })}${asset ? ` ${asset}` : ""} of premium debt (getUserDebt's second figure)`;
   return ` At the end of block ${premium.block} the position's risk premium was ${pct} (getUserAccountData), and it owed ${owed} on this reserve on top of this figure.`;
 }
 
