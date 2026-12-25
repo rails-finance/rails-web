@@ -445,9 +445,9 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         },
       });
       // The collateral the total leaves out has its row; the rest is in the total.
-      const leftOut = leftOutRows(afterCell, (symbol, amount) =>
-        amountHeld(hs.find((h) => h.symbol === symbol)!, amount),
-      );
+      const leftOut = baseUnread
+        ? undefined
+        : leftOutRows(afterCell, (symbol, amount) => amountHeld(hs.find((h) => h.symbol === symbol)!, amount));
 
       // The debt assets the account once owed and owes none of after the event.
       const repaid =

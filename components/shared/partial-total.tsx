@@ -28,8 +28,9 @@ export const leftOutRows = (
   total: UsdCell,
   amountOf: (symbol: string, amount: number) => NonNullable<SheetRow["amount"]>,
 ): SheetRow[] | undefined =>
-  total.partial?.out.map((x) => ({
-    key: `asset-${x.symbol}`,
+  total.partial?.out.map((x, i) => ({
+    // Two markets of one symbol are two rows.
+    key: `left-out-${i}-${x.symbol}`,
     label: x.symbol,
     amount: amountOf(x.symbol, x.amount),
     usd: cellOf(amountsUsd(`The ${x.symbol} held after this event, in USD`, [x], { amountNote: "", via: "" })),
