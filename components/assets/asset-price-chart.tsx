@@ -28,6 +28,7 @@ export function AssetPriceChart({
   line: mainLine,
   symbol,
   head,
+  saved,
 }: {
   chain: number;
   /** The page's line: the one its protocol reads, else the most read. */
@@ -35,6 +36,8 @@ export function AssetPriceChart({
   symbol: string;
   /** The header's price now: the page's one price-now read, streamed (ui-jobs 829). */
   head: Promise<HeadPrice>;
+  /** A fixture page's answers (lib/api/asset-page-fixture.ts): drawn in place of the two reads. */
+  saved?: { daily: DailyAnswer; rounds: RoundsAnswer };
 }) {
   const section = useMemo(() => ({ chain, lines: [mainLine] }), [chain, mainLine]);
   const drawn = useMemo(() => section.lines.filter((l) => l.drawn != null), [section]);
@@ -45,6 +48,10 @@ export function AssetPriceChart({
   const keyList = keys.join(",");
   const oracleList = drawn.map((l) => l.oracle.address).join(",");
   useEffect(() => {
+    if (saved) {
+      setRounds(saved.rounds);
+      return;
+    }
     const ctl = new AbortController();
     setRounds(null);
     // A failed or switched-off read leaves the daily stores alone on the chart.
@@ -52,8 +59,12 @@ export function AssetPriceChart({
       .then((a) => !ctl.signal.aborted && setRounds(a))
       .catch(() => {});
     return () => ctl.abort();
-  }, [section.chain, oracleList]);
+  }, [section.chain, oracleList, saved]);
   useEffect(() => {
+    if (saved) {
+      setAnswer(saved.daily);
+      return;
+    }
     const ctl = new AbortController();
     setFailed(false);
     fetchDailyAnswer(section.chain, keyList.split(",").filter(Boolean), {
@@ -63,7 +74,7 @@ export function AssetPriceChart({
       .then((a) => (a ? setAnswer(a) : setFailed(true)))
       .catch(() => !ctl.signal.aborted && setFailed(true));
     return () => ctl.abort();
-  }, [section.chain, keyList]);
+  }, [section.chain, keyList, saved]);
 
   const byKey = useMemo(() => new Map(drawn.map((l) => [l.drawn!.key, l])), [drawn]);
   const prices = useMemo<FlowPriceSeries[]>(() => {

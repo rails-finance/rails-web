@@ -11,6 +11,7 @@ import { buildAssetPrices } from "@/lib/api/fetch-asset-prices-server";
 import { assetChips } from "@/lib/api/asset-explorer-chips";
 import { assetCardFigures } from "@/lib/api/asset-card-figures";
 import { assetCards, type AssetCard } from "@/lib/shared/asset-explorer";
+import type { SavedAssetAnswers } from "@/lib/api/asset-page-fixture";
 import { rowFor, type AssetPriceList, type AssetPriceRow, type ChainPrice } from "@/lib/shared/asset-prices";
 
 /** A row as a card holds it: the lines other explorers read are the icon
@@ -30,12 +31,12 @@ export interface AssetExplorerData {
 }
 
 /** One build a page render: an asset page asks for the cards in its metadata, its body and its price header.
- *  Outside a render (a route handler) each call builds. */
-const buildCards = cache(async (readerIp?: string | null) => {
-  const { roster, pages, list } = await buildAssetPrices(readerIp);
+ *  Outside a render (a route handler) each call builds. A fixture's cards make no read. */
+const buildCards = cache(async (readerIp?: string | null, saved?: SavedAssetAnswers | null) => {
+  const { roster, pages, list } = await buildAssetPrices(readerIp, saved);
   const [{ chips, listed, every }, figures] = await Promise.all([
-    assetChips(roster.assets),
-    assetCardFigures().catch(() => [] as Awaited<ReturnType<typeof assetCardFigures>>),
+    assetChips(roster.assets, { listsOnly: saved != null }),
+    saved ? [] : assetCardFigures().catch(() => [] as Awaited<ReturnType<typeof assetCardFigures>>),
   ]);
   const links = new Map(pages.map((p) => [p.page.token, { underlying: p.page.underlying, wrapped: p.page.wrapped }]));
   const rows = list.rows.map((r) => ({ ...bare(r), elsewhere: r.elsewhere.map(bare) }));
@@ -50,8 +51,11 @@ export async function fetchAssetPricesAndCards(readerIp?: string | null) {
   return buildCards(readerIp);
 }
 
-export async function fetchAssetExplorerServer(readerIp?: string | null): Promise<AssetExplorerData> {
-  const { list, cards, everyCard } = await buildCards(readerIp);
+export async function fetchAssetExplorerServer(
+  readerIp?: string | null,
+  saved?: SavedAssetAnswers | null,
+): Promise<AssetExplorerData> {
+  const { list, cards, everyCard } = await buildCards(readerIp, saved);
   return { cards, everyCard, day: list.day, rounds: list.rows.some((r) => r.asOf) };
 }
 
@@ -62,8 +66,9 @@ export async function fetchAssetHeadServer(
   token: string,
   via: string | null,
   readerIp?: string | null,
+  saved?: SavedAssetAnswers | null,
 ): Promise<{ card: AssetCard | null; row: AssetPriceRow | null }> {
-  const { list, cards } = await buildCards(readerIp);
+  const { list, cards } = await buildCards(readerIp, saved);
   const t = token.toLowerCase();
   const row = rowFor(list, chain, t, via);
   return {

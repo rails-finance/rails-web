@@ -25,6 +25,7 @@
 // every explorer's chips (`everyCard`), and name and link no other unlaunched
 // explorer.
 
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RailHeader } from "@/components/shared/rail-header";
@@ -34,6 +35,7 @@ import { AssetPriceChart } from "@/components/assets/asset-price-chart";
 import { AsOfLine, AsOfPending, OracleTable } from "@/components/assets/asset-oracles";
 import { AssetSectionBody } from "@/components/assets/asset-now-stream";
 import { AssetReceipts } from "@/components/assets/asset-receipts";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { BoldLivePrice } from "@/components/assets/bold-live-price";
 import {
   fetchAssetExplorerServer,
@@ -41,7 +43,8 @@ import {
   type AssetExplorerData,
 } from "@/lib/api/fetch-asset-explorer-server";
 import { fetchAssetPricesNow } from "@/lib/api/fetch-asset-prices-now";
-import type { AssetPricesNow } from "@/lib/shared/asset-prices-now";
+import { assetPageFixturePath, readAssetPageFixture, type SavedAssetAnswers } from "@/lib/api/asset-page-fixture";
+import { routePricesNow, type AssetPricesNow } from "@/lib/shared/asset-prices-now";
 import { fetchAssetRosterServer } from "@/lib/api/fetch-asset-roster-server";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { unpricedPage } from "@/lib/api/asset-explorer-chips";
@@ -108,9 +111,15 @@ const explorerOf = (e: ProtocolEntry): AssetsExplorer => ({
   noun: positionNounPlural(e.session),
 });
 
-async function read() {
-  return fetchAssetExplorerServer(await readerIpFromHeaders()).catch(() => null);
+async function read(saved?: SavedAssetAnswers | null) {
+  return fetchAssetExplorerServer(await readerIpFromHeaders(), saved).catch(() => null);
 }
+
+/** The answers `?fixture=` names for this page, read once a render (its metadata and its body). */
+const savedFor = cache(async (id: string, token: string, fixture: string | null): Promise<SavedAssetAnswers | null> => {
+  const file = assetPageFixturePath(fixture, process.env, process.cwd());
+  return file ? readAssetPageFixture(file, id, token) : null;
+});
 
 const linesFor = (data: AssetExplorerData, e: ProtocolEntry): ProtocolAssetLine[] =>
   protocolAssetLines(
@@ -186,10 +195,14 @@ export async function ProtocolAssetsPage({ id, searchParams }: { id: string; sea
 
 const validToken = (t: string) => /^0x[0-9a-fA-F]{40}$/.test(t);
 
-export async function protocolAssetMetadata(id: string, token: string): Promise<Metadata> {
+export async function protocolAssetMetadata(
+  id: string,
+  token: string,
+  fixture: string | null = null,
+): Promise<Metadata> {
   const e = entryOf(id);
   if (!validToken(token)) return { robots: { index: false, follow: false } };
-  const data = await read();
+  const data = await read(await savedFor(id, token, fixture));
   const t = token.toLowerCase();
   const card = data
     ? explorerCards(data, e).find((c) => c.chains.some((x) => x.chain === e.chainId && x.token === t))
@@ -206,15 +219,24 @@ export async function protocolAssetMetadata(id: string, token: string): Promise<
   };
 }
 
-export async function ProtocolAssetPage({ id, token }: { id: string; token: string }) {
+export async function ProtocolAssetPage({
+  id,
+  token,
+  fixture = null,
+}: {
+  id: string;
+  token: string;
+  /** `?fixture=`, on the routes that have one. */
+  fixture?: string | null;
+}) {
   const e = entryOf(id);
   if (!validToken(token)) notFound();
   const t = token.toLowerCase();
   const chain = e.chainId;
-  const readerIp = await readerIpFromHeaders();
+  const [readerIp, saved] = await Promise.all([readerIpFromHeaders(), savedFor(id, token, fixture)]);
   const [data, answer] = await Promise.all([
-    fetchAssetExplorerServer(readerIp).catch(() => null),
-    fetchAssetRosterServer(t).catch(() => null),
+    fetchAssetExplorerServer(readerIp, saved).catch(() => null),
+    saved ? saved.roster : fetchAssetRosterServer(t).catch(() => null),
   ]);
   // A failed read is no answer about the token: the page says so, as the
   // Assets page does, rather than a 404.
@@ -265,7 +287,9 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
   // table stream from it (ui-jobs 829).
   // The roster's order (before viaPage), the same on every page: the cached read's lines.
   const rosterLines = opened?.chains.find((c) => c.chain === chain)?.lines ?? section.lines;
-  const nowRead = fetchAssetPricesNow(chain, t, rosterLines, readerIp);
+  const nowRead = saved
+    ? Promise.resolve(routePricesNow(saved.now))
+    : fetchAssetPricesNow(chain, t, rosterLines, readerIp);
   // Each explorer's page for the token: this protocol's, and the others' from the chips.
   const hrefs: Record<string, string> = Object.fromEntries(
     line.also.flatMap((ch) => {
@@ -289,7 +313,7 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
   // moments (this also waits on the head read), but both read `nowRead`, so
   // their prices are one answer.
   const headRead = Promise.all([
-    fetchAssetHeadServer(chain, t, via ? e.id : null, readerIp).catch(() => null),
+    fetchAssetHeadServer(chain, t, via ? e.id : null, readerIp, saved).catch(() => null),
     nowRead,
   ]).then(([head, now]) => {
     const read = now.prices[pageLine.id];
@@ -300,7 +324,7 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
       change: head?.row?.change ?? null,
       changeInfo: head?.row ? changeProv(head.row, symbol) : null,
       changeDays: changeDays(head?.row ?? { day: null }),
-      updated: headTime(read, Date.now()),
+      updated: headTime(read, saved ? saved.readAt * 1000 : Date.now()),
     };
   });
   const table = (now: AssetPricesNow, pending: boolean) => (
@@ -319,13 +343,26 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
   );
   // The rows before the read: their structure needs no price (each cell a bar).
   const unread: AssetPricesNow = { chain, block: null, timestamp: null, sameBlock: true, prices: {} };
-  return (
+  const body = (
     <Frame protocol={e}>
       <AssetTitle chain={chain} token={t} symbol={symbol} backHref={backHref} />
+      {saved && (
+        <p className="mb-3 text-sm text-rb-500" data-one-fixture={fixture}>
+          Fixture data ({fixture}); the prices are made up.
+        </p>
+      )}
       <AssetReceipts>
         <section data-asset-chain={chain} data-asset-via={view?.lineId ?? "none"} data-anatomy="A2">
           <AssetSectionBody
-            chart={<AssetPriceChart chain={chain} line={pageLine} symbol={symbol} head={headRead} />}
+            chart={
+              <AssetPriceChart
+                chain={chain}
+                line={pageLine}
+                symbol={symbol}
+                head={headRead}
+                saved={saved ? { daily: saved.daily, rounds: saved.rounds } : undefined}
+              />
+            }
             source={
               <SourceRow
                 chain={chain}
@@ -354,6 +391,7 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
       </AssetReceipts>
     </Frame>
   );
+  return saved && fixture ? <PageFixtureProvider value={{ name: fixture }}>{body}</PageFixtureProvider> : body;
 }
 
 /** The page under the protocol's heading (H3 with the sections menu, Assets current). */

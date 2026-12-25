@@ -18,6 +18,7 @@ import { dailyStorePriceSeries, joinRounds, roundsOf, type PriceSeries } from "@
 import type { SpreadPoint } from "@/lib/shared/asset-spread";
 import { priceRows, rosterPages, ROW_DAYS, type AssetPriceList, type RoundsStamp } from "@/lib/shared/asset-prices";
 import type { AssetRosterAnswer } from "@/lib/shared/asset-roster";
+import { savedAnswer, type SavedAssetAnswers } from "@/lib/api/asset-page-fixture";
 import { isShownChain } from "@/lib/shared/chains";
 
 const TIMEOUT_MS = 10_000;
@@ -33,6 +34,13 @@ const DAY_MS = 86_400_000;
 const get = <T>(path: string, readerIp?: string | null, revalidate = DAILY_REVALIDATE_S): Promise<T> =>
   sharedApiRead<T>(path, { revalidate, timeoutMs: TIMEOUT_MS, readerIp });
 
+type Get = typeof get;
+/** The same reads answered from a fixture's file. */
+const getSaved =
+  (saved: SavedAssetAnswers): Get =>
+  async <T>(path: string) =>
+    savedAnswer(saved, path) as T;
+
 export async function fetchAssetPricesServer(readerIp?: string | null): Promise<AssetPriceList> {
   return (await buildAssetPrices(readerIp)).list;
 }
@@ -42,11 +50,13 @@ export async function fetchAssetRosterServer(readerIp?: string | null) {
   return get<Omit<AssetRosterAnswer, "related">>("/api/prices/assets", readerIp);
 }
 
-/** The list, with the roster and the pages it was built from (the asset explorer's cards). */
-export async function buildAssetPrices(readerIp?: string | null) {
-  const roster = await get<Omit<AssetRosterAnswer, "related">>("/api/prices/assets", readerIp);
+/** The list, with the roster and the pages it was built from (the asset explorer's cards);
+ *  with `saved`, from a fixture's answers at its time. */
+export async function buildAssetPrices(readerIp?: string | null, saved?: SavedAssetAnswers | null) {
+  const read = saved ? getSaved(saved) : get;
+  const roster = await read<Omit<AssetRosterAnswer, "related">>("/api/prices/assets", readerIp);
   const pages = rosterPages(roster.assets, roster.readAt, roster.native);
-  const today = Math.floor(Date.now() / DAY_MS);
+  const today = Math.floor((saved ? saved.readAt * 1000 : Date.now()) / DAY_MS);
   // Back far enough to find the price 30 days before a series' last day.
   const from = today - ROW_DAYS - 10;
   // Per shown chain, each drawn series and the oracle its line reads. A paused
@@ -70,7 +80,7 @@ export async function buildAssetPrices(readerIp?: string | null) {
         from: String(from),
       });
       reads.push(
-        get<DailyAnswer>(`/api/prices/daily?${qs.toString()}`, readerIp).then((a) => {
+        read<DailyAnswer>(`/api/prices/daily?${qs.toString()}`, readerIp).then((a) => {
           for (const [k, s] of Object.entries(dailyStorePriceSeries(a, () => ({ symbol: "", chain }))))
             series.set(`${chain}|${k}`, s);
         }),
@@ -81,7 +91,7 @@ export async function buildAssetPrices(readerIp?: string | null) {
   // The rounds from the window's first day: the list draws no day before it.
   const fromTs = from * 86_400;
   for (const [chain, byKey] of oracles)
-    reads.push(readRounds(chain, [...new Set(byKey.values())], rounds, fromTs, readerIp));
+    reads.push(readRounds(chain, [...new Set(byKey.values())], rounds, fromTs, read, readerIp));
   await Promise.all(reads);
   const prices = new Map<string, [number, number][]>();
   const points = new Map<string, readonly SpreadPoint[]>();
@@ -109,6 +119,7 @@ async function readRounds(
   list: string[],
   into: Map<string, NonNullable<ReturnType<typeof roundsOf>>>,
   fromTs: number,
+  get: Get,
   readerIp?: string | null,
 ): Promise<void> {
   const read = async (part: string[]) => {
