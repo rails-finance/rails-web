@@ -56,8 +56,7 @@ import { assetPage, mainLine, type AssetPage } from "@/lib/shared/asset-roster";
 import {
   alsoListed,
   alsoReads,
-  changeDays,
-  changeProv,
+  headChange,
   listedRows,
   oracleRows,
   rowPageOf,
@@ -315,17 +314,15 @@ export async function ProtocolAssetPage({
   // moments (this also waits on the head read), but both read `nowRead`, so
   // their prices are one answer.
   const headRead = Promise.all([
-    fetchAssetHeadServer(chain, t, via ? e.id : null, readerIp, saved).catch(() => null),
+    fetchAssetHeadServer(chain, t, via ? e.id : null, readerIp, saved).catch(() => "unread" as const),
     nowRead,
-  ]).then(([head, now]) => {
+  ]).then(([stored, now]) => {
     const read = now.prices[pageLine.id];
     return {
       price: priceCell(read),
       info: read?.ok ? priceProv(pageLine, read, symbol) : null,
       symbol,
-      change: head?.change ?? null,
-      changeInfo: head ? changeProv(head, symbol) : null,
-      changeDays: changeDays(head ?? { day: null }),
+      ...headChange(stored, symbol),
       updated: headTime(read, saved ? saved.readAt * 1000 : Date.now()),
     };
   });
