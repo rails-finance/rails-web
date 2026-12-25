@@ -27,6 +27,7 @@ export interface LendingPageServed
     | "closed"
     | "countDetail"
     | "notice"
+    | "countNote"
     | "tooLong"
     | "notes"
     | "liveNotes"
@@ -35,6 +36,7 @@ export interface LendingPageServed
     | "placed"
     | "readFolderMembers"
     | "emptyLabel"
+    | "pinnedRead"
   > {
   heading: ReactNode;
   /** The overview, or the position's slot while its read is out. */

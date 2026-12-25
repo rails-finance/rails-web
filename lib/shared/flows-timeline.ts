@@ -26,7 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
-import type { DayObs, PriceMarks, PriceSeries } from "@/lib/shared/price-series";
+import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
@@ -98,6 +98,8 @@ export interface FlowLeg {
   /** The token's contract, lowercased, where the family's events name it (the
    *  Aave family): two tokens can share a symbol, and one can have none. */
   address?: string;
+  /** The market's name, where the position has held the asset in several. */
+  market?: string;
   amount?: number;
   /** USD per token as shown (`shownPrice`); null where the leg has none. */
   price?: number | null;
@@ -119,6 +121,10 @@ export interface FlowLeg {
    *  usdValue), to the cent, with no price: `price` is null, `usd` that
    *  figure, `priceNote` names it. */
   stated?: true;
+  /** How many of the events the leg stands for have no price, nor one near
+   *  them: a total leaves their dollars out and says so (`leftOutWords`), and is
+   *  no figure where it leaves out all. */
+  leftOut?: number;
   /** On a leg that stands for several: the price of the asset's last one. */
   last?: { price: number; block: number; priceNote: string };
   /** The leg stands for this many events of one asset: which, in words after
@@ -130,7 +136,7 @@ export interface FlowLeg {
  *  tokens and their dollars, each at the price of its block; `usd` null where
  *  one has no price. */
 export function sumLeg(
-  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last"> & {
+  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last" | "leftOut" | "market"> & {
     symbol: string;
     amount: number;
     sumOf: NonNullable<FlowLeg["sumOf"]>;
@@ -141,10 +147,11 @@ export function sumLeg(
     ...o,
     price: null,
     block: null,
-    priceNote:
+    priceNote: `${
       events === 1
         ? "one event, at the price at its block"
-        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`,
+        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`
+    }${o.leftOut ? "; those with no price are left out" : ""}`,
     ...(o.usd != null ? { stated: true as const } : {}),
   };
 }
@@ -162,6 +169,7 @@ export function flowLeg(o: {
   face?: boolean;
   basis?: string;
   accrual?: boolean;
+  leftOut?: number;
 }): FlowLeg & { amount: number; symbol: string; price: number | null } {
   const priced = o.price != null && Number.isFinite(o.price) && o.price > 0;
   const price = priced ? shownPrice(o.price as number) : null;
@@ -176,11 +184,20 @@ export function flowLeg(o: {
     ...(o.face ? { face: true } : {}),
     ...(o.basis ? { basis: o.basis } : {}),
     ...(o.accrual ? { accrual: true } : {}),
+    ...(o.leftOut ? { leftOut: o.leftOut } : {}),
   };
 }
 
 /** Whether a leg carries its parts (`flowLeg`), not a raw figure. */
 export const hasParts = (l: Pick<FlowLeg, "price">): boolean => l.price !== undefined;
+
+/** Whether a leg leaves its line with no figure: it has no dollars, and no
+ *  total can leave it out. */
+export const isGap = (l: Pick<FlowLeg, "usd" | "leftOut">): boolean => l.usd == null && !l.leftOut;
+
+export const symbolsOf = (legs: readonly FlowLeg[]): string[] => [
+  ...new Set(legs.flatMap((l) => (l.symbol ? [l.symbol] : []))),
+];
 
 /** A sum of cents, kept to the cent. */
 export const addCents = (a: number, b: number): number => centsOf(a + b);
@@ -253,6 +270,8 @@ export interface FlowLive {
    *  buckets at the live stop only (a Liquity Trove's pending redistribution
    *  and batch fee, from getLatestTroveData). */
   pending?: { bucket: string; symbol: string; usd: number }[];
+  /** On a model in a token's units: why a figure of today's is not complete. */
+  unsure?: { side: FlowSide; why: string; symbol?: string }[];
 }
 
 /** One asset held or owed at a stop. */
@@ -532,6 +551,12 @@ export interface FlowTimeline {
    *  A day whose price is not a number has none, and the day before's does
    *  not carry onto it. */
   dailyPrices?: Record<string, DayObs[]>;
+  /** Per asset, the days of `dailyPrices` with no price recorded, and the day
+   *  whose price each takes: the entry there is that day's price, or not a
+   *  number where the day has none (null). */
+  priceStands?: Record<string, PriceStands>;
+  /** Days a carried price may age before it is old, in place of the panel's rule. */
+  oldAfter?: number;
   /** A $1-face side's interest factor (Maker's debt), per asset and day: the
    *  family's words for where its rate comes from, on the factor's row. */
   factorNotes?: Record<string, Record<number, string>>;
@@ -715,6 +740,8 @@ interface FlowRow {
   /** Through this row: the lines with legs, and each line's unpriced assets. */
   withLegs: string[];
   unpriced: Record<string, string[]>;
+  /** The lines with a leg left out of their dollars. */
+  left?: string[];
 }
 
 export interface FlowModel {
@@ -847,6 +874,11 @@ export interface FlowSegment {
    *  figure. */
   legs?: FlowLeg[];
   unpriced?: string[];
+  /** The line's dollars leave out events with no price. */
+  leftOut?: true;
+  /** On the live held segment in a token's units: `unpriced` are the assets
+   *  whose current price was not read. */
+  notRead?: true;
   /** On the held segment, those of `unpriced` whose balance today was not read. */
   unread?: string[];
   /** A line of a served series: the sentence its receipt states in place
@@ -1117,14 +1149,23 @@ interface PriceAt {
 function markLegs(rows: FlowRow[]): void {
   const seen = new Set<string>();
   const gaps: Record<string, string[]> = {};
+  // The lines with a leg left out, and those with dollars.
+  const left = new Map<string, Set<string>>();
+  const counted = new Set<string>();
   for (const r of rows) {
     for (const l of r.legs) {
       if (!hasParts(l)) continue;
       seen.add(l.bucket);
-      if (l.usd == null && l.symbol && !(gaps[l.bucket] ??= []).includes(l.symbol)) gaps[l.bucket].push(l.symbol);
+      if (l.usd != null) counted.add(l.bucket);
+      if (l.leftOut) left.set(l.bucket, (left.get(l.bucket) ?? new Set()).add(l.symbol ?? ""));
+      if (isGap(l) && l.symbol && !(gaps[l.bucket] ??= []).includes(l.symbol)) gaps[l.bucket].push(l.symbol);
     }
     r.withLegs = [...seen];
     r.unpriced = Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, [...v]]));
+    if (left.size === 0) continue;
+    r.left = [...left.keys()];
+    for (const [k, symbols] of left)
+      if (!counted.has(k)) r.unpriced[k] = [...new Set([...(r.unpriced[k] ?? []), ...symbols])];
   }
 }
 
@@ -1145,7 +1186,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const startDay = days[0].day;
   const start = startDay * DAY_MS;
   const daily = !!t.dailyPrices && Object.keys(t.dailyPrices).length > 0;
-  const gapDays = daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS;
+  const gapDays = t.oldAfter ?? (daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS);
   const outOf = (side: FlowSide, c: Record<string, number>) =>
     t.buckets.filter((b) => b.side === side && b.dir === "out").reduce((s, b) => s + (c[b.key] ?? 0), 0);
 
@@ -1174,20 +1215,26 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const liveStop = t.today != null && stillHeld ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
 
   // Each asset's daily observations as stops, ascending.
-  const series = new Map<string, { day: number; usd: number; block: number | null; factorNote?: string }[]>();
-  for (const [asset, obs] of Object.entries(t.dailyPrices ?? {}))
+  const series = new Map<
+    string,
+    { day: number; usd: number; block: number | null; from: number; factorNote?: string }[]
+  >();
+  for (const [asset, obs] of Object.entries(t.dailyPrices ?? {})) {
+    const stands = new Map(t.priceStands?.[asset]);
     series.set(
       asset,
       obs
         .map(([d, usd, block]) => {
           const factorNote = t.factorNotes?.[asset]?.[d];
-          return { day: d - startDay, usd, block: block ?? null, ...(factorNote ? { factorNote } : {}) };
+          const from = (stands.get(d) ?? d) - startDay;
+          return { day: d - startDay, usd, block: block ?? null, from, ...(factorNote ? { factorNote } : {}) };
         })
         // A day that states no number has no price, and the day before's does
         // not carry onto it (a Maker stretch with no rate).
         .filter((o) => o.usd > 0 || Number.isNaN(o.usd))
         .sort((a, b) => a.day - b.day),
     );
+  }
   const seriesAt = (asset: string, stop: number, from: { i: number }): PriceAt | null => {
     const obs = series.get(asset);
     if (!obs) return null;
@@ -1196,8 +1243,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     return o && o.day <= stop
       ? {
           usd: o.usd,
-          ts: (startDay + o.day) * DAY_S,
-          day: o.day,
+          ts: (startDay + o.from) * DAY_S,
+          day: o.from,
           series: true,
           block: o.block,
           ...(o.factorNote ? { factorNote: o.factorNote } : {}),
@@ -1335,13 +1382,15 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           ? shownUsd(faceAmount(h.amount, usdPer), 1)
           : shownUsd(h.amount, usdPer)
         : h.amount * usdPer;
-      if (inDollars && !p) unpricedHere[h.side].push(h.symbol);
+      // (In a token's units only a day that states it has no price is one.)
+      const none = !p && (inDollars || noPrice.has(asset));
+      if (none) unpricedHere[h.side].push(h.symbol);
       if (h.side === "collateral") coll = cents ? addCents(coll, usd) : coll + usd;
       else debt = cents ? addCents(debt, usd) : debt + usd;
       lines.push({ asset, h, usd, p, ...(g.grown ? { grown: g.grown } : {}) });
-      // A price from an earlier day, where only the events record one.
+      // A price from another day, where only the events record one or the day has none.
       const carried = t.carriedWhy?.[asset];
-      if (carried && p && p.day < stop && usd >= STALE_FLOOR_USD)
+      if (carried && p && p.day !== stop && usd >= STALE_FLOOR_USD)
         note({ side: h.side, why: `${h.symbol} is valued at its price of ${dayStampOf(p.ts)}: ${carried}` });
       if (p && usd >= STALE_FLOOR_USD) {
         const old = daily ? stop - p.day > gapDays : (startDay + stop + 1) * DAY_S - p.ts > gapDays * DAY_S;
@@ -1405,7 +1454,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
                   : {}),
               },
             }
-          : inDollars
+          : inDollars || noPrice.has(asset)
             ? { unpriced: true as const }
             : {}),
         ...(grown ? { grown } : {}),
@@ -1629,7 +1678,7 @@ function liveFromRows(
   stated: FlowSide[];
   unsure: { side: FlowSide; why: string; symbol?: string }[];
 } {
-  if (!inDollars) return { live, rows, stated: [], unsure: [] };
+  if (!inDollars) return { live, rows, stated: [], unsure: live.unsure ?? [] };
   const unsure: { side: FlowSide; why: string; symbol?: string }[] = [];
   const held = (r: FlowAssetHeld) => r.unread || (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
   // A held asset with no price row has no figure: its side draws "—", never
@@ -1752,6 +1801,8 @@ function sourcesFor(
 export interface BucketLegs {
   legs: Record<string, FlowLeg[]>;
   unpriced: Record<string, string[]>;
+  /** The lines with a leg left out of their dollars. */
+  left?: string[];
 }
 
 export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
@@ -1759,11 +1810,13 @@ export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
   for (const l of legs) {
     if (!hasParts(l)) continue;
     (out.legs[l.bucket] ??= []).push(l);
-    if (l.usd == null && l.symbol) {
+    if (l.leftOut && !out.left?.includes(l.bucket)) (out.left ??= []).push(l.bucket);
+    if (isGap(l) && l.symbol) {
       const list = (out.unpriced[l.bucket] ??= []);
       if (!list.includes(l.symbol)) list.push(l.symbol);
     }
   }
+  for (const k of out.left ?? []) if (out.legs[k].every((l) => l.usd == null)) out.unpriced[k] = symbolsOf(out.legs[k]);
   return out;
 }
 
@@ -1780,6 +1833,7 @@ export interface PartsSource {
   has: (key: string) => boolean;
   legs: (key: string) => FlowLeg[];
   unpriced: Record<string, string[]>;
+  left?: string[];
 }
 
 /** A BucketLegs as a parts source. */
@@ -1787,6 +1841,7 @@ export const partsFrom = (b: BucketLegs): PartsSource => ({
   has: (k) => b.legs[k] != null,
   legs: (k) => b.legs[k] ?? [],
   unpriced: b.unpriced,
+  ...(b.left ? { left: b.left } : {}),
 });
 
 /** The model's legs through row `i`, read only when a receipt asks. */
@@ -1799,6 +1854,7 @@ function rowParts(m: FlowModel, i: number): PartsSource | undefined {
     has: (k) => has.has(k),
     legs: (k) => (built ??= bucketLegs(rowLegs(m, i))).legs[k] ?? [],
     unpriced: row.unpriced,
+    ...(row.left ? { left: row.left } : {}),
   };
 }
 
@@ -1807,10 +1863,11 @@ const partsOf = (
   parts: PartsSource | undefined,
   key: string,
   served?: string,
-): Pick<FlowSegment, "unpriced" | "served"> => {
+): Pick<FlowSegment, "unpriced" | "served" | "leftOut"> => {
   if (served) return { served };
   const unpriced = parts?.unpriced[key];
-  return unpriced?.length ? { unpriced } : {};
+  if (unpriced?.length) return { unpriced };
+  return parts?.left?.includes(key) ? { leftOut: true } : {};
 };
 
 /** Each line's legs on its segment, read when asked: not enumerable, so a
@@ -1829,7 +1886,7 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[] },
+  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[]; notRead?: true },
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -1840,7 +1897,7 @@ function sideState(
   // A line holding an unpriced leg draws no bar: a gap, its figure "—"
   // (ui-jobs 743); beside it the balancing item has no width either.
   const gap = (k: string) => (parts?.unpriced[k]?.length ?? 0) > 0;
-  const anyGap = bs.some((b) => gap(b.key));
+  const anyGap = bs.some((b) => gap(b.key) || parts?.left?.includes(b.key));
   const out = outs.reduce((s, b) => s + (gap(b.key) ? 0 : Math.max(0, cum[b.key] ?? 0)), 0);
   const total = heldNow + out;
   const bar: FlowSegment[] = [
@@ -1853,6 +1910,7 @@ function sideState(
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
       ...(held?.unpriced.length ? { unpriced: held.unpriced } : {}),
+      ...(held?.notRead ? { notRead: true as const } : {}),
       ...(held?.unread?.length ? { unread: held.unread } : {}),
     },
     ...outs.map((b) => {
@@ -1961,21 +2019,21 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
   const v = !isLive && stop >= 0 ? m.valued[vi] : undefined;
   // A past stop's held assets with their prices and blocks (ui-jobs 743).
   // A unit model's figures are its token's: its held segment carries no
-  // dollar rows.
-  const heldOn = (side: FlowSide) =>
-    !isLive && stop >= 0 && m.heldAt[vi] && !unitOf(m, side)
-      ? {
-          rows: m.heldAt[vi],
-          unpriced: m.heldUnpriced?.get(vi)?.[side] ?? [],
-          unread: m.heldAt[vi].filter((h) => h.side === side && h.unread).map((h) => h.symbol),
-        }
-      : isLive && !unitOf(m, side)
-        ? {
-            rows: m.liveHeld.filter((h) => m.liveStated.includes(h.side)),
-            unpriced: m.liveHeld.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol),
-            unread: m.liveHeld.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
-          }
-        : undefined;
+  // dollar rows, only the assets with no price.
+  const heldOn = (side: FlowSide) => {
+    if (!isLive && !(stop >= 0 && m.heldAt[vi])) return undefined;
+    const here = isLive ? m.liveHeld : m.heldAt[vi];
+    const unpriced = isLive
+      ? here.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol)
+      : (m.heldUnpriced?.get(vi)?.[side] ?? []);
+    if (unitOf(m, side))
+      return unpriced.length ? { rows: [], unpriced, ...(isLive ? { notRead: true as const } : {}) } : undefined;
+    return {
+      rows: isLive ? here.filter((h) => m.liveStated.includes(h.side)) : here,
+      unpriced,
+      unread: here.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
+    };
+  };
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);
   const debtNow = isLive ? m.live.debtUsd : (v?.debt ?? 0);
   return {
@@ -2242,6 +2300,7 @@ export const unitAmount = (v: number, unit: FlowUnit): number => v / 10 ** unit.
 /** "12.3K USDC" · "4.21 WETH" · "0.0315 WBTC": the token at about three
  *  significant digits, thousands and millions shortened as the dollars are. */
 export function formatFlowToken(v: number, unit: FlowUnit, symbol = true): string {
+  if (!Number.isFinite(v)) return "—";
   const x = unitAmount(v, unit);
   const a = Math.abs(x);
   const sign = x < 0 && a >= 0.5 / 10 ** unit.scale ? "−" : "";
@@ -2260,6 +2319,7 @@ export function formatFlowToken(v: number, unit: FlowUnit, symbol = true): strin
 
 /** "12 thousand USDC" — a token figure for a screen reader. */
 export function spokenToken(v: number, unit: FlowUnit): string {
+  if (!Number.isFinite(v)) return "no figure";
   const x = unitAmount(v, unit);
   const a = Math.abs(x);
   const sign = x < 0 ? "minus " : "";

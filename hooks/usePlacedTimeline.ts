@@ -105,8 +105,9 @@ export interface PlacedTimeline {
   /** Asks again for what a gap did not answer. */
   retry: (gap: PlaceGap) => Promise<boolean>;
   /** Reads the unfiltered rows round an event: the event, "group" where it is
-   *  in one, or null where the history has none such. */
-  readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
+   *  in one, null where the history has none such, or "failed". An added row
+   *  whose own read failed is asked for again first. */
+  readEvent: (id: string) => Promise<BaseActivityEvent | "group" | "failed" | null>;
   /** Reads the few rows before one the page holds, by its number in the whole
    *  history: one read for all who ask, stopped when the last has left. */
   readBefore: (number: number) => { done: Promise<boolean>; leave: () => void };
@@ -127,13 +128,16 @@ const looseOf = (rows: readonly PlaceRow<BaseActivityEvent>[]) =>
   rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
 
 /** The rows a page opened on as its grouped answer: those above the block its
- *  opening balance ends at. */
-export function groupedOf(seed: TimelinePlaceResult): GroupedTimelineFields & {
+ *  opening balance ends at, or `all` of them. */
+export function groupedOf(
+  seed: TimelinePlaceResult,
+  all = false,
+): GroupedTimelineFields & {
   events: BaseActivityEvent[];
   cutoffBlock: number | null;
 } {
   const answer = placeAnswerOf(seed);
-  const cut = cutAbove(answer.rows);
+  const cut = all ? null : cutAbove(answer.rows);
   const rows = cut ? answer.rows.slice(cut.from) : answer.rows;
   return {
     grouped: true,
@@ -156,8 +160,10 @@ export interface ExtraRows {
   word: string;
   /** Whether an id is one of these rows', known before they are read. */
   owns: (id: string) => boolean;
-  /** Their read has ended, answered or not. */
-  settled: boolean;
+  /** Where their read stands. */
+  read: "reading" | "failed" | "done";
+  /** Makes a failed read again. */
+  retry: () => void;
 }
 
 export function usePlacedTimeline({
@@ -212,7 +218,7 @@ export function usePlacedTimeline({
   const added = useRef({ extra, waiting: [] as (() => void)[] });
   useEffect(() => {
     added.current.extra = extra;
-    if (!extra || extra.settled) for (const go of added.current.waiting.splice(0)) go();
+    if (extra?.read !== "reading") for (const go of added.current.waiting.splice(0)) go();
   }, [extra]);
 
   const say = useCallback((key: string, status: GapStatus, ask: PlaceAsk) => {
@@ -342,8 +348,14 @@ export function usePlacedTimeline({
         try {
           // An added row is read for by its date, once the added rows' read has ended.
           let row: BaseActivityEvent | undefined;
-          if (added.current.extra?.owns(id)) {
-            if (!added.current.extra.settled) await new Promise<void>((go) => added.current.waiting.push(go));
+          const extra = added.current.extra;
+          if (extra?.owns(id)) {
+            if (extra.read !== "done") {
+              const ended = new Promise<void>((go) => added.current.waiting.push(go));
+              if (extra.read === "failed") extra.retry();
+              await ended;
+            }
+            if (added.current.extra?.read === "failed") return "failed" as const;
             row = added.current.extra?.events.find((e) => e.id === id);
             if (!row) return null;
           }
@@ -355,7 +367,7 @@ export function usePlacedTimeline({
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
           console.warn("Timeline rows not read:", err);
-          return null;
+          return "failed" as const;
         }
       },
       readBefore: (number: number) => {
@@ -374,6 +386,7 @@ export function usePlacedTimeline({
               return got != null;
             } catch (err) {
               if (!one.stop.signal.aborted) console.warn("Timeline rows not read:", err);
+              if (err instanceof HistoryTooLong) refused();
               return false;
             }
           };
@@ -410,7 +423,7 @@ export function usePlacedTimeline({
       },
       beforeRows,
     }),
-    [read, ask, land, narrow, path, paramsKey, tip],
+    [read, ask, land, narrow, refused, path, paramsKey, tip],
   );
 
   return useMemo(() => {

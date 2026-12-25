@@ -22,6 +22,9 @@ import type { ReactNode } from "react";
 import { Calculator } from "lucide-react";
 
 import { EventCard, groupCardKey } from "@/components/shared/event-card";
+import { GroupEnds } from "@/components/shared/group-ends";
+import { useGroupLate } from "@/components/shared/group-list";
+import { GROUP_SHEET_MOST, type GroupEnd } from "@/lib/shared/group-ends";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -38,6 +41,8 @@ import {
 } from "@/components/shared/spine-column";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import {
+  endMembers,
+  flatMembers,
   GroupFrame,
   GroupHeadRange,
   GroupNumbersContext,
@@ -53,6 +58,7 @@ import { spokenAmount } from "@/components/shared/mobile-spine";
 import { formatDate, formatDaySpan } from "@/lib/date";
 import { groupName, pluralNoun } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
+import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 
 /**
  * Timeline run card — one row standing in for a stretch of consecutive
@@ -214,12 +220,24 @@ export interface TimelineRunCardProps {
    *  called again: the provider caches the answer, so a second open is a map
    *  lookup. */
   onOpen?: () => void;
+  /** The members the Figures tab's sheet is read from: every one, whatever
+   *  the filters hide. Null where the page does not hold them all. Unset,
+   *  `members`. */
+  sheetMembers?: ReactNode[] | null;
+  /** The balances the index stores with the group's first and last events. */
+  ends?: GroupEnd[];
+  /** The cards of its first and last events, where both are held. */
+  endCards?: { first: ReactNode; last: ReactNode } | null;
   /** A line over an open group's members. */
   membersNote?: ReactNode;
   /** The members read failed, or the route refused the key. The route's own
    *  sentence, drawn in the members' place — a refusal is a stated fact, never
    *  an empty area. */
   error?: string | null;
+  /** Asks for the members again, where their read failed. */
+  onRetry?: () => void;
+  /** A step or a jump gave up waiting for the members. */
+  onLate?: () => void;
   /** The position moved between the page's read and this open, so the members
    *  come from a newer grouping than the header above them. Drawn as one muted
    *  line ABOVE the members; the members themselves are never dropped on that
@@ -277,7 +295,12 @@ export function TimelineRunCard({
   children,
   members,
   onOpen,
+  sheetMembers: sheetMembersProp,
+  ends,
+  endCards,
   error,
+  onRetry,
+  onLate,
   stale,
   forceOpen,
   membersNote,
@@ -308,11 +331,17 @@ export function TimelineRunCard({
   // (`group-sheet.tsx`) once it opens; null where they do not read as one.
   // Undefined until the members are read and collected: the summary then
   // stands as the sheet's skeleton, never the sums it may replace.
-  const [merged, setMerged] = useState<{ sheet: EventSheet; price?: EventCardPrice } | null | undefined>(undefined);
+  // A group too large to read so, or held in part, states the index's sums.
+  const sheetMembers =
+    rows > GROUP_SHEET_MOST ? null : sheetMembersProp !== undefined ? sheetMembersProp : onOpen ? members : children;
+  const [collected, setMerged] = useState<{ sheet: EventSheet; price?: EventCardPrice } | null | undefined>(undefined);
   const onSheet = useCallback(
     (m: { sheet: EventSheet; price?: EventCardPrice } | null | undefined) => setMerged(m),
     [],
   );
+
+  const merged = sheetMembers === null || error ? null : collected;
+  const asks = onOpen && !members && !error && sheetMembers !== null;
 
   const [fromTs, toTs] =
     firstTimestamp <= lastTimestamp ? [firstTimestamp, lastTimestamp] : [lastTimestamp, firstTimestamp];
@@ -320,6 +349,7 @@ export function TimelineRunCard({
   // place in the tree (\`groupCardKey\`).
   const nameKey = groupCardKey(memberNoun, fromTs, toTs, count);
   const membersId = `grp-${nameKey}-members`;
+  const late = useGroupLate(onLate);
   const sameDay = shortDate(fromTs) === shortDate(toTs) && shortDateYear(fromTs) === shortDateYear(toTs);
   const range = sameDay
     ? `${shortDate(fromTs)} ${shortDateYear(fromTs)}`
@@ -491,9 +521,15 @@ export function TimelineRunCard({
 
   // The members the sheet reads: a client-grouped run's cards, or a served
   // folder's once read (the summary's open asks for them).
-  const sheetMembers = onOpen ? members : children;
   const collector = sheetMembers != null && (
-    <GroupSheetCollector members={sheetMembers} count={count} label={kindWord} merge={mergeSheet} onSheet={onSheet} />
+    <GroupSheetCollector
+      members={sheetMembers}
+      count={count}
+      rows={rows}
+      label={kindWord}
+      merge={mergeSheet}
+      onSheet={onSheet}
+    />
   );
 
   // ── T3: the group's Explanation (rails-ops TO-DO-ui-jobs 372, decision
@@ -605,9 +641,10 @@ export function TimelineRunCard({
     bullets,
     <>
       {hasSums && collector}
-      {hasSums && onOpen && !members && <AskMembers onOpen={onOpen} />}
+      {hasSums && asks && <AskMembers onOpen={onOpen} />}
     </>,
   );
+  const clientRows = !onOpen && sheetMembers === null ? flatMembers(children) : null;
   /** The Figures tab: the members' merged sheet, its skeleton while they are
    *  collected, or the sums where the members draw no sheet (Liquity V2's
    *  redemption group draws its members' sheet alone). */
@@ -615,16 +652,23 @@ export function TimelineRunCard({
     <div data-group-summary="" data-group-sheet="">
       {collector}
     </div>
-  ) : merged === undefined && (sheetMembers != null || (onOpen && !members)) ? (
+  ) : merged === undefined && (sheetMembers != null || asks) ? (
     <div data-group-summary="">
       {collector}
-      {onOpen && !members && <AskMembers onOpen={onOpen} />}
+      {asks && <AskMembers onOpen={onOpen} />}
       <SheetSkeleton />
+    </div>
+  ) : sheetMembers === null ? (
+    <div data-group-summary="">
+      <GroupEnds ends={ends} range={numberRange} members={clientRows ? endMembers(clientRows) : endCards} count={rows}>
+        {sums("", true)}
+        {extraHeader}
+      </GroupEnds>
     </div>
   ) : (
     <div data-group-summary="">
       {collector}
-      {onOpen && !members && <AskMembers onOpen={onOpen} />}
+      {asks && <AskMembers onOpen={onOpen} />}
       {/* The header above names the group (`lead`) and dates it: the strip
           states the sums and their counts. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-3 pb-4">
@@ -677,12 +721,36 @@ export function TimelineRunCard({
   // The frame draws its members as a list (`WindowedMembers`), so each line
   // that stands in their place carries a key.
   let body: ReactNode = children;
+  const reading = {
+    "data-anatomy": "L6.1",
+    "data-group-page": "reading",
+    "data-group-page-of": `${membersId} first`,
+    ref: late,
+  };
   if (onOpen) {
     if (error) {
       body = (
-        <p key="error" className="px-5 text-[11px] leading-relaxed text-rb-500">
+        <p
+          key="error"
+          data-anatomy="L6.1"
+          data-group-page="failed"
+          data-group-page-of={`${membersId} first`}
+          className="px-5 text-[11px] leading-relaxed text-rb-500"
+        >
           <span className="text-foreground">These events could not be loaded.</span> {error} The figures above are
           unchanged.
+          {onRetry && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={onRetry}
+                className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+              >
+                Try again
+              </button>
+            </>
+          )}
         </p>
       );
     } else if (members) {
@@ -692,14 +760,16 @@ export function TimelineRunCard({
       // no spinner: a spinner implies a fast answer is coming, and a first
       // open on a cold position pays for the whole grouping pass.
       body = readingLine ? (
-        <div key="reading" className="relative" aria-busy="true">
+        <div key="reading" className="relative" aria-busy="true" {...reading}>
           <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} bars={null} />
           <p className="absolute inset-x-0 top-5 px-5 text-center text-xs text-rb-500" role="status">
             Reading {count.toLocaleString("en-US")} {count === 1 ? memberNoun : memberPlural}&hellip;
           </p>
         </div>
       ) : (
-        <SkeletonBlock key="reading" height={MEMBERS_SKELETON_HEIGHT} />
+        <div key="reading" {...reading}>
+          <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} />
+        </div>
       );
     }
   }

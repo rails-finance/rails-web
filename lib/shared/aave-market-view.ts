@@ -10,18 +10,13 @@
 // LT. No score, no risk valence; rows sort by size by default and the reader
 // re-sorts as they like.
 
+import { withoutWords } from "@/lib/shared/left-out";
 import type { AaveMarketReserve } from "@/lib/api/fetch-aave-market-overview";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { assetClass, ASSET_CLASS_TITLE, type AssetClass } from "@/lib/aave-v4/asset-class";
 import type { AaveMarketKey } from "@/lib/shared/aave-market-configs";
 import { aaveFamilyTerms, familyRate } from "@/lib/aave-family/terms";
-import {
-  aaveMarketUnpriced,
-  aaveMarketUsd,
-  pricedRow,
-  totalNamesUnpriced,
-  withoutWords,
-} from "@/lib/shared/aave-market-provenance";
+import { aaveMarketUnpriced, aaveMarketUsd, pricedRow, totalNamesUnpriced } from "@/lib/shared/aave-market-provenance";
 
 export interface MarketReserveRow extends AaveMarketReserve {
   cls: AssetClass;

@@ -151,7 +151,7 @@ test("a market total lists every reserve by value, dust behind the toggle, and i
   assert.deepEqual(order, ["USDC", "WBTC", "DUST"]);
   assert.ok(prov.inputs.filter((i) => i.label.startsWith("DUST")).every((i) => i.dust));
   assert.ok(prov.inputs.filter((i) => !i.label.startsWith("DUST")).every((i) => !i.dust));
-  assert.match(prov.summary, /No oracle price was read for NOPRICE/);
+  assert.match(prov.summary, /No usable oracle price for NOPRICE/);
 });
 
 test("the card's liquidation price is its receipt's", () => {

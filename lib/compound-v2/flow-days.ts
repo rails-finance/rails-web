@@ -29,6 +29,14 @@ export interface CompoundV2Days {
   endedInLiquidation: boolean;
 }
 
+/** What a card's figures need of the whole life, beside its own stretch: each
+ *  market, in the order the account entered them, and the first day. */
+export type CompoundV2Life = Pick<CompoundV2Days, "markets"> & { from: number };
+
+/** Null for an account with no event. */
+export const compoundV2LifeOf = (d: CompoundV2Days): CompoundV2Life | null =>
+  d.days.length > 0 ? { markets: d.markets, from: d.days[0][0] } : null;
+
 /** A day's marks, with no amount. */
 export const compoundV2DayRow = ([day, events, tick, txs, byOther, moves]: CompoundV2Day): FlowDayRow => {
   const [collateralIn, collateralOut, borrowed, repaid] = moves;

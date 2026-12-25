@@ -105,12 +105,20 @@ function Stand({
       className="shrink-0 whitespace-nowrap text-xs text-transparent print:hidden"
       style={{ height: y - TIMELINE_ROW_GAP, contain: "strict" }}
       data-row-stand={from}
+      data-row-stand-of={heights.length}
     >
-      {words.map((w, k) => (
-        <div key={k} style={{ height: heights[k] + TIMELINE_ROW_GAP }}>
-          {w}
+      {heights.every((h) => h === heights[0]) ? (
+        // One block of text, a line to a row.
+        <div className="whitespace-pre" style={{ lineHeight: `${heights[0] + TIMELINE_ROW_GAP}px` }}>
+          {words.map((w) => w.replace(/\n/g, " ")).join("\n")}
         </div>
-      ))}
+      ) : (
+        words.map((w, k) => (
+          <div key={k} style={{ height: heights[k] + TIMELINE_ROW_GAP }}>
+            {w}
+          </div>
+        ))
+      )}
     </div>
   );
 }
@@ -122,6 +130,9 @@ export function NearRows({
   upTo,
   handle,
   onCount,
+  must = -1,
+  start = 0,
+  inGroup = false,
 }: {
   count: number;
   /** A new function each time the rows could draw differently. */
@@ -132,8 +143,15 @@ export function NearRows({
   handle: Ref<NearRowsHandle>;
   /** How many rows are drawn, each time they change while `on`. */
   onCount: (n: number) => void;
+  /** A row always drawn: the one a link lands on. */
+  must?: number;
+  /** The first of the rows drawn before the window is measured. */
+  start?: number;
+  /** A group's members, whose list stands in the page's: the page keeps what
+   *  follows the list where all of it is over the window. */
+  inGroup?: boolean;
 }) {
-  const [span, setSpan] = useState<Span>({ from: 0, to: upTo });
+  const [span, setSpan] = useState<Span>({ from: start, to: start + upTo });
   const [printing, setPrinting] = useState(false);
   const [aim, setAim] = useState<Span | null>(null);
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
@@ -142,7 +160,9 @@ export function NearRows({
   const heights = useRef(new Map<string, number>());
   const stands = useRef(new Map<number, StandIn>());
   // What was in the window when the rows last changed, and where.
-  const anchor = useRef<{ i: number; key: string; at: number; top: number } | null>(null);
+  const anchor = useRef<{ i: number; key: string; at: number; top: number; el?: Element } | null>(null);
+  // The list's foot, where all of it is over the window.
+  const foot = useRef<{ i: number; bottom: number } | null>(null);
   // The row the page shows while rows go in or out, and the place it had.
   const [held, setHeld] = useState<{ i: number; key: string; at: number } | null>(null);
   const onDrawn = useRef<(() => void) | null>(null);
@@ -153,6 +173,7 @@ export function NearRows({
       : on
         ? i === 0 ||
           i === count - 1 ||
+          i === must ||
           (i >= span.from && i < span.to) ||
           (aim != null && i >= aim.from && i < aim.to) ||
           kept.has(key)
@@ -258,7 +279,8 @@ export function NearRows({
     /** A drawn row's element in the list. */
     const elOf = (i: number): HTMLElement | null => {
       let el = live.current.rowAt(i).find();
-      while (el?.parentElement && !el.parentElement.hasAttribute("data-spine-list")) el = el.parentElement;
+      while (el?.parentElement && !el.parentElement.matches("[data-spine-list], [data-group-members]"))
+        el = el.parentElement;
       return el;
     };
     const rectOf = (i: number): Box | undefined => {
@@ -275,12 +297,24 @@ export function NearRows({
       const from = firstPast(count, foot, 0);
       return { from, to: Math.min(count, firstPast(count, foot, window.innerHeight) + 1) };
     };
+    /** In an open group whose row starts over the window, the member there: the
+     *  group's list keeps its place, so the row's top does not say it. */
+    const memberIn = (i: number): Element | undefined => {
+      const list = elOf(i)?.querySelector("[data-group-members]");
+      if (!list || list.getBoundingClientRect().top >= 0) return undefined;
+      const own = [...list.children];
+      const at = own[firstPast(own.length, (k) => own[k].getBoundingClientRect().bottom, 0)];
+      return at ?? list;
+    };
     /** Before the rows drawn change: what is in the window, the heights of the
      *  rows drawn, and which of them stay. */
     const note = (next: Span | null, first: number) => {
       const { real, rowAt, kept, sizes, count } = live.current;
-      const top = first < count ? rectOf(first)?.top : undefined;
-      anchor.current = top != null ? { i: first, key: rowAt(first).key, at: rowAt(first).at, top } : null;
+      const el = first < count ? memberIn(first) : undefined;
+      const top = el ? el.getBoundingClientRect().top : first < count ? rectOf(first)?.top : undefined;
+      anchor.current = top != null ? { i: first, key: rowAt(first).key, at: rowAt(first).at, top, el } : null;
+      const end = inGroup && first >= count && count > 0 ? rectOf(count - 1)?.bottom : undefined;
+      foot.current = end != null ? { i: count - 1, bottom: end } : null;
       const stay = new Set<string>();
       let learnt: Map<string, number> | null = null;
       for (const i of real) {
@@ -307,7 +341,7 @@ export function NearRows({
       return live.current.real.find((i) => elOf(i)?.querySelector("[data-pane-at]") != null) ?? null;
     };
     return { rectOf, seen, chosen, note };
-  }, []);
+  }, [inGroup]);
 
   useImperativeHandle(
     handle,
@@ -338,9 +372,15 @@ export function NearRows({
   useLayoutEffect(() => {
     const a = anchor.current;
     anchor.current = null;
+    const f = foot.current;
+    foot.current = null;
     if (a) {
-      const i = live.current.placeOf(a);
-      const by = ((i == null ? undefined : tools.rectOf(i)?.top) ?? a.top) - a.top;
+      const i = a.el ? null : live.current.placeOf(a);
+      const top = a.el?.isConnected ? a.el.getBoundingClientRect().top : i == null ? undefined : tools.rectOf(i)?.top;
+      const by = (top ?? a.top) - a.top;
+      if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
+    } else if (f && f.i === count - 1) {
+      const by = (tools.rectOf(f.i)?.bottom ?? f.bottom) - f.bottom;
       if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
     }
     onDrawn.current?.();

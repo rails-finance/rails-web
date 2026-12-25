@@ -72,6 +72,10 @@ export interface PriceSeries {
    *  ratio view on a family whose prices are its events', Morpho's and
    *  f(x)'s): drawn dotted, as a carried day. */
   heldDays?: number[];
+  /** Days with no price of their own, ascending: each with the day whose
+   *  price it takes, before or after it, or null where it has none. What it
+   *  takes holds until the next point or the next of these. */
+  stands?: PriceStands;
   /** A second line short of `level`, where the position is acted on before
    *  it can be liquidated (f(x)'s rebalance): its points and receipt, and
    *  the verb its mark reads ("Rebalances"). */
@@ -82,6 +86,7 @@ export interface PriceSeries {
   /** The stored rounds the series reads from `rounds.joinDay` on (`joinRounds`). */
   rounds?: PriceRounds;
 }
+export type PriceStands = [day: number, from: number | null][];
 /** A band's edges on a day: [day, upper, lower, block of the read it rests
  *  on (null for the live read)]. */
 export type BandPoint = [day: number, upper: number, lower: number, block: number | null];
@@ -395,12 +400,24 @@ export interface PriceAt {
   carried: boolean;
   /** Days from the point's day to the one asked. */
   ageDays: number;
+  /** The point is the nearest day's (`PriceSeries.stands`). */
+  near?: true;
 }
 
 /** The series' price on `day`: the day's last point, else the last point
- *  before it, carried; null before the first point. */
+ *  before it, carried; null before the first point. A day in `stands` takes
+ *  the day named there, or none. */
 export function priceAt(series: PriceSeries, day: number): PriceAt | null {
-  const pts = series.points;
+  const point = lastUpTo(series.points, day);
+  const stand = series.stands ? lastUpTo(series.stands, day) : null;
+  if (stand && stand[0] > (point?.[0] ?? -Infinity)) {
+    const near = stand[1] == null ? null : lastUpTo(series.points, stand[1]);
+    return near && { point: near, carried: true, ageDays: Math.abs(day - near[0]), near: true };
+  }
+  return point && { point, carried: point[0] < day, ageDays: day - point[0] };
+}
+
+function lastUpTo<T extends readonly [number, ...unknown[]]>(pts: readonly T[], day: number): T | null {
   let lo = 0;
   let hi = pts.length;
   while (lo < hi) {
@@ -408,9 +425,7 @@ export function priceAt(series: PriceSeries, day: number): PriceAt | null {
     if (pts[mid][0] <= day) lo = mid + 1;
     else hi = mid;
   }
-  if (lo === 0) return null;
-  const point = pts[lo - 1];
-  return { point, carried: point[0] < day, ageDays: day - point[0] };
+  return pts[lo - 1] ?? null;
 }
 
 /** The points of the `n` days ending on `today` (default the series' last

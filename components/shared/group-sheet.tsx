@@ -755,11 +755,15 @@ export function mergeGroupPrice(cards: CollectedCard[]): EventCardPrice | undefi
   };
 }
 
+/** How long the members' cards have to report. */
+const COLLECT_MS = 300;
+
 /** Mounts the members out of sight and reports the group's sheet and price,
  *  or null where the members do not read as one. */
 export function GroupSheetCollector({
   members,
   count,
+  rows = count,
   label,
   merge,
   onSheet,
@@ -767,6 +771,8 @@ export function GroupSheetCollector({
   members: ReactNode;
   /** The members the group holds: the sheet waits for every one. */
   count: number;
+  /** The rows it holds, where that differs. */
+  rows?: number;
   /** The summed rows' label ("Redemptions"). */
   label: string;
   /** The family's own reading of its members' sheets (oldest first), in
@@ -787,8 +793,9 @@ export function GroupSheetCollector({
         return next;
       });
   }, []);
+  const complete = cards.size === count || cards.size === rows;
   const merged = useMemo(() => {
-    if (cards.size !== count) return null;
+    if (!complete) return null;
     const ordered = inOrder(cards.values());
     if (!merge && ordered.every((c) => c.lanes)) {
       const sheet = mergeLaneSheet(ordered, label);
@@ -796,10 +803,16 @@ export function GroupSheetCollector({
     }
     const sheet = merge ? merge(ordered) : mergeGroupSheet(ordered, label);
     return sheet ? { sheet, price: mergeGroupPrice(ordered) } : null;
-  }, [cards, count, label, merge]);
-  const complete = cards.size === count;
+  }, [cards, complete, label, merge]);
   const last = complete ? (inOrder(cards.values()).at(-1)?.id ?? null) : null;
-  useEffect(() => onSheet(complete ? merged : undefined), [complete, merged, onSheet]);
+  useEffect(() => {
+    onSheet(complete ? merged : undefined);
+    if (complete) return;
+    // Every card reports as it is mounted. Where some never do, there is no
+    // sheet to wait for.
+    const t = window.setTimeout(() => onSheet(null), COLLECT_MS);
+    return () => window.clearTimeout(t);
+  }, [complete, merged, onSheet, cards]);
   return (
     <SheetCollectContext.Provider value={collect}>
       <div

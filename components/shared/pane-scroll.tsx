@@ -15,6 +15,17 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import {
+  drawMember,
+  endsList,
+  groupPart,
+  groupWaits,
+  headOf,
+  isLost,
+  passStop,
+  stopAtDay,
+  stopNext,
+} from "@/components/shared/group-list";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { TODAY_CARD, useEventPane, type PanePlace } from "@/components/shared/event-pane";
@@ -51,6 +62,37 @@ export interface RowAnchor {
   find: () => HTMLElement | null;
 }
 
+/** The row the reader was at: the chosen one where it is in the window, else
+ *  the first under the docked strip. */
+interface LeftAt {
+  card: string;
+  event: string;
+  /** Its group's lowest event number, where it is in one. */
+  group: number | null;
+}
+function leftAt(): LeftAt | null {
+  const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect();
+  const dock = document.querySelector("[data-pane-dock]")?.getBoundingClientRect();
+  if (!strip || !dock) return null;
+  const inView = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= strip.bottom - 1 && r.top < window.innerHeight;
+  };
+  const chosen = document.querySelector<HTMLElement>("[data-pane-list] [data-pane-at]");
+  let el = chosen && inView(chosen) ? chosen : null;
+  // Over the docked strip the list is at today.
+  if (!el && dock.top < strip.top - 1)
+    el = [...document.querySelectorAll<HTMLElement>("[data-pane-list] [data-pane-card]")].find(inView) ?? null;
+  if (!el || el.hasAttribute("data-pane-today")) return null;
+  const card = el.dataset.paneCard ?? "";
+  const lo = el.closest("[data-group-frame]")?.querySelector<HTMLElement>("[data-group-lo]")?.dataset.groupLo;
+  return {
+    card,
+    event: el.closest<HTMLElement>("[data-event-id]")?.dataset.eventId ?? card,
+    group: lo == null ? null : Number(lo),
+  };
+}
+
 export function usePaneScroll<R>({
   rows,
   rowAnchor,
@@ -58,6 +100,7 @@ export function usePaneScroll<R>({
   draw,
   placed,
   gapPast,
+  filterKey = null,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -67,6 +110,8 @@ export function usePaneScroll<R>({
   placed?: PlacedTimeline;
   /** The gap next to a row on its older or newer side, where a step reads it. */
   gapPast?: (i: number, dir: -1 | 1) => PlaceGap | null;
+  /** Names the filters in force. */
+  filterKey?: string | null;
 }) {
   const pane = useEventPane();
   const live = useRef({ rows, rowAnchor, drawn, draw, placed, gapPast });
@@ -74,7 +119,14 @@ export function usePaneScroll<R>({
   const remeasure = useRef<() => void>(() => {});
   const hold = useRef<() => void>(() => {});
   const goOn = useRef<() => void>(() => {});
+  const dropWait = useRef<() => void>(() => {});
   const on = pane != null && rows.length > 0;
+  // Where "Sync timeline" goes on, the row the reader was at stays: read before
+  // the list draws the new way.
+  const was = useRef(false);
+  const left = useRef<LeftAt | null>(null);
+  if (on && !was.current) left.current = pane.still ? null : leftAt();
+  was.current = on;
 
   useEffect(() => {
     if (!pane || !on) return;
@@ -107,13 +159,24 @@ export function usePaneScroll<R>({
     // the strip stays under the pointer.
     let owed: number | null = null;
     let wanted: number | null = null;
-    // The event whose row the page goes back to, where runs became events or
-    // events runs.
+    // The event whose row the page goes back to where the list changed round
+    // it, and how far past that row's place the page stood.
     let kept: string | null = null;
+    let into = 0;
+    // The page's scroll before the list changed: the rows can have moved it
+    // since (near-rows.tsx).
+    let seen = window.scrollY;
     // The row brought to the line, until the reader scrolls: its card, an
     // event of it for when its card is gone, the scroll that puts it at the
     // line, and whether that scroll is still running.
-    let stay: { card: string; event: string; y: number | null; moving: boolean } | null = null;
+    // `group`: its group's lowest number, where the list has yet to draw it.
+    let stay: { card: string; event: string; y: number | null; moving: boolean; group?: number | null } | null =
+      left.current && {
+        ...left.current,
+        y: null,
+        moving: false,
+      };
+    left.current = null;
     let stopped = 0;
     let stopping = 0;
     // A row's control is hiding rows: the row it leaves takes the focus.
@@ -132,6 +195,14 @@ export function usePaneScroll<R>({
     // row chosen stays until a scroll after this moment, which is the reader's.
     let peek = 0;
     let showing = 0;
+    // A step's or a jump's wait for an open group's members: the next thing
+    // asked of the list drops it.
+    const waits = groupWaits();
+    // A part of a group a step was shown, that did not load.
+    let shown: string | null = null;
+    // A drag to a day whose members are not drawn or read: they are once it is
+    // let go.
+    let ahead: number | null = null;
     let width = window.innerWidth;
     const keep: { day: number | null; until: number } = { day: null, until: 0 };
 
@@ -228,11 +299,15 @@ export function usePaneScroll<R>({
       const was = pane.get().at;
       if (place?.lo !== was?.lo || place?.hi !== was?.hi || place?.tx !== was?.tx) pane.set({ at: place });
       const { drawn, rows: all, gapPast } = live.current;
-      const end = row >= 0 && row === cards.length - 1 && drawn >= all.length;
+      // A group whose oldest members are not read ends the list at its summary.
+      const foot = drawn >= all.length ? cards.at(-1) : undefined;
+      const part = foot != null && !endsList(foot);
+      const end = row >= 0 && foot != null && cards[row] === (part ? headOf(foot) : foot);
       const older = openingGap() != null;
       pane.set({
         // Back from today stands a gap that cannot be read.
-        oldest: (row < 0 && todayRow() != null && shut()) || (end && !(older && gapPast?.(all.length - 1, -1))),
+        oldest:
+          (row < 0 && todayRow() != null && shut()) || (end && !part && !(older && gapPast?.(all.length - 1, -1))),
         opening: end && !older,
         stopped: row === 0 && shut(),
         newest: row < 0 || (row === 0 && !todayRow()),
@@ -277,6 +352,7 @@ export function usePaneScroll<R>({
       cancelAnimationFrame(again);
       if (smooth && !still.matches && !far) return window.scrollTo({ top: by, behavior: "smooth" });
       window.scrollTo({ top: by, behavior: "instant" });
+      seen = window.scrollY;
       // A scroll this one breaks off moves the page once more after it.
       again = requestAnimationFrame(() => {
         if (Math.abs(window.scrollY - by) >= 1) window.scrollTo({ top: by, behavior: "instant" });
@@ -347,13 +423,42 @@ export function usePaneScroll<R>({
       }, 150);
     };
 
+    /** Draws and reads an open group's members down to a day, then takes the
+     *  page there. */
+    const reachIn = (day: number | null) => {
+      const { rows, rowAnchor } = live.current;
+      const row = day == null ? undefined : rows.find((r) => utcDay(rowAnchor(r).bottom) <= day);
+      const lost = shown != null && isLost(shown) ? shown : null;
+      const next = row ? stopAtDay(rowAnchor(row).find(), day!, lost) : null;
+      if (!next) return;
+      if (down) {
+        ahead = day;
+        return;
+      }
+      const mine = waits.next();
+      const got =
+        "i" in next
+          ? drawMember(next, mine).then((ok) => (ok ? null : (false as const)))
+          : passStop(next.stop, next.dir, mine);
+      void got.then((name) => {
+        if (mine.aborted || name === false) return;
+        if (name) return showGap(name);
+        measure();
+        pane.seek(day, "scroll");
+      });
+    };
     pane.seek = (day, how) => {
       if (!map) return;
+      waits.drop();
+      ahead = null;
       drop();
       const to = paneY(map, day ?? map.today);
       if (how === "scroll") {
         lead = "scroll";
-        if (reach(day)) goTo(to.y, true);
+        if (reach(day)) {
+          goTo(to.y, true);
+          reachIn(day);
+        } else waiting = () => reachIn(day);
         return;
       }
       lead = "drag";
@@ -367,16 +472,19 @@ export function usePaneScroll<R>({
       mark(now && todayRow() ? -1 : to.row);
       if (docked() || !held) goTo(to.y, false);
       else owed = day ?? map.today;
+      reachIn(day);
       if (!held) release();
     };
     pane.seekCard = (id) => {
       const i = cards.findIndex((c) => c.dataset.paneCard === id);
       if (!map || i < 0) return;
+      waits.drop();
       lead = "scroll";
       stayAt(i);
     };
 
     pane.land = (id) => {
+      waits.drop();
       stay = { card: id, event: id, y: null, moving: false };
       lead = "scroll";
       remeasure.current();
@@ -396,7 +504,9 @@ export function usePaneScroll<R>({
       const was = at;
       showing = requestAnimationFrame(() => {
         showing = requestAnimationFrame(() => {
-          const r = document.querySelector(`[data-timeline-gap="${name}"]`)?.getBoundingClientRect();
+          const row = document.querySelector(`[data-timeline-gap="${name}"]`) ?? groupPart(name);
+          const r = row?.getBoundingClientRect();
+          shown = name;
           if (!r || at !== was || waiting || down) return;
           const top = offset - line;
           if (r.top >= top && r.bottom <= window.innerHeight) return;
@@ -432,6 +542,9 @@ export function usePaneScroll<R>({
         if (placed) after(placed.readOn(gap, from));
       };
       waiting = null;
+      const mine = waits.next();
+      const lost = shown != null && isLost(shown) ? shown : null;
+      shown = null;
       if (dir === "oldest") {
         const first = openingGap();
         const name = first && `${first.lo}-${first.hi}`;
@@ -442,7 +555,9 @@ export function usePaneScroll<R>({
         if (drawn < all.length) pane.seek(rows[rows.length - 1].bottom - 1e6, "scroll");
         else {
           lead = "scroll";
-          stayAt(rows.length - 1);
+          const foot = cards[rows.length - 1];
+          // Where its group's oldest members are not read, its summary.
+          stayAt(endsList(foot) ? rows.length - 1 : cards.indexOf(headOf(foot)));
         }
         return;
       }
@@ -468,6 +583,20 @@ export function usePaneScroll<R>({
         const newer = placed.gaps.find((g) => g.hi === placed.total);
         if (newer) return readOn(newer, "older");
       }
+      // The members of an open group in the step's way are drawn or read first,
+      // and the step goes on from the row it was at.
+      // With no row under the line the list is at its last one.
+      const here = cards[from ?? (dir === 1 ? to + 1 : below < 0 ? last : to - 1)];
+      const stop = here?.isConnected ? stopNext(here, dir, lost) : null;
+      if (stop)
+        return void passStop(stop, dir, mine).then((name) => {
+          if (mine.aborted || name === false) return;
+          if (name) return showGap(name);
+          measure();
+          const now = cards.indexOf(here);
+          if (now >= 0) aimFor(now);
+          pane.step(dir);
+        });
       // Past the last row drawn, more are drawn or read first.
       if (dir === -1 && (from ?? (own >= 0 ? own : at ? cards.indexOf(at) : -1)) === last) {
         if (drawn < all.length) {
@@ -506,12 +635,16 @@ export function usePaneScroll<R>({
           anchors.find((a) => a.ids.includes(ids[0])) ??
           anchors.reduce<RowAnchor | null>((best, a) => (best && off(best) <= off(a) ? best : a), null);
         kept = next?.ids[0] ?? null;
+        into = 0;
         return;
       }
       if (day == null || lead !== "scroll") return;
       wanted = day;
       const now = ids && rows.map((r) => rowAnchor(r).ids).find((r) => r.includes(ids[0]));
-      if (ids && now && now.length !== ids.length) kept = ids[0];
+      if (!ids || !now) return;
+      kept = ids[0];
+      // Runs that became events, or events runs, have no such place in them.
+      into = now.length === ids.length && map ? seen + offset - map.rows[row].y : 0;
     };
     goOn.current = () => {
       const then = waiting;
@@ -519,6 +652,12 @@ export function usePaneScroll<R>({
       going = true;
       then?.();
       going = false;
+    };
+    // The filters changed: a step or a jump still waiting is not taken.
+    dropWait.current = () => {
+      waits.drop();
+      waiting = null;
+      ahead = null;
     };
     remeasure.current = () => {
       if (kept != null) {
@@ -532,7 +671,7 @@ export function usePaneScroll<R>({
           wanted = null;
           mark(j);
           // Above the docked strip the page stands still.
-          if (!hiding || docked()) goTo(map.rows[j].y, false);
+          if (!hiding || docked()) goTo(map.rows[j].y + into, false);
           if (hiding)
             [...cards[j].querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']")]
               .find((c) => c.getClientRects().length > 0)
@@ -542,9 +681,12 @@ export function usePaneScroll<R>({
         }
       }
       if (stay) {
-        const { event } = stay;
+        const { event, group } = stay;
         const { rows, rowAnchor, drawn, draw } = live.current;
-        const i = rows.findIndex((r) => rowAnchor(r).ids.includes(event));
+        const i = rows.findIndex((r) => {
+          const a = rowAnchor(r);
+          return a.ids.includes(event) || (group != null && a.place?.lo === group);
+        });
         if (i >= drawn) return draw(Math.min(rows.length, i + 10));
         measure();
         const j = stayCard();
@@ -575,6 +717,7 @@ export function usePaneScroll<R>({
     };
 
     const onScroll = () => {
+      seen = window.scrollY;
       if (aim != null) aimFor(aim);
       if (peek > 0 && performance.now() > peek) peek = 0;
       if (lead === "drag") {
@@ -589,6 +732,8 @@ export function usePaneScroll<R>({
       if (!(e.target instanceof Element && e.target.closest("[data-flow-controls]"))) aim = null;
       keep.until = 0;
       waiting = null;
+      waits.drop();
+      ahead = null;
       peek = 0;
       lead = "scroll";
       owed = null;
@@ -633,6 +778,12 @@ export function usePaneScroll<R>({
     };
     const onUp = () => {
       down = false;
+      if (ahead != null) {
+        const day = ahead;
+        held = false;
+        owed = null;
+        return pane.seek(day, "scroll");
+      }
       if (!held) return;
       held = false;
       if (owed != null && map) {
@@ -675,6 +826,7 @@ export function usePaneScroll<R>({
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
     return () => {
+      waits.drop();
       stay = null;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(again);
@@ -705,6 +857,7 @@ export function usePaneScroll<R>({
       pane.land = () => {};
       pane.keepRow = () => {};
       goOn.current = () => {};
+      dropWait.current = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
       pane.set({
@@ -720,6 +873,7 @@ export function usePaneScroll<R>({
     };
   }, [pane, on]);
 
+  useLayoutEffect(() => dropWait.current(), [filterKey]);
   // A filter or a new batch of rows is a new list.
   useLayoutEffect(() => {
     if (on) hold.current();

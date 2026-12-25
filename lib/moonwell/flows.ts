@@ -20,7 +20,8 @@
 //
 // Prices: every row carries its market's oracle price at its block (server
 // migs 195 on Base, 325 on Ethereum); a row without one takes the nearest
-// priced row's on its market, and the Explanation counts them.
+// in time on its market within 7 days, another row's or a day's close, and has no
+// dollars where there is none. The Explanation counts them.
 
 import type { BaseActivityEvent, MoonwellContext } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";

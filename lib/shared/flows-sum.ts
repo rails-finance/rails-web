@@ -14,9 +14,11 @@
 //
 // Pure, tested offline (scripts/verify/verify-lifetime-flows-state.ts).
 
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
+  type FlowLeg,
   type FlowSegment,
   type FlowSideState,
   type FlowUnit,
@@ -39,6 +41,8 @@ export interface SumLine {
   amount: string;
   /** A line of legs with their parts: signed, the sum of their cents. */
   cents?: number;
+  /** The events with no price the line's dollars leave out (`leftOutWords`). */
+  leftOut?: string;
   /** The assets of an unpriced leg: the line draws no figure. */
   unpriced?: string[];
   /** The balancing item has no figure, and why. */
@@ -55,7 +59,35 @@ export interface SideSumRows {
 /** The figure a line draws where it has none. */
 export const NO_FIGURE = "—";
 
+/** Why a side whose lines leave events out has no market move. */
+export const LEFT_OUT_REST = "No dollar figure: the lines above leave out events with no price.";
+
+/** Why a turnover worked out from such a sum is not stated. */
+export const TURNOVER_LEFT_OUT = "How many times it turned over is not stated: a deposit with no price is left out.";
+
+/** The events a sum leaves out for want of a price, by asset. */
+export type LeftOut = { symbol: string; events: number }[];
+
+/** "2 WBTC events and 1 ETH event with no price left out": the note beside a
+ *  sum that leaves events out; "" where it leaves out none. */
+export function leftOutWords(of: LeftOut): string {
+  const by = new Map<string, number>();
+  for (const { symbol, events } of of) if (events > 0) by.set(symbol, (by.get(symbol) ?? 0) + events);
+  if (by.size === 0) return "";
+  const each = [...by].map(([s, n]) => `${n.toLocaleString("en-US")} ${s} event${n === 1 ? "" : "s"}`);
+  return `${listWords(each)} with no price left out`;
+}
+
+export const leftOutOf = (legs: readonly FlowLeg[]): LeftOut =>
+  legs.flatMap((l) => (l.leftOut ? [{ symbol: l.symbol ?? "", events: l.leftOut }] : []));
+
 const toCents = centsOf;
+
+/** A line's note of what its dollars leave out; none where they leave out none. */
+const leftOutOn = (seg: FlowSegment): Pick<SumLine, "leftOut"> => {
+  const leftOut = seg.leftOut ? leftOutWords(leftOutOf(seg.legs ?? [])) : "";
+  return leftOut ? { leftOut } : {};
+};
 
 /** "$79,412": whole dollars with thousands separators, unsigned. */
 export function wholeUsd(v: number, unit?: FlowUnit): string {
@@ -74,6 +106,7 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   const held = st.bar.find((s) => s.fill === "held") as FlowSegment;
   // A held asset with no price that day: no held figure, and no remainder
   // worked out from one (ui-jobs 743).
+  if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length)) return unitGapRows(st, held, unit);
   if (!unit && held.unpriced?.length) return heldUnpricedRows(st, held);
   // A side whose lines carry their legs (ui-jobs 743) sums in cents.
   if (!unit && [...st.sources, ...st.bar].some((x) => x.legs)) return centsSumRows(st, held);
@@ -140,7 +173,17 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     }
     const cents = sign * toCents(seg.value);
     if (Math.abs(cents) < 0.005) return;
-    raw.push({ key: seg.key, label: seg.label, kind, seg, dollars: roundAway(cents), sign: "", amount: "", cents });
+    raw.push({
+      key: seg.key,
+      label: seg.label,
+      kind,
+      seg,
+      dollars: roundAway(cents),
+      sign: "",
+      amount: "",
+      cents,
+      ...leftOutOn(seg),
+    });
   };
   for (const seg of st.sources) if (seg.fill === "in") push(seg, seg.key.endsWith("-opening") ? "opening" : "in", 1);
   for (const seg of st.bar) if (seg.fill === "out") push(seg, "out", -1);
@@ -152,17 +195,19 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     const bases = [...new Set(raw.flatMap((l) => (l.seg.legs ?? []).map((g) => g.basis ?? heldBasis)))];
     const market: MarketMove = unpriced.length
       ? { none: `No dollar figure: ${noPriceWords(unpriced)}.` }
-      : bases.some((b) => b !== heldBasis)
-        ? {
-            none: differentBases(
-              bases.filter((b) => b !== heldBasis).join(" and ") || "another basis",
-              heldBasis || "another basis",
-            ),
-          }
-        : (() => {
-            const lines = toCents(raw.reduce((a, l) => a + (l.cents ?? 0), 0));
-            return { cents: toCents(total - lines), held: total, lines };
-          })();
+      : raw.some((l) => l.seg.leftOut)
+        ? { none: LEFT_OUT_REST }
+        : bases.some((b) => b !== heldBasis)
+          ? {
+              none: differentBases(
+                bases.filter((b) => b !== heldBasis).join(" and ") || "another basis",
+                heldBasis || "another basis",
+              ),
+            }
+          : (() => {
+              const lines = toCents(raw.reduce((a, l) => a + (l.cents ?? 0), 0));
+              return { cents: toCents(total - lines), held: total, lines };
+            })();
     const seg = { ...rest, market };
     if ("none" in market)
       raw.push({
@@ -228,6 +273,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         dollars: roundAway(toCents(seg.value)),
         sign: "",
         amount: "",
+        ...leftOutOn(seg),
       });
   for (const seg of st.bar)
     if (seg.fill === "out" && seg.value)
@@ -239,6 +285,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         dollars: -roundAway(toCents(seg.value)),
         sign: "",
         amount: "",
+        ...leftOutOn(seg),
       });
   const lines = raw.map((l, i) => ({
     ...l,
@@ -247,6 +294,50 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
   }));
   return { lines, total: { dollars: 0, amount: NO_FIGURE, seg: held, none } };
 }
+/** The same in a token's units, where the held figure or a line has no price:
+ *  the figures that stand, "—" on each that does not, and on the rest. */
+function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
+  const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
+  const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
+  const none = noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
+  const lines: SumLine[] = [];
+  for (const seg of segs) {
+    const kind = seg.fill === "out" ? "out" : seg.key.endsWith("-opening") ? "opening" : "in";
+    const dollars = (kind === "out" ? -1 : 1) * Math.round(seg.value);
+    const line = { key: seg.key, label: seg.label, kind, seg } as const;
+    if (seg.unpriced?.length) lines.push({ ...line, dollars: 0, sign: "", amount: NO_FIGURE, unpriced: seg.unpriced });
+    else if (dollars !== 0)
+      lines.push({
+        ...line,
+        dollars,
+        sign: lines.length === 0 && dollars > 0 ? "" : dollars < 0 ? "−" : "+",
+        amount: wholeUsd(dollars, unit),
+      });
+  }
+  const rest = st.sources.find((x) => x.fill === "estimate");
+  if (rest) {
+    const seg = { ...rest, market: { none } };
+    lines.push({ key: rest.key, label: rest.label, kind: "rest", seg, dollars: 0, sign: "", amount: NO_FIGURE, none });
+  }
+  const gone = held.unpriced?.length;
+  const total = gone ? 0 : Math.round(st.now);
+  return {
+    lines,
+    total: {
+      dollars: total,
+      amount: gone ? NO_FIGURE : wholeUsd(total, unit),
+      seg: held,
+      ...(gone ? { none: noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
+    },
+  };
+}
+
+/** Why a figure in a token's units is "—"; `notRead`, today's. */
+export const noUnitFigure = (xs: readonly string[], unit: FlowUnit, notRead = false): string =>
+  notRead
+    ? `No ${unit.symbol} figure: ${listWords(xs.map((x) => `${x}'s`))} current ${xs.length > 1 ? "prices were" : "price was"} not read.`
+    : `No ${unit.symbol} figure: ${listWords([...xs])} ${xs.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days.`;
+
 const seg_amount = (l: SumLine) => (l.seg.unpriced?.length ? NO_FIGURE : wholeUsd(l.dollars));
 
 /** A past day's held figure from its rows: each asset's balance times that

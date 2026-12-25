@@ -6,7 +6,7 @@
 
 import type { SheetRow } from "@/components/shared/event-sheet";
 import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
-import type { FlowBucket, FlowSide } from "@/lib/shared/flows-timeline";
+import type { FlowBucket, FlowLeg, FlowSide } from "@/lib/shared/flows-timeline";
 
 /** Below this a leg is float noise, not a move. */
 const DUST = 1e-9;
@@ -20,6 +20,8 @@ export interface TxLine {
   amount: number;
   /** The transaction's events that moved it. */
   ids: string[];
+  /** Each event's part, signed, at its price. */
+  legs: FlowLeg[];
 }
 
 /** An asset the transaction moved on a side. */
@@ -59,8 +61,16 @@ export function txMoves(
       const line = at.lines.find((x) => x.bucket === l.bucket);
       if (line) {
         line.amount += amount;
+        line.legs.push({ ...l, amount });
         if (!line.ids.includes(e.id)) line.ids.push(e.id);
-      } else at.lines.push({ bucket: l.bucket, word: b.event ?? b.label, amount, ids: [e.id] });
+      } else
+        at.lines.push({
+          bucket: l.bucket,
+          word: b.event ?? b.label,
+          amount,
+          ids: [e.id],
+          legs: [{ ...l, amount }],
+        });
     }
   for (const m of out.values()) m.both = m.lines.some((l) => l.amount > 0) && m.lines.some((l) => l.amount < 0);
   return out;

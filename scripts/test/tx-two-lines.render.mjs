@@ -150,7 +150,7 @@ const ctoken = (family, history) => {
   }));
   const opts = { vocab: { brand: "Compound", receipt: "cToken" }, now: NOW, live: null };
   const rp = C.ctokenFlowReplay(rows, opts);
-  const states = C.ctokenEventStates(rp, opts);
+  const states = C.ctokenEventStates(rp);
   return history.map(([, type, before, after, on = MARKET], i) => {
     const ctx = {
       eventType: type,
@@ -238,7 +238,7 @@ const served = saved.groups.map(({ rows, flows }) => {
   const flowRows = compoundV2FlowRows(events, new Map(compoundV2RowPrices(events)));
   const opts = { vocab: { brand: "Compound", receipt: "cToken" }, now: events.at(-1).timestamp + 60, live: null };
   const rp = C.ctokenFlowReplay(flowRows, opts);
-  const states = C.ctokenEventStates(rp, opts);
+  const states = C.ctokenEventStates(rp);
   const timeline = C.ctokenFlowTimeline(flowRows, opts);
   const sheets = events.map((e) =>
     draw(timeline, C.ctokenFocusEvents(rp), states, () =>

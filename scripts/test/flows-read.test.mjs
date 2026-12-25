@@ -46,6 +46,14 @@ test("the tip says why the balance is not known", () => {
   assert.match(unreadBalanceTip("done"), /does not state this balance/);
 });
 
+test("a reload is offered only where no button reads again", () => {
+  assert.match(unreadBalanceTip("failed"), /Reload to try again\.$/);
+  assert.doesNotMatch(unreadBalanceTip("failed", true), /Reload/);
+  const note = (again) => oneAssetNote("ETH", "debt", "failed", again).tip;
+  assert.match(note(false), /Reload to try again\.$/);
+  assert.doesNotMatch(note(true), /Reload/);
+});
+
 test("each family ledger waits while the read is out and draws the event's figure once it fails", () => {
   const families = Object.keys(got.families);
   assert.equal(families.length, 10);
