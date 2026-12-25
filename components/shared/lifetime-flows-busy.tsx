@@ -37,7 +37,7 @@ import {
   useFlowUnit,
 } from "@/components/shared/lifetime-flows-tip";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
-import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -380,7 +380,7 @@ export function AxisLabels({
 }
 
 /** The bars stand over a chart whose scale states their figures: they are
- *  thin, and their headings say the side alone. */
+ *  thin, each beside its side's icons (`SideIcons`). */
 export const FlowBarsSlimContext = createContext(false);
 export const SLIM_BAR = "h-4 pointer-coarse:h-7";
 
@@ -403,36 +403,20 @@ export function Headline({
    *  (`unsureAt`): an asterisk after the figure opens these words. */
   partial?: string[];
 }) {
-  const slim = useContext(FlowBarsSlimContext);
   const word = side === "collateral" ? model.labels.collateral : model.labels.debt;
   const tokens = assets.held.filter((h) => h.side === side && (h.unread || (h.amount ?? 0) > 0)).map((h) => h.symbol);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {slim ? (
-        <span className="text-xs font-medium text-foreground">{word}</span>
-      ) : (
-        <Prov
-          info={flowSegmentProv(st.bar[0], side, when, isLive, model.daily, unitOf(model, side), (u) =>
-            formatFlowUsd(u, unitOf(model, side)),
-          )}
-        >
-          <span className="text-xl font-semibold tabular-nums text-foreground">
-            {formatFlowUsd(shownNow(st), unitOf(model, side))}
-          </span>
-        </Prov>
-      )}
-      {partial && partial.length > 0 && (
-        <RevealTip
-          className="focus-ring -ml-1.5 self-start rounded"
-          focusable
-          label={`Not complete: ${partial.join(" ")}`}
-          tip={<OldPriceTip lines={partial} />}
-        >
-          <span className="cursor-help px-0.5 text-sm font-semibold leading-none text-rb-500" data-flow-partial={side}>
-            *
-          </span>
-        </RevealTip>
-      )}
+      <Prov
+        info={flowSegmentProv(st.bar[0], side, when, isLive, model.daily, unitOf(model, side), (u) =>
+          formatFlowUsd(u, unitOf(model, side)),
+        )}
+      >
+        <span className="text-xl font-semibold tabular-nums text-foreground">
+          {formatFlowUsd(shownNow(st), unitOf(model, side))}
+        </span>
+      </Prov>
+      <Partial side={side} lines={partial} className="-ml-1.5 self-start" />
       {tokens.length > 0 && (
         <InlineAssetCluster
           assets={tokens.map((symbol) => ({ symbol, address: model.addresses?.[symbol] ?? null }))}
@@ -441,8 +425,85 @@ export function Headline({
           max={3}
         />
       )}
-      {!slim && <span className="text-xs text-rb-500">{word}</span>}
+      <span className="text-xs text-rb-500">{word}</span>
     </div>
+  );
+}
+
+/** The asterisk of a figure that rests on something the page could not read. */
+function Partial({ side, lines, className = "" }: { side: FlowSide; lines?: string[]; className?: string }) {
+  if (!lines?.length) return null;
+  return (
+    <RevealTip
+      className={`focus-ring rounded ${className}`}
+      focusable
+      label={`Not complete: ${lines.join(" ")}`}
+      tip={<OldPriceTip lines={lines} />}
+    >
+      <span className="cursor-help px-0.5 text-sm font-semibold leading-none text-rb-500" data-flow-partial={side}>
+        *
+      </span>
+    </RevealTip>
+  );
+}
+
+const ICON = 16;
+const ICON_OVERLAP = 5;
+const ICONS_MAX = 3;
+
+const heldOn = (rows: FlowModel["liveHeld"], side: FlowSide): string[] =>
+  rows.filter((h) => h.side === side && (h.unread || (h.amount ?? 0) > 0)).map((h) => h.symbol);
+
+/** The width that holds either side's icons on any day, so the two bars start
+ *  level and stay put. */
+export function sideIconsWidth(model: FlowModel): number {
+  let n = 1;
+  for (const rows of [model.liveHeld, ...model.heldAt])
+    for (const side of ["collateral", "debt"] as const) n = Math.max(n, heldOn(rows, side).length);
+  const drawn = Math.min(n, ICONS_MAX + 1);
+  return drawn * (ICON + 4) - (drawn - 1) * ICON_OVERLAP;
+}
+
+/** A slim bar's side, at its left: the icons of what is held or owed. Once
+ *  nothing is, the last day's icons stand faint. */
+export function SideIcons({
+  side,
+  model,
+  stop,
+  assets,
+  partial,
+  width,
+}: {
+  side: FlowSide;
+  model: FlowModel;
+  stop: number;
+  assets: ReturnType<typeof assetsAt>;
+  partial?: string[];
+  width: number;
+}) {
+  const word = side === "collateral" ? model.labels.collateral : model.labels.debt;
+  const now = heldOn(assets.held, side);
+  let shown = now;
+  for (let i = Math.min(stop, model.heldAt.length - 1); i >= 0 && !shown.length; i--)
+    shown = heldOn(model.heldAt[i], side);
+  for (let i = 0; i < model.heldAt.length && !shown.length; i++) shown = heldOn(model.heldAt[i], side);
+  const said = `${word}: ${now.length ? listWords(now) : "none"}`;
+  return (
+    <span className="relative flex shrink-0" style={{ width }} data-flow-headline-row={side}>
+      <RevealTip className="focus-ring rounded-full" focusable label={said} tip={said}>
+        <span className={`flex ${now.length ? "" : "opacity-40"}`} title={said}>
+          <InlineAssetCluster
+            assets={shown.map((symbol) => ({ symbol, address: model.addresses?.[symbol] ?? null }))}
+            size={ICON}
+            overlap={ICON_OVERLAP}
+            max={ICONS_MAX}
+          />
+        </span>
+      </RevealTip>
+      <span className="absolute -right-2 -top-1 flex">
+        <Partial side={side} lines={partial} />
+      </span>
+    </span>
   );
 }
 
@@ -525,12 +586,12 @@ export function Rescaled({
         return (
           <div
             key={side}
-            className={i === 0 ? "" : "mt-3"}
+            className={`${slim ? "flex items-center gap-2.5" : ""} ${i === 0 ? "" : "mt-3"}`}
             data-flow-side={side}
             data-anatomy={side === "collateral" ? "F3.1" : "F3.2"}
           >
             {heads?.[side]}
-            <div className={`relative ${slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}`}>
+            <div className={`relative ${slim ? `min-w-0 flex-1 ${SLIM_BAR}` : heads ? "h-8" : "h-10 sm:h-11"}`}>
               <div
                 role="img"
                 aria-label={`${word}: ${spokenUsd(shownNow(st), u)}.`}

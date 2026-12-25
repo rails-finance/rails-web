@@ -460,6 +460,8 @@ export function PaneSplit({
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
   const scrubbing = useEventPaneState((s) => s.scrubbing);
+  const chartTab = useEventPaneState((s) => hasPaneTab("chart", s.parts));
+  const charts = chartTab || activity != null;
   // The scrubber is the Chart tab's bars, so no strip stands under the cards.
   const bare = useEventPaneState((s) => s.joined);
   // The rail is sized by the window, which a picture of the page has none of.
@@ -523,6 +525,13 @@ export function PaneSplit({
       )}
       <div className="min-w-0" {...(pane ? { "data-pane-list": synced ? "sync" : "free" } : {})}>
         {children}
+        {/* TradingView's notice, a condition of the charts' licence: these
+            pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
+        {pane && !still && charts && (
+          <p className="mt-6 text-[11px] text-rb-500" data-lw-attribution="pane">
+            <LwNotice />
+          </p>
+        )}
       </div>
       {pane && railed && !bare && (
         // Beside the pane it is a picture, drawn while a press moves the day.
@@ -674,7 +683,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         {why("figures")}
         <Slot name="risk" pane={pane} hidden={!!before || figureTab !== "risk"} />
         {joined && !before && figureTab === "risk" && riskAsked && why("chart")}
-        {joined && !before && figureTab === "risk" && !why("chart") && <PaneLwNotice />}
         <Slot
           name="figures"
           pane={pane}
@@ -689,9 +697,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       <>
         <Slot name="chart" pane={pane} hidden={!charted} />
         {why("chart")}
-        {/* TradingView's notice, a condition of the charts' licence: these
-            pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
-        {!why("chart") && <PaneLwNotice />}
       </>
     ),
     activity: activity && (
@@ -705,7 +710,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           </p>
         )}
         <Slot name="activity" pane={pane} hidden={!charted} />
-        {activity.read === "done" && <PaneLwNotice />}
       </>
     ),
     map: mapped && map,
@@ -778,15 +782,6 @@ export function PlaceCount({ className }: { className?: string }) {
 export function StandingSlot() {
   const pane = useEventPane();
   return pane && <Slot name="standing" pane={pane} />;
-}
-
-/** TradingView's notice under a chart the pane draws (H8.2's words). */
-function PaneLwNotice() {
-  return (
-    <p className="mt-3 text-[11px] text-rb-500" data-lw-attribution="pane">
-      <LwNotice />
-    </p>
-  );
 }
 
 /** The pane's foot, the same under every tab: the event's transaction and its

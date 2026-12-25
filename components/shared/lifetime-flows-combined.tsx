@@ -56,6 +56,8 @@ import {
   FlowBarsHeadsContext,
   FlowBarsSlimContext,
   Headline,
+  SideIcons,
+  sideIconsWidth,
   Rescaled,
   useWidth,
 } from "@/components/shared/lifetime-flows-busy";
@@ -1087,27 +1089,29 @@ export function CombinedFlows({
       partial={partialOf(side)}
     />
   );
-  const heads = {
-    collateral: (
-      <div
-        className={`${split ? "mb-1" : "mb-1.5"} flex items-center justify-between gap-3`}
-        data-flow-headline-row="collateral"
-      >
-        {bareHeadline("collateral")}
-        {/* Over the pane's charts one "?" explains both. */}
-        {split ? oldPrice : <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />}
-      </div>
-    ),
-    ...(hasDebt
-      ? {
-          debt: (
-            <div className={split ? "mb-1 mt-2.5" : "mb-1.5 mt-4"} data-flow-headline-row="debt">
-              {bareHeadline("debt")}
-            </div>
-          ),
-        }
-      : {}),
-  };
+  const iconsWidth = useMemo(() => (split ? sideIconsWidth(model) : 0), [split, model]);
+  const icons = (side: "collateral" | "debt") => (
+    <SideIcons side={side} model={model} stop={cur.stop} assets={assets} partial={partialOf(side)} width={iconsWidth} />
+  );
+  const heads = split
+    ? { collateral: icons("collateral"), debt: icons("debt") }
+    : {
+        collateral: (
+          <div className="mb-1.5 flex items-center justify-between gap-3" data-flow-headline-row="collateral">
+            {bareHeadline("collateral")}
+            <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />
+          </div>
+        ),
+        ...(hasDebt
+          ? {
+              debt: (
+                <div className="mb-1.5 mt-4" data-flow-headline-row="debt">
+                  {bareHeadline("debt")}
+                </div>
+              ),
+            }
+          : {}),
+      };
   // The protocol's changes inside the life, a marker a day (ruling 10).
   const changeDays = useMemo(() => changesByDay(model.changes, startDay, today), [model.changes, startDay, today]);
   // What both scrubbers draw: the upright one, and the one under the charts.
@@ -1145,7 +1149,11 @@ export function CombinedFlows({
   const paneHelp = {
     ...stackHelp,
     title: "How to read the bars and charts",
-    details: [{ bold: "The bars", text: barsHelp.intro }, ...(stackHelp.details ?? [])],
+    details: [
+      { bold: "The bars", text: barsHelp.intro },
+      ...(joined ? [{ bold: "Each day's bars", text: `${DAY_BARS_WORDS}. Days close together share a bar.` }] : []),
+      ...(stackHelp.details ?? []),
+    ],
   };
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
   const aloneHelp = lifetimeFlowsStackContent({ events: marks, charts: { value: false, price: priceBrief } });
@@ -1216,7 +1224,9 @@ export function CombinedFlows({
       <div className={split && !priceOnly ? "flex min-h-8 items-center justify-between gap-3" : undefined}>
         <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
         {split && !priceOnly && (
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-2">
+            {/* Over the pane's charts one "?" explains the bars too. */}
+            {oldPrice}
             <SectionHelp content={paneHelp} name="the bars and charts" anatomy="F7.1" extra={flowsKey} />
           </span>
         )}
@@ -2701,12 +2711,11 @@ function useJoinedBars(can: boolean): boolean {
   return on;
 }
 
-/** The balance chart's least height, and the room left under the bars. */
+/** The balance chart's height in the Chart tab: what the card has left over
+ *  the scrubber's bars, which end inside it in a short window. */
 const VALUE_MIN_H = 52;
-const BARS_ROOM = 8;
+const VALUE_MAX_H = 320;
 
-/** The balance chart's height in the Chart tab: less in a short window, so the
- *  scrubber's bars under it end inside the card. */
 function useBarsInView(slot: HTMLElement | null | undefined): number {
   const [height, setHeight] = useState(VALUE_H);
   const now = useRef(height);
@@ -2715,11 +2724,12 @@ function useBarsInView(slot: HTMLElement | null | undefined): number {
     const card = slot?.closest<HTMLElement>("[data-swipe-card]");
     if (!slot || !card) return setHeight(VALUE_H);
     const fit = () => {
-      const bars = slot.querySelector("[data-flow-marks-strip]")?.getBoundingClientRect();
-      if (!bars?.height) return;
-      const end = bars.bottom - card.getBoundingClientRect().top + card.scrollTop;
-      const room = card.clientHeight - BARS_ROOM - (end - now.current);
-      setHeight(Math.max(VALUE_MIN_H, Math.min(VALUE_H, Math.floor(room))));
+      if (!slot.querySelector("[data-flow-marks-strip]")?.clientHeight) return;
+      // A chosen bar's words come and go under the marks: they move nothing.
+      const words = slot.querySelector("[data-flow-bars-gap]")?.getBoundingClientRect().height ?? 0;
+      const end = slot.getBoundingClientRect().bottom - words - card.getBoundingClientRect().top + card.scrollTop;
+      const room = card.clientHeight - parseFloat(getComputedStyle(card).paddingBottom) - (end - now.current);
+      setHeight(Math.max(VALUE_MIN_H, Math.min(VALUE_MAX_H, Math.floor(room))));
     };
     const ro = new ResizeObserver(fit);
     ro.observe(card);
@@ -2880,6 +2890,9 @@ function RiskPriceChart({
     </div>
   );
 }
+
+/** How to read the scrubber's bars. */
+const DAY_BARS_WORDS = "Added or repaid above the line, withdrawn or borrowed below it";
 
 /** The bars' height in the Chart tab, and the longest each way. */
 const BARS_H = 136;
@@ -3168,15 +3181,11 @@ function MarksStrip({
   return (
     <div
       ref={ref}
-      className={flows ? "pt-2 max-md:order-first max-md:pb-4 max-md:pt-0" : "pt-1.5"}
+      className={flows ? "max-md:order-first max-md:pb-4" : "pt-1.5"}
+      {...(flows ? { role: "group", "aria-label": `What moved each day. ${DAY_BARS_WORDS}.` } : {})}
       data-flow-marks-strip={flows ? "bars" : ""}
       data-prov-exempt=""
     >
-      {flows && (
-        <p className="mb-1 text-xs text-rb-500" data-flow-bars-words={left ? "gap" : ""}>
-          {left ?? "Added or repaid above, withdrawn or borrowed below"}
-        </p>
-      )}
       {w > 0 && (
         <div style={{ width: w }}>
           <StripSlider
@@ -3250,6 +3259,11 @@ function MarksStrip({
             </div>
           </StripSlider>
         </div>
+      )}
+      {left && (
+        <p className="text-xs text-rb-500" data-flow-bars-gap="">
+          {left}
+        </p>
       )}
     </div>
   );
