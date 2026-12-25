@@ -42,6 +42,8 @@ export interface FamilyLife {
   /** The figures in every digit, where the rows hold them. `taken` is the
    *  collateral a liquidation took, its surplus included. */
   digits: Partial<Record<"redeemed" | "cleared" | "taken" | "seized" | "surplus" | "fees", DecimalSum>>;
+  /** `fees` is null for want of transactions the page did not ask for. */
+  feesNotAsked?: true;
   /** The unix seconds of the events each figure counts or adds. */
   times: Record<"redeemed" | "interest" | "fees" | "rateChanges" | "delegateJoins", number[]>;
 }
@@ -53,6 +55,8 @@ const leg = (r: LiquityReplayed, bucket: string) => r.legs.find((l) => l.bucket 
 export interface FamilyLifeOptions {
   /** Draws whose borrowing fee was not read (Liquity V1's flow events). */
   feesUnread?: number;
+  /** Of those, the draws whose transaction the page did not ask for. */
+  feesNotAsked?: number;
 }
 
 /** A Trove's last life from its whole history, in the flows' event shape;
@@ -140,6 +144,7 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     // A replay below zero is a split the rows do not add up to.
     interest: unsplit || interest < -DUST ? null : Math.max(0, interest),
     fees: (o.feesUnread ?? 0) > 0 ? null : fees,
+    ...((o.feesNotAsked ?? 0) > 0 ? { feesNotAsked: true as const } : {}),
     rateChanges: times.rateChanges.length,
     delegateJoins: times.delegateJoins.length,
     lastRate,

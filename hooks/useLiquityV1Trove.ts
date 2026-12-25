@@ -321,11 +321,8 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
 
   // The owner's transactions' receipts: each event's price at its block and
   // each draw's borrowing fee.
-  const flowReads = useLiquityV1EventReads(
-    useMemo(() => (lifeRows ? liquityV1FlowTxs(lifeRows) : null), [lifeRows]),
-    wallet,
-    flowRows,
-  );
+  const flowTxs = useMemo(() => (lifeRows ? liquityV1FlowTxs(lifeRows) : null), [lifeRows]);
+  const flowReads = useLiquityV1EventReads(flowTxs, wallet, flowRows);
   // ETH's price at each day's close: Liquity V2's WETH branch, from 19 May 2025.
   const daily = useLiquityDailyPrices("WETH");
   const mapped = useMemo(
@@ -333,11 +330,12 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       liquityV1FlowEvents({
         events: flowRows,
         reads: flowReads,
+        asked: flowTxs && new Set(flowTxs),
         daily: daily.obs,
         surplus: surplus && closingTx ? { tx: closingTx, eth: surplus.surplus, raw: surplus.surplusRaw } : null,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flowRows, flowReads, daily.obs, closingTx, surplus?.surplus, surplus?.surplusRaw],
+    [flowRows, flowTxs, flowReads, daily.obs, closingTx, surplus?.surplus, surplus?.surplusRaw],
   );
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);

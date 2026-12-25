@@ -4,12 +4,13 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import type { LlamalendFlowFacts } from "@/lib/llamalend/flows";
+import { LLAMALEND_BLOCK_READS, type LlamalendFlowFacts } from "@/lib/llamalend/flows";
 import { llamalendConverted } from "@/lib/llamalend/held-usd";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { formatNumber } from "@/lib/utils/format";
 import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { ExplainBullet, ExplainGroup, ExplainMore } from "@/components/shared/explain-groups";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = "https://docs.curve.finance/user/llamalend/overview";
 
@@ -145,6 +146,8 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
               `${count(p.nearest, "One event takes", "events take")} the nearest price read within ${NEAR_DAYS} days. `}
             {p.none > 0 &&
               `The ${collSymbol} at ${count(p.none, "one event", "events")} has no figure, with no price read within ${NEAR_DAYS} days. `}
+            {facts.notAsked > 0 &&
+              `${notAskedWords(facts.notAsked, p.nearest + p.none, ["event", "events"], "the price at the block", `the newest ${LLAMALEND_BLOCK_READS} blocks the server has not stored`)} `}
             Between events, a price more than {NEAR_DAYS} days old is stated as such.
           </p>
         )}

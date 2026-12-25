@@ -13,6 +13,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
+import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -94,11 +95,12 @@ interface TxPick {
 
 /** The reads for several transactions of one Trove, GROUP_BLOCKS a request,
  *  by the hash given; one that failed is absent. A read the page holds, or a
- *  card has in flight, is not asked for again. */
+ *  card has in flight, is not asked for again. `stop` drops the rest. */
 export async function loadLiquityV1EventReads(
   picks: readonly TxPick[],
   wallet: string,
   live: () => boolean = () => true,
+  stop?: AbortSignal,
 ): Promise<Map<string, LiquityV1EventRead>> {
   const out = new Map<string, LiquityV1EventRead>();
   const url = (p: TxPick) => eventReadUrl(p.tx, wallet) as string;
@@ -122,7 +124,8 @@ export async function loadLiquityV1EventReads(
       return body;
     },
   };
-  for (const [p, read] of await readGroups(cutGroups(need), groups, live, () => {})) out.set(p.tx, read);
+  for (const [p, read] of await readGroups(cutGroups(need), groups, live, () => {}, undefined, stop))
+    out.set(p.tx, read);
   return out;
 }
 
@@ -173,16 +176,17 @@ export function useLiquityV1EventReads(
 ): Map<string, LiquityV1EventRead> | null {
   const key = useMemo(() => (wallet && txHashes ? picksKey(txHashes, rows) : null), [wallet, txHashes, rows]);
   const [state, setState] = useState<{ key: string; reads: Map<string, LiquityV1EventRead> } | null>(null);
+  const stop = useLeaveSignal(wallet ?? "");
   useEffect(() => {
     if (key == null || !wallet) return;
     let live = true;
-    loadLiquityV1EventReads(picksOf(key), wallet, () => live).then((reads) => {
+    loadLiquityV1EventReads(picksOf(key), wallet, () => live, stop.current).then((reads) => {
       if (live) setState({ key, reads });
     });
     return () => {
       live = false;
     };
-  }, [key, wallet]);
+  }, [key, wallet, stop]);
   return key != null && state?.key === key ? state.reads : null;
 }
 

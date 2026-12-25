@@ -18,7 +18,10 @@ const { LIDO_LEND_PAGE_FIXTURE_NAMES, lidoLendPageFixturePath, readLidoLendPageF
 const { lidoLendPageParts } = await import("../../lib/lido-lend/rows.ts");
 const { settleSelfTransfers } = await import("../../lib/lido-lend/self-transfer.ts");
 const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
-const { morphoFlowMarks, morphoFlowReplay, morphoFlowTimeline } = await import("../../lib/morpho/flows.ts");
+const { morphoFlowMarks, morphoFlowReplay, morphoFlowTimeline, morphoUnpriced } = await import(
+  "../../lib/morpho/flows.ts"
+);
+const { morphoMissedDays } = await import("../../lib/morpho/price-days.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 const { WETH_WSTETH_MARKET: M } = await import("../../lib/lido-lend/deployment.ts");
 
@@ -257,21 +260,37 @@ test("a flow with no price within 7 days has no figure, and one within them name
   const { oraclePrice } = j.head.market;
   const flows = flowRows(parts(j).timeline, j.positions[0].owner);
   const read = new Map(Object.values(j.prices).map((p) => [p.priceBlock, oraclePrice]));
+  const unread = lidoLendFlowEvents(flows, M);
+  const missedOf = (es) =>
+    morphoMissedDays(
+      es,
+      es.map((e) => e.block),
+      (b) => read.has(b),
+    );
   const o = {
     loanSymbol: M.loan.symbol,
     collSymbol: M.collateral.symbol,
     lltv: M.lltv,
     now: j.head.market.timestamp,
     live: { price: oraclePrice },
-    fewDays: true,
+    missed: missedOf(unread),
     nearOnly: true,
   };
   const events = lidoLendFlowEvents(flows, M, read);
   const rp = morphoFlowReplay(events, o);
   assert.deepEqual([rp.replayed[0].price, rp.replayed[0].ownPrice], [null, false]);
   assert.ok(rp.replayed.slice(2).every((r) => r.price > 0));
-  const why = (es) => morphoFlowTimeline(es, o).days.flatMap((d) => (d.unsure ?? []).map((u) => u.why));
+  const why = (es) =>
+    morphoFlowTimeline(es, { ...o, missed: missedOf(es.map((e) => ({ ...e, price: null }))) }).days.flatMap((d) =>
+      (d.unsure ?? []).map((u) => u.why),
+    );
   assert.match(why(events)[0], /has no figure: the oracle was not read within 7 days of it/);
+  const days = new Set(events.map((e) => Math.floor(e.ts / 86_400)));
+  const cut = { ...o, missed: new Map([...days].map((d) => [d, "unasked"])) };
+  const said = morphoFlowTimeline(events, cut).days.flatMap((d) => (d.unsure ?? []).map((u) => u.why));
+  assert.match(said[0], /has no figure: the page did not ask for that day's price, and read none within 7 days of it/);
+  assert.equal(morphoUnpriced(rp, cut.missed).notAsked, morphoUnpriced(rp).near + morphoUnpriced(rp).none);
+  assert.equal(morphoUnpriced(rp, o.missed).notAsked, 0);
   // The first flow within reach of the next priced day.
   const DAY = 86_400;
   const near = events.map((e, i) => (i < 2 ? { ...e, ts: e.ts + 16 * DAY } : e));

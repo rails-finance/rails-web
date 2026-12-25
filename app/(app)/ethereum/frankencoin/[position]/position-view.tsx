@@ -17,6 +17,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
+import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
@@ -188,9 +189,10 @@ export default function FrankencoinPositionView({
 
   // Start the receipt reads the cards will ask for as soon as the rows land,
   // so an opened mint or challenge has its figures in place.
+  const leave = useLeaveSignal(position);
   useEffect(() => {
-    if (frankEvents.length > 0) prefetchFrankencoinEventReads(frankEvents);
-  }, [frankEvents]);
+    if (frankEvents.length > 0) prefetchFrankencoinEventReads(frankEvents, leave.current);
+  }, [frankEvents, leave]);
 
   // The clone's parent (PositionOpened names it).
   const cloneParent = useMemo(

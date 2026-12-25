@@ -132,6 +132,27 @@ export function morphoPriceDayBlocks(
   return [...new Set(pick.slice(0, Math.max(0, cap)).map((d) => d.block))].sort((a, b) => a - b);
 }
 
+/** Why a day has no price: the page did not ask for it, or its read failed. */
+export type MorphoDayMiss = "unasked" | "unread";
+
+/** The days with neither a stored price nor an answer: `wanted` the blocks
+ *  asked for, `answered` whether a block's read came back. */
+export function morphoMissedDays(
+  rows: readonly MorphoPriceRow[],
+  wanted: readonly number[],
+  answered: (block: number) => boolean,
+  closes: ReadonlyMap<number, number> = NO_CLOSES,
+): Map<number, MorphoDayMiss> {
+  const asked = new Set(wanted);
+  const out = new Map<number, MorphoDayMiss>();
+  for (const d of morphoPriceDays(rows)) {
+    if (d.stored != null || closes.has(d.day)) continue;
+    if (!asked.has(d.block)) out.set(d.day, "unasked");
+    else if (!answered(d.block)) out.set(d.day, "unread");
+  }
+  return out;
+}
+
 /** Ascending blocks in requests of at most `size`, oldest first, so a new
  *  day changes only the last request and the earlier ones stay cached. */
 export function morphoPriceChunks(blocks: readonly number[], size = MORPHO_PRICES_PER_REQUEST): number[][] {

@@ -10,7 +10,9 @@
 import {
   MORPHO_PRICE_DAYS,
   type MorphoClosePrice,
+  type MorphoDayMiss,
   morphoDayPriceMap,
+  morphoMissedDays,
   morphoPriceChunks,
   morphoPriceDayBlocks,
   type MorphoPriceRow,
@@ -102,6 +104,8 @@ export interface MorphoDayPrices {
   closes: MorphoCloses | null;
   /** Days whose request failed. */
   unread: number;
+  /** Each day the read left without an answer, and why. */
+  missed: ReadonlyMap<number, MorphoDayMiss>;
 }
 
 /** The days' prices: the store's closes where the market has a series, then
@@ -150,5 +154,6 @@ export async function readMorphoDayPrices(o: {
     map: morphoDayPriceMap(o.bare, reads, byDay),
     closes: stored.length > 0 ? { prices: stored, unstored: morphoUnstoredDays(o.bare, reads, byDay, today) } : null,
     unread,
+    missed: morphoMissedDays(o.bare, wanted, (b) => had.blocks.has(b), byDay),
   };
 }

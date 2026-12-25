@@ -212,7 +212,7 @@ export interface CTokenFlowRow {
   nearest?: CTokenRead;
   /** Why the row has no price of its own, where the page asked: the oracle gave
    *  none at the block, or the read failed. */
-  noPrice?: "none" | "unread";
+  noPrice?: "none" | "unread" | "unasked";
   /** Whether the account's owner made the transaction (false: a liquidator,
    *  the sender of a transfer). Default true. */
   byOwner?: boolean;
@@ -701,7 +701,9 @@ const noPriceWhy = (brand: string, symbol: string, why: CTokenFlowRow["noPrice"]
     ? `${brand}'s oracle gave no ${symbol} price at this block`
     : why === "unread"
       ? `The ${symbol} price at this block was not read`
-      : "";
+      : why === "unasked"
+        ? `The page did not ask for the ${symbol} price at this block`
+        : "";
 const andThen = (why: string): string => (why ? `${why}: ` : "");
 const onDay = (day: number | undefined): string => (day != null ? ` on ${dayWords(day)}` : "");
 
@@ -734,7 +736,9 @@ function ctokenLeg(brand: string, r: CTokenReplayed, l: { bucket: string; amount
       ? `no price: the oracle answered none for the ${r.ev.symbol} market at block ${at(r.ev.block)}, and none was read within 7 days of it`
       : r.farPrice
         ? `no price: the nearest one read for the ${r.ev.symbol} market is ${farWords(r.farPrice)}, more than 7 days from block ${at(r.ev.block)}`
-        : `no price: the ${r.ev.symbol} price at block ${at(r.ev.block)} was not read, nor one within 7 days of it`
+        : r.ev.noPrice === "unasked"
+          ? `no price: the page did not ask for the ${r.ev.symbol} price at block ${at(r.ev.block)}, and read none within 7 days of it`
+          : `no price: the ${r.ev.symbol} price at block ${at(r.ev.block)} was not read, nor one within 7 days of it`
     : composed
       ? `${composed} at block ${at(r.ev.block)}`
       : r.ownPrice
@@ -873,12 +877,14 @@ function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
         ? `${rp.brand}'s oracle gave no ${r.ev.symbol} price at this block`
         : r.ev.noPrice === "unread"
           ? `the ${r.ev.symbol} price at this block was not read`
-          : "no price is read at this block";
+          : r.ev.noPrice === "unasked"
+            ? `the page did not ask for the ${r.ev.symbol} price at this block`
+            : "no price is read at this block";
     const why = r.ownPrice
       ? null
       : r.price > 0
         ? `${otherPriceNote(r, r.ev.noPrice != null)}: ${unpriced}.`
-        : `left out of the dollar figures: ${unpriced}, nor one within 7 days of it.`;
+        : `left out of the dollar figures: ${unpriced}, ${r.ev.noPrice === "unasked" ? "and read none" : "nor one"} within 7 days of it.`;
     const unsure =
       why && r.legs.length > 0 ? balances.map((b) => ({ side: b.side, why, symbol: r.ev.symbol, held: true })) : [];
     return {
@@ -1432,17 +1438,19 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
 }
 
 /** How many rows with a flow took the nearest price on their market, how many their own block's, and how many none. */
-export function ctokenPricing(rp: CTokenFlowReplay): { own: number; nearest: number; none: number } {
+export function ctokenPricing(rp: CTokenFlowReplay): { own: number; nearest: number; none: number; notAsked: number } {
+  let notAsked = 0;
   let own = 0;
   let nearest = 0;
   let none = 0;
   for (const r of rp.replayed) {
     if (!r.legs.some((l) => !ACCRUAL_KEYS.has(l.bucket))) continue;
+    if (!r.ownPrice && r.ev.noPrice === "unasked") notAsked++;
     if (r.ownPrice) own++;
     else if (leftOut(r)) none++;
     else nearest++;
   }
-  return { own, nearest, none };
+  return { own, nearest, none, notAsked };
 }
 
 /** The leg's sign in its side's sum: an outflow subtracts. */

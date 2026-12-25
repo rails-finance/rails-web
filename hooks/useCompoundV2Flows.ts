@@ -47,7 +47,6 @@ import {
   compoundV2PricePairs,
   compoundV2RowPrices,
   priceKey,
-  COMPOUND_V2_PRICE_PAIRS,
 } from "@/lib/compound-v2/flows";
 import type { CTokenVocab } from "@/lib/shared/ctoken-flows";
 import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
@@ -136,7 +135,10 @@ export interface CompoundV2FlowsFacts {
   nearest: number;
   /** Why those took it: the page asks for no more than 400 prices, or the
    *  server stores none at their blocks. */
-  nearestWhy: "cap" | "stored" | "unread";
+  nearestWhy: "stored" | "unread";
+  /** Rows at another price or none whose block's price the page did not ask
+   *  for: past COMPOUND_V2_PRICE_PAIRS. */
+  notAsked?: number;
   /** Rows with a flow and no dollar figure: their price was not read, nor one
    *  near it. */
   noFigure?: number;
@@ -337,7 +339,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     if (!source || !prices) return null;
     const made = compoundV2FlowRows(source, prices);
     // Each row the read had no price for says why.
-    return read?.none ? compoundV2PricedRows(made, new Set(pairs), { prices, none: read.none }) : made;
+    return read?.none ? compoundV2PricedRows(made, new Set(pairs), { prices, none: read.none }, true) : made;
   }, [source, prices, read, pairs]);
 
   // The daily store, one read per page: each market's series from its first
@@ -560,11 +562,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       borrower: replay.borrower,
       priced: pricing.own,
       nearest: pricing.nearest,
-      nearestWhy: rows.some((r) => r.noPrice === "unread")
-        ? "unread"
-        : pairs.length >= COMPOUND_V2_PRICE_PAIRS
-          ? "cap"
-          : "stored",
+      nearestWhy: rows.some((r) => r.noPrice === "unread") ? "unread" : "stored",
+      notAsked: pricing.notAsked,
       noFigure: pricing.none,
       ethEra: compoundV2EthEraRows(rows),
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation").length,
@@ -576,7 +575,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       fixed: [...fixed],
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, pairs, live, unread, p.fixedPrices, dailyPrices]);
+  }, [replay, rows, live, unread, p.fixedPrices, dailyPrices]);
   const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read

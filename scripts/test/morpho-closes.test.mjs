@@ -384,7 +384,7 @@ for (const closes of [closesOn([0, 1, 2, 30, 31]), null])
     const rows = [deposit(0, 0, 10), deposit(5, 1, null), deposit(16, 2, null), deposit(31, 3, 41)];
     const { rp, m, t, grain } = flowsOf(rows, 33, closes);
     assert.deepEqual(rp.replayed.map((r) => r.price), [10, closes ? 12 : 10, null, 41]); // prettier-ignore
-    assert.deepEqual(morphoUnpriced(rp), { near: 1, none: 1 });
+    assert.deepEqual(morphoUnpriced(rp), { near: 1, none: 1, notAsked: 0 });
     const why = t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why);
     assert.match(
       why[0],

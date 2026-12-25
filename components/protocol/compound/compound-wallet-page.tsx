@@ -437,6 +437,7 @@ function MarketSection({
                   <div className="space-y-2 text-sm text-rb-500">
                     <CompoundFlowsNote
                       facts={flows.facts}
+                      asksFor={flows.asksFor}
                       baseSymbol={market.baseSymbol}
                       ethQuoted={market.quoteUnit === "ETH"}
                     />

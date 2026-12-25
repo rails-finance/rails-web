@@ -121,15 +121,18 @@ export const compoundV2UnpricedPairs = (rows: readonly CTokenFlowRow[], tx: stri
 ];
 
 /** Those rows with what the read answered: their own price, or why they have
- *  none. */
+ *  none. `whole`: no other source prices the rows, so one outside `asked` was
+ *  not asked for. */
 export function compoundV2PricedRows(
   rows: readonly CTokenFlowRow[],
   asked: ReadonlySet<string>,
   got: CompoundV2PricesRead,
+  whole = false,
 ): CTokenFlowRow[] {
   return rows.map((r) => {
     const pair = pairOf(r);
-    if (r.price != null || !asked.has(pair)) return r;
+    if (r.price != null) return r;
+    if (!asked.has(pair)) return whole ? { ...r, noPrice: "unasked" as const } : r;
     const price = got.prices.get(pair);
     if (price == null) return { ...r, noPrice: got.none.has(pair) ? ("none" as const) : ("unread" as const) };
     const { nearest: _, ...own } = r;

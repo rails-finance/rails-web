@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { CompoundFlowFacts } from "@/lib/compound/flows";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = {
   ACCOUNTS: "https://docs.compound.xyz/collateral-and-borrowing/",
@@ -14,12 +15,14 @@ const DOCS = {
 
 export interface CompoundFlowsNoteProps {
   facts: CompoundFlowFacts | null;
+  /** The blocks whose prices the page asks for, in words. */
+  asksFor: string;
   baseSymbol: string;
   /** The market's prices are quoted in ETH (cWETHv3). */
   ethQuoted: boolean;
 }
 
-export function CompoundFlowsNote({ facts, baseSymbol, ethQuoted }: CompoundFlowsNoteProps): ReactNode {
+export function CompoundFlowsNote({ facts, asksFor, baseSymbol, ethQuoted }: CompoundFlowsNoteProps): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
   const roles = facts?.roles;
   const two = roles ? roles.collateral || roles.debt : true;
@@ -88,6 +91,9 @@ export function CompoundFlowsNote({ facts, baseSymbol, ethQuoted }: CompoundFlow
               : "Every event is valued at the prices at its block. "}
           {facts.noFigure > 0
             ? `${n(facts.noFigure, "One event has", "events have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals leave ${facts.noFigure === 1 ? "it" : "them"} out. `
+            : ""}
+          {facts.notAsked > 0
+            ? `${notAskedWords(facts.notAsked, facts.nearest + facts.noFigure, ["event", "events"], "the prices at the block", asksFor)} `
             : ""}
           {facts.between === "store"
             ? "Between events each asset is valued at Comet's price feed at the end of each day; the last stop takes the price feed at the latest block."

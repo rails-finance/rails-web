@@ -335,7 +335,13 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
         "—"
       ),
     tip:
-      charged != null ? w.chargedTip(life.fees ? amount(life.fees) : null) : p.interestFree ? w.feesUnread : w.unsplit,
+      charged != null
+        ? w.chargedTip(life.fees ? amount(life.fees) : null)
+        : p.interestFree
+          ? life.feesNotAsked
+            ? w.feesNotAsked
+            : w.feesUnread
+          : w.unsplit,
   });
   return figures;
 }
