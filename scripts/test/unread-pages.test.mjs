@@ -114,6 +114,16 @@ test("a side with no figure on its line: no dot, its tag at the pane's top", opt
   await ctx.close();
 });
 
+test("the zeros before a side holds anything are not its last figure", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width: 800, height: 400 } });
+  const last = (debt) => page.evaluate((d) => window.t.last(d), debt);
+  assert.equal(await last([0, 0, null]), null);
+  assert.equal(await last([0, null, 0, null]), null);
+  assert.equal(await last([0, 8, null]), 8);
+  assert.equal(await last([8, 0, null]), 0);
+  await ctx.close();
+});
+
 for (const [family, how] of [
   ["morpho", "read"],
   ["compound-v2", "refused"],

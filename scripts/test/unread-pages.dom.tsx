@@ -12,7 +12,7 @@ import {
 import MorphoPositionView from "@/app/(app)/ethereum/morpho/[positionId]/position-view";
 import CompoundV2PositionView from "@/app/(app)/ethereum/compound-v2/[wallet]/position-view";
 import SparkPositionDetail from "@/app/(app)/ethereum/spark/[wallet]/position-view";
-import { ScrubberMark } from "@/components/shared/lifetime-flows-lw";
+import { lastFigure, ScrubberMark } from "@/components/shared/lifetime-flows-lw";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PositionCardStripProvider, useProtocolRowWords } from "@/components/shared/position-card-strip";
 import { ReceiptRegistry } from "@/components/shared/provenance";
@@ -182,6 +182,9 @@ const Menu = () => h("div", { id: "menu", className: "relative z-50" }, useProto
       .draw(target as Any);
     return { heights, drawn };
   },
+  /** A side's last figure by the last day of the values given, one a day. */
+  last: (debt: (number | null)[]) =>
+    lastFigure({ points: debt.map((d, i) => ({ to: i, debt: d })) } as Any, "debt", debt.length - 1),
   /** The colours of the dots drawn in the value pane, the first of the chart. */
   dots: () => {
     const top = document.querySelector('[data-flow-scale-labels="value"]')!.getBoundingClientRect().top;

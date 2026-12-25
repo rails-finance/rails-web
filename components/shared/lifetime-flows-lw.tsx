@@ -173,6 +173,9 @@ function dayAt(c: IChartApi, g: Grid, px: number): number {
   return Math.floor(ts / DAY_S);
 }
 
+/** Where a side's line starts: its first point above zero, -1 with none. */
+const lineStart = (points: LineScale["points"], k: Side) => points.findIndex((p) => (p[k] ?? 0) > 0);
+
 /** The value line of one side: no line before the side
  *  first holds anything, the step up from zero at the first event's day (or at
  *  its first point above zero), each point at its day's close, a segment into
@@ -182,7 +185,7 @@ function sideVerts(model: FlowModel, scale: LineScale, k: Side, today: number): 
   const pts = scale.points;
   const n = pts.length;
   const out: Verts = { v: [], kind: [] };
-  const first = pts.findIndex((p) => (p[k] ?? 0) > 0);
+  const first = lineStart(pts, k);
   if (first < 0) return out;
   const oldAt = (i: number) =>
     i < n - 1 &&
@@ -207,9 +210,11 @@ function sideVerts(model: FlowModel, scale: LineScale, k: Side, today: number): 
   return out;
 }
 
-/** A side's last figure on its line by a day's close, or null. */
-function lastFigure(scale: LineScale, k: Side, day: number): number | null {
-  return scale.points.findLast((p) => p.to <= day && p[k] != null)?.[k] ?? null;
+/** A side's last figure on its line by a day's close, or null: the zeros
+ *  before the side first holds anything are not on it. */
+export function lastFigure({ points }: Pick<LineScale, "points">, k: Side, day: number): number | null {
+  const first = lineStart(points, k);
+  return first < 0 ? null : (points.findLast((p, i) => i >= first && p.to <= day && p[k] != null)?.[k] ?? null);
 }
 
 /** The price line's solid and dotted pieces as one line of vertices, each
