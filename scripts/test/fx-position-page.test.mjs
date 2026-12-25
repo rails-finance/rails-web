@@ -144,7 +144,7 @@ test("an event with no price takes the nearest within 7 days, else its collatera
   assert.equal(u.pricing.none, 1);
   assert.deepEqual([...new Set(u.legs)], ["stETH"]);
   assert.deepEqual(u.stands, [[0, null]]);
-  assert.match(u.why.join(), /stETH at this event has no figure: .*nor one within 7 days of it\./);
+  assert.match(u.why.join(), /stETH has no figure at an event where .*nor one within 7 days of it\./);
   assert.deepEqual(u.before, ["nearest", u.beforePrice, -4]);
   assert.deepEqual(u.far, ["none", null, null]);
 });

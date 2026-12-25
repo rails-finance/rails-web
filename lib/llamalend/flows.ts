@@ -675,8 +675,8 @@ const tolOf = (amount: number, decimals: number) => Math.max(1000 / 10 ** decima
 /** Why a row's price is not its block's: the day it is from, or that it has none. */
 const unpricedWhy = (symbol: string, r: LlamalendReplayed): string =>
   r.near != null
-    ? `${symbol} priced at the AMM's oracle price of ${formatDate(r.near * DAY_S)}, the nearest: the one at this event's block was not read.`
-    : `${symbol} at this event has no figure: the AMM's oracle price at its block was not read, nor one within ${NEAR_DAYS} days of it.`;
+    ? `${symbol} priced at the AMM's oracle price of ${formatDate(r.near * DAY_S)}, the nearest: the one at the event's block was not read.`
+    : `${symbol} has no figure at an event where the AMM's oracle price at the block was not read, nor one within ${NEAR_DAYS} days of it.`;
 
 /** A collateral leg at its row's price; with none it has no figure. */
 const collLeg = (r: LlamalendReplayed, l: LlamalendLeg, symbol: string, grain: number): FlowLeg =>
