@@ -288,7 +288,7 @@ export function MorphoMarketPositionView({
             wallet,
             chain: d.chainId,
             vault: vaultOwner,
-            position: named ? { market: named } : loading ? "reading" : null,
+            position: named ? { market: named } : loading ? "reading" : {},
           }}
           assets={stripAssets}
           priceReason={ORACLE_USD_REASON[d.session]}
