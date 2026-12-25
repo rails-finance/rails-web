@@ -130,7 +130,10 @@ function MoreVaults({ vaults }: { vaults: MorphoMapMoreVault[] }) {
             ) : (
               <span className="text-foreground">{v.name}</span>
             )}
-            <span>{v.live ? (v.share ? `Open · ${v.share} of the vault` : "Open") : "Closed"}</span>
+            <span>
+              {v.live ? (v.share ? `Open · ${v.share} of the vault` : "Open") : "Closed"}
+              {v.asOf && ` · ${v.asOf}`}
+            </span>
           </li>
         ))}
       </ul>

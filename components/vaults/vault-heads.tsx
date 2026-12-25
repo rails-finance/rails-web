@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import type { PositionCardHead } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { CensusAsOf } from "@/components/vaults/census-as-of";
 import { VaultVenueMark, type VaultVenue } from "@/components/vaults/vault-venue-mark";
 import { COMPACT_FROM, CompactFigure } from "@/components/vaults/stat-amount";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -456,7 +457,9 @@ export function vaultHeads({
       ) : c.holders === 0 ? (
         "no holder yet"
       ) : (
-        <Prov info={vaultHoldersProv(v, c)}>{`${n(c.live)} open`}</Prov>
+        <>
+          <Prov info={vaultHoldersProv(v, c)}>{`${n(c.live)} open`}</Prov> <CensusAsOf at={c.loadedAt} />
+        </>
       ),
   });
   return heads;

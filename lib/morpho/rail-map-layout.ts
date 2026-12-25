@@ -71,6 +71,8 @@ export interface MorphoRailVaultGroup {
   family: "metamorpho" | "vault-v2" | null;
   title: string;
   holding: string | null;
+  /** "as of 14 Dec" under it, where the holding's census is over two days old. */
+  asOf: string | null;
   closed: boolean;
   counted: boolean;
 }
@@ -191,7 +193,9 @@ function overviewView(groups: readonly MorphoRailGroup[], state: RailViewState):
     // stored has no routes: its zone holds its title and lines alone.
     zones: groups.map((g) => {
       const note =
-        g.kind === "vault" ? [g.holding, g.counted ? null : MORPHO_VAULT_NOT_STORED].filter((x) => x != null) : [];
+        g.kind === "vault"
+          ? [g.holding, g.asOf, g.counted ? null : MORPHO_VAULT_NOT_STORED].filter((x) => x != null)
+          : [];
       return {
         key: g.key,
         name: g.title,

@@ -111,6 +111,8 @@ export interface MorphoRailVaultJson {
   live?: boolean;
   /** Null where the server has no census of the vault. */
   census_block?: string | null;
+  /** When that census was written, ISO; absent on an older answer. */
+  census_at?: string | null;
   /** Holder-to-holder Transfers; null where `counts` is "not stored". */
   transfer_count?: number | null;
   deposits?: number | null;
@@ -198,6 +200,7 @@ export interface MorphoRailVaultRead {
   sharePpm: number | null;
   live: boolean;
   censusBlock: string | null;
+  censusAt: string | null;
   transferCount: number | null;
   deposits: number | null;
   withdraws: number | null;
@@ -443,6 +446,7 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
           sharePpm: numOrNull(v.share_ppm),
           live: v.live !== false,
           censusBlock: str(v.census_block),
+          censusAt: str(v.census_at),
           transferCount: numOrNull(v.transfer_count),
           deposits: numOrNull(v.deposits),
           withdraws: numOrNull(v.withdraws),

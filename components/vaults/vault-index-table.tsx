@@ -60,6 +60,7 @@ import {
 } from "@/components/vaults/vault-heads";
 import { notifyUrlChanged, useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
+import { CensusAsOf } from "@/components/vaults/census-as-of";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
 import { vaultDisplayName, type VaultStanding, type VaultSummary } from "@/lib/vaults/summary";
 import { measuredYield, yieldPct, YIELD_LABEL, type VaultYield } from "@/lib/vaults/yield";
@@ -544,7 +545,19 @@ export function VaultIndexTable({
                     ) : null,
                     head("yield")?.sub,
                   )}
-                  {cell("holders", "Holders", holders)}
+                  {cell(
+                    "holders",
+                    "Holders",
+                    holders && (
+                      <>
+                        {holders}
+                        <CensusAsOf
+                          at={c?.loadedAt}
+                          className="block text-[11px] font-normal leading-tight text-rb-500"
+                        />
+                      </>
+                    ),
+                  )}
                   <DataTableCell label="Steward" valign="middle" className="whitespace-nowrap" data-col="steward">
                     {v.steward ? (
                       <span

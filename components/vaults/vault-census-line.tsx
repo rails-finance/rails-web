@@ -1,7 +1,7 @@
 // The one line under the section rail on both vault listings: how many
 // positions the census holds, across how many vaults, how many of them are
-// still holding shares, the block membership was swept to, and the block the
-// cards' live figures were read at.
+// still holding shares, the block membership was swept to with its day, and the
+// block the cards' live figures were read at.
 //
 // IT STATES ONLY WHAT THE PAGE READ. Everything a reader needs in order to
 // trust the line — the completeness proof, what the value sort orders, the
@@ -20,6 +20,7 @@
 // `listing-truncation-and-timeline-axes`).
 
 import type { VaultCensusRow } from "@/lib/aave-vaults/vault-position";
+import { censusDays } from "@/lib/vaults/census-age";
 import { BlockRef } from "@/components/shared/block-ref";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -51,6 +52,7 @@ export function VaultCensusLine({
         <BlockRef block={blocks[0]} /> to <BlockRef block={blocks[blocks.length - 1]} />
       </>
     );
+  const days = censusDays(census);
   const participants = census.reduce((s, c) => s + c.participants, 0);
   const liveCount = census.reduce((s, c) => s + c.liveCount, 0);
   const vaultCount = countHeldOnly ? census.filter((c) => c.participants > 0).length : census.length;
@@ -64,6 +66,7 @@ export function VaultCensusLine({
         <span className="tabular-nums" data-census-block>
           {blockLine}
         </span>
+        {days && <span data-census-days=""> ({days})</span>}
         {blockNumber != null ? (
           <>
             {" · "}cards read live at{" "}

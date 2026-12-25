@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/date";
 import { assetText } from "@/lib/shared/vault-amount-text";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { stripChangeProv, stripYoungProv, type StripTile } from "@/lib/vaults/strip-provenance";
+import { censusDays } from "@/lib/vaults/census-age";
 import { vaultHoldersProv } from "@/lib/vaults/row-provenance";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import {
@@ -290,6 +291,7 @@ export function VaultStrip({
   yieldFigure?: VaultYield;
 }) {
   const c = v.census;
+  const censusOn = c && censusDays([c]);
   const holdersMeasured = strip != null && "from" in strip.holders.window;
   const holdersYoung = strip != null && "none" in strip.holders.window && strip.holders.window.none === "young";
   // Holders: the store's series once it serves one; until then the census's
@@ -299,7 +301,10 @@ export function VaultStrip({
       <span data-strip-census="none">no census</span>
     ) : (
       <span data-strip-census={c.atBlock}>
-        <Prov info={vaultHoldersProv(v, c)}>{`${n(c.holders)} holders at the last census`}</Prov>; no daily series yet
+        <Prov
+          info={vaultHoldersProv(v, c)}
+        >{`${n(c.holders)} holders at the ${censusOn ? `census of ${censusOn}` : "last census"}`}</Prov>
+        ; no daily series yet
       </span>
     );
   return (

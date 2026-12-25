@@ -130,6 +130,8 @@ export const isVaultPositionShape = (v: string): v is VaultPositionShape =>
 export interface VaultPositionCensus {
   /** The block the sweep ran to. Every field beside it is at that block. */
   block: number;
+  /** When the vault's census row was written; absent where its header was not read. */
+  loadedAt?: string;
   /** `balanceOf(holder)` at the census block, in raw share units. */
   balance: string;
   /** Was that balance above zero at the census block? */
