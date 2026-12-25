@@ -15,10 +15,15 @@ const { fetchCometEventPrices, cometAsksFor } = await get("lib/api/fetch-compoun
 const { compoundFlowReplay, compoundFlowFacts, compoundFlowTimeline, compoundFocusEvents, compoundSideBalances } =
   await get("lib/compound/flows.ts");
 const { CompoundFlowsNote } = await get("components/protocol/compound/compound-flows-note.tsx");
+const { compoundFlowEvents, compoundPriceBlocks, COMPOUND_PRICE_READS } = await get("lib/compound/flows.ts");
+const { compoundV2FlowRows, compoundV2PricePairs, COMPOUND_V2_PRICE_PAIRS } = await get("lib/compound-v2/flows.ts");
+const { CompoundV2FlowsNote } = await get("components/protocol/compound-v2/compound-v2-flows-note.tsx");
+const { LIDO_LEND_FLOW_PRICE_DAYS } = await get("lib/lido-lend/flows.ts");
 const { noTotalWords } = await get("lib/shared/sheet-usd-rows.ts");
 const { compoundV2PricedRows } = await get("lib/compound-v2/flow-stretch.ts");
-const { morphoMissedDays, morphoPriceDayBlocks } = await get("lib/morpho/price-days.ts");
-const { liquityV1FlowEvents } = await get("lib/liquity-v1/flows.ts");
+const { MORPHO_PRICE_DAYS, morphoMissedDays, morphoPriceDayBlocks } = await get("lib/morpho/price-days.ts");
+const { liquityV1FlowEvents, liquityV1FlowTxs } = await get("lib/liquity-v1/flows.ts");
+const { LIQUITY_V1_RECEIPT_READS } = await get("lib/liquity-v1/receipt-reads.ts");
 const { LiquityV1FlowsNote } = await get("lib/shared/liquity-flows-explanation.tsx");
 
 const DAY = 86_400;
@@ -166,6 +171,121 @@ test("Liquity V1: draws, prices and gas past the cap are counted apart from a fa
   assert.deepEqual(f.notAsked, { fees: 2, prices: 2, gas: 2 });
   assert.deepEqual(flows(null).notAsked, { fees: 0, prices: 0, gas: 0 });
   const said = text(LiquityV1FlowsNote({ ...f, daily: false, life: null }));
-  for (const noun of ["draws", "events", "transactions"])
+  for (const noun of ["draws", "events"])
     assert.match(said, new RegExp(`did not ask for the transaction of 2 of those 3 ${noun}: it asks for at most 250 `));
 });
+
+test("Liquity V1's gas line reads right for one transaction and for several", () => {
+  const say = (unread, notAsked) =>
+    text(
+      LiquityV1FlowsNote({
+        prices: { block: 1, dayClose: 0, nearest: 0 },
+        daily: false,
+        feesUnread: 0,
+        redistributions: 0,
+        life: null,
+        gas: { eth: 0, txs: 4, unread },
+        notAsked: { fees: 0, prices: 0, gas: notAsked },
+      }),
+    );
+  assert.match(say(1, 0), /The gas of one was not read, so no total is given here\.$/);
+  assert.match(say(1, 1), /The gas of one was not read, .* The page did not ask for that transaction: /);
+  assert.match(say(3, 2), /The gas of 3 of them was not read, .* did not ask for 2 of those 3 transactions: /);
+});
+
+test("Compound V2 keeps the reason of the rows it did ask about", () => {
+  const facts = { priced: 5, nearest: 10, nearestWhy: "stored", ethEra: 0, liquidations: 0, fixed: [], borrower: true };
+  const say = (notAsked) => text(CompoundV2FlowsNote({ facts: { ...facts, notAsked } }));
+  assert.match(say(0), /, since no price is stored at its block\. /);
+  assert.match(
+    say(3),
+    /, since no price is stored at its block or the page did not ask for it\. .* 3 of those 10 rows/,
+  );
+  assert.doesNotMatch(say(10), /, since /);
+});
+
+// Each family at its limit, and one past it.
+const many = (n, data, protocol) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `e${i}`,
+    txHash: `0x${String(i).padStart(64, "0")}`,
+    blockNumber: 1000 + i,
+    timestamp: T0 + i * DAY,
+    flows: [],
+    context: { protocol, data: data(i) },
+  }));
+const LIMITS = {
+  "Compound V3": [
+    COMPOUND_PRICE_READS,
+    250,
+    (n) => {
+      const events = many(
+        n,
+        () => ({ eventType: "supply", assetSymbol: "USDC", assetsDelta: "1", isBase: true }),
+        "compound",
+      );
+      const asked = new Set(compoundPriceBlocks(compoundFlowEvents(events, "0xb", 6)));
+      return compoundFlowEvents(events, "0xb", 6, null, null, asked).filter((e) => e.notAsked).length;
+    },
+  ],
+  "Compound V2": [
+    COMPOUND_V2_PRICE_PAIRS,
+    400,
+    (n) => {
+      const events = many(
+        n,
+        () => ({ eventType: "mint", market: "eth", marketSymbol: "ETH", side: "supply" }),
+        "compound-v2",
+      );
+      const got = { prices: new Map(), none: new Set() };
+      const asked = new Set(compoundV2PricePairs(events, new Map()));
+      const rows = compoundV2PricedRows(compoundV2FlowRows(events, null), asked, got, true);
+      return rows.filter((r) => r.noPrice === "unasked").length;
+    },
+  ],
+  ...Object.fromEntries(
+    [
+      ["Morpho", MORPHO_PRICE_DAYS, 250],
+      ["Lido Lend", LIDO_LEND_FLOW_PRICE_DAYS, 12],
+    ].map(([name, cap, limit]) => [
+      name,
+      [
+        cap,
+        limit,
+        (n) => {
+          const rows = Array.from({ length: n }, (_, i) => ({ ts: T0 + i * DAY, block: i, price: null, collDelta: 1 }));
+          const missed = morphoMissedDays(rows, morphoPriceDayBlocks(rows, cap), () => false);
+          assert.equal(missed.size, n);
+          return [...missed.values()].filter((m) => m === "unasked").length;
+        },
+      ],
+    ]),
+  ),
+  "Liquity V1": [
+    LIQUITY_V1_RECEIPT_READS,
+    250,
+    (n) => {
+      const events = many(
+        n,
+        (i) => ({
+          eventType: i ? "adjustTrove" : "openTrove",
+          collAfter: "10",
+          debtAfter: String(2000 + i * 100),
+          debtDelta: "100",
+        }),
+        "liquity-v1",
+      );
+      const asked = new Set(liquityV1FlowTxs(events));
+      const f = liquityV1FlowEvents({ events, reads: new Map(), asked, daily: null, surplus: null });
+      assert.equal(f.feesUnread, n);
+      assert.deepEqual(f.notAsked, { fees: f.notAsked.fees, prices: f.notAsked.fees, gas: f.notAsked.fees });
+      return f.notAsked.fees;
+    },
+  ],
+};
+for (const [name, [cap, limit, left]] of Object.entries(LIMITS))
+  test(`${name}: nothing is left out at ${limit}, and one is at ${limit + 1}`, () => {
+    assert.equal(cap, limit);
+    assert.equal(left(limit), 0);
+    assert.equal(left(limit + 1), 1);
+  });

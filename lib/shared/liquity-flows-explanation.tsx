@@ -105,8 +105,12 @@ const fmtGasEth = (eth: number): string => (eth < 0.001 ? eth.toFixed(6) : eth.t
 
 const RECEIPTS_ASKED = `at most ${LIQUITY_V1_RECEIPT_READS} of the owner's transactions the server has not stored`;
 /** The transactions a line has just counted that the page did not ask for. */
-const notAskedOf = (k: number | undefined, of: number, nouns: readonly [string, string]): string =>
-  k ? ` ${notAskedWords(k, of, nouns, "the transaction", RECEIPTS_ASKED)}` : "";
+const notAskedOf = (
+  k: number | undefined,
+  of: number,
+  nouns: readonly [string, string],
+  what: string | null = "the transaction",
+): string => (k ? ` ${notAskedWords(k, of, nouns, what, RECEIPTS_ASKED)}` : "");
 
 /** The Explanation lines for a Liquity V1 Trove life (lib/liquity-v1/flows.ts). */
 export function LiquityV1FlowsNote({
@@ -169,7 +173,7 @@ export function LiquityV1FlowsNote({
         <p data-liquity-v1-flows-gas="">
           {gas.unread === 0
             ? `The owner's ${n(gas.txs, "transaction", "transactions")} on this life paid ${fmtGasEth(gas.eth)} ETH in gas. A redemption's or a liquidation's gas is paid by its caller.`
-            : `Each of the owner's transactions states its gas on its card. ${n(gas.unread, "One", "of them")} were not read, so no total is given here.${notAskedOf(notAsked?.gas, gas.unread, ["one", "transactions"])}`}
+            : `Each of the owner's transactions states its gas on its card. The gas of ${n(gas.unread, "one", "of them")} was not read, so no total is given here.${notAskedOf(notAsked?.gas, gas.unread, ["transaction", "transactions"], null)}`}
         </p>
       )}
     </div>

@@ -15,6 +15,15 @@ const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLoca
 /** "a, b and c". */
 const list = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
+/** Why the rows at another price are not at their block's: nothing here where
+ *  the page asked for none of them, which the count after it says. */
+function since(f: CompoundV2FlowsFacts): string {
+  const left = f.notAsked ?? 0;
+  if (left >= f.nearest + (f.noFigure ?? 0)) return "";
+  const why = f.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block";
+  return `, since ${why}${left > 0 ? " or the page did not ask for it" : ""}`;
+}
+
 export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | null }): ReactNode {
   const borrower = facts?.borrower ?? true;
   const liquidated = (facts?.liquidations ?? 0) > 0;
@@ -70,7 +79,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} ${facts.noFigure == null ? "the nearest priced row's price on its market" : "the nearest price in time on its market, within 7 days: another row's or a day's close"}${facts.notAsked ? "" : `, since ${facts.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block"}`}. `
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} ${facts.noFigure == null ? "the nearest priced row's price on its market" : "the nearest price in time on its market, within 7 days: another row's or a day's close"}${since(facts)}. `
             : facts.noFigure
               ? ""
               : "Every row is valued at the oracle price at its block. "}

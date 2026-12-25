@@ -24,6 +24,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { isCompoundEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { CometMarket } from "@/lib/compound/asset-catalog";
 import {
+  COMPOUND_PRICE_READS,
   collAsset,
   compoundAssets,
   compoundFlowEvents,
@@ -57,9 +58,6 @@ import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
 import { withChanges } from "@/lib/shared/flows-changes";
 
 const DAY_S = 86_400;
-/** At most this many blocks' price reads per position; the rest take the
- *  price nearest in time within 7 days, and the Explanation counts them. */
-export const COMPOUND_PRICE_READS = 250;
 
 export interface CompoundFlowsInput {
   /** The page's events in this market, when they are the whole history;

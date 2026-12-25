@@ -210,10 +210,18 @@ export function compoundFlowEvents(
   });
 }
 
+/** At most this many blocks' price reads per position; the rest take the
+ *  price nearest in time within 7 days, and the Explanation counts them. */
+export const COMPOUND_PRICE_READS = 250;
+
 /** The blocks whose prices the replay needs read, newest first, each once,
  *  at most `cap`. The viewed event's stands in for the oldest where the cap
  *  leaves it out. */
-export function compoundPriceBlocks(events: CompoundFlowEvent[], cap = 250, viewed: number | null = null): number[] {
+export function compoundPriceBlocks(
+  events: CompoundFlowEvent[],
+  cap = COMPOUND_PRICE_READS,
+  viewed: number | null = null,
+): number[] {
   const out: number[] = [];
   const seen = new Set<number>();
   for (let i = events.length - 1; i >= 0 && out.length < cap; i--) {
