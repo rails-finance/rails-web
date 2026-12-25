@@ -165,10 +165,16 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
     [grouped, todayDay],
   );
   const missedDays = useMemo(() => new Set(missed.map((m) => m.day)).size, [missed]);
+  const missedForGood = useMemo(
+    () =>
+      grouped != null &&
+      grouped.missed.every((m) => grouped.final.has(m) || !(Math.floor(m.timestamp / DAY_S) < todayDay)),
+    [grouped, todayDay],
+  );
   const ofDays = useMemo(() => daysOf([...picks, ...extra]), [picks, extra]);
   useEffect(() => {
-    levelReads.set({ missed: missedDays > 0 ? { days: missedDays, of: ofDays } : null });
-  }, [levelReads, missedDays, ofDays]);
+    levelReads.set({ missed: missedDays > 0 ? { days: missedDays, of: ofDays, final: missedForGood } : null });
+  }, [levelReads, missedDays, missedForGood, ofDays]);
   const hasGroups = p.reader?.groups != null;
   const bare = useMemo(() => (t && hasGroups ? { ...t, levelReads } : t), [t, hasGroups, levelReads]);
   return useMemo(() => {

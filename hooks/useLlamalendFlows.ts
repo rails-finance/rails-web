@@ -323,7 +323,13 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   const missed = useMemo(() => new Set(grouped?.missed.map((m) => m.blockNumber)), [grouped]);
   useEffect(() => {
     levelReads.set({
-      missed: grouped?.missed.length ? { days: daysOf(grouped.missed), of: daysOf(bandBlocks ?? []) } : null,
+      missed: grouped?.missed.length
+        ? {
+            days: daysOf(grouped.missed),
+            of: daysOf(bandBlocks ?? []),
+            final: grouped.final.size === grouped.missed.length,
+          }
+        : null,
     });
   }, [levelReads, grouped, bandBlocks]);
   // Each change to the market's discounts or policy, marked on the events

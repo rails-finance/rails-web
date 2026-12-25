@@ -19,9 +19,9 @@ const opts = { skip: browser ? false : "Chromium did not start" };
 after(() => browser?.close());
 
 const all = Array.from({ length: 24 }, (_, i) => i);
-async function open(failing) {
+async function open(failing, refused = [], unusable = []) {
   const { page } = await openPage(browser, { html: shell(""), js });
-  await page.evaluate((f) => window.t.mount(f), failing);
+  await page.evaluate((a) => window.t.mount(...a), [failing, refused, unusable]);
   const get = (f, ...a) => page.evaluate(([f, a]) => window.t[f](...a), [f, a]);
   /** Answer the next request, once it is out. */
   const answer = async (n) => {
@@ -80,6 +80,47 @@ test("with every block missed it says so, and never that there is no price to sh
   await says("24 of 24 days not read.");
   assert.equal(await page.locator("[data-flow-level-none]").count(), 0);
   assert.equal(await get("days"), null);
+});
+
+test("days refused for good are said, with no button and no second request", opts, async () => {
+  const { page, get, answer, says } = await open([], [1005, 1006]);
+  await page.locator('[data-flow-level-toggle="ask"]').click();
+  await answer(1);
+  await answer(2);
+  await says("2 of 24 days can’t be read.");
+  assert.equal(await page.getByRole("button", { name: "Try again" }).count(), 0);
+  assert.deepEqual(
+    await get("days"),
+    all.filter((d) => ![5, 6].includes(d)),
+  );
+  await page.waitForTimeout(2_300);
+  assert.equal((await get("urls")).length, 2);
+});
+
+test("Try again leaves out what is refused, and goes after one press that brings the same answer", opts, async () => {
+  const { page, get, answer, says } = await open([1020], [1005], [1007]);
+  const button = page.getByRole("button", { name: "Try again" });
+  await page.locator('[data-flow-level-toggle="ask"]').click();
+  for (const n of [1, 2, 3]) await answer(n);
+  await says("3 of 24 days not read.");
+  assert.deepEqual((await get("urls"))[2], [1007, 1020]);
+  await get("mend");
+  await button.click();
+  for (const n of [4, 5]) await answer(n);
+  await says("2 of 24 days can’t be read.");
+  assert.deepEqual((await get("urls")).slice(3), [[1007, 1020], [1007]]);
+  assert.equal(await button.count(), 0);
+});
+
+test("a call that fails again keeps the button", opts, async () => {
+  const { page, answer, says } = await open([1005]);
+  const button = page.getByRole("button", { name: "Try again" });
+  await page.locator('[data-flow-level-toggle="ask"]').click();
+  for (const n of [1, 2, 3]) await answer(n);
+  await button.click();
+  for (const n of [4, 5]) await answer(n);
+  await says("1 of 24 days not read.");
+  assert.equal(await button.count(), 1);
 });
 
 // ── The gap's days ──────────────────────────────────────────────────────────

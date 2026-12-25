@@ -1885,7 +1885,8 @@ function useLevelReads() {
 const readingWords = ({ done, days }: { done: number; days: number }) =>
   `Reading ${done} of ${days} ${days === 1 ? "day" : "days"}`;
 
-/** The days the line has a gap for, and the button that asks for them again. */
+/** The days the line has a gap for, and the button that asks for them again
+ *  where asking can help. */
 function MissedLevels() {
   const { reading, missed, again } = useLevelReads();
   if (!missed) return null;
@@ -1893,6 +1894,10 @@ function MissedLevels() {
     <span className="inline-flex min-h-6 items-center" data-flow-level-missed={missed.days}>
       {reading ? (
         <span role="status">{readingWords(reading)}</span>
+      ) : missed.final ? (
+        <span role="status">
+          {missed.days} of {missed.of} {missed.of === 1 ? "day" : "days"} can’t be read.
+        </span>
       ) : (
         <TryAgain ask={again} inLine>
           {missed.days} of {missed.of} {missed.of === 1 ? "day" : "days"} not read.

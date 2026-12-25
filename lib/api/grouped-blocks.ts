@@ -5,7 +5,8 @@
 // RULES.
 // - Each block is asked of rails-server by itself, whose store is keyed by
 //   block: one it holds is not read from the chain again in another group.
-// - A block that fails answers null and the others keep theirs.
+// - A block that fails answers null and the others keep theirs. One the route
+//   refuses for good (400, 404) is named in `refused` too.
 // - No block is started after STOP_STARTING_MS, and the answer leaves by
 //   ANSWER_BY_MS with what is done, the rest null: the browser gives up at 25 s
 //   (lib/shared/level-reads.ts). The code assumes the function may run that long.
@@ -44,6 +45,7 @@ export async function answerBlocks(
 
   const bodies = new Map<string, unknown>();
   const caches: (string | null)[] = [];
+  const refused: string[] = [];
   let left = false;
   let next = 0;
   const worker = async () => {
@@ -55,6 +57,7 @@ export async function answerBlocks(
       if (tx) url.searchParams.set("tx", tx);
       try {
         const res = await one(new NextRequest(url, { headers: request.headers }));
+        if (!left && (res.status === 400 || res.status === 404)) refused.push(name);
         const body = res.ok ? ((await res.json()) as { chainStale?: boolean } | null) : null;
         // `chainStale` is a route's 200 for a read that failed.
         if (body == null || body.chainStale || left) continue;
@@ -73,10 +76,16 @@ export async function answerBlocks(
   clearTimeout(timer);
   left = true;
 
-  const answer: GroupedAnswer = { reads: Object.fromEntries(picks.map((p) => [p.name, bodies.get(p.name) ?? null])) };
+  const answer: GroupedAnswer = {
+    reads: Object.fromEntries(picks.map((p) => [p.name, bodies.get(p.name) ?? null])),
+    ...(refused.length ? { refused: [...refused] } : {}),
+  };
   if (bodies.size < picks.length)
-    // With nothing read at all the group failed.
-    return Response.json(answer, { status: bodies.size === 0 ? 502 : 200, headers: { "Cache-Control": "no-store" } });
+    // With no block answered at all the group failed.
+    return Response.json(answer, {
+      status: bodies.size + refused.length === 0 ? 502 : 200,
+      headers: { "Cache-Control": "no-store" },
+    });
   const named = caches.filter((c): c is string => !!c);
   if (named.length < caches.length) return Response.json(answer);
   const cache = named.reduce((a, b) => (lifeOf(b) < lifeOf(a) ? b : a));

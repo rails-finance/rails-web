@@ -49,6 +49,7 @@ const server = {
   chainReads: 0,
   asked: [],
   failing: new Set(),
+  refusing: new Map(),
   live: new Set(),
   most: 0,
 };
@@ -138,6 +139,8 @@ const upstream = http.createServer(async (req, res) => {
   server.most = Math.max(server.most, ++open);
   await new Promise((go) => setTimeout(go, 3));
   open--;
+  const no = server.refusing.get(block);
+  if (no) return res.writeHead(no.status, { "content-type": "application/json" }).end(JSON.stringify(no.body));
   // An Aave V4 answer of 5xx stops the web asking for 30 s; a 4xx does not.
   if (server.failing.has(block)) return res.writeHead(u.pathname.includes("aave-v4") ? 404 : 502).end("{}");
   if (!server.store.has(req.url)) {
@@ -181,7 +184,7 @@ const quiet = console.error;
 console.error = () => {};
 after(() => (console.error = quiet));
 
-const { readGroups, cutGroups, fewestGroups } = await import(ROOT + "lib/shared/level-reads.ts");
+const { readGroups, cutGroups, fewestGroups, noneUnread } = await import(ROOT + "lib/shared/level-reads.ts");
 const { answerBlocks } = await import(ROOT + "lib/api/grouped-blocks.ts");
 const { GROUP_BLOCKS, parseBlocks } = await import(ROOT + "lib/shared/grouped-blocks.ts");
 const { ctokenHealthReader } = await import(ROOT + "lib/shared/ctoken-health.ts");
@@ -250,7 +253,15 @@ const run = (reader, picks) =>
     () => {},
   );
 beforeEach(() => {
-  Object.assign(server, { store: new Map(), chainReads: 0, asked: [], failing: new Set(), live: new Set(), most: 0 });
+  Object.assign(server, {
+    store: new Map(),
+    chainReads: 0,
+    asked: [],
+    failing: new Set(),
+    refusing: new Map(),
+    live: new Set(),
+    most: 0,
+  });
   sent.length = 0;
 });
 
@@ -387,3 +398,34 @@ test("a governance change's block has a route of its own on Aave V3, and no requ
     "/api/chain/aave-v3/position-state",
   ]);
 });
+
+for (const [name, market] of [
+  ["aave-v3", "core"],
+  ["spark", "spark"],
+])
+  test(`${name}: a block with no such event is refused for good; one not settled yet is not`, async () => {
+    const picks = picksOf(3);
+    const [gone, early] = picks.map((p) => p.blockNumber);
+    server.refusing.set(gone, { status: 404, body: { code: "event_not_found" } });
+    server.refusing.set(early, { status: 409, body: { code: "not_settled" } });
+    const { groups } = aaveV3HealthReader(WALLET, market);
+    const answer = await route(groups.url(picks));
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+    const { reads, refused } = await answer.json();
+    assert.deepEqual(refused, [groups.name(picks[0])]);
+    assert.equal(Object.values(reads).filter((x) => x == null).length, 2);
+
+    // A group refused whole is an answer, and is not asked again.
+    const alone = await route(groups.url([picks[0]]));
+    assert.equal(alone.status, 200);
+    const unread = noneUnread();
+    await readGroups(
+      cutGroups([picks[0]]),
+      groups,
+      () => true,
+      () => {},
+      unread,
+    );
+    assert.deepEqual([...unread.refused], [picks[0]]);
+    assert.equal(sent.length, 1);
+  });

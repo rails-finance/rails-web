@@ -4,13 +4,22 @@
 // started by its caller's groups, asked again for what was missed by "Try
 // again", and told to the button's place as they come.
 
-import { useCallback, useEffect, useState } from "react";
-import { daysOf, fewestGroups, readGroups, type GroupedReads, type LevelReads } from "@/lib/shared/level-reads";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  daysOf,
+  fewestGroups,
+  noneUnread,
+  readGroups,
+  type GroupedReads,
+  type LevelReads,
+} from "@/lib/shared/level-reads";
 
 /** What the groups answered, once every pick has been asked for. */
 export interface LevelGroups<P, R> {
   reads: { pick: P; read: R }[];
   missed: P[];
+  /** The missed ones no press can fill. */
+  final: ReadonlySet<P>;
 }
 
 /** `key` names the reads and every pick in `groups`; a null `f` asks for
@@ -31,6 +40,9 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
     () => setPressed((was) => ({ on: stands, times: was.on === stands ? was.times + 1 : 1 })),
     [stands],
   );
+  // By name, for these reads: the picks no press can fill, and those answered
+  // to no use the last time they were asked for.
+  const past = useRef({ on: "", final: new Set<string>(), unusable: new Set<string>() });
   useEffect(() => {
     told.again = again;
   }, [told, again]);
@@ -41,10 +53,13 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
     const all = cut.flat();
     if (all.length === 0) return;
     let live = true;
+    if (past.current.on !== stands) past.current = { on: stands, final: new Set(), unusable: new Set() };
+    const { final, unusable } = past.current;
     // "Try again" counts the days it asks for.
-    const asked = round > 0 ? all.filter((p) => f.held(p) == null) : all;
+    const asked = round > 0 ? all.filter((p) => f.held(p) == null && !final.has(f.name(p))) : all;
     const days = daysOf(asked);
     const start = setTimeout(async () => {
+      const unread = noneUnread<P>();
       const got = await readGroups(
         round > 0 ? fewestGroups(asked, f) : cut,
         f,
@@ -52,8 +67,16 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
         (done) => {
           if (live) told.set({ reading: { done: days - daysOf(asked.filter((p) => !done.has(p))), days } });
         },
+        unread,
       );
       if (!live) return;
+      for (const p of unread.refused) final.add(f.name(p));
+      for (const p of asked) {
+        const name = f.name(p);
+        if (!unread.unusable.has(p)) unusable.delete(name);
+        else if (round > 0 && unusable.has(name)) final.add(name);
+        else unusable.add(name);
+      }
       const reads: { pick: P; read: R }[] = [];
       const missed: P[] = [];
       for (const pick of [...all].sort((a, b) => a.blockNumber - b.blockNumber)) {
@@ -62,7 +85,7 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
         else missed.push(pick);
       }
       told.set({ reading: null });
-      setResult({ stands, reads, missed });
+      setResult({ stands, reads, missed, final: new Set(missed.filter((p) => final.has(f.name(p)))) });
     });
     return () => {
       live = false;

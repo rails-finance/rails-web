@@ -10,6 +10,8 @@
 //   reads did one by one, so rails-server meets no more at once than before.
 // - A block missed is asked once more after RETRY_AFTER_MS, then stays missed
 //   until the reader presses "Try again", which asks for the missed ones alone.
+// - "Try again" is offered only where asking can help: not for a block the route
+//   refuses for good, nor for one whose answer was as unusable after a press.
 
 import { blockName, GROUP_BLOCKS, type GroupedAnswer } from "@/lib/shared/grouped-blocks";
 import { heldRead, keepRead } from "@/lib/shared/health-reads";
@@ -78,12 +80,21 @@ export function fewestGroups<P>(items: readonly P[], f: Pick<GroupedReads<P, unk
   return [...byRoute.values()].flatMap((ps) => cutGroups(ps));
 }
 
-async function ask(url: string): Promise<GroupedAnswer["reads"] | null> {
+/** The picks that were answered and are missing all the same. */
+export interface Unread<P> {
+  /** Refused for good. */
+  refused: Set<P>;
+  /** Answered with something the family does not take. */
+  unusable: Set<P>;
+}
+export const noneUnread = <P>(): Unread<P> => ({ refused: new Set(), unusable: new Set() });
+
+async function ask(url: string): Promise<GroupedAnswer | null> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), READ_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ac.signal });
-    return res.ok ? (((await res.json()) as GroupedAnswer | null)?.reads ?? null) : null;
+    return res.ok ? ((await res.json()) as GroupedAnswer | null) : null;
   } catch {
     return null;
   } finally {
@@ -96,12 +107,14 @@ let turn: Promise<void> = Promise.resolve();
 const inTurn = (job: () => Promise<void>): Promise<void> => (turn = turn.then(job, job));
 
 /** Every pick's answer, a missed one absent; `live` false stops before the next
- *  group. `progress` is told the picks answered so far. */
+ *  group. `progress` is told the picks answered so far, and `unread` takes those
+ *  answered to no use. */
 export async function readGroups<P, R>(
   groups: readonly (readonly P[])[],
   f: GroupedReads<P, R>,
   live: () => boolean,
   progress: (done: ReadonlyMap<P, R>) => void,
+  unread: Unread<P> = noneUnread(),
 ): Promise<Map<P, R>> {
   const got = new Map<P, R>();
   const all = groups.flat();
@@ -120,17 +133,21 @@ export async function readGroups<P, R>(
         const need = g.filter((p) => !got.has(p));
         if (need.length === 0 || !live()) return;
         const job = () => ask(f.url(need));
-        const reads = await (f.slot ? f.slot(job) : job());
+        const answer = await (f.slot ? f.slot(job) : job());
         for (const p of need) {
-          const body = reads?.[f.name(p)];
+          const name = f.name(p);
+          const body = answer?.reads?.[name];
           const r = body == null ? null : f.keep(p, body);
           if (r != null) got.set(p, r);
+          else if (answer?.refused?.includes(name)) unread.refused.add(p);
+          if (body != null && r == null) unread.unusable.add(p);
+          else unread.unusable.delete(p);
         }
         progress(got);
       });
   };
   await pass(groups);
-  const missed = all.filter((p) => !got.has(p));
+  const missed = all.filter((p) => !got.has(p) && !unread.refused.has(p));
   if (missed.length > 0 && live()) {
     await new Promise((go) => setTimeout(go, RETRY_AFTER_MS));
     await pass(fewestGroups(missed, f));
@@ -145,8 +162,9 @@ export const daysOf = (picks: Iterable<{ timestamp: number }>): number =>
 export interface LevelReadsState {
   /** The reads under way: the days asked for, and those answered. */
   reading: { done: number; days: number } | null;
-  /** The days the line has a gap for: not read, after the reads ended. */
-  missed: { days: number; of: number } | null;
+  /** The days the line has a gap for, after the reads ended; `final` where
+   *  asking again cannot fill any of them. */
+  missed: { days: number; of: number; final: boolean } | null;
 }
 const IDLE: LevelReadsState = { reading: null, missed: null };
 

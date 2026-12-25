@@ -37,6 +37,9 @@ const series = {
 } as unknown as FlowPriceSeries;
 
 const failing = new Set<number>();
+// Refused for good; answered with nothing the family takes.
+const refused = new Set<number>();
+const unusable = new Set<number>();
 const urls: string[] = [];
 let answers: (() => void)[] = [];
 window.fetch = (async (url: string) => {
@@ -44,9 +47,12 @@ window.fetch = (async (url: string) => {
   await new Promise<void>((go) => answers.push(go));
   const blocks = new URL(url, "http://x").searchParams.get("blocks")!.split(",").map(Number);
   const reads = Object.fromEntries(
-    blocks.map((b) => [b, failing.has(b) ? null : { block: b, factors: { eth: 0.8, dai: 0 } }]),
+    blocks.map((b) => [
+      b,
+      failing.has(b) || refused.has(b) ? null : unusable.has(b) ? {} : { block: b, factors: { eth: 0.8, dai: 0 } },
+    ]),
   );
-  return { ok: true, json: async () => ({ reads }) };
+  return { ok: true, json: async () => ({ reads, refused: blocks.filter((b) => refused.has(b)).map(String) }) };
 }) as unknown as typeof fetch;
 
 let drawn: FlowTimeline | null = null;
@@ -79,8 +85,10 @@ function Page() {
   );
 }
 (window as unknown as { t: unknown }).t = {
-  mount(blocks: number[]) {
+  mount(blocks: number[], never: number[] = [], odd: number[] = []) {
     for (const b of blocks) failing.add(b);
+    for (const b of never) refused.add(b);
+    for (const b of odd) unusable.add(b);
     flushSync(() => createRoot(document.getElementById("root")!).render(h("section", null, h(Page))));
   },
   mend: () => failing.clear(),

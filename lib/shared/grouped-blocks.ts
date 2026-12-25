@@ -7,9 +7,11 @@
  *  nothing stored answers well inside the browser's wait. */
 export const GROUP_BLOCKS = 12;
 
-/** A grouped answer: each named block's own answer, null where it was missed. */
+/** A grouped answer: each named block's own answer, null where it was missed,
+ *  and the names whose answer is a refusal that asking again cannot change. */
 export interface GroupedAnswer {
   reads: Record<string, unknown>;
+  refused?: string[];
 }
 
 /** A pick's name in a request and its answer: its block, with its transaction
