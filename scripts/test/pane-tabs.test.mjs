@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FLOWS_PARTS, failedParts, hasPaneTab, paneWhy, shownPaneTab, withRetry } from "../../lib/shared/pane-tabs.ts";
 
-const ALL = ["figures", "chart", "activity", "map"];
+const ALL = ["chart", "figures", "activity", "map"];
 const drawn = { chart: "drawn", flows: "drawn" };
 
 test("a position with no flows has no Chart or activity tab", () => {
@@ -27,6 +27,20 @@ test("a history being read, failed or unread keeps every tab and says so", () =>
     assert.ok(paneWhy("chart", FLOWS_PARTS[k]), k);
     assert.equal(paneWhy("figures", FLOWS_PARTS[k]), null, k);
   }
+});
+
+test("with no tab asked for the pane stands on Chart where there is one to draw or wait for", () => {
+  assert.equal(shownPaneTab(null, drawn), "chart");
+  assert.equal(shownPaneTab(null, FLOWS_PARTS.reading), "chart");
+  assert.equal(
+    shownPaneTab(
+      null,
+      withRetry(FLOWS_PARTS.failed, () => {}),
+    ),
+    "chart",
+  );
+  for (const k of ["none", "failed", "unread"]) assert.equal(shownPaneTab(null, FLOWS_PARTS[k]), "figures", k);
+  assert.equal(shownPaneTab(null, { chart: "drawn", flows: { why: "Every event is on one day." } }), "figures");
 });
 
 test("a drawn tab says nothing", () => {

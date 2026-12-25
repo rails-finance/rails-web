@@ -31,7 +31,7 @@
 // On a Liquity V2 and an Ebisu Trove and an Aave V3 account the tabs are the
 // pane's beside the timeline (P), at 1280 and 390:
 //
-//   p. the strip under the pane's cards reads Figures, Chart, Redemptions (on a
+//   p. the strip under the pane's cards reads Chart, Figures, Redemptions (on a
 //      Trove; then Map, where maps are drawn), each a tab controlling the one
 //      card in view; Figures has its second row, Overview, Collateral, Debt,
 //      Risk and limits. Under Overview the event's sheet stands with its
@@ -68,26 +68,26 @@ const PANE_SUBJECTS = [
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
-    tabs: ["Figures", "Chart", "Redemptions"],
+    tabs: ["Chart", "Figures", "Redemptions"],
     map: true,
   },
   {
     name: "Ebisu WBTC …647638",
     path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
-    tabs: ["Figures", "Chart", "Redemptions"],
+    tabs: ["Chart", "Figures", "Redemptions"],
   },
   {
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
-    tabs: ["Figures", "Chart"],
+    tabs: ["Chart", "Figures"],
   },
   {
     name: "SparkLend 0x0298…ad71",
     path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
-    tabs: ["Figures", "Chart"],
+    tabs: ["Chart", "Figures"],
   },
 ];
 /** The second row under Figures (lib/shared/figure-tabs.ts), the same on each. */

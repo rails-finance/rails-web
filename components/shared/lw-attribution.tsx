@@ -2,8 +2,8 @@
 // reference/asset-key-map.md, "The chart engine"): the NOTICE word for word
 // with a link to tradingview.com, in the site's footers on every page (Miles,
 // 26 Oct 2026), which the README at v5.2.1 accepts in place of the chart's
-// attribution logo. A position page with a pane draws no footer, so the pane
-// carries it under its chart and its activity chart (ui-jobs 1140,
+// attribution logo. A position page with a pane draws no footer, so it
+// stands under the page's timeline (ui-jobs 1140,
 // components/shared/event-pane.tsx).
 
 /** The NOTICE file of tradingview/lightweight-charts at v5.2.1, word for word (its

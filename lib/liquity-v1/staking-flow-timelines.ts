@@ -86,8 +86,8 @@ function stakeBuckets(): FlowBucket[] {
   return [
     { key: D.staked, label: "Staked", event: "Stake", side: "collateral", dir: "in" },
     { key: D.unstaked, label: "Unstaked", event: "Unstake", side: "collateral", dir: "out" },
-    { key: D.lusdIn, label: "LUSD paid in", event: "", side: "debt", dir: "in" },
-    { key: D.lusdOut, label: "LUSD paid out", event: "", side: "debt", dir: "out" },
+    { key: D.lusdIn, label: "LUSD paid in", event: "", flow: "interest", side: "debt", dir: "in" },
+    { key: D.lusdOut, label: "LUSD paid out", event: "", flow: "movement", side: "debt", dir: "out" },
   ];
 }
 

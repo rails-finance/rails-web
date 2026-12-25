@@ -96,7 +96,15 @@ export function fluidFlowBuckets(borrower: boolean): FlowBucket[] {
     },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md): it
     // moves on most events, so no event's name is its own.
-    { key: FL.earned, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: FL.earned,
+      label: "Interest earned",
+      event: "",
+      flow: "interest",
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     {
       key: FL.collOut,
       label: borrower ? "Collateral withdrawn" : "Withdrawn",
@@ -118,7 +126,15 @@ export function fluidFlowBuckets(borrower: boolean): FlowBucket[] {
   if (borrower)
     out.push(
       { key: FL.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
-      { key: FL.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+      {
+        key: FL.accrued,
+        label: "Interest accrued",
+        event: "",
+        flow: "interest",
+        side: "debt",
+        dir: "in",
+        hatch: "dashes",
+      },
       { key: FL.repaid, label: "Repaid", event: "Payback", side: "debt", dir: "out" },
       {
         key: FL.debtLiquidated,

@@ -94,13 +94,14 @@ function depositBuckets(): FlowBucket[] {
       key: D.burned,
       label: "Burned by liquidations",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "out",
       tone: "liquidation",
       hatch: "forward",
     },
-    { key: D.ethIn, label: "ETH paid in", event: "", side: "debt", dir: "in" },
-    { key: D.ethOut, label: "ETH paid out", event: "", side: "debt", dir: "out" },
+    { key: D.ethIn, label: "ETH paid in", event: "", flow: "interest", side: "debt", dir: "in" },
+    { key: D.ethOut, label: "ETH paid out", event: "", flow: "movement", side: "debt", dir: "out" },
   ];
 }
 

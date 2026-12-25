@@ -13,7 +13,7 @@
 // compiling until it is answered. A tab with no part does not show. Nothing
 // here asks which protocol it is drawing.
 
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import {
   ChainTruthTimeline,
   lifeCountOf,
@@ -34,7 +34,7 @@ import { PageCover, PageWaitStatus, usePageWait } from "@/components/shared/posi
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
-import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { LifeCount } from "@/lib/shared/life-count-store";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { PageWaitingContext } from "@/components/shared/position-page/page-shown";
@@ -58,9 +58,9 @@ export interface PositionFlows
   again?: () => void;
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
-  /** The same history over these events alone, by event id: the strip marks
-   *  what the timeline's filters leave. Undefined where the page holds no
-   *  event to tell by, and the strip keeps the life. Memoised by the page. */
+  /** The same history over these events alone, by event id. This page does not
+   *  read it: under a filter the strip takes its days from the list
+   *  (lib/shared/match-days.ts). */
   over: (events: ReadonlySet<string>) => FlowTimeline | null | undefined;
   /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
@@ -119,17 +119,6 @@ export function PositionPage({
   still = false,
 }: PositionParts) {
   const flows = featureOn(flowsPart);
-  const { isFiltered, displayedEvents, gapped } = timeline.tl;
-  const over = flows?.timeline?.daysOnly ? undefined : flows?.over;
-  const drawn = flows?.timeline != null;
-  const marks = useMemo(() => {
-    // A list with gaps holds some of the matches: the scrubber keeps the life.
-    if (!isFiltered || gapped || !drawn || !over) return null;
-    const left = over(new Set(displayedEvents.map((e) => e.id)));
-    if (left === undefined) return null;
-    const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
-    return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
-  }, [isFiltered, gapped, drawn, over, displayedEvents]);
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
   // A position with no event has nothing to filter, scrub or select: the page
@@ -168,7 +157,7 @@ export function PositionPage({
                         againstHolding={flows.againstHolding}
                         scrubber={
                           flows.timeline ? (
-                            <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
+                            <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} />
                           ) : null
                         }
                       />
@@ -232,7 +221,7 @@ function PageBody({
 /** Starts the charts' read after the page has shown, where they show. */
 function AskWhenShown({ ask }: { ask: () => void }) {
   const waiting = useContext(PageWaitingContext);
-  const seen = useEventPaneState((s) => (s.place === "side" || s.open) && s.tab === "chart");
+  const seen = useEventPaneState((s) => (s.place === "side" || s.open) && (s.tab === "chart" || s.riskAsked));
   useEffect(() => {
     if (waiting || !seen) return;
     // After the frame that shows the page.

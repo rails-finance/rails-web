@@ -122,7 +122,15 @@ export function ctokenFlowBuckets(v: CTokenVocab): FlowBucket[] {
     },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md): the
     // event's words name none, since it moves on most events.
-    { key: CT.earned, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: CT.earned,
+      label: "Interest earned",
+      event: "",
+      flow: "interest",
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: CT.withdrawn, label: "Withdrawn", event: "Withdraw", side: "collateral", dir: "out" },
     {
       key: CT.sent,
@@ -143,7 +151,15 @@ export function ctokenFlowBuckets(v: CTokenVocab): FlowBucket[] {
       link: "liquidation",
     },
     { key: CT.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
-    { key: CT.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    {
+      key: CT.accrued,
+      label: "Interest accrued",
+      event: "",
+      flow: "interest",
+      side: "debt",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: CT.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
     {
       key: CT.liquidated,

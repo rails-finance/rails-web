@@ -100,7 +100,7 @@ import {
   TrackEnds,
   type FlowsTotalsData,
 } from "@/components/shared/lifetime-flows-busy";
-import { type StripMark, CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
+import { CombinedFlows, FLOW_TICK } from "@/components/shared/lifetime-flows-combined";
 import {
   binInputFromTimeline,
   binSeries,
@@ -459,43 +459,45 @@ function SideBlock({
   const slim = useContext(FlowBarsSlimContext);
 
   return (
-    <div className="mt-3 first:mt-0" data-flow-side={side}>
+    <div className={`mt-3 first:mt-0 ${slim ? "flex items-center gap-2.5" : ""}`} data-flow-side={side}>
       {heads?.[side]}
-      <Strip
-        side={side}
-        segments={st.bar}
-        max={axis.max}
-        ticks={axis.ticks}
-        height={slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}
-        today={atLive || liveGap(model, side) ? null : coll ? model.today.collateral : model.today.debt}
-        active={active}
-        onHover={onHover}
-        open={open}
-        onOpen={onOpen}
-        label={label}
-        motion={motion}
-        focus={focus}
-        panel={(s) =>
-          focus ? (
-            <SegmentTipBody side={side} seg={s} st={st} when={when} isLive={isLive} daily={model.daily} />
-          ) : (
-            <SegmentPanelBody
-              side={side}
-              seg={s}
-              title={s.label}
-              // The held segment's assets are the sum's total, listed under it.
-              parts={s.fill === "held" ? [] : (split.get(s.key) ?? [])}
-              st={st}
-              held={sideHeld}
-              when={when}
-              isLive={isLive}
-              daily={model.daily}
-              swatch={sumSwatch(side, hues)}
-              words={{ rest }}
-            />
-          )
-        }
-      />
+      <div className={slim ? "min-w-0 flex-1" : undefined}>
+        <Strip
+          side={side}
+          segments={st.bar}
+          max={axis.max}
+          ticks={axis.ticks}
+          height={slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}
+          today={atLive || liveGap(model, side) ? null : coll ? model.today.collateral : model.today.debt}
+          active={active}
+          onHover={onHover}
+          open={open}
+          onOpen={onOpen}
+          label={label}
+          motion={motion}
+          focus={focus}
+          panel={(s) =>
+            focus ? (
+              <SegmentTipBody side={side} seg={s} st={st} when={when} isLive={isLive} daily={model.daily} />
+            ) : (
+              <SegmentPanelBody
+                side={side}
+                seg={s}
+                title={s.label}
+                // The held segment's assets are the sum's total, listed under it.
+                parts={s.fill === "held" ? [] : (split.get(s.key) ?? [])}
+                st={st}
+                held={sideHeld}
+                when={when}
+                isLive={isLive}
+                daily={model.daily}
+                swatch={sumSwatch(side, hues)}
+                words={{ rest }}
+              />
+            )
+          }
+        />
+      </div>
       {/* Each bar on its own axis where the sides have no common unit. */}
       {!heads && (last || model.sideAxes) && <AxisLabels ticks={axis.ticks} max={axis.max} unit={u} />}
     </div>
@@ -592,13 +594,9 @@ export type FlowSeriesSource = { path: string; params: Record<string, string> };
  *  window is busy. Without a series the bars keep their date slider. */
 export function LifetimeFlowsScrubber({
   timeline,
-  marks,
   series: seriesSource,
 }: {
   timeline: FlowTimeline;
-  /** The days the events row marks where the timeline's filters narrow it
-   *  (`StripMark`), beside a pane; null marks every day with events. */
-  marks?: readonly StripMark[] | null;
   /** The family's series route; absent, the line bins the timeline's day rows
    *  (a page that holds them all, Sky Savings), and without a daily price
    *  series there is no line. */
@@ -747,7 +745,6 @@ export function LifetimeFlowsScrubber({
             failed={lifetime?.failed ?? false}
             priceOnly={life === "price"}
             chartAlone={life === "full" && timeline.chartAlone === true}
-            marks={marks ?? null}
             renderBars={(shown, stop, when, isLive, atLive) => (
               <PlainBars
                 model={shown}

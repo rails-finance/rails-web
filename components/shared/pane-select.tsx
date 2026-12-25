@@ -224,13 +224,6 @@ export function usePaneSelect<R>({
       if (!seat || !strip) return 0;
       return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
     };
-    /** How far it may go on before the list's end carries the rail up. */
-    const leave = () => {
-      const rail = document.querySelector<HTMLElement>("[data-pane-rail]");
-      const column = rail?.parentElement;
-      if (!rail || !column) return Infinity;
-      return Math.max(0, column.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom);
-    };
     /** The chosen row is in the window, and the raised sheet covers some of it. */
     const underSheet = () => {
       const { place, open } = pane.get();
@@ -266,20 +259,26 @@ export function usePaneSelect<R>({
       const { top, bottom } = view();
       if (r.top >= top && r.bottom <= bottom) return;
       const room = bottom - top;
+      // Back at today from further down, the list stands at its top and the pane
+      // whole beside it.
+      const top0 = chosen == null && before == null && !unread && r.top < top && !underSheet() ? undock() : null;
       // Under the raised sheet, the page moves only as far as clears the row.
-      const by = underSheet()
-        ? Math.min(r.bottom - bottom + MARGIN, r.top - top)
-        : r.top < top - room / 2 || r.bottom > bottom + room / 2
-          ? r.top - top - (room - r.height) / 2
-          : r.top < top
-            ? r.top - top - MARGIN
-            : r.bottom - bottom + MARGIN;
+      const by =
+        top0 != null
+          ? top0
+          : underSheet()
+            ? Math.min(r.bottom - bottom + MARGIN, r.top - top)
+            : r.top < top - room / 2 || r.bottom > bottom + room / 2
+              ? r.top - top - (room - r.height) / 2
+              : r.top < top
+                ? r.top - top - MARGIN
+                : r.bottom - bottom + MARGIN;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
       goes = more;
-      // Under a drag the rail stays docked, beneath the pointer.
+      // Under a drag the strip stays docked.
       window.scrollBy({
-        top: down ? Math.min(Math.max(by, undock()), leave()) : by,
+        top: down ? Math.max(by, undock()) : by,
         behavior: still || far ? "instant" : how,
       });
     };

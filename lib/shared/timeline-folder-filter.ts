@@ -33,7 +33,7 @@
 //     the folder standing and unsettled, cells or not (ui-jobs 752).
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import type { ServedFolder, ServedFolderCell } from "@/lib/shared/timeline-folder";
 
 const DAY = 86_400;
 
@@ -112,31 +112,46 @@ function axisPasses(keys: string[], hidden: Set<string>): boolean {
   return hidden.size === 0 || keys.length === 0 || keys.some((k) => !hidden.has(k));
 }
 
-/** The cross-tab's answer, or NULL where the folder carries none or the date
- *  range is finer than a day. */
-function cellsMatchCount(folder: ServedFolder, axes: FolderFilterAxes): number | null {
+/** The cells the filters admit, or NULL where the folder carries none or the
+ *  date range is finer than a day. */
+function cellsPassing(folder: ServedFolder, axes: FolderFilterAxes): ServedFolderCell[] | null {
   if (!folder.cells) return null;
   const range = axes.dateRange;
   if (range && !dayAligned(range)) return null;
-  let passing = 0;
-  for (const cell of folder.cells) {
-    if (axes.hiddenActions.has(cell.kind)) continue;
-    if (!axisPasses(cell.assets, axes.hiddenAssets)) continue;
-    if (!axisPasses(cell.counterparties, axes.hiddenCounterparties)) continue;
-    if (range) {
-      const day = Number(cell.day);
-      if (day < range[0] || day > range[1]) continue;
-    }
-    passing += cell.count;
-  }
-  return passing;
+  return folder.cells.filter((cell) => {
+    if (axes.hiddenActions.has(cell.kind)) return false;
+    if (!axisPasses(cell.assets, axes.hiddenAssets)) return false;
+    if (!axisPasses(cell.counterparties, axes.hiddenCounterparties)) return false;
+    const day = Number(cell.day);
+    return !range || (day >= range[0] && day <= range[1]);
+  });
+}
+
+const counted = (buckets: readonly { count: number }[]) => buckets.reduce((n, b) => n + b.count, 0);
+const utcDays = (starts: readonly string[]) => starts.map((s) => Number(s) / DAY);
+
+/** The UTC days `matched` of a folder's members stand on, read off its header,
+ *  or NULL where the header cannot say. */
+export function folderMatchDays(folder: ServedFolder, matched: number, axes: FolderFilterAxes): number[] | null {
+  if (matched === 0) return [];
+  // Every member passes: the days are the folder's own.
+  if (matched === folder.count)
+    return counted(folder.byDay) === matched ? utcDays(folder.byDay.map((b) => b.key)) : null;
+  const cells = axes.sizeActive ? null : cellsPassing(folder, axes);
+  if (cells) return counted(cells) === matched ? utcDays(cells.map((c) => c.day)) : null;
+  // A date range alone splits it.
+  const range = axes.dateRange;
+  if (!range || !dayAligned(range)) return null;
+  const inside = folder.byDay.filter((b) => Number(b.key) >= range[0] && Number(b.key) <= range[1]);
+  const whole = folderMatchCount(folder, { ...axes, dateRange: null }) === folder.count;
+  return whole && counted(inside) === matched ? utcDays(inside.map((b) => b.key)) : null;
 }
 
 /**
  * How many of a standing folder's members the filters admit, read off its
  * header — or NULL when the header cannot say, and the members have to be read.
  *
- * The cross-tab answers where the folder carries one (`cellsMatchCount`).
+ * The cross-tab answers where the folder carries one (`cellsPassing`).
  * Without it: exact when every axis admits the whole folder (its `count`), or
  * when exactly one axis splits it and that axis is countable. Two splitting
  * axes need the cross-tab (`counts` and `byDay` are separate histograms), so
@@ -144,8 +159,8 @@ function cellsMatchCount(folder: ServedFolder, axes: FolderFilterAxes): number |
  */
 export function folderMatchCount(folder: ServedFolder, axes: FolderFilterAxes): number | null {
   if (axes.sizeActive) return null;
-  const fromCells = cellsMatchCount(folder, axes);
-  if (fromCells !== null) return fromCells;
+  const cells = cellsPassing(folder, axes);
+  if (cells) return counted(cells);
   if (axes.hiddenCounterparties.size > 0) return null;
   const split = [
     actionVerdict(folder, axes.hiddenActions),

@@ -21,6 +21,7 @@ import {
   type FlowLive,
   type FlowTimeline,
 } from "@/lib/shared/flows-timeline";
+import { aaveV4SentForAnother } from "@/lib/aave-v4/other-owner";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import type { AaveLifetimeTotals } from "@/lib/aave-v4/lifetime-totals";
 import type { ReserveStats } from "@/lib/aave-v4/spoke-cards";
@@ -148,8 +149,7 @@ export function isAaveV4PositionEvent(ev: BaseActivityEvent, wallet: string, spo
   if (!isAaveV4Event(ev)) return false;
   const c = ev.context.data;
   if ((c.spokeName ?? "Main") !== spokeName) return false;
-  const w = wallet.toLowerCase();
-  return c.eventType === "liquidation" ? c.liquidator?.toLowerCase() !== w : (c.owner?.toLowerCase() ?? w) === w;
+  return !aaveV4SentForAnother(c, wallet);
 }
 
 /** Held and owed now, as the ledger states them. */

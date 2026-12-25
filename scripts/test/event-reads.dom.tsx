@@ -122,6 +122,8 @@ function List({ family }: { family: Family }) {
         ),
       ),
     );
+    // Figures is in view, as once its tab is pressed.
+    flushSync(() => pane?.set({ tab: "figures", eventSeen: true }));
   },
   /** An Aave V4 borrow's overview with its chain read under way. */
   overview: () => {

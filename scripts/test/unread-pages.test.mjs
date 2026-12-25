@@ -54,6 +54,8 @@ async function read(family, how) {
   const { heights, dots } = await page.evaluate(() => {
     const pane = document.querySelector('[data-flow-scale-labels="value"]').getBoundingClientRect().top;
     const at = (e) => e.getBoundingClientRect();
+    // The chart's first canvas is the value pane's, whose height the card sets.
+    const tall = at(document.querySelector("[data-flow-lw-box] canvas")).height;
     return {
       dots: window.t.dots(),
       heights: Object.fromEntries(
@@ -61,7 +63,7 @@ async function read(family, how) {
           .filter((e) => ["collateral", "debt"].includes(e.dataset.flowScaleLabel))
           .map((e) => [
             e.dataset.flowScaleLabel,
-            getComputedStyle(e).visibility === "hidden" ? null : (at(e).top + at(e).height / 2 - pane) / 96,
+            getComputedStyle(e).visibility === "hidden" ? null : (at(e).top + at(e).height / 2 - pane) / tall,
           ]),
       ),
     };

@@ -143,7 +143,7 @@ const LIFE_PARTS: Record<FlowsLife, PaneParts> = {
   full: { chart: "drawn", flows: "drawn" },
   price: { chart: "drawn", flows: { why: "Every event is on one day, so no flows are drawn." } },
   none: {
-    chart: { why: "Every event is on one day, so no chart is drawn." },
+    chart: "none",
     flows: { why: "Every event is on one day, so no flows are drawn." },
   },
 };

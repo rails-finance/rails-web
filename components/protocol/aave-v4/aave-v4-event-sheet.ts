@@ -39,6 +39,8 @@ import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
 import { hubSuffix, movedRow, pairRows, rowName, UNCLEAR } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
+import { amountProv, repaidProv, seizedProv } from "@/components/protocol/aave-v4/aave-v4-head";
+import { BALANCE_WHY, NO_OWNER_WHY, OTHER_POSITION_WHY } from "@/lib/aave-v4/other-owner";
 import { hfOf, premiumAt, type HealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import {
   chainBalanceProv,
@@ -69,6 +71,8 @@ const WORDS = {
 const TIPS = {
   event: (sym: string, side: FlowSide) =>
     `The ${sym} this event moved on the ${side === "collateral" ? "supplied" : "borrowed"} side: the spoke's balance after it less the balance before, at the ${sym} price at this block.`,
+  eventStated: (sym: string, side: FlowSide) =>
+    `The ${sym} this event moved on the ${side === "collateral" ? "supplied" : "borrowed"} side, as the event states it, at the ${sym} price at this block.`,
   last: (side: FlowSide) =>
     `The ${side}'s total in dollars once the previous event on this spoke had run, from that event's balances at that block's prices.`,
   interest: (side: FlowSide) =>
@@ -132,11 +136,30 @@ function rawPriceOf(ctx: AaveV4Context, item: Holding): Price | undefined {
   return item.symbol === ctx.reserveSymbol ? ctx.price : undefined;
 }
 
+/** The amount an event states it moved on a side, signed, with the receipt
+ *  the card's head gives it. */
+function statedMove(ctx: AaveV4Context, leg: Side, coord: EventProvDetail) {
+  const [amount, info, out] =
+    ctx.eventType === "liquidation"
+      ? leg === "supply"
+        ? [ctx.liquidatedCollateralAmount, seizedProv(ctx, coord), true]
+        : [ctx.debtToCover, repaidProv(ctx, coord), true]
+      : [ctx.amount, amountProv(ctx, coord).info, ctx.eventType === "withdraw" || ctx.eventType === "repay"];
+  return Number(amount) > 0 ? { amount: `${out ? "-" : ""}${amount}`, info } : undefined;
+}
+
+type MovedReserve = {
+  symbol: string;
+  hub?: string;
+  before: string;
+  after: string;
+  /** Another position's balances, left out (lib/aave-v4/other-owner.ts):
+   *  `before` and `after` are then not to be shown. */
+  unread?: true;
+};
+
 /** The reserve an event moved on a side, with its balances either side. */
-function movedOn(
-  ctx: AaveV4Context,
-  leg: Side,
-): { symbol: string; hub?: string; before: string; after: string } | null {
+function movedOn(ctx: AaveV4Context, leg: Side): MovedReserve | null {
   const liq = ctx.eventType === "liquidation";
   if (leg === "supply") {
     const sym = liq
@@ -146,14 +169,28 @@ function movedOn(
         : undefined;
     // A liquidation's hub is the debt's; it does not say its collateral's.
     return sym
-      ? { symbol: sym, hub: liq ? undefined : ctx.hub, before: ctx.supplyBefore ?? "0", after: ctx.supplyAfter ?? "0" }
+      ? {
+          symbol: sym,
+          hub: liq ? undefined : ctx.hub,
+          before: ctx.supplyBefore ?? "0",
+          after: ctx.supplyAfter ?? "0",
+          ...(ctx.otherPosition && ctx.supplyAfter == null ? { unread: true } : {}),
+        }
       : null;
   }
   const sym = liq || ctx.eventType === "borrow" || ctx.eventType === "repay" ? ctx.reserveSymbol : undefined;
-  return sym ? { symbol: sym, hub: ctx.hub, before: ctx.debtBefore ?? "0", after: ctx.debtAfter ?? "0" } : null;
+  return sym
+    ? {
+        symbol: sym,
+        hub: ctx.hub,
+        before: ctx.debtBefore ?? "0",
+        after: ctx.debtAfter ?? "0",
+        ...(ctx.otherPosition && ctx.debtAfter == null ? { unread: true } : {}),
+      }
+    : null;
 }
 
-type Moved = { symbol: string; hub?: string; before: string; after: string; src: AaveV4Context };
+type Moved = MovedReserve & { src: AaveV4Context };
 
 /** Every asset an event moved on a side: its own, and on a position swap the
  *  received leg's (lib/aave-v4/swaps.ts). */
@@ -335,7 +372,9 @@ function sheetSide({
   const rows: SheetRow[] = [];
   for (const moved of moves) {
     const at = hubSuffix(named, moved);
-    const delta = decSub(moved.after, moved.before);
+    // Without the balances either side, the amount the event states it moved.
+    const stated = moved.unread ? statedMove(moved.src, leg, coord) : undefined;
+    const delta = stated?.amount ?? decSub(moved.after, moved.before);
     const n = Number(delta);
     if (n !== 0) {
       const sym = aaveV4DisplaySymbol(moved.symbol);
@@ -348,16 +387,18 @@ function sheetSide({
           text: `${n < 0 ? "−" : ""}${fmtV4Amount(abs)}`,
           symbol: moved.symbol,
           address: moved.src === ctx ? address : undefined,
-          info: deltaProv({ ...coord, asset: `${sym}${at}` }, moved),
+          info: stated ? stated.info : deltaProv({ ...coord, asset: `${sym}${at}` }, moved),
           value: `${n < 0 ? "−" : "+"}${abs}`,
         },
         usd: cellOf(
           amountsUsd(`The ${sym}${at} this event moved, in USD`, [pricedOf(sym, n, p, coord.blockNumber)], {
-            amountNote: "the balance after the event less the balance before it",
+            amountNote: stated
+              ? "the amount the event moved"
+              : "the balance after the event less the balance before it",
             via: VIA,
           }),
         ),
-        tip: TIPS.event(`${sym}${at}`, side),
+        tip: stated ? TIPS.eventStated(`${sym}${at}`, side) : TIPS.event(`${sym}${at}`, side),
       });
     }
   }
@@ -569,6 +610,25 @@ function sheetSide({
     };
   });
 
+  // A reserve emptied on another account's position keeps its balance of 0,
+  // which no total states; a balance left out reads "—".
+  if (ctx.otherPosition)
+    for (const m of gone) {
+      const h: Holding = { symbol: m.symbol, hub: m.hub, amount: m.after };
+      const name = rowName(named, h);
+      assets.push({
+        key: `asset-${name}`,
+        label: name,
+        amount: m.unread
+          ? {
+              text: NO_FIGURE,
+              info: { kind: "derived", summary: `Balance after this event (${name}). ${BALANCE_WHY}` },
+            }
+          : amountAfter(h, m),
+        tip: m.unread ? BALANCE_WHY : TIPS.asset(name, side),
+      });
+    }
+
   const total = sumOf(ctx, after, `The ${side} after this event, in USD`, coord.blockNumber);
   // Where the spoke's snapshot shows one asset held after the event, or none
   // after it emptied the one it moved, the total states its amount (decision
@@ -591,12 +651,13 @@ function sheetSide({
       assets,
       ...(side === "debt" ? { repaid, repaidTip: TIPS.repaid } : {}),
       total: !snapped
-        ? { none: WORDS.unread }
+        ? { none: ctx.otherPosition ? NO_FIGURE : WORDS.unread }
         : total.missing.length === 0
           ? cellOf(total.cell)
           : { none: WORDS.no_price(total.missing) },
       totalAmount: sole && amountAfter(sole, after.length === 1 ? moveAt.get(0) : (moved ?? undefined)),
-      totalTip: TIPS.total(side),
+      movedOnly: ctx.otherPosition && { owner: ctx.owner?.toLowerCase() ?? null },
+      totalTip: ctx.otherPosition ? OTHER_POSITION_WHY : TIPS.total(side),
     },
   };
 }
@@ -652,6 +713,7 @@ export function aaveV4Sheet({
   address,
   hf,
   repaid,
+  note,
 }: {
   ctx: AaveV4Context;
   /** The previous event on this spoke, whose snapshot the carry layer reads. */
@@ -666,9 +728,19 @@ export function aaveV4Sheet({
   hf: HealthFactorAround;
   /** The assets the position once owed on this spoke and owes none of after the event. */
   repaid?: string[];
+  /** The sentence under the panels. */
+  note?: EventSheet["note"];
 }): EventSheet | undefined {
   if (ctx.eventType === "collateral_toggle") return undefined;
-  const noRead = hf.status === "loading" ? SHEET_PENDING : { none: WORDS.no_read };
+  // What another account's position holds is not known here, nor whose it is
+  // where the event names no owner: a figure that needs either is not stated.
+  const other = ctx.otherPosition ? { none: NO_FIGURE, why: OTHER_POSITION_WHY } : null;
+  const noRead =
+    ctx.otherPosition && !ctx.owner
+      ? { none: NO_FIGURE, why: NO_OWNER_WHY }
+      : hf.status === "loading"
+        ? SHEET_PENDING
+        : { none: WORDS.no_read };
 
   return sheetOnRead(() => {
     const coll = sheetSide({ ctx, prev, prevBlock, side: "collateral", coord, label, address, hf });
@@ -699,22 +771,24 @@ export function aaveV4Sheet({
         label: WORDS.fall,
         tip: TIPS.fall,
         value:
-          drop != null
-            ? {
-                text: fallText(drop / 100),
-                info: {
-                  kind: "chain-derived",
-                  summary:
-                    "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
-                  formula: "1 − 1 ÷ health factor",
-                  inputs: [{ label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" }],
-                },
-              }
-            : !read
-              ? noRead
-              : {
-                  none: sameAsset ? WORDS.one_asset : h == null ? WORDS.no_debt : h < 1 ? WORDS.liquidatable : "—",
-                },
+          other && drop != null
+            ? other
+            : drop != null
+              ? {
+                  text: fallText(drop / 100),
+                  info: {
+                    kind: "chain-derived",
+                    summary:
+                      "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
+                    formula: "1 − 1 ÷ health factor",
+                    inputs: [{ label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" }],
+                  },
+                }
+              : !read
+                ? noRead
+                : {
+                    none: sameAsset ? WORDS.one_asset : h == null ? WORDS.no_debt : h < 1 ? WORDS.liquidatable : "—",
+                  },
       },
     ];
 
@@ -749,7 +823,7 @@ export function aaveV4Sheet({
                   inputs: ltvInputs(ctx),
                 },
               }
-            : { none: "—" },
+            : (other ?? { none: "—" }),
         change:
           ltv != null && ltvPrev != null
             ? {
@@ -804,9 +878,11 @@ export function aaveV4Sheet({
                       ],
                     },
             }
-          : read
-            ? { none: WORDS.unread }
-            : noRead,
+          : other
+            ? other
+            : read
+              ? { none: WORDS.unread }
+              : noRead,
       },
     ];
     const params: SheetStat[] = [
@@ -834,9 +910,10 @@ export function aaveV4Sheet({
     return {
       sides: [coll.side, debt.side],
       panels: [
-        { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
+        { panel: "risk", rows: risk, caption: drop != null && !other ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },
       ],
+      note,
     };
   });
 }

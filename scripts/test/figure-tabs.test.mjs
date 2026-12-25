@@ -23,9 +23,9 @@ test("a link opens on a tab the protocol has", () => {
   assert.equal(linkedFigureTab("", ["debt"]), null);
 });
 
-test("the query holds the open tab beside its other params, and Overview needs none", () => {
+test("the query holds the open tab beside its other params, and goes with it", () => {
   assert.equal(figureTabSearch("?market=prime", "debt"), "?market=prime&figures=debt");
-  assert.equal(figureTabSearch("?market=prime&figures=debt", "overview"), "?market=prime");
+  assert.equal(figureTabSearch("?market=prime&figures=debt", "overview"), "?market=prime&figures=overview");
   assert.equal(figureTabSearch("?figures=debt", null), "");
 });
 

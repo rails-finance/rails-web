@@ -162,6 +162,11 @@ export interface SheetSide {
   repaidTip?: string;
   /** The events miss a debt (`debtUnseen`). */
   unseen?: boolean;
+  /** `assets` holds the assets the event moved alone, and the side may hold
+   *  others: Figures' Overview draws none of them as what it holds. `owner`:
+   *  whose position it moved, null where the event does not say. A group
+   *  reads as one only where every member names the same. */
+  movedOnly?: { owner: string | null };
 }
 
 /** A figure whose chain read has not landed: a bar stands in its place. */

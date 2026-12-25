@@ -44,6 +44,8 @@ const { compoundV2ValuesTimeline } = await import("../../lib/compound-v2/flow-va
 const { compoundV2Opening } = await import("../../lib/compound-v2/flow-stretch.ts");
 const { ctokenFlowReplay } = await import("../../lib/shared/ctoken-flows.ts");
 
+const { dayFlows, flowBars } = await import("../../lib/shared/flow-bars.ts");
+
 const [WETH, FEI] = ["0xeth", "0xfei"];
 const D = 20_000;
 
@@ -390,6 +392,8 @@ test("Compound V2's days: a null line's priced part, and the reason names the 7 
   const [a, b] = compoundV2ValuesTimeline(v, strip, o).days;
   assert.deepEqual([a.cum["ct-supplied"], b.cum["ct-supplied"], b.noHigh], [2000, 2000, ["ETH"]]);
   assert.equal(b.legs[0].leftOut, 1);
+  const bar = dayFlows(buildFlowModel(compoundV2ValuesTimeline(v, strip, o))).get(20);
+  assert.deepEqual([bar.into.collateral, bar.gaps], [0, { into: [{ side: "collateral", symbol: "ETH" }], out: [] }]);
   assert.equal(b.unsure[0].why, "no price is read at this block, nor within 7 days of it.");
   const { priceDays: _, ...old } = v;
   assert.match(compoundV2ValuesTimeline(old, strip, o).days[1].unsure[0].why, /nor at any row on its market/);
@@ -418,4 +422,16 @@ test("the event page's price for an asset the event left alone: the nearer of be
   assert.equal(read(undefined, 6).read.usd, 2000);
   assert.equal(read({ eth: null }, 9).read, undefined, "9 days from the price before");
   assert.equal(opening(next).lines[0].usd, 2000);
+});
+
+test("the scrubber's bars name a movement a served day or total left out", () => {
+  const m = model(near());
+  const flows = dayFlows(m);
+  assert.deepEqual(flows.get(0), { into: { collateral: 2000, debt: 0 }, out: { collateral: 0, debt: 0 } });
+  assert.deepEqual(flows.get(10).gaps, { into: [{ side: "collateral", symbol: "FEI" }], out: [] });
+  assert.equal(flows.get(20).gaps, undefined);
+  assert.deepEqual(
+    flowBars([0, 10, 20], flows, (d) => d * 20).map((b) => b.from),
+    [0, 10, 20],
+  );
 });

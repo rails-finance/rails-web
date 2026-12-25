@@ -471,6 +471,10 @@ export interface AaveV4Context {
   /** All non-zero debt positions in this spoke after the event. Same
    *  per-item price plumbing as `allSupplies`. */
   allDebts?: AaveV4SnapshotItem[];
+  /** Set by the page, never served: the wallet sent this event for another
+   *  owner's position, and the two lists are left out
+   *  (lib/aave-v4/other-owner.ts). */
+  otherPosition?: true;
   /** Same-tx supply + collateral_toggle merge — drives the
    *  "Supply & Enable Collateral" card. */
   alsoToggledCollateral?: boolean;

@@ -28,7 +28,7 @@ function Page({ ids, today, strip, hides }: { ids: string[]; today: boolean; str
   return h(
     "div",
     null,
-    h("div", { ref: (el: HTMLElement | null) => pane?.set({ today, slots: { place: el } }) }),
+    h("div", { ref: (el: HTMLElement | null) => pane?.set({ tab: "figures", today, slots: { place: el } }) }),
     strip && h(PlaceLine, { drawnBy: "strip", word: "Today", day: null, start: 0, steps: h("i", null, "strip") }),
     h(ListPlaceLine, { last: ids.length > 0 ? anchor(ids[0]).top : null, hides }),
     today && h(TodayRow),

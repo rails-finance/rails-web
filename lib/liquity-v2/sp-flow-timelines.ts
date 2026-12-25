@@ -90,12 +90,21 @@ const D = {
 function depositBuckets(coll: string, S: string): FlowBucket[] {
   return [
     { key: D.deposited, label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
-    { key: D.yieldIn, label: `${S} yield paid in`, event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: D.yieldIn,
+      label: `${S} yield paid in`,
+      event: "",
+      flow: "interest",
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: D.withdrawn, label: "Withdrawn", event: "Withdrawal", side: "collateral", dir: "out" },
     {
       key: D.burned,
       label: "Burned by liquidations",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "out",
       tone: "liquidation",
@@ -109,8 +118,8 @@ function depositBuckets(coll: string, S: string): FlowBucket[] {
       dir: "out",
       hatch: "vertical",
     },
-    { key: D.collIn, label: `${coll} paid in`, event: "", side: "debt", dir: "in" },
-    { key: D.collClaimed, label: `${coll} claimed`, event: "", side: "debt", dir: "out" },
+    { key: D.collIn, label: `${coll} paid in`, event: "", flow: "interest", side: "debt", dir: "in" },
+    { key: D.collClaimed, label: `${coll} claimed`, event: "", flow: "movement", side: "debt", dir: "out" },
   ];
 }
 

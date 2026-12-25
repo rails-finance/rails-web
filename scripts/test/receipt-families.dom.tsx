@@ -2266,7 +2266,7 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
     await wait(30);
     const figures = el.querySelector("b")!;
     const card = el.querySelector("[data-pane-card]")?.getAttribute("data-pane-card") ?? null;
-    pane!.set({ card, figureParts: FIGURE_PARTS, slots: { figures } });
+    pane!.set({ tab: "figures", eventSeen: true, card, figureParts: FIGURE_PARTS, slots: { figures } });
     // The reads answer at once, and a card's retries are over in five seconds.
     for (let i = 0; i < 120 && (i < 3 || figures.querySelector("[data-sheet-skeleton], [aria-busy]")); i++)
       await wait(50);

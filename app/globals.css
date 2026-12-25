@@ -3840,8 +3840,8 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   position: fixed;
   inset: auto 0 0;
   z-index: 45;
-  height: 50vh;
-  height: 50dvh;
+  height: max(50vh, var(--pane-sheet-least, 0px));
+  height: max(50dvh, var(--pane-sheet-least, 0px));
   --pane-pad: 0.75rem;
   --pane-radius: 1rem;
   padding-inline: 0.5rem;
@@ -3850,6 +3850,11 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   background-color: var(--background);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* The scrubber's bars, in the Chart tab, are whole in the raised sheet on a
+   short screen. */
+html:has([data-flow-marks-strip]) {
+  --pane-sheet-least: min(26.5rem, 100dvh - 7rem);
 }
 html.dark {
   --pane-ground: rgb(29 33 44);
@@ -3880,7 +3885,7 @@ html[data-pane-room] body::after {
   content: "";
   display: block;
   flex-shrink: 0;
-  height: calc(50dvh - var(--pane-peek));
+  height: calc(max(50dvh, var(--pane-sheet-least, 0px)) - var(--pane-peek));
 }
 body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   bottom: calc(var(--pane-peek) + 0.75rem);
@@ -3888,60 +3893,6 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 @media (prefers-reduced-motion: reduce) {
   [data-event-pane][data-pane-sheet] {
     transition: none;
-  }
-}
-/* The rail stands beside the list under the docked strip: at its left, in the
-   page's margin where that has the room, or at the screen's right edge, clear
-   of the sheet and of the feedback button. */
-[data-pane-railed] {
-  position: relative;
-}
-[data-pane-railed="left"] {
-  padding-left: 2.5rem;
-}
-[data-pane-railed="right"] {
-  padding-right: 1.5rem;
-}
-[data-pane-rail-column] {
-  position: absolute;
-  inset-block: 0 calc(-1 * var(--pane-run, 0px));
-  z-index: 1;
-}
-[data-pane-railed="left"] > [data-pane-rail-column] {
-  left: -0.5rem;
-}
-[data-pane-railed="right"] > [data-pane-rail-column] {
-  right: -1rem;
-}
-[data-pane-rail] {
-  --rail-foot: 0.75rem;
-  position: sticky;
-  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + 0.75rem);
-  height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
-}
-[data-pane-slot="rail"] {
-  height: 100%;
-}
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  [data-pane-railed="left"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1400px) {
-  [data-pane-railed="left"] {
-    padding-left: 0;
-  }
-  [data-pane-railed="left"] > [data-pane-rail-column] {
-    left: -3rem;
-  }
-}
-@media (max-width: 767.98px) {
-  [data-pane-rail] {
-    --rail-foot: calc(var(--pane-peek) + 4.5rem);
-    height: calc(100dvh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
-  }
-  body:has([data-pane-sheet="open"]) [data-pane-rail] {
-    --rail-foot: calc(50dvh + 0.75rem);
   }
 }
 /* The line stands one closed row under the docked strip, and the row before
@@ -3970,8 +3921,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   margin-top: var(--pane-duck);
 }
 /* A list that scrolls free has no line to clear: the frame of its first row,
-   5px over the row, is level with the rail's loupe, which stands 5.5px over
-   the rail at today. */
+   5px over the row, takes half a pixel off to stand level with the pane. */
 [data-pane-list="free"]::before {
   display: none;
 }
@@ -4007,7 +3957,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list] {
   /* Its captions and nodes pass under the docked strip. */
   isolation: isolate;
-  /* The first row's margin moves the row, and not the rail beside it. */
+  /* The first row's margin moves the row alone. */
   display: flow-root;
   --pane-quiet: var(--color-rb-500);
   --spine-flank-l: 5.5rem;
@@ -4117,12 +4067,6 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--pane-quiet);
-}
-/* On the narrowest phones a long word would run under the rail. */
-@media (max-width: 359.98px) {
-  [data-pane-railed="right"] :is(.pane-row-title, .pane-row-title [data-t1-word]) {
-    font-size: 0.75rem;
-  }
 }
 /* The spine carries the tone; the word's ink says which row is the place. */
 .pane-row-title [data-t1-word] {

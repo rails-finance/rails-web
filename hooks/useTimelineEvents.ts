@@ -309,6 +309,11 @@ export interface TimelineEventsState {
    *  was refused, and `loaded` on a backend that cannot filter. Null with no
    *  filter on. */
   reach: "life" | "reading" | "failed" | "loaded" | null;
+  /** The rows held are every one the filters leave of the whole history. Its
+   *  groups can still hold matches whose days are not read. */
+  matchesWhole: boolean;
+  /** The filters as a group's header answers them. */
+  folderAxes: FolderFilterAxes;
   /** The filters as a read of the whole history takes them; null with none on,
    *  or where the list holds every event. */
   placeFilter: PlaceFilter | null;
@@ -1386,6 +1391,10 @@ export function useTimelineEvents(
     totalCount: placed?.life ?? openingCount + servedEventCount,
     gapped,
     reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
+    matchesWhole: gapped
+      ? overLife && placed!.held >= placed!.total
+      : win.state === "whole" && olderCount === 0 && !olderCountIsFloor,
+    folderAxes,
     placeFilter,
     filterKey: JSON.stringify([
       hiddenActions,

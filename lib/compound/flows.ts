@@ -519,7 +519,15 @@ export function compoundFlowBuckets(roles: CompoundRoles, filled: Set<string>): 
       ...(roles.collateral ? { hatch: "checker" as const } : {}),
     },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md).
-    { key: CV3.earned, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: CV3.earned,
+      label: "Interest earned",
+      event: "",
+      flow: "interest",
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     {
       key: CV3.credit,
       label: "Left over after the liquidation",
@@ -563,7 +571,15 @@ export function compoundFlowBuckets(roles: CompoundRoles, filled: Set<string>): 
       link: "liquidation",
     },
     { key: CV3.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
-    { key: CV3.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    {
+      key: CV3.accrued,
+      label: "Interest accrued",
+      event: "",
+      flow: "interest",
+      side: "debt",
+      dir: "in",
+      hatch: "dashes",
+    },
     {
       key: CV3.borrowedSent,
       label: "Borrowed to send by transfer",

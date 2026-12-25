@@ -93,6 +93,8 @@ const cards = () => [...document.querySelectorAll("[data-pane-card]")].map((c) =
   async select(i: number, tab?: string) {
     flushSync(() =>
       pane!.set({
+        tab: "figures",
+        eventSeen: true,
         card: cards()[i],
         figureParts: FIGURE_PARTS,
         ...(tab ? { figureTab: tab as never } : {}),

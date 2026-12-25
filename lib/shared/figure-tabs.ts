@@ -84,11 +84,11 @@ const asked = (v: string | null, parts: readonly FigurePart[]): FigureTab | null
 export const linkedFigureTab = (search: string, parts: readonly FigurePart[]): FigureTab | null =>
   asked(new URLSearchParams(search).get(PARAM), parts);
 
-/** The query with the tab in it: the param stands only while Figures is open
- *  on a tab other than Overview. */
+/** The query with the tab in it: the param stands only while the reader has
+ *  Figures open, as the pane opens on Chart without it. */
 export function figureTabSearch(search: string, tab: FigureTab | null): string {
   const sp = new URLSearchParams(search);
-  if (tab == null || tab === "overview") sp.delete(PARAM);
+  if (tab == null) sp.delete(PARAM);
   else sp.set(PARAM, tab);
   const qs = sp.toString();
   return qs ? `?${qs}` : "";

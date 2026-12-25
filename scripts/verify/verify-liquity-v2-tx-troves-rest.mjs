@@ -8,6 +8,8 @@
 //   3. left and chosen again, its answer is kept: no second read;
 //   4. with Sync timeline on, scrolling the list past redemptions without
 //      resting reads nothing.
+// The reads belong to the event's figures, so the pane's Figures tab is open
+// throughout: a page opens on Chart.
 // The read is answered here (`route.fulfill`, no rows), so no transaction is
 // read live and the answer is not counted against API_LIMIT; the page itself
 // is a live Trove. A redemption whose row names its redeemer makes no read
@@ -18,7 +20,7 @@
 //   BASE=http://localhost:3150 node scripts/verify/verify-liquity-v2-tx-troves-rest.mjs
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
-import { standsPane, selectRow } from "./lib/event-pane.mjs";
+import { openPaneTab, standsPane, selectRow } from "./lib/event-pane.mjs";
 import { notChecked, passExit } from "./lib/shown-chains.mjs";
 import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
@@ -104,6 +106,7 @@ if (!trove) {
   console.log(`· ${trove}: ${rows.length} rows, ${rows.filter((r) => r.redemption).length} redemptions`);
   // The steps below count against every row: a part would pass on fewer.
   check("the Trove's list draws whole for the row count", drewWhole);
+  check("the pane's Figures tab shows", await openPaneTab(page, "figures"));
   // The page opens on the row for today. The first step back is the newest
   // event: a read there, if it is a redemption, is set aside.
   await stepBack();
@@ -182,6 +185,7 @@ if (!trove) {
   });
   await page.reload({ waitUntil: "load", timeout: 120_000 });
   await page.waitForSelector("[data-pane-at]", { timeout: 30_000 }).catch(() => {});
+  check("reloaded, the pane's Figures tab shows", await openPaneTab(page, "figures"));
   await page.waitForTimeout(REST_MS);
   const beforeScroll = reads.length;
   const crossed = new Set();
