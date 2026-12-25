@@ -129,7 +129,7 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
               key={r.key}
               figure={{
                 label: typeof r.label === "string" ? r.label : r.key,
-                tip: r.tip,
+                tip: ("why" in r.value && r.value.why) || r.tip,
                 value:
                   "pending" in r.value ? (
                     <StatPending />

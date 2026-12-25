@@ -156,6 +156,8 @@ export interface SheetSide {
   totalTip?: string;
   /** The repaid assets row's read-more. */
   repaidTip?: string;
+  /** The events miss a debt (`debtUnseen`). */
+  unseen?: boolean;
 }
 
 /** A figure whose chain read has not landed: a bar stands in its place. */
@@ -247,14 +249,37 @@ export const SHEET_WORDS = {
 /** The total line's USD cell on a family whose page carries no dollar
  *  (Morpho, Fluid): its total states the amount in the asset column. */
 export const SHEET_NO_USD = { none: "" };
-/** The debt side's total after an event that leaves no debt the events show,
- *  where the live read finds one they do not
- *  (components/shared/unlisted-debt-context.ts). */
-export const debtUnseen = (why: string): Pick<SheetSide, "total" | "totalAmount" | "totalTip"> => ({
-  total: { none: "—" },
-  totalAmount: undefined,
-  totalTip: why,
-});
+/** The debt side where the live read finds a debt the events do not show
+ *  (components/shared/unlisted-debt-context.tsx): the debts they do show keep
+ *  their rows, a sole one its amount in a row, and no total is stated. */
+export function debtUnseen(s: SheetSide, why: string): SheetSide {
+  const dash = (f: SheetFigure | undefined) =>
+    f && { text: "—", info: { kind: "derived" as const, summary: `Debt. No total: ${why}` } };
+  const noTotal = <R extends SheetRow>(r: R): R => ({ ...r, amount: dash(r.amount), usd: dash(r.usd), tip: why });
+  const sole = s.totalAmount;
+  const owed = sole && !/^0(\.0*)?$/.test(String(sole.text));
+  return {
+    ...s,
+    carry: s.carry.map((r) => (r.key === "last" ? noTotal(r) : r)),
+    before: s.before && noTotal(s.before),
+    assets:
+      (s.assets?.length ?? 0) === 0 && owed
+        ? [
+            {
+              key: `asset-${sole.symbol}`,
+              label: sole.symbol,
+              amount: sole,
+              usd: "text" in s.total ? s.total : undefined,
+            },
+          ]
+        : s.assets,
+    total: { none: "—" },
+    totalAmount: undefined,
+    totalTip: why,
+    oldPrice: undefined,
+    unseen: true,
+  };
+}
 /** A figure that rests on that debt. */
 export const restsOnUnseen = (why: string) => ({ none: "—", why });
 

@@ -14,6 +14,7 @@
 // borrowed; the weighted max LTV, the liquidation threshold and the eMode
 // category as parameters.
 
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
 import { isBelowOne } from "@/lib/aave-family/health";
@@ -83,7 +84,6 @@ const WORDS = {
   fall: "Collateral can fall",
   fall_caption: "Before liquidation, if the debt’s value holds.",
   no_debt: "No debt",
-  debt_unseen: "The account now owes a debt its events do not show. What it owed after this event is not known.",
   liquidatable: "Below 1",
   one_asset: "One asset on both sides",
   both_sides: "Collateral also borrowed",
@@ -263,6 +263,8 @@ function sheetSide(
   own: readonly AaveOwnMove[] | undefined,
   /** The state is read around the block, which holds more than the transaction. */
   ofBlock: boolean,
+  /** No total is stated, so a sole asset has its row. */
+  noTotal: boolean,
 ): SheetSide {
   const leg: Leg = side === "collateral" ? "supply" : "debt";
   const reserves = state.reserves.filter((r) => r.decimals != null);
@@ -513,7 +515,7 @@ function sheetSide(
     const held = [...shown, ...unknown].sort((x, y) => rank(x) - rank(y) || (x.reserve < y.reserve ? -1 : 1));
     // One asset is the total's.
     assets =
-      held.length < 2 && unknown.length === 0
+      held.length < (noTotal ? 1 : 2) && unknown.length === 0
         ? []
         : held.map((r) => {
             const sym = reserveSymbol(r);
@@ -603,7 +605,7 @@ export function aaveFamilySheet({
   focus,
   eventId,
   own,
-  unlisted = false,
+  unlisted,
 }: {
   state: AaveV3PositionState;
   prev: AaveV3PositionState | undefined;
@@ -630,20 +632,18 @@ export function aaveFamilySheet({
   /** What the event moved, as its row states it: the receipt of its line where
    *  the transaction moved a reserve both ways. */
   own?: readonly AaveOwnMove[];
-  /** The live read finds a debt the account's events do not show
-   *  (components/shared/unlisted-debt-context.ts). */
-  unlisted?: boolean;
+  /** The debts the live read finds that the account's events do not show. */
+  unlisted?: UnseenDebt | null;
 }): EventSheet {
   // Balances summed from the events miss that debt; a read of the chain at the
   // block (SparkLend's, and every market's off Ethereum) has it.
-  const unseen =
-    unlisted && state.sources.balances === "scaled-deltas" && !state.reserves.some((r) => big(r.debt.after) > ZERO);
-  const onDebt = (value: SheetStat["value"]) => (unseen ? restsOnUnseen(WORDS.debt_unseen) : value);
+  const unseen = state.sources.balances === "scaled-deltas" ? unlisted : null;
+  const onDebt = (value: SheetStat["value"]) => (unseen ? restsOnUnseen(unseen.why) : value);
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
   const prevCoords: V3Coords = { ...coords, txHash: prev?.txHash, blockNumber: prev?.block };
   const events = (focus && eventId != null && txEventsOf(focus.events, eventId)?.events) || [];
-  const sides = (["collateral", "debt"] as const).map((side) => ({
-    ...sheetSide(
+  const sides = (["collateral", "debt"] as const).map((side) => {
+    const drawn = sheetSide(
       state,
       prev,
       coords,
@@ -658,9 +658,10 @@ export function aaveFamilySheet({
       eventId,
       own,
       balancesOnly === true,
-    ),
-    ...(unseen && side === "debt" ? debtUnseen(WORDS.debt_unseen) : {}),
-  }));
+      unseen != null && side === "debt",
+    );
+    return unseen && side === "debt" ? debtUnseen(drawn, unseen.why) : drawn;
+  });
   // The Pool is read before and after the transaction.
   const tx = state.txHash.toLowerCase();
 
@@ -724,7 +725,7 @@ export function aaveFamilySheet({
       tip: TIPS.health,
       value: onDebt({ text: hfFig.text, info: hfFig.prov, value: hfFig.value }),
       change:
-        hf != null && hfPrev != null && hf < 100 && hfPrev < 100
+        !unseen && hf != null && hfPrev != null && hf < 100 && hfPrev < 100
           ? { text: changeText(hf - hfPrev, (x) => x.toFixed(2)), info: sinceProv("Health factor change") }
           : null,
     },
@@ -748,7 +749,7 @@ export function aaveFamilySheet({
             },
       ),
       change:
-        drop != null && dropPrev != null
+        !unseen && drop != null && dropPrev != null
           ? {
               text: changeText(drop - dropPrev, (x) => `${x.toFixed(0)} pts`),
               info: sinceProv("The fall's change, in percentage points"),
@@ -852,7 +853,7 @@ export function aaveFamilySheet({
     sides,
     tx,
     panels: [
-      { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
+      { panel: "risk", rows: risk, caption: drop != null && !unseen ? WORDS.fall_caption : undefined },
       { panel: "limits", rows: limits, breakdown: params },
     ],
   };

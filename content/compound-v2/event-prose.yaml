@@ -198,8 +198,6 @@ words:
     Not shown for past events
   sheet_no_debt: |-
     No debt
-  sheet_debt_unseen: |-
-    The account now owes a debt its events do not show. What it owed after this event is not known.
   sheet_no_price: |-
     A market here has no price
   # The sheet's read-more, one per row: what the figure is and where it is read.

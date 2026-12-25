@@ -16,6 +16,7 @@
 // side, Supplied, and no panels. A position that both lends and borrows keeps
 // the cells.
 
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
@@ -171,9 +172,8 @@ export interface MorphoSheetArgs {
   label: string;
   read: MorphoAtBlock;
   move: MorphoHealthMove | null;
-  /** The live read finds a debt the position's events do not show
-   *  (components/shared/unlisted-debt-context.ts). */
-  unlisted?: boolean;
+  /** The debt the live read finds that the position's events do not show. */
+  unlisted?: UnseenDebt | null;
 }
 
 /** The sheet of a Morpho Blue event; `undefined` where the cells stand (a
@@ -261,15 +261,12 @@ export function morphoSheet({
 
   // ── Debt ──
   const debtMoved = ctx.eventType === "borrow" || ctx.eventType === "repay" || liq;
-  const after = ctx.debtAfter ?? ctx.borrowedAfter;
-  // A row's debt is its events' shares, which miss that one.
-  const unseen = unlisted === true && after != null && num(after) <= DUST;
-  const debtSide: SheetSide = {
-    ...(ctx.debtAfter != null
+  const drawnDebt =
+    ctx.debtAfter != null
       ? owedSide(ctx, coords, label, loanAddr, debtMoved)
-      : borrowedSide(ctx, coords, label, loanAddr, debtMoved)),
-    ...(unseen ? debtUnseen(MORPHO_WORDS.sheet_debt_unseen) : {}),
-  };
+      : borrowedSide(ctx, coords, label, loanAddr, debtMoved);
+  // A row's debt is its events' shares, which miss that one.
+  const debtSide = unlisted ? debtUnseen(drawnDebt, unlisted.why) : drawnDebt;
 
   // ── Risk and Limits ──
   const missing =
@@ -375,9 +372,8 @@ export function morphoSheet({
       value: missing,
     });
   }
-  if (unseen)
-    for (const stat of [...risk, ...limits])
-      Object.assign(stat, { value: restsOnUnseen(MORPHO_WORDS.sheet_debt_unseen), change: null });
+  if (unlisted)
+    for (const stat of [...risk, ...limits]) Object.assign(stat, { value: restsOnUnseen(unlisted.why), change: null });
   const apr = read.status === "ok" ? read.at.borrowApr : null;
   limits.push({
     key: "rate",

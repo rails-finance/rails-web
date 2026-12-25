@@ -23,7 +23,7 @@
 // strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
-import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
@@ -631,13 +631,14 @@ export default function AaveV3PositionDetail({
   );
   const loadedHistory = { events: aaveEvents, folders: servedFolders };
   const unlisted =
-    cardView != null &&
-    aaveFamilyUnlistedDebts(
-      chain && !chain.chainStale ? chain : null,
-      cardView.borrows,
-      loadedHistory,
-      cardView.priceByAddress,
-    ).length > 0;
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          loadedHistory,
+          cardView.priceByAddress,
+        );
   const overview = cardView && (
     <AaveV3FirstView
       card={{
@@ -718,7 +719,7 @@ export default function AaveV3PositionDetail({
     );
   return (
     <V3PoolProvider pool={poolIdentity}>
-      <UnlistedDebtContext.Provider value={unlisted}>
+      <UnseenDebtProvider debts={unlisted}>
         <AaveV3PositionPage
           wallet={wallet}
           market={market}
@@ -774,7 +775,7 @@ export default function AaveV3PositionDetail({
             )
           }
         />
-      </UnlistedDebtContext.Provider>
+      </UnseenDebtProvider>
     </V3PoolProvider>
   );
 }

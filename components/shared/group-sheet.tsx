@@ -20,7 +20,8 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Provenance } from "@/components/shared/provenance";
 import type { EventSheet, SheetFigure, SheetRow, SheetSide } from "@/components/shared/event-sheet";
-import { SHEET_NO_USD, sheetUsd } from "@/components/shared/event-sheet";
+import { debtUnseen, SHEET_NO_USD, sheetUsd } from "@/components/shared/event-sheet";
+import { useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-price-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
@@ -410,7 +411,8 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         ? { ...lastEvent, key: "before", label: WORDS.before, tip: undefined }
         : s.before && { ...s.before, usd: s.before.usd && wholeOf(s.before.usd), label: WORDS.before },
       rows: [...carried, ...rows],
-      assets: legs,
+      // Its total not stated, the side lists the debts the events do show.
+      assets: lastSide.unseen ? [...legs, ...(lastSide.assets ?? []).map(({ change: _, ...r }) => r)] : legs,
       assetsMuted: undefined,
       repaid: undefined,
       total: "none" in lastSide.total ? lastSide.total : wholeOf(lastSide.total),
@@ -713,6 +715,35 @@ export function mergeLaneSheet(cards: CollectedCard[], label: string): EventShee
   };
 }
 
+/** A lane sheet where the live read finds a debt the rows do not show: its 0
+ *  before or after the group is not known, nor the side's total. */
+export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt): EventSheet {
+  const dash = (r: SheetRow): SheetRow =>
+    r.amount &&
+    exactNumber(r.amount.value ?? "") === 0 &&
+    unseen.has({ key: r.amount.address, symbol: r.amount.symbol ?? "" })
+      ? {
+          ...r,
+          amount: {
+            symbol: r.amount.symbol,
+            address: r.amount.address,
+            text: NO_FIGURE,
+            info: { kind: "derived", summary: `${r.amount.symbol} owed. ${unseen.why}` },
+          },
+          usd: r.usd && { text: NO_FIGURE },
+          tip: unseen.why,
+        }
+      : r;
+  return {
+    ...sheet,
+    sides: sheet.sides.map((s) =>
+      s.side !== "debt" || s.icons.length + s.rows.length + (s.assets?.length ?? 0) === 0
+        ? s
+        : debtUnseen({ ...s, carry: s.carry.map(dash), assets: s.assets?.map(dash) }, unseen.why),
+    ),
+  };
+}
+
 /** A group read from its rows: each asset's price as the last member that
  *  carries one states it. */
 export function mergeLanePrice(cards: CollectedCard[]): EventCardPrice | undefined {
@@ -797,17 +828,19 @@ export function GroupSheetCollector({
         return next;
       });
   }, []);
+  const unseen = useUnseenDebt();
   const complete = cards.size === count || cards.size === rows;
   const merged = useMemo(() => {
     if (!complete) return null;
     const ordered = inOrder(cards.values());
     if (!merge && ordered.every((c) => c.lanes)) {
-      const sheet = mergeLaneSheet(ordered, label);
+      const lanes = mergeLaneSheet(ordered, label);
+      const sheet = lanes && unseen ? laneSheetUnseen(lanes, unseen) : lanes;
       return sheet ? { sheet, price: mergeLanePrice(ordered) } : null;
     }
     const sheet = merge ? merge(ordered) : mergeGroupSheet(ordered, label);
     return sheet ? { sheet, price: mergeGroupPrice(ordered) } : null;
-  }, [cards, complete, label, merge]);
+  }, [cards, complete, label, merge, unseen]);
   const last = complete ? (inOrder(cards.values()).at(-1)?.id ?? null) : null;
   useEffect(() => {
     onSheet(complete ? merged : undefined);

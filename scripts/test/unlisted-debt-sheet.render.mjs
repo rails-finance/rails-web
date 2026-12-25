@@ -15,7 +15,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { EventSheetView } = await import("@/components/shared/event-sheet");
 const { useCompoundV2Sheet } = await import("@/components/protocol/compound-v2/compound-v2-event-sheet");
 const { CTokenLedgerContext } = await import("@/components/shared/ctoken-event-ledger");
-const { UnlistedDebtContext } = await import("@/components/shared/unlisted-debt-context");
+const { UnseenDebtProvider, unseenDebtWhy } = await import("@/components/shared/unlisted-debt-context");
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
@@ -43,11 +43,12 @@ function Sheet({ e }) {
   const sheet = useCompoundV2Sheet({ ctx: e.context.data, eventId: e.id, label: e.actionLabel ?? "Repay" });
   return sheet ? h(EventSheetView, { sheet, breakdown: false }) : null;
 }
+// The page's provider, with a debt in DAI or none.
 const draw = (e, unlisted) =>
   renderToStaticMarkup(
     h(
-      UnlistedDebtContext.Provider,
-      { value: unlisted },
+      UnseenDebtProvider,
+      { debts: unlisted ? [{ key: "dai", symbol: "DAI" }] : [] },
       h(
         FlowFocusContext.Provider,
         { value },
@@ -55,6 +56,11 @@ const draw = (e, unlisted) =>
       ),
     ),
   );
+/** What a sheet is handed where the live read finds a debt in `symbol`. */
+const unseenIn = (symbol, noun = "account") => ({
+  why: unseenDebtWhy([symbol], noun),
+  has: (x) => x.symbol === symbol,
+});
 
 // The Aave family's sheet around a repayment, from the position read's two
 // sources of balances: the events, and the chain at the block.
@@ -63,6 +69,9 @@ const none = (sheet) => ({
   debt: sheet.sides.find((s) => s.side === "debt").total,
   tip: sheet.sides.find((s) => s.side === "debt").totalTip,
   amount: sheet.sides.find((s) => s.side === "debt").totalAmount?.text ?? null,
+  rows: sheet.sides.find((s) => s.side === "debt").rows.map((r) => r.amount.text),
+  owed: (sheet.sides.find((s) => s.side === "debt").assets ?? []).map((r) => [r.amount.symbol, r.amount.text]),
+  before: sheet.sides.find((s) => s.side === "debt").before?.amount?.text ?? null,
   ...Object.fromEntries(
     sheet.panels.flatMap((p) =>
       p.rows.map((r) => [
@@ -80,7 +89,7 @@ const side = (debt) => ({
   liquidationThresholdBps: 8300,
   healthFactor: debt === 0 ? null : "2490000000000000000",
 });
-const aave = ({ owed = 0, balances = "scaled-deltas", unlisted }) =>
+const aave = ({ owed = 0, balances = "scaled-deltas", unlisted, account = true, order }) =>
   none(
     aaveFamilySheet({
       state: {
@@ -122,7 +131,7 @@ const aave = ({ owed = 0, balances = "scaled-deltas", unlisted }) =>
           inEmode: false,
         })),
         emode: null,
-        account: { before: side(2000), after: side(owed) },
+        account: account ? { before: side(2000), after: side(owed) } : null,
         sources: {
           balances,
           settings: "pool-events",
@@ -136,7 +145,8 @@ const aave = ({ owed = 0, balances = "scaled-deltas", unlisted }) =>
       coords: { txHash: "0xaa", blockNumber: 100 },
       label: "Repay",
       eventType: "repay",
-      unlisted,
+      order,
+      unlisted: unlisted ? unseenIn("DAI") : null,
     }),
   );
 
@@ -161,7 +171,7 @@ const morpho = (e, unlisted, status = "ok") => {
       label: "Repay",
       read,
       move: status === "ok" ? morphoHealthMove(ctx, read, e.blockNumber) : null,
-      unlisted,
+      unlisted: unlisted ? unseenIn(ctx.loanSymbol, "position") : null,
     }),
   );
 };
@@ -172,6 +182,103 @@ const repay = (left) =>
       e.context.data.debtAfter != null &&
       Number(e.context.data.debtAfter) > 1e-6 === left,
   );
+
+// Compound V3: an event whose row states the base balance, and the same event
+// with the balance left to the replay.
+const V3 = await import("@/lib/compound/flows");
+const { compoundEventSheet } = await import("@/components/protocol/compound/compound-event-sheet");
+const { marketOf } = await import("@/lib/compound/asset-catalog");
+const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
+const base = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v3-flows.json", "utf8")).fixtures.filter(
+  (x) => !x.deployment,
+);
+const comet = (x, stated) => {
+  const { events } = rehydrateChainTimelineWire({ events: x.events, ...(x.wire ? { wire: x.wire } : {}) });
+  const m = marketOf(x.market);
+  const evs = V3.compoundFlowEvents(
+    events,
+    m.baseToken,
+    m.baseDecimals,
+    new Map(Object.entries(x.prices).map(([b, p]) => [Number(b), p])),
+  );
+  if (!stated) for (const e of evs) e.units.after = null;
+  const rp = V3.compoundFlowReplay(evs, { ...m, now: 1_800_000_000, live: null });
+  return { events, rp, symbol: m.baseSymbol };
+};
+const cometSheet = ({ rp, symbol }, e, unlisted) =>
+  none(
+    compoundEventSheet({
+      rp,
+      eventId: e.id,
+      ctx: e.context.data,
+      coords: {},
+      label: "Repay",
+      move: null,
+      rates: null,
+      absorb: null,
+      unsettled: "",
+      unlisted: unlisted ? unseenIn(symbol) : null,
+    }),
+  );
+const v3 = (stated) => {
+  const x = comet(
+    base.find((b) => b.events.some((e) => Number(e.context.data.baseAfter) < -1)),
+    stated,
+  );
+  const e = x.events.find((y) => Number(y.context.data.baseAfter) < -1);
+  return [cometSheet(x, e, false), cometSheet(x, e, true)];
+};
+
+// A group read from its rows, and the ends of one that is not.
+const { mergeLaneSheet, laneSheetUnseen } = await import("@/components/shared/group-sheet");
+const { endsUnseen } = await import("@/components/shared/group-ends");
+const saidAt = { kind: "chain", summary: "A saved figure." };
+const debtLane = (symbol, address, before, after) => ({
+  side: "debt",
+  symbol,
+  address,
+  label: "Repay",
+  change: String(after - before),
+  changeProv: saidAt,
+  before: { value: String(before), prov: saidAt },
+  after: { value: String(after), prov: saidAt },
+  price: 1,
+  fmt: String,
+});
+const lanes = mergeLaneSheet(
+  [
+    { id: "a", timestamp: 1, lanes: [debtLane("DAI", "0xda1", 50, 0)] },
+    { id: "b", timestamp: 2, lanes: [debtLane("USDC", "0xa0b", 90, 0)] },
+    { id: "c", timestamp: 3, lanes: [debtLane("GHO", "0x40d", 70, 20)] },
+  ],
+  "Repays",
+);
+const groupDebt = (sheet) => {
+  const d = sheet.sides.find((s) => s.side === "debt");
+  return {
+    total: d.total.none ?? d.total.text,
+    after: Object.fromEntries(d.assets.filter((r) => r.key.startsWith("after-")).map((r) => [r.label, r.amount.text])),
+  };
+};
+const end = (symbol, asset, after, more) => ({
+  key: symbol,
+  symbol,
+  asset,
+  side: "debt",
+  before: { value: "5", info: saidAt },
+  after: { value: after, info: saidAt },
+  ...more,
+});
+const ends = endsUnseen(
+  [
+    end("DAI", "0xda1", "0"),
+    end("USDC", "0xa0b", "0"),
+    end("DAI", "0xda1", "3"),
+    end("DAI", null, "0", { atBlock: true }),
+    end("DAI", "0xda1", "0", { side: "collateral" }),
+  ],
+  unseenIn("DAI"),
+).map((r) => r.after?.value ?? null);
 
 console.log(
   JSON.stringify({
@@ -188,6 +295,8 @@ console.log(
       chainListed: aave({ unlisted: false, balances: "chain-read-at-block" }),
       owing: aave({ owed: 1000, unlisted: false }),
       owingUnlisted: aave({ owed: 1000, unlisted: true }),
+      owingOrdered: aave({ owed: 1000, unlisted: true, order: { collateral: ["WETH"], debt: ["USDC"] } }),
+      noAccount: aave({ owed: 1000, unlisted: true, account: false }),
     },
     morpho: {
       repaid: morpho(repay(false), false),
@@ -195,6 +304,10 @@ console.log(
       loading: morpho(repay(false), true, "loading"),
       owing: morpho(repay(true), false),
       owingUnlisted: morpho(repay(true), true),
+      loan: repay(true).context.data.loanSymbol,
     },
+    v3: { stated: v3(true), replayed: v3(false) },
+    group: { listed: groupDebt(lanes), unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"))) },
+    ends,
   }),
 );
