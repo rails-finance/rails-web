@@ -74,7 +74,18 @@ const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any) =>
     key: "wallet",
     page: (chain) =>
       h(SparkPositionDetail, {
-        ...seed(spark),
+        seed: {
+          events: spark.timeline.events,
+          cutoffBlock: null,
+          opening: null,
+          grouped: null,
+          positionsFailed: false,
+          place: null,
+          whole: null,
+          earlier: null,
+          sinceZero: null,
+          tooLong: false,
+        },
         wallet: spark.wallet,
         initialPosition: spark.positions.data[0],
         fixtureChain: chain,
