@@ -135,12 +135,16 @@ function legInputs(g: LiquityForkPriceGrade): ProvInput[] {
 }
 
 /** What a graded price is worked from: its formula, or a rule where the
- *  PriceFeed takes the lower of two prices. The page reads the PriceFeed's
- *  answer alone and holds neither price, so the working cannot be shown. */
+ *  PriceFeed takes the lower of two prices or multiplies two. The page reads the
+ *  PriceFeed's answer alone and holds neither, so the working cannot be shown. */
 function gradeWorking(g: LiquityForkPriceGrade): Pick<Provenance, "formula" | "rule"> {
   const [, a, b] = /^min\((.+), (.+)\)$/.exec(g.formula) ?? [];
-  return a && b
-    ? { rule: `The lower of ${a} and ${b}. The page reads the PriceFeed's answer alone.` }
+  if (a && b) return { rule: `The lower of ${a} and ${b}. The page reads the PriceFeed's answer alone.` };
+  const [, x, y, taken = ""] = /^([^×]+) × ([^×,]+)(, .+)?$/.exec(g.formula) ?? [];
+  return x && y
+    ? {
+        rule: `${x} multiplied by ${y}${taken}. The page reads the PriceFeed's answer alone and doesn't hold the two values.`,
+      }
     : { formula: g.formula };
 }
 

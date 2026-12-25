@@ -9,6 +9,12 @@ export interface MakerIlkAt {
   priceUsd: number | null;
   /** `priceUsd` in every digit; absent on an answer kept from before the server sent it. */
   priceExact?: string;
+  /** What the price is worked from: Vat.ilks(ilk).spot, Spotter.par() and
+   *  Spotter.ilks(ilk).mat, raw (1e27 each). Absent on an answer kept from
+   *  before the server sent them; `matRaw` is null where `mat` is. */
+  spotRaw?: string;
+  parRaw?: string;
+  matRaw?: string | null;
   /** The minimum collateral ratio as a multiplier (1.45 = 145%). */
   mat: number | null;
   /** The ilk's minimum debt per vault, DAI. */

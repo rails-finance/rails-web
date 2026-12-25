@@ -246,7 +246,7 @@ export function useMorphoCells(
           ...(cells?.debt || (flowsPending && !lenderEv) ? { ledger: "debt" as const } : {}),
           symbol: ctx.loanSymbol,
           address: loanAddr,
-          prov: debtAfterProv(ctx.loanSymbol, coords),
+          prov: debtAfterProv(ctx.loanSymbol, coords, ctx.debtWorking),
           changed: borrActive || Boolean(ctx.interestSincePrevious),
           transition: borrActive
             ? atPrecision(

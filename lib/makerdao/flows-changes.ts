@@ -8,6 +8,8 @@ import type { FlowChange } from "@/lib/shared/flows-changes";
 import { flowChange, pctWords } from "@/lib/shared/flows-changes";
 import type { MakerRateLogResponse } from "@/lib/api/fetch-makerdao-rate-log";
 import type { MakerMatChange } from "@/lib/makerdao/chain-history-types";
+import type { ProvInput } from "@/components/shared/provenance";
+import { groupDigits } from "@/lib/utils/format";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 
 /** "145 %", "145.83 %": the mat to two places, a whole percent without them. */
@@ -15,6 +17,14 @@ const ratio = (mat: number) => {
   const p = Math.round(mat * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : 2);
 };
+
+const jugRow = (label: string, raw: string, note: string): ProvInput => ({
+  label,
+  value: groupDigits(raw),
+  kind: "chain",
+  pclass: "state",
+  note,
+});
 
 /** The ilk's fee sets and minimum-ratio changes. `matFirst` is the mat read
  *  at the vault's first event, the value before the first change. */
@@ -44,6 +54,15 @@ export function makerFlowChanges(
           via: `rails-server rate log · /api/makerdao/ilks/${ilk}/rate-log`,
           source: { block: s.block, txHash: s.txHash.toLowerCase() },
           formula: "((duty + base) ÷ 10²⁷)^(seconds in a year) − 1",
+          ...(s.dutyRaw && s.baseRaw
+            ? {
+                inputs: [
+                  jugRow("duty", s.dutyRaw, `Jug.ilks("${ilk}").duty, as stored`),
+                  jugRow("base", s.baseRaw, "Jug.base(), as stored"),
+                  { label: "seconds in a year", value: "31,536,000", kind: "derived", definition: true },
+                ],
+              }
+            : {}),
         },
       }),
     );

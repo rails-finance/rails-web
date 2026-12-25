@@ -8,6 +8,7 @@
 //
 // Client-safe.
 
+import type { SumSpan } from "@/lib/shared/sum-receipt";
 import type { Provenance } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
@@ -40,6 +41,8 @@ export interface CTokenLife extends AccountLife {
   seized: CTokenTotal;
   /** The totals that leave out events with no price. */
   leftOut?: Partial<Record<"paid" | "earned" | "seized", LeftOut>>;
+  /** How many events each total adds and their dates; absent where not known. */
+  spans?: Record<"paid" | "earned" | "seized", SumSpan>;
   /** Liquidations within the life, one per transaction. */
   liquidations: number;
 }
@@ -69,33 +72,40 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
  *  asset (`leftOut`); any other leaves its total unpriced. */
 export function lifeTotals(
   rows: readonly {
+    ts: number;
     price: number;
     legs: readonly { bucket: string; amount: number }[];
     leftOut?: string;
   }[],
   keys: { paid: string; earned: string; seized: string },
-): Pick<CTokenLife, "paid" | "earned" | "seized" | "leftOut"> {
+): Pick<CTokenLife, "paid" | "earned" | "seized" | "leftOut" | "spans"> {
   const leftOut: NonNullable<CTokenLife["leftOut"]> = {};
+  const spans: NonNullable<CTokenLife["spans"]> = {
+    paid: { events: null },
+    earned: { events: null },
+    seized: { events: null },
+  };
   const total = (key: "paid" | "earned" | "seized"): CTokenTotal => {
     const bucket = keys[key];
     let sum = 0;
-    let counted = false;
+    const added: number[] = [];
     const left: LeftOut = [];
     for (const r of rows)
       for (const l of r.legs) {
         if (l.bucket !== bucket) continue;
         if (r.price > 0) {
           sum += l.amount * r.price;
-          counted = true;
+          added.push(r.ts);
         } else if (r.leftOut) left.push({ symbol: r.leftOut, events: 1 });
         else return "unpriced";
       }
-    if (left.length > 0 && !counted) return "unpriced";
+    if (left.length > 0 && added.length === 0) return "unpriced";
     if (left.length > 0) leftOut[key] = left;
+    spans[key] = { events: added.length, first: added[0], last: added.at(-1) };
     return sum;
   };
   const totals = { paid: total("paid"), earned: total("earned"), seized: total("seized") };
-  return { ...totals, ...(Object.keys(leftOut).length > 0 ? { leftOut } : {}) };
+  return { ...totals, spans, ...(Object.keys(leftOut).length > 0 ? { leftOut } : {}) };
 }
 
 /** Whether the account's borrowing ended in a liquidation; false until the
@@ -125,7 +135,7 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
     reopened: lives.length > 1,
     borrowed: rows.some((r) => r.ev.debtAfter != null),
     ...lifeTotals(
-      rows.map((r) => (r.price > 0 ? r : { ...r, leftOut: r.ev.symbol })),
+      rows.map((r) => ({ ...r, ts: r.ev.ts, ...(r.price > 0 ? {} : { leftOut: r.ev.symbol }) })),
       { paid: CT.accrued, earned: CT.earned, seized: CT.seized },
     ),
     // A liquidation's debt leg and its seized supply are two rows of one

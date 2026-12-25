@@ -138,7 +138,8 @@ export async function readMorphoTimeline(
     );
   }
 
-  const url = qs.toString() ? `${base}?${qs.toString()}` : base;
+  qs.set("inputs", "1");
+  const url = `${base}?${qs.toString()}`;
   const response = await fetch(url, { headers: hop.headers });
   if (!response.ok) {
     console.error(`Backend API error: ${response.status} ${response.statusText}`);

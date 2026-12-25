@@ -46,9 +46,10 @@ const TAKE_EVENT = AUCTION_ABI[2];
 export const MAKER_ILK_AT_MAX_BLOCKS = 60;
 
 /** The ilk at each block, from the server's store, in one request (at most
- *  MAKER_ILK_AT_MAX_BLOCKS blocks, the server's own limit). */
+ *  MAKER_ILK_AT_MAX_BLOCKS blocks, the server's own limit). `inputs`: with the
+ *  raw values each price is worked from. */
 export function readMakerIlkAtBlocks(ilk: string, blocks: number[], readerIp?: string): Promise<MakerIlkAtResponse> {
-  const qs = new URLSearchParams({ ilk, blocks: [...new Set(blocks)].join(",") });
+  const qs = new URLSearchParams({ ilk, blocks: [...new Set(blocks)].join(","), inputs: "1" });
   return atBlockGet<MakerIlkAtResponse>("makerdao/ilk-at", qs, readerIp);
 }
 

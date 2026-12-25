@@ -71,6 +71,12 @@ export interface CompoundV2Totals {
     seized: number | null;
     liquidations: number;
   } | null;
+  /** The first and last priced event behind each line, Unix seconds; absent from
+   *  a backend that does not say. */
+  lineDates?: [line: Line, market: string, first: number, last: number][];
+  /** The priced events behind each of the last life's figures; one with none has
+   *  no entry. */
+  lifeDates?: Partial<Record<"paid" | "earned" | "seized", [first: number, last: number, events: number]>>;
   /** The most of each market held and owed, in base units; a supply is null
    *  where one of its events has no rate. */
   peaks: [market: string, supply: string | null, debt: string][];
@@ -104,13 +110,18 @@ const IN: Record<FlowSide, ReadonlySet<Line>> = {
 };
 
 export function compoundV2TotalsLife(t: CompoundV2Totals): CTokenLife | null {
-  const { life } = t;
+  const { life, lifeDates } = t;
+  const span = (key: "paid" | "earned" | "seized") => {
+    const [first, last, events] = lifeDates?.[key] ?? [];
+    return { events: events ?? 0, first, last };
+  };
   return (
     life && {
       ...life,
       paid: life.paid ?? "unpriced",
       earned: life.earned ?? "unpriced",
       seized: life.seized ?? "unpriced",
+      ...(lifeDates ? { spans: { paid: span("paid"), earned: span("earned"), seized: span("seized") } } : {}),
     }
   );
 }
@@ -269,11 +280,16 @@ export function compoundV2TotalsData(
   const beside = (side: FlowSide) => (gap(side) ? "" : left(side));
   const deposited = usd("collateral");
   const borrowed = usd("debt");
-  // The answer counts the events of each line and carries no dates.
-  const span = (side: FlowSide) => ({
-    events: into(side).reduce((n, l) => n + l[4] - l[5], 0),
-    leftOut: left(side) || undefined,
-  });
+  const span = (side: FlowSide) => {
+    const dates = (t.lineDates ?? []).filter((l) => IN[side].has(l[0]));
+    return {
+      events: into(side).reduce((n, l) => n + l[4] - l[5], 0),
+      ...(dates.length > 0
+        ? { first: Math.min(...dates.map((l) => l[2])), last: Math.max(...dates.map((l) => l[3])) }
+        : {}),
+      leftOut: left(side) || undefined,
+    };
+  };
   const unpriced = o.now?.unpriced ?? [];
   const noHigh = t.highLeftOut?.days ? t.highLeftOut.assets.map(symbolOf) : [];
   const unknown = noHigh.length > 0 && t.collateralHigh == null;

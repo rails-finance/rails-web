@@ -39,7 +39,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const response = await fetch(
-      `${RAILS_API_URL}/api/makerdao/ilks/${encodeURIComponent(ilk)}/rate-log`,
+      `${RAILS_API_URL}/api/makerdao/ilks/${encodeURIComponent(ilk)}/rate-log?inputs=1`,
       createAuthFetchOptions(undefined, readerIp),
     );
     if (!response.ok) {

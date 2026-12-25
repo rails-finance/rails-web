@@ -42,6 +42,10 @@ export interface MakerRateSet {
   /** The same fee as the Vat's own fold evidences it — equal to `aprPct` on a
    *  complete series, above it after the gap. */
   derivedAprPct: number;
+  /** Jug.ilks(ilk).duty and Jug.base() at this set's block, raw (1e27 a
+   *  second). Absent from a backend that predates them. */
+  dutyRaw?: string;
+  baseRaw?: string;
 }
 
 /** A derived set the chain did not confirm as a change. */

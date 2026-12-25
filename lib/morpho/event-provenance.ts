@@ -9,7 +9,7 @@
 //
 // Values replay the captured morpho_* events.
 
-import { decimalSub, DIFFERENCE_NOTE, formatExact, formatExactDecimal } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExact, formatExactDecimal, groupDigits } from "@/lib/utils/format";
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
@@ -184,17 +184,41 @@ export const borrowedAfterProv = (sym: string, coords: MorphoCoords): Provenance
   inputs: eventInputs(coords),
 });
 
+/** The values a debt is worked from, in the units the formula takes them. */
+const debtWorkingRows = (sym: string, w: NonNullable<MorphoContext["debtWorking"]>): ProvInput[] => {
+  const row = (label: string, raw: string, note: string): ProvInput => ({
+    label,
+    value: groupDigits(raw),
+    kind: "chain-derived",
+    pclass: "indexed",
+    note,
+  });
+  return [
+    row("shares", w.shares, "the position's borrow shares after this event"),
+    row(
+      "totalBorrowAssets",
+      w.totalBorrowAssets,
+      `the market's, in ${sym}'s smallest units, as the result is: ${groupDigits(`1${"0".repeat(w.decimals)}`)} make one ${sym}`,
+    ),
+    row("totalBorrowShares", w.totalBorrowShares, "the market's"),
+  ];
+};
+
 /** Debt owed AFTER this event = borrow shares after × the market's totals at
  *  the row (toAssetsUp), server mig 352. */
-export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const debtAfterProv = (
+  sym: string,
+  coords: MorphoCoords,
+  working: MorphoContext["debtWorking"],
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   verify: stateVerify(coords),
-  summary: `${sym} the position owed after this event${atBlock(coords)}. Its borrow shares after the event priced at the market's totalBorrowAssets ÷ totalBorrowShares there, rounded up as Morpho rounds a debt. Equals Morpho.position(id, user).borrowShares converted at Morpho.market(id) read at the block; the interest accrued up to the block is in it.${coords.source === "sweep" || (coords.chainId ?? 1) !== 1 ? "" : " The page does not hold the market's totals at this event."}`,
+  summary: `${sym} the position owed after this event${atBlock(coords)}. Its borrow shares after the event priced at the market's totalBorrowAssets ÷ totalBorrowShares there, rounded up as Morpho rounds a debt. Equals Morpho.position(id, user).borrowShares converted at Morpho.market(id) read at the block; the interest accrued up to the block is in it.${working || coords.source === "sweep" || (coords.chainId ?? 1) !== 1 ? "" : " The page does not hold the market's totals at this event."}`,
   contract: blueOf(coords),
   via: `${captureVia(coords)} · borrow shares × market totals replayed from Borrow/Repay/Liquidate/AccrueInterest logs`,
   formula: "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, working ? debtWorkingRows(sym, working) : []),
 });
 
 /** The debt fields of a row its debt receipts are worked from. */

@@ -953,6 +953,10 @@ export interface MorphoContext {
    *  carry it, and the row then falls back to `borrowedAfter`. */
   debtBefore?: string;
   debtAfter?: string;
+  /** What `debtAfter` is worked from: the position's borrow shares and the
+   *  market's two totals after this event, raw, and the loan token's decimals.
+   *  Absent on a grouped answer and from a backend that predates the totals. */
+  debtWorking?: { shares: string; totalBorrowAssets: string; totalBorrowShares: string; decimals: number };
   /** debtAfter − debtBefore, exact: the debt this event added or cleared. */
   debtChange?: string;
   /** Interest the debt accrued between the position's previous row and this one:

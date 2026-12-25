@@ -17,7 +17,8 @@ import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MakerDripRead } from "./drip";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal, groupDigits } from "@/lib/utils/format";
+import type { MakerIlkAt } from "./chain-history-types";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -32,6 +33,8 @@ export interface MakerCoords {
   blockNumber?: number;
   /** The price at the event's block in every digit the row holds. */
   priceExact?: string;
+  /** The block's risk state, where the page has read it. */
+  ilkAt?: Pick<MakerIlkAt, "spotRaw" | "parRaw" | "matRaw">;
   urn?: string;
   ilk?: string;
 }
@@ -372,6 +375,32 @@ export const daiDebtProv = (
 
 const SPOTTER = { name: "Spot (Spotter)", address: MAKER_ADDRESSES.SPOTTER };
 
+const RAY = BigInt(10) ** BigInt(27);
+
+/** The three values an OSM price is worked from, where the row's read holds
+ *  them and they give this price; else null. */
+function priceFactors(coords: MakerCoords, priceUsd: number): ProvInput[] | null {
+  const { spotRaw, parRaw, matRaw } = coords.ilkAt ?? {};
+  if (!spotRaw || !parRaw || !matRaw) return null;
+  // To twelve places: enough to tell that they give the price stated.
+  const worked =
+    Number((BigInt(spotRaw) * BigInt(parRaw) * BigInt(matRaw)) / RAY ** BigInt(2) / BigInt(10) ** BigInt(15)) / 1e12;
+  if (Math.abs(worked - priceUsd) > 1e-9 * priceUsd) return null;
+  const ray = (label: string, raw: string): ProvInput => ({
+    label,
+    value: groupDigits(raw),
+    kind: "chain",
+    pclass: "state",
+    note: "as stored, in units of 10^-27",
+  });
+  return [
+    ray("Vat.ilks(ilk).spot", spotRaw),
+    ray("Spotter.par", parRaw),
+    ray("Spotter.ilks(ilk).mat", matRaw),
+    { label: "RAY", value: groupDigits(RAY.toString()), kind: "derived", definition: true, note: "10^27" },
+  ];
+}
+
 /** The ilk's own OSM price at the grab block. */
 export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
@@ -388,11 +417,13 @@ export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd:
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat at the event's block",
   inputs: [
-    {
-      label: `${collSym} price`,
-      kind: "chain",
-      ...priceOperand(priceUsd, coords.priceExact, { before: "$", note: makerPriceNote(coords.blockNumber) }),
-    },
+    ...(priceFactors(coords, priceUsd) ?? [
+      {
+        label: `${collSym} price`,
+        kind: "chain" as const,
+        ...priceOperand(priceUsd, coords.priceExact, { before: "$", note: makerPriceNote(coords.blockNumber) }),
+      },
+    ]),
     ...eventInputs(coords),
   ],
 });
@@ -915,7 +946,7 @@ export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = fa
 export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  formula: "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³",
+  formula: MAKER_PRICE_FORMULA,
   verify: {
     kind: "recompute",
     text:
@@ -927,11 +958,13 @@ export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: n
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat, eth_call at the event's block",
   inputs: [
-    {
-      label: `${collSym} price`,
-      kind: "chain",
-      ...priceOperand(priceUsd, coords.priceExact, { note: "spot × par × mat" }),
-    },
+    ...(priceFactors(coords, priceUsd) ?? [
+      {
+        label: `${collSym} price`,
+        kind: "chain" as const,
+        ...priceOperand(priceUsd, coords.priceExact, { note: "spot × par × mat" }),
+      },
+    ]),
     ...eventInputs(coords),
   ],
 });

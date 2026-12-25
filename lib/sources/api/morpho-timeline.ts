@@ -58,6 +58,10 @@ export interface RawMorphoTimelineRow {
   debt_before?: string | null;
   debt_after?: string | null;
   interest_prev?: string | null;
+  /** The market's borrow totals after this row, raw. On a flat answer asked for
+   *  with `inputs=1`; absent from a grouped one and a route that predates them. */
+  market_borrow_assets?: string | null;
+  market_borrow_shares?: string | null;
   tx: string;
   log_index: number;
   /** The transaction's index in its block; absent from a route that predates it. */
@@ -196,9 +200,15 @@ export function morphoGasOf(r: Pick<RawMorphoTimelineRow, "tx_gas_used" | "tx_ga
  *  the interest since the previous row. A gap of one base unit is the rounding
  *  of toAssetsUp on two reads, and stays unstated. */
 export function debtFieldsOf(
-  r: Pick<RawMorphoTimelineRow, "debt_before" | "debt_after" | "interest_prev">,
+  r: Pick<
+    RawMorphoTimelineRow,
+    "debt_before" | "debt_after" | "interest_prev" | "bsh_after" | "market_borrow_assets" | "market_borrow_shares"
+  >,
   loanDec: number,
-): Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious" | "debtLast"> {
+): Pick<
+  MorphoContext,
+  "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious" | "debtLast" | "debtWorking"
+> {
   if (r.debt_after == null || r.debt_before == null) return {};
   const before = bigintOf(r.debt_before);
   const after = bigintOf(r.debt_after);
@@ -210,6 +220,16 @@ export function debtFieldsOf(
     // A debt never shrinks between events, so none before means none at the last.
     ...(r.interest_prev != null || before === ZERO ? { debtLast: fmtUnits(before - accrued, loanDec) } : {}),
     ...(accrued > BigInt(1) ? { interestSincePrevious: fmtUnits(accrued, loanDec) } : {}),
+    ...(r.bsh_after && r.market_borrow_assets && r.market_borrow_shares
+      ? {
+          debtWorking: {
+            shares: r.bsh_after,
+            totalBorrowAssets: r.market_borrow_assets,
+            totalBorrowShares: r.market_borrow_shares,
+            decimals: loanDec,
+          },
+        }
+      : {}),
   };
 }
 

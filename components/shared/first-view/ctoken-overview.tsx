@@ -23,6 +23,7 @@ import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { CTokenLife, CTokenTotal, LifeProv } from "@/lib/shared/ctoken-life";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import { leftOutWords } from "@/lib/shared/flows-sum";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
@@ -119,8 +120,10 @@ export function ctokenClosedFigures(
     const words = leftOutWords(life?.leftOut?.[key] ?? []);
     const left = words ? ` ${words}.` : "";
     if (usd === "unpriced") return { label, value: "—", tip: W.unpriced };
+    const span = life?.spans?.[key];
+    const receipt = span ? { ...info, inputs: sumRows(span) } : info;
     const value = (
-      <Prov info={left ? { ...info, summary: `${info.summary}${left}` } : info} value={formatUsdValue(usd)}>
+      <Prov info={left ? { ...receipt, summary: `${info.summary}${left}` } : receipt} value={formatUsdValue(usd)}>
         {formatCompactUsd(usd)}
       </Prov>
     );

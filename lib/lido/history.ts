@@ -32,6 +32,10 @@ export interface LidoHistoryRow {
   /** The row's worth in ETH, wei, at the last oracle report at or before its
    *  block; null where no report rates it. */
   eth: string | null;
+  /** The totals of the report `eth` is worked from (TokenRebased), wei and
+   *  shares; null where no rate applied, absent from a backend that predates them. */
+  postTotalPooledEther?: string | null;
+  postTotalShares?: string | null;
 }
 
 /** GET /api/lido/history, a 200. */
