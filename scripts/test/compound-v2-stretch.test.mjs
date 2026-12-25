@@ -577,8 +577,8 @@ test("an event the oracle gave no price is left out of the totals, which say so"
   assert.deepEqual(
     lifeTotals(
       [
-        { price: 3, legs },
-        { price: 0, legs, leftOut: "WBTC" },
+        { ts: 10, price: 3, legs },
+        { ts: 20, price: 0, legs, leftOut: "WBTC" },
       ],
       keys,
     ),
@@ -586,6 +586,11 @@ test("an event the oracle gave no price is left out of the totals, which say so"
       paid: 6,
       earned: 0,
       seized: 0,
+      spans: {
+        paid: { events: 1, first: 10, last: 10 },
+        earned: { events: 0, first: undefined, last: undefined },
+        seized: { events: 0, first: undefined, last: undefined },
+      },
       leftOut: { paid: [{ symbol: "WBTC", events: 1 }] },
     },
   );
