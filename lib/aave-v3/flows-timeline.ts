@@ -727,8 +727,8 @@ export function flowSeriesTimeline(
     dailyPrices: Object.fromEntries(
       Object.entries(series.prices).map(([a, p]) => [
         a,
-        // A day whose last price is over 7 days old has none.
-        p.old ? [...p.obs, ...p.old.map(([from]): DayObs => [from, Number.NaN])] : p.obs,
+        // A day whose last price is over 7 days old has none. In day order: the health view searches it.
+        p.old ? [...p.obs, ...p.old.map(([from]): DayObs => [from, Number.NaN])].sort((x, y) => x[0] - y[0]) : p.obs,
       ]),
     ),
     priceSource: "AaveOracle, the last price recorded each day",

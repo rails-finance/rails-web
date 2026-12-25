@@ -256,3 +256,19 @@ test("Compound V2's served peak names the collateral it is without", async () =>
     assert.equal("without" in compoundV2TotalsPeaks({ ...t, peakValues }).collateral.peak, false);
   }
 });
+
+test("a day's health takes no price over 7 days old", async () => {
+  const { healthView } = await import("../../lib/shared/flows-health.ts");
+  const t = flowSeriesTimeline(
+    served(5, { extra: [["debt", WETH, 0.1]] }),
+    AAVE_V3_FLOW_BUCKETS,
+    null,
+    undefined,
+    "Summed.",
+  );
+  const { points } = healthView(t, [{ day: D, block: 1, lt: { [WETH]: 0.8, [USDG]: 0.7 } }], {}).health;
+  assert.deepEqual(
+    points.map((p) => p[0] - D),
+    [0, 1, 2, 3, 4, 5, 6, 7, 14, 15, 16, 17, 18, 19, 20],
+  );
+});
