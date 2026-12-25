@@ -119,8 +119,10 @@ test("a reopened account's peaks are since it was last opened, where the backend
     [["eth", 3]],
     "the markets it then held",
   );
-  // Not reopened, a backend that does not say, and a supply with no rate.
-  for (const lastLifePeaks of [null, undefined, last([["eth", null, "0"]])]) {
+  // Not reopened, a backend that does not say, a supply with no rate, no market
+  // and no dollars: amounts and dollars stay the whole history's together.
+  const short = [last([["eth", null, "0"]]), last([]), { peaks: [["eth", "3", "0"]], peakValues: null }];
+  for (const lastLifePeaks of [null, undefined, ...short]) {
     assert.deepEqual(amounts({ peaks, lastLifePeaks }), [
       ["eth", 9],
       ["dai", 8],
@@ -131,6 +133,8 @@ test("a reopened account's peaks are since it was last opened, where the backend
     );
   }
   assert.equal(m.compoundV2TotalsPeaks({ ...t, lastLifePeaks: last([["eth", "3", "0"]]) }).collateral.peak, null);
+  const once = { life: { ...t.life, reopened: false }, lastLifePeaks: last([["eth", "3", "0"]]) };
+  assert.equal(m.compoundV2LastPeaks({ ...t, ...once }), null, "the life told is the peaks'");
 });
 
 test("each market's peak keeps its last unit", () => {

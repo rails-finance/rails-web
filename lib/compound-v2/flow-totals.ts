@@ -125,10 +125,18 @@ export function compoundV2TotalsStories(t: CompoundV2Totals): LiquidationStory[]
   }));
 }
 
-/** A reopened account's peaks since it was last opened. Null where the backend
- *  has none, or a supply's is not known: the whole history's stand. */
-export const compoundV2LastPeaks = (t: CompoundV2Totals) =>
-  t.lastLifePeaks?.peaks.every(([, supply]) => supply != null) ? t.lastLifePeaks : null;
+/** A reopened account's peaks since it was last opened, the life `life` tells.
+ *  Null where the backend has none, or not all of them: the whole history's
+ *  stand, amounts and dollars together. */
+export function compoundV2LastPeaks(t: CompoundV2Totals) {
+  const last = t.lastLifePeaks;
+  return last?.peakValues &&
+    last.peaks.length > 0 &&
+    last.peaks.every(([, supply]) => supply != null) &&
+    t.life?.reopened
+    ? last
+    : null;
+}
 
 /** The view's peak lines at the balances' peaks: since the account was last
  *  opened where those are known, in the markets it then held. */
