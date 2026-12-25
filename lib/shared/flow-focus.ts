@@ -27,7 +27,7 @@ import {
   DAY_MS,
   flowLeg,
   hasParts,
-  legEvents,
+  lineEvents,
   isGap,
   symbolsOf,
   servedParts,
@@ -35,6 +35,7 @@ import {
   unitOf,
   type BucketLegs,
   type FlowLeg,
+  type LineCut,
   type FlowModel,
   type FlowSegment,
   type FlowSide,
@@ -339,24 +340,20 @@ const spanOf =
   (at: number[], events: FocusEvent[], last: number, card: number, key: string, symbol?: string) =>
   (earlier: boolean, usd = false): LineSpan => {
     const out: LineSpan = { events: 0 };
-    const unpriced: NonNullable<LineSpan["out"]> = [];
+    // A dollar sum adds the events with a price; a token sum adds them all.
+    const counted = lineEvents();
     let n = 0;
     for (const i of at.slice(0, countTo(at, last))) {
       if (earlier && i === card) continue;
-      const own = events[i].legs.filter((l) => l.bucket === key && (symbol == null || l.symbol === symbol));
-      if (usd)
-        for (const l of own) {
-          const { out: gone } = legEvents(l);
-          if (gone > 0) unpriced.push({ symbol: l.symbol ?? "", events: gone });
-        }
-      // A dollar sum adds the events with a price; a token sum adds them all.
-      const added = Math.max(0, ...own.map((l) => (usd ? legEvents(l).added : (l.sumOf?.events ?? 1))));
+      let added = 0;
+      for (const l of events[i].legs)
+        if (l.bucket === key && (symbol == null || l.symbol === symbol)) added += counted.add(l, events[i].id, usd);
       if (added === 0) continue;
       n += added;
       out.first ??= events[i].ts;
       out.last = events[i].ts;
     }
-    return { ...out, events: n, ...(unpriced.length > 0 ? { out: unpriced } : {}) };
+    return { ...out, events: n, ...(counted.out.length > 0 ? { out: counted.out } : {}) };
   };
 
 /** `span` on a line, not enumerable: a sum's figures compare without it. */
@@ -441,6 +438,8 @@ export interface EventCum {
    *  the day's close), for the receipts, and the assets of its unpriced
    *  ones (`bucketLegs`). Listed on the first read. */
   readonly parts: BucketLegs;
+  /** Where the totals stop, for the count of what a line adds. */
+  readonly cut: LineCut;
 }
 
 /** A leg's figure agrees with the day row's where it is within a dollar, or
@@ -500,7 +499,14 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
       if (i <= last) for (const l of events[i].legs) own.push({ ...l, ts: events[i].ts });
     return partsTo(model, sums, ri - 1, own);
   });
-  return cum as typeof cum & { parts: BucketLegs };
+  onRead(cum, "cut", (): LineCut => {
+    const event = { id: ev.id, ts: ev.ts };
+    if (!exact) return { ts: (dayOf(ev.ts) + 1) * 86_400 - 1, later: new Set(), event };
+    const later = new Set<string>();
+    for (let i = last + 1; events[i]?.ts === ev.ts; i++) later.add(events[i].id);
+    return { ts: ev.ts, later, event };
+  });
+  return cum as typeof cum & { parts: BucketLegs; cut: LineCut };
 }
 
 /** A line of the event card's sum: the panel's line, and whether the event moved

@@ -15,9 +15,14 @@ const added = (times: Times, more?: Pick<SumSpan, "leftOut" | "of">) => ({
 const indexCount = (count: number) => ({
   label: "redemptions",
   value: count.toLocaleString("en-US"),
-  kind: "derived" as const,
-  note: "the index's count",
+  kind: "chain" as const,
+  pclass: "indexed" as const,
+  note: "redemptionCount, the index's count for the trove",
 });
+
+/** The index's count beside the events a figure adds, where the two differ:
+ *  the page prints the first. */
+const countApart = (count: number, times: Times) => (times.length === count ? [] : [indexCount(count)]);
 
 /** Whether the page holds every redemption the index counts: a debt added up
  *  over fewer is no figure. */
@@ -100,18 +105,18 @@ export const troveEndedProv = (block: number | undefined, txHash: string | undef
 
 /** The count and the debt together, where the page holds every redemption
  *  (`holdsRedemptions`). `debtSymbol` is the deployment's stablecoin. */
-export const troveRedemptionsProvFor = (debtSymbol: string, times: Times): Provenance => ({
+export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times: Times): Provenance => ({
   ...flow({
     summary: `Redemptions — how many redemptions reached the trove, and the ${debtSymbol} debt they cleared from it, added up across its redemption events.`,
     formula: "count(redemption events) · Σ redemption debt changes",
   }),
-  ...added(times),
+  inputs: [...countApart(count, times), ...added(times).inputs],
 });
 
-/** The count alone. Where the page holds fewer redemptions than the index
- *  counts, a rule: the index's count, read as it is. */
+/** The count alone. Where the page holds more or fewer redemptions than the
+ *  index counts, a rule: the index's count, read as it is. */
 export const troveRedemptionCountProv = (count: number, times: Times): Provenance => ({
-  kind: "derived",
+  ...(times.length === count ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "indexed" as const }),
   summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
   via: "the trove's redemption count from the index",
   ...(times.length === count
@@ -128,7 +133,7 @@ export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, ti
           summary: `Debt redeemed — the ${debtSymbol} debt redemptions cleared from the trove, added up across its redemption events.`,
           formula: "Σ redemption debt changes",
         }),
-        ...added(times),
+        inputs: [...countApart(count, times), ...added(times).inputs],
       }
     : {
         kind: "derived",

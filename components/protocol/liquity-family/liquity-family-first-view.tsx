@@ -311,7 +311,7 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
                 {life.redeemed.count}
               </Prov>
             ) : (
-              <Prov info={troveRedemptionsProvFor(debt, life.times.redeemed)}>
+              <Prov info={troveRedemptionsProvFor(debt, life.redeemed.count, life.times.redeemed)}>
                 {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
               </Prov>
             ),

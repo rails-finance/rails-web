@@ -963,6 +963,7 @@ function SideLedger({
     model,
     side,
     ev,
+    cut: cum.cut,
     lines: rows.lines,
     dollars: rows.total.dollars,
     before: facts.heldBefore,

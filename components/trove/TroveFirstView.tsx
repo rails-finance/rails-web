@@ -820,7 +820,7 @@ function closedSlots({
                   {troveWords("first_view_redemptions_none")}
                 </Prov>
               ) : cleared != null ? (
-                <Prov info={troveRedemptionsProvFor(debtSymbol, timesOf("redeemCollateral"))}>
+                <Prov info={troveRedemptionsProvFor(debtSymbol, redemptions, timesOf("redeemCollateral"))}>
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (

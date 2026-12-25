@@ -140,6 +140,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
     model,
     side,
     ev,
+    cut: cum.cut,
     lines: rows.lines,
     dollars: rows.total.dollars,
     before: sb.heldBefore,

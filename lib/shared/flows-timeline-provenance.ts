@@ -259,7 +259,7 @@ export function marketMoveProv(label: string, side: FlowSide, when: string, m: M
   if ("none" in m) return { kind: "derived", summary: `${label} ${when}. ${m.none}` };
   return {
     kind: "chain-derived",
-    summary: `${label} ${when}. What the position has ${held}, its amount times its price as shown, less the lines above it, each the sum of its legs' shown products: the change in the prices since the flows. No token moved. ${FACE}`,
+    summary: `${label} ${when}. What the position has ${held}, its amount times its price as shown, less the other lines, each the sum of its legs' shown products: the change in the prices since the flows. No token moved. ${FACE}`,
     formula: `${held} − Σ lines`,
     inputs: [
       {
@@ -269,7 +269,7 @@ export function marketMoveProv(label: string, side: FlowSide, when: string, m: M
         pclass: "oracle",
         note: "amount × price as shown, to the cent",
       },
-      { label: "lines", value: signedCents(m.lines), kind: "derived", note: "the lines above, each to the cent" },
+      { label: "lines", value: signedCents(m.lines), kind: "derived", note: "the other lines, each to the cent" },
       { label: "difference", value: signedCents(m.cents), kind: "derived", step: true },
     ],
   };
@@ -521,7 +521,7 @@ function unitHeldProv(label: string, when: string, rows: readonly FlowAssetHeld[
 }
 
 /** The balancing item in a side's sum: what is held or owed at the date less
- *  every flow above it, printed from the printed figures so the lines add. */
+ *  every other flow, printed from the printed figures so the lines add. */
 export function flowRemainderProv(
   label: string,
   side: FlowSide,
@@ -537,7 +537,7 @@ export function flowRemainderProv(
   const holds = note ? `It is ${note}` : "It holds price changes and interest together";
   return {
     kind: "chain-derived",
-    summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every flow above it, each flow valued at the oracle price at its block. ${holds}. No token moved.`,
+    summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every other flow, each valued at the oracle price at its block. ${holds}. No token moved.`,
     formula: `${held} − flows`,
     inputs: [
       operand(held, of && wholeUsd(of.held, unit)),
@@ -549,7 +549,7 @@ export function flowRemainderProv(
             unit,
           ),
         of &&
-          `the lines above: ${of.lines.map((l) => `${l.label} ${signedWhole(l.dollars, unit)}`).join(", ") || "none"}`,
+          `the other lines: ${of.lines.map((l) => `${l.label} ${signedWhole(l.dollars, unit)}`).join(", ") || "none"}`,
       ),
     ],
   };
@@ -576,7 +576,7 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
     inputs: rows.length
       ? rows.flatMap((r) => [
           operand(`${r.symbol} balance`, r.amount != null ? tokenText(r.amount, r.symbol) : null),
-          operand(`${r.symbol} price`, r.amount ? priceText(r.usd / r.amount) : null, "at the day's end"),
+          operand(`${r.symbol} price`, r.priced?.price != null ? priceText(r.priced.price) : null, "at the day's end"),
         ])
       : [operand("balance", null), operand("price", null)],
   };

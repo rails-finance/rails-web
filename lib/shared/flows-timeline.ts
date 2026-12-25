@@ -1989,45 +1989,83 @@ export function legEvents(l: Pick<FlowLeg, "usd" | "sumOf" | "leftOut">): { adde
   return { added: events - out, out };
 }
 
+/** Where an event card's figures stop: `ts` the last second they cover, `later`
+ *  the events of that second they do not, and the card's event. */
+export interface LineCut {
+  ts: number;
+  later: ReadonlySet<string>;
+  event: { id: string; ts: number };
+}
+
+/** The events a line's legs add, and those left out by asset. An event counts
+ *  once on the line and once under each asset left out, however many legs it
+ *  has; a leg that stands for several counts them all. */
+export function lineEvents(): {
+  /** How many events the leg adds; `priced` false counts it whatever its price. */
+  add: (l: FlowLeg, event: string | undefined, priced?: boolean) => number;
+  out: NonNullable<LineSpan["out"]>;
+} {
+  const seen = new Set<string>();
+  const first = (l: FlowLeg, key: string | undefined) => {
+    if (l.sumOf || key == null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+  const out: NonNullable<LineSpan["out"]> = [];
+  return {
+    out,
+    add: (l, event, priced = true) => {
+      const n = priced ? legEvents(l) : { added: l.sumOf?.events ?? 1, out: 0 };
+      if (n.out > 0 && first(l, event && `${event}|${l.symbol ?? ""}`))
+        out.push({ symbol: l.symbol ?? "", events: n.out });
+      return n.added > 0 && first(l, event) ? n.added : 0;
+    },
+  };
+}
+
 /** The events a line's dollars add through row `i`, or one asset's on it, each
  *  counted once, and those left out for want of a price; no count where the
- *  rows hold a figure and not its events. `to` stops at an event, or before
- *  it. */
+ *  rows hold a figure and not its events. `cut` stops at an event card's figures,
+ *  and `before` leaves out the card's event. */
 export function lineSpan(
   m: Pick<FlowModel, "rows">,
   i: number,
   key: string,
   symbol?: string,
-  to?: { ts: number; id: string; before: boolean },
+  cut?: LineCut,
+  before = false,
 ): LineSpan {
   let events = 0;
   let first = Infinity;
   let last = -Infinity;
-  const out: NonNullable<LineSpan["out"]> = [];
+  const counted = lineEvents();
   const add = (n: number, from: number, to: number) => {
     events += n;
     first = Math.min(first, from);
     last = Math.max(last, to);
   };
-  const seen = new Set<string>();
   for (let k = 0; k <= i && k < m.rows.length; k++) {
     const row = m.rows[k];
     for (const l of row.legs) {
       if (l.bucket !== key || (symbol != null && l.symbol !== symbol) || l.ts == null) continue;
-      if (to && (l.ts > to.ts || (to.before && l.event === to.id))) continue;
-      const n = legEvents(l);
-      if (n.out > 0) out.push({ symbol: l.symbol ?? "", events: n.out });
-      const id = l.sumOf ? undefined : l.event;
-      if (n.added <= 0 || (id != null && seen.has(id))) continue;
-      if (id != null) seen.add(id);
-      add(n.added, l.ts, l.ts);
+      if (cut && (l.ts > cut.ts || (l.event != null && cut.later.has(l.event)))) continue;
+      if (cut && before && l.event === cut.event.id) continue;
+      const n = counted.add(l, l.event);
+      if (n > 0) add(n, l.ts, l.ts);
     }
     const plain = row.plain?.[symbol == null ? key : `${key}|${symbol}`];
-    // A day's part-less events are one count: a day the event stands in has no split.
-    if (plain && to && plain.last >= to.ts && (to.before || plain.last > to.ts)) return { events: null };
-    if (plain) add(plain.events, plain.first, plain.last);
+    if (!plain || (cut && plain.first > cut.ts)) continue;
+    // A day's part-less events are one count: a day the cut falls in has no split.
+    const split =
+      cut != null &&
+      (plain.last > cut.ts ||
+        (plain.last === cut.ts && cut.later.size > 0) ||
+        (before && plain.first <= cut.event.ts && plain.last >= cut.event.ts));
+    if (split) return { events: null };
+    add(plain.events, plain.first, plain.last);
   }
-  const left = out.length > 0 ? { out } : {};
+  const left = counted.out.length > 0 ? { out: counted.out } : {};
   if (events > 0) return { events, first, last, ...left };
   return { events: m.rows[Math.min(i, m.rows.length - 1)]?.cum[key] ? null : 0, ...left };
 }
