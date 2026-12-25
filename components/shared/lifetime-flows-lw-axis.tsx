@@ -108,7 +108,7 @@ export function LwRanges({
           type="button"
           aria-pressed={active(days)}
           onClick={() => api.current?.showSpan(days, cursorDay, centre)}
-          className={`rounded px-2 py-0.5 tabular-nums pointer-coarse:min-h-9 pointer-coarse:px-3 ${active(days) ? "bg-[var(--surface-sunken)] font-semibold text-foreground" : "text-rb-500 hover:text-foreground"}`}
+          className={`rounded px-2 py-0.5 tabular-nums pointer-coarse:min-h-9 min-[360px]:pointer-coarse:px-3 ${active(days) ? "bg-[var(--surface-sunken)] font-semibold text-foreground" : "text-rb-500 hover:text-foreground"}`}
           data-flow-range={word}
         >
           {word}

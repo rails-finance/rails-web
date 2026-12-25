@@ -301,6 +301,32 @@ export function pricePieces(series: PriceSeries, from: number, to: number): Pric
   return out;
 }
 
+/** A price chart with no line to draw: its one day with a figure, or none, and
+ *  the reason the series gives for most of the other days, with how many it
+ *  covers. Null where two days or more have a figure. */
+export interface LineLess {
+  day: number | null;
+  /** `every`: the reason is every other day's. */
+  why: { text: string; days: number; every: boolean } | null;
+}
+export function lineLess(series: PriceSeries, pieces: PricePieces, from: number, to: number): LineLess | null {
+  const drawn = new Set([...pieces.solid, ...pieces.dotted, ...pieces.flat].flatMap((p) => p.map((v) => v[0])));
+  if (drawn.size > 1) return null;
+  const day = [...drawn][0] ?? null;
+  const counts = new Map<string, number>();
+  for (let d = from; d <= to; d++) {
+    const text =
+      d === day
+        ? null
+        : (series.noneWhy?.(d) ??
+          (series.unread && d <= series.unread.through ? series.unread.text.toLowerCase() : null));
+    if (text) counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  const most = [...counts].sort((x, y) => y[1] - x[1])[0];
+  const others = to - from + 1 - (day == null ? 0 : 1);
+  return { day, why: most ? { text: most[0], days: most[1], every: most[1] === others } : null };
+}
+
 /** The readout at the cursor's day: the series' price, carried or the day's
  *  own, and whether it is old by the panel's rule (`gapDays`). */
 export function priceReadout(series: PriceSeries, day: number, gapDays: number): (PriceAt & { old: boolean }) | null {

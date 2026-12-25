@@ -18,6 +18,10 @@ console.log(
     held: Object.fromEntries(
       ["chart", "activity"].map((t) => [t, placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26")]),
     ),
+    atClose: Object.fromEntries(
+      ["chart", "activity"].map((t) => [t, placeWords(one, t, null, "Close", { last: Math.floor(ts / 86_400) })]),
+    ),
+    closedLater: placeWords(one, "chart", null, "Close", { last: day }),
     before: Object.fromEntries(
       ["chart", "figures"].map((t) => [t, placeWords(one, t, day, "3 Dec '26", { start: day })]),
     ),
