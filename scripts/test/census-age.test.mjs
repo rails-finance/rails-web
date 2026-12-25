@@ -57,9 +57,54 @@ for (const width of [1440, 390])
         cards.map((t) => t.trim()),
         [`455 open ${words}`, "454 open", "453 open"],
       );
+      const day = (at) => censusDays([{ loadedAt: at }]);
+      assert.deepEqual(await page.locator("[data-held]").allInnerTexts(), [
+        `1,234 addresses have held a share; 455 hold one at the census of ${day(old)}.`,
+        `1,234 addresses have held a share; 454 hold one at the census of ${day(new Date(now).toISOString())}.`,
+        "1,234 addresses have held a share; 453 hold one at the last census.",
+      ]);
       const line = (await page.locator("[data-census-days]").innerText()).trim();
       assert.equal(line, `(${censusDays([{ loadedAt: old }, { loadedAt: new Date(now).toISOString() }])})`);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/census-age-${width}.png` });
       await ctx.close();
     },
   );
+
+// The compare page, the 30-day strip and the wallet's cards, each with a date
+// this year and one of an earlier year, the longest form.
+const VIEWS = { compare: 4, strip: 0, wallet: 2 };
+for (const [view, notes] of Object.entries(VIEWS))
+  for (const width of [1440, 390])
+    test(
+      `${width}px, ${view}: the dates stay inside the page, each on one line`,
+      { skip: browser ? false : "Chromium did not start" },
+      async () => {
+        const old = [11, 400].map((d) => new Date(Date.now() - d * 86_400_000).toISOString());
+        const html = shell(css).replace(
+          "<body>",
+          `<body><script>window.dates = ${JSON.stringify(old)}; window.view = "${view}"</script>`,
+        );
+        const { ctx, page } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
+        if (notes) await page.locator("[data-census-as-of]").first().waitFor({ state: "attached" });
+        const said = await page.locator("main").innerText();
+        for (const at of old) {
+          const words = view === "strip" ? `census of ${censusDays([{ loadedAt: at }])}` : censusAsOf(at, Date.now());
+          if (view === "wallet") assert.ok(said.includes(`· ${words}`), said);
+          assert.ok(said.includes(words), `${words} in: ${said}`);
+        }
+        const drawn = await page.locator("[data-census-as-of]:visible").evaluateAll((els) =>
+          els.map((e) => {
+            return {
+              lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)),
+              right: e.getBoundingClientRect().right,
+            };
+          }),
+        );
+        assert.equal(drawn.length, notes);
+        for (const d of drawn) assert.ok(d.lines === 1 && d.right <= width, JSON.stringify(d));
+        assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, "no sideways scroll");
+        if (process.env.SHOTS)
+          await page.screenshot({ path: `${process.env.SHOTS}/census-${view}-${width}.png`, fullPage: true });
+        await ctx.close();
+      },
+    );

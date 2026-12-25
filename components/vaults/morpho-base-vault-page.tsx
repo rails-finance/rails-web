@@ -20,7 +20,7 @@ import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-gr
 import { PanelFigure, type PositionPanelRow } from "@/components/shared/position-card-panel";
 import type { PositionCardHead } from "@/components/shared/position-card";
 import { AssetUnit } from "@/components/shared/asset-unit";
-import { CensusAsOf } from "@/components/vaults/census-as-of";
+import { CensusAsOf, CensusHeld } from "@/components/vaults/census-as-of";
 import { CreatedBullet, VaultCard, YieldBullets, type VaultMenuLink } from "@/components/vaults/vault-card";
 import { ALLOCATION_SCOPE, allocationBar, VaultAssets, type VaultAssetRow } from "@/components/vaults/vault-assets";
 import { VaultFinder } from "@/components/vaults/vault-finder";
@@ -82,7 +82,6 @@ import {
   SHARES_ISSUED_TIP,
   STEWARD_TIP,
 } from "@/lib/vaults/card-words";
-import { censusDays } from "@/lib/vaults/census-age";
 import { vaultHoldersProv } from "@/lib/vaults/row-provenance";
 import { measuredYield, type VaultYield } from "@/lib/vaults/yield";
 import type { VaultConfig } from "@/lib/vaults/config-read";
@@ -378,7 +377,6 @@ export function MorphoBaseVaultPage({
     },
   ];
 
-  const censusOn = v.census && censusDays([v.census]);
   const explanation = (
     <div data-vault-explanation="">
       <ExplainGroup title="Holdings">
@@ -423,8 +421,7 @@ export function MorphoBaseVaultPage({
         />
         {v.census && (
           <ExplainBullet>
-            <Fig>{n(v.census.holders)}</Fig> addresses have held a share; <Fig>{n(v.census.live)}</Fig> hold one at the
-            {censusOn ? `census of ${censusOn}` : "last census"}.
+            <CensusHeld census={v.census} />
           </ExplainBullet>
         )}
       </ExplainGroup>

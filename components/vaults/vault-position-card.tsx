@@ -238,7 +238,7 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
               ? "the census has not priced this vault yet"
               : `the oracle declined ${row.value.assetSymbol ?? "the asset"}`}
         {lane !== "stored" && (priced || !row.live) && (
-          <CensusAsOf at={row.census.loadedAt} className="ml-1 whitespace-nowrap" />
+          <CensusAsOf at={row.census.loadedAt} lead="· " className="ml-1 whitespace-nowrap" />
         )}
       </>
     ),

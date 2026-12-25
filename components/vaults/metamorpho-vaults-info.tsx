@@ -172,7 +172,7 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
           </li>
           {censusBlock != null && (
             <li>
-              Holders counts every address holding a share at the vault&rsquo;s last census (
+              Holders counts every address holding a share at each vault&rsquo;s last census (
               {censusOn && `${censusOn}, `}up to block {n(censusBlock)}). It is a floor, since one address is often a
               wrapper.
             </li>

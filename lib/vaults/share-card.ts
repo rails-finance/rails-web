@@ -85,8 +85,8 @@ export async function vaultShareCardModel(opts: {
       // alone where it did not, rather than a date inferred from a height.
       value: row.firstSeenAt != null ? formatDate(row.firstSeenAt) : `block ${n(row.census.firstBlock)}`,
     },
-    // The figures' own day, beside the card's drawn-on date; the block where the census states no day.
-    { label: "Census", value: censusDays([row.census]) ?? `block ${n(row.census.block)}` },
+    // The figures' day, beside the card's drawn-on date, and their block.
+    { label: "Census", value: [censusDays([row.census]), `block ${n(row.census.block)}`].filter(Boolean).join(", ") },
   ];
 
   return {
