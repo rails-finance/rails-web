@@ -65,6 +65,11 @@ export function AlchemixFlowsNote({
           none.
         </p>
       )}
+      {facts && facts.unpriced > 0 && (
+        <p>
+          No reading of this position carries a share price, so its {sh} is stated in shares with no figure in {u}.
+        </p>
+      )}
       {v2Joined && (
         <p>
           The V2 rows on the timeline are not added here: a V2 debt and this position&apos;s debt are one obligation at

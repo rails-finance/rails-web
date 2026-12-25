@@ -40,7 +40,7 @@
 
 import { actedByOther } from "@/lib/shared/external-actor";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -598,7 +598,7 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
       prices.push({ asset: DEBT, usd: G });
     }
     // A row whose day has no oracle price takes the nearest, or has none.
-    const unsure =
+    const unsure: FlowUnsure[] =
       roles.borrower && !r.ownPrice && (r.coll > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket)))
         ? [
             {
@@ -608,6 +608,12 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
             },
           ]
         : [];
+    // What the liquidator repaid is worked out from the price.
+    if (r.price == null && r.ev.kind === "liquidation" && r.coll <= DUST && r.debt <= DUST)
+      unsure.push({
+        side: "debt",
+        why: `a liquidation left no collateral, and with no price of ${o.collSymbol} any bad debt is counted as repaid by its liquidator.`,
+      });
     if (roles.lender) {
       balances.push({ asset: SUPPLY, symbol: o.loanSymbol, side: "collateral", amount: Math.max(0, r.supply) });
       prices.push({ asset: SUPPLY, usd: G });

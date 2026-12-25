@@ -135,7 +135,13 @@ export interface LidoLendHeadPosition {
   /** Active collateral, capacity, room and the threshold test with the
    *  activating lot counted as active, for a lot Rails states as matured;
    *  null without the controller's split. */
-  ifMatured: { active: HeadAmount; capacity: HeadAmount; roomToBorrow: HeadAmount; belowActivation: boolean } | null;
+  ifMatured: {
+    active: HeadAmount;
+    /** Null where the oracle gave no price. */
+    capacity: HeadAmount | null;
+    roomToBorrow: HeadAmount | null;
+    belowActivation: boolean;
+  } | null;
   banned: boolean | null;
   strikes: number | null;
   /** The borrower's own settlement LTV as a fraction; null when unset. */
@@ -273,19 +279,19 @@ export function lidoLendHeadPosition(raw: LidoLendHeadRaw, m: LidoLendMarket): L
   const supplied = ssh > ZERO ? toAssetsDown(ssh, t.supplyAssets, t.supplyShares) : ZERO;
   const collValue = (coll * price) / ORACLE_SCALE;
   const maxBorrowTotal = wMulDown(collValue, lltv);
+  /** What collateral backs at the LLTV; null where the oracle gave no price. */
+  const backs = (c: bigint) => (price > ZERO ? wMulDown((c * price) / ORACLE_SCALE, lltv) : null);
   const b = raw.borrower;
   const active = b ? big(b.active) : null;
   const minActivation = raw.minActivationAmount != null ? big(raw.minActivationAmount) : null;
   const below = active != null && minActivation != null && active < minActivation;
-  const capacity =
-    active == null || minActivation == null ? null : below ? ZERO : wMulDown((active * price) / ORACLE_SCALE, lltv);
+  const capacity = active == null || minActivation == null ? null : below ? ZERO : backs(active);
   // The same three with the activating lot counted as active: Rails states
   // a lot past its unlock time that nothing holds as active (the positions
   // route's activation state "matured") before the controller records it.
   const grown = b && active != null ? active + big(b.activating) : null;
   const belowGrown = grown != null && minActivation != null && grown < minActivation;
-  const capGrown =
-    grown == null || minActivation == null ? null : belowGrown ? ZERO : wMulDown((grown * price) / ORACLE_SCALE, lltv);
+  const capGrown = grown == null || minActivation == null ? null : belowGrown ? ZERO : backs(grown);
   const unlock = b ? Number(big(b.unlockTime)) : 0;
   const sltv = b ? big(b.settlementLtv) : ZERO;
   return {
@@ -300,7 +306,7 @@ export function lidoLendHeadPosition(raw: LidoLendHeadRaw, m: LidoLendMarket): L
       debt > ZERO && coll > ZERO && lltv > ZERO
         ? Number(debt) / 10 ** L / ((Number(coll) / 10 ** C) * (Number(lltv) / 1e18))
         : null,
-    healthy: debt > ZERO ? maxBorrowTotal >= debt : null,
+    healthy: debt > ZERO && price > ZERO ? maxBorrowTotal >= debt : null,
     split: b
       ? {
           active: human(big(b.active), C),
@@ -314,11 +320,11 @@ export function lidoLendHeadPosition(raw: LidoLendHeadRaw, m: LidoLendMarket): L
     capacity: capacity != null ? human(capacity, L) : null,
     roomToBorrow: capacity != null ? human(capacity > debt ? capacity - debt : ZERO, L) : null,
     ifMatured:
-      capGrown != null && grown != null
+      grown != null && minActivation != null
         ? {
             active: human(grown, C),
-            capacity: human(capGrown, L),
-            roomToBorrow: human(capGrown > debt ? capGrown - debt : ZERO, L),
+            capacity: capGrown != null ? human(capGrown, L) : null,
+            roomToBorrow: capGrown != null ? human(capGrown > debt ? capGrown - debt : ZERO, L) : null,
             belowActivation: belowGrown && grown > ZERO,
           }
         : null,

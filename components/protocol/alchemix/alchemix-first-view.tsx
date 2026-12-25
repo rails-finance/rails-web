@@ -127,14 +127,14 @@ function overviewCard(
       id: string,
       label: string,
       tip: string,
-      n: number | undefined,
+      n: number | null | undefined,
       s: string,
       info: Provenance | undefined,
     ) => ({
       id,
       label,
       labelTip: tip,
-      value: n == null || !info ? null : receiptedBare(n, s, info),
+      value: n === null ? <Prov info={P.noPeakDeposit}>—</Prov> : n == null || !info ? null : receiptedBare(n, s, info),
       assets: n == null ? undefined : alchemixChip(s),
     });
     return {
@@ -314,12 +314,19 @@ export function AlchemixFirstView({
             ? W.ended.withdrawn
             : W.ended[life.ending];
       return fillNodes(
-        text + (life.peakDebt > 0 ? W.peaks : W.peakColl),
+        text +
+          (life.peakDeposit == null
+            ? life.peakDebt > 0
+              ? W.peakDebtAlone
+              : ""
+            : life.peakDebt > 0
+              ? W.peaks
+              : W.peakColl),
         {
           market: sym,
           ended: formatDate(life.to),
           liquidated: lastLiquidation != null ? formatDate(lastLiquidation) : "—",
-          coll: said(life.peakDeposit, under),
+          coll: life.peakDeposit == null ? "—" : said(life.peakDeposit, under),
           debt: said(life.peakDebt, sym),
         },
         NAME,

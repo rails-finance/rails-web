@@ -26,9 +26,9 @@ export interface AlchemixLife {
   to: number | null;
   /** When the life before it ended; null where it is the first. */
   reopenedAfter: number | null;
-  /** The highest readings: the deposit in the underlying, the debt in the
-   *  synthetic. */
-  peakDeposit: number;
+  /** The highest readings: the deposit in the underlying (null where no
+   *  reading has a share price), the debt in the synthetic. */
+  peakDeposit: number | null;
   peakDebt: number;
   /** The reading each peak stands at. */
   peakAt: Record<"deposit" | "debt", PeakReading>;
@@ -55,7 +55,7 @@ export interface AlchemixLife {
 export interface PeakReading {
   block: number;
   shares: number;
-  price: number;
+  price: number | null;
   priceBlock: number;
   debt: number;
   debtExact?: string;
@@ -78,7 +78,7 @@ interface BlockRow {
   shares: number;
   debt: number;
   debtExact?: string;
-  price: number;
+  price: number | null;
   /** The block of the reading the share price is from. */
   priceBlock: number;
   rows: AlchemixFlowEvent[];
@@ -91,7 +91,8 @@ const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
 
 function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
   const out: BlockRow[] = [];
-  let [shares, debt, price, priceBlock] = [0, 0, 0, 0];
+  let [shares, debt, priceBlock] = [0, 0, 0];
+  let price: number | null = null;
   let debtExact: string | undefined = "0";
   for (const r of rows) {
     if (r.reading) {
@@ -170,7 +171,7 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
   const unstated = (redemption: boolean, side: "collateral" | "debt") =>
     rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
   const top = (of: (b: BlockRow) => number) => within.reduce((a, b) => (of(b) > of(a) ? b : a));
-  const [deposit, debt] = [top((b) => b.shares * b.price), top((b) => b.debt)];
+  const [deposit, debt] = [top((b) => b.shares * (b.price ?? 0)), top((b) => b.debt)];
   const reading = ({ block, shares, price, priceBlock, debt, debtExact }: BlockRow): PeakReading => ({
     block,
     shares,
@@ -184,7 +185,7 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       from: last.from,
       to: last.to,
       reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
-      peakDeposit: deposit.shares * deposit.price,
+      peakDeposit: within.some((b) => b.price != null) ? deposit.shares * (deposit.price ?? 0) : null,
       peakDebt: debt.debt,
       peakAt: { deposit: reading(deposit), debt: reading(debt) },
       minted,
@@ -252,7 +253,7 @@ export const ALCHEMIX_LIFE_PROV = {
         formula: "shares × share price",
         inputs: [
           atReading("shares", `${formatExact(at.shares)} ${myt}`, at.block),
-          atReading("share price", `${formatExact(at.price)} ${under}`, at.priceBlock),
+          atReading("share price", `${formatExact(at.price ?? 0)} ${under}`, at.priceBlock),
         ],
       },
     ),
@@ -268,6 +269,10 @@ export const ALCHEMIX_LIFE_PROV = {
         ),
       ],
     }),
+  /** Beside the peak deposit's "—". */
+  noPeakDeposit: prov("Peak deposit. No figure: no reading of this position carries a share price.", {
+    rule: "shares × share price, at the highest reading",
+  }),
   minted: sum("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
   paid: sum(
     "Paid off by the owner. The debt cleared by burns, by repayments in vault shares and by a close with the collateral.",
