@@ -3,6 +3,7 @@
 // strings, so the card, the sheet, the flows and the tests say one thing.
 
 import { priceText } from "@/lib/shared/shown-usd";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 
 /** The OSM price as the Spotter stores it: Spotter.poke writes spot = price ÷
  *  par ÷ mat, so the three multiplied give the price back. */
@@ -71,10 +72,13 @@ export function makerFactorNote(r: MakerRateFrom): string | null {
  *  named where they differ. */
 export type MakerRowPrice = (
   | { from: "row"; block: number }
-  | { from: "store" | "store-near"; day: number; dayBlock: number | null; eventBlock: number; staleDays?: number }
+  | { from: "store" | "store-near"; day: number; dayBlock: number | null; eventBlock: number }
   | { from: "today"; block: number | null; eventBlock?: number }
-  | { from: "nearest"; block: number | null; eventBlock: number; staleDays?: number }
+  | { from: "nearest"; day: number; block: number | null; eventBlock: number }
+  | { from: "none"; eventBlock: number }
 ) & {
+  /** The daily store's read failed, so its day's price may exist. */
+  unread?: true;
   /** A capped feed (LockStake): the price is the lower of governance's cap
    *  and the oracle's, and the store keeps no oracle price beside it. */
   capped?: boolean;
@@ -82,18 +86,19 @@ export type MakerRowPrice = (
 
 export function makerRowPriceNote(p: MakerRowPrice): string {
   const note = rowNote(p);
-  return p.capped ? `${note}. It is Maker's capped price, the lower of governance's cap and the oracle's` : note;
+  return p.capped && p.from !== "none"
+    ? `${note}. It is Maker's capped price, the lower of governance's cap and the oracle's`
+    : note;
 }
 
 function rowNote(p: MakerRowPrice): string {
-  const old = (d?: number) => (d != null && d > 30 ? `, more than 30 days old (${d} days)` : "");
   switch (p.from) {
     case "row":
       return `the OSM price at this liquidation's block, ${blockText(p.block)}`;
     case "store":
       return `price at the close of ${dayText(p.day)}, ${p.dayBlock != null ? blockText(p.dayBlock) : "a block the daily store's route does not name"}; this event is at block ${p.eventBlock.toLocaleString("en-US")}`;
     case "store-near":
-      return `the nearest day's price, at the close of ${dayText(p.day)}, ${p.dayBlock != null ? blockText(p.dayBlock) : "a block the daily store's route does not name"}${old(p.staleDays)}; this event is at block ${p.eventBlock.toLocaleString("en-US")}`;
+      return `the nearest day's price, at the close of ${dayText(p.day)}, ${p.dayBlock != null ? blockText(p.dayBlock) : "a block the daily store's route does not name"}; this event is at block ${p.eventBlock.toLocaleString("en-US")}`;
     case "today": {
       const ev = p.eventBlock != null ? `; this event is at block ${p.eventBlock.toLocaleString("en-US")}` : "";
       return p.block != null
@@ -101,6 +106,8 @@ function rowNote(p: MakerRowPrice): string {
         : `the live read's price, which names no block${ev}`;
     }
     case "nearest":
-      return `the nearest read, ${blockText(p.block)}${old(p.staleDays)}; this event is at block ${p.eventBlock.toLocaleString("en-US")}`;
+      return `the nearest read, a liquidation's on ${dayText(p.day)}, ${blockText(p.block)}; this event is at block ${p.eventBlock.toLocaleString("en-US")}`;
+    case "none":
+      return `no price within ${NEAR_DAYS} days of this event, at block ${p.eventBlock.toLocaleString("en-US")}`;
   }
 }

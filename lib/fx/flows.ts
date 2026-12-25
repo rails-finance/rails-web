@@ -40,8 +40,8 @@
 // neither takes the nearest such price within 7 days (lib/shared/near-price.ts),
 // else its collateral has no figure. f(x) is not in
 // the daily price store, so between events the collateral keeps its latest
-// event's price, and today's is the live anchor price (the card's). Nothing is
-// grown between events: the pool's funding and other positions' bad debt move
+// event's price. Today's is the live anchor price (the card's); where that was
+// not read, the nearest row's within 7 days, else none. Nothing is grown between events: the pool's funding and other positions' bad debt move
 // the position with no row, and the next row states them.
 //
 // Pure: tested offline in scripts/verify/verify-fx-flows.ts.
@@ -641,8 +641,8 @@ const filledBuckets = (replayed: readonly FxReplayed[]): FlowBucket[] =>
 /** Why a row's price is not its block's: the day it is from, or that it has none. */
 const unpricedWhy = (symbol: string, r: FxReplayed): string =>
   r.near != null
-    ? `${symbol} priced at the pool oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: the one at this event's block was not read.`
-    : `${symbol} at this event has no figure: the pool oracle's price at its block was not read, nor one within ${NEAR_DAYS} days of it.`;
+    ? `${symbol} priced at the pool oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: the one at the event's block was not read.`
+    : `${symbol} has no figure at an event where the pool oracle's price at the block was not read, nor one within ${NEAR_DAYS} days of it.`;
 
 /** A collateral leg at its row's price; with none it has no figure. */
 const collLeg = (r: FxReplayed, l: { bucket: string; amount: number }, symbol: string, G: number): FlowLeg =>

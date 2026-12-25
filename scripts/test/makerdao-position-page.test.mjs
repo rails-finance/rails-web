@@ -35,7 +35,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { makerFlowEvents, makerFlowMarks, replayMaker } = await import("@/lib/makerdao/flows");
+const { makerFlowEvents, makerFlowMarks, makerFlowTimeline, replayMaker } = await import("@/lib/makerdao/flows");
 const {
   clearedProv,
   feeProv,
@@ -52,6 +52,7 @@ const {
 } = await import("@/lib/makerdao/life");
 const { fetchMakerVaultState, makerLiveNotePending } = await import("@/lib/makerdao/live-reads");
 const { fetchMakerRateLog } = await import("@/lib/api/fetch-makerdao-rate-log");
+const { dailyPricesFromAnswer } = await import("@/lib/api/fetch-daily-prices");
 const { MAKER_FIRST_VIEW } = await import("@/lib/makerdao/first-view-words");
 const { MAKER_FIXTURE_NAMES, makerFixturePath, readMakerFixture } = await import(
   "@/lib/makerdao/position-page-fixture"
@@ -367,4 +368,42 @@ test("the timeline waits while either live read is out", () => {
   assert.equal(makerLiveNotePending({ ...o, rateLog: { ilk: "ETH-B", log: null } }), true);
   assert.equal(makerLiveNotePending({ ...o, chainSettled: false }), true);
   assert.equal(makerLiveNotePending({ ...o, open: false, rateLog: null }), false);
+});
+
+test("the unpriced sample: an event with no price near it is a gap with its reason, a missing day takes the one beside it", async () => {
+  const file = makerFixturePath("unpriced", { NODE_ENV: "development" }, REPO);
+  const f = await readMakerFixture(file, JSON.parse(readFileSync(file, "utf8")).vault);
+  const rows = makerFlowEvents(f.events, new Set());
+  const o = { collSymbol: "ETH", debtSymbol: "DAI", now: 1_797_768_011, live: null };
+  const run = (more) =>
+    makerFlowTimeline(rows, { ...o, daily: dailyPricesFromAnswer(f.reads.daily)["maker:ETH-A"], ...more });
+  const t = run({});
+  assert.deepEqual(t.priceStands["coll:ETH"], [
+    [20_279, null],
+    [20_397, 20_396],
+    // Today, with no live read.
+    [20_807, 20_806],
+  ]);
+  const prices = new Map(t.dailyPrices["coll:ETH"].map(([d, p]) => [d, p]));
+  assert.ok(Number.isNaN(prices.get(20_279)) && prices.get(20_397) === prices.get(20_396));
+  const why = (tl, day) =>
+    tl.days
+      .find((d) => d.day === day)
+      .unsure?.map((u) => u.why)
+      .join() ?? "";
+  assert.match(
+    why(t, 20_279),
+    /^ETH has no figure at an event where no price is stored for its day, nor any price within 7 days/,
+  );
+  assert.match(why(t, 20_397), /the nearest day's price, at the close of 4 Nov 2025/);
+
+  // The store's read failed: every row off a liquidation has none, and today's price is stated from the live read alone.
+  const live = { price: 2500, ink: 9, debt: 0, rate: 1, feeApr: 0 };
+  const bad = run({ daily: null, dailyUnread: true, live });
+  assert.match(why(bad, 20_241), /the daily prices were not read/);
+  assert.equal(bad.todayPrices["coll:ETH"], 2500);
+  assert.equal(bad.live.collateralUsd, 22_500);
+  const none = run({ daily: null, dailyUnread: true });
+  assert.equal(none.todayPrices["coll:ETH"], undefined);
+  assert.equal(none.live.assets[0].unpriced, true);
 });

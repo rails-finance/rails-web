@@ -68,7 +68,8 @@ export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: F
         <p>
           {pricingSentence(p, collSymbol)} No daily price is recorded for f(x), so between events the collateral keeps
           the price of its latest event, a price more than {NEAR_DAYS} days old is stated as such, and the last stop
-          takes the oracle&apos;s anchor price at the latest block, the one the position card values it at.
+          takes the oracle&apos;s anchor price at the latest block, the one the position card values it at, or where
+          that was not read the nearest within {NEAR_DAYS} days.
         </p>
       )}
     </div>

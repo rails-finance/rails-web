@@ -13,7 +13,7 @@ import type { MakerFeedLog } from "@/lib/makerdao/feed-log";
 
 /** The answers a fixture holds, each as its route gives it. */
 export interface MakerFixtureReads {
-  /** /api/prices/daily for the ilk's series. */
+  /** /api/prices/daily for the ilk's series; absent, that read failed. */
   daily?: DailyAnswer;
   /** /api/chain/makerdao/feed-log. */
   feedLog?: MakerFeedLog;

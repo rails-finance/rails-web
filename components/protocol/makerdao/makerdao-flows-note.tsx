@@ -3,6 +3,8 @@
 // "MakerDAO").
 
 import type { ReactNode } from "react";
+import { TryAgain } from "@/components/shared/try-again";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { MakerFlowsFacts } from "@/hooks/useMakerFlows";
 
@@ -20,13 +22,16 @@ export interface MakerFlowsNoteProps {
   /** The ilk's price is capped (a LockStake urn): the store holds the capped
    *  price, the one Maker values the vault at. */
   capped: boolean;
+  /** Reads the daily prices again, where that read failed. */
+  again?: () => void;
 }
 
 const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
 
-export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped }: MakerFlowsNoteProps): ReactNode {
+export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped, again }: MakerFlowsNoteProps): ReactNode {
   const p = facts?.pricing;
-  const store = facts?.between !== "carried";
+  const near = p ? p["store-near"] + p.nearest : 0;
+  const between = facts?.between ?? "store";
   return (
     <div className="space-y-2" data-makerdao-flows-note="" data-anatomy="F14">
       <p>
@@ -41,7 +46,12 @@ export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped }: M
         the fee to the rate in lumps, when someone calls Jug.drip, so a day between two events is stated to within how
         the fee was dripped between them.
       </p>
-      {store ? (
+      {between === "unread" && again && (
+        <p>
+          <TryAgain ask={again}>{collSymbol}&apos;s daily prices did not load.</TryAgain>
+        </p>
+      )}
+      {between === "store" ? (
         <p>
           The collateral is valued at Maker&apos;s oracle price for {ilk} at the close of each day (Vat spot × Spotter
           par × mat, the price the liquidation check uses, one hour behind the market), recorded once a day in
@@ -51,8 +61,11 @@ export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped }: M
             ? `, ${count(p.row, "a liquidation", "liquidations")} at the price at ${p.row === 1 ? "its block" : "their blocks"}`
             : ""}
           {p && p.today > 0 ? `, ${count(p.today, "an event", "events")} at the latest read's price` : ""}
-          {p && p["store-near"] > 0
-            ? `, and ${count(p["store-near"], "one event", "events")} on a day the store holds no price for at the nearest day's`
+          {p && near > 0
+            ? `, and ${count(near, "one event", "events")} on a day the store holds no price for at the nearest within ${NEAR_DAYS} days`
+            : ""}
+          {p && p.none > 0
+            ? `, and ${count(p.none, "one event", "events")} with no price within ${NEAR_DAYS} days stated in ${collSymbol} only`
             : ""}
           . Market move is the change in that price since each flow.
           {capped
@@ -61,12 +74,16 @@ export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped }: M
         </p>
       ) : (
         <p>
-          The daily price store did not answer, so each event takes the nearest recorded Maker oracle price in time
+          {between === "carried"
+            ? `Rails' daily price store holds no price for ${ilk}. `
+            : again
+              ? null
+              : `${collSymbol}'s daily prices are being read. `}
           {p && p.row > 0
-            ? ` (${count(p.row, "a liquidation", "liquidations")} at ${p.row === 1 ? "its block" : "their blocks"})`
+            ? `${count(p.row, "A liquidation takes", "liquidations take")} Maker's oracle price at ${p.row === 1 ? "its block" : "their blocks"}, and an event within ${NEAR_DAYS} days of one takes that price. `
             : ""}
-          : a liquidation&apos;s block or the latest block&apos;s price. Between events the collateral keeps the price
-          of its latest event, and a price more than 30 days old is stated as such.
+          An event today takes the latest read&apos;s price, and any other states its amount with no dollars. Between
+          events the collateral keeps the last price read, and a price more than {NEAR_DAYS} days old is stated as such.
         </p>
       )}
       {facts && facts.liquidations + facts.forks + facts.returned > 0 && (
