@@ -117,6 +117,34 @@ test("a liquidation's collateral is found on its hub, which the event leaves out
     for (const s of x) near(s.before.usd + s.rows[0].usd, s.total, s.side, 0.011);
 });
 
+test("a seizure that leaves two hubs alike names neither, and its interest is not stated", () => {
+  const [coll] = got.liquidated.alike;
+  assert.deepEqual(
+    coll.rows.map((r) => [r.label, r.amount]),
+    [["liquidation (hub not named)", "−2"]],
+  );
+  near(coll.before.usd + coll.rows[0].usd, coll.total, "the side adds up", 0.011);
+  for (const key of ["interest", "market"]) {
+    assert.equal(carried(coll, key).usd, null, key);
+    assert.match(carried(coll, key).why, /Not stated: the position has wstETH on more than one hub/);
+  }
+});
+
+test("rows with no hub are paired by their balances, and withheld where those are alike", () => {
+  const apart = got.nameless.apart[1];
+  assert.deepEqual(
+    carried(apart, "interest").sub.map((r) => Number(num(r.amount).toFixed(6))),
+    [0.1, 0.2],
+  );
+  near(carried(apart, "market")?.usd ?? 0, 0, "market move", 0.011);
+  const alike = got.nameless.alike[1];
+  for (const key of ["interest", "market"]) {
+    assert.equal(carried(alike, key).usd, null, key);
+    assert.match(carried(alike, key).why, /USDC on more than one hub/);
+  }
+  assert.ok(alike.before.usd > 100, "the balance before stands");
+});
+
 test("each hub's borrow rate is its own", () => {
   assert.deepEqual(
     got.rates.prime.map((r) => [r.hub, r.apr, !!r.own]),
@@ -128,6 +156,15 @@ test("each hub's borrow rate is its own", () => {
   assert.equal(got.rates.moved, "0.06");
   // Prime's debt repaid whole: Core's rate is not the repaid debt's.
   assert.equal(got.rates.repaid, null);
+  // The inferred rate, on a debt repaid whole and on one still owed.
+  assert.deepEqual(got.rates.inferred, [null, "0.05"]);
+});
+
+test("a token has a collateral factor by name only where every hub sets the same", () => {
+  assert.deepEqual(got.factors, [
+    ["WETH", 0.8],
+    ["WBTC", 0.7],
+  ]);
 });
 
 test("the share image and the listing add a token's hubs together", () => {

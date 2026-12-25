@@ -32,6 +32,7 @@ const row = (r) => ({
   label: r.label,
   amount: r.amount?.value ?? null,
   usd: r.usd?.cents ?? null,
+  ...(r.usd?.text === "—" ? { why: r.usd.info.summary } : {}),
   ...(r.sub ? { sub: r.sub.map(row) } : {}),
 });
 const said = (sheet) =>
@@ -85,13 +86,80 @@ const liquidated = {
   whole: said(sheetOf(liquidation(4, [core]), held)),
 };
 
+// No hub on a snapshot's rows (the api's hub read failed): the 100 is repaid whole.
+const owed = (...amounts) => amounts.map((amount) => ({ ...held.allDebts[0], hub: undefined, amount }));
+const repaid = {
+  ...held,
+  eventType: "repay",
+  hub: "core",
+  reserveSymbol: "USDC",
+  price: held.allDebts[0].price,
+  allSupplies: [],
+};
+const nameless = {
+  apart: said(
+    sheetOf(
+      { ...repaid, debtBefore: "100.2", debtAfter: "0", allDebts: owed("50.1") },
+      {
+        ...held,
+        allSupplies: [],
+        allDebts: owed("100", "50"),
+      },
+    ),
+  ),
+  alike: said(
+    sheetOf(
+      { ...repaid, debtBefore: "50.1", debtAfter: "0", allDebts: owed("50.1") },
+      {
+        ...held,
+        allSupplies: [],
+        allDebts: owed("50", "50"),
+      },
+    ),
+  ),
+};
+// One seizure leaves the collateral the same on both hubs.
+liquidated.alike = said(
+  sheetOf(
+    liquidation(2, [
+      { ...core, amount: "2" },
+      { ...prime, amount: "2" },
+    ]),
+    { ...held, allSupplies: [{ ...core, amount: "2" }, prime] },
+  ),
+);
+
 const rated = (ctx, aprs) => ({ ...ctx, allDebts: ctx.allDebts.map((d, i) => ({ ...d, borrowAPR: aprs[i] })) });
 const repay = last.find((c) => c.eventType === "repay");
 const rates = {
   prime: borrowRatesByDebt(rated(held, ["0.04", "0.06"])),
   moved: movedBorrowAPR(rated(held, ["0.04", "0.06"])),
   repaid: movedBorrowAPR(rated(repay, ["0.04"])) ?? null,
+  inferred: ["0", "5"].map(
+    (debtAfter) => movedBorrowAPR({ ...repay, allDebts: [], borrowAPR: "0.05", debtAfter }) ?? null,
+  ),
 };
+
+const { factorsOnSpoke } = await import("../../lib/aave-v4/use-spoke-collateral-factors.ts");
+const line = (symbol, lt, spokeName = "Main") => ({ spokeName, symbol, lt });
+const factors = [
+  ...factorsOnSpoke(
+    [
+      line("WETH", 0.8),
+      line("WETH", 0.8),
+      line("WBTC", 0.7),
+      line("WBTC", 0.6, "Prime"),
+      line("USDC", 0.75),
+      line("USDC", 0),
+      line("GHO", null),
+      line("GHO", 0.5),
+      line("wstETH", 0.8),
+      line("wstETH", 0.7),
+      line("wstETH", 0.8),
+    ],
+    "Main",
+  ),
+];
 
 const page = load("two-hubs");
 const card = aaveV4SpokeShareCardModel({ chain: page.chain, events: page.timeline.events }, page.wallet, {
@@ -102,4 +170,4 @@ const listed = AAVE_V4_POSITIONS_TABLE.sides.map((s) =>
   s.held({ reserves: page.chain.reserves }).map((h) => [h.symbol, h.amount]),
 );
 
-console.log(JSON.stringify({ pages, liquidated, rates, card: card?.stats, listed }));
+console.log(JSON.stringify({ pages, liquidated, nameless, factors, rates, card: card?.stats, listed }));

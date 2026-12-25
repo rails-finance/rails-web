@@ -37,7 +37,7 @@ import { amountText, priceText } from "@/lib/shared/shown-usd";
 import { aaveV4PriceNote } from "@/lib/aave-v4/price-notes";
 import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
-import { hubSuffix, movedRow, pairRows, rowName } from "@/lib/aave-v4/hub-rows";
+import { hubSuffix, movedRow, pairRows, rowName, UNCLEAR } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { hfOf, premiumAt, type HealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import {
@@ -233,6 +233,16 @@ const notRead = (what: string, prev: AaveV4Context, leg: Side, block: number | u
   },
 });
 
+/** A figure that needs each reserve's balance paired with its last one, where
+ *  a token stands in two and the balances do not say which is which. */
+const notToldApart = (what: string, symbols: string[]): SheetFigure => ({
+  text: NO_FIGURE,
+  info: {
+    kind: "derived",
+    summary: `${what}. Not stated: the position has ${symbols.join(" and ")} on more than one hub, and the balances do not say which hub's changed.`,
+  },
+});
+
 function sheetSide({
   ctx,
   prev,
@@ -263,9 +273,19 @@ function sheetSide({
   // The reserve each move stands at in the snapshot after the event, by token and hub.
   const moveAt = new Map<number, Moved>();
   const gone: Moved[] = [];
+  // Moves two rows could be, their balances the same: the side's sums stand,
+  // and nothing says which hub moved.
+  const unclear = new Map<number, Moved>();
   for (const m of moves) {
-    const i = movedRow(after, m, new Set(moveAt.keys()));
-    if (i < 0) gone.push(m);
+    const i = movedRow(after, m, new Set([...moveAt.keys(), ...unclear.keys()]));
+    if (i === UNCLEAR) {
+      const off = (k: number) => Math.abs(Number(after[k].amount) - Number(m.after));
+      const like = after
+        .map((_, k) => k)
+        .filter((k) => after[k].symbol === m.symbol && !(m.hub && after[k].hub) && !moveAt.has(k) && !unclear.has(k))
+        .sort((a, b) => off(a) - off(b));
+      unclear.set(like[0], m);
+    } else if (i < 0) gone.push(m);
     else {
       moveAt.set(i, m);
       m.hub ??= after[i].hub;
@@ -275,26 +295,39 @@ function sheetSide({
   // at its before-balance, and one the event emptied put back.
   const beforeItems: Holding[] = after.map((h, i) => {
     const m = moveAt.get(i);
-    return m ? { ...h, amount: m.before } : h;
+    const u = unclear.get(i);
+    return m ? { ...h, amount: m.before } : u ? { ...h, amount: u.before, hub: undefined } : h;
   });
+  const emptied = new Map<Holding, Moved>();
   for (const m of gone)
     if (Number(m.before) > 0) {
       const fromSnap = (leg === "supply" ? ctx.allSupplies : ctx.allDebts)?.find((s) => s.symbol === m.symbol);
-      beforeItems.push({
+      const item: Holding = {
         symbol: m.symbol,
         hub: m.hub,
         amount: m.before,
         price: fromSnap?.price ?? priceOf(m.src, { symbol: m.symbol, amount: m.before }),
-      });
+      };
+      beforeItems.push(item);
+      emptied.set(item, m);
     }
   const prevItems = prev ? holdingsOf(prev, leg) : [];
   const thenAt = pairRows(beforeItems, prevItems);
+  // The tokens whose reserves the balances do not tell apart.
+  const alike = [
+    ...new Set([
+      ...[...unclear.values()].map((m) => m.symbol),
+      ...beforeItems.flatMap((h, i) => (thenAt[i] === UNCLEAR ? [h.symbol] : [])),
+    ]),
+  ].map(aaveV4DisplaySymbol);
   // An emptied reserve whose hub the event leaves out takes the previous snapshot's.
-  beforeItems.forEach((h, i) => {
-    if (h.hub || thenAt[i] < 0) return;
-    h.hub = prevItems[thenAt[i]].hub;
-    for (const m of gone) if (!m.hub && m.symbol === h.symbol) m.hub = h.hub;
-  });
+  if (alike.length === 0)
+    beforeItems.forEach((h, i) => {
+      if (h.hub || thenAt[i] < 0) return;
+      h.hub = prevItems[thenAt[i]].hub;
+      const m = emptied.get(h);
+      if (m) m.hub ??= h.hub;
+    });
   // Every reserve the side held around the event: what a row's name is told apart in.
   const named = beforeItems;
 
@@ -379,13 +412,30 @@ function sheetSide({
       usd: cellOf(last.cell),
       tip: TIPS.last(side),
     });
+    if (alike.length > 0) {
+      const unstated = (what: string) => notToldApart(`${what} since the previous event`, alike);
+      carry.push(
+        {
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          usd: unstated(`Interest on the ${side}`),
+          tip: TIPS.interest(side),
+        },
+        {
+          key: "market",
+          label: SHEET_WORDS.market,
+          usd: unstated(`Market move on the ${side}`),
+          tip: TIPS.market(side),
+        },
+      );
+    }
     // Interest per asset: the balance before this event less the balance after
     // the previous one; no event moved the shares between them.
     const legs: PricedAmount[] = [];
     // A reserve held then and in no row now leaves the interest unstated.
-    let complete = prevItems.every((_, i) => thenAt.includes(i));
+    let complete = alike.length === 0 && prevItems.every((_, i) => thenAt.includes(i));
     const sub: SheetRow[] = [];
-    for (const [i, h] of beforeItems.entries()) {
+    for (const [i, h] of alike.length > 0 ? [] : beforeItems.entries()) {
       const then: Holding | undefined = prevItems[thenAt[i]];
       if (!then) {
         // Nothing before this event: no interest to state.

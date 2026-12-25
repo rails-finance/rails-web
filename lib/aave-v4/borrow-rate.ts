@@ -1,4 +1,4 @@
-import { movedRow } from "@/lib/aave-v4/hub-rows";
+import { movedRow, TRACE } from "@/lib/aave-v4/hub-rows";
 import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 
 /** A held-debt asset paired with its variable borrow rate. */
@@ -35,7 +35,14 @@ export function borrowRatesByDebt(ctx: AaveV4Context): AaveV4DebtRate[] {
   const debts = ctx.allDebts ?? [];
   if (!debts.some((d) => d.borrowAPR != null)) {
     return ctx.borrowAPR && ctx.reserveSymbol
-      ? [{ symbol: ctx.reserveSymbol, apr: ctx.borrowAPR, hub: ctx.hub, own: true }]
+      ? [
+          {
+            symbol: ctx.reserveSymbol,
+            apr: ctx.borrowAPR,
+            hub: ctx.hub,
+            ...(Number(ctx.debtAfter) > TRACE ? { own: true } : {}),
+          },
+        ]
       : [];
   }
   const moves = ctx.eventType === "borrow" || ctx.eventType === "repay" || ctx.eventType === "liquidation";

@@ -13,18 +13,26 @@ export interface HubRow {
 }
 
 /** The api's line: a snapshot leaves out a balance at or under it. */
-const TRACE = 0.0001;
+export const TRACE = 0.0001;
 
-const nearest = (rows: readonly HubRow[], among: number[], amount: number): number =>
-  among.reduce(
-    (best, i) =>
-      best < 0 || Math.abs(Number(rows[i].amount) - amount) < Math.abs(Number(rows[best].amount) - amount) ? i : best,
-    -1,
-  );
+/** No row is the reserve. */
+export const NO_ROW = -1;
+/** More than one row could be, and nothing tells them apart. */
+export const UNCLEAR = -2;
+
+/** The row whose balance is nearest, `UNCLEAR` where two are as near. */
+function nearest(rows: readonly HubRow[], among: readonly number[], amount: number): number {
+  if (among.length === 0) return NO_ROW;
+  const off = (i: number) => Math.abs(Number(rows[i].amount) - amount);
+  const least = Math.min(...among.map(off));
+  const at = among.filter((i) => off(i) === least);
+  return at.length > 1 ? UNCLEAR : at[0];
+}
 
 /** Which row of a snapshot is the reserve an event moved, `after` its balance
- *  once it had; -1 where none is. A hub neither side names is settled by the
- *  balance: a liquidation does not say which hub its collateral was on. */
+ *  once it had; `NO_ROW` where none is, `UNCLEAR` where two could be. A hub
+ *  neither side names is settled by the balance: a liquidation does not say
+ *  which hub its collateral was on. */
 export function movedRow(
   rows: readonly HubRow[],
   moved: { symbol: string | undefined; hub?: string; after: string | undefined },
@@ -38,21 +46,38 @@ export function movedRow(
   return nearest(rows, after > TRACE ? open : open.filter((i) => Number(rows[i].amount) <= TRACE), after);
 }
 
-/** For each of `now`, the index of the same reserve in `then`, or -1. */
+/** For each of `now`, the index of the same reserve in `then`: `NO_ROW` where
+ *  it was not held, `UNCLEAR` where two could be it. By token and hub first;
+ *  where a side leaves the hub out, by the balance, a grown one before one that shrank. */
 export function pairRows(now: readonly HubRow[], then: readonly HubRow[]): number[] {
   const taken = new Set<number>();
-  const take = (i: number) => {
+  const out = now.map((r) => {
+    const i = r.hub ? then.findIndex((t, k) => !taken.has(k) && t.symbol === r.symbol && t.hub === r.hub) : NO_ROW;
     if (i >= 0) taken.add(i);
     return i;
-  };
-  const first = now.map((r) =>
-    take(then.findIndex((t, i) => !taken.has(i) && t.symbol === r.symbol && t.hub === r.hub)),
-  );
-  return now.map((r, n) => {
-    if (first[n] >= 0) return first[n];
-    const open = then.flatMap((t, i) => (!taken.has(i) && t.symbol === r.symbol && (!t.hub || !r.hub) ? [i] : []));
-    return take(nearest(then, open, Number(r.amount)));
   });
+  const left = new Set(now.flatMap((_, n) => (out[n] < 0 ? [n] : [])));
+  while (left.size > 0) {
+    // The nearest pair of all goes first, so no row takes another's.
+    const tries = [...left].map((n) => {
+      const amount = Number(now[n].amount);
+      const open = then.flatMap((t, i) =>
+        !taken.has(i) && t.symbol === now[n].symbol && (!t.hub || !now[n].hub) ? [i] : [],
+      );
+      const grown = open.filter((i) => Number(then[i].amount) <= amount + TRACE);
+      const i = nearest(then, grown.length > 0 ? grown : open, amount);
+      return { n, i, off: i >= 0 ? Math.abs(Number(then[i].amount) - amount) : i === UNCLEAR ? Infinity : -1 };
+    });
+    // Whatever has no row is done; a tie waits until the clear pairs are made.
+    const next = tries.reduce((a, b) => (b.off < a.off ? b : a));
+    const rivals = next.i < 0 ? [next] : tries.filter((t) => t.i === next.i && t.off === next.off);
+    for (const t of rivals) {
+      out[t.n] = rivals.length > 1 ? UNCLEAR : next.i;
+      left.delete(t.n);
+    }
+    if (next.i >= 0) taken.add(next.i);
+  }
+  return out;
 }
 
 /** Whether `rows` hold a row's token on another hub as well. */
