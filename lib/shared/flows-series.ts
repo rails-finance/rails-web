@@ -66,6 +66,8 @@ export interface BinInput {
   prices: Record<string, DayObs[]>;
   symbols: Record<string, string>;
   today: number;
+  /** False on a token unit's timeline, where `smallWithout` has no cent to test. */
+  dollars: boolean;
   /** Prices are recorded only on some days (a family's events): a bin keeps
    *  the last one recorded by its end, however old. */
   carry?: boolean;
@@ -163,7 +165,7 @@ export function binSeries(input: BinInput, bin: SeriesBin): FlowBinSeries | null
       if (p == null) none.push({ side: h.side, asset: h.asset, amount, last: lastPrice(h.asset) });
       else sum[h.side] = centsOf((sum[h.side] as number) + shownUsd(amount, p));
     }
-    const small = smallWithout(none.filter((x) => x.side === "collateral"));
+    const small = input.dollars && smallWithout(none.filter((x) => x.side === "collateral"));
     for (const x of none) {
       if (small && x.side === "collateral") continue;
       sum[x.side] = null;
@@ -224,6 +226,7 @@ export function binInputFromWire(s: FlowSeries): BinInput {
     prices: Object.fromEntries(Object.entries(s.prices).map(([a, p]) => [a, p.obs])),
     symbols: Object.fromEntries(Object.entries(s.assets).map(([a, x]) => [a, x.symbol])),
     today: s.today,
+    dollars: true,
     ...(s.priceDays != null ? { priceDays: s.priceDays } : {}),
     ...(s.indexes ? { indexes: s.indexes } : {}),
   };
@@ -240,6 +243,7 @@ export function binInputFromTimeline(t: FlowTimeline): BinInput | null {
     prices: t.dailyPrices,
     symbols,
     today: t.today,
+    dollars: !t.unit && !t.sideUnits,
     ...(t.seriesCarry ? { carry: true } : {}),
     // A family that grows its balances by an index on the page (Compound V3, the Compound V2 family).
     ...(t.indexes ? { indexes: t.indexes } : {}),

@@ -128,16 +128,13 @@ export function useClosedPeaks(
         stated.set(`${b.side}:${b.asset}`, { side: b.side, asset: b.asset, symbol: b.symbol });
     const startDay = Math.round(model.start / DAY_MS);
     const skip = fromDay == null ? 0 : Math.max(0, fromDay - startDay);
-    const out = sidePeaks(
-      model.heldAt.slice(skip),
-      startDay + skip,
-      { collateral: keepByKey(coll), debt: keepByKey(debt) },
-      [...stated.values()],
-    );
+    const keep = { collateral: keepByKey(coll), debt: keepByKey(debt) };
+    const out = sidePeaks(model.heldAt.slice(skip), startDay + skip, keep, [...stated.values()]);
     for (const side of ["collateral", "debt"] as const) {
       const p = out[side].peak;
-      const without = side === "collateral" && p ? model.heldWithout.get(p.day - startDay) : undefined;
-      if (p && without) p.without = without;
+      const without =
+        p && side === "collateral" ? model.heldWithout.get(p.day - startDay)?.filter(keep.collateral) : [];
+      if (p && without?.length) p.without = without;
       if (p) p.rows = p.rows.map((r) => ({ ...r, symbol: nameOf.get(r.asset?.toLowerCase() ?? "") ?? r.symbol }));
       // In development, say why a side has no peak: rows the card's assets
       // did not match, unpriced days, or no held row above zero at a close.

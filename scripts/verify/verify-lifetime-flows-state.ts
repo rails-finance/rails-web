@@ -664,6 +664,7 @@ test("the Lifetime series: a bin with no price recorded for a held asset is a ga
     },
     symbols: { a: "AAA", b: "BBB" },
     today: monday + 24,
+    dollars: true,
   };
   const out = binSeries(input, "week")!;
   assert.deepEqual(

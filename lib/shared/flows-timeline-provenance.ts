@@ -14,6 +14,7 @@ import {
   leftOutWords,
   listWords,
   noHeldWords,
+  smallAmountText,
   withoutWords,
   noPriceWords,
   noUnitFigure,
@@ -608,6 +609,12 @@ function openingProv(seg: FlowSegment, side: FlowSide, unit?: FlowUnit): Provena
   };
 }
 
+/** The "—" of collateral its side's figure stands without. */
+export const withoutProv = (h: FlowAssetHeld, when: string, isLive = false): Provenance => ({
+  kind: "derived",
+  summary: `${h.symbol} ${isLive ? "now" : `at ${when}`}. No dollar figure: ${smallAmountText(h.amount ?? 0)} ${h.symbol} has no recent price, and is worth under a cent at its last one.`,
+});
+
 /** One asset's part of a segment in the panel: a flow's running total in that
  *  asset, or what is held or owed of it at the date. */
 export function flowAssetProv(
@@ -620,6 +627,8 @@ export function flowAssetProv(
   /** The side's token on a unit model: its figures carry no dollar rows. */
   unit?: FlowUnit,
 ): Provenance {
+  const without = s.without?.find((w) => w.symbol === symbol);
+  if (without) return withoutProv(without, when, isLive);
   if (unit && s.unpriced?.includes(symbol))
     return {
       kind: "derived",

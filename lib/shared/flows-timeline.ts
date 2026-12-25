@@ -321,6 +321,8 @@ export interface FlowAssetHeld {
   };
   /** No price stands for the asset on that day: the side's figure has none. */
   unpriced?: true;
+  /** The side's figure stands without it (`SmallHeld`). */
+  without?: true;
   /** A balance the live read left out (`unreadToday`), at the live stop and on
    *  each day after its side's last event. */
   unread?: true;
@@ -332,10 +334,12 @@ export interface FlowAssetHeld {
   grown?: FlowGrowth;
 }
 
-/** Collateral a side's figure stands without (`smallWithout`, near-price.ts). */
-export interface SmallHeld {
-  symbol: string;
+/** Collateral a side's figure stands without (`smallWithout`, near-price.ts):
+ *  listed with its amount and no dollars. */
+export interface SmallHeld extends FlowAssetHeld {
   amount: number;
+  unpriced: true;
+  without: true;
 }
 
 /** How a balance between events was grown by interest. */
@@ -867,7 +871,8 @@ export interface FlowModel {
   heldUnpriced: Map<number, Record<FlowSide, string[]>>;
   liveHeld: FlowAssetHeld[];
   /** Per stop, and at the live one, the collateral the figure stands without
-   *  (`smallWithout`, near-price.ts): in no list of what is held. */
+   *  (`smallWithout`, near-price.ts): not in `heldAt` or `liveHeld`, whose rows
+   *  are summed; `assetsAt` lists it. */
   heldWithout: Map<number, SmallHeld[]>;
   liveWithout: SmallHeld[];
   /** The shared x-axis, fixed for the position so bars never rescale. */
@@ -1510,7 +1515,16 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     if (inDollars && smallWithout(noFigure.map((l) => ({ amount: l.h.amount, last: lastPrice(l.asset, stop) })))) {
       heldWithout.set(
         stop,
-        noFigure.map(({ h }) => ({ symbol: h.symbol, amount: h.amount })),
+        noFigure.map(({ asset, h, grown }) => ({
+          side: h.side,
+          symbol: h.symbol,
+          asset,
+          amount: h.amount,
+          usd: 0,
+          unpriced: true as const,
+          without: true as const,
+          ...(grown ? { grown } : {}),
+        })),
       );
       unpricedHere.collateral = [];
       lines = lines.filter((l) => !noFigure.includes(l));
@@ -1868,7 +1882,15 @@ function liveFromRows(
       debtUsd: ok(debt) ? debt : live.debtUsd,
     },
     rows,
-    without: small ? noFigure.map((r) => ({ symbol: r.symbol, amount: r.amount as number })) : [],
+    without: small
+      ? noFigure.map((r) => ({
+          ...r,
+          amount: r.amount as number,
+          usd: 0,
+          unpriced: true as const,
+          without: true as const,
+        }))
+      : [],
     // The sides stated in rows: both, on a model in dollars.
     stated: (["collateral", "debt"] as const).filter((x) => (x === "collateral" ? coll : debt) != null),
     unsure,
@@ -1907,7 +1929,10 @@ export function assetsAt(
     flows.set(c.bucket, list);
   }
   for (const list of flows.values()) list.sort((a, b) => b.usd - a.usd);
-  const held = (isLive ? m.liveHeld : (m.heldAt[Math.max(0, Math.min(stop, m.heldAt.length - 1))] ?? []))
+  const day = Math.max(0, Math.min(stop, m.heldAt.length - 1));
+  const held = (
+    isLive ? [...m.liveHeld, ...m.liveWithout] : [...(m.heldAt[day] ?? []), ...(m.heldWithout.get(day) ?? [])]
+  )
     .filter((h) => h.unread || h.usd >= 0.005 || (h.amount ?? 0) > 0)
     .sort((a, b) => b.usd - a.usd);
   return { held, flows };
