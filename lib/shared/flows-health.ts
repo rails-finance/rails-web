@@ -21,7 +21,7 @@
 //   has no point; but collateral with no price that is worth under a cent
 //   (`smallWithout`, near-price.ts) is left out where the day's debt is worth
 //   WITHOUT_DEBT_MIN or more, and the receipt names it. That can only lower the
-//   figure, and against a smaller debt it could show. On an open position
+//   figure, by an amount that could show against a smaller debt. On an open position
 //   today's point is the card's health factor.
 //   A read that was missed (`missed`) leaves its stretch without a point, from
 //   its day to the next read's, and from the first day where it is the
@@ -401,8 +401,13 @@ export function healthView(
   held.clear();
   const symbols = new Map(days.flatMap((d) => d.balances.map((b) => [b.asset, b.symbol] as const)));
   const inDollars = !t.unit && !t.sideUnits;
-  const lastPrice = (asset: string, day: number) =>
-    t.dailyPrices?.[asset]?.findLast(([d, p]) => d <= day && p > 0)?.[1];
+  // An asset's days with a price, for the last one it had.
+  const pricedDays = new Map<string, readonly DayObs[]>();
+  const lastPrice = (asset: string, day: number): number | undefined => {
+    let obs = pricedDays.get(asset);
+    if (!obs) pricedDays.set(asset, (obs = (t.dailyPrices?.[asset] ?? []).filter((x) => x[1] > 0)));
+    return obsAt(obs, day) ?? undefined;
+  };
 
   const ratio = src.ratio;
   const hfPoints: PricePoint[] = [];
@@ -415,7 +420,7 @@ export function healthView(
   // point, which is the card's figure.
   const atDay = new Map<number, { lines: HealthLine[]; line?: number; warn?: number; without?: LeftOut[] }>();
   // The assets that left a day in debt with no point for want of a price.
-  const unpriced = new Map<number, string[]>();
+  const unpriced = new Map<number, { old: string[]; never: string[] }>();
   const push = (to: Map<string, PricePoint[]>, asset: string, p: PricePoint) => {
     const run = to.get(asset);
     if (run) run.push(p);
@@ -473,7 +478,10 @@ export function healthView(
       if (!small || owed < WITHOUT_DEBT_MIN) bare.push(...without.map((x) => x.asset));
     }
     if (bare.length > 0) {
-      if (owing) unpriced.set(day, [...new Set(bare.map((a) => symbols.get(a) ?? a))]);
+      const names = (had: boolean) => [
+        ...new Set(bare.filter((a) => (lastPrice(a, day) != null) === had).map((a) => symbols.get(a) ?? a)),
+      ];
+      if (owing) unpriced.set(day, { old: names(true), never: names(false) });
       continue;
     }
     let w = 0;
@@ -551,7 +559,9 @@ export function healthView(
     noCarry: true,
     noneWhy: (day: number) => {
       const xs = unpriced.get(day);
-      return xs ? `${listWords(xs)} ${xs.length > 1 ? "have" : "has"} no recent price` : null;
+      const say = (of: string[], what: string) =>
+        of.length > 0 ? [`${listWords(of)} ${of.length > 1 ? "have" : "has"} no ${what}`] : [];
+      return xs ? listWords([...say(xs.old, "recent price"), ...say(xs.never, "price")]) : null;
     },
     source: `${src.pool}'s ${factors} ${src.readAt ?? "at each day's last event"}, with ${src.oracle} price ${src.priceAt?.[0] ?? "recorded each day"}`,
     points: hfPoints,
