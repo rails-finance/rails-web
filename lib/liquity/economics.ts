@@ -1,35 +1,13 @@
-// Liquity V2 trove economics — feeds the shared <ChainTruthTower> (E9: retiring
-// the last hand-rolled tower on the site; every other explorer already draws
-// this component). `calculateEconomicsFromEvents` is the replay ported
-// unchanged from the old components/protocol/liquity/trove-economics.tsx — it
-// is the truth, not re-derived here. `computeLiquityEconomics` maps that
-// replay onto ChainTruthTowerData: USD-valued when the branch's own oracle
-// price is known (priceKind "chain-derived"), token mode otherwise, exactly
-// mirroring lib/asymmetry/economics.ts (a Liquity V2 fork feeder — the
-// closest model, single-collateral single-debt).
-//
-// Two segments have no home in the shared shape (every other protocol on the
-// tower is a chain-state read, not a full lifetime replay with a redemption
-// queue and delegate fees): `costs` (debt side — upfront + delegate fees, the
-// further accrual sitting beside Accrued interest) and `claimable` (collateral
-// side — liquidation surplus still withdrawable, a solid segment beside
-// Current Collateral). Both are new optional fields on `TowerSideData` wired
-// into components/shared/chain-truth-tower.tsx; a feeder that never sets them
-// (every other protocol) renders exactly as it did before.
-//
-// Every figure below is the bespoke tower's own arithmetic, carried over
-// verbatim — see the segment-mapping table in the E9 report. Every
-// TowerLine's `prov` reuses one of the bespoke tower's own Provenance objects,
-// imported from lib/liquity/economics-provenance.ts — split out because
-// check-explainer-register.mjs scans this file's string literals for the
-// plain-words register, and a sum receipt's formula legitimately carries "Σ".
+// A Liquity V2 Trove's lifetime figures, replayed from its events: what was
+// deposited, borrowed, repaid, redeemed and liquidated, and the fees and
+// interest between them. The Lifetime flows explanation
+// (lib/liquity/economics-explanation.tsx) and the overview read them.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import {
-  calculateAccruedInterest,
   exactCollAfter,
   exactCollChange,
   exactDebtAfter,
@@ -41,25 +19,6 @@ import { troveLifeDigits, type TroveLifeDigits } from "@/lib/liquity-v2/life-dig
 import type { DecimalSum } from "@/lib/utils/format";
 import { interestByDifference } from "@/lib/liquity/interest-by-difference";
 import { FORK_ALL_IDS } from "@/lib/shared/fork-config";
-import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
-import {
-  collCurrentProv,
-  collWithdrawnProv,
-  collRedeemedProv,
-  collLiquidatedProv,
-  collFeesReceivedProv,
-  collClaimableProv,
-  collClaimedProv,
-  debtCurrentProv,
-  debtInterestProv,
-  debtRepaidProv,
-  debtRedeemedProv,
-  debtLiquidatedProv,
-  debtUpfrontFeesProv,
-  debtDelegateFeesProv,
-} from "@/lib/liquity/economics-provenance";
-
-const DUST = 1e-9;
 
 /** Minimal event shape — works with both BaseActivityEvent and TimelineEvent */
 export interface MinimalEvent {
@@ -295,236 +254,9 @@ export function calculateEconomicsFromEvents(
   };
 }
 
-// ---- Tower projection ----
-
-export interface LiquityEconomicsResult {
-  data: ChainTruthTowerData;
-  economics: TroveEconomicsType & { _meta: TroveMeta; digits: TroveLifeDigits };
-}
-
 /** The clock a Trove's interest accrues to: `now`, or the branch's shutdown
  *  where that came first (ui-jobs 626; liquity-flows.ts caps the replay the
  *  same way). */
 export function liquityAccrualNow(now: number, shutdownAt: number | null | undefined): number {
   return shutdownAt != null ? Math.min(now, shutdownAt) : now;
-}
-
-export function computeLiquityEconomics(
-  events: MinimalEvent[],
-  opts: {
-    currentPrice?: number;
-    collateralType: string;
-    /** The owner has claimed the liquidation surplus (a head read of the
-     *  CollSurplusPool — the index does not see the claim). The surplus then
-     *  leaves the held stack as an exit. */
-    surplusClaimed?: boolean;
-    /** The clock (unix seconds) the interest since the last event accrues
-     *  to. Passed in, never read here: a page that renders on the server must
-     *  hand the server and the browser the same instant, or the debt differs
-     *  between the two renders and React discards the server's markup. */
-    now: number;
-  },
-): LiquityEconomicsResult | null {
-  const baseResult = calculateEconomicsFromEvents(events);
-  if (!baseResult) return null;
-
-  const meta = baseResult._meta;
-  const economics: TroveEconomicsType = {
-    redemption: baseResult.redemption,
-    liquidation: baseResult.liquidation,
-    gas: baseResult.gas,
-    costs: baseResult.costs,
-    position: baseResult.position,
-  };
-  const { currentPrice } = opts;
-  const collateralSymbol = meta.collateralType || opts.collateralType;
-  const stableSymbol = meta.stablecoinSymbol;
-  const redemption = economics.redemption;
-  const liquidation = economics.liquidation ?? null;
-
-  const priced = currentPrice != null && currentPrice > 0;
-  const usdOf = (symbol: string, amount: number): number | null =>
-    !priced ? null : symbol === stableSymbol ? amount : amount * (currentPrice as number);
-
-  const line = (
-    key: string,
-    symbol: string,
-    amount: number,
-    prov: TowerLine["prov"],
-    flowLabel?: string,
-    flowKind?: TowerLine["flowKind"],
-  ): TowerLine => ({
-    key,
-    symbol,
-    amount,
-    usd: usdOf(symbol, amount),
-    prov,
-    ...(flowLabel ? { flowLabel } : {}),
-    ...(flowKind ? { flowKind } : {}),
-  });
-
-  // Include pending interest so "Current Debt" matches reality — same
-  // calculation the bespoke tower used.
-  const entireDebt =
-    meta.status === "open" && meta.currentDebt > 0
-      ? meta.currentDebt + calculateAccruedInterest(meta.currentDebt, meta.interestRate, meta.lastActivityAt, opts.now)
-      : meta.currentDebt;
-
-  // Total interest, what is still owed included.
-  const totalInterestAndMgmtFees = interestByDifference(economics, entireDebt);
-
-  // Split interest vs delegate fees — meta.interestRate already includes the
-  // management fee for batched troves.
-  const apiMgmtFees = economics.costs.totalManagementFees ?? 0;
-  const mgmtRate = meta.isInBatch ? meta.batchManagementFee : 0;
-  const totalRate = meta.interestRate;
-  const delegateFees =
-    apiMgmtFees > 0
-      ? Math.min(apiMgmtFees, totalInterestAndMgmtFees)
-      : mgmtRate > 0 && totalRate > 0
-        ? totalInterestAndMgmtFees * (mgmtRate / totalRate)
-        : 0;
-  const interestAccrued = Math.max(0, totalInterestAndMgmtFees - delegateFees);
-
-  // Liquidated collateral, net of any claimable surplus.
-  const hasLiquidationEvents = events.some((e) => isLiquityMinimal(e) && e.context.data.operation === "liquidate");
-  const rawLiquidatedColl = Math.max(
-    0,
-    economics.position.totalCollateralDeposited +
-      (redemption?.totalFeesRetained ?? 0) -
-      meta.collateralAmount -
-      economics.position.totalCollateralWithdrawn -
-      (redemption?.totalCollateralLost ?? 0),
-  );
-  const liquidatedColl = hasLiquidationEvents && rawLiquidatedColl > 0.0001 ? rawLiquidatedColl : 0;
-  const claimableSurplus = liquidation?.totalCollateralSurplus ?? 0;
-  const liquidatedSeized = claimableSurplus > 0 ? Math.max(0, liquidatedColl - claimableSurplus) : liquidatedColl;
-  const feesReceivedColl = redemption?.totalFeesRetained ?? 0;
-
-  const contributing = [
-    meta.collateralAmount,
-    economics.position.totalCollateralWithdrawn,
-    liquidatedSeized,
-    redemption?.totalCollateralLost ?? 0,
-    feesReceivedColl,
-    claimableSurplus,
-  ].some((v) => v > DUST);
-  const valued = contributing && priced;
-
-  // ── Collateral side ──────────────────────────────────────────────────
-  const collCurrent: TowerLine[] =
-    meta.collateralAmount > DUST
-      ? [
-          line(
-            "current-coll",
-            collateralSymbol,
-            meta.collateralAmount,
-            collCurrentProv(collateralSymbol, meta.latestState),
-          ),
-        ]
-      : [];
-  const collExited: TowerLine[] = [
-    ...(economics.position.totalCollateralWithdrawn > DUST
-      ? [line("coll-withdrawn", collateralSymbol, economics.position.totalCollateralWithdrawn, collWithdrawnProv)]
-      : []),
-    ...((redemption?.totalCollateralLost ?? 0) > DUST
-      ? [
-          line(
-            "coll-redeemed",
-            collateralSymbol,
-            redemption!.totalCollateralLost,
-            collRedeemedProv,
-            "Redeemed",
-            "redeemed",
-          ),
-        ]
-      : []),
-  ];
-  const collLiquidated: TowerLine[] =
-    liquidatedSeized > DUST ? [line("coll-liquidated", collateralSymbol, liquidatedSeized, collLiquidatedProv)] : [];
-  const collReceived: TowerLine[] =
-    feesReceivedColl > DUST
-      ? [line("coll-fees-received", collateralSymbol, feesReceivedColl, collFeesReceivedProv, "Fees received")]
-      : [];
-  const collClaimable: TowerLine[] =
-    claimableSurplus > DUST && !opts.surplusClaimed
-      ? [line("coll-claimable", collateralSymbol, claimableSurplus, collClaimableProv(), "Claimable")]
-      : [];
-  if (claimableSurplus > DUST && opts.surplusClaimed) {
-    collExited.push(line("coll-claimed", collateralSymbol, claimableSurplus, collClaimedProv, "Surplus claimed"));
-  }
-
-  // ── Debt side ────────────────────────────────────────────────────────
-  // The shared tower stacks `current` + `interest` as the "currently owed"
-  // total, so the lifetime Interest-Accrued figure is split OUT of
-  // entireDebt here (capped at entireDebt as a safety guard — in every real
-  // trove interest is a small fraction of the total) rather than shown as
-  // one undivided block the way the bespoke tower drew it. The auto-
-  // generated "Current debt" result row the shared tower prints is their
-  // sum, so the headline figure still equals entireDebt exactly.
-  const interestForTower = Math.min(interestAccrued, entireDebt);
-  const principalForTower = Math.max(0, entireDebt - interestForTower);
-  const debtCurrent: TowerLine[] =
-    principalForTower > DUST ? [line("current-debt", stableSymbol, principalForTower, debtCurrentProv)] : [];
-  const debtInterest: TowerLine | null =
-    interestForTower > DUST ? line("interest-accrued", stableSymbol, interestForTower, debtInterestProv) : null;
-  const debtExited: TowerLine[] = [
-    ...(economics.position.totalRepaid > DUST
-      ? [line("debt-repaid", stableSymbol, economics.position.totalRepaid, debtRepaidProv)]
-      : []),
-    ...((redemption?.totalDebtCleared ?? 0) > DUST
-      ? [line("debt-redeemed", stableSymbol, redemption!.totalDebtCleared, debtRedeemedProv, "Redeemed", "redeemed")]
-      : []),
-  ];
-  const debtLiquidated: TowerLine[] =
-    (liquidation?.totalDebtCleared ?? 0) > DUST
-      ? [line("debt-liquidated", stableSymbol, liquidation!.totalDebtCleared, debtLiquidatedProv())]
-      : [];
-  const debtCosts: TowerLine[] = [
-    ...(economics.costs.totalUpfrontFees > DUST
-      ? [
-          line(
-            "debt-upfront-fees",
-            stableSymbol,
-            economics.costs.totalUpfrontFees,
-            debtUpfrontFeesProv,
-            "Upfront Borrowing Fees",
-          ),
-        ]
-      : []),
-    ...(delegateFees > DUST
-      ? [line("debt-delegate-fees", stableSymbol, delegateFees, debtDelegateFeesProv, "Delegate fees")]
-      : []),
-  ];
-
-  const inflow = (amount: number, symbol: string): number => {
-    if (amount <= DUST) return 0;
-    return valued ? (usdOf(symbol, amount) ?? 0) : amount;
-  };
-
-  const data: ChainTruthTowerData = {
-    valued,
-    priceKind: valued ? "chain-derived" : undefined,
-    collateral: {
-      current: collCurrent,
-      interest: null,
-      exited: collExited,
-      liquidated: collLiquidated,
-      received: collReceived,
-      claimable: collClaimable,
-      lifetimeInflow: inflow(economics.position.totalCollateralDeposited, collateralSymbol),
-    },
-    debt: {
-      current: debtCurrent,
-      interest: debtInterest,
-      exited: debtExited,
-      liquidated: debtLiquidated,
-      costs: debtCosts,
-      lifetimeInflow: inflow(economics.position.totalBorrowed, stableSymbol),
-    },
-    flowsNote:
-      "The tower shows the trove as it stands; every inflow and outflow that produced it is in the timeline below, event by event.",
-  };
-
-  return { data, economics: { ...economics, _meta: meta, digits: baseResult.digits } };
 }

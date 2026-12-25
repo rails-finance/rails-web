@@ -17,9 +17,7 @@ import { historySentences } from "../../components/shared/first-view/history.ts"
 import { FIRST_VIEW_HISTORY_ORDER } from "../../lib/shared/ui-grammar.ts";
 
 registerAppResolver();
-const { calculateEconomicsFromEvents, computeLiquityEconomics, isLiquityMinimal } = await import(
-  "../../lib/liquity/economics.ts"
-);
+const { calculateEconomicsFromEvents, isLiquityMinimal } = await import("../../lib/liquity/economics.ts");
 const { liquityV2FlowEvents } = await import("../../lib/shared/liquity-flows.ts");
 const { troveHistory } = await import("../../lib/liquity-v2/trove-history.ts");
 
@@ -99,15 +97,14 @@ test("many redemptions: the overview and the lifetime figures state one sum, the
       redemptionCount: rows.length,
       debtNow: 0,
     });
-    const lifetime = computeLiquityEconomics(events, { collateralType: "WETH", now: events[0].timestamp });
-    const tower = lifetime.data.debt.exited.find((l) => l.key === "debt-redeemed").amount;
+    const lifetime = econ.redemption.totalDebtCleared;
     assert.equal(h.redeemed.debtCleared, Number(econ.digits.redeemed.digits));
-    assert.equal(tower, h.redeemed.debtCleared);
+    assert.equal(lifetime, h.redeemed.debtCleared);
     assert.equal(BigInt(econ.digits.redeemed.digits.replace(/\.(\d*)$/, (_, f) => f.padEnd(18, "0"))), logs);
     const flows = liquityV2FlowEvents(events)
       .filter((e) => e.kind === "redemption")
       .reduce((t, e) => t - e.debtOp, 0);
-    assert.ok(Math.abs(flows - tower) < 1e-8, `${name}: the chart's ${flows} against ${tower}`);
+    assert.ok(Math.abs(flows - lifetime) < 1e-8, `${name}: the chart's ${flows} against ${lifetime}`);
   }
 });
 

@@ -53,11 +53,11 @@ function withoutSums(formula: string): string {
   return out;
 }
 
-/** The words a formula names that no input label carries; none where the
- *  receipt has no formula or no input rows. A sum over many events is traced by
+/** The words a formula names that no input label carries; every one
+ *  where it lists no input. A sum over many events is traced by
  *  its count row in place of its terms. */
 export function untracedInputs(formula: string | undefined, leaves: readonly { label: string }[]): string[] {
-  if (!formula || leaves.length === 0) return [];
+  if (!formula) return [];
   const named = leaves.some((l) => l.label.endsWith(` ${SUMMED}`)) ? withoutSums(formula) : formula;
   return [
     ...new Set(

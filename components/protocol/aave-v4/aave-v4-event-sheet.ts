@@ -690,7 +690,7 @@ export function aaveV4Sheet({
                       kind: "derived",
                       summary:
                         "Remaining borrowing power. What the position can borrow before its health factor reaches 1: the debt in dollars times the health factor less one, the health factor from the spoke at the end of this event's block.",
-                      formula: "debt × (health factor − 1)",
+                      formula: "max(0, debt × (health factor − 1))",
                       inputs: [
                         {
                           label: "debt",

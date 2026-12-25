@@ -115,8 +115,9 @@ export interface FlowLeg {
    *  leg, another day's close): a Market move compares values on one basis
    *  only. Unset is the family's one basis. */
   basis?: string;
-  /** Unix seconds of the leg's event (set by the day rows). */
+  /** Unix seconds of the leg's event, and its id (set by the day rows). */
   ts?: number;
+  event?: string;
   /** A Liquity Trove's interest since its last event, not the event's act. */
   accrual?: boolean;
   /** The leg's dollars are a figure the chain states (a Comet absorb's
@@ -1131,7 +1132,7 @@ export function daysFromEvents(
       if (!(leg.bucket in cum)) continue;
       const parts = hasParts(leg);
       if (parts) {
-        cur.legs.push({ ...leg, ts: ev.ts });
+        cur.legs.push({ ...leg, ts: ev.ts, event: ev.id });
         // An unpriced leg adds nothing: its line draws no figure (`bucketLegs`).
         if (leg.usd == null) continue;
       }

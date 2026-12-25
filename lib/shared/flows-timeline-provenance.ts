@@ -428,7 +428,7 @@ export function flowSegmentProv(
       ? {
           kind: "chain-derived",
           summary: `${s.label}. Each asset the position has ${held} now, at the oracle price now, added up. The segment's tip lists them.`,
-          formula: "Σ balance × price",
+          rule: "Each balance times its price, added up.",
         }
       : s.basis
         ? // A model's heldBasis opens in lower case; here it opens a sentence (ui-jobs 1056).
@@ -437,12 +437,12 @@ export function flowSegmentProv(
           ? {
               kind: "chain-derived",
               summary: `${s.label} at ${when}. Each asset's balance after its last event by then, at the last oracle price recorded by the end of that day, added up.`,
-              formula: "Σ balance × price at the day's end",
+              rule: "Each balance times its price at the day's end, added up.",
             }
           : {
               kind: "chain-derived",
               summary: `${s.label} at ${when}. Each asset's balance after its last event by then, at the oracle price that event carried, added up.`,
-              formula: "Σ balance × price at its last event",
+              rule: "Each balance times its price at its last event, added up.",
             };
   if (s.fill === "estimate")
     return {
@@ -452,12 +452,12 @@ export function flowSegmentProv(
         : s.note
           ? `${s.label} at ${when}. The bar's length less the sources beside it: ${s.note}. No token moved.`
           : `${s.label} at ${when}. The bar's length less the sources beside it; what prices and interest added to what came in. No token moved.`,
-      formula: s.key.endsWith("-interest") ? undefined : "in − Σ sources",
+      rule: s.key.endsWith("-interest") ? undefined : "What came in less the sources beside it.",
     };
   return {
     kind: "chain-derived",
     summary: `${s.label} up to ${when}. Every such flow the position's events record by then, each at the oracle price at its block, added up.`,
-    formula: "Σ amount × price at block",
+    rule: "Each amount times the price at its block, added up.",
   };
 }
 
@@ -476,7 +476,7 @@ export function flowRemainderProv(
   return {
     kind: "chain-derived",
     summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every flow above it, each flow valued at the oracle price at its block. ${holds}. No token moved.`,
-    formula: `${held} − Σ flows`,
+    rule: `What is ${held} less every flow above.`,
   };
 }
 
@@ -493,7 +493,7 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
   return {
     kind: "chain-derived",
     summary: `${label}. What the position had ${held} at the close of the day before the bars' window opens; each asset's balance after its last event by then, at the last oracle price recorded that day, added up.`,
-    formula: "Σ balance × price at the day's end",
+    rule: "Each balance times its price at the day's end, added up.",
   };
 }
 
@@ -545,13 +545,13 @@ export function flowAssetProv(
       summary: isLive
         ? `${symbol} ${held} now. The position's ${symbol} balance at the oracle price now.`
         : `${symbol} ${held} at ${when}. The ${symbol} balance after its last event by then, at ${daily ? "the last oracle price recorded by the end of that day" : "the oracle price that event carried"}.`,
-      formula: daily && !isLive ? "balance × price at the day's end" : "balance × price",
+      rule: daily && !isLive ? "The balance times the price at the day's end." : "The balance times the price.",
     };
   }
   return {
     kind: "chain-derived",
     summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, each at the oracle price at its block, added up.`,
-    formula: "Σ amount × price at block",
+    rule: "Each amount times the price at its block, added up.",
   };
 }
 
@@ -569,24 +569,24 @@ export function flowTokenProv(
     return {
       kind: "chain-derived",
       summary: `${label} in ${symbol} at ${when}. The ${symbol} balance at the block less every ${symbol} flow before it; what the reserve's index added.`,
-      formula: "balance − Σ flows",
+      rule: "The balance less every flow before it.",
     };
   if (figure === "move")
     return {
       kind: "chain-derived",
       summary: `${label}'s move at ${when}. The ${symbol} the event's transaction added or took, its legs added up; the interest built since the last event is not the transaction's.`,
-      formula: "Σ legs of the transaction",
+      rule: "The transaction's legs, added up.",
     };
   if (figure === "held")
     return {
       kind: "chain-derived",
       summary: `${label} at ${when}. The ${symbol} balance once the event's transaction had run, as the position's events record it.`,
-      formula: "recorded balance",
+      rule: "The balance the event records.",
     };
   return {
     kind: "chain-derived",
     summary: `${label} in ${symbol} up to ${when}. Every ${symbol} amount of this kind the position's events record by then, added up. The lines are rounded together to the printed decimals, so they add to the total.`,
-    formula: "Σ amount",
+    rule: "Every such amount, added up.",
   };
 }
 
@@ -596,7 +596,7 @@ export function flowInterestUsdProv(label: string, when: string): Provenance {
   return {
     kind: "chain-derived",
     summary: `${label} at ${when}. Each asset's interest in its token (its balance at the block less every flow in it) at the oracle price at the block, an asset no longer held at the price of its latest flow, added up.`,
-    formula: "Σ (balance − Σ flows) × price",
+    rule: "Each asset's balance less its flows, times its price, added up.",
   };
 }
 
@@ -615,18 +615,18 @@ export function ledgerPartProv(
     return {
       kind: "chain-derived",
       summary: `${label} just before ${when}. The ${unit} balance before the event's transaction ran; the balance after it less the transaction's legs.`,
-      formula: "balance after − Σ legs of the transaction",
+      rule: "The balance after less the transaction's legs.",
     };
   if (part === "event")
     return {
       kind: "chain-derived",
       summary: `${label} at ${when}. The ${usd ? "USD of the" : unit} legs of this kind the event moved, added up${usd ? ", each at the oracle price at its block" : ""}.`,
-      formula: usd ? "Σ amount × price at block" : "Σ legs",
+      rule: usd ? "Each amount times the price at its block, added up." : "The legs, added up.",
     };
   return {
     kind: "chain-derived",
     summary: `${label} up to ${when}. Every amount of this kind the position's events record before this one, added up${usd ? ", each at the oracle price at its block" : ` in ${unit}`}. The rows are rounded together, so they add to the total.`,
-    formula: usd ? "Σ amount × price at block" : "Σ amount",
+    rule: usd ? "Each amount times the price at its block, added up." : "Every such amount, added up.",
   };
 }
 
@@ -688,11 +688,11 @@ export function ledgerAssetUsdProv(
     ? {
         kind: "chain-derived",
         summary: `${label} in ${symbol} at ${when}, in USD. The ${symbol} interest (its balance at the block less every flow in it) at the oracle price at the block, or at its latest flow's price where it is no longer held.`,
-        formula: "(balance − Σ flows) × price",
+        rule: "The balance less every flow in it, times the price.",
       }
     : {
         kind: "chain-derived",
         summary: `${label} on ${symbol} at ${when}. The remainder; the ${symbol} balance at the oracle price at the block less every ${symbol} row above it. It is the change in ${symbol}'s price since its flows. No token moved.`,
-        formula: "balance × price − Σ rows",
+        rule: "The balance times the price, less every row above.",
       };
 }

@@ -21,6 +21,9 @@ export async function resolve(specifier, context, next) {
 );
 const { levelReceiptText } = await import("../../lib/shared/price-series.ts");
 const { healthView } = await import("../../lib/shared/flows-health.ts");
+const { untracedInputs } = await import("../../lib/shared/prov-untraced.ts");
+const { cometHealthSource } = await import("../../lib/compound/flows-health.ts");
+const { DOLOMITE_HEALTH_SOURCE } = await import("../../lib/dolomite/flows-health.ts");
 const { MAKER_HEALTH_SOURCE } = await import("../../lib/makerdao/flows-health.ts");
 const { liquityFlowTimeline } = await import("../../lib/shared/liquity-flows.ts");
 
@@ -108,4 +111,27 @@ test("a Trove's level keeps the Trove's words and its day, on Liquity V2 and a f
       /Here at the debt and collateral the Trove's event at block 22,000,000 recorded, the debt grown by its interest to the end of 3 Dec '19\.$/,
     );
   }
+});
+
+test("a chart ratio's receipt lists every number its formula names", () => {
+  const sources = {
+    comet: cometHealthSource(1),
+    dolomite: DOLOMITE_HEALTH_SOURCE,
+    maker: MAKER_HEALTH_SOURCE,
+  };
+  for (const [name, source] of Object.entries(sources)) {
+    const { health } = healthView(timeline, reads, { liveHf: 2, liveLine: 1.45, source });
+    const rows = health.inputs(DAY);
+    assert.ok(rows.length > 0, name);
+    assert.deepEqual(untracedInputs(source.ratio.formula, rows), [], name);
+  }
+});
+
+test("Dolomite's premium rows are the ones its weights were made of", () => {
+  // Premiums of 5% on ETH and 2% on DAI, at a line of 1.15.
+  const read = { ...reads[0], line: 1.15, lt: { eth: 1 / (1.05 * 1.15) }, dw: { dai: 1.02 } };
+  const { health } = healthView(timeline, [read], { liveHf: 2, liveLine: 1.15, source: DOLOMITE_HEALTH_SOURCE });
+  const rows = Object.fromEntries(health.inputs(DAY).map((r) => [r.label, r.value]));
+  assert.equal(rows["eth premium"], "0.05");
+  assert.equal(rows["dai premium"], "0.02");
 });

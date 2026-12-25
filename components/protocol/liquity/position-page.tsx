@@ -20,7 +20,7 @@ import type { PaneActivity } from "@/components/shared/event-pane";
 import { PositionPage } from "@/components/shared/position-page/position-page";
 import { liquityFlowTimeline, unpricedEvents, type LiquityFlowEvent } from "@/lib/shared/liquity-flows";
 import { troveLives } from "@/lib/shared/liquity-flows-explanation";
-import { computeLiquityEconomics, liquityAccrualNow } from "@/lib/liquity/economics";
+import { calculateEconomicsFromEvents, liquityAccrualNow } from "@/lib/liquity/economics";
 import { LiquityFlowsExplanation } from "@/lib/liquity/economics-explanation";
 import { liquityLifetimeFlowsContent } from "@/lib/shared/learn-more-content";
 import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
@@ -132,12 +132,7 @@ export function LiquityV2PositionPage({
   // One clock for the debt, interest and cost figures: a shut-down branch's
   // accrual stops at the shutdown.
   const accrualNow = liquityAccrualNow(now, shutdown?.at);
-  const economics = computeLiquityEconomics([...chrono], {
-    currentPrice,
-    collateralType: collSymbol,
-    surplusClaimed,
-    now: accrualNow,
-  });
+  const economics = calculateEconomicsFromEvents([...chrono]);
 
   const over = useCallback(
     (only: ReadonlySet<string>) =>
@@ -163,8 +158,8 @@ export function LiquityV2PositionPage({
               over,
               explanation: (
                 <LiquityFlowsExplanation
-                  economics={economics.economics}
-                  meta={economics.economics._meta}
+                  economics={economics}
+                  meta={economics._meta}
                   now={accrualNow}
                   shutDown={shutdown != null}
                   currentPrice={currentPrice}
@@ -174,7 +169,7 @@ export function LiquityV2PositionPage({
                   daily={daily}
                 />
               ),
-              learnMore: liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch }),
+              learnMore: liquityLifetimeFlowsContent({ isBatched: economics._meta.isInBatch }),
               againstHolding: againstHolding ?? undefined,
             }
           : undefined

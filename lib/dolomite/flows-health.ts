@@ -26,7 +26,8 @@
 // Pure.
 
 import { logOrder } from "@/lib/shared/log-order";
-import type { FactorRead, HealthSource } from "@/lib/shared/flows-health";
+import type { ProvInput } from "@/components/shared/provenance";
+import { factorValue, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
 import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
@@ -175,6 +176,16 @@ export function dolomiteRiskChanges(log: DolomiteRiskLog | null, markets: Readon
   return out;
 }
 
+/** Each held market's premium that day, out of the weights `dolomiteRiskRead` made of it. */
+const premiumRows = (lines: readonly HealthLine[], line: number): ProvInput[] =>
+  lines.map((l) => ({
+    label: `${l.asset} premium`,
+    value: factorValue(l.coll > 0 ? 1 / (l.lt * line) - 1 : (l.dw ?? 1) - 1),
+    kind: "chain",
+    pclass: "state",
+    note: "0 where the account's override skips it",
+  }));
+
 /** Dolomite's source: the core's oracle, its margin ratio, premiums and
  *  override at each picked block. */
 export const DOLOMITE_HEALTH_SOURCE: HealthSource = {
@@ -194,6 +205,11 @@ export const DOLOMITE_HEALTH_SOURCE: HealthSource = {
     liquidates: "below",
     digits: 2,
     formula: "Σ supply × price ÷ (1 + premium) ÷ Σ borrow × price × (1 + premium)",
+    inputs: {
+      price: "price",
+      sides: { collateral: "supply", debt: "borrow" },
+      factors: premiumRows,
+    },
     line: {
       rule: "below 1 + the account's margin ratio the account can be liquidated",
       summary:

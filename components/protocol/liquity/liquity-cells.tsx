@@ -12,6 +12,7 @@ import { collSheetUsd } from "@/lib/liquity/sheet-usd";
 import { DIFFERENCE_NOTE, differenceValue, formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
 import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
@@ -507,7 +508,7 @@ export function useLiquityCells({
         ]
       : []),
   ];
-  const accrualProv: Provenance =
+  const accrualInfo: Provenance =
     accrual.source === "ledger"
       ? {
           kind: "derived",
@@ -525,8 +526,10 @@ export function useLiquityCells({
         : {
             kind: "derived",
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. Worked from the recorded debt and rate: Liquity accrues it simply, per second, over a 365-day year.`,
-            formula: "recorded debt × (rate + fee) × seconds ÷ 31,536,000",
+            rule: "The recorded debt times the rate and fee, times the seconds since, over 31,536,000.",
           };
+  // Its balances are worked in floating point.
+  const accrualProv = approximateReceipt(accrualInfo);
   const batchFeeProv: Provenance | undefined = batchFee
     ? batchFee.source === "log"
       ? {

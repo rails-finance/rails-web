@@ -25,6 +25,25 @@ test("the rule flags a token the inputs do not carry", () => {
   assert.deepEqual(untraced({ formula: "shares × rate", inputs: [{ label: "borrowShares" }, { label: "rate" }] }), []);
 });
 
+test("a formula with no rows names every operand as missing", () => {
+  assert.deepEqual(untraced({ formula: "debt × price" }), ["debt", "price"]);
+  assert.deepEqual(untraced({ formula: "debt × price", inputs: [{ label: "block" }] }), ["debt", "price"]);
+  assert.deepEqual(untraced({ rule: "The debt times the price." }), []);
+});
+
+test("a Trove's lifetime sum says when the page does not hold its events", () => {
+  for (const f of [E.collClaimableProv, E.debtLiquidatedProv])
+    assert.deepEqual(
+      f([]).inputs.map((i) => [i.value, i.note]),
+      [["—", "the page does not hold every event"]],
+    );
+  // Two redemptions counted, one held: the count without the dates.
+  assert.deepEqual(
+    E.troveRedemptionsProvFor("BOLD", 2, [1_700_000_000]).inputs.map((i) => i.value),
+    ["2"],
+  );
+});
+
 test("the debt's dollars at face trace every operand, for every Liquity family's symbol", () => {
   for (const sym of ["BOLD", "LUSD", "ebUSD", "USDaf", "BD"])
     for (const which of ["before", "after"]) {
@@ -47,9 +66,9 @@ test("the Lifetime flows receipts trace their operands", () => {
     troveRateChangesProv: [times],
     troveDelegateJoinsProv: [times],
     troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
-    troveRedemptionsProvFor: ["BOLD", times],
+    troveRedemptionsProvFor: ["BOLD", 2, times],
     troveRedemptionCountProv: [2, times],
-    troveRedemptionDebtProvFor: ["BOLD", times],
+    troveRedemptionDebtProvFor: ["BOLD", 2, times],
     troveInterestReplayedProv: [true, times],
     troveLiquidatedDebtProvFor: ["BOLD", "-3"],
   };

@@ -310,7 +310,7 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
                 {life.redeemed.count}
               </Prov>
             ) : (
-              <Prov info={troveRedemptionsProvFor(debt, life.times.redeemed)}>
+              <Prov info={troveRedemptionsProvFor(debt, life.redeemed.count, life.times.redeemed)}>
                 {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
               </Prov>
             ),
@@ -423,7 +423,7 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
               debt_cleared: (
                 <Prov
                   {...figureReceipt(
-                    troveRedemptionDebtProvFor(debt, life.times.redeemed),
+                    troveRedemptionDebtProvFor(debt, life.redeemed.count, life.times.redeemed),
                     life.redeemed.debtCleared,
                     life.digits.redeemed,
                   )}

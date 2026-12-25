@@ -120,10 +120,10 @@ export function AlchemixTerms({
                     },
                     {
                       label: "fee",
-                      value: `${(fee?.bps ?? 0) / 100}%`,
+                      value: fee ? `${fee.bps / 100}%` : "—",
                       kind: "chain",
                       pclass: "state",
-                      note: fee ? `protocolFee: ${fee.bps} basis points` : "no fee on record for this market",
+                      note: fee ? `protocolFee: ${fee.bps} basis points` : "the market's fee was not read",
                     },
                   ],
                   source: { block: live.asOfBlock },

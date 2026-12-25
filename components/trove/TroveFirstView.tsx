@@ -596,7 +596,11 @@ function historyFacts(
         times: timesNode(h.redeemed.count, troveRedemptionCountProv(h.redeemed.count, h.redeemed.times)),
         debt_cleared: (
           <Prov
-            {...figureReceipt(troveRedemptionDebtProvFor(debtSymbol, h.redeemed.times), redeemedDebt, digits.redeemed)}
+            {...figureReceipt(
+              troveRedemptionDebtProvFor(debtSymbol, h.redeemed.count, h.redeemed.times),
+              redeemedDebt,
+              digits.redeemed,
+            )}
             symbol={debtSymbol}
           >
             {sum(redeemedDebt, debtSymbol)}
@@ -809,7 +813,7 @@ function closedSlots({
                   {troveWords("first_view_redemptions_none")}
                 </Prov>
               ) : cleared != null ? (
-                <Prov info={troveRedemptionsProvFor(debtSymbol, timesOf("redeemCollateral"))}>
+                <Prov info={troveRedemptionsProvFor(debtSymbol, redemptions, timesOf("redeemCollateral"))}>
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (

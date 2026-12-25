@@ -19,7 +19,13 @@
 //
 // Pure.
 
-import { BASKET_LEVEL_RULE, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
+import {
+  BASKET_LEVEL_RULE,
+  factorValue,
+  type FactorRead,
+  type HealthLine,
+  type HealthSource,
+} from "@/lib/shared/flows-health";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { collAsset, DEBT_ASSET, SUPPLY_ASSET } from "@/lib/compound/flows";
 import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
@@ -112,7 +118,19 @@ export function cometHealthSource(chain: number, changed = false): HealthSource 
     ratio: {
       label: "Liquidation point reached",
       liquidates: "above",
-      formula: "debt value ÷ (Σ collateral × price × Liquidation CF)",
+      formula: "debt × price ÷ (Σ collateral × price × Liquidation CF)",
+      inputs: {
+        price: "price",
+        factors: (lines) =>
+          lines
+            .filter((l) => l.coll > 0)
+            .map((l) => ({
+              label: `${l.asset} Liquidation CF`,
+              value: factorValue(l.lt),
+              kind: "chain",
+              pclass: "state",
+            })),
+      },
       line: {
         rule: "past 100% the account is liquidatable",
         summary:

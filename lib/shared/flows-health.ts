@@ -97,6 +97,20 @@ export interface HealthLine {
   dw?: number;
 }
 
+/** The names a ratio's and its levels' formulas give their rows. */
+export interface RatioInputs {
+  price: string;
+  /** Unset where the levels state a rule: their receipts list no rows. */
+  line?: string;
+  warn?: string;
+  /** The formula's words for the two sides. Default "collateral" and "debt". */
+  sides?: { collateral: string; debt: string };
+  /** An asset's name in the rows, where its key is not one. */
+  name?: (asset: string) => string;
+  /** The factors the ratio weighs each asset by, as rows. */
+  factors?: (lines: readonly HealthLine[], line: number) => ProvInput[];
+}
+
 /** What a family's health view names. */
 export interface HealthSource {
   /** "the AaveOracle": read as "{oracle} price". */
@@ -156,7 +170,7 @@ export interface HealthSource {
     formula: string;
     /** What the ratio's and the levels' formulas call the day's price and the
      *  line, for the receipts' rows. */
-    inputs?: { price: string; line: string; warn?: string };
+    inputs: RatioInputs;
     /** The line's rule and receipt; `here`, the sentence on a day's line
      *  where the line steps. */
     line: { rule: string; summary: string; here?: { live: string; read: string } };
@@ -259,40 +273,43 @@ interface DayPrice {
 
 /** The day's balances: the collaterals (or the one a level is of) and the debts,
  *  a debt not in the price's unit with its price. */
-function balanceRows(lines: readonly HealthLine[], price: DayPrice, only?: string): ProvInput[] {
+function balanceRows(lines: readonly HealthLine[], price: DayPrice, names?: RatioInputs, only?: string): ProvInput[] {
+  const { collateral, debt } = names?.sides ?? { collateral: "collateral", debt: "debt" };
+  const of = (asset: string, what: string) => `${names?.name?.(asset) ?? asset} ${what}`.trim();
   const row = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
   return lines.flatMap((l) => [
     ...(l.coll > 0 && (only == null || l.asset === only)
-      ? [{ ...row(`${l.asset} collateral`, amountText(l.coll)), note: "held at the day's close" }]
+      ? [{ ...row(of(l.asset, collateral), amountText(l.coll)), note: "held at the day's close" }]
       : []),
-    ...(l.debt > 0 ? [{ ...row(`${l.asset} debt`, amountText(l.debt)), note: "owed at the day's close" }] : []),
-    ...(l.debt > 0 && only != null && !price.isOne(l.price) ? [row(`${l.asset} price`, price.text(l.price))] : []),
+    ...(l.debt > 0 ? [{ ...row(of(l.asset, debt), amountText(l.debt)), note: "owed at the day's close" }] : []),
+    ...(l.debt > 0 && only != null && !price.isOne(l.price) ? [row(of(l.asset, "price"), price.text(l.price))] : []),
   ]);
 }
 
-const factorValue = (v: number) => numberText(v, { maximumFractionDigits: 6 });
+export const factorValue = (v: number) => numberText(v, { maximumFractionDigits: 6 });
 
 /** What a day's health factor or ratio is worked from: the balances, the prices
  *  and, on a health factor, each asset's factor. */
 function dayInputs(
-  d: { lines: readonly HealthLine[] } | undefined,
+  d: { lines: readonly HealthLine[]; line?: number } | undefined,
   price: DayPrice,
-  names: { price: string } | undefined,
+  names: RatioInputs | undefined,
   factor: string | null,
 ): ProvInput[] | null {
   if (!d) return null;
   return [
-    ...balanceRows(d.lines, price),
+    ...balanceRows(d.lines, price, names),
     ...d.lines
       .filter((l) => l.coll > 0 || !price.isOne(l.price))
       .map(
         (l): ProvInput => ({
-          label: `${l.asset} ${names?.price ?? "price"}`,
+          label: `${names?.name?.(l.asset) ?? l.asset} ${names?.price ?? "price"}`.trim(),
           value: price.text(l.price),
           kind: "chain",
           pclass: "oracle",
         }),
       ),
+    ...(names?.factors && d.line != null ? names.factors(d.lines, d.line) : []),
     ...(factor
       ? d.lines
           .filter((l) => l.coll > 0)
@@ -484,12 +501,8 @@ export function healthView(
     noCarry: true,
     source: `${src.pool}'s ${factors} ${src.readAt ?? "at each day's last event"}, with ${src.oracle} price ${src.priceAt?.[0] ?? "recorded each day"}`,
     points: hfPoints,
-    ...(ratio && !ratio.inputs
-      ? {}
-      : {
-          inputs: (day: number) =>
-            dayInputs(atDay.get(day), price, ratio?.inputs, ratio ? null : (src.factor ?? "liquidation threshold")),
-        }),
+    inputs: (day: number) =>
+      dayInputs(atDay.get(day), price, ratio?.inputs, ratio ? null : (src.factor ?? "liquidation threshold")),
     ...(ratio ? { liquidates: ratio.liquidates, help: ratio.help } : {}),
     ...(ratio?.digits != null ? { digits: ratio.digits } : {}),
     here: {
@@ -522,14 +535,14 @@ export function healthView(
   };
   const levelInputs = (asset: string, at: "line" | "warn"): Pick<PriceLevel, "inputs"> => {
     const names = ratio?.inputs;
-    if (!names) return {};
+    if (!names?.line) return {};
     return {
       inputs: (day) => {
         const d = atDay.get(day);
         const line = d?.[at];
         return d && line != null
           ? [
-              ...balanceRows(d.lines, price, asset),
+              ...balanceRows(d.lines, price, names, asset),
               { label: names[at] ?? at, value: factorValue(line), kind: "chain", pclass: "state" },
             ]
           : null;

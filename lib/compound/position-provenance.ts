@@ -19,7 +19,8 @@
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
+import { type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { allDigits, amountRow } from "@/lib/shared/leg-rows";
 import type { CompoundCoords } from "@/lib/compound/event-provenance";
 
@@ -67,7 +68,7 @@ export const collateralTerms = (
 ): ProvInput[] =>
   c.collateral.flatMap((a): ProvInput[] => [
     {
-      ...amountRow(`${a.symbol} collateral`, scaleCompoundChainBalance(a.balanceRaw, a.decimals), a.symbol),
+      ...amountRow(`${a.symbol} collateral`, formatUnitsExact(a.balanceRaw, a.decimals), a.symbol),
       kind: "chain",
       pclass: "state",
       note: "collateralBalanceOf @ head",

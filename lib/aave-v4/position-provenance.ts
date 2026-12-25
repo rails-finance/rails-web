@@ -656,7 +656,7 @@ export const liqDropProv = (hf: number | null | undefined): Provenance => ({
       ...(hf != null ? { value: allDigits(hf) } : {}),
       kind: "chain",
       pclass: "state",
-      note: "the figure the card shows",
+      note: "the spoke's getUserAccountData",
     },
   ],
 });
