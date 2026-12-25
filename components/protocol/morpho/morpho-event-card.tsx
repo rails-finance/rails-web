@@ -6,7 +6,8 @@
 // every bullet: whether it groups them waits on the market read at the block.
 
 import type { BaseActivityEvent, MorphoContext } from "@/lib/shared/types/event-shape";
-import { useMorphoRow } from "./use-morpho-row";
+import { PreviousEventContext } from "@/components/shared/chain-truth-event";
+import { withHeldDebt } from "@/lib/morpho/held-debt";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { gasPrice } from "@/components/shared/event-price-row";
 import { useMorphoNeighbours } from "@/lib/morpho/timeline-neighbours";
@@ -47,7 +48,7 @@ const DIRECTION: Record<MorphoContext["eventType"], "right" | "left"> = {
 };
 
 export function MorphoEventCard({ event, isLast, eventNumber }: MorphoEventCardProps) {
-  const { ctx, previous } = useMorphoRow(event.id, event.context.data);
+  const { ctx, previous } = withHeldDebt(event.id, event.context.data, useContext(PreviousEventContext));
   const isLiq = ctx.eventType === "liquidation";
   const sym = ctx.side === "collateral" ? ctx.collateralSymbol : ctx.loanSymbol;
   const delta = Number(ctx.assetsDelta) || 0;

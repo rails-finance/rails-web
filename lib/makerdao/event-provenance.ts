@@ -17,7 +17,7 @@ import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MakerDripRead } from "./drip";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { decimalSub, formatExactDecimal } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -1027,7 +1027,7 @@ export const auctionProv = (
       formula: "tab − due",
     },
     "penalty share": {
-      summary: `The liquidation penalty as a share of the debt cleared${where}, rounded to a whole percent.`,
+      summary: `The liquidation penalty as a share of the debt cleared${where}, rounded to a whole percent. ${DIFFERENCE_NOTE}`,
       via: "(Kick.tab − Bark.due) ÷ Bark.due",
       formula: "penalty ÷ due × 100",
     },

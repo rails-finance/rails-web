@@ -3,7 +3,8 @@
     "SYNTHETIC: composed from the page's own types and builders. No figure here was read from the chain or the api; the vault, its addresses and its transactions are made up.",
     "lockstake: a LockStake urn valued at governance's price cap, under its minimum ratio, with its collateral type's auctions switched off.",
     "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx).",
-    "The Jug figures (chain.drip) are made up: a base of 0, the duty that compounds to the yearly fee, and a drip in the read block, so the rate is the stored one."
+    "The Jug figures (chain.drip) are made up: a base of 0, the duty that compounds to the yearly fee, and a drip in the read block, so the rate is the stored one.",
+    "previousRateAtBlock is each event's predecessor's made-up rate."
   ],
   "vault": "0x9999999999999999999999999999999999990003",
   "summary": {
@@ -162,6 +163,7 @@
             "inkAfter": "8000000",
             "artAfter": "249499.312995026961144333",
             "rateAtBlock": "1049104733856358000000000000",
+            "previousRateAtBlock": "1040000000000000000000000000",
             "debtAfter": "261750.910356991923076922",
             "debtChange": "60000",
             "interestSincePrevious": "1750.910356991923076923",
@@ -200,6 +202,7 @@
             "inkAfter": "8400000",
             "artAfter": "249499.312995026961144333",
             "rateAtBlock": "1060133690797465000000000000",
+            "previousRateAtBlock": "1049104733856358000000000000",
             "debtAfter": "264502.627536849853605007",
             "debtChange": "0",
             "interestSincePrevious": "2751.717179857930528085",
@@ -238,6 +241,7 @@
             "inkAfter": "8400000",
             "artAfter": "309717.50357422387742629",
             "rateAtBlock": "1079408055519606000000000000",
+            "previousRateAtBlock": "1060133690797465000000000000",
             "debtAfter": "334311.568293439616829458",
             "debtChange": "64999.999999999999999999",
             "interestSincePrevious": "4808.940756589763224452",
@@ -276,6 +280,7 @@
             "inkAfter": "8250000",
             "artAfter": "309717.50357422387742629",
             "rateAtBlock": "1087564089881705000000000000",
+            "previousRateAtBlock": "1079408055519606000000000000",
             "debtAfter": "336837.634895134506624081",
             "debtChange": "0",
             "interestSincePrevious": "2526.066601694889794623",

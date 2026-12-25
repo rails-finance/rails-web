@@ -18,11 +18,13 @@ import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import type { MorphoPositionView } from "@/components/protocol/morpho/morpho-position-card";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import { withHeldDebt } from "@/lib/morpho/held-debt";
 import { oracleAge } from "@/lib/morpho/oracle-age";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
   type MarkdownHistoryScope,
+  markdownPreviousOf,
 } from "@/lib/shared/markdown-history";
 
 export interface MorphoPositionMarkdownArgs {
@@ -180,6 +182,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
   }
   // The Ethereum rows carry the chain debt (shares at the market's totals);
   // the swept Base lane carries principal until its lane does the same.
+  const previousOf = markdownPreviousOf(events, history);
   const chainDebt = rows.some((e) => isMorphoEvent(e) && e.context.data.debtAfter != null);
   out.push(
     chainDebt
@@ -193,7 +196,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
   );
   rows.forEach((e, i) => {
     if (!isMorphoEvent(e)) return;
-    const d = e.context.data;
+    const d = withHeldDebt(e.id, e.context.data, previousOf).ctx;
     const label = (d.eventType[0].toUpperCase() + d.eventType.slice(1)).replace(/_/g, " ");
     const token = d.side === "collateral" ? d.collateralSymbol : d.loanSymbol;
     // A figure in a token whose decimals did not load, or a running balance the

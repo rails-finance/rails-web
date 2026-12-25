@@ -198,10 +198,7 @@ export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => 
 });
 
 /** The debt fields of a row its debt receipts are worked from. */
-export type MorphoDebtRow = Pick<
-  MorphoContext,
-  "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious" | "debtLast"
->;
+export type MorphoDebtRow = Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "debtLast">;
 
 const PREVIOUS_DEBT = "debt after the previous event";
 
@@ -255,7 +252,7 @@ export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtR
           owedRow("debt before", row.debtBefore, sym, "owed just before this event"),
           owedRow(
             "interest since the previous event",
-            row.interestSincePrevious ?? (row.debtLast != null ? "0" : null),
+            row.debtBefore != null && row.debtLast != null ? decimalSub(row.debtBefore, row.debtLast) : null,
             sym,
           ),
         ]),

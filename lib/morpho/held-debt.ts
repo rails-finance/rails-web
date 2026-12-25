@@ -1,19 +1,18 @@
-"use client";
+// A row's last debt and the interest since, read from the previous row's stored
+// debt where the page holds that row; the served interest stands where it does
+// not. The timeline (morpho-event-card.tsx) and the Markdown export both read it here.
 
-// An event's row with its interest worked from the debt the page holds: this
-// row's debt before, less the previous row's debt after. Where the page does
-// not hold that row, the served interest stands.
-
-import { usePreviousEvent } from "@/components/shared/chain-truth-event";
-import type { MorphoCoords } from "@/lib/morpho/event-provenance";
+import type { PreviousEventOf } from "@/lib/shared/event-order";
 import { isMorphoEvent, type MorphoContext } from "@/lib/shared/types/event-shape";
 import { decimalSub } from "@/lib/utils/format";
+import type { MorphoCoords } from "./event-provenance";
 
-export function useMorphoRow(
+export function withHeldDebt(
   id: string,
   ctx: MorphoContext,
+  previousOf: PreviousEventOf | null,
 ): { ctx: MorphoContext; previous?: MorphoCoords["previous"] } {
-  const event = usePreviousEvent(id, isMorphoEvent);
+  const event = previousOf?.(id, isMorphoEvent);
   const held = event && isMorphoEvent(event) ? event.context.data.debtAfter : undefined;
   if (!event || held == null || ctx.debtBefore == null) return { ctx };
   const previous = { debtAfter: held, block: event.blockNumber };
