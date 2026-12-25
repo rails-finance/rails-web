@@ -279,14 +279,19 @@ const EMPTY_TX = new Map<string, MakerTxContext>();
 
 /** The changes in one block span, both ends included. A span inside one this
  *  page already asked for is cut from that answer; it is read alone only where
- *  that read failed. */
-function loadMatChanges(ilk: string, span: string): Promise<MakerMatChangesResponse | null> {
+ *  that read failed. `within`: a span the page asks for as well, read in place
+ *  of one inside it. */
+function loadMatChanges(ilk: string, span: string, within?: string): Promise<MakerMatChangesResponse | null> {
   const [from, to] = span.split("-").map(Number);
   const read = () =>
     fetchJson(
       `/api/chain/makerdao/mat-changes?${new URLSearchParams({ ilk, from: String(from), to: String(to) }).toString()}`,
       isMatChanges,
     );
+  if (within && within !== span) {
+    const [f, t] = within.split("-").map(Number);
+    if (f <= from && t >= to) void loadMatChanges(ilk, within);
+  }
   return cached(matCache, `${ilk}:${span}`, () => {
     for (const [key, wide] of matCache) {
       if (!key.startsWith(`${ilk}:`)) continue;
@@ -306,10 +311,12 @@ function loadMatChanges(ilk: string, span: string): Promise<MakerMatChangesRespo
 }
 
 /** Changes to an ilk's minimum ratio inside each [from, to] block span, keyed
- *  by `${from}-${to}`. */
+ *  by `${from}-${to}`. `within`: the vault's life, which its flows ask for
+ *  (hooks/useMakerFlows.ts); the spans are cut from that one read. */
 export function useMakerMatChanges(
   ilk: string | null | undefined,
   spans: readonly { from: number; to: number }[],
+  within?: string,
 ): Map<string, MakerMatChangesResponse> {
   const key = useMemo(
     () => (ilk ? [...new Set(spans.map((s) => `${s.from}-${s.to}`))].sort().join(",") : ""),
@@ -332,7 +339,7 @@ export function useMakerMatChanges(
     if (fixture || !ilk || !key) return;
     let live = true;
     const items = key.split(",");
-    Promise.all(items.map((span) => loadMatChanges(ilk, span))).then((got) => {
+    Promise.all(items.map((span) => loadMatChanges(ilk, span, within))).then((got) => {
       if (!live) return;
       const map = new Map<string, MakerMatChangesResponse>();
       got.forEach((g, i) => {
@@ -343,7 +350,7 @@ export function useMakerMatChanges(
     return () => {
       live = false;
     };
-  }, [fixture, ilk, key]);
+  }, [fixture, ilk, key, within]);
   if (fixed) return fixed;
   return state?.key === `${ilk}|${key}` ? state.map : EMPTY_MAT;
 }

@@ -288,7 +288,12 @@ export default function MakerVaultDetailView({
     () => [...matStepsBase.values()].map((m) => ({ from: m.fromBlock, to: m.toBlock })),
     [matStepsBase],
   );
-  const matChanges = useMakerMatChanges(ilk, matSpans);
+  // The span the flows ask for: the first row's block to the live read's, or
+  // the last row's.
+  const firstBlock = initialSummary?.activity.firstBlock;
+  const lastRow = sortedMaker[sortedMaker.length - 1]?.blockNumber ?? 0;
+  const lifeSpan = firstBlock ? `${firstBlock}-${Math.max(chainState?.atBlock ?? 0, lastRow)}` : undefined;
+  const matChanges = useMakerMatChanges(ilk, matSpans, lifeSpan);
   const matSteps = useMemo(() => {
     const out = new Map<string, MakerMatStep>();
     for (const [id, m] of matStepsBase) {
