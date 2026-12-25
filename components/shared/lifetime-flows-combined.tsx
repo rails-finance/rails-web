@@ -76,7 +76,15 @@ import {
 import { TryAgain } from "@/components/shared/try-again";
 import { levelReadsAtRest, missedWords } from "@/lib/shared/level-reads";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
+import {
+  formatPrice,
+  pricePieces,
+  levelAt,
+  priceReadout,
+  lineLess,
+  type FlowPriceSeries,
+  type LineLess,
+} from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
 import { bandAt, levelBasis, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
@@ -936,6 +944,11 @@ export function CombinedFlows({
   const priceScales = useMemo(() => {
     return new Map(prices.map((p) => [p.key, priceLineOf(p, startDay, today)]));
   }, [prices, startDay, today]);
+  // Beside a pane a price with no line to draw is said in words.
+  const alone = useMemo(
+    () => (split && priced ? lineLess(priced, priceScales.get(priced.key)!.pieces, startDay) : null),
+    [split, priced, priceScales, startDay],
+  );
   // Beside a pane the charts' figures are labels on their scales: every
   // text they can read, for the scale's width.
   const [levelOn, setLevelOn] = useState(true);
@@ -948,7 +961,7 @@ export function CombinedFlows({
           const t = formatFlowUsd(p[side] ?? 0, unitOf(model, side));
           longest.set(t.length, t);
         }
-    if (!priced || inRisk) return [...longest.values()];
+    if (!priced || inRisk || alone) return [...longest.values()];
     const { pieces, level } = priceScales.get(priced.key)!;
     for (const v of [...pieces.solid.flat(), ...pieces.dotted.flat(), ...pieces.flat.flat(), ...level].map(
       (p) => p[1],
@@ -957,7 +970,7 @@ export function CombinedFlows({
       longest.set(t.length, t);
     }
     return [...longest.values()];
-  }, [split, priced, priceScales, noBars, lineScale, model, inRisk]);
+  }, [split, priced, priceScales, noBars, lineScale, model, inRisk, alone]);
   // While the charts are shown, the HTML under and over the chart (the events
   // row, the tips, the stems) takes the chart's axis, which zooms and pans;
   // hidden, or before the chart is drawn, the whole life's.
@@ -1194,7 +1207,7 @@ export function CombinedFlows({
     underBars: joined,
     charts: {
       value: true,
-      price: inRisk ? null : priceBrief,
+      price: inRisk || alone ? null : priceBrief,
       unit: lineUnitWords(model),
       line: valueLineWords(model),
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
@@ -1319,8 +1332,8 @@ export function CombinedFlows({
           value={noBars ? null : model.sideUnits ? "split" : "one"}
           valueHeight={valueHeight ?? undefined}
           stem={!joined}
-          priced={inRisk ? null : priced}
-          priceScale={priced && !inRisk ? priceScales.get(priced.key)! : null}
+          priced={inRisk || alone ? null : priced}
+          priceScale={priced && !inRisk && !alone ? priceScales.get(priced.key)! : null}
           startDay={startDay}
           today={today}
           span={span}
@@ -1355,7 +1368,7 @@ export function CombinedFlows({
               : null
           }
           tip={
-            inRisk ? null : split && priced ? (
+            inRisk || alone ? null : split && priced ? (
               <PriceLinesHeading
                 series={prices}
                 selected={priced}
@@ -1387,7 +1400,14 @@ export function CombinedFlows({
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
   const placeLine = split ? (
-    <PlaceLine drawnBy="strip" word={cursorWord} day={cur.live ? null : cursorDay} start={startDay} steps={steps} />
+    <PlaceLine
+      drawnBy="strip"
+      word={cursorWord}
+      day={cur.live ? null : cursorDay}
+      start={startDay}
+      last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
+      steps={steps}
+    />
   ) : null;
   const activityNode = model.activity && shown && !priceOnly && (
     <ProtocolActivityChart
@@ -1502,7 +1522,7 @@ export function CombinedFlows({
                     </FlowBarsSlimContext.Provider>
                   </div>
                 )}
-                {!(priceOnly && prices.length === 0) && chartsNode}
+                {!(priceOnly && (prices.length === 0 || alone)) && chartsNode}
                 {joined && flows && (
                   <MarksStrip
                     ticks={ticks}
@@ -1519,11 +1539,20 @@ export function CombinedFlows({
                     onPick={go}
                     flows={flows}
                     rows={barRows(model, hasDebt, lineScale.axisLabel)}
-                    low={prices.length > 0 && !inRisk}
+                    low={prices.length > 0 && !inRisk && !alone}
                     words={barsWords(hasDebt)}
                   />
                 )}
                 {prices.length === 0 && !inRisk && <PricelessLevelAsk />}
+                {priced && alone && !inRisk && (
+                  <PriceInWords
+                    series={prices}
+                    selected={priced}
+                    alone={alone}
+                    today={closed ? null : today}
+                    onPick={setAssetKey}
+                  />
+                )}
                 {model.changesUnavailable && !priceOnly && (
                   <p className="mt-2 text-xs text-rb-500" data-flow-changes-unavailable="">
                     {CHANGES_UNAVAILABLE_NOTE}
@@ -1541,6 +1570,16 @@ export function CombinedFlows({
                     <PricelessLevelAsk onAsk={() => pane?.set({ riskAsked: true })} />
                   </div>
                 )
+              ) : priced && alone ? (
+                <div className="text-sm" data-pane-charts="" data-risk-price="">
+                  <PriceInWords
+                    series={prices}
+                    selected={priced}
+                    alone={alone}
+                    today={closed ? null : today}
+                    onPick={setAssetKey}
+                  />
+                </div>
               ) : priced ? (
                 <RiskPriceChart
                   model={model}
@@ -2153,6 +2192,7 @@ export function PriceLinesHeading({
   gapDays,
   levelOn,
   onLevel,
+  inWords,
 }: {
   series: FlowPriceSeries[];
   selected: FlowPriceSeries;
@@ -2161,6 +2201,8 @@ export function PriceLinesHeading({
   gapDays: number;
   levelOn: boolean;
   onLevel: () => void;
+  /** Words stand in the chart's place: no line is named, nor a day with none. */
+  inWords?: boolean;
 }) {
   const s = selected;
   const levels = useContext(FlowsLevelsAskContext);
@@ -2169,13 +2211,14 @@ export function PriceLinesHeading({
   const word = s.level?.label ?? (s.health ? "Liquidation line" : (levels?.word ?? "Liquidation price"));
   const levelless = levels != null && !s.level && !s.band && s.side === "collateral";
   const unasked = levelless && !levels.settled;
-  const none = priceReadout(s, day, gapDays)
-    ? null
-    : s.health
-      ? noHealthWords(s, day)
-      : s.unread && day <= s.unread.through
-        ? s.unread.text
-        : "No price recorded";
+  const none =
+    inWords || priceReadout(s, day, gapDays)
+      ? null
+      : s.health
+        ? noHealthWords(s, day)
+        : s.unread && day <= s.unread.through
+          ? s.unread.text
+          : "No price recorded";
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
@@ -2183,11 +2226,11 @@ export function PriceLinesHeading({
       data-anatomy="F19.12"
     >
       <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
-        <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
+        {!inWords && <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />}
         {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
         {s.name ?? (s.health ? s.asset.symbol : `${s.asset.symbol} price`)}
       </span>
-      {s.level && (
+      {s.level && !inWords && (
         <button
           type="button"
           aria-pressed={levelOn}
@@ -2202,7 +2245,7 @@ export function PriceLinesHeading({
           <span className={levelOn ? undefined : "line-through"}>{word}</span>
         </button>
       )}
-      {s.band && !s.level && (
+      {s.band && !s.level && !inWords && (
         <span className="inline-flex min-h-6 items-center gap-1.5 px-1" data-flow-band-name="" data-anatomy="F19.12.2">
           <i aria-hidden className="h-2 w-3 rounded-[1px] border-y border-amber-500 bg-amber-500/20" />
           {levels?.word ?? s.band.label}
@@ -2229,6 +2272,71 @@ export function PriceLinesHeading({
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
           {none}
         </span>
+      )}
+    </div>
+  );
+}
+
+/** What stands where the price chart would, with fewer than two days to draw a
+ *  line between: the one figure, its day, and why the days before have none. */
+export function PriceInWords({
+  series,
+  selected: s,
+  alone,
+  today,
+  onPick,
+}: {
+  series: FlowPriceSeries[];
+  selected: FlowPriceSeries;
+  alone: LineLess;
+  /** Null on a closed position. */
+  today: number | null;
+  onPick: (key: string) => void;
+}) {
+  const what = s.health ? viewWord(s.asset.symbol) : (s.name ?? `${s.asset.symbol} price`);
+  const { day, why } = alone;
+  const r = day == null ? null : priceReadout(s, day, 0);
+  const isLive = day != null && day === today;
+  const dayWord = isLive ? "today" : dayStamp((day ?? 0) * 86_400);
+  const lv = day == null ? null : levelAt(s, day);
+  return (
+    <div data-price-in-words="">
+      <PriceLinesHeading
+        series={series}
+        selected={s}
+        onPick={onPick}
+        day={day ?? 0}
+        gapDays={0}
+        levelOn={false}
+        onLevel={() => {}}
+        inWords
+      />
+      <p className="pt-2 leading-relaxed">
+        {r ? (
+          <>
+            {isLive ? `Today's ${what} is ` : `On ${dayWord} the ${what} was `}
+            <Prov
+              info={
+                s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
+              }
+              value={String(r.point[1])}
+            >
+              {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
+            </Prov>
+            , the only day with one. {why ? `On earlier days ${why}, so there` : "There"} is no line to draw.
+          </>
+        ) : (
+          `No day has a figure for the ${what}, so there is no line to draw.`
+        )}
+      </p>
+      {s.level && lv && (
+        <p className="pt-1 leading-relaxed" data-liq-readout="">
+          {s.level.label ?? (s.health ? "Liquidation line" : "Liquidation price")}:{" "}
+          <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
+            {scaleText(s, lv[1])}
+          </Prov>
+          {"."}
+        </p>
       )}
     </div>
   );

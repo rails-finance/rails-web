@@ -24,7 +24,8 @@ export const beforeStart = (at: PlaceAt | null, start: number) => at != null && 
 /** The line's date, and the time it was, as unix seconds, where the figures
  *  under it are one event's. The Chart and activity tabs draw the cursor's
  *  day, `word`, with `start` the first day drawn (absolute UTC); at today
- *  (`day` null) they keep the event's date. `note` says what the figures are
+ *  (`day` null, a closed position's `last` day)
+ *  they keep the event's date. `note` says what the figures are
  *  where the event's own are not drawn: today's, the day's last, or, for an
  *  event before the first day, that day's. Every other tab describes the
  *  selected event, or its run. */
@@ -33,14 +34,18 @@ export function placeWords(
   tab: PaneTab,
   day: number | null,
   word: string,
-  { start = null }: { start?: number | null } = {},
+  { start = null, last = null }: { start?: number | null; last?: number | null } = {},
 ): { word: string; time: number | null; note?: string } {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
   if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
   if (!at || !own) return { word, time: null };
-  if (day == null) return { word: own, time: null, ...(word === "Today" ? { note: "figures at today" } : {}) };
+  if (day == null) {
+    if (word === "Today") return { word: own, time: null, note: "figures at today" };
+    const closing = tab !== "activity" && !run && utcDay(at.ts!) === last;
+    return { word: own, time: null, ...(closing ? { note: "at the day’s close" } : {}) };
+  }
   if (start != null && beforeStart(at, start))
     return { word: own, time: null, ...(tab !== "activity" ? { note: `figures at ${dayStamp(start * DAY)}` } : {}) };
   if (run) return { word: own, time: null };

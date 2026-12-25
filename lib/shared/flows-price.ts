@@ -301,6 +301,22 @@ export function pricePieces(series: PriceSeries, from: number, to: number): Pric
   return out;
 }
 
+/** A price chart with no line to draw: its one day with a figure, or none, and
+ *  why the days before it have none, where the series says. Null where two days
+ *  or more have one. */
+export interface LineLess {
+  day: number | null;
+  why: string | null;
+}
+export function lineLess(series: PriceSeries, pieces: PricePieces, from: number): LineLess | null {
+  const days = new Set([...pieces.solid, ...pieces.dotted, ...pieces.flat].flatMap((p) => p.map((v) => v[0])));
+  if (days.size > 1) return null;
+  const day = [...days][0] ?? null;
+  let why: string | null = null;
+  if (series.noneWhy && day != null) for (let d = day - 1; d >= from && !why; d--) why = series.noneWhy(d);
+  return { day, why };
+}
+
 /** The readout at the cursor's day: the series' price, carried or the day's
  *  own, and whether it is old by the panel's rule (`gapDays`). */
 export function priceReadout(series: PriceSeries, day: number, gapDays: number): (PriceAt & { old: boolean }) | null {

@@ -38,6 +38,7 @@ export function PlaceLine({
   word,
   day,
   start,
+  last = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -46,6 +47,8 @@ export function PlaceLine({
   day: number | null;
   /** The first day drawn; null with no strip. */
   start: number | null;
+  /** The day a closed position ended, which its cursor rests on. */
+  last?: number | null;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -61,7 +64,7 @@ export function PlaceLine({
   const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word, { start });
+  const said = placeWords(at, tab, day, word, { start, last });
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
   const note = early
