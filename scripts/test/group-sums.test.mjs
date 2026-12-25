@@ -260,6 +260,13 @@ test("amounts under the smallest printed are summed at their exact values", () =
   assert.deepEqual(rowOf(of.interest), ["−3.75", "−3.75"]);
 });
 
+test("a group's totals before and after leave no asset out: they are dashes", () => {
+  assert.deepEqual(made.without, [
+    ["—", null],
+    ["—", null],
+  ]);
+});
+
 test("a sum with an approximate member is approximate, at the places that member holds", () => {
   assert.deepEqual(of.approximate.rows[0], ["group-interest", "0.001001", "0.0010005002", true]);
   assert.deepEqual(of.approximate.rows[1], ["group-WETH", "3.00", "3", false]);

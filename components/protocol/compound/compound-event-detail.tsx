@@ -12,6 +12,7 @@
 
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
+import { partialSide } from "@/components/shared/partial-total";
 import { useContext, type ReactNode } from "react";
 import { unreadBalanceText, useCompoundBalanceRead } from "./balance-read";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
@@ -59,7 +60,12 @@ import { compoundEventSheet } from "./compound-event-sheet";
 import { useCometMarket } from "@/lib/compound/deployment-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
-import { CompoundFlowReplayContext, CompoundLedgerProvider, useCompoundLedgerState } from "./compound-ledger";
+import {
+  COMPOUND_REPLAY_VIA,
+  CompoundFlowReplayContext,
+  CompoundLedgerProvider,
+  useCompoundLedgerState,
+} from "./compound-ledger";
 
 export interface CompoundCellsInput {
   ctx: CompoundContext;
@@ -290,7 +296,7 @@ export function useCompoundCells({
     const chain = held.filter((st): st is ChainTruthStat => st != null);
     stated.push(...chain);
     if (sb && sb.balances.length > 1 && sb.held == null) {
-      // A held asset with no price: the cell names it, and draws no dollars.
+      // A held asset with no price: the cell names it.
       direct[side] = {
         kind: "ledger",
         side,
@@ -299,10 +305,12 @@ export function useCompoundCells({
         changed: sb.balances.some((b) => Math.abs(b.amount - b.before) > 1e-12),
         value: {
           cluster: sb.balances.map((b) => b.symbol),
-          after: {
-            text: NO_FIGURE,
-            info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at this event`, sb.balances) },
-          },
+          ...(partialSide(side, sb.balances, COMPOUND_REPLAY_VIA) ?? {
+            after: {
+              text: NO_FIGURE,
+              info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at this event`, sb.balances) },
+            },
+          }),
         },
       };
       continue;

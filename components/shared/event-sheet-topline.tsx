@@ -5,6 +5,7 @@
 // the event's sheet: each side's total, and the figures the family leads with (`EventSheet.topline`).
 
 import {
+  SheetFig,
   StatPending,
   type EventSheet,
   type SheetFigure,
@@ -15,23 +16,14 @@ import { ChangeSwapValue } from "@/components/shared/change-swap-value";
 import { Figure, Headline, Tipped } from "@/components/shared/first-view/first-view";
 import { useFlowMark } from "@/components/shared/flow-focus-context";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
+import { tipWithout } from "@/components/shared/partial-total";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { Prov } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
-import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
 const MAX_FIGURES = 2;
 const MAX_ASSETS = 4;
-
-const Fig = ({ f }: { f: SheetFigure }) =>
-  f.info ? (
-    <Prov info={f.info} value={f.value ?? (f.cents != null ? signedCents(f.cents) : undefined)} symbol={f.symbol}>
-      {f.text}
-    </Prov>
-  ) : (
-    <>{f.text}</>
-  );
 
 /** The assets a side holds, each with its amount: what stands in a side's
  *  total's place where the total is not read. */
@@ -45,7 +37,7 @@ function AssetAmounts({ s, held }: { s: SheetSide; held: SheetRow[] }) {
         const at = address ?? (symbol ? s.iconAddresses?.[symbol] : undefined);
         return (
           <span key={r.key} className="flex items-center gap-x-2 text-lg font-semibold tabular-nums text-foreground">
-            <Fig f={r.amount!} />
+            <SheetFig f={r.amount!} />
             {symbol && <InlineAssetCluster assets={[at ? { symbol, address: at } : markOf(symbol)]} size={18} />}
           </span>
         );
@@ -86,11 +78,11 @@ function SideHeadline({ s }: { s: SheetSide }) {
       headline={{
         hook: s.id ?? s.side,
         label: s.name ?? NAME[s.side],
-        tip: s.totalTip,
+        tip: tipWithout(s.totalTip, s.total),
         value: s.totalAmount ? (
-          <Fig f={s.totalAmount} />
+          <SheetFig f={s.totalAmount} />
         ) : usd ? (
-          <Fig f={usd} />
+          <SheetFig f={usd} />
         ) : (
           <span className="text-base font-normal text-rb-500">{none || "—"}</span>
         ),
@@ -106,7 +98,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
               max={4}
             />
           ) : undefined,
-        usd: s.totalAmount && usd ? <Fig f={usd} /> : null,
+        usd: s.totalAmount && usd ? <SheetFig f={usd} /> : null,
         below: s.oldPrice ? <OldPriceLabel note={s.oldPrice} /> : s.totalAmount && none ? none : undefined,
       }}
     />

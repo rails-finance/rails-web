@@ -50,6 +50,7 @@ import {
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
+import { partialSide } from "@/components/shared/partial-total";
 import type { CTokenEventState, CTokenEventStates } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { unreadBalanceTip } from "@/lib/shared/flows-read";
@@ -92,6 +93,8 @@ function heldProv(
     formula: "Σ balance × price",
   };
 }
+
+const REPLAY_VIA = "the page's replay of the account's rows · each market's amount × its price at its block";
 
 function tokenProv(
   side: FlowSide,
@@ -137,7 +140,10 @@ function SideLedger({
   // With an asset unpriced the side has no dollars: why, over its tokens.
   const missing = held == null && (
     <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
-      {noTotalWords(name, state.balances[side])}
+      {noTotalWords(
+        partialSide(side, state.balances[side], REPLAY_VIA) ? `${name}, line by line` : name,
+        state.balances[side],
+      )}
     </p>
   );
   const shownFor = (sym: string) => {
@@ -295,12 +301,12 @@ function sideFigures(
     value: {
       cluster: assets.map((a) => a.symbol),
       ...(held == null
-        ? {
+        ? (partialSide(side, assets, REPLAY_VIA) ?? {
             after: {
               text: NO_FIGURE,
               info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at ${at}`, assets) },
             },
-          }
+          })
         : {
             before:
               moved && before != null && Math.round(before) !== Math.round(held)

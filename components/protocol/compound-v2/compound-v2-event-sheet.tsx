@@ -43,6 +43,7 @@ import {
   grownNote,
   grownProv,
   marketMoveUsd,
+  sideTotals,
   oldPriceOf,
   type PricedAmount,
 } from "@/lib/shared/sheet-usd-rows";
@@ -183,20 +184,20 @@ function sheetSide(
   const moved = movedOn(state, side);
   const addr = (sym: string) => addresses?.[sym];
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
-  const total = (bs: readonly AssetBalance[], pick: BalancePick, at: string) =>
-    amountsUsd(
-      `${sideWord} ${at}, in USD`,
-      bs.map((b) => balanceAt(b, pick)),
-      {
-        amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
-        grownNote: grownNote(side),
-        via: VIA,
-      },
-    );
-  const heldCell = total(balances, (b) => b.amount, "after this event");
-  const beforeCell = total(balances, (b) => b.before, "before this event");
+  const amounts = (bs: readonly AssetBalance[], pick: BalancePick) => bs.map((b) => balanceAt(b, pick));
+  const notes = (at: string) => ({
+    amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
+    grownNote: grownNote(side),
+    via: VIA,
+  });
 
   const acted = actedOn(balances, moved, moves);
+  const { before: beforeCell, after: heldCell } = sideTotals(
+    side,
+    { before: amounts(balances, (b) => b.before), after: amounts(balances, (b) => b.amount) },
+    acted.map((b) => b.symbol),
+    notes,
+  );
   const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
   // A market the transaction moved both ways draws each line under its word
   // and sign; the balances before and after stay the transaction's.
@@ -258,7 +259,11 @@ function sheetSide(
   const heldThen = prev?.balances[side].some((b) => b.amount > DUST) ?? false;
   const heldBeforeAny = balances.some((b) => b.before > DUST);
   if (prev && (heldThen || heldBeforeAny)) {
-    const lastCell = total(prev.balances[side], (b) => b.amount, "at the last event");
+    const lastCell = amountsUsd(
+      `${sideWord} at the last event, in USD`,
+      amounts(prev.balances[side], (b) => b.amount),
+      notes("at the last event"),
+    );
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,

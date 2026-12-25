@@ -892,6 +892,23 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
   const { sumBySymbol } = await import("@/lib/shared/run-aggregates");
   const headed = (...amounts) =>
     decimalSumText(sumBySymbol(amounts.map((amount) => ({ symbol: "WETH", amount }))).get("WETH"));
+  // Two events whose totals leave an unpriced asset out.
+  {
+    const without = (text) => ({
+      text,
+      info: prov,
+      partial: { words: "without FEI", note: "The total leaves out FEI.", cents: 1, whole: { text: "—", info: prov } },
+    });
+    const cards = [1, 2].map((id) => {
+      const c = card(id, { text: "1.00", value: "1" });
+      const [side] = c.sheet.sides;
+      side.before = { key: "before", label: "Before", usd: without(`$${id}00`) };
+      side.total = without(`$${id}50`);
+      return c;
+    });
+    const [side] = mergeGroupSheet(cards, "Repay").sides;
+    made.without = [side.before.usd, side.total].map((f) => [f.text, f.partial ?? null]);
+  }
   // The amounts of `moves` below, as a header adds them.
   made.header = headed(1 / 3, "0.100000000000000001");
   made.sums = {
