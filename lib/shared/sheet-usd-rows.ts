@@ -10,11 +10,12 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
+import { withoutWords } from "@/lib/shared/left-out";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
 import { pricedApart } from "@/lib/shared/market-balances";
 import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
-import { formatUsdValue, numberText } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
  *  `signed` puts "+" on a gain (a loss always reads "−"). */
@@ -62,16 +63,32 @@ export interface UsdCell {
   text: string;
   info: Provenance;
   usd: number | null;
+  /** A total of the priced assets alone (`sideTotals`). `usd` is null, so
+   *  that no figure is worked out from it. */
+  partial?: PartialTotal;
+}
+
+/** What a total leaves out: the words beside it, its cents, and the cell that
+ *  stands where the total may not be stated without them. */
+export interface PartialTotal {
+  words: string;
+  /** The same in full, for the tip and the receipt: each amount, and why it has no price. */
+  note: string;
+  cents: number;
+  whole: { text: string; info: Provenance };
 }
 
 /** A dollar figure to the cent, "−" leading a loss: the exact value a dollar cell keys on. */
 export const signedCents = (v: number): string => `${v < 0 ? "−" : ""}${formatUsdValue(Math.abs(v))}`;
 
 /** A cell as a sheet row's dollar figure, carrying its cents. */
-export const cellOf = (c: UsdCell): { text: string; info: Provenance; cents?: number } => ({
+export const cellOf = (
+  c: UsdCell,
+): { text: string; info: Provenance; cents?: number; value?: string; partial?: PartialTotal } => ({
   text: c.text,
   info: c.info,
   ...(c.usd != null ? { cents: c.usd } : {}),
+  ...(c.partial ? { value: signedCents(c.partial.cents), partial: c.partial } : {}),
 });
 
 /** A $1-face amount's face and cents (BOLD, LUSD, DAI, fxUSD at $1): the
@@ -105,6 +122,70 @@ export const noFigureCell = (what: string, symbols: string[]): UsdCell => ({
 export const noTotalWords = (what: string, balances: readonly PricedAmount[]): string =>
   amountsUsd(what, balances, { amountNote: "", via: "" }).info?.summary ?? "";
 
+const hasPrice = (x: PricedAmount): boolean => x.price != null && x.price > 0;
+const holds = (x: PricedAmount): boolean => Math.abs(x.amount) > 1e-12;
+
+/** Why an asset has no price near the event. */
+const whyNoPrice = (x: PricedAmount): string =>
+  typeof x.noPrice === "object"
+    ? `the nearest ${x.symbol} price is ${x.noPrice.far}, more than 7 days from this event`
+    : x.noPrice === "none"
+      ? `the oracle gave no ${x.symbol} price near this event`
+      : x.noPrice === "unread"
+        ? `the ${x.symbol} price near this event was not read`
+        : `${x.symbol} has no price at this block`;
+
+/** What a side's totals stand at, in a receipt's words. */
+export const TOTAL_AT = { before: "before this event", after: "after this event" } as const;
+
+/** A side's totals before and after an event. Where both leave out the same
+ *  collateral for want of a price, and the event moved none of it, each is the
+ *  sum of the rest and names what it leaves out. Otherwise, and on a debt, a
+ *  total with an unpriced asset is a dash (`amountsUsd`). */
+export function sideTotals(
+  side: FlowSide,
+  xs: { before: readonly PricedAmount[]; after: readonly PricedAmount[] },
+  /** The symbols the event moved. */
+  moved: readonly string[],
+  o: (at: string) => { amountNote: string; via: string; grownNote?: string },
+): { before: UsdCell; after: UsdCell } {
+  const cell = (at: "before" | "after", of: readonly PricedAmount[]) =>
+    amountsUsd(`${side === "collateral" ? "Collateral" : "Debt"} ${TOTAL_AT[at]}, in USD`, of, o(TOTAL_AT[at]));
+  const whole = { before: cell("before", xs.before), after: cell("after", xs.after) };
+  const gone = (of: readonly PricedAmount[]) => of.filter((x) => holds(x) && !hasPrice(x));
+  const names = (of: readonly PricedAmount[]) => [...new Set(gone(of).map((x) => x.symbol))].sort();
+  const stated = (of: readonly PricedAmount[]) =>
+    of.every((x) => Number.isFinite(x.amount)) && of.some((x) => holds(x) && hasPrice(x));
+  const out = names(xs.after);
+  if (
+    side === "debt" ||
+    out.length === 0 ||
+    names(xs.before).join() !== out.join() ||
+    out.some((s) => moved.includes(s)) ||
+    !stated(xs.before) ||
+    !stated(xs.after)
+  )
+    return whole;
+  const rest = (at: "before" | "after"): UsdCell => {
+    const c = cell(
+      at,
+      xs[at].filter((x) => !gone(xs[at]).includes(x)),
+    );
+    if (c.usd == null) return whole[at];
+    const left = gone(xs[at]).map((x) => ({ amount: numberText(x.amount, { maximumFractionDigits: 20 }), x }));
+    // The balance is a double: past 14 digits its last ones are noise.
+    const long = left.some((l) => l.amount.replace(/\D/g, "").replace(/^0+/, "").length > 14);
+    const note = `The total leaves out ${left.map((l) => `${l.amount} ${l.x.symbol}: ${whyNoPrice(l.x)}`).join("; and ")}.${long ? ` ${DIFFERENCE_NOTE}` : ""}`;
+    return {
+      text: c.text,
+      info: { ...c.info, summary: `${c.info.summary} ${note}` },
+      usd: null,
+      partial: { words: withoutWords(out), note, cents: c.usd, whole: { text: whole[at].text, info: whole[at].info } },
+    };
+  };
+  return { before: rest("before"), after: rest("after") };
+}
+
 /** The amounts at their prices, summed: one row per market, the figure the
  *  sum of the shown products. No figure where a market has no price. */
 export function amountsUsd(
@@ -123,17 +204,11 @@ export function amountsUsd(
       },
       usd: null,
     };
-  const live = xs.filter((x) => Math.abs(x.amount) > 1e-12);
-  const unpriced = live.filter((x) => x.price == null || !(x.price > 0));
+  const live = xs.filter(holds);
+  const unpriced = live.filter((x) => !hasPrice(x));
   const why = unpriced[0]?.noPrice;
   if (unpriced.some((x) => typeof x.noPrice === "object")) {
-    const far = unpriced.map((x) =>
-      typeof x.noPrice === "object"
-        ? `the nearest ${x.symbol} price is ${x.noPrice.far}, more than 7 days from this event`
-        : x.noPrice === "none"
-          ? `the oracle gave no ${x.symbol} price near this event`
-          : `the ${x.symbol} price near this event was not read`,
-    );
+    const far = unpriced.map((x) => whyNoPrice({ ...x, noPrice: x.noPrice ?? "unread" }));
     return {
       text: NO_FIGURE,
       info: { kind: "derived", summary: `${what}. No dollar figure: ${[...new Set(far)].join("; ")}.` },

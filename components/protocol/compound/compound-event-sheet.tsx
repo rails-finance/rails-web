@@ -33,7 +33,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, marketMoveUsd, sideTotals, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { amountText, priceText } from "@/lib/shared/shown-usd";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import {
@@ -315,18 +315,21 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         });
 
       const what = side === "collateral" ? "Collateral" : "Debt";
-      const totalAt = (key: "after" | "before" | "last", at: string) =>
-        amountsUsd(
-          `${what} ${at}, in USD`,
-          hs.filter((h) => h[key] > DUST).map((h) => priced(h, key)),
-          { amountNote: `the balance ${at}, from the position's replay of its rows`, via: VIA },
-        );
-
+      const amounts = (key: "after" | "before" | "last") => hs.filter((h) => h[key] > DUST).map((h) => priced(h, key));
+      const notes = (at: string) => ({
+        amountNote: `the balance ${at}, from the position's replay of its rows`,
+        via: VIA,
+      });
+      const { before: beforeCell, after: afterCell } = sideTotals(
+        side,
+        { before: amounts("before"), after: amounts("after") },
+        hs.filter((h) => Math.abs(h.after - h.before) > (h.base ? dust : DUST)).map((h) => h.symbol),
+        notes,
+      );
       // The carry-forward layer.
       const carry: SheetSide["carry"] = [];
       let before: SheetRow | undefined;
-      const lastCell = totalAt("last", "at the last event");
-      const beforeCell = totalAt("before", "before this event");
+      const lastCell = amountsUsd(`${what} at the last event, in USD`, amounts("last"), notes("at the last event"));
       if (carryOk && !baseUnread && hs.some((h) => h.last > DUST || h.before > DUST)) {
         const single = side === "debt" ? b : null;
         carry.push({
@@ -434,7 +437,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         before,
         rows,
         ...(side === "debt" ? { repaid, repaidTip: COMPOUND_WORDS.tip_debt_repaid } : {}),
-        total: baseUnread ? { none: unsettled } : cellOf(totalAt("after", "after this event")),
+        total: baseUnread ? { none: unsettled } : cellOf(afterCell),
         totalAmount:
           sole && soleAmount != null
             ? {
