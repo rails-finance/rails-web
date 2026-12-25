@@ -305,7 +305,7 @@ export const morphoSupplyRateProv = (
   summary: `Supply APY — what lenders in this market earn${atBlock(coords)}. Morpho's docs take the per-second borrow rate (\`IRM.borrowRateView\`), times utilization, times (1 − fee), and compound that over a year: e^(supply rate × 31,536,000) − 1. Blue keeps no separate supply-rate slot; this is the split \`_accrueInterest\` makes between the protocol fee and suppliers.`,
   contract: irmContract(coords),
   via: `${LANE} · borrowRateView × utilization × (1 − fee) · ${MORPHO_APY_FORMULA} ${readAt(coords)}`,
-  formula: "e^(borrowRateView × utilization × (1 − fee) × 31,536,000) − 1",
+  formula: "e^(borrowRateView ÷ 1e18 × 31,536,000 × utilization × (1 − fee)) − 1",
   inputs: [
     ...rawRateInput(r?.borrowYearly, coords),
     {

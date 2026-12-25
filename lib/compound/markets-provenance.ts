@@ -144,7 +144,7 @@ const cvRateProvUnstamped = (side: "supply" | "borrow", coords: CompoundMarketCo
     summary: `${side === "supply" ? "Supply" : "Borrow"} APR — the market's \`${method}\` at the current utilization${atBlock(coords)}, annualized from the contract's per-second rate (× 31,536,000). The rate the contract itself would apply this block, read at the utilization it reports.`,
     contract: cometContract(coords),
     via: `${LANE} · Comet.${method}(utilization) × seconds/year @ head`,
-    formula: "per-second rate × seconds per year",
+    formula: "per-second rate × 31,536,000",
     inputs: [
       { label: "per-second rate", kind: "chain", pclass: "state", note: `Comet.${method}(utilization) @ head` },
       { label: "utilization", kind: "chain", pclass: "state", note: "Comet.getUtilization @ head" },

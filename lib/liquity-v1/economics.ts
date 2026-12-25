@@ -81,7 +81,7 @@ export function liquityV1RedemptionOutcomeProvs(
     summary:
       "Redemption net outcome — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at each redemption's block." +
       onBlock,
-    formula: "LUSD redeemed − ETH taken × price at each redemption",
+    formula: "LUSD redeemed − ETH taken, at redemption prices",
     inputs: [
       { label: "LUSD redeemed", value: fmtLusd(t.lusdRedeemed), kind: "chain-derived" },
       {

@@ -50,7 +50,7 @@ export function cardProv(key: "stake" | "steth" | "wsteth" | "rate", c: LidoRece
         summary: `Stake now — the wallet's stETH shares and its wstETH, one share each, valued in ETH by stETH at ${at(r.head)}: ${fig(s.now.eth)} ETH.`,
         contract: stethC(r),
         via: headVia(r),
-        formula: "getPooledEthByShares(sharesOf(wallet) + wstETH.balanceOf(wallet))",
+        formula: "getPooledEthByShares(stETH.sharesOf + wstETH.balanceOf)",
         inputs: [
           chain(`stETH.sharesOf(${r.wallet})`, r.now.stethShares),
           { ...chain(`wstETH.balanceOf(${r.wallet})`, r.now.wstethBalance), contract: wstethC(r) },
@@ -78,7 +78,7 @@ export function cardProv(key: "stake" | "steth" | "wsteth" | "rate", c: LidoRece
         summary: `wstETH — the wallet's wstETH at ${at(r.head)}, one stETH share each, valued in ETH by stETH at the same block.`,
         contract: wstethC(r),
         via: headVia(r),
-        formula: "stETH.getPooledEthByShares(wstETH.balanceOf(wallet))",
+        formula: "stETH.getPooledEthByShares(balanceOf)",
         inputs: [
           chain(`balanceOf(${r.wallet})`, r.now.wstethBalance),
           { ...chain("stETH.getPooledEthByShares(balance)", r.now.wstethEth), contract: stethC(r) },
@@ -97,7 +97,7 @@ function rateProv(r: LidoStakeRead | LidoProtocolRead, g: number): Provenance {
     summary: `Share rate — the ETH per stETH share at ${at(r.head)}, and its change since ${thenAt(r)}.`,
     contract: stethC(r),
     via: bothVia(r),
-    formula: "getPooledEthByShares(1e18) now ÷ getPooledEthByShares(1e18) then − 1",
+    formula: "getPooledEthByShares(1e18) · head ÷ getPooledEthByShares(1e18) · then − 1",
     inputs: [
       chain("getPooledEthByShares(1e18) · head", r.now.rate),
       chain("getPooledEthByShares(1e18) · then", r.past.rate),
@@ -119,7 +119,7 @@ export function lineProv(key: "shares" | "rate" | "earned", c: LidoReceiptContex
       summary: `Shares — the wallet's stETH shares plus its wstETH at ${at(r.head)} and at ${thenAt(r)}.`,
       contract: stethC(r),
       via: bothVia(r),
-      formula: "sharesOf(wallet) + wstETH.balanceOf(wallet), now less then",
+      formula: "(sharesOf + wstETH.balanceOf) · head − (sharesOf + wstETH.balanceOf) · then",
       inputs: [
         chain("sharesOf · head", r.now.stethShares),
         { ...chain("wstETH.balanceOf · head", r.now.wstethBalance), contract: wstethC(r) },
@@ -135,7 +135,7 @@ export function lineProv(key: "shares" | "rate" | "earned", c: LidoReceiptContex
     summary: `Earned — the shares the wallet held at ${thenAt(r)} and still holds, times the share rate at ${at(r.head)} less the rate then.`,
     contract: stethC(r),
     via: bothVia(r),
-    formula: "(sharesOf + wstETH.balanceOf) then × (getPooledEthByShares(1e18) now − then) ÷ 1e18",
+    formula: "shares then × (getPooledEthByShares(1e18) · head − getPooledEthByShares(1e18) · then) ÷ 1e18",
     inputs: [
       derived("shares then", fig(s.then.shares)),
       chain("getPooledEthByShares(1e18) · head", r.now.rate),

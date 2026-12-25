@@ -258,11 +258,18 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   },
   inputs: [
     {
-      label: "timestamps",
-      value: `${note.from.timestamp} → ${note.to.timestamp}`,
+      label: "timestamp before",
+      value: String(note.from.timestamp),
       kind: "chain",
       pclass: "emitted",
-      note: `Unix seconds of blocks ${note.from.block} and ${note.to.block}`,
+      note: `Unix seconds of block ${note.from.block}`,
+    },
+    {
+      label: "timestamp after",
+      value: String(note.to.timestamp),
+      kind: "chain",
+      pclass: "emitted",
+      note: `Unix seconds of block ${note.to.block}`,
     },
   ],
 });

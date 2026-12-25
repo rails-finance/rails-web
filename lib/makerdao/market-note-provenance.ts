@@ -178,7 +178,7 @@ export const makerRateStepProv = (
     via: note.live
       ? `${rateLogRoute(note)} · sets[].aprPct as-of the event · Jug.base() + Jug.ilks(ilk).duty read live`
       : `${rateLogRoute(note)} · sets[].aprPct, confirmed at each set's own block`,
-    ...(part === "delta" ? { formula: "(rate after − rate before) × 100" } : {}),
+    ...(part === "delta" ? { formula: "(rate later − rate earlier) × 100" } : {}),
     verify: {
       kind: "recompute",
       text: note.live
@@ -339,7 +339,7 @@ const setsProv = (note: RateStepNote): Provenance => {
       `this page; only their number is stated.`,
     ...jugContract(note),
     via: "ordinal(rate set at the later event) − ordinal(rate set at the earlier event)",
-    formula: "to.ordinal − from.ordinal",
+    formula: "ordinal after − ordinal before",
     verify: {
       kind: "recompute",
       text:
@@ -394,11 +394,18 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   },
   inputs: [
     {
-      label: "timestamps",
-      value: `${note.from.timestamp} → ${note.to.timestamp}`,
+      label: "timestamp before",
+      value: String(note.from.timestamp),
       kind: "chain",
       pclass: "emitted",
-      note: `Unix seconds of blocks ${note.from.block} and ${note.to.block}`,
+      note: `Unix seconds of block ${note.from.block}`,
+    },
+    {
+      label: "timestamp after",
+      value: String(note.to.timestamp),
+      kind: "chain",
+      pclass: "emitted",
+      note: `Unix seconds of block ${note.to.block}`,
     },
   ],
 });
@@ -428,7 +435,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
       summary,
       ...jugContract(note),
       via: derived ? "the vault's debt now × the fee at this end" : "Vat.urns art × Vat.ilks rate at the head block",
-      formula: derived ? "debt now × fee" : "art × rate ÷ 1e27",
+      formula: derived ? `debt now × rate ${part}` : "art × rate ÷ 1e27",
       inputs: [
         { label: "debt now", value: String(interest!.debt), kind: "chain-derived", pclass: "state" },
         ...(part === "debt"
@@ -463,7 +470,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
     summary,
     ...jugContract(note),
     ...(derived
-      ? { via: "this vault's own recorded debt × the fee at this end", formula: "debt at A × fee" }
+      ? { via: "this vault's own recorded debt × the fee at this end", formula: `debt at A × rate ${part}` }
       : { via: "the row's own art × rate_at_block", formula: "artAfter × rateAtBlock ÷ 1e27" }),
     verify: {
       kind: "recompute",
