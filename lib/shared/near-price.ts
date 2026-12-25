@@ -5,6 +5,15 @@
 export const NEAR_DAYS = 7;
 const DAY_S = 86_400;
 
+/** Collateral with no recent price is left out of a day's figure, and named
+ *  beside it, where all of it together is worth less than this at each asset's
+ *  last recorded price. Never debt. */
+export const SMALL_USD = 0.01;
+
+/** `last`: the asset's last price recorded by then, if it ever had one. */
+export const smallWithout = (xs: readonly { amount: number; last: number | undefined }[]): boolean =>
+  xs.length > 0 && xs.every((x) => (x.last ?? 0) > 0) && xs.reduce((a, x) => a + x.amount * x.last!, 0) < SMALL_USD;
+
 export interface DatedRead {
   /** Unix seconds. */
   at: number;

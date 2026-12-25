@@ -12,7 +12,7 @@
 // replay left by then (grown by interest to that day where the route serves
 // the reserves' indexes, as the scrubber grows them), each asset at the
 // index's daily price on the bin's last day that recorded one. Where a held asset records no price inside the
-// bin, that side is null and the chart draws a gap.
+// bin, that side is null and the chart draws a gap, but for collateral under a cent (`smallWithout`).
 //
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 
@@ -25,6 +25,7 @@ import {
   type FlowTimeline,
 } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
+import { smallWithout } from "@/lib/shared/near-price";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 
 export type SeriesBin = "day" | "week" | "month";
@@ -65,6 +66,8 @@ export interface BinInput {
   prices: Record<string, DayObs[]>;
   symbols: Record<string, string>;
   today: number;
+  /** False on a token unit's timeline, where `smallWithout` has no cent to test. */
+  dollars: boolean;
   /** Prices are recorded only on some days (a family's events): a bin keeps
    *  the last one recorded by its end, however old. */
   carry?: boolean;
@@ -141,6 +144,9 @@ export function binSeries(input: BinInput, bin: SeriesBin): FlowBinSeries | null
     return i >= 0 && (input.carry || list[i][0] >= since) ? list[i][1] : null;
   };
 
+  /** Its last price recorded by the bin `priceIn` read last. */
+  const lastPrice = (asset: string): number | undefined => obs.get(asset)?.[cursor.get(asset) ?? -1]?.[1];
+
   const held = new Map<string, { side: FlowSide; asset: string; amount: number; index?: number; day: number }>();
   const points: SeriesPoint[] = [];
   const gaps: FlowBinSeries["gaps"] = [];
@@ -151,14 +157,19 @@ export function binSeries(input: BinInput, bin: SeriesBin): FlowBinSeries | null
       di++;
     }
     const sum: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
+    const none: { side: FlowSide; asset: string; amount: number; last: number | undefined }[] = [];
     for (const h of held.values()) {
       if (!(h.amount > 0)) continue;
       const amount = grownBalance(input.indexes, h.asset, h.side, h.amount, h.day, h.index, to).amount;
       const p = priceIn(h.asset, from, to);
-      if (p == null) {
-        sum[h.side] = null;
-        gaps.push([points.length, h.side, input.symbols[h.asset] ?? h.asset]);
-      } else if (sum[h.side] != null) sum[h.side] = centsOf((sum[h.side] as number) + shownUsd(amount, p));
+      if (p == null) none.push({ side: h.side, asset: h.asset, amount, last: lastPrice(h.asset) });
+      else sum[h.side] = centsOf((sum[h.side] as number) + shownUsd(amount, p));
+    }
+    const small = input.dollars && smallWithout(none.filter((x) => x.side === "collateral"));
+    for (const x of none) {
+      if (small && x.side === "collateral") continue;
+      sum[x.side] = null;
+      gaps.push([points.length, x.side, input.symbols[x.asset] ?? x.asset]);
     }
     points.push([from, to, sum.collateral, sum.debt]);
   }
@@ -215,6 +226,7 @@ export function binInputFromWire(s: FlowSeries): BinInput {
     prices: Object.fromEntries(Object.entries(s.prices).map(([a, p]) => [a, p.obs])),
     symbols: Object.fromEntries(Object.entries(s.assets).map(([a, x]) => [a, x.symbol])),
     today: s.today,
+    dollars: true,
     ...(s.priceDays != null ? { priceDays: s.priceDays } : {}),
     ...(s.indexes ? { indexes: s.indexes } : {}),
   };
@@ -231,6 +243,7 @@ export function binInputFromTimeline(t: FlowTimeline): BinInput | null {
     prices: t.dailyPrices,
     symbols,
     today: t.today,
+    dollars: !t.unit && !t.sideUnits,
     ...(t.seriesCarry ? { carry: true } : {}),
     // A family that grows its balances by an index on the page (Compound V3, the Compound V2 family).
     ...(t.indexes ? { indexes: t.indexes } : {}),

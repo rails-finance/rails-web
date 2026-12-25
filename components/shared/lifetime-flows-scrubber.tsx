@@ -74,6 +74,7 @@ import {
   prevEventDay,
   sideAxis,
   spokenUsd,
+  holdsAtEnd,
   stateAt,
   unitOf,
   type FlowAssetHeld,
@@ -793,7 +794,7 @@ function panelWords(
   /** The Key's name for the dashed outline, where there is more than one stop. */
   outline: string | null;
 } {
-  const closed = !(model.heldAt[model.heldAt.length - 1] ?? []).some((h) => h.unread || (h.amount ?? 0) > 0);
+  const closed = !holdsAtEnd(model);
   const opens = longDay(dayStart(bars, 0));
   const n = (k: number) => k.toLocaleString("en-US");
   const hasDebt = model.buckets.some((b) => b.side === "debt");
@@ -968,7 +969,7 @@ function ScrubberBody({
     if (open && !(openSeg && openSeg.width > 0)) setOpen(null);
   }, [open, openSeg]);
   // Closed: nothing held after the last event, so the last stop is its close.
-  const closed = !(model.heldAt[model.heldAt.length - 1] ?? []).some((h) => h.unread || (h.amount ?? 0) > 0);
+  const closed = !holdsAtEnd(model);
   // A closed position's last stop is stated as the close: its day, its prices.
   const atClose = s.isLive && closed;
   const closeDay = dayStamp(dayStart(model, model.lastDay));

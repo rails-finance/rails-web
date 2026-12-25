@@ -27,9 +27,15 @@ import { SHEET_NO_USD, type EventSheet, type SheetFigure, type SheetSide } from 
 import { signedTokens, signedUsd, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
 import { fmtTokens, tokenDecimals } from "@/lib/shared/flow-focus";
 import { NO_FIGURE, noHeldWords, wholeUsd } from "@/lib/shared/flows-sum";
-import { momentFaceUnits, momentHeldProv, type FlowMoment, type MomentAsset } from "@/lib/shared/flow-moment";
+import {
+  momentFaceUnits,
+  momentHeldProv,
+  momentWithout,
+  type FlowMoment,
+  type MomentAsset,
+} from "@/lib/shared/flow-moment";
 import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
-import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
+import { heldDayProv, withoutProv, withoutSentence } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
 
@@ -492,14 +498,13 @@ export function FlowMomentCard({
       return { text: signed ? signedUsd(cents) : wholeUsd(cents), info, cents };
     };
     // The side's total: each asset's shown product, summed (ui-jobs 743).
-    const totalProv =
-      usd != null
-        ? heldDayProv(
-            model.labels[side],
-            when,
-            s.assets.map((a) => a.row),
-          )
-        : momentHeldProv(model, moment, side, when);
+    // Collateral the total stands without has its row and no part in the sum.
+    const summed = s.assets.map((a) => a.row).filter((r) => !r.without);
+    const without = momentWithout(s);
+    const dayProv = usd != null && summed.length > 0 ? heldDayProv(model.labels[side], when, summed) : null;
+    const totalProv = dayProv
+      ? { ...dayProv, summary: `${dayProv.summary}${without.length ? withoutSentence(without) : ""}` }
+      : momentHeldProv(model, moment, side, when);
     const carry: SheetSide["carry"] = built.map(({ a, ledger: l, provs }) => {
       const held = l.rows.find((r) => r.role === "flow");
       const interest = l.rows.find((r) => r.role === "interest");
@@ -531,7 +536,9 @@ export function FlowMomentCard({
                     value: l.tokens?.after ?? fmtPositionAmount(a.tokens),
                     symbol: a.symbol,
                   }
-              : undefined,
+              : a.row.without
+                ? { text: NO_FIGURE, info: withoutProv(a.row, when) }
+                : undefined,
         sub: interest
           ? [
               ...(held
@@ -567,7 +574,7 @@ export function FlowMomentCard({
         ? { none: s.unread ? NO_FIGURE : "none" }
         : faceUsd != null
           ? usdFig(totalProv, faceUsd)
-          : usd != null && (multi || shownFor(built[0].a))
+          : usd != null && (multi || summed.length === 0 || shownFor(built[0].a))
             ? usdFig(totalProv, usd)
             : !multi
               ? SHEET_NO_USD

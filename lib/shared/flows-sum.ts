@@ -15,7 +15,7 @@
 // Pure, tested offline (scripts/verify/verify-lifetime-flows-state.ts).
 
 import { NEAR_DAYS } from "@/lib/shared/near-price";
-import { centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
+import { amountText, centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
   outsShort,
@@ -252,6 +252,17 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
   }));
   return { lines, total: { dollars: roundAway(total), amount: wholeUsd(total), seg: held, cents: total } };
 }
+
+/** An amount left out of a figure, "under 0.000001" below six decimals. */
+export const smallAmountText = (amount: number): string => {
+  const n = amountText(amount);
+  return n === "0" ? "under 0.000001" : n;
+};
+
+/** "without 0.000001 USDG, no recent price": the collateral a figure stands
+ *  without (`smallWithout`, near-price.ts). */
+export const withoutWords = (xs: readonly { symbol: string; amount: number }[]): string =>
+  `without ${listWords(xs.map((x) => `${smallAmountText(x.amount)} ${x.symbol}`))}, no recent price`;
 
 /** "WETH has no price at this block"; "WETH and USDC have no price at this
  *  block". Callers open it with "No dollar figure: ". */
