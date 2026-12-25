@@ -46,7 +46,7 @@ import {
 } from "@/lib/shared/flows-timeline-provenance";
 import { apportionDollars, NO_FIGURE, sideSumRows, sumBasis, wholeUsd } from "@/lib/shared/flows-sum";
 import { roundAway } from "@/lib/shared/shown-usd";
-import { barShort, shownValue } from "@/lib/shared/flows-timeline";
+import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
   FlowAssetHeld,
   FlowHatch,
@@ -417,7 +417,7 @@ export function SegmentTipBody({
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
-  const share = withShare && st.total > 0 && !barShort(st) ? (seg.value / st.total) * 100 : null;
+  const share = withShare ? barShare(st, seg) : null;
   const pct =
     share == null ? null : share > 0 && share < 1 ? "under 1%" : `${Math.round(share).toLocaleString("en-US")}%`;
   return (

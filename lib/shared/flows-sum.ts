@@ -18,8 +18,11 @@ import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
+  outsShort,
+  spokenUsd,
   type FlowLeg,
   type FlowSegment,
+  type FlowSide,
   type FlowSideState,
   type FlowUnit,
   type MarketMove,
@@ -368,6 +371,45 @@ export function heldCents(held: FlowSegment, unit?: FlowUnit): number | null {
       0,
     ),
   );
+}
+
+/** What is held or owed, spoken; where it has no figure, why. */
+export function spokenHeld(st: FlowSideState, unit?: FlowUnit): string {
+  const held = st.bar[0];
+  if (!held?.unpriced?.length) return spokenUsd(st.now, unit);
+  const why = unit
+    ? noUnitFigure(held.unpriced, unit, held.notRead)
+    : `No dollar figure: ${noHeldWords(held.unpriced, held.unread)}.`;
+  return `${why[0].toLowerCase()}${why.slice(1, -1)}`;
+}
+
+/** A bar's label: what is held or owed, of what came in, what left, and every
+ *  segment it draws, so the bar reads without the Key. A total of an amount
+ *  that has no figure is not spoken. */
+export function spokenSide(
+  st: FlowSideState,
+  side: FlowSide,
+  word: string,
+  heldWord = "Still supplied",
+  unit?: FlowUnit,
+): string {
+  const usd = (v: number) => spokenUsd(v, unit);
+  const outs = st.bar.filter((s) => s.fill === "out");
+  const liquidated = outs.filter((s) => s.tone === "liquidation").reduce((a, s) => a + s.value, 0);
+  const [gone, short] = [(st.bar[0]?.unpriced?.length ?? 0) > 0, outsShort(st)];
+  const left =
+    side === "collateral"
+      ? `${usd(st.out)} has left`
+      : `${usd(st.out - liquidated)} repaid${liquidated > 0 ? `, ${usd(liquidated)} liquidated` : ""}`;
+  const now = `${spokenHeld(st, unit)}${gone ? "" : side === "collateral" ? ` ${heldWord.toLowerCase()}` : " owed"}`;
+  const of = gone || short ? "" : `, of ${usd(st.total)} ${side === "collateral" ? "that came in" : "owed in all"}`;
+  const named = st.bar
+    .filter((s) => s.width > 0)
+    .map((s) => {
+      const note = st.near ? leftOutOn(s).leftOut : undefined;
+      return `${s.label} ${usd(s.value)}${note ? ` (${note})` : ""}`;
+    });
+  return `${word}: ${now}${of}${short ? "" : `; ${left}`}.${named.length > 0 ? ` Segments: ${named.join(", ")}.` : ""}`;
 }
 
 /** "WETH", "WETH and USDC", "WETH, USDC and DAI". */

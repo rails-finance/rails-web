@@ -37,12 +37,14 @@ import {
   useFlowUnit,
 } from "@/components/shared/lifetime-flows-tip";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
-import { highUnknown, leftOutOf, leftOutWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
+import { highUnknown, leftOutOf, leftOutWords, NO_FIGURE, spokenHeld, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   axisFor,
+  drawnHeld,
+  drawnLive,
   axisLabelOnPhone,
   dayStart,
   formatFlowToken,
@@ -501,22 +503,23 @@ export function Rescaled({
   const hues = useFlowHues();
   // Fixed per position: the most either side has held or owed at any stop.
   const sharedAxis = useMemo(() => {
-    let peak = Math.max(model.live.collateralUsd, model.live.debtUsd);
-    for (const v of model.valued) peak = Math.max(peak, v.collateral, v.debt);
+    const now = drawnLive(model);
+    let peak = Math.max(now.collateral, now.debt);
+    for (const v of model.valued.map((_, i) => drawnHeld(model, i))) peak = Math.max(peak, v.collateral, v.debt);
     return axisFor(peak);
   }, [model]);
   // Each bar on its own axis where the sides have no common unit.
   const axes = useMemo(() => {
     if (!model.sideUnits) return null;
-    const peak = { collateral: model.live.collateralUsd, debt: model.live.debtUsd };
-    for (const v of model.valued) {
+    const peak = drawnLive(model);
+    for (const v of model.valued.map((_, i) => drawnHeld(model, i))) {
       peak.collateral = Math.max(peak.collateral, v.collateral);
       peak.debt = Math.max(peak.debt, v.debt);
     }
     return { collateral: axisFor(peak.collateral), debt: axisFor(peak.debt) };
   }, [model]);
   const sides: FlowSide[] = hasDebt ? ["collateral", "debt"] : ["collateral"];
-  const live = { collateral: model.live.collateralUsd, debt: model.live.debtUsd };
+  const live = drawnLive(model);
   // The open side's panel follows the cursor, and closes while the bars are
   // greyed before their window.
   const [open, setOpen] = useState<{ side: FlowSide; keyboard: boolean } | null>(null);
@@ -563,7 +566,7 @@ export function Rescaled({
             <div className={`relative ${slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}`}>
               <div
                 role="img"
-                aria-label={`${word}: ${spokenUsd(shownNow(st), u)}.`}
+                aria-label={`${word}: ${spokenHeld(st, u)}.`}
                 className="absolute inset-0 overflow-hidden rounded-md bg-sunken"
               >
                 {axis.ticks.slice(1).map((t) => (
@@ -576,7 +579,10 @@ export function Rescaled({
                 ))}
                 <span
                   className="absolute inset-y-0 left-0 block rounded-[3px] transition-all duration-200 ease-out motion-reduce:transition-none"
-                  style={{ width: `${Math.max(0, (st.now / axis.max) * 100)}%`, background: HUE[side] }}
+                  style={{
+                    width: `${Math.max(0, ((st.bar[0]?.width ?? 0) / axis.max) * 100)}%`,
+                    background: HUE[side],
+                  }}
                 />
               </div>
               {/* The whole track opens the side's panel, so a bar held near
@@ -586,8 +592,8 @@ export function Rescaled({
                 className={`absolute inset-0 block cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!tip && open?.side === side ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 aria-label={
                   tip
-                    ? `${st.bar[0].label}: ${spokenUsd(shownNow(st), u)}`
-                    : `${word}: ${spokenUsd(shownNow(st), u)}. Open how its flows add up.`
+                    ? `${st.bar[0].label}: ${spokenHeld(st, u)}`
+                    : `${word}: ${spokenHeld(st, u)}. Open how its flows add up.`
                 }
                 aria-expanded={open?.side === side}
                 aria-haspopup="dialog"
@@ -596,7 +602,7 @@ export function Rescaled({
               />
               {open?.side === side && (
                 <FlowPanelShell
-                  label={`${word}: ${spokenUsd(shownNow(st), u)}`}
+                  label={`${word}: ${spokenHeld(st, u)}`}
                   anchor={() => document.querySelector<HTMLElement>(`[data-flow-seg="${side}-busy"]`)}
                   onClose={() => setOpen(null)}
                   focusOnOpen={open.keyboard}

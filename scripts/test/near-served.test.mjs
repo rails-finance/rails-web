@@ -30,11 +30,11 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { flowSeriesTimeline, lifetimeFromSeries, AAVE_V3_FLOW_BUCKETS } = await import(
   "../../lib/aave-v3/flows-timeline.ts"
 );
-const { barShort, buildFlowModel, shownNow, shownValue, stateAt, windowModel } = await import(
+const { barShare, buildFlowModel, shownNow, shownValue, stateAt, windowModel } = await import(
   "../../lib/shared/flows-timeline.ts"
 );
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
-const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
+const { sideSumRows, spokenHeld, spokenSide } = await import("../../lib/shared/flows-sum.ts");
 const { dollarLedger } = await import("../../lib/shared/event-ledger.ts");
 const { highLeftOut, isBusy, throughput, todayShort } = await import("../../lib/shared/flows-busy.ts");
 const { eventCum, eventSideSum } = await import("../../lib/shared/flow-focus.ts");
@@ -194,8 +194,14 @@ test("a balance with a part missing is no figure anywhere", () => {
   // $2,012 of WETH beside 500 FEI with no price that day.
   assert.equal(held.now, 2012);
   assert.ok([shownNow(held), shownValue(held.bar[0])].every(Number.isNaN), "neither the headline nor the bar's tip");
-  assert.equal(barShort(held), true, "and no share or total of the bar");
-  assert.equal(barShort(stateAt(m, 5).collateral), false);
+  assert.equal(held.bar[0].width, 0, "the held bar is empty");
+  assert.equal(barShare(held, held.bar[0]), null, "and no share of the bar");
+  assert.equal(barShare(stateAt(m, 5).collateral, stateAt(m, 5).collateral.bar[0]), 100);
+  assert.equal(spokenHeld(held), "no dollar figure: FEI has no price at this block");
+  assert.equal(
+    spokenSide(held, "collateral", "Collateral"),
+    "Collateral: no dollar figure: FEI has no price at this block; 0 dollars has left.",
+  );
   // What the position held when a window opens, on such a day and before it.
   const opens = (from, at) => {
     const w = windowModel(m, from);
@@ -207,6 +213,27 @@ test("a balance with a part missing is no figure anywhere", () => {
     ["rest", "—"],
   ]);
   assert.deepEqual(opens(5, 2)[0], ["opening", "$2,004"]);
+});
+
+test("neither the bars nor their scale take the priced part of a balance", () => {
+  const s = near();
+  s.prices[WETH].obs = s.prices[WETH].obs.map(([d, p, b]) => [d, d >= D + 12 ? 50_000 : p, b]);
+  const m = model(s);
+  assert.equal(m.valued[15].collateral, 50_000, "the WETH beside 500 FEI with no price");
+  assert.ok(m.axis.max < 5000, "the scale is of what is drawn");
+  assert.ok(windowModel(m, 12).axis.max < 5000);
+  // The same on the debt.
+  const owed = near();
+  owed.buckets = ["borrowed", "repaid"];
+  owed.days.forEach((d) => {
+    d[4].forEach((b) => (b[0] = "debt"));
+    d[8] = 0;
+    d.splice(9);
+  });
+  delete owed.leftOut;
+  delete owed.highLeftOut;
+  const st = stateAt(model(owed), 12).debt;
+  assert.deepEqual([st.bar[0].width, Number.isNaN(shownNow(st))], [0, true]);
 });
 
 test("today's worth with a part missing is no peak", () => {
@@ -233,6 +260,20 @@ test("the Lifetime chart's bins take no price over 7 days before their end", () 
     "a month whose last price is older",
   );
   now.forEach(([to, c], i) => c != null && assert.equal(c, was[i][1], `day ${to}`));
+});
+
+test("a bar short of an outflow with no price speaks no total and has no share", () => {
+  const s = near();
+  s.days[2][3] = [2000, null];
+  s.days[2][4].push(["collateral", FEI, 0]);
+  s.days[2][9] = { cum: [[1, 2100]] };
+  s.leftOut = [{ day: D + 20, bucket: "withdrawn", asset: FEI, symbol: "FEI", amount: 500, events: 1 }];
+  s.days[2][4][0][2] = 1;
+  const st = stateAt(model(s), 20).collateral;
+  assert.equal(barShare(st, st.bar[0]), null);
+  const says = spokenSide(st, "collateral", "Collateral");
+  assert.match(says, /^Collateral: 2 thousand dollars still supplied\. Segments: /);
+  assert.match(says, /2 thousand dollars \(1 FEI event with no price left out\)\.$/);
 });
 
 test("the ledger values no leg that leaves an event out", () => {

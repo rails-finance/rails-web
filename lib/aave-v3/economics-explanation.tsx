@@ -15,6 +15,7 @@ import { AAVE_FAQ_URLS } from "@/lib/shared/faq-urls";
 import { SEAMLESS_DOCS_URL } from "@/lib/aave-v3/protocol-name";
 import { WRITTEN_OFF_KEY } from "@/lib/aave-v3/chain-truth-tower";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { listWords } from "@/lib/shared/flows-sum";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 
 /** "67.36 AAVE and 1.2 WETH" — each line's own token amount. */
@@ -380,7 +381,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     items.push(
       <span key="token-units">
         {noNear
-          ? `Bars are shown in token units rather than USD because ${noNear.join(" and ")} had an event with no price within ${NEAR_DAYS} days of it.`
+          ? `Bars are shown in token units rather than USD because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
           : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
       </span>,
     );

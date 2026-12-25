@@ -541,6 +541,8 @@ export interface FlowTimeline {
    *  draws the scrubber from them while it reads the rest. `open`: something
    *  is still held. */
   daysOnly?: { open: boolean };
+  /** The figures follow the api's 7-day rule (`near=1`). */
+  near?: true;
   /** Set where the figures are a token's (Morpho's loan token); absent, USD. */
   unit?: FlowUnit;
   /** Set where each side is in its own token and nothing prices one in the
@@ -764,6 +766,7 @@ interface FlowRow {
 
 export interface FlowModel {
   daysOnly?: FlowTimeline["daysOnly"];
+  near?: true;
   /** The timeline's token axis, where it has one; absent, USD. */
   unit?: FlowUnit;
   /** Each side's token, where the sides have no common unit
@@ -939,6 +942,8 @@ export interface FlowSideState {
   /** The line under the bar: exact inflows, then the balancing item. They
    *  add up to the bar's length. */
   sources: FlowSegment[];
+  /** The model's `near`. */
+  near?: true;
 }
 
 export interface FlowState {
@@ -980,6 +985,28 @@ function niceStepBelow(x: number): number {
 /** The axis for a peak bar length: gridlines at a round step, the end a
  *  little past the peak (on a fifth of that step) so the longest bar never
  *  touches the edge. */
+/** What each side's bar draws as held at the close of a day: nothing where an
+ *  asset held has no price. The bars' scale is the most they draw, so a day
+ *  with no figure does not set it. */
+export function drawnHeld(m: Pick<FlowModel, "valued" | "heldUnpriced">, stop: number): Record<FlowSide, number> {
+  const gap = m.heldUnpriced.get(stop);
+  const v = m.valued[stop];
+  return {
+    collateral: gap?.collateral.length ? 0 : (v?.collateral ?? 0),
+    debt: gap?.debt.length ? 0 : (v?.debt ?? 0),
+  };
+}
+
+/** Whether an asset held or owed on a side today has no price. */
+export const liveGap = (m: Pick<FlowModel, "liveHeld">, side: FlowSide): boolean =>
+  m.liveHeld.some((h) => h.side === side && h.unpriced);
+
+/** `drawnHeld` today. */
+export const drawnLive = (m: Pick<FlowModel, "live" | "liveHeld">): Record<FlowSide, number> => ({
+  collateral: liveGap(m, "collateral") ? 0 : m.live.collateralUsd,
+  debt: liveGap(m, "debt") ? 0 : m.live.debtUsd,
+});
+
 export function axisFor(peak: number): { max: number; ticks: number[] } {
   if (!(peak > 0)) return { max: 1, ticks: [0] };
   const step = niceStepBelow(peak / 3);
@@ -1535,9 +1562,10 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const liveStated = stated.stated;
   const liveUnsure = stated.unsure;
   const last = rows[rows.length - 1];
+  const liveDrawn = drawnLive({ live, liveHeld });
   const today = {
-    collateral: live.collateralUsd + outOf("collateral", last.cum),
-    debt: live.debtUsd + outOf("debt", last.cum),
+    collateral: liveDrawn.collateral + outOf("collateral", last.cum),
+    debt: liveDrawn.debt + outOf("debt", last.cum),
   };
   let peak = Math.max(today.collateral, today.debt);
   const sidePeak = { collateral: today.collateral, debt: today.debt };
@@ -1545,8 +1573,9 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   for (let stop = 0; stop < liveStop; stop++) {
     while (ri + 1 < rows.length && rows[ri + 1].day <= stop) ri++;
     const c = rows[ri].cum;
-    const coll = valued[stop].collateral + outOf("collateral", c);
-    const owed = valued[stop].debt + outOf("debt", c);
+    const drawn = drawnHeld({ valued, heldUnpriced }, stop);
+    const coll = drawn.collateral + outOf("collateral", c);
+    const owed = drawn.debt + outOf("debt", c);
     peak = Math.max(peak, coll, owed);
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
@@ -1555,6 +1584,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   // strip clamps to the bar, so the axis follows the bars alone.
   return {
     ...(t.daysOnly ? { daysOnly: t.daysOnly } : {}),
+    ...(t.near ? { near: true as const } : {}),
     ...(t.unit ? { unit: t.unit } : {}),
     ...(t.sideUnits
       ? {
@@ -1959,7 +1989,8 @@ function sideState(
       key: `${side}-held`,
       label: side === "collateral" ? (m.words.held ?? "Still supplied") : "Still owed",
       fill: "held",
-      width: heldNow,
+      // An asset held with no price: the track stays empty beside the "—".
+      width: held?.unpriced.length ? 0 : heldNow,
       value: heldNow,
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
@@ -2032,7 +2063,7 @@ function sideState(
     const rows = held.rows.filter((r) => r.side === side);
     Object.defineProperty(bar[0], "heldRows", { get: () => rows, enumerable: false, configurable: true });
   }
-  return { now: heldNow, total, out, bar, sources };
+  return { now: heldNow, total, out, bar, sources, ...(m.near ? { near: true as const } : {}) };
 }
 
 /** What a side's headline prints: what is held or owed, or not a number
@@ -2042,9 +2073,14 @@ export const shownNow = (st: FlowSideState): number => (st.bar[0]?.unpriced?.len
 /** What a segment prints: its value, or not a number where an asset in it has no price. */
 export const shownValue = (seg: FlowSegment): number => (seg.unpriced?.length ? Number.NaN : seg.value);
 
-/** Whether a side's bar is short of an amount with no price: no share or total of it is stated. */
-export const barShort = (st: FlowSideState): boolean =>
-  st.bar.some((s) => s.unpriced?.length || s.leftOut || s.leftOutBy);
+/** Whether a side's outflows leave out an event with no price, by the 7-day rule. */
+export const outsShort = (st: FlowSideState): boolean =>
+  st.near === true && st.bar.some((s) => s.fill === "out" && (s.unpriced?.length || s.leftOut || s.leftOutBy));
+
+/** A segment's share of its side's bar, in percent. None under the 7-day rule
+ *  where the bar is short of an amount with no price. */
+export const barShare = (st: FlowSideState, seg: FlowSegment): number | null =>
+  !(st.total > 0) || outsShort(st) || (st.near && st.bar[0]?.unpriced?.length) ? null : (seg.value / st.total) * 100;
 
 /** One side's bar and sources for a set of running totals and what is held
  *  or owed, as `stateAt` builds each stop's: the event card's lifetime sum
@@ -2237,9 +2273,10 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
   const liveStop = m.liveStop - from;
   const valued = m.valued.slice(from);
   const last = rows[rows.length - 1];
+  const liveDrawn = drawnLive(m);
   const today = {
-    collateral: m.live.collateralUsd + outOf("collateral", last.cum),
-    debt: m.live.debtUsd + outOf("debt", last.cum),
+    collateral: liveDrawn.collateral + outOf("collateral", last.cum),
+    debt: liveDrawn.debt + outOf("debt", last.cum),
   };
   let peak = Math.max(today.collateral, today.debt);
   const sidePeak = { collateral: today.collateral, debt: today.debt };
@@ -2247,8 +2284,9 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
   for (let stop = 0; stop < liveStop; stop++) {
     while (ri + 1 < rows.length && rows[ri + 1].day <= stop) ri++;
     const c = rows[ri].day <= stop ? rows[ri].cum : {};
-    const coll = valued[stop].collateral + outOf("collateral", c);
-    const owed = valued[stop].debt + outOf("debt", c);
+    const drawn = drawnHeld(m, stop + from);
+    const coll = drawn.collateral + outOf("collateral", c);
+    const owed = drawn.debt + outOf("debt", c);
     peak = Math.max(peak, coll, owed);
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
@@ -2280,7 +2318,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
       collateral: before?.collateral ?? 0,
       debt: before?.debt ?? 0,
       held: m.heldAt[from - 1] ?? [],
-      ...(m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
+      ...(m.near && m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
       events: baseRow?.events ?? 0,
       txs: baseRow?.txs ?? null,
     },

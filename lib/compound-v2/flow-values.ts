@@ -174,7 +174,7 @@ export function compoundV2ValuesTimeline(
     const { symbol, underlying } = COMPOUND_V2_MARKET_BY_KEY[m] ?? {};
     if (symbol && underlying) addresses[symbol] ??= underlying;
   }
-  return ctokenLifeTimeline(
+  const timeline = ctokenLifeTimeline(
     {
       days: dayRows(
         v,
@@ -191,4 +191,5 @@ export function compoundV2ValuesTimeline(
     },
     o,
   );
+  return timeline && v.priceDays != null ? { ...timeline, near: true } : timeline;
 }

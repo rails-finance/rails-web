@@ -721,6 +721,7 @@ export function flowSeriesTimeline(
   const used = new Set<string>(series.buckets);
   return {
     buckets: bucketDefs.filter((b) => used.has(b.key)),
+    ...(series.priceDays != null ? { near: true as const } : {}),
     days,
     live: live ?? {
       collateralUsd: series.live.collateralUsd ?? series.live.pricedCollateralUsd ?? 0,

@@ -10,7 +10,7 @@
 // for when the operation names are settled (rails-ops TO-DO-ui-jobs §207); no
 // page draws it.
 
-import { dayStart, type FlowModel } from "@/lib/shared/flows-timeline";
+import { dayStart, liveGap, type FlowModel } from "@/lib/shared/flows-timeline";
 
 /** A window with more events than this reads as busy. */
 export const BUSY_EVENTS = 200;
@@ -46,7 +46,7 @@ const collateralPeak = (m: FlowModel) =>
 /** Whether today's collateral holds an asset whose last price is over 7 days
  *  old: its worth is then the priced part alone, and no candidate for the peak. */
 export const todayShort = (m: Pick<FlowModel, "live" | "liveHeld">): boolean =>
-  (m.live.old?.length ?? 0) > 0 && m.liveHeld.some((h) => h.side === "collateral" && h.unpriced);
+  (m.live.old?.length ?? 0) > 0 && liveGap(m, "collateral");
 
 /** Busy: more than BUSY_EVENTS events in the model's stops, or deposits over
  *  BUSY_TURNOVER times the most the collateral has been in them. Measured
