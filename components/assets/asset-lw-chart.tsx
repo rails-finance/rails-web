@@ -103,6 +103,7 @@ export interface HeadPrice {
   info: Provenance | null;
   symbol: string;
   change: number | null;
+  changeInfo: Provenance | null;
   updated: string | null;
 }
 
@@ -137,7 +138,14 @@ function HeadNow({ head }: { head: HeadPrice }) {
           className={`text-sm ${head.change >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
           data-asset-price-change={head.change}
         >
-          {fmtChange(head.change)} <span className="text-rb-500">30D</span>
+          {head.changeInfo ? (
+            <Prov info={head.changeInfo} value={String(head.change * 100)}>
+              {fmtChange(head.change)}
+            </Prov>
+          ) : (
+            fmtChange(head.change)
+          )}{" "}
+          <span className="text-rb-500">30D</span>
         </span>
       )}
       {head.updated && (

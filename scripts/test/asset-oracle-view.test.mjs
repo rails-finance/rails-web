@@ -22,6 +22,7 @@ export async function resolve(specifier, context, next) {
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const view = await import("../../lib/shared/asset-oracle-view.ts");
+const { untracedInputs } = await import("../../lib/shared/prov-untraced.ts");
 const { storedPricesNow, unreadPricesNow } = await import("../../lib/shared/asset-prices-now.ts");
 const { assetPage } = await import("../../lib/shared/asset-roster.ts");
 const { viaPage } = await import("../../lib/shared/asset-via.ts");
@@ -371,9 +372,40 @@ test("receipts name the oracle, what was read and the block", () => {
     r.summary,
     /^WETH price from Chainlink ETH \/ USD — latestRoundData\(\) on Chainlink ETH \/ USD at block 26,483,745/,
   );
-  const g = view.gapProv({ name: "Chronicle median" }, 1702.4, 1697, "Liquity V2's price", 26483745);
-  assert.equal(g.inputs.length, 2);
+  // Prices a cent apart on screen: the receipt keeps the digits the gap needs.
+  const g = view.gapProv({ name: "Chronicle median" }, 1702.4012, 1702.4, "Liquity V2's price", 26483745);
+  assert.deepEqual(
+    g.inputs.map((i) => [i.label, i.value, i.note]),
+    [
+      ["price", "$1,702.4012", "Chronicle median"],
+      ["reference price", "$1,702.4", "Liquity V2's price"],
+    ],
+  );
+  assert.deepEqual(untracedInputs(g.formula, g.inputs), []);
   assert.match(g.summary, /^Gap from Liquity V2's price — /);
+});
+
+test("the 30-day change lists the two stored prices it is between", () => {
+  const row = {
+    oracle: "Chainlink ETH / USD",
+    price: 110,
+    day: 20410,
+    asOf: null,
+    change: 0.1,
+    changeFrom: [20380, 100],
+  };
+  const c = view.changeProv(row, "WETH");
+  assert.deepEqual(untracedInputs(c.formula, c.inputs), []);
+  assert.deepEqual(
+    c.inputs.map((i) => [i.value, i.note]),
+    [
+      ["$110", "the close of 18 Nov 2025"],
+      ["$100", "the close of 19 Oct 2025"],
+    ],
+  );
+  const live = view.changeProv({ ...row, asOf: { ts: 1, block: 24000000 } }, "WETH");
+  assert.equal(live.inputs[0].note, "in force at block 24,000,000");
+  assert.equal(view.changeProv({ ...row, change: null, changeFrom: undefined }, "WETH"), null);
 });
 
 // ── Also listed by (A2.7) ──────────────────────────────────────────────────

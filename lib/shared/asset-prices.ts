@@ -47,6 +47,9 @@ export interface ChainPrice {
   spark: [number, number][];
   /** The change over ROW_DAYS days, a fraction; null where the series is younger. */
   change: number | null;
+  /** The `[day, price]` the change is from: the last at or before ROW_DAYS days
+   *  before the last one. */
+  changeFrom?: [number, number];
   /** The explorers whose protocols read this line, each with its markets or
    *  ilks on it, keyed by explorer and by explorer and market
    *  (`lineReaderKeys`, lib/shared/asset-via.ts). */
@@ -240,6 +243,7 @@ function chainPrice(
     asOf: end && stamp ? stamp.asOf : null,
     spark,
     change: end && base ? end[1] / base[1] - 1 : null,
+    ...(base ? { changeFrom: base } : {}),
     by: line ? lineReaderKeys(line) : {},
   };
 }

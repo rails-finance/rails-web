@@ -124,6 +124,7 @@ export const assetCardFigures = unstable_cache(
           unit: w.symbol,
           asOf: w.asOf.ts == null ? null : { block: w.asOf.block, ts: w.asOf.ts },
           title: `Every ${w.symbol} on ${key.startsWith("1:") ? "Ethereum" : "Base"}: its mints less its burns, as Rails's Sieve stores its transfers`,
+          from: { kind: "transfers" },
         },
       ]);
     }
@@ -139,6 +140,7 @@ export const assetCardFigures = unstable_cache(
           asOf,
           title:
             "Every ZCHF on Ethereum: the token's totalSupply(), read at head as the Frankencoin system page reads it",
+          from: { kind: "contract", name: "ZCHF", address: FRANKENCOIN_ADDRESSES.ZCHF },
         },
       ]);
     }
@@ -153,11 +155,12 @@ export const assetCardFigures = unstable_cache(
           unit: t.symbol,
           asOf: null,
           title: `The debt of ${t.explorer}'s ${d.troves.toLocaleString("en-US")} open Troves across the ${list(d.branches)} branches, as Rails stores them`,
+          from: { kind: "troves", count: d.troves },
         },
       ]);
     });
     return out;
   },
-  ["asset-card-figures-v2"],
+  ["asset-card-figures-v3"],
   { revalidate: 600 },
 );

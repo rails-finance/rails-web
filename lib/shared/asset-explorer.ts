@@ -17,6 +17,8 @@
 //
 // Pure: the server builds the cards, the page's client island filters them.
 
+import type { Provenance } from "@/components/shared/provenance";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import type { ChipUse } from "@/lib/shared/asset-uses";
 import { assetHref, type LinkKind, type RosterLinkRef } from "@/lib/shared/asset-roster";
 import type { AssetPriceList, AssetPriceRow, ChainPrice } from "@/lib/shared/asset-prices";
@@ -82,6 +84,44 @@ export interface CardFigure {
   asOf: { block: number; ts: number } | null;
   /** The figure in a sentence, for its title. */
   title: string;
+  /** Where its receipt reads it: transfers added up by the index, a contract's
+   *  total, or the open Troves' debts, with how many there are. */
+  from: { kind: "transfers" } | { kind: "contract"; name: string; address: string } | { kind: "troves"; count: number };
+}
+
+/** A card figure's receipt (A5.11). */
+export function cardFigureProv(f: CardFigure): Provenance {
+  const summary = `${f.unit} ${f.label.toLowerCase()} — ${f.title.charAt(0).toLowerCase()}${f.title.slice(1)}.`;
+  const source = f.asOf ? { source: { block: f.asOf.block } } : {};
+  switch (f.from.kind) {
+    case "transfers":
+      return {
+        kind: "chain-derived",
+        pclass: "indexed",
+        summary,
+        via: "rails-server · Rails's index of the token's Transfer logs",
+        rule: "The token's mints less its burns, added up by the index. The page reads the total alone.",
+        ...source,
+      };
+    case "contract":
+      return {
+        kind: "chain",
+        pclass: "state",
+        summary,
+        contract: { name: f.from.name, address: f.from.address },
+        via: "totalSupply() @ head",
+        ...source,
+      };
+    case "troves":
+      return {
+        kind: "derived",
+        pclass: "indexed",
+        summary,
+        via: "the explorer's list of open Troves",
+        formula: "Σ current debt",
+        inputs: sumRows({ events: f.from.count, of: "open Troves", within: "one read of the list" }),
+      };
+  }
 }
 
 export interface CardLink {

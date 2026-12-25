@@ -52,6 +52,7 @@ import { assetPage, mainLine, type AssetPage } from "@/lib/shared/asset-roster";
 import {
   alsoListed,
   alsoReads,
+  changeProv,
   listedRows,
   oracleRows,
   rowPageOf,
@@ -296,6 +297,7 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
       info: read?.ok ? priceProv(pageLine, read, symbol) : null,
       symbol,
       change: head?.row?.change ?? null,
+      changeInfo: head?.row ? changeProv(head.row, symbol) : null,
       updated: headTime(read, Date.now()),
     };
   });

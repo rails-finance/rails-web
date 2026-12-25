@@ -13,10 +13,12 @@
 // only. A failed or missing read is "–" with its reason. Pure.
 
 import { formatDate } from "../date";
+import { formatExact } from "../utils/format";
+import type { ChainPrice } from "./asset-prices";
 import { delayedLine, protocolFamily, type PageLine, type PageSeries } from "./asset-roster";
 import { seriesExplorer } from "./asset-via";
 import type { AssetPricesNow, LinePriceNow } from "./asset-prices-now";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 
 const DAY_MS = 86_400_000;
 
@@ -479,6 +481,38 @@ export function priceProv(line: Pick<PageLine, "oracle">, p: LinePriceNow, symbo
   };
 }
 
+/** The header's 30-day change's receipt: the two stored prices it is between.
+ *  Null where the row has no change. */
+export function changeProv(
+  row: Pick<ChainPrice, "oracle" | "price" | "day" | "asOf" | "change" | "changeFrom">,
+  symbol: string,
+): Provenance | null {
+  if (row.change == null || row.price == null || row.day == null || !row.changeFrom) return null;
+  const [day, price] = row.changeFrom;
+  const on = (d: number) => formatDate(new Date(d * DAY_MS));
+  const input = (label: string, value: number, note: string): ProvInput => ({
+    label,
+    value: `$${formatExact(value)}`,
+    kind: "chain",
+    pclass: "oracle",
+    note,
+  });
+  return {
+    kind: "derived",
+    summary: `30-day change — ${symbol}'s last stored price against the one 30 days before it, both from ${row.oracle ?? "the charted oracle"}. The price beside it is read now, so it can differ from the last stored one.`,
+    via: "the oracle prices Rails stores",
+    formula: "last price ÷ earlier price − 1",
+    inputs: [
+      input(
+        "last price",
+        row.price,
+        row.asOf ? `in force at block ${row.asOf.block.toLocaleString("en-US")}` : `the close of ${on(row.day)}`,
+      ),
+      input("earlier price", price, `the close of ${on(day)}`),
+    ],
+  };
+}
+
 /** A gap's receipt: the line's price over the page line's, less one, at the one block. */
 export function gapProv(
   row: Pick<OracleRow, "name">,
@@ -489,11 +523,11 @@ export function gapProv(
 ): Provenance {
   return {
     kind: "derived",
-    summary: `Gap from ${refName} — ${row.name}'s price over ${refName}'s, less one, both read at block ${block?.toLocaleString("en-US") ?? "?"}.`,
+    summary: `Gap from ${refName} — this row's price divided by it, less one, both read at block ${block?.toLocaleString("en-US") ?? "?"}.`,
     formula: "price ÷ reference price − 1",
     inputs: [
-      { label: `${row.name} price`, value: fmtPriceNow(price), kind: "chain", pclass: "oracle" },
-      { label: `${refName} price`, value: fmtPriceNow(ref), kind: "chain", pclass: "oracle" },
+      { label: "price", value: `$${formatExact(price)}`, kind: "chain", pclass: "oracle", note: row.name },
+      { label: "reference price", value: `$${formatExact(ref)}`, kind: "chain", pclass: "oracle", note: refName },
     ],
     ...(block != null ? { source: { block } } : {}),
   };
