@@ -194,7 +194,7 @@ function closedFigures(
     { n: llamalendConverted(life.convertedTaken), sym: v.borrowedSymbol, digits: life.digits.convertedTaken },
   ].filter((t) => t.n > 0);
   return [
-    openForFigure([life], {
+    openForFigure(life, {
       label: W.openFor,
       tip: life.reopened ? W.openForLastTip : W.openForTip,
       unread: W.unread,

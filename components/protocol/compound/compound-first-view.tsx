@@ -173,7 +173,7 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
   return [
     life.to == null
       ? dash(W.openFor, W.dustLeft)
-      : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
+      : openForFigure({ from: life.from, to: life.to }, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
     ...(life.borrowed ? [interest(W.paid, life.paid, PAID_PROV, W.paidTip(sym), life.digits.paid)] : []),
     ...(life.lent ? [interest(W.earned, life.earned, EARNED_PROV, W.earnedTip(sym), life.digits.earned)] : []),
     ...(life.absorbs > 0

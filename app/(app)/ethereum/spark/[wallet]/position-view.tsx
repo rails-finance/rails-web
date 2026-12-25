@@ -355,7 +355,10 @@ export default function SparkPositionDetail({
     () => (wholeHistory && !partial && statesChainBalances(sparkEvents) ? sparkLives(sparkEvents) : null),
     [wholeHistory, partial, sparkEvents],
   );
-  const life = useMemo(() => aaveFamilyLastLife(lives, sparkEvents), [lives, sparkEvents]);
+  const life = useMemo(
+    () => (lives ? aaveFamilyLastLife(lives, sparkEvents) : seed.lastLife),
+    [lives, sparkEvents, seed.lastLife],
+  );
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),
     [historyWindow, sparkEvents, servedFolders],
@@ -488,7 +491,7 @@ export default function SparkPositionDetail({
       lastLifeView(
         flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView,
         life,
-        lastLifeLiquidated(lives, sparkEvents),
+        lastLifeLiquidated(lives, sparkEvents, life),
       ),
     [liveView, flowSeries, life, lives, sparkEvents],
   );

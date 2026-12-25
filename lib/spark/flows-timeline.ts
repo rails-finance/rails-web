@@ -28,7 +28,7 @@ import {
   flowMarks,
   flowSeriesTimeline,
   focusEventsFromLegs,
-  unitPrices,
+  unitPriced,
   withATokenRepayLeg,
   type FlowEventLeg,
   type StatedBalance,
@@ -150,22 +150,21 @@ function sparkStated(ev: SparkEvent): StatedBalance[] {
 export function sparkFlowEvents(
   events: BaseActivityEvent[],
   todayPrices: Record<string, number> | undefined,
+  legsOf: typeof sparkFlowLegs = sparkFlowLegs,
 ): { events: FlowEvent[]; used: Set<string> } | null {
   // Ascending by block; within a block the index's order stands (a stable sort).
   const ordered = (events.filter(isSparkEvent) as SparkEvent[]).sort(
     (a, b) => a.timestamp - b.timestamp || a.blockNumber - b.blockNumber,
   );
   const liqTxs = sparkLiquidationTxs(ordered);
-  return flowEventsFromLegs(ordered, (ev) => sparkFlowLegs(ev, liqTxs), sparkStated, todayPrices, {
+  return flowEventsFromLegs(ordered, (ev) => legsOf(ev, liqTxs), sparkStated, todayPrices, {
     notCounted: LIQUIDATIONS_NOT_COUNTED,
   });
 }
 
 /** The strip's marks for these events alone (`aaveV3FlowMarks`). */
-export function sparkFlowMarks(events: BaseActivityEvent[]): FlowTimeline | null {
-  const legs = events.filter(isSparkEvent).flatMap((e) => sparkFlowLegs(e, new Set()));
-  return flowMarks(sparkFlowEvents(events, unitPrices(legs))?.events ?? []);
-}
+export const sparkFlowMarks = (events: BaseActivityEvent[]): FlowTimeline | null =>
+  flowMarks(sparkFlowEvents(events, undefined, (ev, liqTxs) => unitPriced(sparkFlowLegs(ev, liqTxs)))?.events ?? []);
 
 /** A SparkLend page's events for the flow lines (lib/shared/flow-focus.ts). */
 export function sparkFocusEvents(

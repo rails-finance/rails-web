@@ -40,8 +40,8 @@ interface Family<R, M extends Erc20Meta> {
 }
 
 /** The grouped rows round one place in the history. `opening` is a page's first
- *  read, which also takes the lifetime interest and, where the history is
- *  short, all of it. */
+ *  read, which also takes the lifetime interest, a closed account's last life
+ *  and, where the history is short, all of it. */
 export async function readAaveFamilyPlace<R, M extends Erc20Meta = Erc20Meta>(
   family: Family<R, M>,
   sp: URLSearchParams,
@@ -52,7 +52,7 @@ export async function readAaveFamilyPlace<R, M extends Erc20Meta = Erc20Meta>(
   const got = await readUpstreamPlace<R>(family.path, sp, hop, family.hidden, {
     ...family.key,
     ...(filtered || sp.get("counts") ? {} : { held: "1" }),
-    ...(opening ? { lanes: "1", whole: String(WHOLE_ROWS) } : {}),
+    ...(opening ? { lanes: "1", life: "1", whole: String(WHOLE_ROWS) } : {}),
   });
   if ("refused" in got) return got.refused;
   const { response } = got;

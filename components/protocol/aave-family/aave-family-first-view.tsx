@@ -162,7 +162,7 @@ function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   return [
     !life && openedAt != null && last != null && last >= openedAt
       ? firstToLastFigure({ from: openedAt, to: last }, { label: w.firstToLast, tip: w.firstToLastTip })
-      : openForFigure(life ? [life] : null, {
+      : openForFigure(life, {
           label: w.openFor,
           tip: life && life.opened > 1 ? w.openForLastTip(life.opened) : w.openForTip,
           unread: w.unread,
