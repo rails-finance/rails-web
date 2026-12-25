@@ -34,7 +34,6 @@ import {
   seedLiquityV1Reads,
   useLiquityV1EventReads,
   useLiquityV1EventReadState,
-  useLiquityV1FlowReads,
   useLiquityV1Surplus,
   type LiquityV1SeededReads,
 } from "@/lib/liquity-v1/use-event-read";
@@ -283,8 +282,9 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
   // What a liquidated life left its owner, from its draws' receipts.
   const liquidatedRows = indexed?.status === "liquidated" ? lifeRows : null;
   const outcomeReads = useLiquityV1EventReads(
-    useMemo(() => (liquidatedRows ? liquityV1OutcomeTxs(liquidatedRows) : []), [liquidatedRows]),
-    liquidatedRows ? wallet : null,
+    useMemo(() => (liquidatedRows ? liquityV1OutcomeTxs(liquidatedRows) : null), [liquidatedRows]),
+    wallet,
+    flowRows,
   );
   const ownerOutcome = useMemo(
     () => (liquidatedRows ? liquityV1OwnerOutcome(liquidatedRows, outcomeReads) : null),
@@ -321,9 +321,10 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
 
   // The owner's transactions' receipts: each event's price at its block and
   // each draw's borrowing fee.
-  const flowReads = useLiquityV1FlowReads(
+  const flowReads = useLiquityV1EventReads(
     useMemo(() => (lifeRows ? liquityV1FlowTxs(lifeRows) : null), [lifeRows]),
     wallet,
+    flowRows,
   );
   // ETH's price at each day's close: Liquity V2's WETH branch, from 19 May 2025.
   const daily = useLiquityDailyPrices("WETH");

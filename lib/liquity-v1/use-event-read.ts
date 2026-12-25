@@ -7,17 +7,22 @@
 // (/api/chain/liquity-family/coll-surplus). A mined transaction never changes,
 // so each answer is kept per page load and shared by the card's grid, its
 // explanation and its header. A read the timeline served on its row is kept the
-// same way (`keepServedReads`), and only the others are asked for. A fixture page
-// is handed its answers (`seedLiquityV1Reads`) and asks the routes for none.
+// same way (`keepServedReads`), and only the others are asked for: the page's
+// several a request, a card's one by one. A fixture page is handed its answers
+// (`seedLiquityV1Reads`) and asks the routes for none.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
+import { blockName } from "@/lib/shared/grouped-blocks";
+import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { CollSurplusRead, CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
 export type { LiquityV1EventRead };
 
 const cache = new Map<string, Promise<unknown>>();
+/** The event reads that are in, by the same URL. */
+const held = new Map<string, LiquityV1EventRead>();
 /** The fixtures' made-up wallets, lower-cased: nothing is fetched for one. */
 const seeded = new Set<string>();
 
@@ -77,6 +82,63 @@ const eventReadUrl = (txHash?: string | null, wallet?: string | null): string | 
 export const loadLiquityV1EventRead = (txHash: string, wallet: string): Promise<LiquityV1EventRead | null> =>
   load(eventReadUrl(txHash, wallet) as string, isEventRead);
 
+const hold = (url: string, read: LiquityV1EventRead): void => {
+  held.set(url, read);
+  cache.set(url, Promise.resolve(read));
+};
+
+interface TxPick {
+  tx: string;
+  block: number;
+}
+
+/** The reads for several transactions of one Trove, GROUP_BLOCKS a request,
+ *  by the hash given; one that failed is absent. A read the page holds, or a
+ *  card has in flight, is not asked for again. */
+export async function loadLiquityV1EventReads(
+  picks: readonly TxPick[],
+  wallet: string,
+  live: () => boolean = () => true,
+): Promise<Map<string, LiquityV1EventRead>> {
+  const out = new Map<string, LiquityV1EventRead>();
+  const url = (p: TxPick) => eventReadUrl(p.tx, wallet) as string;
+  const need: TxPick[] = [];
+  await Promise.all(
+    picks.map(async (p) => {
+      const kept = await cache.get(url(p));
+      if (isEventRead(kept)) out.set(p.tx, kept);
+    }),
+  );
+  if (seeded.has(wallet.toLowerCase())) return out;
+  for (const p of picks) if (!out.has(p.tx)) need.push(p);
+  const name = (p: TxPick) => blockName(p.block, p.tx);
+  const groups: GroupedReads<TxPick, LiquityV1EventRead> = {
+    url: (ps) => `/api/chain/liquity-v1/event?wallet=${wallet.toLowerCase()}&blocks=${ps.map(name).join(",")}`,
+    name,
+    held: (p) => held.get(url(p)) ?? null,
+    keep: (p, body) => {
+      if (!isEventRead(body)) return null;
+      hold(url(p), body);
+      return body;
+    },
+  };
+  for (const [p, read] of await readGroups(cutGroups(need), groups, live, () => {})) out.set(p.tx, read);
+  return out;
+}
+
+/** The hashes with the block each row of `rows` states for its own, as one key. */
+const picksKey = (txs: readonly string[], rows: readonly BaseActivityEvent[]): string => {
+  const at = new Map(rows.map((e) => [e.txHash?.toLowerCase(), e.blockNumber]));
+  return txs.flatMap((tx) => (at.has(tx.toLowerCase()) ? [`${tx}:${at.get(tx.toLowerCase())}`] : [])).join(",");
+};
+const picksOf = (key: string): TxPick[] =>
+  key === ""
+    ? []
+    : key.split(",").map((k) => {
+        const [tx, block] = k.split(":");
+        return { tx, block: Number(block) };
+      });
+
 /** Keeps the reads a timeline served on its rows, in the browser alone: the
  *  server keeps one cache for every page. A read already held stays, and one
  *  that is incomplete or another transaction's is left for the route. */
@@ -86,7 +148,7 @@ export function keepServedReads(wallet: string, events: readonly BaseActivityEve
     const read = isLiquityV1Event(e) ? e.context.data.eventRead : undefined;
     const url = eventReadUrl(e.txHash, wallet);
     if (!url || !isEventRead(read) || cache.has(url)) continue;
-    if (read.txHash?.toLowerCase() === e.txHash?.toLowerCase()) cache.set(url, Promise.resolve(read));
+    if (read.txHash?.toLowerCase() === e.txHash?.toLowerCase()) hold(url, read);
   }
 }
 
@@ -100,32 +162,28 @@ export function useLiquityV1EventReadState(
   return { read: value, pending };
 }
 
-/** The receipt reads for several events of one Trove, keyed by transaction;
- *  null until every one has settled. A failed read is absent from the map. */
+/** The receipt reads for several transactions of one Trove, keyed by
+ *  transaction, their blocks taken from `rows`; null with no transactions named
+ *  and until every read has settled. A failed read is absent from the map. The
+ *  cards' own reads share the cache. */
 export function useLiquityV1EventReads(
-  txHashes: readonly string[],
-  wallet?: string | null,
+  txHashes: readonly string[] | null,
+  wallet: string | null | undefined,
+  rows: readonly BaseActivityEvent[],
 ): Map<string, LiquityV1EventRead> | null {
-  const key = wallet ? txHashes.join(",") : "";
+  const key = useMemo(() => (wallet && txHashes ? picksKey(txHashes, rows) : null), [wallet, txHashes, rows]);
   const [state, setState] = useState<{ key: string; reads: Map<string, LiquityV1EventRead> } | null>(null);
   useEffect(() => {
-    if (!key || !wallet) return;
+    if (key == null || !wallet) return;
     let live = true;
-    const txs = key.split(",");
-    Promise.all(txs.map((tx) => loadLiquityV1EventRead(tx, wallet))).then((reads) => {
-      if (!live) return;
-      const m = new Map<string, LiquityV1EventRead>();
-      reads.forEach((r, i) => {
-        if (r) m.set(txs[i], r);
-      });
-      setState({ key, reads: m });
+    loadLiquityV1EventReads(picksOf(key), wallet, () => live).then((reads) => {
+      if (live) setState({ key, reads });
     });
     return () => {
       live = false;
     };
   }, [key, wallet]);
-  if (!key) return null;
-  return state?.key === key ? state.reads : null;
+  return key != null && state?.key === key ? state.reads : null;
 }
 
 export interface LiquityV1Surplus {
@@ -165,8 +223,7 @@ export interface LiquityV1SeededReads {
 export function seedLiquityV1Reads(wallet: string, reads: LiquityV1SeededReads): void {
   if (typeof window === "undefined") return;
   seeded.add(wallet.toLowerCase());
-  for (const [tx, read] of Object.entries(reads.events))
-    cache.set(eventReadUrl(tx, wallet) as string, Promise.resolve(read));
+  for (const [tx, read] of Object.entries(reads.events)) hold(eventReadUrl(tx, wallet) as string, read);
   for (const [tx, read] of Object.entries(reads.surplus))
     cache.set(collSurplusUrl(tx, wallet) as string, Promise.resolve(read));
 }
@@ -185,37 +242,4 @@ export function useLiquityV1Surplus(txHash?: string | null, owner?: string | nul
     blockNumber: d.blockNumber,
     claimed: d.claimed,
   };
-}
-
-/** The receipt reads the Lifetime flows need (lib/liquity-v1/flows.ts
- *  `liquityV1FlowTxs`), six at a time; null until every one has settled. A
- *  failed read is absent from the map. The cards' own reads share the cache. */
-export function useLiquityV1FlowReads(
-  txHashes: readonly string[] | null,
-  wallet?: string | null,
-): Map<string, LiquityV1EventRead> | null {
-  const key = wallet && txHashes ? txHashes.join(",") : null;
-  const [state, setState] = useState<{ key: string; reads: Map<string, LiquityV1EventRead> } | null>(null);
-  useEffect(() => {
-    if (key == null || !wallet) return;
-    let live = true;
-    const txs = key === "" ? [] : key.split(",");
-    const m = new Map<string, LiquityV1EventRead>();
-    let next = 0;
-    const worker = async () => {
-      while (live && next < txs.length) {
-        const tx = txs[next++];
-        const r = await loadLiquityV1EventRead(tx, wallet);
-        if (r) m.set(tx, r);
-      }
-    };
-    Promise.all(Array.from({ length: Math.min(6, txs.length) }, worker)).then(() => {
-      if (live) setState({ key, reads: m });
-    });
-    return () => {
-      live = false;
-    };
-  }, [key, wallet]);
-  if (key == null) return null;
-  return state?.key === key ? state.reads : null;
 }

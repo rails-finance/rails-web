@@ -96,7 +96,9 @@ export async function readLiquityV1Timeline(sp: URLSearchParams, hop: SsrHop): P
   const recent = sp.get("recent");
 
   const recentQs = recent ? `&recent=${encodeURIComponent(recent)}` : "";
-  const url = `${hop.baseUrl}/api/liquity-v1/timeline?wallet=${encodeURIComponent(wallet)}${recentQs}`;
+  // `reads=1`: each row with its transaction's stored event read. An api
+  // without the parameter leaves the rows as they are.
+  const url = `${hop.baseUrl}/api/liquity-v1/timeline?wallet=${encodeURIComponent(wallet)}&reads=1${recentQs}`;
   const response = await fetch(url, { headers: hop.headers });
   if (!response.ok) {
     console.error(`Backend API error: ${response.status} ${response.statusText}`);
