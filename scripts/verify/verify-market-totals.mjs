@@ -1,21 +1,32 @@
 #!/usr/bin/env node
-// A market's dollar totals and the reserves they leave out, on the Aave V3 and
-// SparkLend market pages (wt/market-total, c78b84727; lib/shared/left-out.ts).
-// A reserve with no usable oracle price is left out of a dollar total, and the
-// line under the total names it (`[data-total-unpriced]`).
+// A market's dollar totals and the reserves they leave out, on the Ethereum
+// Aave V3 market pages (Core, Prime, EtherFi) and SparkLend's: lib/shared/
+// left-out.ts, lib/aave-family/product.tsx (TO-DO-ui-jobs 1152). A reserve
+// that holds an amount with no usable oracle price is left out of that side's
+// dollar total, and the total says so: under the figure ("without A, B and 2
+// more", `[data-total-unpriced]`), in its tip, in the market's (i) and in the
+// total's receipt. Utilisation is "—" where the two totals leave out different
+// reserves, and a side with no priced reserve is "—", never $0.
 //
-// §1 reads each page as served: where every reserve is priced no line stands;
-// where one does, it names what it leaves out in the house form.
-// §2 answers the Core market's read with its own body, changed: one reserve's
-// price taken away, then another's, then four, then all. The page's first read
-// is the body (one /api read); the changed answers come from it, so §2 costs
-// no further read of the market. SAVED=<file> answers from a saved body
-// instead and makes no read of the market at all.
+// Not covered here: the same line on the Compound V2, Moonwell and Dolomite
+// market pages ("market" for "reserve"), and Base Moonwell, which names none.
 //
-// Usage: BASE=http://localhost:3000 node scripts/verify/verify-market-totals.mjs
+// §1 holds each page to the market read it was served: the reserves left out
+// are worked out from that read here, with the page's rule restated, and the
+// page must name those and no others. §2 serves the Core page that read again with
+// prices taken away: one reserve supplied and borrowed, one supplied only,
+// three, four, then every reserve.
+//
+// Reads: live, each page's market read is read once (4 /api reads, no more for
+// §2). SAVED=<file> answers every market read from the file instead, so no
+// market is read; scripts/verify/fixtures/aave-v3-market-core.json is a small
+// made-up market for that (no chain figures).
+//
+// Usage: BASE=http://localhost:3000 [SAVED=…] node scripts/verify/verify-market-totals.mjs
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
+import { receiptIn } from "./lib/prov-inspector.mjs";
 
 const PAGES = [
   ["Aave V3 Core", "/ethereum/aave-v3/markets?market=core", "/api/chain/aave-v3/market"],
@@ -23,7 +34,7 @@ const PAGES = [
   ["Aave V3 EtherFi", "/ethereum/aave-v3/markets?market=etherfi", "/api/chain/aave-v3/market?market=etherfi"],
   ["SparkLend", "/ethereum/spark/markets", "/api/chain/spark/market"],
 ];
-const UNPRICED = "[data-total-unpriced]";
+const SAVED = process.env.SAVED ? JSON.parse(readFileSync(process.env.SAVED, "utf8")) : null;
 
 let passed = 0;
 let failed = 0;
@@ -39,189 +50,227 @@ const skip = (name, why) => {
   console.log(`NOT CHECKED  ${name} — ${why}`);
 };
 
-/** The route's path and query, for matching a request. */
+/** The route's path and its `market`, for matching a request. */
 const routeKey = (url) => {
   const u = new URL(url, "http://x");
-  return u.pathname + (u.searchParams.get("market") ? `?market=${u.searchParams.get("market")}` : "");
+  const m = u.searchParams.get("market");
+  return u.pathname + (m ? `?market=${m}` : "");
 };
 
-/** A figure in the market's head, found by its label: its text and tip. */
-const figure = (page, label) =>
-  page.evaluate((label) => {
-    const own = (el) =>
-      [...el.childNodes]
-        .filter((n) => n.nodeType === 3)
-        .map((n) => n.textContent)
-        .join("")
-        .trim();
-    const at = [...document.querySelectorAll("body *")].find((el) => own(el).toLowerCase() === label.toLowerCase());
-    if (!at) return null;
-    let box = at;
-    while (box.parentElement && box.textContent.trim().length <= label.length + 1) box = box.parentElement;
-    return {
-      text: box.textContent.replace(/\s+/g, " ").trim(),
-      tip: box.getAttribute("title") ?? box.querySelector("[title]")?.getAttribute("title") ?? "",
-      without: [...box.querySelectorAll("[data-total-unpriced]")].map((e) => e.textContent.trim()),
-    };
-  }, label);
-const UTIL = async (page) => (await figure(page, "Utilization")) ?? (await figure(page, "Utilisation"));
+// ── The page's rule, restated (lib/shared/left-out.ts, aave-market-view.ts) ──
+const named = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? ""));
+const withoutWords = (xs) =>
+  xs.length > 3 ? `without ${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more` : `without ${named(xs)}`;
+const noPriceWords = (xs) =>
+  `No usable oracle price for ${named(xs)}, so the dollar total leaves ${xs.length > 1 ? "them" : "it"} out.`;
+const priced = (r) => r.priceUsd != null && r.priceUsd > 0;
+/** The reserves a side leaves out, in the page's row order (supplied dollars,
+ *  then supplied tokens, both falling). */
+function leftOut(reserves) {
+  const rows = [...reserves].sort(
+    (a, b) =>
+      (priced(b) ? b.supplied * b.priceUsd : 0) - (priced(a) ? a.supplied * a.priceUsd : 0) || b.supplied - a.supplied,
+  );
+  const side = (k) => [...new Set(rows.filter((r) => r[k] > 0 && !priced(r)).map((r) => r.symbol))];
+  return { supplied: side("supplied"), borrowed: side("borrowed") };
+}
+const reservesOf = (body) =>
+  Array.isArray(body?.reserves) && body.reserves.every((r) => r && "priceUsd" in r) ? body.reserves : null;
 
-/** The reserves array of a market body: the list of rows with a price. */
-const reservesOf = (body) => {
-  const list = body?.reserves ?? body?.market?.reserves ?? body?.data?.reserves;
-  return Array.isArray(list) && list.every((r) => r && "priceUsd" in r) ? list : null;
-};
+// ── The page ────────────────────────────────────────────────────────────────
+/** A figure of the market's head by its label: the value as shown, the words
+ *  under it, and its tip (opened by hovering the value). */
+async function figure(page, label) {
+  const cell = page
+    .locator("dl > div")
+    .filter({ has: page.locator("dt", { hasText: label }) })
+    .first();
+  if ((await cell.count()) === 0) return null;
+  const dd = cell.locator("dd").first();
+  const value = ((await dd.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
+  const without = (await dd.locator("[data-total-unpriced]").allTextContents()).map((t) => t.trim());
+  let tip = "";
+  const reveal = dd.locator("[data-reveal-tip]").first();
+  if ((await reveal.count()) > 0) {
+    await reveal.hover().catch(() => {});
+    tip = (
+      (await page
+        .locator('[role="tooltip"]')
+        .first()
+        .innerText({ timeout: 3000 })
+        .catch(() => "")) ?? ""
+    ).replace(/\s+/g, " ");
+    await page.mouse.move(0, 0);
+  }
+  return { value, without, tip };
+}
+
+/** The market's (i): its words, opened where they are not on the page. */
+async function explainer(page) {
+  const said = () => page.evaluate(() => document.body.textContent.replace(/\s+/g, " "));
+  if (/is one Pool of/.test(await said())) return said();
+  const open = page.locator('[data-anatomy~="R0"] button[aria-expanded="false"]').first();
+  if ((await open.count()) > 0) {
+    await open.click().catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  const text = await said();
+  return /is one Pool of/.test(text) ? text : null;
+}
+
+/** Open `path`, answered with `body` where given; `{ page, body }`, the body
+ *  the page was served. */
+async function open(ctx, path, api, body) {
+  const page = await ctx.newPage();
+  if (body)
+    await page.route(
+      (url) => routeKey(url.toString()) === api,
+      (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
+    );
+  const seen = body
+    ? null
+    : page.waitForResponse((r) => routeKey(r.url()) === api, { timeout: 120_000 }).catch(() => null);
+  await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  const res = seen ? await seen : null;
+  const served = body ?? (res?.ok() ? await res.json().catch(() => null) : null);
+  await page
+    .locator("dt", { hasText: "Supplied" })
+    .first()
+    .waitFor({ timeout: 60_000 })
+    .catch(() => {});
+  await page.waitForTimeout(1000);
+  return { page, body: served };
+}
+
+/** Hold the head to what `reserves` leave out. `receipts`: also read the
+ *  totals' receipts and the (i). */
+async function holdHead(page, tag, reserves, { receipts = false } = {}) {
+  const out = leftOut(reserves);
+  const supplied = await figure(page, "Supplied");
+  const borrowed = await figure(page, "Borrowed");
+  const util = await figure(page, /^Utili[sz]ation/i);
+  if (!check(`${tag}: the head draws Supplied and Borrowed`, supplied != null && borrowed != null)) return;
+  const all = [...new Set([...out.supplied, ...out.borrowed])];
+  const noneSupplied = reserves.every((r) => !(r.supplied > 0) || !priced(r)) && out.supplied.length > 0;
+  const noneBorrowed = reserves.every((r) => !(r.borrowed > 0) || !priced(r)) && out.borrowed.length > 0;
+
+  for (const [side, f, list, none] of [
+    ["Supplied", supplied, out.supplied, noneSupplied],
+    ["Borrowed", borrowed, out.borrowed, noneBorrowed],
+  ]) {
+    const want = list.length ? withoutWords(list) : null;
+    check(
+      `${tag}: under ${side}, ${want ? `"${want}"` : "no line"}`,
+      want ? f.without.length === 1 && f.without[0] === want : f.without.length === 0,
+      f.without.join(" | ") || "no line",
+    );
+    if (none)
+      check(
+        `${tag}: ${side} with no priced reserve is "—", never $0`,
+        /^—/.test(f.value) && !/\$0(?![.\d])/.test(f.value),
+        f.value,
+      );
+    else check(`${tag}: ${side} states a dollar total`, /\$[\d,.]+/.test(f.value), f.value);
+    if (list.length)
+      check(`${tag}: ${side}'s tip names each one`, f.tip.includes(noPriceWords(list)), f.tip || "no tip opened");
+  }
+
+  const alike = reserves.every((r) => priced(r) || r.supplied > 0 === r.borrowed > 0);
+  if (noneSupplied || noneBorrowed || !alike) {
+    check(`${tag}: utilisation is "—"`, util != null && /^—/.test(util.value), util?.value ?? "no utilisation figure");
+    const why =
+      noneSupplied || noneBorrowed
+        ? "it needs a dollar total on both sides"
+        : "a reserve with no usable oracle price is left out of one of the two totals and not the other";
+    check(
+      `${tag}: utilisation's tip says why: ${why}`,
+      (util?.tip ?? "").includes(`Not stated: ${why}.`),
+      util?.tip || "no tip opened",
+    );
+  } else if (out.supplied.length) {
+    check(
+      `${tag}: utilisation stands, "${withoutWords(out.supplied)}" under it`,
+      util != null && /%/.test(util.value) && util.without[0] === withoutWords(out.supplied),
+      `${util?.value} · ${util?.without.join(" | ")}`,
+    );
+  } else check(`${tag}: utilisation stands with no line`, util != null && util.without.length === 0, `${util?.value}`);
+
+  if (!receipts) return;
+  const info = await explainer(page);
+  if (info == null) skip(`${tag}: the (i) names what the totals leave out`, "the (i) did not open");
+  else
+    check(
+      `${tag}: the (i) ${all.length ? "names what the totals leave out" : "names nothing left out"}`,
+      all.length ? info.includes(noPriceWords(all)) : !/No usable oracle price/.test(info),
+      all.length ? noPriceWords(all) : "",
+    );
+  if (noneSupplied) return;
+  const head = page.locator('[data-anatomy~="R0"]').first();
+  const receipt = await receiptIn(head, supplied.value.split(" ")[0]);
+  if (receipt == null) skip(`${tag}: the Supplied receipt`, "the receipt did not open");
+  else {
+    const over = out.supplied.length ? "Σ over each reserve with an oracle price" : "Σ over every reserve on the Pool";
+    check(
+      `${tag}: the Supplied receipt says "${over}"`,
+      receipt.includes(over),
+      receipt.slice(0, 160).replace(/\s+/g, " "),
+    );
+    if (out.supplied.length)
+      check(`${tag}: the Supplied receipt names each one left out`, receipt.includes(noPriceWords(out.supplied)));
+  }
+}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 1800 } });
 
-// ── §1 — each page as served ────────────────────────────────────────────────
-let coreBody = process.env.SAVED ? JSON.parse(readFileSync(process.env.SAVED, "utf8")) : null;
+// ── §1 — each page against the read it was served ───────────────────────────
+let core = SAVED;
 for (const [name, path, api] of PAGES) {
-  const page = await ctx.newPage();
-  const seen = page.waitForResponse((r) => routeKey(r.url()) === api, { timeout: 120_000 }).catch(() => null);
-  await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  const res = await seen;
-  const body = res?.ok() ? await res.json().catch(() => null) : null;
-  if (name === "Aave V3 Core" && !coreBody) coreBody = body;
-  await page
-    .locator("text=Supplied")
-    .first()
-    .waitFor({ timeout: 60_000 })
-    .catch(() => {});
+  const { page, body } = await open(ctx, path, api, SAVED);
   const reserves = reservesOf(body);
-  if (!reserves) {
-    skip(
-      `${name}: the totals name what they leave out`,
-      res ? `the market read gave no reserves (${res.status()})` : "no market read",
-    );
-    await page.close();
-    continue;
+  if (!reserves) skip(`${name}: the totals against the market read`, "no market read with reserves");
+  else {
+    if (name === "Aave V3 Core") core = body;
+    console.log(`· ${name}: ${reserves.length} reserves, left out ${JSON.stringify(leftOut(reserves))}`);
+    await holdHead(page, name, reserves, { receipts: name === "Aave V3 Core" });
   }
-  const unpriced = reserves
-    .filter((r) => r.priceUsd == null && (r.supplied > 0 || r.borrowed > 0))
-    .map((r) => r.symbol);
-  const lines = await page.locator(UNPRICED).allTextContents();
-  if (unpriced.length === 0)
-    check(
-      `${name}: every reserve priced, and no total says what it leaves out`,
-      lines.length === 0 && !/No usable oracle price/.test(await page.innerText("body")),
-      lines.join(" | "),
-    );
-  else
-    check(
-      `${name}: ${unpriced.length} reserve(s) without a price, and the line names them`,
-      lines.length > 0 &&
-        lines.every((l) => /^without /.test(l)) &&
-        unpriced.slice(0, 2).every((s) => lines.join(" ").includes(s)),
-      `${unpriced.join(", ")} · ${lines.join(" | ")}`,
-    );
   await page.close();
 }
 
-// ── §2 — the Core market with its prices taken away ────────────────────────
-const core = reservesOf(coreBody);
-if (!core) {
-  skip("§2 the Core market's changed answers", "no Core body to change");
-} else {
-  /** The Core page over `body`, its head's figures read. */
-  const over = async (body) => {
-    const page = await ctx.newPage();
-    await page.route(
-      (url) => routeKey(url.toString()) === "/api/chain/aave-v3/market",
-      (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
-    );
-    await page.goto(`${BASE}/ethereum/aave-v3/markets?market=core`, {
-      waitUntil: "domcontentloaded",
-      timeout: 120_000,
-    });
-    await page
-      .locator("text=Supplied")
-      .first()
-      .waitFor({ timeout: 60_000 })
-      .catch(() => {});
-    await page.waitForTimeout(1500);
-    const said = {
-      supplied: await figure(page, "Supplied"),
-      borrowed: await figure(page, "Borrowed"),
-      util: await UTIL(page),
-      lines: await page.locator(UNPRICED).allTextContents(),
-    };
-    await page.close();
-    return said;
-  };
-  const priced = core.filter((r) => r.priceUsd != null);
-  const both = priced.filter((r) => r.supplied > 0 && r.borrowed > 0);
-  const supplyOnly = priced.filter((r) => r.supplied > 0 && !(r.borrowed > 0));
+// ── §2 — the Core page with prices taken away ───────────────────────────────
+const reserves = reservesOf(core);
+if (!reserves) skip("§2 the Core page with prices taken away", "no Core market read to change");
+else {
   const without = (symbols) => {
-    const body = structuredClone(coreBody);
-    for (const r of reservesOf(body)) if (symbols.includes(r.symbol)) r.priceUsd = null;
+    const body = structuredClone(core);
+    for (const r of body.reserves) if (symbols.includes(r.symbol)) r.priceUsd = null;
     return body;
   };
-  const money = (f) => /\$[\d,.]+/.test(f?.text ?? "");
-
-  if (both.length === 0) skip("2. a reserve supplied and borrowed, unpriced", "none in the body");
-  else {
-    const x = both[0].symbol;
-    const s = await over(without([x]));
-    check(
-      `2. ${x} unpriced, supplied and borrowed: "without ${x}" under Supplied, Borrowed and utilisation`,
-      [s.supplied, s.borrowed, s.util].every((f) => f?.without.some((w) => w.includes(x))),
-      JSON.stringify({ supplied: s.supplied?.without, borrowed: s.borrowed?.without, util: s.util?.without }),
+  const both = reserves.filter((r) => priced(r) && r.supplied > 0 && r.borrowed > 0).map((r) => r.symbol);
+  const supplyOnly = reserves.filter((r) => priced(r) && r.supplied > 0 && !(r.borrowed > 0)).map((r) => r.symbol);
+  const cases = [
+    ["2. one reserve supplied and borrowed", both.slice(0, 1), both.length >= 1],
+    ["3. one reserve supplied, not borrowed", supplyOnly.slice(0, 1), supplyOnly.length >= 1],
+    ["4a. three reserves", both.concat(supplyOnly).slice(0, 3), both.length + supplyOnly.length >= 3],
+    ["4b. four reserves", both.concat(supplyOnly).slice(0, 4), both.length + supplyOnly.length >= 4],
+    ["5. every reserve", reserves.map((r) => r.symbol), true],
+  ];
+  for (const [label, symbols, possible] of cases) {
+    if (!possible) {
+      skip(`Core, ${label} unpriced`, "the market read has no such reserves");
+      continue;
+    }
+    const body = without(symbols);
+    const { page } = await open(ctx, PAGES[0][1], PAGES[0][2], body);
+    await holdHead(
+      page,
+      `Core, ${label} unpriced (${symbols.length > 4 ? `${symbols.length} reserves` : symbols.join(", ")})`,
+      body.reserves,
     );
-    check(
-      `2. both dollar totals still stand`,
-      money(s.supplied) && money(s.borrowed),
-      `${s.supplied?.text} · ${s.borrowed?.text}`,
-    );
+    await page.close();
   }
-
-  if (supplyOnly.length === 0) skip("3. a reserve supplied and not borrowed, unpriced", "none in the body");
-  else {
-    const x = supplyOnly[0].symbol;
-    const s = await over(without([x]));
-    check(
-      `3. ${x} unpriced, supplied only: "without ${x}" under Supplied alone`,
-      s.supplied?.without.some((w) => w.includes(x)) && !s.borrowed?.without.length,
-      JSON.stringify({ supplied: s.supplied?.without, borrowed: s.borrowed?.without }),
-    );
-    check(
-      "3. utilisation is a dash, and its tip says why",
-      /—/.test(s.util?.text ?? "") && /left out of one of the two totals and not the other/.test(s.util?.tip ?? ""),
-      `${s.util?.text} · ${s.util?.tip}`,
-    );
-  }
-
-  const held = priced.filter((r) => r.supplied > 0).map((r) => r.symbol);
-  if (held.length < 4) skip("4. four names unpriced", `${held.length} reserve(s) hold a supply`);
-  else {
-    const four = held.slice(0, 4);
-    const s = await over(without(four));
-    const line = s.supplied?.without.join(" ") ?? "";
-    check(
-      `4. four unpriced: "without A, B and 2 more"`,
-      new RegExp(`without ${four[0]}, ${four[1]} and 2 more`).test(line),
-      line,
-    );
-    const three = await over(without(held.slice(0, 3)));
-    const line3 = three.supplied?.without.join(" ") ?? "";
-    check(
-      `4. three unpriced: each named`,
-      new RegExp(`without ${held[0]}, ${held[1]} and ${held[2]}`).test(line3),
-      line3,
-    );
-  }
-
-  const none = await over(without(core.map((r) => r.symbol)));
-  check(
-    "5. no reserve priced: Supplied and Borrowed are a dash, never $0",
-    /—/.test(none.supplied?.text ?? "") &&
-      /—/.test(none.borrowed?.text ?? "") &&
-      !/\$0(?![.\d])/.test(`${none.supplied?.text} ${none.borrowed?.text}`),
-    `${none.supplied?.text} · ${none.borrowed?.text}`,
-  );
 }
 
 await browser.close();
 console.log(`\n${passed} passed, ${failed} failed${notChecked ? `, ${notChecked} not checked` : ""}`);
-process.exit(failed ? 1 : passed === 0 ? 2 : notChecked ? 2 : 0);
+process.exit(failed ? 1 : passed === 0 || notChecked ? 2 : 0);

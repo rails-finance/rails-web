@@ -1281,6 +1281,10 @@ const PAGES = [
 ];
 
 const only = process.env.FIXTURES ? new RegExp(process.env.FIXTURES) : null;
+/** The pages whose liquidation button was pressed, and the two /api counts. */
+const pressed = new WeakSet();
+const OPEN_API_MAX = 30;
+const PRESS_API_MAX = 60;
 
 const DAY = 86_400;
 /** A day in the panel's words ("26 Oct '26") as a UTC day number. */
@@ -1422,6 +1426,7 @@ async function askLevels(page, tag, pg) {
     )
   )
     return false;
+  pressed.add(page);
   await page.locator(`${PANE} [data-flow-level-toggle="ask"]`).click();
   await page
     .waitForSelector(`${PANE} [data-flow-level-toggle="on"], ${PANE} [data-flow-level-none]`, { timeout: 120000 })
@@ -1483,6 +1488,7 @@ async function askThreshold(page, tag, pg) {
   await ask.waitFor({ timeout: 30000 }).catch(() => {});
   const waits = await page.$eval(`${PANE} [data-flow-level-waits]`, (e) => e.textContent ?? "").catch(() => "");
   if (!check(`${tag}: the threshold waits for its button, and says so`, waits.length > 0, waits || "no button")) return;
+  pressed.add(page);
   await ask.click();
   await page
     .waitForSelector(`${PANE} [data-flow-level-toggle="on"], ${PANE} [data-flow-level-none]`, { timeout: 120000 })
@@ -1694,6 +1700,7 @@ async function checkRatio(page, tag, pg) {
   // rather than handing the checks below an unread level. A second press, on
   // the "off" the reads can land as, only shows the line: its reads are done.
   const asks = (await toggle.getAttribute("data-flow-level-toggle")) === "ask";
+  if (asks) pressed.add(page);
   if (asks || (await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   if (asks) {
     const landed = await page
@@ -2076,6 +2083,7 @@ async function checkBand(page, tag, pg, width) {
         `${tag}: no band is drawn until the reader asks`,
         (await page.locator("[data-band-run]").count()) === 0 && /bands/i.test((await ask.textContent()) ?? ""),
       );
+      pressed.add(page);
       await ask.click();
     }
     await page.waitForSelector(`${PANE} [data-flow-band-name]`, { timeout: 120000 }).catch(() => {});
@@ -4998,6 +5006,13 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       } catch {}
     });
     const page = await ctx.newPage();
+    // The page's /api calls, counted apart before and after the liquidation
+    // button is pressed: opening stays within OPEN_API_MAX, and a press may
+    // start up to PRESS_API_MAX more (HEALTH_READS_MAX block reads).
+    const apiCalls = { open: 0, press: 0 };
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname.startsWith("/api/")) apiCalls[pressed.has(page) ? "press" : "open"]++;
+    });
     const errors = [];
     helpLowersSheet = 0;
     page.on("pageerror", (e) => errors.push(e.message));
@@ -5351,6 +5366,17 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       }
     }
     check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    check(
+      `${tag}: opening the page makes at most ${OPEN_API_MAX} /api calls`,
+      apiCalls.open <= OPEN_API_MAX,
+      `${apiCalls.open}`,
+    );
+    if (pressed.has(page))
+      check(
+        `${tag}: the liquidation button's press starts at most ${PRESS_API_MAX} more`,
+        apiCalls.press <= PRESS_API_MAX,
+        `${apiCalls.press}`,
+      );
     await ctx.close();
   }
 }
