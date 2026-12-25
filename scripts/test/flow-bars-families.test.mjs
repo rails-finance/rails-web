@@ -5,29 +5,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { register } from "node:module";
+import "tsx";
+import "../verify/lib/server-only-hook.mjs";
 
-const root = new URL("../../", import.meta.url).href;
-const hooks = `
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-const root = ${JSON.stringify(root)};
-export async function resolve(specifier, context, next) {
-  const base = specifier.startsWith("@/") ? root + specifier.slice(2) : specifier.startsWith(".") ? new URL(specifier, context.parentURL).href : null;
-  for (const ext of base ? [".ts", ".tsx", "/index.ts"] : [])
-    if (existsSync(fileURLToPath(base + ext))) return { url: base + ext, shortCircuit: true };
-  return next(specifier, context);
-}`;
-register(`data:text/javascript,${encodeURIComponent(hooks)}`);
-
-const { dayFlows } = await import("../../lib/shared/flow-bars.ts");
-const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
-const ll = await import("../../lib/llamalend/flows.ts");
-const fc = await import("../../lib/frankencoin/flows.ts");
-const mo = await import("../../lib/morpho/flows.ts");
-const fx = await import("../../lib/fx/flows.ts");
-const { applyFrankencoinOpening } = await import("../../lib/frankencoin/use-event-read.ts");
-const { buildFxTimeline } = await import("../../lib/sources/api/fx-timeline.ts");
+const lib = async (path) => {
+  const m = await import(`../../lib/${path}.ts`);
+  return m.default ?? m;
+};
+const { dayFlows } = await lib("shared/flow-bars");
+const { buildFlowModel } = await lib("shared/flows-timeline");
+const ll = await lib("llamalend/flows");
+const fc = await lib("frankencoin/flows");
+const mo = await lib("morpho/flows");
+const fx = await lib("fx/flows");
+const fl = await lib("fluid/flows");
+const ax = await lib("alchemix/flows");
+const lido = await lib("lido-lend/flows");
+const { WETH_WSTETH_MARKET } = await lib("lido-lend/deployment");
+const { applyFrankencoinOpening } = await lib("frankencoin/use-event-read");
+const { buildFxTimeline } = await lib("sources/api/fx-timeline");
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 const saved = (name) => read(`${name}-flows`).fixtures;
@@ -147,4 +143,49 @@ test("Morpho: a lender's bad debt is in the bars", () => {
   const cut = [...rows.slice(0, -1), { ...last, supplyBefore: last.supplyBefore - lost }];
   const seen = holds("a loss", mo.morphoFlowTimeline(cut, o(f)), ["collateral"], [MO.earned], [MO.supplyLoss]);
   assert.ok(seen[MO.supplyLoss] > 0);
+});
+
+test("Fluid: what each row moved, and what a liquidation took, is in the bars", () => {
+  const { FL } = fl;
+  each(saved("fluid"), [FL.collSeized, FL.debtLiquidated], (f) => {
+    const rows = fl.fluidFlowEvents(f.events).map((e) => ({ ...e, price: 2 }));
+    const { collSymbol, debtSymbol } = f;
+    const t = fl.fluidFlowTimeline(rows, { collSymbol, debtSymbol, now: NOW, open: false, live: null, daily: null });
+    const lines = [FL.collSeized, FL.debtLiquidated].filter((k) => t.buckets.some((b) => b.key === k));
+    return holds(f.name, t, ["collateral", "debt"], [FL.earned, FL.accrued], lines);
+  });
+});
+
+test("Alchemix V3: what each row moved, and what redemptions and liquidations took, is in the bars", () => {
+  const { AX } = ax;
+  each(saved("alchemix"), [AX.redeemedColl, AX.redeemedDebt, AX.repayFee], (f) => {
+    const rows = ax
+      .alchemixFlowEvents(f.events, f.underlyingDecimals)
+      .map((r) => (r.reading ? { ...r, reading: { ...r.reading, sharePrice: 2 } } : r));
+    const { mytSymbol, syntheticSymbol, underlyingSymbol, chainId, lineKey } = f;
+    const o = { mytSymbol, syntheticSymbol, underlyingSymbol, chainId, lineKey, now: NOW, live: null };
+    const t = ax.alchemixFlowTimeline(ax.alchemixFlowReplay(rows), o);
+    return holds(f.name, t, ["collateral", "debt"], [], [AX.redeemedColl, AX.redeemedDebt, AX.repayFee]);
+  });
+});
+
+test("Lido Lend: a borrower's settlement and liquidation, and a vault depositor's transfers, are in the bars", () => {
+  const m = WETH_WSTETH_MARKET;
+  for (const name of ["sample", "closed", "vault"]) {
+    const { timeline } = JSON.parse(
+      readFileSync(new URL(`../fixtures/lido-lend-position-page/${name}.json`, import.meta.url), "utf8"),
+    );
+    const rows = timeline.rows.map((row, i) => ({
+      id: String(i),
+      ts: Number(row.block_timestamp),
+      block: Number(row.block_number),
+      tx: row.tx,
+      owner: timeline.owner,
+      row,
+    }));
+    const events = lido.lidoLendFlowEvents(rows, m).map((r) => ({ ...r, price: 2 }));
+    const o = { loanSymbol: "WETH", collSymbol: "wstETH", lltv: m.lltv, now: NOW, live: null };
+    const t = mo.morphoFlowTimeline(events, o);
+    holds(name, t, ["collateral", "debt"], [mo.MO.earned, mo.MO.accrued], []);
+  }
 });
