@@ -562,7 +562,7 @@ export function eventCountLine(tl: TimelineEventsState): string {
   const shown = `${tl.filteredCountIsFloor ? "at least " : ""}${n(tl.filteredCount)}`;
   // A server-trimmed list that carries no opening balance — the Base replays,
   // the vault window, a `limit` fetch. The whole total is known synchronously.
-  const older = !windowed && tl.olderCount > 0;
+  const older = !windowed && (tl.olderCount > 0 || tl.olderCountIsFloor);
   if (!windowed && !older) {
     const noun = tl.totalCount === 1 ? "event" : "events";
     return tl.isFiltered ? `${shown} of ${n(tl.totalCount)} ${noun}` : `${n(tl.totalCount)} ${noun}`;
@@ -673,7 +673,7 @@ export function TimelineToolbar({
     ? `${tl.totalCount.toLocaleString("en-US")} ${tl.totalCount === 1 ? "event" : "events"}`
     : eventCountLine(tl);
   const countLine =
-    countDetail && !tl.isFiltered && tl.historyWindow.state === "whole" && tl.olderCount === 0
+    countDetail && !tl.isFiltered && tl.historyWindow.state === "whole" && (tl.olderCount === 0 || tl.olderCountIsFloor)
       ? `${baseCountLine}${countDetail}`
       : baseCountLine;
   const countState = eventCountState(tl);

@@ -108,7 +108,8 @@ export interface SearchedNotice {
  * The notice's numbers, or null where it does not apply: no Size or Type
  * filter on, or the page holds the whole history. A window whose opening read
  * is pending or failed (`windowUnread`) holds older events it cannot count:
- * the notice stands with `older` null.
+ * the notice stands with `older` null, as it does where the page holds every
+ * event of a total that is a floor.
  */
 export function searchedNotice(s: {
   narrowed: boolean;
@@ -122,7 +123,7 @@ export function searchedNotice(s: {
   if (s.windowUnread) return { searched: s.servedEventCount, older: null, atLeast: false };
   if (!s.totalKnown) return null;
   const older = s.totalCount - s.servedEventCount;
-  if (older <= 0) return null;
+  if (older <= 0) return s.totalIsFloor ? { searched: s.servedEventCount, older: null, atLeast: false } : null;
   return { searched: s.servedEventCount, older, atLeast: s.totalIsFloor };
 }
 

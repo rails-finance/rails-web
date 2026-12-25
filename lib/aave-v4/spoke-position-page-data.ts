@@ -82,6 +82,7 @@ export const loadAaveV4SpokeTail = cache(
       // its rows and state its cut without a second read. Null on a whole-history
       // answer and on a failed one alike: there is no cut to state either way.
       spokeTotalEvents: tail.timeline?.eventsBySpoke?.[spokeName] ?? null,
+      leftOutUnknown: tail.timeline?.leftOut === null,
       servedStatus: tail.timeline?.statusBySpoke?.[spokeName] ?? null,
     };
   },

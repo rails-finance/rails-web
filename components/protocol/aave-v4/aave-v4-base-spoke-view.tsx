@@ -75,7 +75,8 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
     previousEvents,
     repaidAssets,
     debtLifeInterest,
-    olderCount,
+    historyComplete,
+    countDetail,
     fetchAllHistory,
     focusRoot,
     tl,
@@ -190,7 +191,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
         prices: chainTruthPrices,
         events: positionEvents,
         csvFilename: `${session}-${rawSpoke}-${wallet.slice(0, 10)}-activity.csv`,
-        fetchAllEvents: olderCount > 0 ? fetchAllHistory : undefined,
+        fetchAllEvents: !historyComplete ? fetchAllHistory : undefined,
       })
     : null;
 
@@ -252,7 +253,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             reserves={activeGroup.result.reserves}
             prices={chainTruthPrices}
             priceRead={!oracleRead ? "pending" : oracleRead.failed ? "failed" : "answered"}
-            historyComplete={olderCount === 0}
+            historyComplete={historyComplete}
             gasEth={activeGroup.result.totalGasCostEth}
           />
         ) : null}
@@ -271,6 +272,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
           // No live dot where nothing says the position is open.
           closed={positionClosed || openUnknown}
           tl={tl}
+          countDetail={countDetail}
           runs={AAVE_V4_TIMELINE_RUNS}
           displayItems={AAVE_V4_DISPLAY_ITEMS}
           emptyLabel={
@@ -295,7 +297,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
                 txGroup={txGroups.get(event.id)}
                 siblings={txSiblings.get(event.txHash ?? "")}
                 previousRate={previousRates.get(event.id)}
-                debtLifeInterest={olderCount === 0 ? debtLifeInterest.get(event.id) : undefined}
+                debtLifeInterest={historyComplete ? debtLifeInterest.get(event.id) : undefined}
                 previousEvent={previousEvents.get(event.id)}
                 repaid={repaidAssets.get(event.id)}
                 eventNumber={meta.eventNumber}

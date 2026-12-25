@@ -134,6 +134,20 @@ const n = JSON.parse(
     { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   ),
 );
+
+test("events left out and not counted: no history is whole, and the count is a floor", async () => {
+  const at = file("uncounted");
+  assert.equal((await readAaveV4PageFixture(at, load("uncounted").wallet, "Main")).leftOutUnknown, true);
+  assert.equal((await readAaveV4PageFixture(file("closed"), load("closed").wallet, "Main")).leftOutUnknown, false);
+  assert.equal(n.counted.whole, "5 events");
+  assert.match(n.counted.floor, /^at least 5 events · loaded /);
+  // The share card's peaks need the whole history.
+  assert.deepEqual(
+    n.shared.unknown.stats.map((s) => s.value),
+    ["—", "—"],
+  );
+  assert.ok(n.shared.whole.stats.every((s) => s.value !== "—"));
+});
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 const said = (html) => [...html.matchAll(/<span data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 /** The words outside a receipted figure. */

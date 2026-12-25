@@ -44,10 +44,11 @@ const QueuedExportWindow = dynamic(
  *  statement that it could not serve every event — a row ceiling, not an error.
  *  Above zero, the CSV is not written: the position's history exceeds what the
  *  source will serve in one answer, and a short file under a whole-history
- *  filename would be the same wrong claim in a different format. */
+ *  filename would be the same wrong claim in a different format. Null where
+ *  the index left events out and could not count them. */
 export type WholeHistoryFetch = {
   events: BaseActivityEvent[];
-  missing: number;
+  missing: number | null;
 };
 
 export type ExportMenuProps = {
@@ -173,10 +174,10 @@ export function ExportMenu({
         return;
       }
       setPreparing(false);
-      if (fetched.missing > 0) {
+      if (fetched.missing == null || fetched.missing > 0) {
         setCsvError(
-          `The index served ${fetched.events.length.toLocaleString("en-US")} events and could not reach the other ` +
-            `${fetched.missing.toLocaleString("en-US")}. Nothing was downloaded: a spreadsheet short of the position ` +
+          `The index served ${fetched.events.length.toLocaleString("en-US")} events and could not reach ` +
+            `${fetched.missing == null ? "the older ones or count them" : `the other ${fetched.missing.toLocaleString("en-US")}`}. Nothing was downloaded: a spreadsheet short of the position ` +
             `would not say so.`,
         );
         return;

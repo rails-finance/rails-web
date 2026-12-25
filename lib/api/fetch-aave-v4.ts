@@ -42,8 +42,10 @@ export interface FetchAaveV4TimelineResult {
   cutoffBlock?: number | null;
   /** The address's events this answer does not carry: those of its own
    *  positions and those it sent for other owners, by spoke as well. Absent
-   *  when it carries them all, and from an api that does not say. */
-  leftOut?: { own: number; others: number; bySpoke: Record<string, { own: number; others: number }> };
+   *  when it carries them all, and from an api that does not say. Null where
+   *  it reached its cap and could not count the rest: `totalEvents` and
+   *  `eventsBySpoke` are then floors, and no history is whole. */
+  leftOut?: { own: number; others: number; bySpoke: Record<string, { own: number; others: number }> } | null;
   /** The index's status of the wallet's position on each spoke, keyed as
    *  `eventsBySpoke`, the listing's word. Absent from an api before the field. */
   statusBySpoke?: Record<string, AaveV4ServedStatus>;

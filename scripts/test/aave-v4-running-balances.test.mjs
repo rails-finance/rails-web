@@ -55,7 +55,7 @@ const without = (events) =>
     return { ...e, context: { ...e.context, data } };
   });
 
-test("the seven saved positions are read", () => assert.equal(Object.keys(saved).length, 7));
+test("the eight saved positions are read", () => assert.equal(Object.keys(saved).length, 8));
 
 for (const [name, events] of Object.entries(saved)) {
   test(`${name}: each running balance is the one its event states`, () => {
