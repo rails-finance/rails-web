@@ -56,6 +56,7 @@ const MORPHO =
   process.env.MORPHO ??
   "/ethereum/morpho/ebd23a871b52e0a8c92bd719f4413600101b69e946cb72923b3a33fb5bc6ec85-0xebb870a0aaaa7bc55ead925d03a4af4a8db79a03";
 const ASSET = process.env.ASSET ?? "/ethereum/aave-v3/assets/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const RELEASE_MS = 500;
 const UNSEEN = "that the account's events do not show";
 
 let passed = 0;
@@ -207,12 +208,32 @@ if (CASES.has("1") || CASES.has("2")) {
       );
       if (w.stopped) skip("1. the queue", `a view's ${VIEW_MAX} /api reads were spent`);
       else if (!first2) skip("1. the queue", "the LlamaLend page asked for no grouped read");
-      else
-        check(
-          "1. the second page's first grouped read does not wait behind the first page's",
-          lastAnswer1 == null || first2.at < lastAnswer1,
-          `it started ${((first2.at - at) / 1000).toFixed(1)} s after the link, ${((first2.at - (lastAnswer1 ?? 0)) / 1000).toFixed(1)} s after the Trove's group answered`,
+      else {
+        // A start within RELEASE_MS of the Trove's answer was released by it; one
+        // well after may be the page's own loading, and is not put down to the queue.
+        const sinceLink = (first2.at - at) / 1000;
+        const sinceAnswer = lastAnswer1 == null ? null : first2.at - lastAnswer1;
+        note(
+          `LlamaLend's first group: ${sinceLink.toFixed(1)} s after the link, ${
+            sinceAnswer == null
+              ? "the Trove's group never answered"
+              : `${(sinceAnswer / 1000).toFixed(1)} s after the Trove's answer`
+          }`,
         );
+        if (sinceAnswer == null || sinceAnswer < 0)
+          check("1. the second page's first grouped read does not wait behind the first page's", true);
+        else if (sinceAnswer < RELEASE_MS)
+          check(
+            "1. the second page's first grouped read does not wait behind the first page's",
+            false,
+            `it started ${sinceAnswer} ms after the Trove's group answered: released by it`,
+          );
+        else
+          skip(
+            "1. the queue",
+            `LlamaLend's first group started ${(sinceAnswer / 1000).toFixed(1)} s after the Trove's answer: not attributable`,
+          );
+      }
 
       // ── 2. LlamaLend's reads, on the page the link opened ──
       if (CASES.has("2")) {
@@ -222,6 +243,7 @@ if (CASES.has("1") || CASES.has("2")) {
         const names = new Set(groups.flatMap((r) => askedOf(r.url.toString())));
         note(`${p2.length} /api, ${groups.length} grouped, ${names.size} blocks asked for`);
         if (!settled) skip("2. the block reads", "INCOMPLETE — the page was still reading after 90 s");
+        else if (w.stopped) skip("2. the block reads", `the view's ${VIEW_MAX} /api reads were spent`);
         else check("2. at most 36 unstored blocks are asked for", names.size <= 36, `${names.size}`);
         const said = await page
           .locator("main")
