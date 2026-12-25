@@ -50,6 +50,34 @@ const sheetsOf = (name) =>
       })),
     };
   });
+/** The interest line's receipt on a settlement that ran after some interest,
+ *  with the previous row's debt held on the page and without it. */
+const interestInputs = (previous) => {
+  const e = load("sample").timeline.events.find((x) => x.context.data.src === "settle");
+  const row = {
+    ...e.context.data,
+    debt_before: "110200000000000000000",
+    debt_after: "105200000000000000000",
+    interest_prev: "200000000000000000",
+  };
+  const sheet = lidoLendSheet(
+    {
+      row,
+      steps: [],
+      held: undefined,
+      m: WETH_WSTETH_MARKET,
+      coords: { marketId: WETH_WSTETH_MARKET.id, previous },
+      label: "Settled",
+    },
+    { status: "loading" },
+  );
+  const infos = [];
+  JSON.stringify(sheet, (key, v) => {
+    if (v?.formula === "before this event − after the last") infos.push(v.inputs);
+    return v;
+  });
+  return infos[0]?.find((i) => i.label === "after the last") ?? null;
+};
 const h = React.createElement;
 const clean = (html) => html.replace(/<!-- -->/g, "");
 const draw = (p, live) =>
@@ -92,6 +120,8 @@ const segments = (p) => {
 process.stdout.write(
   JSON.stringify({
     sheets: ["sample", "vault", "closed"].flatMap(sheetsOf),
+    lastHeld: interestInputs({ debtAfter: "110000000000000000000", block: 26548800 }),
+    lastNotHeld: interestInputs(undefined),
     sample: draw(position, head),
     reading: draw(position, null),
     failed: draw(position, undefined),

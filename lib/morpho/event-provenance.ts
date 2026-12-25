@@ -61,6 +61,8 @@ export interface MorphoCoords {
   /** How the decoded logs reached the page — the custody line. "index" when
    *  absent (the default every indexed page relies on). */
   source?: CaptureSource;
+  /** The position's previous row, where the page holds it. */
+  previous?: { debtAfter: string; block: number };
 }
 
 const atBlock = (coords?: MorphoCoords): string =>
@@ -188,7 +190,7 @@ export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => 
   kind: "chain-derived",
   pclass: "indexed",
   verify: stateVerify(coords),
-  summary: `${sym} the position owed after this event${atBlock(coords)}. Its borrow shares after the event priced at the market's totalBorrowAssets ÷ totalBorrowShares there, rounded up as Morpho rounds a debt. Equals Morpho.position(id, user).borrowShares converted at Morpho.market(id) read at the block; the interest accrued up to the block is in it.`,
+  summary: `${sym} the position owed after this event${atBlock(coords)}. Its borrow shares after the event priced at the market's totalBorrowAssets ÷ totalBorrowShares there, rounded up as Morpho rounds a debt. Equals Morpho.position(id, user).borrowShares converted at Morpho.market(id) read at the block; the interest accrued up to the block is in it.${coords.source === "sweep" || (coords.chainId ?? 1) !== 1 ? "" : " The page does not hold the market's totals at this event."}`,
   contract: blueOf(coords),
   via: `${captureVia(coords)} · borrow shares × market totals replayed from Borrow/Repay/Liquidate/AccrueInterest logs`,
   formula: "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))",
@@ -198,19 +200,37 @@ export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => 
 /** The debt fields of a row its debt receipts are worked from. */
 export type MorphoDebtRow = Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious">;
 
+const PREVIOUS_DEBT = "debt after the previous event";
+
 const owedRow = (label: string, value: string | null | undefined, sym: string, note?: string): ProvInput => ({
   label,
-  value: value != null ? `${formatExactDecimal(value)} ${sym}` : undefined,
+  value: value != null ? `${formatExactDecimal(value)} ${sym}` : "—",
   kind: "chain-derived",
   pclass: "indexed",
   ...(note ? { note } : {}),
 });
 
+/** The debt after the previous event: that row's stored figure, or, where the
+ *  page does not hold the row, a step worked back from this one's interest. */
+const previousDebtRow = (row: MorphoDebtRow, sym: string, coords: MorphoCoords): ProvInput =>
+  coords.previous
+    ? owedRow(PREVIOUS_DEBT, coords.previous.debtAfter, sym, `that row's debt after, block ${coords.previous.block}`)
+    : {
+        ...owedRow(
+          PREVIOUS_DEBT,
+          debtLastOf(row),
+          sym,
+          "debt before less the interest: the previous row is not loaded",
+        ),
+        kind: "derived",
+        step: true,
+      };
+
 /** What the position owed once its previous event had run. */
-export const debtLastOf = (row: MorphoDebtRow): string | null =>
+const debtLastOf = (row: MorphoDebtRow): string | null =>
   row.debtBefore != null && row.interestSincePrevious != null
     ? decimalSub(row.debtBefore, row.interestSincePrevious)
-    : (row.debtBefore ?? null);
+    : null;
 
 /** Debt owed BEFORE this event, on the same basis. */
 export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
@@ -231,12 +251,19 @@ export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDeb
 export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `${sym} owed at the last event. What the position owed once its previous event had run: the debt just before this event less the interest accrued between the two, which is the previous row's debt after.`,
-  formula: "debt before − interest since the previous event",
-  inputs: eventInputs(coords, [
-    owedRow("debt before", row.debtBefore, sym, "owed just before this event"),
-    owedRow("interest since the previous event", row.interestSincePrevious ?? "0", sym),
-  ]),
+  ...(coords.previous
+    ? {
+        summary: `${sym} owed at the last event. What the position owed once its previous event had run: that row's debt after, its borrow shares at the market's totals then.`,
+        inputs: eventInputs(coords, [previousDebtRow(row, sym, coords)]),
+      }
+    : {
+        summary: `${sym} owed at the last event. What the position owed once its previous event had run: the debt just before this event less the interest accrued between the two.`,
+        formula: "debt before − interest since the previous event",
+        inputs: eventInputs(coords, [
+          owedRow("debt before", row.debtBefore, sym, "owed just before this event"),
+          owedRow("interest since the previous event", row.interestSincePrevious, sym),
+        ]),
+      }),
 });
 
 /** The debt this event added or cleared = debt after − debt before. */
@@ -260,7 +287,7 @@ export const interestSincePreviousProv = (sym: string, coords: MorphoCoords, row
   formula: "debt before this event − debt after the previous event",
   inputs: eventInputs(coords, [
     owedRow("debt before this event", row.debtBefore, sym),
-    owedRow("debt after the previous event", debtLastOf(row), sym),
+    previousDebtRow(row, sym, coords),
   ]),
 });
 

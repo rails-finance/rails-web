@@ -45,7 +45,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { decimalSub, formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
@@ -492,10 +492,7 @@ function MakerAuctionNotes({
     lines.push(
       <NoteLine key="tab" label="Auction had to raise">
         <Prov
-          info={auctionProv("tab", coords, { ...vals, value: a.tabDai }, [
-            operand("due", a.dueDai, "Dog Bark · due"),
-            operand("chop", String(a.chop), "tab ÷ due, the penalty factor"),
-          ])}
+          info={auctionProv("tab", coords, { ...vals, value: a.tabDai }, [operand("due", a.dueDai, "Dog Bark · due")])}
           value={fmtDai(tab)}
         >
           {fmtDai(tab)} {debtSym}
@@ -524,7 +521,7 @@ function MakerAuctionNotes({
           <Prov
             info={auctionProv("sold", coords, { ...vals, value: a.soldInk }, [
               operand("lot", a.lot, "Clipper Kick · lot"),
-              operand("lot left", decimalSub(a.lot, a.soldInk) ?? a.leftoverInk, "after the closing Take"),
+              operand("lot left", a.leftoverInk, "after the closing Take"),
             ])}
             value={formatNumber(sold)}
           >

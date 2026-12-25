@@ -154,10 +154,15 @@ function borrowRows(
           info={headFigureProv("Room to borrow", m, head.block, {
             account,
             source: "both",
-            formula: "borrow capacity − debt, not below 0",
+            formula: "max(0, borrow capacity − debt)",
             body: `Borrow capacity less the debt with interest to the block.${grown}`,
             inputs: [
-              { ...read.debt, label: "borrow capacity", value: read.weth(cap!.raw), note: undefined },
+              {
+                label: "borrow capacity",
+                value: read.weth(cap!.raw),
+                kind: "chain-derived",
+                note: "active collateral × price × LLTV",
+              },
               read.debt,
             ],
             raw: room.raw,
@@ -368,7 +373,7 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
                 ? headFigureProv("The WETH the position has lent", m, l.headBlock, {
                     account: p.account,
                     source: "core",
-                    formula: "shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6)",
+                    formula: "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
                     body: "Its supply shares at the market's totals, with interest accrued to the block. Its newest events are not listed here yet.",
                     inputs:
                       head && head.block === l.headBlock

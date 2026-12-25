@@ -2,7 +2,8 @@
   "_note": [
     "SYNTHETIC: composed from the page's own types and builders. No figure here was read from the chain or the api; the vault, its addresses and its transactions are made up.",
     "sample: an ETH-A vault given to a second owner, liquidated in January 2026, emptied and used again; governance has raised the minimum ratio since its newest event.",
-    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx)."
+    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx).",
+    "The Jug figures (chain.drip) are made up: a base of 0, the duty that compounds to the yearly fee, and a drip in the read block, so the rate is the stored one."
   ],
   "vault": "99999999",
   "summary": {
@@ -38,6 +39,14 @@
     "lseIndex": null
   },
   "chain": {
+    "drip": {
+      "rateStored": "1372739830410956000000000000",
+      "base": "0",
+      "duty": "1000000002145441671308778766",
+      "rho": 1797768011,
+      "timestamp": 1797768011,
+      "rate": "1372739830410956000000000000"
+    },
     "cdpId": "99999999",
     "lse": false,
     "urn": "0x9999999999999999999999999999999999990001",

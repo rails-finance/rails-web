@@ -159,6 +159,19 @@ function loanSide(
   const what = s.side === "debt" ? "owed" : "supplied";
   const change = s.after - s.before;
   const figureRow = (label: string, raw: bigint) => rowInput(label, `${units(raw, m.loan.decimals)} ${sym}`);
+  // The previous row's stored figure, or, where the page does not hold that
+  // row, a step worked back from this one's interest.
+  const lastRow = (): ProvInput => {
+    const held = s.side === "debt" ? big(coords.previous?.debtAfter) : null;
+    return held != null
+      ? { ...figureRow("after the last", held), note: `that row's debt after, block ${coords.previous!.block}` }
+      : {
+          ...figureRow("after the last", s.before - (since ?? ZERO)),
+          kind: "derived",
+          step: true,
+          note: "before this event less the interest: the previous row is not loaded",
+        };
+  };
   const since = s.since != null && (s.since > DUST || s.since < -DUST) ? s.since : null;
   return {
     side: s.side,
@@ -173,13 +186,20 @@ function loanSide(
               label: SHEET_WORDS.last,
               amount: amount(
                 s.before - since,
-                acrossEventProv(
-                  `${sym} ${what} at the last event`,
-                  "The balance just before this event less the interest between the two.",
-                  "before this event − interest since the last",
-                  coords,
-                  [figureRow("before this event", s.before), figureRow("interest since the last", since)],
-                ),
+                coords.previous && s.side === "debt"
+                  ? {
+                      ...debtProv(sym, { ...coords, txHash: undefined, blockNumber: coords.previous.block }, {}),
+                      summary: `${sym} owed at the last event: that row's debt after it, its borrow shares at the market's totals then.`,
+                      formula: undefined,
+                      inputs: [lastRow()],
+                    }
+                  : acrossEventProv(
+                      `${sym} ${what} at the last event`,
+                      "The balance just before this event less the interest between the two.",
+                      "before this event − interest since the last",
+                      coords,
+                      [figureRow("before this event", s.before), figureRow("interest since the last", since)],
+                    ),
               ),
               tip: s.tips.last,
             },
@@ -193,7 +213,7 @@ function loanSide(
                   "The position's shares at the market's totals now, less the same shares at the last event's.",
                   "before this event − after the last",
                   coords,
-                  [figureRow("before this event", s.before), figureRow("after the last", s.before - since)],
+                  [figureRow("before this event", s.before), lastRow()],
                 ),
               ),
               tip: s.tips.interest,

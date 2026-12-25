@@ -268,6 +268,7 @@ export function buildMakerTimeline(resp: RawMakerTimelineResponse): MakerTimelin
       inkAfter: r.ink_after != null ? fmtWad(BigInt(r.ink_after)) : undefined,
       artAfter: r.art_after != null ? fmtWad(BigInt(r.art_after)) : undefined,
       rateAtBlock: r.rate_at_block ?? undefined,
+      ...(r.prev_rate_at_block != null ? { previousRateAtBlock: r.prev_rate_at_block } : {}),
       ...debtFigures(r.art_after != null ? BigInt(r.art_after) : null, dart, r.rate_at_block, r.prev_rate_at_block),
       isOpen,
       // The acting parties, present only on two-fact external frobs (the

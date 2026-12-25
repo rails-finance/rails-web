@@ -100,7 +100,12 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { flowMoment } from "@/lib/shared/flow-moment";
 import { FlowMomentCard, type MomentNeighbour } from "@/components/shared/flow-moment-card";
 import { Link2, List, Lock, X } from "lucide-react";
-import { BlockTransactionsContext, blockTransactionsOf } from "@/components/shared/chain-truth-event";
+import { previousEventOf } from "@/lib/shared/event-order";
+import {
+  BlockTransactionsContext,
+  blockTransactionsOf,
+  PreviousEventContext,
+} from "@/components/shared/chain-truth-event";
 import { CARD_INSET_START, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import {
@@ -709,14 +714,23 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
   // transaction, read off the unfiltered list.
   const sorted = props.tl.sortedEvents;
   const blockTxs = useMemo(() => blockTransactionsOf(sorted), [sorted]);
+  // A list read by place can miss events its numbers do not show.
+  const { eventNumberOf } = props.tl;
+  const byPlace = placed != null;
+  const previous = useMemo(
+    () => (byPlace ? null : previousEventOf(sorted, eventNumberOf)),
+    [byPlace, sorted, eventNumberOf],
+  );
   return (
     <SingleWalletProvider value={true}>
       <TimelineDisplayProvider>
         <LedgerAssetFilterContext.Provider value={assetFilter}>
           <BlockTransactionsContext.Provider value={blockTxs}>
-            <FolderMembersProvider readMembers={props.readFolderMembers} tip={tip}>
-              <ChainTruthTimelineBody {...props} />
-            </FolderMembersProvider>
+            <PreviousEventContext.Provider value={previous}>
+              <FolderMembersProvider readMembers={props.readFolderMembers} tip={tip}>
+                <ChainTruthTimelineBody {...props} />
+              </FolderMembersProvider>
+            </PreviousEventContext.Provider>
           </BlockTransactionsContext.Provider>
         </LedgerAssetFilterContext.Provider>
       </TimelineDisplayProvider>

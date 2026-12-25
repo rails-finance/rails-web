@@ -33,6 +33,8 @@ import { barSubjectOf } from "@/lib/shared/known-infrastructure";
 import { useChainId } from "@/lib/shared/chain-context";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { createContext, Fragment, useContext, type ReactNode } from "react";
+import type { BaseActivityEvent } from "@/lib/shared/types/activity";
+import type { PreviousEventOf } from "@/lib/shared/event-order";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { Prov } from "@/components/shared/provenance";
 import { RatePillShell, DelegateRatePillShell } from "@/components/shared/rate-pill";
@@ -647,6 +649,13 @@ export function blockTransactionsOf(events: readonly { blockNumber: number; txHa
   }
   return out;
 }
+
+/** The timeline's `PreviousEventOf`; absent off a timeline. */
+export const PreviousEventContext = createContext<PreviousEventOf | null>(null);
+
+/** The nearest event before `id` that `match` keeps, null where it is not held. */
+export const usePreviousEvent = (id: string, match: (e: BaseActivityEvent) => boolean): BaseActivityEvent | null =>
+  useContext(PreviousEventContext)?.(id, match) ?? null;
 
 /** Whether a block's `count` events are all in the transaction `txHash`: true
  *  only where the timeline holds every one of them and they share it. */

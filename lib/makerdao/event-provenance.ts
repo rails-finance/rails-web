@@ -34,6 +34,8 @@ export interface MakerCoords {
   priceExact?: string;
   urn?: string;
   ilk?: string;
+  /** The vault's previous row, where the page holds it. */
+  previous?: { rateAtBlock?: string; block: number };
 }
 
 export const atBlock = (coords?: MakerCoords): string =>
@@ -142,7 +144,7 @@ export const inkBeforeProv = (
 /** The debt fields of a row its debt receipts are worked from. */
 export type MakerDebtRow = Pick<
   MakerDAOContext,
-  "dart" | "artAfter" | "rateAtBlock" | "debtAfter" | "debtChange" | "interestSincePrevious"
+  "dart" | "artAfter" | "rateAtBlock" | "previousRateAtBlock" | "debtAfter" | "debtChange"
 >;
 
 const rateRow = (row: Pick<MakerDebtRow, "rateAtBlock">): ProvInput => ({
@@ -161,13 +163,23 @@ const owedRow = (label: string, value: string | null | undefined, symbol: string
   ...(note ? { note } : {}),
 });
 
-/** What a row's debt was just before it, and once the row before had run. */
-const debtBeforeOf = (row: MakerDebtRow): string | null =>
-  row.debtAfter != null && row.debtChange != null ? decimalSub(row.debtAfter, row.debtChange) : null;
-const debtLastOf = (row: MakerDebtRow): string | null => {
-  const before = debtBeforeOf(row);
-  return before != null && row.interestSincePrevious != null ? decimalSub(before, row.interestSincePrevious) : before;
-};
+/** The art the vault held between its previous row and this one. */
+const artBeforeRow = (row: MakerDebtRow): ProvInput => ({
+  label: "art before",
+  value: (row.artAfter != null ? decimalSub(row.artAfter, row.dart) : null) ?? "—",
+  kind: "derived",
+  step: true,
+  note: `art after less dart: art after ${row.artAfter ?? "—"}, dart ${row.dart}`,
+});
+/** The rate at the previous row: the one the server read for this row, or the
+ *  previous row's. */
+const previousRateRow = (row: MakerDebtRow, coords: MakerCoords): ProvInput => ({
+  label: "previous rate",
+  value: row.previousRateAtBlock ?? coords.previous?.rateAtBlock ?? "—",
+  kind: "chain-derived",
+  pclass: "indexed",
+  note: `the rate at the previous row${coords.previous ? `, block ${coords.previous.block}` : ""}, ray`,
+});
 
 /** Debt owed AFTER this event = urn.art after × the ilk's rate at the block. */
 export const debtAfterProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
@@ -202,14 +214,11 @@ export const debtBeforeProv = (symbol: string, coords: MakerCoords, row: MakerDe
 export const debtLastProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `${symbol} the vault owed once its previous event had run: the debt just before this event less the stability fee accrued between the two.`,
+  summary: `${symbol} the vault owed once its previous event had run: the normalized debt (art) it held between the two events times the ilk's rate accumulator at the previous event's block.`,
   contract: VAT,
   via: "urn.art before × rate at the previous row",
-  formula: "debt before − stability fee since the previous event",
-  inputs: eventInputs(coords, [
-    owedRow("debt before", debtBeforeOf(row), symbol, "owed just before this event"),
-    owedRow("stability fee since the previous event", row.interestSincePrevious ?? "0", symbol),
-  ]),
+  formula: "art before × previous rate ÷ 10^27",
+  inputs: eventInputs(coords, [artBeforeRow(row), previousRateRow(row, coords)]),
 });
 
 /** The collateral a transferred vault held: `give` moves none, so the figure
@@ -265,11 +274,8 @@ export const interestSincePreviousProv = (symbol: string, coords: MakerCoords, r
   summary: `Stability fee the debt accrued since the vault's previous event, up to this one${atBlock(coords)} — the debt just before this event less the debt just after the previous one. Art did not move between them, so this is art × (the rate at this block − the rate at the previous row's block) ÷ 10^27.`,
   contract: VAT,
   via: "urn.art before × (rate at this block − rate at the previous row)",
-  formula: "debt before this event − debt after the previous event",
-  inputs: eventInputs(coords, [
-    owedRow("debt before this event", debtBeforeOf(row), symbol),
-    owedRow("debt after the previous event", debtLastOf(row), symbol),
-  ]),
+  formula: "art before × (rate − previous rate) ÷ 10^27",
+  inputs: eventInputs(coords, [artBeforeRow(row), rateRow(row), previousRateRow(row, coords)]),
 });
 
 /** Current debt = art × rate — the one §2 multiply, both operands chain reads.
@@ -1010,7 +1016,6 @@ export const auctionProv = (
     tab: {
       summary: `What the auction had to raise — the Clipper's Kick tab${where}: the debt cleared times the ilk's penalty factor.`,
       via: "Clipper Kick · tab ÷ 10^45",
-      formula: "due × chop",
     },
     penalty: {
       summary: `Liquidation penalty — the auction's tab less the debt cleared (Dog Bark · due)${where}. It went to the protocol's surplus.`,

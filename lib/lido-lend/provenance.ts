@@ -22,6 +22,8 @@ export interface LidoLendCoords {
   blockNumber?: number;
   marketId: string;
   account?: string;
+  /** The account's previous row on the borrow side, where the page holds it. */
+  previous?: { debtAfter: string; block: number };
 }
 
 const n = (v: number) => v.toLocaleString("en-US");

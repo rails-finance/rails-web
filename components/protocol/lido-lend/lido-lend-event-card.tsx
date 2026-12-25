@@ -27,7 +27,8 @@ import type { EventCardOpened } from "@/components/shared/event-card";
 import { useLidoLendAtBlock, type LidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
 import { oraclePlaces } from "@/lib/lido-lend/head";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
-import type { ChainTruthDelta, ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
+import { usePreviousEvent, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
+import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -108,6 +109,15 @@ export function useLidoLendOpened(
 const PRICED = (c: LidoLendEventView) =>
   c.positionSide === "borrow" || (c.eventType === "settle" && c.settle?.role === "lender");
 
+/** The event's last row on the borrow side, its riders' included. */
+const lastBorrowRow = (e: BaseActivityEvent): LidoLendTimelineRow | null =>
+  isLidoLendEvent(e)
+    ? [e.context.data, ...(e.context.riders ?? []).map((r) => r.data)]
+        .filter((r) => r.side === "borrow")
+        .reduce<LidoLendTimelineRow | null>((a, r) => (a && a.log_index > r.log_index ? a : r), null)
+    : null;
+const borrowSide = (e: BaseActivityEvent) => lastBorrowRow(e) != null;
+
 export function LidoLendEventCard({
   event,
   isLast,
@@ -122,7 +132,12 @@ export function LidoLendEventCard({
   const c = lidoLendView(event.context.data, market);
   const kind = c.eventType;
   const page = useContext(EventPageContext) != null;
+  // The debt after the account's last borrow-side row before this one, an
+  // activation step in that row's transaction included.
+  const previous = usePreviousEvent(event.id, borrowSide);
+  const last = previous ? lastBorrowRow(previous) : null;
   const coords: LidoLendCoords = {
+    ...(last?.debt_after != null ? { previous: { debtAfter: last.debt_after, block: Number(last.block_number) } } : {}),
     txHash: event.txHash,
     blockNumber: event.blockNumber,
     marketId: market.id,

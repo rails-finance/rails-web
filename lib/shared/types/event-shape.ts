@@ -862,6 +862,8 @@ export interface MakerDAOContext {
    *  until the events-MV `rate_at_block` column lands; when present, values each
    *  historic `dart` as DAI minted/burned at that block. */
   rateAtBlock?: string;
+  /** The rate (ray) at the urn's previous row, as the server read it. */
+  previousRateAtBlock?: string;
   /** Debt owed after this event (human, DAI or USDS): art after × rateAtBlock,
    *  the Vat's figure at the block. Absent where art or the rate is. */
   debtAfter?: string;

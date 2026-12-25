@@ -338,3 +338,11 @@ test("the sheet's sides add up, and only a row that held nothing draws none", ()
     ["closed paused", "closed resumed"],
   );
 });
+
+test("the interest receipt lists the previous row's stored debt, and marks a worked-back one as a step", () => {
+  const { lastHeld, lastNotHeld } = SAID();
+  assert.match(lastHeld.value, /^110(\.0+)? WETH$/);
+  assert.match(lastHeld.note, /block 26548800/);
+  assert.equal(lastHeld.step, undefined);
+  assert.equal(lastNotHeld.step, true);
+});

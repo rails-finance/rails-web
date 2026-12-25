@@ -121,3 +121,23 @@ export function previousEventById<E extends BaseActivityEvent>(
   }
   return out;
 }
+
+/** The nearest event before one, among those `match` keeps. Null where the page
+ *  does not hold every event between the two, so a receipt that names the
+ *  previous event reads that event's row or says it has none. */
+export type PreviousEventOf = (id: string, match: (e: BaseActivityEvent) => boolean) => BaseActivityEvent | null;
+
+/** `PreviousEventOf` over `events`, oldest first, by their numbers in the history. */
+export function previousEventOf(
+  events: readonly BaseActivityEvent[],
+  numberOf: (e: BaseActivityEvent) => number,
+): PreviousEventOf {
+  const at = new Map(events.map((e, i) => [e.id, i]));
+  return (id, match) => {
+    for (let i = at.get(id) ?? 0; i > 0; i--) {
+      if (numberOf(events[i - 1]) !== numberOf(events[i]) - 1) return null;
+      if (match(events[i - 1])) return events[i - 1];
+    }
+    return null;
+  };
+}

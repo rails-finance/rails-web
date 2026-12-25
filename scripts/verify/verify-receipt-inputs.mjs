@@ -102,7 +102,7 @@ const drawn = (page) =>
                 {
                   formula: info.formula,
                   summary: info.summary,
-                  labels: (info.inputs ?? []).filter((x) => x.value).map((x) => x.label),
+                  labels: (info.inputs ?? []).filter((x) => x.value && x.value !== "—").map((x) => x.label),
                 },
               ]
             : [];

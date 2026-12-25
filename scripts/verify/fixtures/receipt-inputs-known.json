@@ -103,7 +103,6 @@
     "Σ seizedAssets of its Liquidate and Settle logs"
   ],
   "makerdao": [
-    "((base + duty) ÷ RAY) ^ # − #",
     "((duty + base) ÷ #²⁷)^(seconds in a year) − #",
     "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³",
     "below the minimum ratio the vault can be liquidated",

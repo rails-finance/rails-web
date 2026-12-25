@@ -2,7 +2,8 @@
   "_note": [
     "SYNTHETIC: composed from the page's own types and builders. No figure here was read from the chain or the api; the vault, its addresses and its transactions are made up.",
     "lockstake: a LockStake urn valued at governance's price cap, under its minimum ratio, with its collateral type's auctions switched off.",
-    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx)."
+    "summary: the index's row; chain: the Vat read; timeline: the vault's events; reads: the page's client reads (lib/makerdao/fixture-reads.tsx).",
+    "The Jug figures (chain.drip) are made up: a base of 0, the duty that compounds to the yearly fee, and a drip in the read block, so the rate is the stored one."
   ],
   "vault": "0x9999999999999999999999999999999999990003",
   "summary": {
@@ -33,6 +34,14 @@
     "lseIndex": "0"
   },
   "chain": {
+    "drip": {
+      "rateStored": "1124428182893004000000000000",
+      "base": "0",
+      "duty": "1000000003309234382829738809",
+      "rho": 1797768011,
+      "timestamp": 1797768011,
+      "rate": "1124428182893004000000000000"
+    },
     "cdpId": null,
     "lse": true,
     "urn": "0x9999999999999999999999999999999999990003",
