@@ -12,6 +12,7 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import type { FetchAaveV4PositionsResult, FetchAaveV4TimelineResult } from "../api/fetch-aave-v4";
 import type { AaveV4SpokePositionChainResponse } from "../api/fetch-aave-v4-spoke-position";
 import type { FlowSeries } from "../api/fetch-aave-v3-flow-series";
+import { aaveV4WithoutOthersLists } from "./other-owner";
 import type { OracleRead } from "./use-oracle-prices";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
@@ -64,7 +65,7 @@ export async function readAaveV4PageFixture(file: string, wallet: string, spokeN
       return null;
     return {
       spokePositions: json.positions?.positions ?? [],
-      events: t.events,
+      events: aaveV4WithoutOthersLists(t.events, wallet),
       chain: json.chain ?? null,
       positionsFailed: false,
       spokeTotalEvents: t.eventsBySpoke?.[spokeName] ?? null,

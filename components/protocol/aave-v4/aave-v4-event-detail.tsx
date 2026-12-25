@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { v4Apy } from "@/lib/aave-v4/rates";
 import type { EventCellSpec } from "@/components/shared/event-cells";
@@ -40,6 +41,10 @@ import {
   type HealthFactorAround,
 } from "@/lib/aave-v4/use-health-factor-around";
 import type { EventSheet } from "@/components/shared/event-sheet";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
+import { BALANCE_WHY, aaveV4PositionOwner, OTHER_POSITION_WHY } from "@/lib/aave-v4/other-owner";
+import { slugifySpoke } from "@/lib/aave-v4/spoke-meta";
 import { aaveV4Label } from "@/lib/aave-v4/event-label";
 import { aaveV4Sheet } from "./aave-v4-event-sheet";
 
@@ -276,15 +281,21 @@ export function useAaveV4Cells({
   // Every event that moves a balance shows the health factor either side of it,
   // read from the spoke once the card opens; a collateral toggle moves none.
   // Until then the read stands as loading, so the opened grid holds its place.
+  const positionOwner = aaveV4PositionOwner(ctx, wallet);
+  const deployment = useAaveV4Deployment();
   const hfRead = useHealthFactorAround(
     !isToggle && active,
     ctx.spokeAddress,
-    ctx.owner ?? wallet,
+    positionOwner,
     blockNumber,
     ctx.reserveSymbol,
     ctx.reserveId,
   );
-  const hfAround: HealthFactorAround = !isToggle && !active ? { status: "loading" } : hfRead;
+  const hfAround: HealthFactorAround = !positionOwner
+    ? { status: "miss" }
+    : !isToggle && !active
+      ? { status: "loading" }
+      : hfRead;
 
   const isSupplySide = ctx.eventType === "supply" || ctx.eventType === "withdraw";
   const isDebtSide = ctx.eventType === "borrow" || ctx.eventType === "repay";
@@ -384,7 +395,7 @@ export function useAaveV4Cells({
   const collateralAbsent = supplySum.excluded.length > 0;
   const debtAbsent = debtSum.excluded.length > 0;
   const ratioAbsent = collateralAbsent || debtAbsent;
-  const showRatio = hasSupplies && hasDebts && (ratioAbsent || debtSum.usd > 0.01);
+  const showRatio = !ctx.otherPosition && hasSupplies && hasDebts && (ratioAbsent || debtSum.usd > 0.01);
 
   // Footer price pills — one per distinct asset in the snapshot (collateral +
   // debt). Prefer each row's historic price; fall back to the event's primary
@@ -415,12 +426,40 @@ export function useAaveV4Cells({
         afterClass: ctx.enabled ? "text-green-400" : undefined,
       },
     });
+  // On another account's position a side has the moved reserve alone, and its
+  // label names it. A switch moves none, and balances not read there are left
+  // out (lib/aave-v4/other-owner.ts): either way the side reads "—".
+  const sideLabel = (word: string, rows: AaveV4SnapshotItem[]) =>
+    ctx.otherPosition ? `${word} in ${[...new Set(rows.map((r) => rowName(rows, r)))].join(" and ")}` : word;
+  const unstated = (key: string, word: string, moved: string | undefined) => {
+    const label = moved ? `${word} in ${aaveV4DisplaySymbol(moved)}` : word;
+    cells.push({
+      kind: "stat",
+      key,
+      label,
+      changed: moved != null,
+      value: {
+        after: {
+          text: NO_FIGURE,
+          info: { kind: "derived", summary: `${label}. ${moved ? BALANCE_WHY : OTHER_POSITION_WHY}` },
+        },
+      },
+    });
+  };
+  // The asset a side moved whose balances are left out.
+  const supplyLeg = isSupplySide || isLiq ? ctx : recSupply;
+  const debtLeg = isDebtSide || isLiq ? ctx : recDebt;
+  const supplyLeftOut =
+    supplyLeg?.supplyAfter == null ? (isLiq ? ctx.collateralSymbol : supplyLeg?.reserveSymbol) : undefined;
+  const debtLeftOut = debtLeg?.debtAfter == null ? debtLeg?.reserveSymbol : undefined;
+  if (ctx.otherPosition && !hasSupplies && (isToggle || supplyLeftOut))
+    unstated("collateral", "Collateral", supplyLeftOut);
   if (hasSupplies) {
     cells.push({
       kind: "stat",
       key: "collateral",
-      label: "Collateral",
-      changed: isSupplySide || isLiq || recSupply != null,
+      label: sideLabel("Collateral", supplies),
+      changed: supplyLeg != null,
       value: {
         lines: supplies.map((s, i) => {
           // The changed asset is the supply side's primary asset for
@@ -465,12 +504,13 @@ export function useAaveV4Cells({
       },
     });
   }
+  if (ctx.otherPosition && !hasDebts && (isToggle || debtLeftOut)) unstated("debt", "Debt", debtLeftOut);
   if (hasDebts) {
     cells.push({
       kind: "stat",
       key: "debt",
-      label: "Debt",
-      changed: isDebtSide || isLiq || recDebt != null,
+      label: sideLabel("Debt", debts),
+      changed: debtLeg != null,
       value: {
         lines: debts.map((d, i) => {
           const leg = debtLegs.get(i) ?? ctx;
@@ -631,6 +671,29 @@ export function useAaveV4Cells({
       title: pricePillTitle(p.symbol, p.source, p.block, blockNumber),
     }));
 
+  // On another account's position the sheet says why it has no total.
+  const slug = ctx.spokeName ? slugifySpoke(ctx.spokeName) : null;
+  const otherNote = ctx.otherPosition ? (
+    <>
+      This event moved another account&rsquo;s position. This page has only the events its wallet sent there
+      {positionOwner && slug ? (
+        <>
+          ; the totals are on{" "}
+          <Link
+            href={`${deployment.basePath}/spoke/${slug}/${positionOwner}`}
+            className="link-muted underline"
+            data-other-position=""
+          >
+            that position&rsquo;s page
+          </Link>
+          .
+        </>
+      ) : (
+        "."
+      )}
+    </>
+  ) : undefined;
+
   // The balance sheet (ui-jobs 330); a collateral toggle keeps its cell.
   const sheet = aaveV4Sheet({
     ctx,
@@ -641,7 +704,7 @@ export function useAaveV4Cells({
     address,
     hf: hfAround,
     repaid,
+    note: otherNote,
   });
-
   return { cells, prices: chips, sheet };
 }

@@ -24,6 +24,7 @@ import type { EventProvDetail } from "@/lib/aave-v4/position-provenance";
 import { useHealthFactorAround, hfOf, readsReserve } from "@/lib/aave-v4/use-health-factor-around";
 import { amountProv, repaidProv, repaidValue, seizedProv, seizedValue } from "./aave-v4-head";
 import { aaveV4CowView } from "@/lib/aave-v4/swaps";
+import { aaveV4PositionOwner } from "@/lib/aave-v4/other-owner";
 import { shiftRaw } from "@/lib/cow/surplus";
 import { cowSurplusProv, flashFeeProv } from "@/lib/cow/surplus-provenance";
 
@@ -120,7 +121,7 @@ export function AaveV4EventExplainer({
   const hfRead = useHealthFactorAround(
     ctx.eventType !== "collateral_toggle",
     ctx.spokeAddress,
-    ctx.owner ?? event.wallet,
+    aaveV4PositionOwner(ctx, event.wallet),
     event.blockNumber,
     ctx.reserveSymbol,
     ctx.reserveId,

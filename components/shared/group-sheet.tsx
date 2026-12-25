@@ -372,6 +372,11 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
     const memberSides = sheets.map((sh) => sh!.sides.find((x) => keyOf(x) === keyOf(s)));
     const lastSide = memberSides[memberSides.length - 1];
     if (memberSides.some((x) => !x) || !lastSide) return null;
+    // Moves on two positions, or on ones that cannot be told apart, have no
+    // one total to come to (`SheetSide.movedOnly`).
+    const whose = (x: SheetSide | undefined) => x?.movedOnly?.owner;
+    if (memberSides.length > 1 && memberSides.some((x) => whose(x) !== whose(lastSide) || x?.movedOnly?.owner === null))
+      return null;
     // The member each transaction's row is taken from, and the numbers of all
     // that moved it.
     const from = new Map<string, { i: number; own: boolean; numbers: number[] }>();
@@ -435,6 +440,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         : undefined,
       totalTip: lastSide.totalTip,
       unseen: lastSide.unseen,
+      movedOnly: lastSide.movedOnly,
       after: WORDS.after,
     });
   }

@@ -62,7 +62,9 @@ function SideHeadline({ s }: { s: SheetSide }) {
   // A group's list holds each event's move too, and a balance not known is
   // what the total's "—" says.
   const held =
-    s.totalAmount || usd ? [] : (s.assets ?? []).filter((r) => r.amount && !r.moved && r.amount.text !== NO_FIGURE);
+    s.totalAmount || usd || s.movedOnly
+      ? []
+      : (s.assets ?? []).filter((r) => r.amount && !r.moved && r.amount.text !== NO_FIGURE);
   if (held.length > 0)
     return (
       <div data-topline-headline={s.id ?? s.side}>
