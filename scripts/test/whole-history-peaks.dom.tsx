@@ -59,6 +59,7 @@ const slots: FirstViewSlots = {
     { hook: "peak-debt", label: "Peak debt", tip: "The most.", value: amount(62262355.9, "USDC"), muted: true },
   ],
   figures: [],
+  summaryRoom: true,
   summary:
     "This account on Compound V2 was closed on 29 Aug 2025. At its peak it supplied 34.1K ETH and owed 62.3M USDC.",
   foot: { readBlock: null, prices: { assets: [], subject: "account" }, counters: null },

@@ -249,6 +249,9 @@ export interface FirstViewSlots {
   /** The live read no longer finds a balance shown: the summary says them as
    *  the last event's. */
   past?: boolean;
+  /** The summary's place keeps the lines a closed summary takes at each
+   *  width, so the one a read brings moves nothing. */
+  summaryRoom?: true;
   /** The family's own summary, in place of the shared one
    *  (`FirstViewSummary`); absent, the shared one. */
   summary?: ReactNode;
