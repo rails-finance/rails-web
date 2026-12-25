@@ -24,6 +24,7 @@ import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { balanceRows } from "@/lib/shared/interest-rows";
 import { replayedIndex } from "@/lib/compound/flows";
+import { leftOutRows } from "@/components/shared/partial-total";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
@@ -425,6 +426,29 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       const sole = baseUnread ? undefined : heldAfter.length === 1 ? heldAfter[0] : hs.length === 1 ? hs[0] : undefined;
       const soleAmount = sole && (sole.after > (sole.base ? dust : DUST) ? sole.after : 0);
 
+      const amountHeld = (h: (typeof hs)[number], amount: number): NonNullable<SheetRow["amount"]> => ({
+        text: compoundAmount(amount),
+        symbol: h.symbol,
+        address: addressOf(h.token),
+        info: {
+          kind: "chain-derived",
+          pclass: "indexed",
+          summary: `${h.symbol} ${side === "debt" ? "owed" : h.base ? "lent" : "posted"} once this event had run. The balance the position's replay of its rows holds at this row.`,
+          formula: side === "debt" ? owedOf("−base balance at this row", r.base) : "balance at this row",
+          inputs: [
+            side === "debt"
+              ? amountRow("base balance at this row", r.base, h.symbol)
+              : amountRow("balance at this row", amount, h.symbol),
+          ],
+          contract: cometContract(coords),
+          via: "the position's replay of its rows (lib/compound/flows.ts)",
+        },
+      });
+      // The collateral the total leaves out has its row; the rest is in the total.
+      const leftOut = leftOutRows(afterCell, (symbol, amount) =>
+        amountHeld(hs.find((h) => h.symbol === symbol)!, amount),
+      );
+
       // The debt assets the account once owed and owes none of after the event.
       const repaid =
         side === "debt" && b.after <= dust && rp.replayed.slice(0, i + 1).some((x) => x.base < -dust)
@@ -442,29 +466,9 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         carry,
         before,
         rows,
-        ...(side === "debt" ? { repaid, repaidTip: COMPOUND_WORDS.tip_debt_repaid } : {}),
+        ...(side === "debt" ? { repaid, repaidTip: COMPOUND_WORDS.tip_debt_repaid } : { assets: leftOut }),
         total: baseUnread ? { none: unsettled } : cellOf(afterCell),
-        totalAmount:
-          sole && soleAmount != null
-            ? {
-                text: compoundAmount(soleAmount),
-                symbol: sole.symbol,
-                address: addressOf(sole.token),
-                info: {
-                  kind: "chain-derived",
-                  pclass: "indexed",
-                  summary: `${sole.symbol} ${side === "debt" ? "owed" : sole.base ? "lent" : "posted"} once this event had run. The balance the position's replay of its rows holds at this row.`,
-                  formula: side === "debt" ? owedOf("−base balance at this row", r.base) : "balance at this row",
-                  inputs: [
-                    side === "debt"
-                      ? amountRow("base balance at this row", r.base, sole.symbol)
-                      : amountRow("balance at this row", soleAmount, sole.symbol),
-                  ],
-                  contract: cometContract(coords),
-                  via: "the position's replay of its rows (lib/compound/flows.ts)",
-                },
-              }
-            : undefined,
+        totalAmount: sole && soleAmount != null ? amountHeld(sole, soleAmount) : undefined,
         totalTip: tip.total,
       };
     }

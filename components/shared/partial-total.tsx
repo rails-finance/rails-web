@@ -4,10 +4,11 @@
 
 import type { ReactNode } from "react";
 import type { EventCellValue } from "@/components/shared/event-cells";
+import type { SheetRow } from "@/components/shared/event-sheet";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { balanceAt } from "@/lib/shared/market-balances";
-import { cellOf, sideTotals, type PartialTotal } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, sideTotals, type PartialTotal, type UsdCell } from "@/lib/shared/sheet-usd-rows";
 
 /** The words under a total that leaves assets out. */
 export const WithoutLine = ({ partial }: { partial: PartialTotal | undefined }): ReactNode =>
@@ -20,6 +21,19 @@ export const WithoutLine = ({ partial }: { partial: PartialTotal | undefined }):
 /** A total's read-more, with what the total leaves out. */
 export const tipWithout = (tip: string | undefined, f: { partial?: PartialTotal } | { none: string } | undefined) =>
   f && "partial" in f && f.partial ? [tip, f.partial.note].filter(Boolean).join(" ") : tip;
+
+/** A row for each asset a total leaves out, with its balance and "—" for its
+ *  dollars; none where the total is whole. `amountOf` prints a balance. */
+export const leftOutRows = (
+  total: UsdCell,
+  amountOf: (symbol: string, amount: number) => NonNullable<SheetRow["amount"]>,
+): SheetRow[] | undefined =>
+  total.partial?.out.map((x) => ({
+    key: `asset-${x.symbol}`,
+    label: x.symbol,
+    amount: amountOf(x.symbol, x.amount),
+    usd: cellOf(amountsUsd(`The ${x.symbol} held after this event, in USD`, [x], { amountNote: "", via: "" })),
+  }));
 
 /** A side's totals before and after an event where they leave the same assets
  *  out; null where the side has its whole total, or none. `moved`: the symbols

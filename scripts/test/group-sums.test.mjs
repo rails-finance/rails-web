@@ -277,6 +277,22 @@ test("a closed cell's total names the asset it leaves out, before and after", ()
   assert.deepEqual(made.partialStill, ["after"]);
 });
 
+test("the Collateral side lists each asset its total leaves out, with its balance and a dash, and no other", () => {
+  for (const [family, sheets] of Object.entries(made.leftOut)) {
+    for (const s of sheets)
+      assert.deepEqual(
+        s.rows,
+        s.out.map((sym) => [sym, sym, true, "—"]),
+        family,
+      );
+    assert.ok(
+      sheets.some((s) => s.out.length > 0),
+      `${family}: a total that leaves one out`,
+    );
+  }
+  assert.deepEqual(Object.keys(made.leftOut).sort(), ["compoundV2", "compoundV3", "dolomite", "moonwell"]);
+});
+
 test("a sum with an approximate member is approximate, at the places that member holds", () => {
   assert.deepEqual(of.approximate.rows[0], ["group-interest", "0.001001", "0.0010005002", true]);
   assert.deepEqual(of.approximate.rows[1], ["group-WETH", "3.00", "3", false]);
