@@ -17,11 +17,14 @@ import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { aaveFamilyUnlistedDebts, poolDebtProv } from "@/lib/aave-family/unlisted-debt";
 import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import { accountDataProv } from "@/lib/spark/position-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { serverReadOf } from "@/lib/shared/server-head-read";
+import type { LoadedHistory } from "@/lib/shared/unlisted-debt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -40,6 +43,8 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
   chain: SparkPositionChainResponse | null;
   /** A closed account's last life, where the page holds its whole history. */
   life: AaveFamilyLife | null;
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
   /** Its liquidations' dates, as far as the page knows them. */
   liquidations?: readonly { at: number }[];
   /** The account's first event, where the page knows it (unix seconds). */
@@ -53,6 +58,7 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
 export function SparkFirstView({
   chain,
   life,
+  history,
   liquidations,
   openedAt,
   ended,
@@ -60,8 +66,10 @@ export function SparkFirstView({
   menu,
   ...card
 }: SparkFirstViewProps) {
-  const slots = useSparkCardSlots({ ...card, chain, surface: "detail" });
   const read = chain && !chain.chainStale ? chain : null;
+  const unlisted = aaveFamilyUnlistedDebts(read, card.v.borrows, history, card.v.priceByAddress);
+  const debts = card.v.borrows.length + unlisted.length;
+  const slots = useSparkCardSlots({ ...card, chain, unlisted, surface: "detail" });
   // Supplies that back no borrowing stand in neither head.
   const apart = slots.surface === "detail" ? slots.panel?.flat().find((row) => row.id === "not-collateral") : undefined;
   return (
@@ -72,9 +80,16 @@ export function SparkFirstView({
       noun={POSITION_NOUN.spark}
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
+      reader="The Pool"
+      debts={debts}
+      unlisted={unlisted.map((debt) => ({
+        debt,
+        info: poolDebtProv(debt.symbol, "GET /api/chain/spark/position", serverReadOf(read)),
+      }))}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       limitInfo={accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", card.v.readBy)}
-      figures={FIGURES}
+      // An average over several debts weighs them by price.
+      figures={FIGURES.map((f) => (f.id === "borrow-rate" && debts < 2 ? { ...f, unpriced: true } : f))}
       life={life}
       liquidations={liquidations}
       liquidationCount={card.v.liquidationCount}

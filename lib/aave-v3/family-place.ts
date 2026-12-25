@@ -3,6 +3,7 @@
 // zero, from the api's answer; and the server's half of the page's history.
 // SERVER-ONLY but for its types.
 
+import { peakKey, type AaveFamilyLife, type StatedBalance } from "@/lib/aave-family/last-life";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import type { AaveFamilyEarlier } from "@/lib/aave-v3/market-notes";
 import { placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
@@ -14,6 +15,8 @@ import type { OpeningPlace } from "@/lib/shared/timeline-place-load";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { bigintOf, scaleRaw } from "@/lib/shared/scale-raw";
 import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
+import { shiftDecimal } from "@/lib/utils/format";
+
 export interface UpstreamLane {
   reserve: string;
   side: "supply" | "borrow";
@@ -86,6 +89,27 @@ export const aaveFamilySinceZeroOf = (
       : [];
   });
 
+/** A closed account's last life (rails-server
+ *  api/src/services/aave-family-last-life.ts). */
+export interface UpstreamLastLife extends Omit<AaveFamilyLife, "peaks"> {
+  peaks: UpstreamLane[];
+}
+
+/** The same as the page makes it from the whole history; null where a peak is
+ *  in a token whose decimals did not load. */
+export function aaveFamilyLifeOf(up: UpstreamLastLife, metas: Map<string, Erc20Meta>): AaveFamilyLife | null {
+  const peaks: Record<string, StatedBalance> = {};
+  for (const { reserve, side, amount } of up.peaks) {
+    const m = metas.get(reserve);
+    if (!m || m.unresolved) return null;
+    peaks[peakKey(side === "supply" ? side : "debt", reserve)] = {
+      amount: shiftDecimal(amount, m.decimals),
+      raw: amount,
+    };
+  }
+  return { ...up, peaks };
+}
+
 /** Histories of this many rows or fewer open in one read. The read takes the
  *  time of the 60 rows a longer one opens on (at 150 rows, 21 ms against 26
  *  for the older read), so a second read would only add time. The api
@@ -94,7 +118,12 @@ export const WHOLE_ROWS = 200;
 
 /** The reserves an answer's balances are in, whose names and scales it needs. */
 export const aaveFamilyLaneTokens = (up: AaveFamilyPlaceFields): string[] =>
-  [...(up.earlier?.held ?? []), ...(up.earlier?.touch?.held ?? []), ...(up.sinceZero ?? [])].map((l) => l.reserve);
+  [
+    ...(up.earlier?.held ?? []),
+    ...(up.earlier?.touch?.held ?? []),
+    ...(up.sinceZero ?? []),
+    ...(up.lastLife?.peaks ?? []),
+  ].map((l) => l.reserve);
 
 /** The keys of an api's place answer that both families have. */
 export interface AaveFamilyPlaceFields {
@@ -104,6 +133,9 @@ export interface AaveFamilyPlaceFields {
   earlier?: UpstreamEarlier;
   /** What each lane has moved since zero; absent as `earlier` is. */
   sinceZero?: UpstreamSinceZero[];
+  /** A closed account's last life, on a page's first read; absent as `earlier`
+   *  is, and from an account the api does not state it for. */
+  lastLife?: UpstreamLastLife;
   /** The rows are the whole history. */
   whole?: boolean;
 }
@@ -113,6 +145,7 @@ export const aaveFamilyPlaceOf = (up: AaveFamilyPlaceFields, wallet: string, met
   laneInterest: up.laneInterest ?? null,
   earlier: up.earlier ? aaveFamilyEarlierOf(up.earlier, wallet, metas) : null,
   sinceZero: up.sinceZero ? aaveFamilySinceZeroOf(up.sinceZero, metas) : null,
+  lastLife: up.lastLife ? aaveFamilyLifeOf(up.lastLife, metas) : null,
   whole: up.whole ?? null,
 });
 
@@ -149,6 +182,8 @@ export interface AaveFamilySeed {
    *  it last started from zero; null where the backend did not say. */
   earlier: AaveFamilyEarlier | null;
   sinceZero: SinceZeroLane[] | null;
+  /** A closed account's last life; null where the backend did not say. */
+  lastLife: AaveFamilyLife | null;
   /** The history is too long for the backend to read by place. */
   tooLong: boolean;
 }
@@ -165,6 +200,7 @@ export const aaveFamilySeed = (tail: AaveFamilySeed): AaveFamilySeed => ({
   whole: tail.whole,
   earlier: tail.earlier,
   sinceZero: tail.sinceZero,
+  lastLife: tail.lastLife,
   tooLong: tail.tooLong,
 });
 
@@ -176,21 +212,23 @@ export const placeSeed = (timeline: object | null) => {
     whole: place?.whole ?? null,
     earlier: place?.earlier ?? null,
     sinceZero: place?.sinceZero ?? null,
+    lastLife: place?.lastLife ?? null,
   };
 };
 
 /** The seed of a page that read no history by place. */
 export const NO_PLACE = { ...placeSeed(null), tooLong: false };
 
-/** A closed account is told by its last life, which takes its every event: one
- *  the older read holds whole opens on that read, so its words never change
- *  under a reader. */
+/** A closed account is told by its last life. Where the backend did not state
+ *  it, it takes the account's every event: one the older read holds whole opens
+ *  on that read, so its words never change under a reader. */
 export const opensOnWholeLife = (
-  { place, whole }: Pick<AaveFamilySeed, "place" | "whole">,
+  { place, whole, lastLife }: Pick<AaveFamilySeed, "place" | "whole" | "lastLife">,
   status: string | undefined,
 ): boolean =>
   !!place &&
   !whole &&
+  !lastLife &&
   heldEvents(placeAnswerOf(place)) < place.totalEvents &&
   !!status &&
   status !== "open" &&

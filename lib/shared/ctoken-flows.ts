@@ -282,6 +282,9 @@ export interface CTokenOpening {
   }[];
   /** Each market's first index after the stretch; null where none follows. */
   next: Record<string, { supply: IndexKnot | null; debt: IndexKnot | null }>;
+  /** The first price read on a market after the stretch, for an asset its events
+   *  left alone. */
+  after?: (CTokenRead & { market: string; ts: number })[];
 }
 
 /** The opening among the stretch's events, as one before them all. */
@@ -365,6 +368,8 @@ function priceAtOf(
     byBlock(m.market, m.price);
     byBlock(m.market, m.own);
   }
+  for (const { market, ts, ...r } of o.opening?.after ?? [])
+    push(market, { ...r, at: ts, day: Math.floor(ts / DAY_S) });
   for (const r of rows)
     if (r.price != null && r.price > 0)
       push(r.market, {
@@ -411,6 +416,7 @@ function blockClock(
   const exact = new Map<number, number>();
   for (const r of rows) exact.set(r.block, r.ts);
   for (const m of o.opening?.markets ?? []) if (m.own) exact.set(m.own.block, m.own.ts);
+  for (const r of o.opening?.after ?? []) exact.set(r.block, r.ts);
   const today = Math.floor((o.now ?? Infinity) / DAY_S);
   const closes = new Map<number, number>();
   for (const byDay of Object.values(o.dailyBlocks ?? {}))

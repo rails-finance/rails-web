@@ -140,7 +140,8 @@ function overviewCard(
     pending: waiting,
     tip: W.challengesTip,
   };
-  return { ...card, panel: [[...kept, expiry, challenges], []] };
+  // The page's notice states a running challenge with its dates.
+  return { ...card, notice: undefined, panel: [[...kept, expiry, challenges], []] };
 }
 
 /** An ended position's figures, its lifetime facts. */
@@ -164,7 +165,7 @@ function endedFigures(
     // the time it was open.
     ...(how === "denied" || how === "expired"
       ? []
-      : [openForFigure(span ? [span] : null, { label: W.openFor, tip: W.openForTip, unread: W.unread })]),
+      : [openForFigure(span, { label: W.openFor, tip: W.openForTip, unread: W.unread })]),
     ...(how === "denied"
       ? []
       : debt

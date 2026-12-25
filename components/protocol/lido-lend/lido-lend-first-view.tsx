@@ -27,6 +27,7 @@ import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import {
   GLANCE_NOT_READ,
+  NOT_READ,
   glanceShare,
   type FirstViewFigure,
   type FirstViewSlots,
@@ -226,9 +227,9 @@ function supplyFigures(
           {(mkt.supplyApy * 100).toFixed(2)}%
         </Prov>
       ) : (
-        "—"
+        NOT_READ
       ),
-      ...(live === null ? { pending: true } : {}),
+      ...(live === null ? { pending: true } : mkt ? {} : { unavailable: true as const }),
     },
     earned == null
       ? { label: W.earned, tip: missing, value: "—" }
@@ -293,7 +294,7 @@ function closedFigures(
   ) => (n == null ? { label, value: "—", tip: missing } : { label, value: amount(n, sym, info, digits), tip });
   const taken = life ? life.liquidations.length + life.settlements.length > 0 : status !== "closed";
   return [
-    openForFigure(life && [life], {
+    openForFigure(life, {
       label: W.openFor,
       tip: life?.reopened ? W.openForLastTip : W.openForTip,
       unread: missing,

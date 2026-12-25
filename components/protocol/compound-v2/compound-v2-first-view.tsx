@@ -7,7 +7,7 @@
 // the page's live Comptroller read; a closed account's figures from the
 // page's Lifetime flows.
 
-import { compoundV2CollateralFactorProv } from "@/lib/compound-v2/position-provenance";
+import { compoundV2CollateralFactorProv, compoundV2LiveDebtProv } from "@/lib/compound-v2/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
@@ -22,7 +22,12 @@ import {
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  NO_FIGURE_WHY,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
@@ -32,13 +37,16 @@ import {
 import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
+import { computeCompoundV2CardCaptions, type CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
+import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
+import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { ctokenStatedDebts, unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -71,6 +79,8 @@ export interface CompoundV2FirstViewProps {
   captions?: CompoundV2CardCaptions;
   /** The page's Lifetime flows (`useCompoundV2Flows`'s result). */
   flows: CTokenFlows & ClosedPeakFlows & { told?: Told };
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -118,8 +128,77 @@ export function CompoundV2HeadingMenuRows({
   );
 }
 
-export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, menu }: CompoundV2FirstViewProps) {
+/** The debts the live read finds in markets the account's events show none in. */
+function unlistedOf(v: CompoundV2PositionView, live: CompoundV2LiveRead, history: LoadedHistory | undefined) {
+  const chain = compoundV2LiveAnswer(live);
+  if (!chain) return [];
+  return unlistedDebts(
+    chain.markets.map((m) => ({
+      ...m,
+      key: m.market,
+      amount: m.borrowUnderlying ?? 0,
+      raw: m.borrowBalanceRaw ?? "0",
+    })),
+    v.borrows.map((b) => b.market),
+    history,
+    chain.blockNumber,
+    ctokenStatedDebts,
+  );
+}
+
+type Unlisted = ReturnType<typeof unlistedOf>;
+
+const cSymbolOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.cSymbol ?? market;
+
+/** An open account's debts are the live read's, those included: the headline
+ *  and the rate count them. */
+function withUnlisted(v: CompoundV2PositionView, unlisted: Unlisted): CompoundV2PositionView {
+  return {
+    ...v,
+    borrows: [
+      ...v.borrows,
+      ...unlisted.map((d) => ({
+        market: d.market,
+        symbol: d.symbol,
+        cSymbol: cSymbolOf(d.market),
+        decimals: d.decimals,
+        amount: d.amount,
+        amountRaw: d.raw,
+        live: true,
+      })),
+    ],
+  };
+}
+
+/** The borrow rate over every debt, at the read's rates and prices. */
+function rateOver(v: CompoundV2PositionView, markets: CompoundV2ChainResponse["markets"]) {
+  return computeCompoundV2CardCaptions({
+    ...v,
+    priceByMarket: Object.fromEntries(markets.flatMap((m) => (m.priceUsd != null ? [[m.market, m.priceUsd]] : []))),
+    ratesByMarket: Object.fromEntries(
+      markets.map((m) => [
+        m.market,
+        { ...v.ratesByMarket?.[m.market], borrowApr: m.borrowApr, supplyApr: m.supplyApr },
+      ]),
+    ) as CompoundV2PositionView["ratesByMarket"],
+  }).borrowRate;
+}
+
+export function CompoundV2FirstView({
+  v: served,
+  live,
+  captions: listed,
+  flows,
+  history,
+  priceAssets,
+  menu,
+}: CompoundV2FirstViewProps) {
   const told = useMemo(() => toldOf(flows), [flows]);
+  const unlisted = unlistedOf(served, live, history);
+  const extra = served.status === "open" && unlisted.length > 0;
+  const v = extra ? withUnlisted(served, unlisted) : served;
+  const captions =
+    extra && listed ? { ...listed, borrowRate: rateOver(v, compoundV2LiveAnswer(live)!.markets) } : listed;
   const card = useCompoundV2CardSlots({
     v,
     surface: "detail",
@@ -173,6 +252,20 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
             : null,
           unpriced,
           unread,
+          // Its debts are the read's, save one the read finds repaid.
+          reader: "Compound V2",
+          debts: v.borrows.length,
+          unlisted: unlisted.map((debt) => ({
+            debt,
+            info: compoundV2LiveDebtProv(
+              debt.symbol,
+              cSymbolOf(debt.market),
+              COMPOUND_V2_MARKET_BY_KEY[debt.market]?.ctoken,
+              serverReadOf(chain),
+            ),
+          })),
+          why: () =>
+            cv != null && !unread && !(chain!.collateralCapacityUsd! > 0) ? NO_FIGURE_WHY.nothingCounts : undefined,
           limitInfo,
           figures: FIGURES,
           // The debt at which the account can be liquidated, in dollars.

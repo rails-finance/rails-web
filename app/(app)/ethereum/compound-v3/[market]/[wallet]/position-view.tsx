@@ -433,6 +433,7 @@ export default function CompoundPositionView({
             v={cardView}
             live={live}
             flows={flows}
+            history={{ events: compoundEvents, folders: servedFolders }}
             priceAssets={stripAssets}
             menu={
               <DetailMenu

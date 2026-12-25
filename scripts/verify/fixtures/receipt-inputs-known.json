@@ -5,67 +5,24 @@
   "ebisu": [
     "min(ETH/USD × weETH/ETH, ETH/USD × weETH rate)"
   ],
-  "aave-v3": [
-    "Σ amount × price at block"
-  ],
-  "aave-v3-closed": [
-    "Σ amount × price at block"
-  ],
-  "aave-v4": [
-    "Σ amount × price at block"
-  ],
   "spark": [
-    "scaled × index now ÷ #e# − scaled × index then ÷ #e#",
-    "Σ amount × price at block"
+    "scaled × index now ÷ #e# − scaled × index then ÷ #e#"
   ],
   "morpho": [
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "Σ amount × price"
-  ],
-  "lido-lend": [
-    "Σ amount × price"
-  ],
-  "lido-lend-closed": [
-    "Σ amount × price"
+    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))"
   ],
   "makerdao": [
     "((duty + base) ÷ #²⁷)^(seconds in a year) − #",
     "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³"
   ],
-  "fluid": [
-    "Σ amount × price at block"
-  ],
-  "fx": [
-    "Σ amount × price at block"
-  ],
   "compound-v3": [
     "per-second rate × #"
   ],
-  "compound-v2": [
-    "after − before"
-  ],
-  "moonwell": [
-    "after − before"
-  ],
-  "alchemix": [
-    "Σ amount × price at block"
-  ],
-  "frankencoin": [
-    "Σ amount × price at block"
-  ],
   "frankencoin-closed": [
-    "after − before",
-    "Σ amount × price at block"
+    "after − before"
   ],
   "dolomite": [
-    "after − before",
     "borrow APR × utilisation × earnings rate"
-  ],
-  "llamalend": [
-    "Σ amount × price at block"
-  ],
-  "sky": [
-    "Σ amount × price at block"
   ],
   "lido": [
     "shares × postTotalPooledEther ÷ postTotalShares"

@@ -13,7 +13,7 @@ import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
 import { roundTurnover } from "@/lib/shared/flows-busy";
 import { shownUsd } from "@/lib/shared/shown-usd";
-import { leftOutWords, listWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
+import { highUnknown, leftOutWords, listWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 
 type Line =
@@ -50,7 +50,10 @@ interface Peak {
 }
 
 export interface CompoundV2Totals {
-  lines: [line: Line, market: string, tokens: number, usd: number, events: number, unpriced: number][];
+  /** `usd` is null where an event behind it has no price within 7 days, its priced
+   *  part in `pricedLines`. */
+  lines: [line: Line, market: string, tokens: number, usd: number | null, events: number, unpriced: number][];
+  pricedLines?: [line: Line, market: string, usd: number][];
   /** Events by the price they are valued at. */
   priced: { own: number; nearest: number; none: number };
   /** Events before the oracle priced in dollars. */
@@ -72,8 +75,11 @@ export interface CompoundV2Totals {
   peaks: [market: string, supply: string | null, debt: string][];
   /** A closed account's: what each side was worth on its best day. */
   peakValues: { collateral: Peak; debt: Peak } | null;
-  /** The most the collateral was worth, within a day too. */
+  /** The most the collateral was worth, within a day too: over the days that have
+   *  a price for all of it. */
   collateralHigh: number | null;
+  /** The days that do not, and the markets behind them. */
+  highLeftOut?: { days: number; assets: string[] };
   /** Each liquidation, and the owner's own repayment of the rest. */
   stories: [
     at: number,
@@ -216,8 +222,10 @@ export function compoundV2TotalsData(
   t: CompoundV2Totals,
   o: { borrower: boolean; txs: number; now: ReturnType<typeof collateralNow>; words: FlowWords },
 ): FlowsTotalsData {
+  const pricedPart = new Map(t.pricedLines?.map(([line, market, v]) => [`${line}|${market}`, v]));
   const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
-  const usd = (side: FlowSide) => into(side).reduce((sum, l) => sum + l[3], 0);
+  const usd = (side: FlowSide) =>
+    into(side).reduce((sum, l) => sum + (l[3] ?? pricedPart.get(`${l[0]}|${l[1]}`) ?? 0), 0);
   // Events with no price are left out; a side with no other has no figure.
   const left = (side: FlowSide) => leftOutWords(into(side).map((l) => ({ symbol: symbolOf(l[1]), events: l[5] })));
   const gap = (side: FlowSide) => left(side) !== "" && into(side).every((l) => l[5] >= l[4]);
@@ -230,7 +238,9 @@ export function compoundV2TotalsData(
     leftOut: left(side) || undefined,
   });
   const unpriced = o.now?.unpriced ?? [];
-  const high = !o.now || unpriced.length > 0 ? 0 : Math.max(o.now.usd, t.collateralHigh ?? 0);
+  const noHigh = t.highLeftOut?.days ? t.highLeftOut.assets.map(symbolOf) : [];
+  const unknown = noHigh.length > 0 && t.collateralHigh == null;
+  const high = !o.now || unknown || unpriced.length > 0 ? 0 : Math.max(o.now.usd, t.collateralHigh ?? 0);
   const ratio = high > 0 ? deposited / high : 0;
   return {
     deposited: gap("collateral") ? NO_FIGURE : formatFlowUsd(deposited),
@@ -246,7 +256,11 @@ export function compoundV2TotalsData(
           }
         : left("collateral") !== ""
           ? { turnoverWhy: TURNOVER_LEFT_OUT }
-          : {}),
+          : unknown
+            ? { turnoverWhy: highUnknown([...new Set(noHigh)]) }
+            : noHigh.length > 0
+              ? { turnoverPart: true as const }
+              : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",

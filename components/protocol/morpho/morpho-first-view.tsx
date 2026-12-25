@@ -26,7 +26,12 @@ import {
   type MorphoPast,
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
-import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import {
+  cardFirstViewSlots,
+  FirstViewWithReceipts,
+  NO_FIGURE_WHY,
+  openForFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   GLANCE_NOT_READ,
   glanceShare,
@@ -36,13 +41,16 @@ import {
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { morphoHasDebt } from "@/lib/morpho/position-legs";
+import { formatNumber } from "@/lib/utils/format";
+import { unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { morphoPositionDigits } from "@/lib/morpho/position-digits";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { morphoHasSupply } from "@/lib/morpho/position-legs";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
-import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
+import { morphoCurrentDebtProv, morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import {
   capacityProv,
@@ -58,6 +66,7 @@ import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { positionName } from "@/lib/shared/position-name";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -67,7 +76,7 @@ const PROV_EXEMPT =
 const ROOM = "Room to borrow";
 const FIGURES = [
   { id: "health-factor", label: MORPHO_TERMS.healthFactor, debt: true },
-  { id: "borrow-rate", label: MORPHO_TERMS.borrowRate, debt: true },
+  { id: "borrow-rate", label: MORPHO_TERMS.borrowRate, debt: true, unpriced: true },
   { id: "room-to-borrow", label: ROOM },
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
@@ -233,10 +242,23 @@ export interface MorphoFirstViewProps
    *  with nothing fresh. */
   live: MorphoChainPositionResponse | null | undefined;
   past: MorphoPast;
+  /** The index's row has the position owing. */
+  indexOwes?: boolean;
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
   /** A closed position's prices are its closing block's. */
   pricesAt?: PricesAt;
   menu: ReactNode;
+}
+
+/** What the borrow shares owe at the market's totals, rounded up as Morpho
+ *  does. */
+function owedRaw(c: MorphoChainPositionResponse): string {
+  const shares = BigInt(c.totalBorrowSharesRaw || "0");
+  if (shares === BigInt(0)) return "0";
+  const owed = BigInt(c.borrowSharesRaw) * BigInt(c.totalBorrowAssetsRaw);
+  return ((owed + shares - BigInt(1)) / shares).toString();
 }
 
 export function MorphoFirstView({
@@ -248,9 +270,30 @@ export function MorphoFirstView({
   menu,
   externalActivity,
   liveEmpty,
+  indexOwes = true,
+  history,
 }: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
+  // Borrow shares at or under the dust line are no debt, as on the page.
+  const unlisted =
+    chain && morphoHasDebt(chain.borrowSharesRaw)
+      ? unlistedDebts(
+          [
+            {
+              key: "loan",
+              symbol: v.loanSymbol,
+              amount: chain.currentDebt,
+              raw: owedRaw(chain),
+              decimals: chain.loanDecimals,
+            },
+          ],
+          indexOwes ? ["loan"] : [],
+          history,
+          chain.blockNumber,
+          (d) => [["loan", d.debtAfter ?? d.borrowedAfter]],
+        )
+      : [];
   const noun = POSITION_NOUN.morpho;
   const lltv = chain?.lltv ?? (v.lltv > 0 ? v.lltv : null);
   // A position liquidated in part can be closed by its owner later.
@@ -309,10 +352,35 @@ export function MorphoFirstView({
           }
         : {}),
     },
+    live: chain && {
+      reader: "Morpho",
+      block: chain.blockNumber,
+      holds: chain.collateral > 0,
+      // The balance shown can round to nothing: no debt to disagree over.
+      ...((v.currentDebt?.amount ?? v.borrowed) > 0 ? { owes: chain.currentDebt > 0 } : {}),
+      unlisted: unlisted.map((debt) => ({
+        debt,
+        info: morphoCurrentDebtProv(
+          debt.symbol,
+          formatNumber(Number(chain.borrowSharesRaw)),
+          chain.totalBorrowAssetsRaw,
+          chain.totalBorrowSharesRaw,
+          { marketId: v.marketId, chainId: MAINNET_CHAIN_ID },
+        ),
+      })),
+    },
+    why: (id) =>
+      !chain
+        ? undefined
+        : id === "liquidation-drop" && pastLiquidationLine(chain.healthFactor)
+          ? NO_FIGURE_WHY.pastLine
+          : id !== "borrow-rate" && chain.currentDebt > 0 && !(chain.collateral > 0)
+            ? NO_FIGURE_WHY.nothingCounts
+            : undefined,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
     closedFigures: [
-      openForFigure(life?.to != null ? [life] : null, {
+      openForFigure(life?.to != null ? life : null, {
         label: W.openFor,
         tip: reopened ? W.openForLastTip : W.openForTip,
         unread: W.unread,
@@ -363,7 +431,8 @@ export function MorphoFirstView({
             ...h,
             tip: headlineTip(v, h),
             said: told(h),
-            ...(empty ? { value: "None" } : {}),
+            // A closed position that never borrowed has no peak debt.
+            ...(empty || (h.hook === "peak-debt" && v.peakBorrowed === 0 && h.value === "—") ? { value: "None" } : {}),
           })),
           ...(empty
             ? {
@@ -389,11 +458,11 @@ export function MorphoFirstView({
             if (f.label === MORPHO_TERMS.borrowRate) return withYearlyCost(f, v, chain);
             if (f.label !== ROOM) return f;
             const idle = v.status === "open" && chain?.currentDebt === 0 && chain.maxBorrow > 0;
+            if (!idle && (f.unavailable || f.value === "—")) return f;
             const room = idle ? roomWithNoDebt(chain) : f.value;
-            if (room === "—") return f;
             return {
               ...f,
-              ...(idle ? { tip: W.roomNoDebtTip } : {}),
+              ...(idle ? { tip: W.roomNoDebtTip, unavailable: undefined } : {}),
               value: (
                 <>
                   {room} {v.loanSymbol}

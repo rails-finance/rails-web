@@ -1,7 +1,7 @@
 "use client";
 
 // What a SparkLend account's page states above its strip: a Pool read that is
-// out or disagrees with the index's balances, that an account with no debt cannot be
+// out, that an account with no debt cannot be
 // liquidated, a debt with no collateral left, what happens next past the
 // liquidation line, and the loan-to-value against the Max LTV. The words are
 // content/spark/event-prose.yaml's `position_words`.
@@ -35,16 +35,9 @@ export function SparkAccountNotice({
   if (view.status !== "open") return null;
   if (!chain) return view.hfRead === "unread" ? <Line>{positionNodes("unread")}</Line> : null;
   const owes = chain.totalDebtUsd > 0;
-  // The index's balances trail the live read: the Pool can read no debt where
-  // the page still shows some.
-  if (!owes && view.healthFactor == null && view.borrows.length > 0)
-    return (
-      <Line>
-        <span data-spark-pool-no-debt="">
-          {positionNodes("no_debt_read", { block: chain.blockNumber.toLocaleString("en-US") })}
-        </span>
-      </Line>
-    );
+  // The Pool reads no debt where the page still shows one: the overview says so
+  // under the balances (components/shared/first-view/live-differs.tsx).
+  if (!owes && view.healthFactor == null && view.borrows.length > 0) return null;
   if (!owes) return chain.healthFactor == null ? <Line>{positionNodes("no_debt")}</Line> : null;
   if (noCollateralLeft(chain)) return <Line>{positionNodes("no_collateral")}</Line>;
   const limit = borrowLimit(chain);

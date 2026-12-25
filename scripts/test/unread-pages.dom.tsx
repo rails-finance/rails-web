@@ -98,6 +98,7 @@ const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any) =>
           whole: null,
           earlier: null,
           sinceZero: null,
+          lastLife: null,
           tooLong: false,
         },
         wallet: spark.wallet,

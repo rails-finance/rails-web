@@ -61,7 +61,8 @@ test("the Lifetime flows receipts trace their operands", () => {
   for (const side of ["collateral", "debt"]) {
     for (const p of [
       F.flowRemainderProv("Remainder", side, "the event"),
-      F.flowOpeningProv("Opening", side),
+      F.flowOpeningProv({ label: "Opening" }, side),
+      F.flowOpeningProv({ label: "Opening", unpriced: ["WETH"] }, side),
       F.flowInterestUsdProv("Interest", "the event"),
       F.ledgerAssetUsdProv("Interest", "WETH", "the event", "interest"),
       F.ledgerAssetUsdProv("Market move", "WETH", "the event", "market"),

@@ -9,7 +9,7 @@
 
 import { useMoonwellDeployment } from "@/lib/moonwell/deployment-context";
 import { moonwellCollateralFactorProv } from "@/lib/moonwell/position-provenance";
-import { serverReadOf } from "@/lib/shared/server-head-read";
+import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -21,7 +21,12 @@ import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { useMoonwellCardSlots, type MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  NO_FIGURE_WHY,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
@@ -30,11 +35,13 @@ import {
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
-import type { MoonwellCardCaptions } from "@/lib/moonwell/economics";
+import { computeMoonwellCardCaptions, type MoonwellCardCaptions } from "@/lib/moonwell/economics";
+import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { ctokenStatedDebts, unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -59,6 +66,8 @@ export interface MoonwellFirstViewProps {
   captions?: MoonwellCardCaptions;
   /** The page's Lifetime flows (`useMoonwellFlows`'s result). */
   flows: CTokenFlows & ClosedPeakFlows;
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -103,7 +112,56 @@ export function MoonwellHeadingMenuRows({
   );
 }
 
-export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu }: MoonwellFirstViewProps) {
+/** The debts the live read finds in markets the account's events show none in,
+ *  as the account's rows have them. */
+function unlistedOf(v: MoonwellPositionView, live: MoonwellLiveRead, history: LoadedHistory | undefined) {
+  const chain = moonwellLiveAnswer(live);
+  if (!chain) return [];
+  return unlistedDebts(
+    chain.markets.map((m) => ({
+      ...m,
+      key: m.market,
+      address: m.underlying,
+      amount: m.borrowUnderlying,
+      raw: m.borrowBalanceRaw,
+      amountRaw: m.borrowBalanceRaw,
+      live: true,
+    })),
+    v.borrows.map((b) => b.market),
+    history,
+    chain.blockNumber,
+    ctokenStatedDebts,
+  );
+}
+
+/** The borrow rate over every debt, at the read's rates and prices. */
+function rateOver(v: MoonwellPositionView, markets: MoonwellChainResponse["markets"]) {
+  return computeMoonwellCardCaptions({
+    ...v,
+    priceByAddress: Object.fromEntries(
+      markets.flatMap((m) => (m.priceUsd != null ? [[m.underlying.toLowerCase(), m.priceUsd]] : [])),
+    ),
+    ratesByMarket: Object.fromEntries(
+      markets.map((m) => [m.market, { borrowApr: m.borrowApr, supplyApr: m.supplyApr }]),
+    ),
+  }).borrowRate;
+}
+
+export function MoonwellFirstView({
+  v: served,
+  live,
+  captions: listed,
+  flows,
+  history,
+  priceAssets,
+  menu,
+}: MoonwellFirstViewProps) {
+  const unlisted = unlistedOf(served, live, history);
+  // An open account's debts are the live read's, those included: the headline
+  // and the rate count them.
+  const extra = served.status === "open" && unlisted.length > 0;
+  const v = extra ? { ...served, borrows: [...served.borrows, ...unlisted] } : served;
+  const captions = extra && listed ? { ...listed, borrowRate: rateOver(v, moonwellLiveAnswer(live)!.markets) } : listed;
   const card = useMoonwellCardSlots({
     v,
     surface: "detail",
@@ -163,6 +221,14 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
               }
             : null,
           unpriced,
+          // Its debts are the read's, save one the read finds repaid.
+          reader: "Moonwell",
+          debts: v.borrows.length,
+          unlisted: unlisted.map((debt) => ({
+            debt,
+            info: stampServerRead(dep.card.debt(debt, dep.market(debt.market, debt.symbol)), serverReadOf(chain)),
+          })),
+          why: () => (chain && !(chain.collateralCapacityUsd > 0) ? NO_FIGURE_WHY.nothingCounts : undefined),
           limitInfo,
           figures: FIGURES,
           said: saidSides(v, card),

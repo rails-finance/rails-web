@@ -83,7 +83,7 @@ import {
   type Grid,
 } from "@/lib/shared/asset-chart-grid";
 import { formatPrice, priceAxisLabels, type FlowPriceSeries } from "@/lib/shared/flows-price";
-import { formatFlowToken, formatFlowUsd, type FlowModel } from "@/lib/shared/flows-timeline";
+import { drawnHeld, drawnLive, formatFlowToken, formatFlowUsd, type FlowModel } from "@/lib/shared/flows-timeline";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
 /** The value pane, a side's pane where the sides have no common unit, and
@@ -191,7 +191,7 @@ function sideVerts(model: FlowModel, scale: LineScale, k: Side, today: number): 
     i < n - 1 &&
     ((model.stale.get(pts[i].to - startDay) ?? []).some((x) => x.side === k) ||
       (model.unsure.get(pts[i].to - startDay) ?? []).some((x) => x.side === k));
-  const firstClose = model.valued[0] ?? { collateral: model.live.collateralUsd, debt: model.live.debtUsd };
+  const firstClose = model.valued.length > 0 ? drawnHeld(model, 0) : drawnLive(model);
   const push = (ts: number, value: number | null, kind: Seg) => {
     if (out.v.length) out.kind.push(kind);
     out.v.push([ts, value]);

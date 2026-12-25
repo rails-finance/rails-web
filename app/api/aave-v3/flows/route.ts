@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     const hop = routeBoxHop(RAILS_API_URL, readerIpFromRequest(request));
-    const qs = new URLSearchParams({ wallet: wallet.toLowerCase(), market });
+    const qs = new URLSearchParams({ wallet: wallet.toLowerCase(), market, near: "1" });
     const response = await fetch(`${hop.baseUrl}/api/aave-v3/flows/daily?${qs.toString()}`, { headers: hop.headers });
     if (!response.ok) {
       return NextResponse.json({ error: `Backend error: ${response.statusText}` }, { status: response.status });

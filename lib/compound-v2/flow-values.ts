@@ -30,15 +30,23 @@ export type CompoundV2ValueDay = [
   at: number,
   /** The most the collateral was worth after one of its events. */
   high: number | null,
-  lines: [line: string, market: string, usd: number, tokens: number, events: number, unpriced: number][],
+  /** `usd` null where an event behind it has no price within 7 days. */
+  lines: [line: string, market: string, usd: number | null, tokens: number, events: number, unpriced: number][],
   balances: [market: string, side: 0 | 1, amount: number, index: number | null][],
   prices: [market: string, usd: number, block: number, at: number][],
   /** Events valued at another block's price: that block, or 0 for none. */
   others: [market: string, side: 0 | 1, block: number, priceBlock: number][],
+  /** The priced part of each null line. */
+  pricedLines?: [line: string, market: string, usd: number][],
+  /** The markets for want of whose price `high` is null. */
+  noHigh?: string[],
 ];
 
 export interface CompoundV2Values {
   totalEvents: number;
+  /** The rule's days, where the answer keeps it: an older server's price is the
+   *  nearest one however far. */
+  priceDays?: number;
   days: CompoundV2ValueDay[];
   /** Each market's index at the first and last event of each day. */
   indexes: Record<string, { supply: IndexKnot[]; debt: IndexKnot[] }>;
@@ -53,10 +61,12 @@ function dayRows(v: CompoundV2Values, keys: readonly string[], strip: CompoundV2
   const cum: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
   const byAsset = new Map<string, number>();
   const was = new Map<string, readonly [usd: number, tokens: number, events: number, unpriced: number]>();
-  return v.days.map(([day, events, , at, high, lines, balances, prices, others]): FlowDayRow => {
+  return v.days.map(([day, events, , at, high, lines, balances, prices, others, pricedLines, noHigh]): FlowDayRow => {
+    const pricedPart = new Map(pricedLines?.map(([line, market, usd]) => [`${line}|${market}`, usd]));
     const cells = new Map<string, { bucket: string; symbol: string }>();
-    const legs = lines.map(([line, market, ...now]) => {
+    const legs = lines.map(([line, market, value, ...rest]) => {
       const k = `${line}|${market}`;
+      const now = [value ?? pricedPart.get(k) ?? 0, ...rest] as const;
       const [usd0, tokens0, events0, unpriced0] = was.get(k) ?? [0, 0, 0, 0];
       was.set(k, now);
       const [usd, tokens, n, unpriced] = now;
@@ -87,7 +97,9 @@ function dayRows(v: CompoundV2Values, keys: readonly string[], strip: CompoundV2
     for (const [market, side, block, priceBlock] of others) {
       const why = priceBlock
         ? `${nearestPriceNote(priceBlock, block)}: no price is read at this block.`
-        : "no price is read at this block, nor at any row on its market.";
+        : v.priceDays != null
+          ? `no price is read at this block, nor within ${v.priceDays} days of it.`
+          : "no price is read at this block, nor at any row on its market.";
       unsure.set(`${side}|${market}|${why}`, { side: SIDE[side], why, symbol: symbolOf(market), held: true });
     }
     return {
@@ -105,7 +117,11 @@ function dayRows(v: CompoundV2Values, keys: readonly string[], strip: CompoundV2
       cumAsset: [...cells].map(([k, c]) => ({ ...c, usd: byAsset.get(k)! })),
       ...(unsure.size ? { unsure: [...unsure.values()] } : {}),
       legs,
-      ...(high != null ? { collateralHigh: high } : {}),
+      ...(high != null
+        ? { collateralHigh: high }
+        : noHigh?.length
+          ? { noHigh: [...new Set(noHigh.map(symbolOf))] }
+          : {}),
     };
   });
 }
@@ -158,7 +174,7 @@ export function compoundV2ValuesTimeline(
     const { symbol, underlying } = COMPOUND_V2_MARKET_BY_KEY[m] ?? {};
     if (symbol && underlying) addresses[symbol] ??= underlying;
   }
-  return ctokenLifeTimeline(
+  const timeline = ctokenLifeTimeline(
     {
       days: dayRows(
         v,
@@ -175,4 +191,5 @@ export function compoundV2ValuesTimeline(
     },
     o,
   );
+  return timeline && v.priceDays != null ? { ...timeline, near: true } : timeline;
 }

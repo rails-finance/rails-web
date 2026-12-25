@@ -46,6 +46,7 @@ import {
 } from "@/lib/shared/flows-timeline-provenance";
 import { apportionDollars, NO_FIGURE, sideSumRows, sumBasis, wholeUsd } from "@/lib/shared/flows-sum";
 import { roundAway } from "@/lib/shared/shown-usd";
+import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
   FlowAssetHeld,
   FlowHatch,
@@ -416,7 +417,7 @@ export function SegmentTipBody({
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
-  const share = withShare && st.total > 0 ? (seg.value / st.total) * 100 : null;
+  const share = withShare ? barShare(st, seg) : null;
   const pct =
     share == null ? null : share > 0 && share < 1 ? "under 1%" : `${Math.round(share).toLocaleString("en-US")}%`;
   return (
@@ -431,7 +432,7 @@ export function SegmentTipBody({
         <span>{seg.label}</span>
         <span className="ml-auto tabular-nums">
           <Prov info={flowSegmentProv(seg, side, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
-            {wholeUsd(seg.value, unit)}
+            {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
       </div>
@@ -495,7 +496,7 @@ export function SegmentPanelBody({
         <span>{title}</span>
         <span className="ml-auto tabular-nums">
           <Prov info={flowSegmentProv(seg, side, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
-            {wholeUsd(seg.value, unit)}
+            {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
       </div>
@@ -574,7 +575,7 @@ function SideSumTable({
     kind === "rest"
       ? flowRemainderProv(seg.label, side, when, seg.note, seg.market)
       : kind === "opening"
-        ? flowOpeningProv(seg.label, side)
+        ? flowOpeningProv(seg, side, unit)
         : flowSegmentProv(seg, side, when, isLive, daily, unit);
   return (
     <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "var(--rb-tooltip-border)" }}>

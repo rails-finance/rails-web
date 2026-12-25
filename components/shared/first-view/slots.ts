@@ -238,6 +238,12 @@ export interface FirstViewSlots {
   outcome?: FirstViewOutcome | null;
   /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
+  /** What a reader must know of the balances, directly under them: the card's
+   *  notice, or that the live read no longer finds them. */
+  notice?: ReactNode;
+  /** The live read no longer finds a balance shown: the summary says them as
+   *  the last event's. */
+  past?: boolean;
   /** The family's own summary, in place of the shared one
    *  (`FirstViewSummary`); absent, the shared one. */
   summary?: ReactNode;
@@ -366,6 +372,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
   return {
     ...own,
     ...(own.glance?.unavailable && reading ? { glance: { ...own.glance, unavailable: undefined, pending: true } } : {}),
+    ...(own.notice === undefined && card.notice ? { notice: card.notice } : {}),
     heading: { name: card.name, ...heading, status: card.status },
     headlines: lead.map((h) => ({
       hook: h.id,

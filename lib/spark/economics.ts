@@ -97,7 +97,7 @@ export function unpricedSparkFlowAddresses(
 
 /** The family's liquidation read (lib/aave-family/liquidation-read.ts). */
 export const sparkLiquidationRead = (
-  view: SparkPositionView,
+  view: Parameters<typeof liquidationRead>[0],
   notCollateral: ReadonlySet<string> | null,
 ): LiquidationRead => liquidationRead(view, notCollateral);
 

@@ -27,6 +27,7 @@ import {
   hasParts,
   isGap,
   symbolsOf,
+  servedParts,
   sideStateFor,
   unitOf,
   type BucketLegs,
@@ -458,7 +459,7 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   // the transaction, or the whole day where the totals are its close. A served
   // series states no legs: no line can list them.
   onRead(cum, "parts", () => {
-    if (!model.hasLegs) return { legs: {}, unpriced: {} };
+    if (!model.hasLegs) return servedParts(row);
     if (!exact) return partsTo(model, sums, ri, []);
     const own: FlowLeg[] = [];
     for (const i of index.days.get(dayOf(ev.ts)) ?? [])

@@ -15,6 +15,7 @@ import {
   liquidationNote,
   openForFigure,
   type CardFigure,
+  NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
@@ -28,6 +29,7 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { Provenance } from "@/components/shared/provenance";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import { formatDate } from "@/lib/date";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import {
   AAVE_FAMILY_STATUS_WORD,
@@ -59,6 +61,15 @@ interface AccountProps {
   /** The sides with an asset that has no price, which the read's totals leave
    *  out. */
   unpriced?: { held: boolean; owed: boolean };
+  /** What was read, where the page's balances are its events' and can fall
+   *  behind it ("The Pool"): a side the read no longer finds is said. */
+  reader?: string;
+  /** The debts the read finds that the events do not show, with receipts. */
+  unlisted?: NonNullable<Parameters<typeof cardFirstViewSlots>[0]["live"]>["unlisted"];
+  /** How many debts the account has, those included. */
+  debts?: number;
+  /** Why a figure the read answered for has no value. */
+  why?: Parameters<typeof cardFirstViewSlots>[0]["why"];
   /** A read the glance's sides need, beside `chain`, ended with no answer. */
   unread?: boolean;
   /** The receipt of the liquidation threshold the glance marks, listed under
@@ -155,7 +166,7 @@ function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   return [
     !life && openedAt != null && last != null && last >= openedAt
       ? firstToLastFigure({ from: openedAt, to: last }, { label: w.firstToLast, tip: w.firstToLastTip })
-      : openForFigure(life ? [life] : null, {
+      : openForFigure(life, {
           label: w.openFor,
           tip: life && life.opened > 1 ? w.openForLastTip(life.opened) : w.openForTip,
           unread: w.unread,
@@ -198,7 +209,32 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
   const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
   const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
+  // Only a head that is collateral answers to the read's collateral, and an
+  // asset with no price is in neither total.
+  const backs = p.card.heads.some((h) => h.id === "collateral" && h.label === CARD_VOCAB.collateral);
+  const live =
+    p.reader && chain && !p.unread
+      ? {
+          reader: p.reader,
+          block: chain.blockNumber,
+          ...(backs && !p.noCollateral && !p.unpriced?.held && coll != null ? { holds: coll > 0 } : {}),
+          ...(!p.unpriced?.owed && debt != null ? { owes: debt > 0 } : {}),
+          unlisted: p.unlisted,
+        }
+      : null;
   const slots = cardFirstViewSlots({
+    live,
+    // A debt the read finds nothing behind has no room and no liquidation
+    // price. The rate stands on its own read.
+    why: (id) =>
+      p.why?.(id) ??
+      (id !== "borrow-rate" && chain && !p.unread && !p.unpriced?.held && coll === 0 && (debt ?? 0) > 0
+        ? NO_FIGURE_WHY.nothingCounts
+        : // The average weighs each debt by its price, and one the events do not
+          // show can have none.
+          id === "borrow-rate" && p.unlisted?.length && (p.debts ?? 0) > 1
+          ? "price unavailable"
+          : undefined),
     card: p.card,
     hook: p.hook,
     noun: p.noun,
@@ -291,22 +327,24 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
         )}
       </>
     ) : undefined;
-  const summary = suppliedOnly
-    ? fillNodes(
-        words.suppliedOnly,
-        { supplied: slots.headlines[0]?.value ?? "—" },
-        "the Aave family overview's summary",
-      )
-    : bare
+  const summary =
+    suppliedOnly && !props.unlisted?.length
       ? fillNodes(
-          words.noCollateral!,
-          { debt: slots.headlines[1]?.said ?? slots.headlines[1]?.value ?? "—" },
+          words.suppliedOnly,
+          { supplied: slots.headlines[0]?.value ?? "—" },
           "the Aave family overview's summary",
         )
-      : slots.summary;
-  // A side with no figure stays out of the summary.
+      : bare
+        ? fillNodes(
+            words.noCollateral!,
+            { debt: slots.headlines[1]?.said ?? slots.headlines[1]?.value ?? "—" },
+            "the Aave family overview's summary",
+          )
+        : slots.summary;
+  // A side with no figure stays out of the summary, and one the closed account
+  // never held says so.
   const headlines = slots.headlines.map((h) =>
-    open && h.value === "—" && !h.pending ? { ...h, unavailable: true as const } : h,
+    h.value !== "—" || h.pending ? h : open ? { ...h, unavailable: true as const } : { ...h, value: "None" },
   );
   return <FirstViewWithReceipts slots={{ ...slots, headlines, summary, note, map: map ?? null }} />;
 }

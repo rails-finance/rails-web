@@ -523,7 +523,10 @@ export default function AaveV3PositionDetail({
     () => (wholeHistory && !partial && statesChainBalances(aaveEvents) ? aaveV3Lives(aaveEvents) : null),
     [wholeHistory, partial, aaveEvents],
   );
-  const life = useMemo(() => aaveFamilyLastLife(lives, aaveEvents), [lives, aaveEvents]);
+  const life = useMemo(
+    () => (lives ? aaveFamilyLastLife(lives, aaveEvents) : seed.lastLife),
+    [lives, aaveEvents, seed.lastLife],
+  );
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, aaveEvents, servedFolders),
     [historyWindow, aaveEvents, servedFolders],
@@ -536,7 +539,7 @@ export default function AaveV3PositionDetail({
       lastLifeView(
         flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView,
         life,
-        lastLifeLiquidated(lives, aaveEvents),
+        lastLifeLiquidated(lives, aaveEvents, life),
       ),
     [pricedView, flowSeries, life, lives, aaveEvents],
   );
@@ -639,6 +642,7 @@ export default function AaveV3PositionDetail({
       }}
       market={market}
       chain={chain}
+      history={{ events: aaveEvents, folders: servedFolders }}
       life={life}
       liquidations={liquidations}
       openedAt={openedAt}

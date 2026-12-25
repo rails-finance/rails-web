@@ -352,6 +352,7 @@ export default function MoonwellPositionView({
             live={live}
             captions={captions ?? undefined}
             flows={flows}
+            history={{ events: moonwellEvents }}
             priceAssets={stripAssets}
             menu={
               <DetailMenu

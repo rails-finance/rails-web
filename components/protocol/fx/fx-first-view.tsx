@@ -234,7 +234,7 @@ function closedFigures(
         ? { label, value: null, tip, pending: true }
         : dash(label, W.failed);
   return [
-    openForFigure([life], {
+    openForFigure(life, {
       label: W.openFor,
       tip: life.reopened ? W.openForLastTip : W.openForTip,
       unread: W.unread,

@@ -41,6 +41,7 @@ import {
   type FlowTimeline,
 } from "@/lib/shared/flows-timeline";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
+import type { DayObs } from "@/lib/shared/price-series";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import { accountLives, type AccountLife } from "../aave-family/account-lives";
 import { AAVE_V3_SERVED_NOTE, aaveV3PriceNote } from "./price-notes";
@@ -224,6 +225,7 @@ export function lifetimeFromSeries(series: FlowSeries): ReserveFlows[] | undefin
     }
     return r;
   };
+  const priced = new Map(series.pricedLifetime?.map(([bucket, asset, usd]) => [`${bucket}|${asset}`, usd]));
   for (const [bucket, asset, amount, usd] of series.lifetime) {
     const leg = legOf[bucket];
     if (!leg || !(amount > 0)) continue;
@@ -231,7 +233,11 @@ export function lifetimeFromSeries(series: FlowSeries): ReserveFlows[] | undefin
     r[leg] = (r[leg] ?? 0) + amount;
     const at = (r.atEvent ??= {});
     const cur = at[leg] ?? { amount: 0, usd: 0 };
-    at[leg] = { amount: cur.amount + amount, usd: cur.usd + usd };
+    at[leg] = {
+      amount: cur.amount + amount,
+      usd: cur.usd + (usd ?? priced.get(`${bucket}|${asset}`) ?? 0),
+      ...(usd == null || cur.leftOut ? { leftOut: true as const } : {}),
+    };
   }
   for (const [asset, amount] of series.treasuryFees ?? []) {
     const r = get(asset);
@@ -285,19 +291,13 @@ export function aaveV3FlowTimeline(
   };
 }
 
-/** A price of 1 for every asset the legs name: what reads no value counts a
- *  leg whether it is priced or not. */
-export function unitPrices(legs: readonly FlowEventLeg[]): Record<string, number> {
-  const one: Record<string, number> = {};
-  for (const l of legs) if (l.address) one[l.address.toLowerCase()] = 1;
-  return one;
-}
+/** The legs at a price of 1 each: what reads no value counts a leg whether it
+ *  is priced or not. */
+export const unitPriced = (legs: FlowEventLeg[]): FlowEventLeg[] => legs.map((l) => ({ ...l, price: 1 }));
 
 /** The events with every leg counted, priced or not: for what reads no value. */
-function aaveV3UnvaluedEvents(events: BaseActivityEvent[]): FlowEvent[] {
-  const legs = events.filter(isAaveV3Event).flatMap((e) => aaveV3FlowLegs(e, new Set()));
-  return aaveV3FlowEvents(events, unitPrices(legs))?.events ?? [];
-}
+const aaveV3UnvaluedEvents = (events: BaseActivityEvent[]): FlowEvent[] =>
+  aaveV3FlowEvents(events, undefined, (ev, liqTxs) => unitPriced(aaveV3FlowLegs(ev, liqTxs)))?.events ?? [];
 
 /** The days these events fall on and the side each moved: the strip's marks
  *  under a filter. Its values are not read. */
@@ -339,13 +339,14 @@ export function aaveV3Lives(events: BaseActivityEvent[]): AccountLife[] {
 export function aaveV3FlowEvents(
   events: BaseActivityEvent[],
   todayPrices: Record<string, number> | undefined,
+  legsOf: typeof aaveV3FlowLegs = aaveV3FlowLegs,
 ): { events: FlowEvent[]; used: Set<string> } | null {
   const ordered = inChainOrder(events.filter(isAaveV3Event));
   if (ordered.length === 0) return null;
   const liqTxs = aaveV3LiquidationTxs(ordered);
   return flowEventsFromLegs(
     ordered,
-    (ev) => aaveV3FlowLegs(ev, liqTxs),
+    (ev) => legsOf(ev, liqTxs),
     (ev) => {
       const ctx = ev.context.data;
       // The balances the row states after it: a liquidation's supply figures
@@ -681,11 +682,17 @@ export function flowSeriesTimeline(
 ): FlowTimeline | null {
   if (series.days.length === 0) return null;
   const symbolOf = (a: string) => series.assets[a]?.symbol ?? a.slice(0, 8);
-  const days: FlowDayRow[] = series.days.map(([day, events, tick, cum, balances, prices, txs, cells, high]) => ({
+  const leftOut = new Map<number, NonNullable<FlowDayRow["leftOut"]>>();
+  for (const { day, bucket, symbol, events } of series.leftOut ?? [])
+    leftOut.set(day, [...(leftOut.get(day) ?? []), { bucket, symbol, events }]);
+  const days: FlowDayRow[] = series.days.map(([day, events, tick, cum, balances, prices, txs, cells, high, part]) => ({
     day,
     events,
     tick,
-    cum: Object.fromEntries(series.buckets.map((k, i) => [k, cum[i] ?? 0])),
+    cum: Object.fromEntries(
+      series.buckets.map((k, i) => [k, cum[i] ?? part?.cum?.find(([bucket]) => bucket === i)?.[1] ?? 0]),
+    ),
+    ...(leftOut.has(day) ? { leftOut: leftOut.get(day) } : {}),
     balances: balances.map(([side, asset, amount, index]) => ({
       side,
       asset,
@@ -695,16 +702,35 @@ export function flowSeriesTimeline(
     })),
     prices: prices.map(([asset, usd, ts]) => ({ asset, usd, ts })),
     ...(txs != null ? { txs } : {}),
-    ...(cells ? { cumAsset: cells.map(([i, symbol, usd]) => ({ bucket: series.buckets[i], symbol, usd })) } : {}),
-    ...(high != null ? { collateralHigh: high } : {}),
+    ...(cells
+      ? {
+          cumAsset: cells.map(([i, symbol, usd]) => ({
+            bucket: series.buckets[i],
+            symbol,
+            usd: usd ?? part?.cumAsset?.find(([bucket, s]) => bucket === i && s === symbol)?.[2] ?? 0,
+          })),
+        }
+      : {}),
+    ...(high != null ? { collateralHigh: high } : part?.high ? { noHigh: part.high.map(symbolOf) } : {}),
   }));
   const used = new Set<string>(series.buckets);
   return {
     buckets: bucketDefs.filter((b) => used.has(b.key)),
+    ...(series.priceDays != null ? { near: true as const } : {}),
     days,
-    live: live ?? { collateralUsd: series.live.collateralUsd, debtUsd: series.live.debtUsd },
+    live: live ?? {
+      collateralUsd: series.live.collateralUsd ?? series.live.pricedCollateralUsd ?? 0,
+      debtUsd: series.live.debtUsd ?? series.live.pricedDebtUsd ?? 0,
+      ...(series.live.old ? { old: series.live.old.map(([asset]) => asset) } : {}),
+    },
     todayPrices,
-    dailyPrices: Object.fromEntries(Object.entries(series.prices).map(([a, p]) => [a, p.obs])),
+    dailyPrices: Object.fromEntries(
+      Object.entries(series.prices).map(([a, p]) => [
+        a,
+        // A day whose last price is over 7 days old has none.
+        p.old ? [...p.obs, ...p.old.map(([from]): DayObs => [from, Number.NaN])] : p.obs,
+      ]),
+    ),
     priceSource: "AaveOracle, the last price recorded each day",
     today: series.today,
     totalEvents: series.totalEvents,

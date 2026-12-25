@@ -9,12 +9,15 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { ReactNode } from "react";
 import {
   firstViewFromCard,
+  NOT_READ,
   type FirstViewFigure,
   type FirstViewFromCard,
   type FirstViewGlance,
   type FirstViewOutcome,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import { liveDiffers, type LiveSides } from "@/components/shared/first-view/live-differs";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import {
   Prov,
@@ -37,31 +40,73 @@ export interface CardFigure {
   /** Says something only about a debt: left out where the position has
    *  none. */
   debt?: boolean;
+  /** Needs no price, so a missing price is not why it has no value (a rate,
+   *  a band). */
+  unpriced?: boolean;
+}
+
+/** Why a figure the read answered for has no value, in the figure's place. */
+export const NO_FIGURE_WHY = {
+  noDebt: "no debt",
+  /** Its collateral counts for nothing toward the borrowing limit. */
+  nothingCounts: "no collateral counts",
+  pastLine: "past the line now",
+  shutDown: "branch shut down",
+} as const;
+
+/** Why the figures with no value have none. */
+export interface FigureWhys {
+  /** The glance's reason: the read, or a price, that both rest on. */
+  glance?: true | string;
+  /** The family's word on one figure, by its id: null where its tip says why
+   *  and it keeps its "—", undefined where the family has none. */
+  why?: (id: string) => true | string | null | undefined;
+  /** The live read disagrees with the balances: the line under them is every
+   *  figure's reason. */
+  told?: boolean;
 }
 
 /** The ids to hand `firstViewFromCard` for `wanted`. */
 export const cardFigureIds = (wanted: readonly CardFigure[]): string[] =>
   wanted.flatMap((f) => (typeof f.id === "string" ? [f.id] : [...f.id]));
 
+/** A part of the card is a bar: what it lacks may still come. */
+const stillReads = (card: PositionCardSlots): boolean =>
+  card.surface === "detail" && [...card.heads, ...(card.panel ?? []).flat()].some((x) => x.pending);
+
 /** The overview's figures in `wanted`'s order, a row the card does not hold
- *  keeping its place with "—". `slots` was built with `figures` set to
+ *  keeping its place. One with no value says why (`whys`): "—" alone tells a
+ *  reader nothing. A missing row is a bar while the card still reads. `slots` was built with `figures` set to
  *  `wanted`'s ids: `firstViewFromCard` keeps their order and drops the
  *  missing ones (`cardFigureIds`). */
 export function cardFigures(
   card: PositionCardSlots,
   slots: FirstViewSlots,
   wanted: readonly CardFigure[],
+  whys: FigureWhys = {},
 ): FirstViewFigure[] {
   if (card.surface !== "detail") return slots.figures;
   const present = new Set([...card.heads.map((h) => h.id), ...(card.panel ?? []).flat().map((r) => r.id)]);
+  const reading = stillReads(card);
+  const told = (f: CardFigure, figure: FirstViewFigure): FirstViewFigure => {
+    if (figure.value !== "—" || figure.pending || whys.told) return figure;
+    const own = [f.id]
+      .flat()
+      .map((id) => whys.why?.(id))
+      .find((w) => w !== undefined);
+    if (own === null) return figure;
+    if (reading && !own) return { ...figure, value: null, pending: true };
+    const why = own ?? (whys.glance === true && f.unpriced ? NOT_READ : (whys.glance ?? NOT_READ));
+    return { ...figure, value: unavailableWords(why), unavailable: true };
+  };
   let k = 0;
   return wanted.map((f) => {
     const ids = typeof f.id === "string" ? [f.id] : f.id;
     const held = ids.filter((id) => present.has(id)).length;
-    if (held === 0) return { label: f.label, value: "—" };
+    if (held === 0) return told(f, { label: f.label, value: "—" });
     const figure = slots.figures[k];
     k += held;
-    return figure;
+    return told(f, figure);
   });
 }
 
@@ -88,44 +133,40 @@ export function spanWords(seconds: number): string {
   return `${(days / 365.25).toFixed(1)} years`;
 }
 
-type Life = { from: number; to: number | null };
-
-const dateRow = (label: string, at: number | null): ProvInput => ({
+const dateRow = (label: string, at: number, note?: string): ProvInput => ({
   label,
-  value: at != null ? pricedAtText(at) : "—",
+  value: pricedAtText(at),
   kind: "chain",
   pclass: "indexed",
+  ...(note ? { note } : {}),
 });
 
 /** The figure is `spanWords`: whole days up to 90, then months of 30.44 days
  *  up to 24, then years of 365.25. */
 const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.";
 
-const openForProv = (lives: readonly Life[]): Provenance => {
-  const one = lives.length === 1;
-  return {
-    kind: "derived",
-    via: one ? "from the dates of the position's opening and end" : "added up across the position's events",
-    summary: one
-      ? `Open for. The time from the position's opening to the event that left it holding nothing. ${SPAN_NOTE}`
-      : `Open for. The time from each opening of the position to the event that left it holding nothing, added up over its lives. ${SPAN_NOTE}`,
-    formula: one ? "emptied − opened" : "Σ (emptied − opened)",
-    inputs: lives.flatMap((l, i) => {
-      const nth = one ? "" : ` (life ${i + 1})`;
-      return [dateRow(`opened${nth}`, l.from), dateRow(`emptied${nth}`, l.to)];
-    }),
-  };
-};
+const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
 
-/** A closed position's "Open for": its lives (`to` null while open) added
- *  up; "—" with `unread` while the page has not read its whole history. */
+/** A closed position's "Open for": the life its page tells; "—" with `unread`
+ *  where the page has not read its whole history, and with NOT_ENDED where no
+ *  event ended the life (`to` null). */
 export function openForFigure(
-  lives: readonly Life[] | null,
+  life: { from: number; to: number | null } | null,
   words: { label: string; tip: string; unread: string },
 ): FirstViewFigure {
-  if (!lives) return { label: words.label, value: "—", tip: words.unread };
-  const open = lives.reduce((t, l) => t + Math.max(0, (l.to ?? l.from) - l.from), 0);
-  return { label: words.label, value: <Prov info={openForProv(lives)}>{spanWords(open)}</Prov>, tip: words.tip };
+  if (life?.to == null) return { label: words.label, value: "—", tip: life ? NOT_ENDED : words.unread };
+  const { from, to } = life;
+  const info: Provenance = {
+    kind: "derived",
+    via: "from the dates of two of the position's events",
+    summary: `Open for. ${words.tip} ${SPAN_NOTE}`,
+    formula: "emptied − opened",
+    inputs: [
+      dateRow("opened", from, "the date of the event that opened it"),
+      dateRow("emptied", to, "the date of the event that emptied it"),
+    ],
+  };
+  return { label: words.label, value: <Prov info={info}>{spanWords(to - from)}</Prov>, tip: words.tip };
 }
 
 const firstToLastProv = (span: { from: number; to: number }): Provenance => ({
@@ -166,6 +207,12 @@ export interface CardFirstViewSpec {
    *  id, drawn after its assets in the dropdown its press opens ("Supplied,
    *  not collateral" under Collateral). */
   besides?: FirstViewFromCard["besides"];
+  /** What the live read says of the two sides, where the page's balances are
+   *  its events'. Left out on a family whose balances are the read's. */
+  live?: LiveSides | null;
+  /** Why a figure the read answered for has no value (`FigureWhys.why`). A
+   *  family names each such case: one it does not name reads "not read". */
+  why?: FigureWhys["why"];
   /** The position owes nothing, where the card states a zero debt; unset,
    *  a debt head with no value says so. */
   noDebt?: boolean;
@@ -183,8 +230,10 @@ export interface CardFirstViewSpec {
   foot: FirstViewFromCard["foot"];
 }
 
+const isBorrowRate = (f: CardFigure) => [f.id].flat().some((id) => id === "borrow-rate" || id === "borrow-apr");
+
 /** A family's overview from its card: the amounts lead, the figures follow
- *  in order with "—" where unread; a position with no debt drops the debt
+ *  in order, one with no value saying why; a position with no debt drops the debt
  *  side, the glance and the debt's figures; a closed one shows its outcome
  *  in the glance's place, its peaks muted, its lifetime figures and how it
  *  ended. The map is the page's Map tab. */
@@ -194,12 +243,31 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   const ended = card.outcome != null;
   const [collHead, debtHead] = spec.headlines.open;
   const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
-  const figures = noDebt ? spec.figures.filter((f) => !f.debt) : spec.figures;
+  // A debt the read alone finds has its figures, though no headline.
+  const unlisted = !!spec.live?.unlisted?.length;
+  const debtless = noDebt && !unlisted;
+  // A head that says None states no balance for a read to disagree with.
+  const states = (id: string) =>
+    card.heads.some((h) => h.id === id && h.value != null && h.value !== "None" && !h.unavailable);
+  const reading = card.heads.some((h) => h.pending);
+  const differs =
+    !spec.live || (reading && !ended)
+      ? null
+      : ended
+        ? // A closed position shows no balance to differ: only a debt is said.
+          liveDiffers({ ...spec.live, holds: undefined, owes: undefined }, { holds: false, owes: false })
+        : liveDiffers(spec.live, { holds: states(collHead), owes: !noDebt && states(debtHead) });
+  // The read finds the debt shown gone: the line under it says so, and the rate
+  // of a debt no longer owed has no place in the figures or the summary.
+  const repaid = differs?.stale === true && spec.live?.owes === false && !unlisted && states(debtHead);
+  const figures = spec.figures.filter((f) => !(debtless && f.debt) && !(repaid && isBorrowRate(f)));
   const slots = firstViewFromCard(card, {
+    ...(differs ? { notice: differs.line } : {}),
     hook: spec.hook,
     noun: spec.noun,
     heading: spec.heading,
-    glance: ended || noDebt ? null : spec.glance,
+    // The bars would weigh balances the read no longer finds.
+    glance: ended || debtless || differs?.stale ? null : spec.glance,
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
@@ -207,7 +275,23 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     map: null,
     foot: spec.foot,
   });
-  if (!ended) return { ...slots, figures: cardFigures(card, slots, figures) };
+  if (!ended)
+    return {
+      ...slots,
+      ...(differs?.stale ? { past: true } : {}),
+      headlines: slots.headlines.map((h) =>
+        h.value === "—" && !h.pending && !differs && spec.glance?.unavailable === NOT_READ
+          ? stillReads(card)
+            ? { ...h, value: null, pending: true }
+            : { ...h, value: NOT_READ, unavailable: true as const }
+          : h,
+      ),
+      figures: cardFigures(card, slots, figures, {
+        glance: spec.glance?.unavailable,
+        why: spec.why,
+        told: differs?.stale,
+      }),
+    };
   const [coll, debt] = slots.headlines;
   const at = spec.endedAt ?? card.outcome?.dates?.[0]?.at;
   return {

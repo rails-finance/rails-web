@@ -38,12 +38,14 @@ import {
   useFlowUnit,
 } from "@/components/shared/lifetime-flows-tip";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
-import { leftOutOf, leftOutWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
+import { highUnknown, leftOutOf, leftOutWords, NO_FIGURE, spokenHeld, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   axisFor,
+  drawnHeld,
+  drawnLive,
   axisLabelOnPhone,
   dayStart,
   formatFlowToken,
@@ -62,7 +64,7 @@ import {
 import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
-import { flowBins, throughput, type FlowBin } from "@/lib/shared/flows-busy";
+import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
  *  headline, drawn on its own line over its bar, the bars 32px tall, and no
@@ -280,6 +282,8 @@ export type FlowsTotalsData = {
   turnover: number | null;
   /** Why the turnover is not stated, where the reader is told. */
   turnoverWhy?: string;
+  /** Days with events have no high: the turnover is over the others. */
+  turnoverPart?: true;
   /** The bars' window's first day, where the window is cut. */
   since: string | null;
   /** How each flow is priced, and the receipt's formula
@@ -306,6 +310,8 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   const left = (side: FlowSide) => {
     const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
     if (!model.rows.at(-1)?.left?.some((k) => keys.has(k))) return "";
+    const by = model.rows.at(-1)?.leftBy;
+    if (by) return leftOutWords([...keys].flatMap((k) => by[k] ?? []));
     return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
   };
   // How many events the inflows add up, and the first and last of them; the
@@ -332,6 +338,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   };
   const collLeft = left("collateral");
   const debtLeft = left("debt");
+  const high = highLeftOut(model);
   return {
     deposited: gapIn("collateral") ? NO_FIGURE : formatFlowUsd(t.deposited, unitOf(model, "collateral")),
     borrowed: !hasDebt
@@ -344,7 +351,13 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     txs: t.txs,
     unit: t.unit,
     turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
-    ...(collLeft ? { turnoverWhy: TURNOVER_LEFT_OUT } : {}),
+    ...(collLeft
+      ? { turnoverWhy: TURNOVER_LEFT_OUT }
+      : high.all
+        ? { turnoverWhy: highUnknown(high.assets) }
+        : high.days > 0 || todayShort(model)
+          ? { turnoverPart: true as const }
+          : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
@@ -356,7 +369,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 }
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
- *  "Turned over about 4 times". */
+ *  "Turned over about 4 times", "over the days with a price" where some have none. */
 export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
   const fig = (v: string, what: string, span: SumSpan | undefined) => (
     <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
@@ -382,7 +395,9 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
         </>
       </ExplainBullet>
       {t.turnover != null && (
-        <ExplainBullet data-flow-turnover="">Turned over about {count(t.turnover)} times</ExplainBullet>
+        <ExplainBullet data-flow-turnover="">
+          Turned over about {count(t.turnover)} times{t.turnoverPart && ", over the days with a price"}
+        </ExplainBullet>
       )}
       {t.turnoverWhy && <ExplainBullet data-flow-turnover="">{t.turnoverWhy}</ExplainBullet>}
     </>
@@ -523,22 +538,23 @@ export function Rescaled({
   const hues = useFlowHues();
   // Fixed per position: the most either side has held or owed at any stop.
   const sharedAxis = useMemo(() => {
-    let peak = Math.max(model.live.collateralUsd, model.live.debtUsd);
-    for (const v of model.valued) peak = Math.max(peak, v.collateral, v.debt);
+    const now = drawnLive(model);
+    let peak = Math.max(now.collateral, now.debt);
+    for (const v of model.valued.map((_, i) => drawnHeld(model, i))) peak = Math.max(peak, v.collateral, v.debt);
     return axisFor(peak);
   }, [model]);
   // Each bar on its own axis where the sides have no common unit.
   const axes = useMemo(() => {
     if (!model.sideUnits) return null;
-    const peak = { collateral: model.live.collateralUsd, debt: model.live.debtUsd };
-    for (const v of model.valued) {
+    const peak = drawnLive(model);
+    for (const v of model.valued.map((_, i) => drawnHeld(model, i))) {
       peak.collateral = Math.max(peak.collateral, v.collateral);
       peak.debt = Math.max(peak.debt, v.debt);
     }
     return { collateral: axisFor(peak.collateral), debt: axisFor(peak.debt) };
   }, [model]);
   const sides: FlowSide[] = hasDebt ? ["collateral", "debt"] : ["collateral"];
-  const live = { collateral: model.live.collateralUsd, debt: model.live.debtUsd };
+  const live = drawnLive(model);
   // The open side's panel follows the cursor, and closes while the bars are
   // greyed before their window.
   const [open, setOpen] = useState<{ side: FlowSide; keyboard: boolean } | null>(null);
@@ -585,7 +601,7 @@ export function Rescaled({
             <div className={`relative ${slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}`}>
               <div
                 role="img"
-                aria-label={`${word}: ${spokenUsd(shownNow(st), u)}.`}
+                aria-label={`${spokenHeld(st, word, u)}.`}
                 className="absolute inset-0 overflow-hidden rounded-md bg-sunken"
               >
                 {axis.ticks.slice(1).map((t) => (
@@ -598,7 +614,10 @@ export function Rescaled({
                 ))}
                 <span
                   className="absolute inset-y-0 left-0 block rounded-[3px] transition-all duration-200 ease-out motion-reduce:transition-none"
-                  style={{ width: `${Math.max(0, (st.now / axis.max) * 100)}%`, background: HUE[side] }}
+                  style={{
+                    width: `${Math.max(0, ((st.bar[0]?.width ?? 0) / axis.max) * 100)}%`,
+                    background: HUE[side],
+                  }}
                 />
               </div>
               {/* The whole track opens the side's panel, so a bar held near
@@ -607,9 +626,7 @@ export function Rescaled({
                 type="button"
                 className={`absolute inset-0 block cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!tip && open?.side === side ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 aria-label={
-                  tip
-                    ? `${st.bar[0].label}: ${spokenUsd(shownNow(st), u)}`
-                    : `${word}: ${spokenUsd(shownNow(st), u)}. Open how its flows add up.`
+                  tip ? spokenHeld(st, st.bar[0].label, u) : `${spokenHeld(st, word, u)}. Open how its flows add up.`
                 }
                 aria-expanded={open?.side === side}
                 aria-haspopup="dialog"
@@ -618,7 +635,7 @@ export function Rescaled({
               />
               {open?.side === side && (
                 <FlowPanelShell
-                  label={`${word}: ${spokenUsd(shownNow(st), u)}`}
+                  label={spokenHeld(st, word, u)}
                   anchor={() => document.querySelector<HTMLElement>(`[data-flow-seg="${side}-busy"]`)}
                   onClose={() => setOpen(null)}
                   focusOnOpen={open.keyboard}

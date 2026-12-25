@@ -15,7 +15,14 @@
 // Pure, tested offline (scripts/verify/verify-liquity-flows.ts,
 // scripts/verify/verify-lifetime-flows-state.ts).
 
-import { apportionSigned, LEFT_OUT_REST, NO_FIGURE, noPriceWords, wholeUsd } from "@/lib/shared/flows-sum";
+import {
+  apportionSigned,
+  LEFT_OUT_REST,
+  NO_FIGURE,
+  noPriceWords,
+  wholeUsd,
+  type LeftOut,
+} from "@/lib/shared/flows-sum";
 import {
   assetTokenSumFor,
   signedShownUsd,
@@ -87,6 +94,8 @@ export interface LedgerUsd {
   market?: MarketMove;
   /** A served series' line: the sentence its receipt states (`FlowWords.served`). */
   served?: string;
+  /** The events its dollars leave out, where it has no legs to say them. */
+  leftOutBy?: LeftOut;
 }
 
 export interface Ledger {
@@ -151,11 +160,23 @@ function noFigure(extra: Omit<LedgerUsd, "dollars" | "text" | "cents">): LedgerU
 const allLeftOut = (legs: readonly FlowLeg[]): string[] =>
   legs.every((l) => l.usd == null && l.leftOut) ? symbolsOf(legs) : [];
 
+/** What a served line's segment says in place of its legs; `less`, the event's legs,
+ *  for the line before it. */
+function servedSays(seg: FlowSegment | null | undefined, less: readonly FlowLeg[] = []): Partial<LedgerUsd> {
+  const out = seg?.leftOutBy?.map((o) => ({ ...o }));
+  for (const l of less) {
+    const of = l.usd == null && out?.find((o) => o.symbol === l.symbol && o.events > 0);
+    if (of) of.events -= 1;
+  }
+  const by = out?.filter((o) => o.events > 0);
+  return { ...(seg?.served ? { served: seg.served } : {}), ...(by?.length ? { leftOutBy: by } : {}) };
+}
+
 /** A line's dollars before the event: the line's less the event's, or no
  *  figure where the legs left have none. */
-function earlierUsd(cents: number, legs: FlowLeg[], unit?: FlowUnit): LedgerUsd {
+function earlierUsd(cents: number, legs: FlowLeg[], unit?: FlowUnit, says?: Partial<LedgerUsd>): LedgerUsd {
   const unpriced = allLeftOut(legs);
-  return unpriced.length > 0 ? noFigure({ unpriced, legs }) : centsUsd(toCents(cents), { legs }, unit);
+  return unpriced.length > 0 ? noFigure({ unpriced, legs }) : centsUsd(toCents(cents), { legs, ...says }, unit);
 }
 
 /** The legs of a line less the event's: one match per event leg. */
@@ -335,12 +356,13 @@ export function tokenLedger({
   /** A whole line's dollars in cents: its legs' sum, or no figure. */
   const lineCents = (u: UsdLine | undefined): LedgerUsd =>
     u?.unpriced?.length
-      ? noFigure({ unpriced: u.unpriced, legs: u.seg?.legs })
+      ? noFigure({ unpriced: u.unpriced, legs: u.seg?.legs, ...servedSays(u.seg) })
       : u?.none != null
         ? noFigure({ market: u.seg?.market ?? { none: u.none } })
         : centsUsd(u?.cents ?? 0, {
             ...(u?.seg?.legs ? { legs: u.seg.legs } : {}),
             ...(u?.seg?.market ? { market: u.seg.market } : {}),
+            ...servedSays(u?.seg),
           });
   const accrualLines: { key: string; before: string; label: string }[] = [];
   for (const l of sum.lines) {
@@ -376,8 +398,17 @@ export function tokenLedger({
           : centsUsd(evCents, { legs: part.legs });
         beforeUsd =
           lineUsd.cents == null
-            ? noFigure({ unpriced: lineUsd.unpriced, legs: legsLess(lineUsd.legs ?? [], part.legs) })
-            : earlierUsd(lineUsd.cents - evCents, legsLess(lineUsd.legs ?? [], part.legs));
+            ? noFigure({
+                unpriced: lineUsd.unpriced,
+                legs: legsLess(lineUsd.legs ?? [], part.legs),
+                ...servedSays(u?.seg, part.legs),
+              })
+            : earlierUsd(
+                lineUsd.cents - evCents,
+                legsLess(lineUsd.legs ?? [], part.legs),
+                undefined,
+                servedSays(u?.seg, part.legs),
+              );
       }
       if (beforeUnits !== 0) rows.push(row(l.key, l.key, words.before, "before", seg, beforeUnits, beforeUsd));
       else evUsd = lineUsd;
@@ -491,12 +522,16 @@ export function dollarLedger({
     });
   const lineUsd = (l: UsdLine): LedgerUsd =>
     l.unpriced?.length
-      ? noFigure({ unpriced: l.unpriced, legs: l.seg?.legs })
+      ? noFigure({ unpriced: l.unpriced, legs: l.seg?.legs, ...servedSays(l.seg) })
       : l.none != null
         ? noFigure({ market: l.seg?.market ?? { none: l.none } })
         : centsUsd(
             l.cents ?? 0,
-            { ...(l.seg?.legs ? { legs: l.seg.legs } : {}), ...(l.seg?.market ? { market: l.seg.market } : {}) },
+            {
+              ...(l.seg?.legs ? { legs: l.seg.legs } : {}),
+              ...(l.seg?.market ? { market: l.seg.market } : {}),
+              ...servedSays(l.seg),
+            },
             unit,
           );
   for (const l of lines) {
@@ -529,8 +564,24 @@ export function dollarLedger({
       if (whole.cents == null) {
         if (rest.length)
           row(l.key, l.key, words.before, "before", seg, noFigure({ unpriced: whole.unpriced, legs: rest }));
+        else if (servedSays(l.seg, part.legs).leftOutBy)
+          row(
+            l.key,
+            l.key,
+            words.before,
+            "before",
+            seg,
+            noFigure({ unpriced: whole.unpriced, ...servedSays(l.seg, part.legs) }),
+          );
       } else if (Math.abs(whole.cents - evCents) >= 0.005 || allLeftOut(rest).length > 0)
-        row(l.key, l.key, words.before, "before", seg, earlierUsd(whole.cents - evCents, rest, unit));
+        row(
+          l.key,
+          l.key,
+          words.before,
+          "before",
+          seg,
+          earlierUsd(whole.cents - evCents, rest, unit, servedSays(l.seg, part.legs)),
+        );
       row(`${l.key}#event`, l.key, words.event, "event", seg, evUsd);
     } else row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, whole);
   }
@@ -776,7 +827,7 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
           }),
         ),
       );
-    else if (rows.some((r) => r.usd?.legs?.some((g) => g.leftOut)))
+    else if (rows.some((r) => r.usd?.leftOutBy || r.usd?.legs?.some((g) => g.leftOut)))
       rows.push(marketRow(noFigure({ market: { none: LEFT_OUT_REST } })));
     else if (Math.abs(market) >= 0.005)
       rows.push(marketRow(centsUsd(market, { market: { cents: market, held: cents, lines: lineSum } })));
