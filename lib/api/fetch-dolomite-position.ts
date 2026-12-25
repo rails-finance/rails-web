@@ -54,6 +54,8 @@ export interface DolomiteChainBalance {
   marginPremium: number | null;
   /** Borrow APR (%) — getMarketInterestRate × seconds/year, at head. */
   borrowAprPct: number | null;
+  /** getMarketInterestRate, a raw 1e18 integer. */
+  borrowRatePerSecond?: string | null;
   /** Supply APR (%) — borrow × utilisation × earningsRate. */
   supplyAprPct: number | null;
   /** Borrowed ÷ supplied in this market (fraction). Null where not read. */

@@ -231,6 +231,7 @@ export async function loadDolomitePositionFromChain(
         valueUsd: priceUsd != null ? Math.abs(weiScaled) * priceUsd : null,
         marginPremium: premium,
         borrowAprPct,
+        borrowRatePerSecond: rateRaw?.value.toString() ?? null,
         supplyAprPct,
         utilisation,
         isClosing: ok<boolean>(second[base + 5]),
