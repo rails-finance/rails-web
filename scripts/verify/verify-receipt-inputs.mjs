@@ -11,7 +11,8 @@
 // scripts/verify/fixtures/receipt-inputs-known.json holds the receipts known to
 // fall short, by page, each figure in a formula as "#". A receipt that falls short and is
 // not in it fails, and so does an entry no receipt needs any more, so the list
-// only gets shorter.
+// only gets shorter. Its "polaris (frozen)" entries are a record alone: Polaris
+// stays as it is (decision 0074), and no page here is one of its.
 //
 //   BASE=http://localhost:3000 node scripts/verify/verify-receipt-inputs.mjs
 //   PAGES=morpho,fluid …      these pages, no others (run-all.mjs runs it in parts)

@@ -96,5 +96,10 @@
   ],
   "lido": [
     "shares × postTotalPooledEther ÷ postTotalShares, from the last oracle report"
+  ],
+  "polaris (frozen)": [
+    "(rate after − rate before) × #",
+    "timestamp after − timestamp before",
+    "to.ordinal − from.ordinal"
   ]
 }
