@@ -35,12 +35,12 @@ const render = (series, levels) =>
       }),
     ),
   ).replace(/<!-- -->/g, "");
-const words = (series, today = DAY) =>
+const words = (series, today = DAY, from = DAY - 5) =>
   renderToString(
     h(PriceInWords, {
       series: [series],
       selected: series,
-      alone: lineLess(series, pricePieces(series, DAY - 5, DAY), DAY - 5),
+      alone: lineLess(series, pricePieces(series, from, DAY), from, DAY),
       today,
       onPick: () => {},
     }),
@@ -69,8 +69,22 @@ process.stdout.write(
     priceUnasked: render(plain, ask()),
     inWords: words(ratio),
     closedDay: words({ ...plain, noCarry: true }, null),
-    noDay: words({ ...ratio, points: [] }),
-    twoDays: lineLess(plain, pricePieces({ ...plain, points: [[DAY - 1, 2000, 1]] }, DAY - 5, DAY), DAY - 5),
+    noDay: words({ ...ratio, points: [], noneWhy: () => "sUSDe has no recent price" }),
+    unread: words({ ...plain, noCarry: true, unread: { through: DAY - 1, text: "Not read yet" } }),
+    levelled: words({
+      ...ratio,
+      level: { points: [[DAY, 0.92, 1]], label: "Liquidation line", summary: "", here: { read: "", live: "" } },
+    }),
+    levelless: words({
+      ...ratio,
+      level: { points: [], label: "Liquidation line", summary: "", here: { read: "", live: "" } },
+    }),
+    bandWords: words({
+      ...plain,
+      noCarry: true,
+      band: { ...band, here: { read: "", live: "" }, summary: "", formula: "" },
+    }),
+    twoDays: lineLess(plain, pricePieces({ ...plain, points: [[DAY - 1, 2000, 1]] }, DAY - 5, DAY), DAY - 5, DAY),
     priceNone: render(plain, ask({ asked: true, settled: true })),
   }),
 );
