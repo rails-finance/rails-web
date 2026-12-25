@@ -175,6 +175,44 @@ test("spans asked for before the vault's life are cut from its one read", opts, 
   }
 });
 
+test("the live block arriving late reads only the blocks after the vault's life", opts, async () => {
+  const { page } = await open();
+  const spans = [];
+  await page.route("**/api/chain/makerdao/mat-changes?**", (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    const [from, to] = [Number(q.get("from")), Number(q.get("to"))];
+    spans.push(`${from}-${to}`);
+    const changes = [100, 200, 250, 900, 950]
+      .filter((b) => b >= from && b <= to)
+      .map((block) => ({ block, timestamp: 1, txHash: "0x", mat: 1.5 }));
+    return r.fulfill({ json: { ilk: "ETH-A", fromBlock: from, toBlock: to, changes } });
+  });
+  const blocks = [[100, 200], [900]];
+  await page.evaluate(() => window.t.matLive(900));
+  await text(page, "mat", JSON.stringify({ life: [100, 200, 250, 900], blocks }));
+  await page.evaluate(() => window.t.matLive(1000));
+  await text(page, "mat", JSON.stringify({ life: [100, 200, 250, 900, 950], blocks }));
+  assert.deepEqual(spans, ["100-900", "901-1000"]);
+});
+
+test("a whole-life answer that stops short is not cut: each span is read alone", opts, async () => {
+  const { page } = await open();
+  const spans = [];
+  await page.route("**/api/chain/makerdao/mat-changes?**", (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    const [from, to] = [Number(q.get("from")), Number(q.get("to"))];
+    spans.push(`${from}-${to}`);
+    const end = to - from === 800 ? 500 : to;
+    const changes = [100, 200, 250, 900]
+      .filter((b) => b >= from && b <= end)
+      .map((block) => ({ block, timestamp: 1, txHash: "0x", mat: 1.5 }));
+    return r.fulfill({ json: { ilk: "ETH-A", fromBlock: from, toBlock: end, changes } });
+  });
+  await page.evaluate(() => window.t.matParts(false));
+  await text(page, "mat", JSON.stringify([[100, 200], [900]]));
+  assert.deepEqual([...new Set(spans)].sort(), ["100-200", "100-900", "300-900"]);
+});
+
 async function open() {
   return openPage(browser, { html: shell(""), js });
 }

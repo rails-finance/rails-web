@@ -279,26 +279,33 @@ const EMPTY_TX = new Map<string, MakerTxContext>();
 
 /** The changes in one block span, both ends included. A span inside one this
  *  page already asked for is cut from that answer; it is read alone only where
- *  that read failed. `within`: a span the page asks for as well, read in place
+ *  that read failed. A span that starts where one already asked for does and
+ *  ends later (the live block arriving after the rows) reads the blocks after
+ *  it and joins the two. An answer that does not cover the blocks asked for is
+ *  a failed read. `within`: a span the page asks for as well, read in place
  *  of one inside it. */
 function loadMatChanges(ilk: string, span: string, within?: string): Promise<MakerMatChangesResponse | null> {
   const [from, to] = span.split("-").map(Number);
-  const read = () =>
-    fetchJson(
-      `/api/chain/makerdao/mat-changes?${new URLSearchParams({ ilk, from: String(from), to: String(to) }).toString()}`,
+  const read = async (start = from) => {
+    const got = await fetchJson(
+      `/api/chain/makerdao/mat-changes?${new URLSearchParams({ ilk, from: String(start), to: String(to) }).toString()}`,
       isMatChanges,
     );
+    return got && got.fromBlock <= start && got.toBlock >= to ? got : null;
+  };
   if (within && within !== span) {
     const [f, t] = within.split("-").map(Number);
     if (f <= from && t >= to) void loadMatChanges(ilk, within);
   }
   return cached(matCache, `${ilk}:${span}`, () => {
+    let shorter: { to: number; answer: Promise<MakerMatChangesResponse | null> } | null = null;
     for (const [key, wide] of matCache) {
       if (!key.startsWith(`${ilk}:`)) continue;
       const [f, t] = key
         .slice(ilk.length + 1)
         .split("-")
         .map(Number);
+      if (f === from && t >= f && t < to && t > (shorter?.to ?? 0)) shorter = { to: t, answer: wide };
       if (f > from || t < to) continue;
       return wide.then((w) =>
         w
@@ -306,7 +313,14 @@ function loadMatChanges(ilk: string, span: string, within?: string): Promise<Mak
           : read(),
       );
     }
-    return read();
+    if (!shorter) return read();
+    const { to: end, answer } = shorter;
+    return Promise.all([answer, read(end + 1)]).then(([head, tail]) => {
+      if (!head) return read();
+      return (
+        tail && { ...tail, fromBlock: from, changes: [...head.changes, ...tail.changes.filter((c) => c.block > end)] }
+      );
+    });
   });
 }
 
