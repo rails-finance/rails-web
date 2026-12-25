@@ -177,6 +177,7 @@ export function useLiquityCells({
       : [];
   const opCollChange = troveOperation ? Math.abs(troveOperation.collChangeFromOperation) : 0;
   const opDebtChange = troveOperation ? Math.abs(troveOperation.debtChangeFromOperation) : 0;
+  const redistributed = Math.max(0, troveOperation?.debtIncreaseFromRedist ?? 0);
   const isCloseRecon = isClose && !!troveOperation && stateBefore.debt === 0 && stateBefore.coll === 0;
 
   // The collateral's delta toggle's `after − before` figure usually IS the
@@ -325,8 +326,8 @@ export function useLiquityCells({
     (isRedemption && troveOperation) || (isLiquidation && liquidation) || isCloseRecon
       ? {
           kind: "derived",
-          summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that less this event's move: the operation, any upfront fee and the ${accrualNoun(accrual)} accrued since the previous event.`,
-          formula: "debt after + operation − accrual",
+          summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that plus the debt the operation removed, less the ${accrualNoun(accrual)} accrued since the previous event${redistributed > 0 ? " and the debt redistributed to the trove" : ""}.`,
+          formula: `debt after + operation − accrual${redistributed > 0 ? " − redistributed debt" : ""}`,
           inputs: [
             {
               label: "debt after",
@@ -346,6 +347,16 @@ export function useLiquityCells({
               kind: accrual.source === "rate" ? "derived" : "chain",
               note: "since the previous event",
             },
+            ...(redistributed > 0
+              ? [
+                  {
+                    label: "redistributed debt",
+                    value: `${toLocaleStringHelper(redistributed)} ${debtSym}`,
+                    kind: "chain" as const,
+                    note: "TroveOperation · _debtIncreaseFromRedist",
+                  },
+                ]
+              : []),
           ],
         }
       : batchedDebtBefore

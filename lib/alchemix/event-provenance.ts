@@ -812,7 +812,8 @@ export function redemptionFeeProv(
             {
               label: "rest of the net",
               value: `${fmtUnits(n.restRaw, 18)} ${underlyingSymbol}`,
-              kind: "chain-derived" as const,
+              kind: "derived" as const,
+              step: true as const,
               note: `the net plus this fee: ${fmtUnits(n.netRaw, 18)} + ${fmtUnits(fee.valueRaw, 18)}`,
             },
           ]
@@ -875,7 +876,7 @@ export function thresholdRow(lowerBoundRaw: string): ProvInput {
     value: threshold != null ? ltvExact(threshold) : "—",
     kind: "derived",
     step: true,
-    note: "1 ÷ collateralizationLowerBound",
+    note: "1 ÷ collateralizationLowerBound, to 4 decimal places",
   };
 }
 
@@ -913,7 +914,7 @@ export function liquidationDistanceProv(
               value: ltvExact(ltv),
               kind: "derived" as const,
               step: true as const,
-              note: "1 ÷ (totalValue ÷ debt)",
+              note: "1 ÷ (totalValue ÷ debt), to 4 decimal places",
             },
           ]
         : []),

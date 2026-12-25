@@ -162,6 +162,10 @@ test("Aave V4's position receipts carry each leg's figures", async () => {
 
 test("a unit after a number is no operand, and rounding is no operand", () => {
   assert.deepEqual(untraced({ formula: "debt × 1 − 12.5 USDC = 3 USDC", inputs: [{ label: "debt" }] }), []);
+  assert.deepEqual(untraced({ formula: "30 days × 2 utilization × debt", inputs: [{ label: "debt" }] }), [
+    "utilization",
+  ]);
+  assert.deepEqual(untraced({ formula: "4 alUSD + 3 mixUSDC − debt", inputs: [{ label: "debt" }] }), []);
   assert.deepEqual(untraced({ formula: "floor(shares × rate)", inputs: [{ label: "shares" }] }), ["rate"]);
   assert.deepEqual(untraced({ formula: "1 − LTV ÷ 2 × fee", inputs: [{ label: "fee" }] }), ["LTV"]);
 });

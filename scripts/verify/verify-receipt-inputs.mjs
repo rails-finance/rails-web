@@ -128,6 +128,11 @@ const entryOf = (formula) => formula.replace(/\d[\d,.]*/g, "#");
 
 const known = json("./fixtures/receipt-inputs-known.json");
 const only = (process.env.PAGES ?? "").split(",").filter(Boolean);
+const unknown = only.filter((o) => !(o in PAGES));
+if (unknown.length) {
+  console.log(`1 FAILED: no page is named ${unknown.join(", ")}`);
+  process.exit(1);
+}
 const names = Object.keys(PAGES).filter((n) => !only.length || only.includes(n));
 
 let checks = 0;
@@ -219,6 +224,7 @@ for (const name of names) {
 }
 await browser.close();
 
+if (!checks) fail("no receipt was read");
 if (process.env.PRINT) console.log(JSON.stringify(needed, null, 2));
 console.log(failed ? `${failed} FAILED of ${checks} receipts` : `ALL CHECKS GREEN: ${checks} receipts`);
 process.exit(failed ? 1 : 0);

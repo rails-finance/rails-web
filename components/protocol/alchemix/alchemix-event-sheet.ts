@@ -200,7 +200,12 @@ const thresholdDerivedProv = (
   verify: { kind: "recompute", text: "Recompute it from the LTV and the market's liquidation threshold" },
   source: { block: atBlock },
   inputs: [
-    { label: "LTV", value: ltvExact(ltv), kind: "chain-derived", note: "debt ÷ (collateral × share price)" },
+    {
+      label: "LTV",
+      value: ltvExact(ltv),
+      kind: "chain-derived",
+      note: "debt ÷ (collateral × share price), to 4 decimal places",
+    },
     {
       label: "collateralizationLowerBound",
       value: ratios.lowerBoundRaw,

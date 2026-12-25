@@ -1,8 +1,9 @@
 // The receipt's untraced-input self-audit (components/shared/provenance.tsx):
 // every identifier a formula names should match one of its input rows. Matching
 // is lenient (substring, either direction: "shares" ↔ "borrowShares"), so only
-// a wholly missing operand flags. A word straight after a number is its unit
-// ("12 USDC"), not an operand. Pure, so a unit test runs the same rule.
+// a wholly missing operand flags. A unit after a number ("12 USDC", "30 days")
+// is no operand: a word with a capital in it, as a token's symbol has, or a
+// time. Pure, so a unit test runs the same rule.
 
 /** Formula words that are not operands. */
 const FORMULA_STOPWORDS = new Set([
@@ -26,8 +27,9 @@ const FORMULA_STOPWORDS = new Set([
   "ceil",
 ]);
 
-/** A plain number with its unit: the number is kept. */
-const UNIT = /(?<![\w.^,])(\d[\d,]*(?:\.\d+)?) [A-Za-z]\w*/g;
+/** A plain number with its unit: the number is kept. So an operand with a
+ *  capital in it ("LTV") is missed where no operator stands before it. */
+const UNIT = /(?<![\w.^,])(\d[\d,]*(?:\.\d+)?) (?:[a-z0-9]*[A-Z]\w*|(?:second|minute|hour|day|year)s?\b)/g;
 
 /** The words a formula names that no input label carries; none where the
  *  receipt has no formula or no input rows. */
