@@ -7,11 +7,16 @@ import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import { buildAaveV3PositionRows, type RawV3WalletRow } from "@/lib/sources/api/aave-v3-positions";
-import { AAVE_V3_CATALOG } from "@/lib/aave-v3/asset-catalog";
+import { AAVE_V3_CATALOG, asV3Market } from "@/lib/aave-v3/asset-catalog";
 import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
-import { buildAaveV3Timeline, type MvRow } from "@/lib/sources/api/aave-v3-timeline";
-import type { UpstreamPlace } from "@/lib/shared/timeline-place-wire";
+import {
+  aaveV3RowsToEvents,
+  aaveV3RowTokens,
+  buildAaveV3Timeline,
+  type MvRow,
+} from "@/lib/sources/api/aave-v3-timeline";
+import { readUpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -51,31 +56,47 @@ function symbolsToAddresses(symbols: string[]): string[] {
   return [...out];
 }
 
-/** A timeline filter's hidden assets by address, from the names the page has.
- *  Many reserves are outside the catalog, so a name it lacks is looked up among
- *  the assets of the wallet's own history. One in neither fails the read: left
- *  out, its events would come back as if they were not hidden. */
-export async function hiddenReserves(sp: URLSearchParams, hop: SsrHop): Promise<string> {
-  const names = csv(sp.get("hideAssets"));
-  const listed = (name: string) =>
-    name.startsWith("0x") && name.length === 42 ? [name.toLowerCase()] : SYMBOL_TO_ADDRESSES.get(name);
-  const byName = new Map<string, string[]>();
-  if (names.some((n) => !listed(n))) {
-    const ask = new URLSearchParams({ at: "0", older: "1", newer: "0", counts: "1" });
-    for (const k of ["wallet", "market"]) if (sp.get(k)) ask.set(k, sp.get(k)!);
-    const response = await fetch(`${hop.baseUrl}/api/aave-v3/timeline/place?${ask}`, { headers: hop.headers });
-    if (!response.ok) throw new Error(`the history's assets were not read: ${response.status}`);
-    const { counts } = (await response.json()) as Pick<UpstreamPlace<MvRow>, "counts">;
-    for (const m of (await resolveV3Tokens([...new Set((counts ?? []).flatMap((c) => c.assets))])).values())
-      byName.set(m.symbol, [...(byName.get(m.symbol) ?? []), m.address]);
+/** The assets of a wallet's history in one market, by the names the timeline
+ *  gives them: most reserves are outside the catalog, and two can share a name. */
+const historyAssets = new Map<string, { readAt: number; byName: Map<string, string[]> }>();
+const HISTORY_ASSETS_MS = 5 * 60_000;
+/** A name it does not have asks again after this: the asset can be new. */
+const NEW_ASSET_MS = 30_000;
+const HISTORY_ASSETS_MOST = 500;
+
+/** A timeline filter's hidden assets by address, from the names the page has, or
+ *  the refusal of the read that names them. A name the history does not have
+ *  hides nothing. */
+export async function hiddenReserves(
+  sp: URLSearchParams,
+  hop: SsrHop,
+): Promise<string | { refused: ProxyAnswer<never> }> {
+  const hidden = csv(sp.get("hideAssets"));
+  if (hidden.length === 0) return "";
+  const ask = new URLSearchParams({ wallet: sp.get("wallet") ?? "", market: asV3Market(sp.get("market")) });
+  const key = ask.toString();
+  let known = historyAssets.get(key);
+  const age = known ? Date.now() - known.readAt : Infinity;
+  if (!known || age > (hidden.every((n) => known!.byName.has(n)) ? HISTORY_ASSETS_MS : NEW_ASSET_MS)) {
+    for (const [k, v] of Object.entries({ at: "0", older: "1", newer: "0", counts: "1" })) ask.set(k, v);
+    const got = await readUpstreamPlace<MvRow>("/api/aave-v3/timeline/place", ask, hop, () => "", {
+      market: ask.get("market")!,
+    });
+    if ("refused" in got) return got;
+    const assets = new Set((got.upstream.counts ?? []).flatMap((c) => c.assets));
+    const metas = [...(await resolveV3Tokens([...assets])).values()];
+    const byName = new Map<string, string[]>();
+    for (const m of metas) byName.set(m.symbol, [...(byName.get(m.symbol) ?? []), m.address]);
+    known = { readAt: Date.now(), byName };
+    // An asset whose name did not load could be the one hidden: left out, its
+    // events would come back as if they were not.
+    if (!metas.some((m) => m.unresolved)) {
+      historyAssets.delete(key);
+      historyAssets.set(key, known);
+      if (historyAssets.size > HISTORY_ASSETS_MOST) historyAssets.delete(historyAssets.keys().next().value!);
+    } else if (hidden.some((n) => !byName.has(n))) throw new Error("the names of the hidden assets were not read");
   }
-  return names
-    .flatMap((n) => {
-      const found = listed(n) ?? byName.get(n);
-      if (!found) throw new Error(`no Aave V3 reserve in this history is named ${n}`);
-      return found;
-    })
-    .join(",");
+  return hidden.flatMap((n) => known.byName.get(n) ?? []).join(",");
 }
 
 interface TimelineRowsResponse {

@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const hidden = await hiddenReserves(sp, routeBoxHop(RAILS_API_URL, readerIp));
+    if (typeof hidden !== "string") return respondWith(hidden.refused);
     const qs = folderPageQuery(sp, wallet, () => hidden);
     // `swaps=1` as on /timeline, so the folder is cut from the same grouping.
     qs.set("swaps", "1");
