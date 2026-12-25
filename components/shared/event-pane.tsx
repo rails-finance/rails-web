@@ -74,6 +74,7 @@ export type PaneSlot =
   | "filters"
   | "rail"
   | "marks"
+  | "risk"
   | "place"
   | "title"
   | "chart"
@@ -159,6 +160,11 @@ interface PaneState {
   /** A press on the chart or the strip under it is under way, or the list still
    *  moves from one: the upright scrubber shows. */
   scrubbing: boolean;
+  /** The scrubber's bars stand in the Chart tab, and the price chart under
+   *  Risk and limits, which every row then has. */
+  joined: boolean;
+  /** The price chart under Risk was asked for before the history was read. */
+  riskAsked: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -227,6 +233,8 @@ function createPane(still = false): EventPane {
     eventSeen: true,
     synced: false,
     scrubbing: false,
+    joined: false,
+    riskAsked: false,
     stripOpen: false,
     figuresWhy: null,
     slots: {},
@@ -284,9 +292,15 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
   return useSyncExternalStore(pane.subscribe, read, read);
 }
 
+/** The parts the row has a tab for: its own figures', and Risk's chart. */
+const heldTabs = ({ figureHeld: held, joined }: PaneState): readonly FigurePart[] | null =>
+  held && joined && !held.includes("risk") ? [...held, "risk"] : held;
+
+/** The tab under Figures that stands open. */
+export const openFigureTab = (s: PaneState): FigureTab => shownFigureTab(s.figureTab, heldTabs(s));
+
 /** The open tab under Figures; null where the sheet is drawn whole. */
-export const useFigureTab = (): FigureTab | null =>
-  useEventPaneState((s) => (s.figureParts ? shownFigureTab(s.figureTab, s.figureHeld) : null));
+export const useFigureTab = (): FigureTab | null => useEventPaneState((s) => (s.figureParts ? openFigureTab(s) : null));
 
 /** Tells the pane which parts the row it draws has figures for, so it offers
  *  no tab with nothing under it. Null: not known yet, and the last row's stand. */
@@ -312,9 +326,9 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
     });
     let written = "";
     const write = () => {
-      const { tab, figureTab, figureHeld } = pane.get();
+      const { tab, figureTab } = pane.get();
       // The link has the tab that stands; the visit keeps the one asked for.
-      const stands = shownFigureTab(figureTab, figureHeld);
+      const stands = openFigureTab(pane.get());
       // The pane is set as the page scrolls too.
       const now = `${tab} ${figureTab} ${stands}`;
       if (written === now) return;
@@ -445,6 +459,8 @@ export function PaneSplit({
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
   const scrubbing = useEventPaneState((s) => s.scrubbing);
+  // The Chart tab has the scrubber's bars, so no strip stands under it.
+  const bare = useEventPaneState((s) => s.joined && s.tab === "chart" && s.parts.chart === "drawn");
   // The rail is sized by the window, which a picture of the page has none of.
   const railed = rail && pane?.still !== true;
   // The rail and the pane run on to the page's end, past the list and what
@@ -484,6 +500,7 @@ export function PaneSplit({
           : undefined
       }
       {...(pane && railed ? { "data-pane-railed": side ? "over" : "right" } : {})}
+      {...(bare ? { "data-pane-bare": "" } : {})}
     >
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
@@ -495,7 +512,7 @@ export function PaneSplit({
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
-                {railed && <Slot name="marks" pane={pane} />}
+                {railed && !bare && <Slot name="marks" pane={pane} />}
                 <PaneTabs pane={pane} map={map} activity={activity} />
                 <PaneFoot />
               </div>
@@ -569,7 +586,10 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
-  const figureHeld = useEventPaneState((s) => s.figureHeld);
+  const rowHeld = useEventPaneState((s) => s.figureHeld);
+  const joined = useEventPaneState((s) => s.joined);
+  const riskAsked = useEventPaneState((s) => s.riskAsked);
+  const figureHeld = joined && rowHeld && !rowHeld.includes("risk") ? [...rowHeld, "risk" as const] : rowHeld;
   const figureTab = useFigureTab() ?? "overview";
   // A row with nothing but its overview draws no tabs.
   const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
@@ -651,6 +671,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           />
         )}
         {why("figures")}
+        <Slot name="risk" pane={pane} hidden={!!before || figureTab !== "risk"} />
+        {joined && !before && figureTab === "risk" && riskAsked && why("chart")}
+        {joined && !before && figureTab === "risk" && !why("chart") && <PaneLwNotice />}
         <Slot
           name="figures"
           pane={pane}
