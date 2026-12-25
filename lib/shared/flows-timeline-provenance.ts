@@ -660,7 +660,7 @@ export interface RowOperands {
 /** An asset's interest in dollars where the card holds no leg of it. */
 export const interestUsdProv = (label: string, when: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${label} at ${when}. What the reserve's index added to the balance, times the oracle price at the block.`,
+  summary: `${label} at ${when}. The rest of the balance once the position's flows are taken from it, times the oracle price at the block.`,
   formula: "interest × price at block",
   inputs: [operand("interest", null), operand("price at block", null)],
 });

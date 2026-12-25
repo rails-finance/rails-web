@@ -40,6 +40,7 @@ import { BASEDOLLAR_PRICE_GRADES } from "@/lib/basedollar/price-feeds";
 import { EBISU_PRICE_GRADES } from "@/lib/ebisu/price-feeds";
 import { ASYMMETRY_PRICE_GRADES } from "@/lib/asymmetry/price-feeds";
 import { LIQUITY_V2_BRANCHES, DEBT_SYMBOL as LIQUITY_V2_DEBT } from "@/lib/liquity/asset-catalog";
+import { listWords } from "@/lib/shared/flows-sum";
 import { formatExact } from "@/lib/utils/format";
 import { fmtLtv, LTV_LIQUIDATION_PRICE_FORMULA, liquityFamilyTerms } from "@/lib/liquity/ltv";
 
@@ -134,12 +135,30 @@ function legInputs(g: LiquityForkPriceGrade): ProvInput[] {
   }));
 }
 
+/** The prices `min(…)` takes the lowest of, one inside another counted with
+ *  it; null where the formula is not one. */
+function lowestOf(formula: string): string[] | null {
+  if (!/^min\(.+\)$/.test(formula)) return null;
+  const parts = [""];
+  let depth = 0;
+  for (const c of formula.slice(4, -1)) {
+    if (c === "(") depth++;
+    else if (c === ")" && --depth < 0) return null;
+    if (c === "," && depth === 0) parts.push("");
+    else parts[parts.length - 1] += c;
+  }
+  return parts.map((p) => p.trim()).flatMap((p) => lowestOf(p) ?? [p]);
+}
+
 /** What a graded price is worked from: its formula, or a rule where the
  *  PriceFeed takes the lower of two prices or multiplies two. The page reads the
  *  PriceFeed's answer alone and holds neither, so the working cannot be shown. */
-function gradeWorking(g: LiquityForkPriceGrade): Pick<Provenance, "formula" | "rule"> {
-  const [, a, b] = /^min\((.+), (.+)\)$/.exec(g.formula) ?? [];
-  if (a && b) return { rule: `The lower of ${a} and ${b}. The page reads the PriceFeed's answer alone.` };
+export function gradeWorking(g: Pick<LiquityForkPriceGrade, "formula">): Pick<Provenance, "formula" | "rule"> {
+  const lowest = lowestOf(g.formula);
+  if (lowest)
+    return {
+      rule: `The ${lowest.length > 2 ? "lowest" : "lower"} of ${listWords(lowest)}. The page reads the PriceFeed's answer alone.`,
+    };
   const [, x, y, taken = ""] = /^([^×]+) × ([^×,]+)(, .+)?$/.exec(g.formula) ?? [];
   return x && y
     ? {

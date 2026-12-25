@@ -1032,7 +1032,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf000",
           "logIndex": 5,
           "aprPct": 5.25,
-          "derivedAprPct": 5.25
+          "derivedAprPct": 5.25,
+          "dutyRaw": "1000000001622535724756171270",
+          "baseRaw": "0"
         },
         {
           "ordinal": 2,
@@ -1041,7 +1043,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf001",
           "logIndex": 5,
           "aprPct": 6.75,
-          "derivedAprPct": 6.75
+          "derivedAprPct": 6.75,
+          "dutyRaw": "1000000002071266685321207002",
+          "baseRaw": "0"
         },
         {
           "ordinal": 3,
@@ -1050,7 +1054,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf002",
           "logIndex": 5,
           "aprPct": 5,
-          "derivedAprPct": 5
+          "derivedAprPct": 5,
+          "dutyRaw": "1000000001547125957863212449",
+          "baseRaw": "0"
         },
         {
           "ordinal": 4,
@@ -1059,7 +1065,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf003",
           "logIndex": 5,
           "aprPct": 7.249999999999999,
-          "derivedAprPct": 7.249999999999999
+          "derivedAprPct": 7.249999999999999,
+          "dutyRaw": "1000000002219443553326580242",
+          "baseRaw": "0"
         },
         {
           "ordinal": 5,
@@ -1068,7 +1076,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf004",
           "logIndex": 5,
           "aprPct": 5.5,
-          "derivedAprPct": 5.5
+          "derivedAprPct": 5.5,
+          "dutyRaw": "1000000001697766583380253702",
+          "baseRaw": "0"
         },
         {
           "ordinal": 6,
@@ -1077,7 +1087,9 @@
           "txHash": "0x6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6bf005",
           "logIndex": 5,
           "aprPct": 7.000000000000001,
-          "derivedAprPct": 7.000000000000001
+          "derivedAprPct": 7.000000000000001,
+          "dutyRaw": "1000000002145441671308779063",
+          "baseRaw": "0"
         }
       ],
       "artefacts": [],
@@ -1087,14 +1099,78 @@
       "rule": { "minPp": 0.005, "confirmedAt": "each set's own block" }
     },
     "ilkAt": {
-      "22602770": { "block": 22602770, "priceUsd": 2592.289, "mat": 1.45, "dustDai": 7500 },
-      "22878601": { "block": 22878601, "priceUsd": 3054.2616, "mat": 1.45, "dustDai": 7500 },
-      "23136128": { "block": 23136128, "priceUsd": 3305.0849, "mat": 1.45, "dustDai": 7500 },
-      "23394559": { "block": 23394559, "priceUsd": 3209.5062, "mat": 1.45, "dustDai": 7500 },
-      "23729012": { "block": 23729012, "priceUsd": 2881.919, "mat": 1.45, "dustDai": 7500 },
-      "24328985": { "block": 24328985, "priceUsd": 1651.4379, "mat": 1.45, "dustDai": 7500 },
-      "24424611": { "block": 24424611, "priceUsd": 1853.9988, "mat": 1.45, "dustDai": 7500 },
-      "24432023": { "block": 24432023, "priceUsd": 1865.9943, "mat": 1.45, "dustDai": 7500 }
+      "22602770": {
+        "block": 22602770,
+        "priceUsd": 2592.289,
+        "mat": 1.45,
+        "spotRaw": "1787785517241379310344827586207",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "22878601": {
+        "block": 22878601,
+        "priceUsd": 3054.2616,
+        "mat": 1.45,
+        "spotRaw": "2106387310344827586206896551725",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "23136128": {
+        "block": 23136128,
+        "priceUsd": 3305.0849,
+        "mat": 1.45,
+        "spotRaw": "2279368896551724137931034482759",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "23394559": {
+        "block": 23394559,
+        "priceUsd": 3209.5062,
+        "mat": 1.45,
+        "spotRaw": "2213452551724137931034482758621",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "23729012": {
+        "block": 23729012,
+        "priceUsd": 2881.919,
+        "mat": 1.45,
+        "spotRaw": "1987530344827586206896551724138",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "24328985": {
+        "block": 24328985,
+        "priceUsd": 1651.4379,
+        "mat": 1.45,
+        "spotRaw": "1138922689655172413793103448276",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "24424611": {
+        "block": 24424611,
+        "priceUsd": 1853.9988,
+        "mat": 1.45,
+        "spotRaw": "1278619862068965517241379310345",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      },
+      "24432023": {
+        "block": 24432023,
+        "priceUsd": 1865.9943,
+        "mat": 1.45,
+        "spotRaw": "1286892620689655172413793103449",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1450000000000000000000000000",
+        "dustDai": 7500
+      }
     },
     "matChanges": [],
     "auctions": [

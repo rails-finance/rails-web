@@ -5,16 +5,6 @@
   "ebisu": [
     "The lower of ETH/USD × weETH/ETH and ETH/USD × weETH rate. The page reads the PriceFeed's answer alone."
   ],
-  "morpho": [
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))"
-  ],
-  "makerdao": [
-    "((duty + base) ÷ #²⁷)^(seconds in a year) − #",
-    "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³"
-  ],
-  "lido": [
-    "shares × postTotalPooledEther ÷ postTotalShares"
-  ],
   "polaris (frozen)": [
     "(rate after − rate before) × #",
     "timestamp after − timestamp before",
