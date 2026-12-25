@@ -715,7 +715,7 @@ export function CombinedFlows({
   const joined = split && !noBars && !model.daysOnly;
   // In the sheet the bars come first, so the chart under them keeps its height.
   const sheet = useEventPaneState((s) => s.place === "sheet");
-  const valueHeight = useBarsInView(joined && !sheet ? paneSlot : null);
+  const valueHeight = useBarsInView(joined && !sheet ? paneSlot : null, model.sideUnits ? 2 : 1);
   useHeldCard(split ? paneSlot : null);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
   const riskSlot = useEventPaneState((s) => s.slots.risk);
@@ -1204,7 +1204,10 @@ export function CombinedFlows({
     ...stackHelp,
     title: "How to read the bars and charts",
     details: [
-      { bold: "The bars", text: barsHelp.intro },
+      {
+        bold: "The bars",
+        text: model.sideUnits ? `${barsHelp.intro} ${OWN_TOKENS}` : barsHelp.intro,
+      },
       ...(joined
         ? [
             {
@@ -1245,9 +1248,9 @@ export function CombinedFlows({
         </FlowBarsHeadsContext.Provider>
         {/* Bars in two tokens that nothing prices in each other (Frankencoin,
             PWN, a Polaris deposit): each fills to its own largest figure. */}
-        {model.sideUnits && (
+        {model.sideUnits && !split && (
           <p className="mt-2 text-xs text-rb-500" data-flow-own-tokens="">
-            Each bar is in its own token; the lengths do not compare.
+            {OWN_TOKENS}
           </p>
         )}
       </div>
@@ -1313,7 +1316,7 @@ export function CombinedFlows({
           scale={lineScale}
           hasDebt={hasDebt}
           value={noBars ? null : model.sideUnits ? "split" : "one"}
-          valueHeight={valueHeight}
+          valueHeight={valueHeight ?? undefined}
           stem={!joined}
           priced={inRisk ? null : priced}
           priceScale={priced && !inRisk ? priceScales.get(priced.key)! : null}
@@ -1515,6 +1518,7 @@ export function CombinedFlows({
                     onPick={go}
                     flows={flows}
                     rows={barRows(model, hasDebt, lineScale.axisLabel)}
+                    low={prices.length > 0 && !inRisk}
                     words={barsWords(hasDebt)}
                   />
                 )}
@@ -2693,26 +2697,29 @@ const SCALE_ROOM = 56;
 const VALUE_MIN_H = 52;
 const VALUE_MAX_H = 320;
 
-function useBarsInView(slot: HTMLElement | null | undefined): number {
-  const [height, setHeight] = useState(VALUE_H);
-  const now = useRef(height);
-  now.current = height;
+/** `panes`: the balance chart's, one or one a side. Null where nothing is
+ *  fitted. */
+function useBarsInView(slot: HTMLElement | null | undefined, panes: number): number | null {
+  const [height, setHeight] = useState<number | null>(null);
+  const now = useRef(VALUE_H);
+  now.current = height ?? VALUE_H;
   useLayoutEffect(() => {
     const card = slot?.closest<HTMLElement>("[data-swipe-card]");
-    if (!slot || !card) return setHeight(VALUE_H);
+    if (!slot || !card) return setHeight(null);
+    setHeight((h) => h ?? VALUE_H);
     const fit = () => {
       if (!slot.querySelector("[data-flow-marks-strip]")?.clientHeight) return;
       // A chosen bar's words come and go under the marks: they move nothing.
       const words = slot.querySelector("[data-flow-bars-gap]")?.getBoundingClientRect().height ?? 0;
       const end = slot.getBoundingClientRect().bottom - words - card.getBoundingClientRect().top + card.scrollTop;
       const room = card.clientHeight - parseFloat(getComputedStyle(card).paddingBottom) - (end - now.current);
-      setHeight(Math.max(VALUE_MIN_H, Math.min(VALUE_MAX_H, Math.floor(room))));
+      setHeight(Math.max(panes > 1 ? 88 : VALUE_MIN_H, Math.min(VALUE_MAX_H, Math.floor(room))));
     };
     const ro = new ResizeObserver(fit);
     ro.observe(card);
     ro.observe(slot);
     return () => ro.disconnect();
-  }, [slot]);
+  }, [slot, panes]);
   return height;
 }
 
@@ -2865,6 +2872,8 @@ function RiskPriceChart({
   );
 }
 
+const OWN_TOKENS = "Each bar is in its own token; the lengths do not compare.";
+
 /** How to read the scrubber's bars. */
 const barsWords = (hasDebt: boolean) =>
   hasDebt
@@ -2890,9 +2899,10 @@ const barRows = (model: FlowModel, hasDebt: boolean, unit: (v: number) => string
 const SIDES: readonly FlowSide[] = ["collateral", "debt"];
 
 /** A row's height, the longest bar each way in it, and the room over it for its
- *  head: one row, or two. */
+ *  head: one row, one under a price chart in the same card, or two. */
 const ROW_ONE = { h: 136, long: 58, head: 0 };
-const ROW_TWO = { h: 72, long: 28, head: 16 };
+const ROW_LOW = { h: 96, long: 40, head: 0 };
+const ROW_TWO = { h: 56, long: 22, head: 14 };
 /** The shortest a bar is drawn. */
 const BAR_LEAST = 2;
 
@@ -2919,7 +2929,7 @@ function DayBars({
   return (
     <div className="relative" style={{ height: size.h, marginTop: size.head }} data-flow-bars-row={sides.join(" ")}>
       {head && (
-        <span className="absolute bottom-full left-0 text-[10px] leading-4 text-rb-500" data-flow-bars-head="">
+        <span className="absolute bottom-full left-0 text-[10px] leading-[14px] text-rb-500" data-flow-bars-head="">
           {head}
         </span>
       )}
@@ -2976,7 +2986,7 @@ function DayBars({
         }),
       )}
       {most > 0 &&
-        (size === ROW_ONE ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]).map((at) => (
+        (size !== ROW_TWO ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]).map((at) => (
           <span
             key={at}
             aria-hidden
@@ -3098,6 +3108,7 @@ function MarksStrip({
   onPick,
   flows,
   rows,
+  low,
   words,
 }: {
   ticks: FlowModel["ticks"];
@@ -3119,6 +3130,8 @@ function MarksStrip({
   /** What moved each day, by its stop. */
   flows: ReadonlyMap<number, DayFlow>;
   rows: readonly BarRow[];
+  /** The price chart stands in the same card. */
+  low: boolean;
   /** How to read the bars. */
   words: string;
 }) {
@@ -3130,7 +3143,7 @@ function MarksStrip({
   const inside = (d: number) => x(d) >= -0.5 && x(d) <= w + 0.5;
   const seen = axis ? ticks.filter((t) => inside(startDay + t.day)) : ticks;
   const lined = changeDays.length > 0 || ticks.some(isMark);
-  const size = rows.length > 1 ? ROW_TWO : ROW_ONE;
+  const size = rows.length > 1 ? ROW_TWO : low ? ROW_LOW : ROW_ONE;
   const barsH = rows.length * (size.h + size.head);
   const bars = flowBars(
     seen.map((t) => t.day),
@@ -3245,7 +3258,7 @@ function MarksStrip({
       {shared && (
         <p className="min-h-4 text-xs leading-4 text-rb-500" data-flow-bar-days={chosen?.days ?? ""}>
           {chosen && chosen.days > 1
-            ? `This bar adds up ${chosen.days} days, ${daysInWords([startDay + chosen.from])} to ${daysInWords([startDay + chosen.to])}.`
+            ? `This bar adds up ${chosen.days} days, ${daysInWords(Array.from({ length: chosen.to - chosen.from + 1 }, (_, i) => startDay + chosen.from + i))}.`
             : ""}
         </p>
       )}

@@ -586,7 +586,7 @@ export function LifetimeFlowsLw({
   apiRef,
   tip,
   scaleLabels = null,
-  valueHeight = VALUE_H,
+  valueHeight,
   stem = true,
   onLink,
 }: LifetimeFlowsLwProps) {
@@ -610,7 +610,9 @@ export function LifetimeFlowsLw({
   const nV = valuePanes.length;
   const spacerPane = nV;
   const pricePane = nV + 1;
-  const valueH = valuePanes.map(() => (split ? SIDE_H : valueHeight));
+  const valueH = valuePanes.map(() =>
+    split ? (valueHeight ? Math.floor(valueHeight / 2) : SIDE_H) : (valueHeight ?? VALUE_H),
+  );
   const sideUnits = split ? model.sideUnits : undefined;
   /** The top of value pane `i` in the box (each pane over a 1 px separator). */
   const sideTop = (i: number) => valueH.slice(0, i).reduce((a, b) => a + b + 1, 0);
