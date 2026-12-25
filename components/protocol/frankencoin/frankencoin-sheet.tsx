@@ -39,7 +39,8 @@ import { fmtFcColl, fmtFcPct, fmtFcPrice, fmtZchf, groupExact, movedExact, phase
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { FrankencoinHeld } from "@/lib/frankencoin/held";
 import type { FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
-import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
+import type { FrankencoinEventRead, FrankencoinOpeningRead } from "@/lib/sources/chain/frankencoin-event";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 const UNREAD = "Not read on this page";
@@ -368,6 +369,68 @@ export function frankencoinSheet({
         { panel: "risk", rows: risk },
         { panel: "limits", rows: limits, breakdown: params },
       ],
+    };
+  });
+}
+
+/** The sheet of an original's opening, whose log states no balance: the
+ *  collateral its transaction moved in and the price the owner declared, from
+ *  the page's opening read. That read states no debt, so the sheet has no debt
+ *  side. Undefined where no collateral was moved. */
+export function frankencoinOpeningSheet({
+  opening,
+  ctx,
+  coords,
+}: {
+  opening: FrankencoinOpeningRead;
+  ctx: FrankencoinContext;
+  coords: FrankencoinCoords;
+}): EventSheet | undefined {
+  const { collateralSymbol: sym, collateralDecimals: dec, collateralToken: address } = ctx;
+  const exact = formatUnitsExact(opening.depositedRaw, dec);
+  const deposited = num(exact);
+  if (deposited <= 0) return undefined;
+  return sheetOnRead(() => {
+    const figure = {
+      text: fmtFcColl(deposited),
+      symbol: sym,
+      address,
+      info: challengeReceiptProv("openDeposit", sym, coords, opening.depositedRaw),
+      value: groupExact(exact),
+    };
+    const price = opening.priceRaw != null ? formatUnitsExact(opening.priceRaw, 36 - dec) : null;
+    return {
+      sides: [
+        {
+          side: "collateral",
+          icons: [sym],
+          carry: [],
+          rows: [{ key: "event", label: WORDS.deposit, amount: figure, tip: FRANKENCOIN_WORDS.tip_coll_open }],
+          total: SHEET_NO_USD,
+          totalAmount: figure,
+          totalTip: FRANKENCOIN_WORDS.tip_coll_open_total,
+        },
+      ],
+      panels:
+        price != null
+          ? [
+              {
+                panel: "risk",
+                rows: [
+                  {
+                    key: "liq-price",
+                    label: WORDS.liqPrice,
+                    tip: FRANKENCOIN_WORDS.tip_liq_price_open,
+                    value: {
+                      text: `${fmtFcPrice(num(price))} ZCHF`,
+                      info: challengeReceiptProv("openTerms", sym, coords, opening.priceRaw!),
+                      value: groupExact(price),
+                    },
+                  },
+                ],
+              },
+            ]
+          : [],
     };
   });
 }

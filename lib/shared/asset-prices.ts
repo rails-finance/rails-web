@@ -22,9 +22,10 @@ import {
   type PageLine,
   type RosterAsset,
   type RosterAssetRef,
-} from "@/lib/shared/asset-roster";
-import { gapSince, lineSpreads, type SpreadPoint } from "@/lib/shared/asset-spread";
-import { lineReaderKeys, parseVia, viaLineOf } from "@/lib/shared/asset-via";
+} from "./asset-roster";
+import { gapSince, lineSpreads, type SpreadPoint } from "./asset-spread";
+import { lineReaderKeys, parseVia, viaLineOf } from "./asset-via";
+import { nearestRead } from "./near-price";
 
 /** The days a row's sparkline and change span. */
 export const ROW_DAYS = 30;
@@ -45,8 +46,11 @@ export interface ChainPrice {
   asOf: { ts: number; block: number } | null;
   /** `[day, price]` over the window, ascending. */
   spark: [number, number][];
-  /** The change over ROW_DAYS days, a fraction; null where the series is younger. */
+  /** The change over ROW_DAYS days, a fraction; null where no price is stored within
+   *  a week of the first of them. */
   change: number | null;
+  /** The `[day, price]` the change is from: the nearest to ROW_DAYS days before the last one. */
+  changeFrom?: [number, number];
   /** The explorers whose protocols read this line, each with its markets or
    *  ilks on it, keyed by explorer and by explorer and market
    *  (`lineReaderKeys`, lib/shared/asset-via.ts). */
@@ -227,8 +231,14 @@ function chainPrice(
   const pts = key ? (prices.get(`${chain}|${key}`) ?? []) : [];
   const end = pts.at(-1) ?? null;
   const spark = pts.filter(([d]) => d >= today - ROW_DAYS - 1);
-  // The price ROW_DAYS days before the last one: the last at or before that day.
-  const base = end ? [...pts].reverse().find(([d]) => d <= end[0] - ROW_DAYS) : undefined;
+  // The price ROW_DAYS days before the last one: the nearest to that day within a week of it (near-price.ts).
+  const at = (d: number) => d * 86_400;
+  const base = end
+    ? nearestRead(
+        pts.map((p) => ({ at: at(p[0]), day: p[0], p })),
+        at(end[0] - ROW_DAYS),
+      ).read?.p
+    : undefined;
   const stamp = key ? stamps.get(`${chain}|${key}`) : undefined;
   return {
     chain,
@@ -240,6 +250,7 @@ function chainPrice(
     asOf: end && stamp ? stamp.asOf : null,
     spark,
     change: end && base ? end[1] / base[1] - 1 : null,
+    ...(base ? { changeFrom: base } : {}),
     by: line ? lineReaderKeys(line) : {},
   };
 }

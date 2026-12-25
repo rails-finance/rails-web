@@ -19,6 +19,7 @@ import { DEBT_ADDRESS as USDAF, DEBT_SYMBOL as USDAF_SYMBOL } from "@/lib/asymme
 import { DEBT_ADDRESS as EBUSD, DEBT_SYMBOL as EBUSD_SYMBOL } from "@/lib/ebisu/asset-catalog";
 import { DEBT_ADDRESS as BD, DEBT_SYMBOL as BD_SYMBOL } from "@/lib/basedollar/asset-catalog";
 import type { CardFigure } from "@/lib/shared/asset-explorer";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { isShownChain, type ChainId } from "@/lib/shared/chains";
 
 const BOLD = "0x6440f144b7e50d6a8439336510312d2f54beb01d";
@@ -31,6 +32,8 @@ interface SupplyWire {
   decimals: number;
   supply: string;
   asOf: { block: number; ts: number | null };
+  /** Where the index starts, and the raw supply then. */
+  from?: { block: number; start: string; kind: "whole" | "anchored" };
 }
 
 /** Every stored supply the roster answers on a chain, by token; an unsettled token is left out. */
@@ -70,11 +73,18 @@ interface TroveRow {
 }
 
 /** The open troves' debt in one listing, every page of it, and their branches. */
-async function troveDebt(path: string): Promise<{ debt: number; troves: number; branches: string[] }> {
+async function troveDebt(path: string): Promise<{
+  debt: number;
+  troves: number;
+  branches: string[];
+  reads: number;
+  readAt: number;
+}> {
   const api = process.env.RAILS_API_URL;
   if (!api) throw new Error("RAILS_API_URL environment variable is not set");
   let debt = 0;
   let troves = 0;
+  let reads = 0;
   const branches = new Set<string>();
   for (let offset = 0; ; offset += PAGE) {
     const res = await fetch(
@@ -83,6 +93,7 @@ async function troveDebt(path: string): Promise<{ debt: number; troves: number; 
     );
     if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
     const json = (await res.json()) as { data?: TroveRow[]; pagination?: { total: number } };
+    reads += 1;
     const rows = json.data ?? [];
     for (const r of rows) {
       debt += r.debt.current;
@@ -91,7 +102,7 @@ async function troveDebt(path: string): Promise<{ debt: number; troves: number; 
     }
     if (rows.length < PAGE || offset + PAGE >= (json.pagination?.total ?? 0)) break;
   }
-  return { debt, troves, branches: [...branches].sort() };
+  return { debt, troves, branches: [...branches].sort(), reads, readAt: Math.floor(Date.now() / 1000) };
 }
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -124,6 +135,19 @@ export const assetCardFigures = unstable_cache(
           unit: w.symbol,
           asOf: w.asOf.ts == null ? null : { block: w.asOf.block, ts: w.asOf.ts },
           title: `Every ${w.symbol} on ${key.startsWith("1:") ? "Ethereum" : "Base"}: its mints less its burns, as Rails's Sieve stores its transfers`,
+          from: {
+            kind: "transfers",
+            block: w.asOf.block,
+            ...(w.from
+              ? {
+                  start: {
+                    kind: w.from.kind,
+                    block: w.from.block,
+                    amount: formatUnitsExact(w.from.start, w.decimals),
+                  },
+                }
+              : {}),
+          },
         },
       ]);
     }
@@ -139,6 +163,7 @@ export const assetCardFigures = unstable_cache(
           asOf,
           title:
             "Every ZCHF on Ethereum: the token's totalSupply(), read at head as the Frankencoin system page reads it",
+          from: { kind: "contract", name: "ZCHF", address: FRANKENCOIN_ADDRESSES.ZCHF },
         },
       ]);
     }
@@ -153,11 +178,12 @@ export const assetCardFigures = unstable_cache(
           unit: t.symbol,
           asOf: null,
           title: `The debt of ${t.explorer}'s ${d.troves.toLocaleString("en-US")} open Troves across the ${list(d.branches)} branches, as Rails stores them`,
+          from: { kind: "troves", count: d.troves, reads: d.reads, readAt: d.readAt },
         },
       ]);
     });
     return out;
   },
-  ["asset-card-figures-v2"],
+  ["asset-card-figures-v3"],
   { revalidate: 600 },
 );

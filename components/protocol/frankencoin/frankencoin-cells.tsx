@@ -31,7 +31,7 @@ import {
   type ChainTruthCellStat,
 } from "@/components/shared/chain-truth-cells";
 import type { EventSheet } from "@/components/shared/event-sheet";
-import { frankencoinSheet } from "./frankencoin-sheet";
+import { frankencoinOpeningSheet, frankencoinSheet } from "./frankencoin-sheet";
 import { FRANKENCOIN_SALES } from "@/lib/frankencoin/held";
 import type { EventCells } from "@/components/shared/event-cells";
 import {
@@ -648,8 +648,11 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
   }
 
   const held = eventId ? facts?.held?.[eventId] : undefined;
+  const opening = ctx.eventType === "open" && !ledgerLanes ? facts?.opening : null;
+  const openingSheet = opening ? frankencoinOpeningSheet({ opening, ctx, coords }) : undefined;
   const sheet =
-    ledgerLanes || held
+    openingSheet ??
+    (ledgerLanes || held
       ? frankencoinSheet({
           ctx,
           coords,
@@ -659,10 +662,12 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           held: ledgerLanes ? undefined : held,
           forcedSettlement: (facts?.txKinds[txHash ?? ""] ?? []).includes("forced_sale"),
         })
-      : undefined;
+      : undefined);
   const asCells: ChainTruthCellStat[] = [];
   // Under a sheet of the position's balances the event's figures are notes.
-  const asNotes: ChainTruthStat[] = !ledgerLanes && sheet ? [...stats.splice(0), ...numbered] : [...numbered];
+  // The opening's collateral and price are on its sheet; the minimum it must hold is a note.
+  const noted = opening && openingSheet ? openingNotes(stats.splice(0), opening, ctx, coords) : stats;
+  const asNotes: ChainTruthStat[] = !ledgerLanes && sheet ? [...noted.splice(0), ...numbered] : [...numbered];
   for (const st of stats) {
     const key = cellKey(st.label);
     if (key && !asCells.some((c) => c.key === key)) asCells.push({ ...st, key });
@@ -699,6 +704,29 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       ) : undefined,
     sheet,
   };
+}
+
+/** An opening's figures that its sheet does not draw. */
+function openingNotes(
+  stats: readonly ChainTruthStat[],
+  o: FrankencoinOpeningRead,
+  ctx: FrankencoinContext,
+  coords: FrankencoinCoords,
+): ChainTruthStat[] {
+  const sym = ctx.collateralSymbol;
+  const rest = stats.filter((s) => s.label !== "Collateral deposited" && !s.label.startsWith("Liq. price"));
+  if (o.minimumCollateralRaw == null) return rest;
+  const minimum = formatUnitsExact(o.minimumCollateralRaw, ctx.collateralDecimals);
+  return [
+    {
+      label: "Minimum collateral",
+      value: groupExact(minimum),
+      display: fmtFcColl(num(minimum)),
+      symbol: sym,
+      prov: challengeReceiptProv("openTerms", sym, coords, o.minimumCollateralRaw),
+    },
+    ...rest,
+  ];
 }
 
 /** The debt lane's sub-line: the receipt's split of the ZCHF that moved. */

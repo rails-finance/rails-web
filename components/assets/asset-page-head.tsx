@@ -15,6 +15,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AssetReceipts } from "@/components/assets/asset-receipts";
 import { FigureRow } from "@/components/assets/asset-explorer";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { DetailBackButton } from "@/components/shared/detail-back-row";
@@ -22,7 +23,7 @@ import { CopyFact } from "@/components/shared/event-page-aside";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ChainProvider } from "@/lib/shared/chain-context";
 import { chainName, NATIVE, shortAddress } from "@/lib/shared/asset-roster";
-import { PRICELESS_WHY, type CardFigure } from "@/lib/shared/asset-explorer";
+import { cardFigureProv, PRICELESS_WHY, type CardFigure } from "@/lib/shared/asset-explorer";
 import type { SourceLine } from "@/lib/shared/asset-oracle-view";
 import type { ChipUse } from "@/lib/shared/asset-uses";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -175,12 +176,12 @@ export function UnpricedPanel({ figure, livePrice }: { figure: CardFigure | null
   return (
     <div className="rounded-xl bg-raised p-3 sm:p-4" data-asset-unpriced="">
       {livePrice ?? (
-        <>
-          {figure && <FigureRow figure={figure} />}
+        <AssetReceipts>
+          {figure && <FigureRow figure={figure} info={cardFigureProv(figure)} />}
           <p className="mt-1 text-sm text-rb-500" data-asset-priceless="" data-anatomy="A1.3">
             {PRICELESS_WHY}
           </p>
-        </>
+        </AssetReceipts>
       )}
     </div>
   );

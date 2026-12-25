@@ -410,6 +410,12 @@ words:
     The collateral this event moved: this MintingUpdate's balance less the previous one.
   tip_coll_total: |-
     The position's collateral after this event, from the MintingUpdate log, in the collateral's units since Frankencoin prices nothing in dollars.
+  tip_coll_open: |-
+    The collateral the opening transaction moved into the position.
+  tip_coll_open_total: |-
+    The position's collateral after its opening, in the collateral's units since Frankencoin prices nothing in dollars.
+  tip_liq_price_open: |-
+    The liquidation price the owner declared at the opening, in ZCHF per collateral token, read from the position at that block. A challenge auction tests it.
   tip_debt_last: |-
     The position's ZCHF debt after its previous event, from that event's MintingUpdate log.
   tip_debt_event: |-

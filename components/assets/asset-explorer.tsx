@@ -20,6 +20,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { DataTableCell } from "@/components/shared/data-table/data-table";
 import { type CardLine, type AssetChip, type CardFigure, PRICELESS_WHY } from "@/lib/shared/asset-explorer";
 import { chainName } from "@/lib/shared/asset-roster";
+import { noChangeWhy } from "@/lib/shared/asset-oracle-view";
 import type { ChainId } from "@/lib/shared/chains";
 import { MARK_TILE, MARK_TILE_LINK } from "@/lib/shared/ui-grammar";
 
@@ -143,6 +144,11 @@ export const PhoneLine = memo(function PhoneLine({
           className={`shrink-0 text-xs tabular-nums ${price.change >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
         >
           {fmtChange(price.change)}
+        </span>
+      )}
+      {price?.price != null && price.day != null && price.change == null && (
+        <span className="shrink-0 text-xs text-rb-500" title={noChangeWhy(price.day)}>
+          —
         </span>
       )}
       {price && price.spark.length > 0 && (
