@@ -25,7 +25,7 @@
 // to the recorded balance and its ledger adds; the daily line's points are the
 // bars' figures; the live stop meets the live read; between two rows the debt
 // runs between what the first recorded and what the second found; and with no
-// store the rows take the nearest priced moment.
+// store the rows take a liquidation's price within 7 days, else none.
 //
 //   npx tsx --test scripts/verify/verify-makerdao-flows.ts
 import { test } from "node:test";
@@ -270,17 +270,23 @@ test("prices: each row at its day's store price, a liquidation at its block, tod
   // The capped ilk: the store holds the capped price.
   const ls = replayMaker(rows(fx("lockstake")), opts(fx("lockstake")));
   assert.ok(
-    ls.every((r) => r.price <= 0.04 + 1e-12),
+    ls.every((r) => r.price! <= 0.04 + 1e-12),
     "LockStake at its cap",
   );
 });
 
-test("with no store the rows take the nearest priced moment, and between events the last price carries", () => {
+test("with no store a row takes a liquidation's price within 7 days, else none, and never today's", () => {
   const f = fx("liquidated-reopened");
   const rp = replayMaker(rows(f), opts(f, false));
   const p = makerPricing(rp);
   assert.equal(p.store + p["store-near"], 0);
-  assert.ok(p.row === 1 && p.nearest > 0);
+  assert.ok(p.row === 1 && p.none > 0 && p.today === 0);
+  const grab = rp.find((r) => r.priceFrom === "row")!;
+  for (const r of rp) {
+    if (r === grab) continue;
+    const near = Math.abs(Math.floor(r.ev.ts / DAY) - Math.floor(grab.ev.ts / DAY)) <= 7;
+    assert.equal(r.price, near ? grab.price : null, r.ev.id);
+  }
   const t = makerFlowTimeline(rows(f), opts(f, false))!;
   assert.ok(!t.words!.basis!.collateral!.includes("close of its day"));
   const m = buildFlowModel(t)!;
@@ -489,11 +495,15 @@ test("a vault with no price anywhere draws no collateral figure, never $0", () =
   assert.ok(debt.length > 0 && debt.every((l) => l.usd === shownUsd(l.amount!, 1)));
 });
 
-test("a past event priced at the latest read stands on another basis and names its block", () => {
+test("an event today priced at the latest read stands on another basis and names its block", () => {
   const f = fx("open-fee");
-  const bare = rows(f).map((r) => ({ ...r, price: null }));
-  const o = { ...opts(f, false), live: { ...opts(f).live!, block: 24_000_000 } };
+  const all = rows(f).map((r) => ({ ...r, price: null }));
+  // Up to the last row that moved the collateral, the one read today.
+  const bare = all.slice(0, all.findLastIndex((r, i) => r.inkAfter !== (all[i - 1]?.inkAfter ?? 0)) + 1);
+  const now = Math.max(...bare.map((r) => r.ts)) + 60;
+  const o = { ...opts(f, false), now, live: { ...opts(f).live!, block: 24_000_000 } };
   const rp = replayMaker(bare, o);
+  assert.ok(rp.every((r) => (r.priceFrom === "today") === (Math.floor(r.ev.ts / DAY) === Math.floor(now / DAY))));
   const focus = makerFocusEvents(rp, makerFeeRates(rp, o), "ETH", "DAI", o.now);
   const live = focus.flatMap((fe) => fe.legs).filter((l) => !l.face && l.basis);
   assert.ok(live.length > 0, "legs at the latest read");

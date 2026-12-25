@@ -22,11 +22,11 @@
 // for the ilk (`maker:<ILK>`, rails-ops reference/daily-prices.md: Vat spot ×
 // Spotter mat, the OSM price the Dog judged against, USD per gem): each row at
 // its day's close, a liquidation at the OSM price at its block (server mig
-// 111). A row today takes the live read's price. Where the store has no price
-// for a day, the row takes the store's last earlier price, else its first
-// later one; where the store's read failed, each row takes the nearest priced
-// moment in time (a liquidation's block or today's live read). The debt is
-// the debt token (DAI, or USDS on a LockStake urn) at its $1 face.
+// 111). A row today takes the live read's price, which values no other day.
+// Where the store has no price for a day, or was not read, the row takes the
+// nearest price within 7 days (lib/shared/near-price.ts): a stored day's
+// close or a liquidation's block. With none its collateral has no figure. The
+// debt is the debt token (DAI, or USDS on a LockStake urn) at its $1 face.
 //
 // Between events the collateral takes the store's daily price, carrying its
 // last one over days it lacks (`seriesCarry`). The debt grows in a straight
@@ -46,6 +46,8 @@ import { actedByOther } from "@/lib/shared/external-actor";
 import { makerTxHashOf } from "@/lib/makerdao/market-notes";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import type { DayObs } from "@/lib/shared/price-series";
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import { formatDate } from "@/lib/date";
 import {
   makerFactorNote,
   makerParNote,
@@ -288,14 +290,15 @@ export function makerFlowEvents(
 }
 
 /** Where a row's collateral price came from: its block (a liquidation's OSM
- *  price), the store's price for its day, the store's nearest day, today's
- *  live read, or (the store not read) the nearest priced moment. */
-export type MakerPriceFrom = "row" | "store" | "store-near" | "today" | "nearest";
+ *  price), the store's price for its day, today's live read, the nearest
+ *  within 7 days (a stored day, or a liquidation's block), or none. */
+export type MakerPriceFrom = "row" | "store" | "store-near" | "today" | "nearest" | "none";
 
 /** A replayed row's legs in token units, by bucket. */
 export interface MakerReplayed {
   ev: MakerFlowEvent;
-  price: number;
+  /** Null with no price within 7 days. */
+  price: number | null;
   priceFrom: MakerPriceFrom;
   /** The price's read and blocks, for the receipts (lib/makerdao/price-notes.ts). */
   priceAt: MakerRowPrice;
@@ -313,6 +316,9 @@ const MAKER_BLOCK_BASIS = "each block's price";
 const atLatestRead = (r: MakerReplayed): boolean =>
   r.priceFrom === "today" && makerPriceBlock(r.priceAt) !== r.ev.block;
 
+/** A row with no price of its day: it took one within 7 days. */
+const isNear = (r: MakerReplayed): boolean => r.priceFrom === "store-near" || r.priceFrom === "nearest";
+
 /** The block a row's price stands at, where its read names one. */
 function makerPriceBlock(p: MakerRowPrice): number | null {
   switch (p.from) {
@@ -324,6 +330,8 @@ function makerPriceBlock(p: MakerRowPrice): number | null {
     case "today":
     case "nearest":
       return p.block;
+    case "none":
+      return null;
   }
 }
 
@@ -351,7 +359,7 @@ function makerLeg(
     bucket: l.bucket,
     amount: l.amount,
     symbol: collSymbol,
-    price: r.price > 0 ? r.price : null,
+    price: r.price,
     block: makerPriceBlock(r.priceAt),
     priceNote: makerRowPriceNote(r.priceAt),
     ...(atLatestRead(r) ? { basis: MAKER_TODAY_BASIS } : {}),
@@ -382,6 +390,8 @@ export interface MakerFlowOptions {
   /** The store's daily price for the ilk, `[UTC day, usd]` ascending; null
    *  where the read failed or answered nothing. */
   daily: [number, number][] | null;
+  /** That read failed. */
+  dailyUnread?: boolean;
   /** The block each stored day's price was read at, by UTC day, where the
    *  store's route states it. */
   dailyBlocks?: ReadonlyMap<number, number> | null;
@@ -389,74 +399,55 @@ export interface MakerFlowOptions {
   capped?: boolean;
 }
 
+/** The prices a day or a row can take as its nearest, oldest first: each
+ *  stored day's before today, at its close, and each liquidation's. */
+function pastPrices(events: readonly MakerFlowEvent[], o: MakerFlowOptions) {
+  const today = Math.floor(o.now / DAY_S);
+  return [
+    ...(o.daily ?? [])
+      .filter(([day, price]) => day < today && price > 0)
+      .map(([day, price]) => ({
+        at: (day + 1) * DAY_S - 1,
+        day,
+        price,
+        block: o.dailyBlocks?.get(day) ?? null,
+        stored: true,
+      })),
+    ...events.flatMap((e) =>
+      e.price != null
+        ? [{ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price, block: e.block as number | null, stored: false }]
+        : [],
+    ),
+  ].sort((a, b) => a.at - b.at);
+}
+
 /** The per-row replay. */
 export function replayMaker(events: MakerFlowEvent[], o: MakerFlowOptions): MakerReplayed[] {
   const today = Math.floor(o.now / DAY_S);
   const livePrice = o.live?.price != null && o.live.price > 0 ? o.live.price : null;
-  const daily = o.daily && o.daily.length > 0 ? o.daily : null;
-  const byDay = new Map<number, number>(daily ?? []);
-  // The store's last price on or before a day, else its first after.
-  const storeNear = (day: number): [number, number] | null => {
-    if (!daily) return null;
-    let lo = 0;
-    let hi = daily.length - 1;
-    let hit = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (daily[mid][0] <= day) {
-        hit = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    return hit >= 0 ? daily[hit] : daily[0];
-  };
-  const priced = events.filter((e) => e.price != null);
-  const liveBlock = o.live?.block ?? null;
-  const dayBlock = (day: number) => o.dailyBlocks?.get(day) ?? null;
-  type Priced = { price: number; from: MakerPriceFrom; at: MakerRowPrice };
-  const nearest = (ev: MakerFlowEvent): Priced => {
-    const cands: { dt: number; price: number; block: number | null; from: MakerPriceFrom }[] = priced.map((p) => ({
-      dt: Math.abs(p.ts - ev.ts),
-      price: p.price as number,
-      block: p.block,
-      from: "nearest" as const,
-    }));
-    if (livePrice != null)
-      cands.push({ dt: Math.abs(o.now - ev.ts), price: livePrice, block: liveBlock, from: "today" });
-    cands.sort((a, b) => a.dt - b.dt);
-    const c = cands[0];
-    if (!c) return { price: 0, from: "nearest", at: { from: "nearest", block: null, eventBlock: ev.block } };
-    return {
-      price: c.price,
-      from: c.from,
-      at:
-        c.from === "today"
-          ? { from: "today", block: c.block, eventBlock: ev.block }
-          : { from: "nearest", block: c.block, eventBlock: ev.block, staleDays: Math.floor(c.dt / DAY_S) },
-    };
-  };
-  const priceOf = (ev: MakerFlowEvent): Priced => {
-    if (ev.price != null) return { price: ev.price, from: "row", at: { from: "row", block: ev.block } };
+  const past = pastPrices(events, o);
+  const byDay = new Map(past.flatMap((p) => (p.stored ? [[p.day, p] as const] : [])));
+  const priceOf = (ev: MakerFlowEvent): Omit<MakerReplayed, "ev" | "legs"> => {
+    if (ev.price != null) return { price: ev.price, priceFrom: "row", priceAt: { from: "row", block: ev.block } };
     const day = Math.floor(ev.ts / DAY_S);
     if (day >= today && livePrice != null)
-      return { price: livePrice, from: "today", at: { from: "today", block: liveBlock, eventBlock: ev.block } };
-    const own = byDay.get(day);
-    if (own != null)
-      return { price: own, from: "store", at: { from: "store", day, dayBlock: dayBlock(day), eventBlock: ev.block } };
-    const near = storeNear(day);
-    if (near != null)
       return {
-        price: near[1],
-        from: "store-near",
-        at: {
-          from: "store-near",
-          day: near[0],
-          dayBlock: dayBlock(near[0]),
-          eventBlock: ev.block,
-          staleDays: Math.abs(day - near[0]),
-        },
+        price: livePrice,
+        priceFrom: "today",
+        priceAt: { from: "today", block: o.live?.block ?? null, eventBlock: ev.block },
       };
-    return nearest(ev);
+    const near = byDay.get(day) ?? nearestRead(past, ev.ts).read;
+    const unread = o.dailyUnread ? { unread: true as const } : {};
+    if (!near) return { price: null, priceFrom: "none", priceAt: { from: "none", eventBlock: ev.block, ...unread } };
+    const from = !near.stored ? "nearest" : near.day === day ? "store" : "store-near";
+    return {
+      price: near.price,
+      priceFrom: from,
+      priceAt:
+        from === "nearest"
+          ? { from, day: near.day, block: near.block, eventBlock: ev.block, ...unread }
+          : { from, day: near.day, dayBlock: near.block, eventBlock: ev.block },
+    };
   };
   let ink = 0;
   let debt = 0;
@@ -493,7 +484,7 @@ export function replayMaker(events: MakerFlowEvent[], o: MakerFlowOptions): Make
     } else if (act > 0) add(MK.generated, act);
     else add(MK.repaid, -act);
     const p = priceOf(ev);
-    out.push({ ev, price: p.price, priceFrom: p.from, priceAt: o.capped ? { ...p.at, capped: true } : p.at, legs });
+    out.push({ ev, ...p, ...(o.capped ? { priceAt: { ...p.priceAt, capped: true } } : {}), legs });
     ink = ev.inkAfter;
     debt = ev.debtAfter;
   }
@@ -572,12 +563,15 @@ function makerDayEvents(replayed: MakerReplayed[], collSymbol: string, debtSymbo
     // A row at its own day's close is the decided basis, stated once in the
     // flows note (makerdao-flows-note.tsx); a row priced from another day
     // stays incomplete and says which price it took (ui-jobs 743).
+    const gone = r.priceAt.unread ? "the daily prices were not read" : "no price is stored for its day";
     const why =
-      r.priceFrom === "store-near"
-        ? `${collSymbol} at ${at}: no price is stored for its day.`
-        : r.priceFrom === "nearest" || atLatestRead(r)
-          ? `${collSymbol} at ${at}: no daily price is stored for this ilk.`
-          : null;
+      r.priceFrom === "none"
+        ? `${collSymbol} has no figure at an event where ${gone}, nor any price within ${NEAR_DAYS} days of it.`
+        : r.priceFrom === "store-near" || r.priceFrom === "nearest"
+          ? `${collSymbol} at ${at}: ${gone}.`
+          : atLatestRead(r)
+            ? `${collSymbol} at ${at}: its day has not closed.`
+            : null;
     const unsure =
       why && (r.ev.inkAfter > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket)))
         ? [{ side: "collateral" as const, why, held: true }]
@@ -600,7 +594,7 @@ function makerDayEvents(replayed: MakerReplayed[], collSymbol: string, debtSymbo
         { asset: coll, symbol: collSymbol, side: "collateral", amount: Math.max(0, r.ev.inkAfter) },
         { asset: debt, symbol: debtSymbol, side: "debt", amount: Math.max(0, r.ev.debtAfter) },
       ],
-      prices: [...(r.price > 0 ? [{ asset: coll, usd: r.price }] : []), { asset: debt, usd: 1 }],
+      prices: [...(r.price != null && !isNear(r) ? [{ asset: coll, usd: r.price }] : []), { asset: debt, usd: 1 }],
     };
   });
 }
@@ -633,11 +627,10 @@ export function makerFlowMarks(
 }
 
 /** The vault's rows as the Lifetime flows panel's timeline, in USD. Null with
- *  no rows, or where no row has a collateral price at all. */
+ *  no rows. */
 export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions): FlowTimeline | null {
   if (events.length === 0) return null;
   const replayed = replayMaker(events, o);
-  if (!replayed.some((r) => r.price > 0)) return null;
   const rates = makerFeeRates(replayed, o);
   const coll = `coll:${o.collSymbol}`;
   const debt = `debt:${o.debtSymbol}`;
@@ -656,13 +649,26 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
   const lastDay = Math.floor(last.ev.ts / DAY_S);
   const endDay = open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
-  // The collateral: the store's daily price, each event day the price its
-  // flows took (a liquidation's at its block), and today's live price.
-  // Each with the block its read stands at, for the held figure's receipt.
+  // The collateral: the store's daily price, a liquidation's at its block on
+  // its day, and today's live price. An event day with none takes the nearest
+  // within 7 days, else it is a gap. Each with the block its read stands at,
+  // for the held figure's receipt.
+  const past = pastPrices(events, o);
+  // With no live price, the nearest within 7 days of now.
+  const nearNow = livePrice == null && open ? (nearestRead(past, o.now).read ?? null) : null;
+  const priceNow = livePrice ?? nearNow?.price ?? null;
   const collObs = new Map<number, [number, number | null]>();
-  for (const [d, usd] of o.daily ?? []) if (d <= today && usd > 0) collObs.set(d, [usd, o.dailyBlocks?.get(d) ?? null]);
+  for (const p of past) if (p.stored) collObs.set(p.day, [p.price, p.block]);
   for (const r of replayed)
-    if (r.price > 0) collObs.set(Math.floor(r.ev.ts / DAY_S), [r.price, makerPriceBlock(r.priceAt)]);
+    if (r.price != null && !isNear(r)) collObs.set(Math.floor(r.ev.ts / DAY_S), [r.price, makerPriceBlock(r.priceAt)]);
+  const stands: [number, number | null][] = [];
+  const eventDays = replayed.map((r) => Math.floor(r.ev.ts / DAY_S));
+  for (const d of new Set(open && livePrice == null ? [...eventDays, today] : eventDays)) {
+    if (collObs.has(d)) continue;
+    const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+    collObs.set(d, near ? [near.price, near.block] : [Number.NaN, null]);
+    stands.push([d, near?.day ?? null]);
+  }
   if (livePrice != null && open) collObs.set(today, [livePrice, o.live?.block ?? null]);
   // The debt's price each day: $1 plus the fee built on what the last row
   // recorded by the day's close, compounded each second to the next row's
@@ -691,13 +697,14 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
   const nowDebt = open
     ? (o.live?.debt ?? last.ev.debtAfter * makerGrowth(rates[rates.length - 1], o.now - last.ev.ts))
     : 0;
-  const priceNow = livePrice ?? last.price;
+  const collUsdNow = priceNow != null ? shownUsd(nowColl, priceNow) : 0;
+  const stored = o.daily != null && o.daily.length > 0;
 
   return {
     buckets,
     days,
     live: {
-      collateralUsd: shownUsd(nowColl, priceNow),
+      collateralUsd: collUsdNow,
       debtUsd: Number.isFinite(nowDebt) ? shownUsd(nowDebt, 1) : 0,
       assets: open
         ? [
@@ -707,10 +714,10 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
                     side: "collateral" as const,
                     symbol: o.collSymbol,
                     amount: nowColl,
-                    usd: shownUsd(nowColl, priceNow),
-                    // The live read's OSM price at its block; else the last
-                    // row's, its block named and not complete (ui-jobs 743).
-                    ...(priceNow > 0
+                    usd: collUsdNow,
+                    // The live read's OSM price at its block; else the
+                    // nearest's, its block named and not complete.
+                    ...(priceNow != null
                       ? {
                           priced:
                             livePrice != null
@@ -719,7 +726,7 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
                                   day: Math.floor(o.now / DAY_S),
                                   series: false,
                                   price: priceNow,
-                                  block: makerPriceBlock(last.priceAt),
+                                  block: nearNow?.block ?? null,
                                 },
                         }
                       : { unpriced: true as const }),
@@ -750,23 +757,35 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
                 : []),
           ]
         : [],
+      ...(nearNow && nowColl > DUST
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.collSymbol} is valued at Maker's oracle price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
-    todayPrices: { [coll]: priceNow, [debt]: 1 },
+    todayPrices: { ...(priceNow != null ? { [coll]: priceNow } : {}), [debt]: 1 },
     dailyPrices: {
       [coll]: [...collObs].map(([d, [usd, block]]) => [d, usd, block] as DayObs).sort((a, b) => a[0] - b[0]),
       [debt]: debtObs,
     },
     factorNotes: { [debt]: debtNotes },
+    ...(stands.length > 0 ? { priceStands: { [coll]: stands } } : {}),
     seriesCarry: true,
-    ...(o.daily && o.daily.length > 0
+    oldAfter: NEAR_DAYS,
+    ...(stored
       ? {}
       : {
           carriedWhy: {
-            [coll]: "no daily price is stored for this ilk, so a day between events keeps the last event's price.",
+            [coll]: `${o.dailyUnread ? "the daily prices were not read" : "no daily price is stored for this ilk"}, so a day between events keeps the last one read.`,
           },
         }),
     today: open ? today : endDay,
-    words: makerFlowWords(o.collSymbol, o.debtSymbol, o.daily != null && o.daily.length > 0),
+    words: makerFlowWords(o.collSymbol, o.debtSymbol, stored),
   };
 }
 
@@ -787,19 +806,19 @@ export function makerFlowWords(
     },
     basis: {
       collateral: daily
-        ? "Each flow is valued at Maker's oracle price at the close of its day, a liquidation at the price at its block."
-        : "Each flow is valued at the nearest recorded Maker oracle price: a liquidation's block, or the latest block's.",
+        ? `Each flow is valued at Maker's oracle price at the close of its day, a liquidation at the price at its block; a day with none takes the nearest within ${NEAR_DAYS} days.`
+        : `Each flow is valued at a price Maker's oracle gave within ${NEAR_DAYS} days of it: a liquidation's block, or the latest block's for an event today.`,
       debt: `Debt is counted at ${debtSymbol}'s $1 face.`,
     },
     heldBasis: {
       collateral: daily
         ? `the ${collSymbol} the vault held after its last event by then, at Maker's oracle price at the close of that day.`
-        : `the ${collSymbol} the vault held after its last event by then, at the price of its latest event.`,
+        : `the ${collSymbol} the vault held after its last event by then, at the last price read by then.`,
       debt: `the ${debtSymbol} the vault's last event recorded by then, plus the stability fee built on it to the end of that day.`,
     },
     linePrices: daily
       ? `with the collateral at Maker's oracle price at each day's close and the debt at $1 plus the stability fee built since`
-      : `with the collateral at the price of the vault's latest event by then and the debt at $1 plus the stability fee built since`,
+      : `with the collateral at the last price read by then and the debt at $1 plus the stability fee built since`,
     moment: {
       face: ["debt"],
       compound: true,
@@ -854,8 +873,8 @@ export function makerFocusEvents(
       sides: {
         collateral: {
           // No price on the vault: not a number, never $0 (ui-jobs 743).
-          before: lastOf.price > 0 ? shownUsd(Math.max(0, collAfter - collMove), lastOf.price) : Number.NaN,
-          after: lastOf.price > 0 ? shownUsd(collAfter, lastOf.price) : Number.NaN,
+          before: lastOf.price != null ? shownUsd(Math.max(0, collAfter - collMove), lastOf.price) : Number.NaN,
+          after: lastOf.price != null ? shownUsd(collAfter, lastOf.price) : Number.NaN,
           amount: collMove,
           symbol: collSymbol,
           held: collAfter,
@@ -875,7 +894,7 @@ export function makerFocusEvents(
 
 /** How the rows' collateral was priced, counted over the rows that moved it. */
 export function makerPricing(replayed: MakerReplayed[]): Record<MakerPriceFrom, number> {
-  const out: Record<MakerPriceFrom, number> = { row: 0, store: 0, "store-near": 0, today: 0, nearest: 0 };
+  const out: Record<MakerPriceFrom, number> = { row: 0, store: 0, "store-near": 0, today: 0, nearest: 0, none: 0 };
   for (const r of replayed) if (r.legs.some((l) => COLL_KEYS.has(l.bucket))) out[r.priceFrom]++;
   return out;
 }
