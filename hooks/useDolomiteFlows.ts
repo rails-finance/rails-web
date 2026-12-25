@@ -17,6 +17,7 @@
 // (/api/chain/dolomite/risk-at-block), each risk setter log that moved one a
 // marker (/api/chain/dolomite/risk-log).
 
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -270,16 +271,18 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
     chartsShown: p.chartsShown,
   });
 
-  // The core's risk setter logs, one read per page, for the markers.
+  // The core's risk setter logs, one read per page, for the chart's markers;
+  // none on an event page.
+  const onEventPage = useOnEventPage();
   const [riskRead, setRiskRead] = useState<ChangeLogRead<DolomiteRiskLog>>({ log: null, unavailable: false });
   useEffect(() => {
-    if (!borrower || fixturePrices) return;
+    if (!borrower || fixturePrices || onEventPage) return;
     const ac = new AbortController();
     fetchChangeLog<DolomiteRiskLog>("/api/chain/dolomite/risk-log", ac.signal)
       .then((read) => setRiskRead(read))
       .catch(() => {});
     return () => ac.abort();
-  }, [borrower, fixturePrices]);
+  }, [borrower, fixturePrices, onEventPage]);
   const marketSymbols = useMemo(() => {
     const out = new Map<string, string>();
     for (const r of rows ?? []) if (!out.has(r.market)) out.set(r.market, r.symbol);

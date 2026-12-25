@@ -14,6 +14,7 @@
 // index answers only a transaction with the account's event, so a change's
 // read there takes the at-block route ("chain:<market>", rails-server's store).
 
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { aaveFamilyTerms } from "@/lib/aave-family/terms";
 import { useEffect, useMemo, useState } from "react";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -45,8 +46,11 @@ type ChangePick = HealthPick & { change?: true };
 
 const logs = new Map<string, Promise<ChangeLogRead<AaveConfigLogAnswer>>>();
 
-/** The market's configurator logs, read once per tab. */
-function useConfigLog(market: string | null): ChangeLogRead<AaveConfigLogAnswer> {
+/** The market's configurator logs, read once per tab. An event page draws
+ *  neither the chart they mark nor the exports that list them, and reads none. */
+function useConfigLog(asked: string | null): ChangeLogRead<AaveConfigLogAnswer> {
+  const onEventPage = useOnEventPage();
+  const market = onEventPage ? null : asked;
   const [got, setGot] = useState<{ market: string; read: ChangeLogRead<AaveConfigLogAnswer> } | null>(null);
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
