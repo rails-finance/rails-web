@@ -23,7 +23,7 @@
 // out); scripts/verify/fixtures/aave-v3-market-core.json is a small
 // made-up market for that (no chain figures).
 //
-// Usage: BASE=http://localhost:3000 [SAVED=…] [SHOT=core-head.png] node scripts/verify/verify-market-totals.mjs
+// Usage: BASE=http://localhost:3000 [SAVED=…] [SHOT=core-head.png] [CASES=3] node scripts/verify/verify-market-totals.mjs
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
@@ -35,6 +35,8 @@ const PAGES = [
   ["Aave V3 EtherFi", "/ethereum/aave-v3/markets?market=etherfi", "/api/chain/aave-v3/market?market=etherfi"],
   ["SparkLend", "/ethereum/spark/markets", "/api/chain/spark/market"],
 ];
+/** CASES=3,5: only those of §2's cases (by number), for a short run. */
+const CASES = process.env.CASES ? new Set(process.env.CASES.split(",").map((c) => c.trim())) : null;
 const SAVED = process.env.SAVED ? JSON.parse(readFileSync(process.env.SAVED, "utf8")) : null;
 
 let passed = 0;
@@ -295,6 +297,7 @@ else {
     ["5. every reserve", reserves.map((r) => r.symbol), true],
   ];
   for (const [label, symbols, possible] of cases) {
+    if (CASES && !CASES.has(label.split(".")[0])) continue;
     if (!possible) {
       skip(`Core, ${label} unpriced`, "the market read has no such reserves");
       continue;
