@@ -1668,6 +1668,15 @@ async function checkHealth(page, tag, pg, listedAll) {
   }
 }
 
+/** The words state the price `v`: their first figure, in cents, whole or in K
+ *  as the family prints it, is `v` to half its last place. */
+const statesPrice = (text, v) => {
+  const m = text.replace(/,/g, "").match(/(\d+(?:\.(\d+))?)(K?)/);
+  if (!m || v == null) return false;
+  const k = m[3] ? 1000 : 1;
+  return Math.abs(v - Number(m[1]) * k) <= (0.5 * k) / 10 ** (m[2]?.length ?? 0) + 1e-9;
+};
+
 /** The health view has landed: the heading's picker names it. */
 async function waitForHealth(page, label = HEALTH) {
   await page
@@ -2026,7 +2035,7 @@ async function checkRatio(page, tag, pg) {
         : await page.$eval(`[data-panel-row="${r.levelRow}"] dd`, (d) => d.textContent?.trim() ?? "").catch(() => "");
       check(
         `${tag}: ${coll}'s level today is the card's "Liquidates at"`,
-        lv.line != null && liq.includes(formatLiquidationPrice(lv.line)),
+        statesPrice(liq, lv.line),
         `chart ${lv.line}, card ${liq}`,
       );
     }
@@ -2943,16 +2952,26 @@ async function checkLevelView(page, tag, pg) {
     const card = pane
       ? (overview[0] ?? "")
       : await page.$eval('[data-panel-row="liquidates-at"] dd', (d) => d.textContent ?? "").catch(() => "");
-    const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
-    const k = m?.[3] ? 1000 : 1;
-    const cardV = m ? Number(m[1]) * k : NaN;
-    // Half the card's last printed place.
-    const tol = m ? (0.5 * k) / 10 ** (m[2]?.length ?? 0) + 1e-9 : 0;
-    check(
-      `${tag}: today's level is the card's "Liquidates at"`,
-      end.line != null && Math.abs(end.line - cardV) <= tol,
-      `chart ${end.line}, card ${card}`,
-    );
+    // Beside a pane a Trove's overview states the fall to that price in its place.
+    const drop = pane
+      ? await page
+          .locator(`[data-first-view-figure="Liquidates on a drop of"]${OVERVIEW_ONLY} > :last-child`)
+          .first()
+          .textContent({ timeout: 2000 })
+          .catch(() => "")
+      : "";
+    if (!card && drop)
+      check(
+        `${tag}: today's level is the price the overview's "Liquidates on a drop of" names`,
+        end.line != null && end.price > 0 && Math.abs(1 - end.line / end.price - parseFloat(drop) / 100) <= 0.006,
+        `chart ${end.line}, price ${end.price}, overview ${drop}`,
+      );
+    else
+      check(
+        `${tag}: today's level is the card's "Liquidates at"`,
+        statesPrice(card, end.line),
+        `chart ${end.line}, card ${card}`,
+      );
   } else if (want.card === "polaris") {
     const ratio = await page.$eval('[data-figure="collateral-ratio"]', (d) => d.textContent ?? "").catch(() => "");
     const icr = Number(ratio.replace(/[,%\s≈]/g, "")) / 100;
@@ -3832,7 +3851,9 @@ async function checkPace(page, tag, pg, rows, width) {
   const panel = () =>
     page.evaluate((shownPlot) => {
       const a = document.querySelector("[data-protocol-activity]");
-      const w = document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]");
+      const w = document.querySelector(
+        ":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]",
+      );
       const h = document.querySelector("[data-activity-lw-from]");
       return a
         ? {
@@ -4097,7 +4118,7 @@ function firstFrames(page, kind) {
     if (!btn) return null;
     const read = () => {
       const tip = kind === "charts" ? q("[data-price-heading]") : q("[data-pace-readout]");
-      const main = q(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]");
+      const main = q(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]");
       const bound = kind === "charts" ? main : q("[data-protocol-activity]");
       if (!tip || !bound) return { drawn: false };
       const r = tip.getBoundingClientRect();
@@ -4355,8 +4376,10 @@ async function checkPhoneRowOnChart(page, tag, rows) {
 /** The chart's cursor and window as its data hooks state them. */
 const lwState = (page) =>
   page.evaluate(() => {
-    const w = document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]");
-    const sl = document.querySelector(':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="chart"]');
+    const w = document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]");
+    const sl = document.querySelector(
+      ':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip-view="chart"]',
+    );
     const x = w?.getAttribute("data-flow-lw-cursor-x") ?? "";
     return {
       x: x === "" ? null : Number(x),
@@ -4386,14 +4409,14 @@ async function checkLwOpen(page, tag, priceOnly = false) {
       .waitForFunction(
         () =>
           document
-            .querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-value-line]")
+            .querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-value-line]")
             ?.getAttribute("data-flow-value-line"),
         null,
         { timeout: 30000 },
       )
       .catch(() => {});
   const r = await page.evaluate((priceOnly) => {
-    const w = document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]");
+    const w = document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]");
     const panel = w.closest("[data-flows-combined], [data-event-pane]").getBoundingClientRect();
     const box = w.querySelector("[data-flow-lw-box]").getBoundingClientRect();
     const canv = [...w.querySelectorAll("[data-flow-lw-box] canvas")].map((c) => c.getBoundingClientRect());
@@ -4497,26 +4520,27 @@ async function checkLwOpen(page, tag, priceOnly = false) {
  *  has a dotted stretch. */
 async function checkOldTipSteady(page, tag) {
   await onChart(page);
-  if ((await page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-old-line]").count()) === 0) return;
+  if ((await page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-old-line]").count()) === 0)
+    return;
   await page
-    .locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="All"]')
+    .locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="All"]')
     .first()
     .click()
     .catch(() => {});
   await page.waitForTimeout(600);
-  const box = page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box]").first();
+  const box = page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box]").first();
   await box.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 200));
   await page.waitForTimeout(300);
   const b = await box.boundingBox();
   const plotW = Number(
     await page
-      .locator(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]")
+      .locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]")
       .first()
       .getAttribute("data-flow-lw-plot-w"),
   );
   const tipOpen = () =>
     page.evaluate(
-      () => document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-old-tip]") != null,
+      () => document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-old-tip]") != null,
     );
   const DX = 12;
   const DY = 4;
@@ -4605,7 +4629,9 @@ async function checkOldTipSteady(page, tag) {
   }
   // Every mount and unmount of the tip, between steps too.
   await page.evaluate(() => {
-    const host = document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]");
+    const host = document.querySelector(
+      ":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]",
+    );
     window.__oldTipLog = [];
     window.__oldTipObs?.disconnect();
     window.__oldTipObs = new MutationObserver((ms) => {
@@ -4627,7 +4653,7 @@ async function checkOldTipSteady(page, tag) {
   const across = walk.from.y === walk.to.y;
   const lineY = () =>
     page.evaluate(() => {
-      const t = document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-old-tip]");
+      const t = document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-old-tip]");
       return t ? t.getBoundingClientRect().bottom + 10 : null;
     });
   const steps = Math.min(150, Math.floor(walk.len / 2));
@@ -4663,12 +4689,12 @@ async function checkOldTipSteady(page, tag) {
 async function checkLwWheel(page, tag) {
   await onChart(page);
   await page
-    .locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="All"]')
+    .locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="All"]')
     .first()
     .click()
     .catch(() => {});
   await page.waitForTimeout(600);
-  const box = page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box]").first();
+  const box = page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box]").first();
   // The chart in the viewport's upper half, so the page has room to scroll.
   // In a pane it stands where the page docks: scrolled further down a short
   // list, the strip covers its top.
@@ -4741,7 +4767,7 @@ async function checkLwWheel(page, tag) {
     e.y === d.y && e.from < d.from && Math.abs(e.to - e.from - (d.to - d.from)) <= (d.to - d.from) * 0.05,
     `scroll ${d.y} → ${e.y}, from ${d.from} → ${e.from}`,
   );
-  await page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="All"]').first().click();
+  await page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="All"]').first().click();
   await page.waitForTimeout(600);
 }
 
@@ -4767,7 +4793,7 @@ async function checkHealthDotted(page, tag) {
  *  cursor on the first stop in the plot and the last at the right end. */
 async function checkLwKeys(page, tag) {
   await onChart(page);
-  const sl = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="chart"]').first();
+  const sl = page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip-view="chart"]').first();
   await sl.focus();
   await page.keyboard.press("Home");
   await page.waitForTimeout(400);
@@ -4788,18 +4814,18 @@ async function checkLwKeys(page, tag) {
 async function checkLwClick(page, tag) {
   await onChart(page);
   const t = `${tag} 7D`;
-  const r7 = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="7D"]').first();
+  const r7 = page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="7D"]').first();
   if ((await r7.count()) === 0) return;
   await r7.click();
   await page.waitForTimeout(900);
-  const box = page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box]").first();
+  const box = page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box]").first();
   await box.scrollIntoViewIfNeeded();
   const s = await lwState(page);
   const cursorDay = () =>
     page.evaluate(() =>
       Number(
         document
-          .querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-cursor-day]")
+          .querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-cursor-day]")
           ?.getAttribute("data-flow-lw-cursor-day"),
       ),
     );
@@ -4840,7 +4866,7 @@ async function checkLwClick(page, tag) {
     n > 0 && off.length === 0,
     off.join("; "),
   );
-  const sl = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="chart"]').first();
+  const sl = page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip-view="chart"]').first();
   await sl.focus();
   const a = await cursorDay();
   await page.keyboard.press("ArrowLeft");
@@ -4855,17 +4881,20 @@ async function checkLwClick(page, tag) {
   if (await end.isVisible()) {
     if (await end.isEnabled()) await end.click(TO_END);
   } else await page.keyboard.press("End");
-  await page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="All"]').first().click();
+  await page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="All"]').first().click();
   await page.waitForTimeout(800);
 }
 
 /** The rows of the timeline and the one selected, by place from the top; -1
  *  while the cursor is on today, over them all. */
+/** The selected row and its neighbours. The list draws the rows near the window
+ *  alone, so a row's place among the drawn ones moves as the page scrolls. */
 const paneRow = (page) =>
   page.evaluate(() => {
     const rows = [...document.querySelectorAll("[data-pane-card]")];
     const at = rows.findIndex((r) => r.matches("[data-pane-selected]") || r.querySelector("[data-pane-selected]"));
-    return { at, n: rows.length };
+    const name = (r) => r?.dataset.paneCard ?? null;
+    return { at, n: rows.length, id: name(rows[at]), above: name(rows[at - 1]), below: name(rows[at + 1]) };
   });
 
 /** The steps on a page with a pane, at All and zoomed to 30D: they go by the
@@ -4915,7 +4944,7 @@ async function checkPaneSteps(page, tag, touch) {
     while (b.now === a.now && b.row.at > 0) {
       const was = b;
       b = await press(NEXT);
-      walked.push(b.row.at === was.row.at - 1 && b.now >= was.now && inPlot(b));
+      walked.push(b.row.id != null && b.row.id === was.row.above && b.now >= was.now && inPlot(b));
       if (!walked.at(-1)) break;
     }
     check(
@@ -4936,7 +4965,7 @@ async function checkPaneSteps(page, tag, touch) {
       const was = p;
       p = await press(PREV);
       const onto = back.length === 0 && p.row.at === 0 && p.y > was.y;
-      back.push((onto || p.row.at === was.row.at + 1) && p.now <= was.now && inPlot(p));
+      back.push((onto || (p.row.id != null && p.row.id === was.row.below)) && p.now <= was.now && inPlot(p));
       if (!back.at(-1)) break;
     }
     check(
@@ -4975,7 +5004,9 @@ async function checkLwSteps(page, tag, touch) {
   const PREV = '[data-flow-step="back"]';
   const NEXT = '[data-flow-step="on"]';
   const freeze = async () => {
-    const sl = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="chart"]').first();
+    const sl = page
+      .locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip-view="chart"]')
+      .first();
     const b = await sl.boundingBox();
     const s = await lwState(page);
     const at = { x: Math.round(s.plotW * 0.5), y: Math.min(40, Math.round((b?.height ?? 80) / 3)) };
@@ -4987,7 +5018,7 @@ async function checkLwSteps(page, tag, touch) {
   // A page that ties the chart to its timeline (Sync to chart) freezes on a tap.
   const tied = (await page.locator("[data-flow-sync]").count()) > 0;
   const zooms =
-    (await page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="30D"]').count()) > 0
+    (await page.locator(':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-range="30D"]').count()) > 0
       ? ["All", "30D"]
       : ["All"];
   for (const z of zooms) {
@@ -5128,7 +5159,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     await page.goto(`${BASE}${pg.path}`, { waitUntil: "domcontentloaded", timeout: 240000 });
     await page
       .waitForSelector(
-        ":is([data-flows-combined], [data-event-pane]) [data-flow-strip] svg, :is([data-flows-combined], [data-event-pane]) [data-flow-lw-box] canvas",
+        ":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip] svg, :is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box] canvas",
         {
           timeout: 180000,
         },
@@ -5136,13 +5167,15 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       .catch(() => {});
     // On the new engine, the canvas: the library loads after the panel, and
     // the panel's own icons are svgs too.
-    if ((await page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]").count()) > 0)
+    if (
+      (await page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]").count()) > 0
+    )
       await page
         .waitForFunction(
           () =>
-            document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-box] canvas") &&
+            document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box] canvas") &&
             (document
-              .querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-value-line]")
+              .querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-value-line]")
               ?.getAttribute("data-flow-value-line") ||
               document.querySelector('[data-flows-combined="price"] [data-price-line]')),
           null,
@@ -5187,7 +5220,8 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     // is read once its tab is chosen (checkPace).
     if (pg.pace && !(await inPane(page)))
       await page.waitForSelector("[data-flow-pace]", { state: "attached", timeout: 60000 }).catch(() => {});
-    // The drawn strips name their views; the chart names its panes.
+    // The drawn strips name their views; the chart names its panes. Beside a
+    // pane the price chart stands in Risk where the family has that tab.
     const views = await page.$$eval(":is([data-flows-combined], [data-event-pane]) [data-flow-strip]", (els) =>
       els.flatMap((e) =>
         e.getAttribute("data-flow-strip-view") === "chart"
@@ -5213,14 +5247,15 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       );
     }
     const lw =
-      (await page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]").count()) > 0;
+      (await page.locator(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-chart-engine=lw]").count()) >
+      0;
     if (lw) {
       // No logo or notice on the chart (Miles, 26 Oct 2026): the attribution
       // is the site footer's, and beside a pane the notice under the timeline
       // (event-pane.tsx `data-lw-attribution="pane"`).
       const drawn = await page.evaluate(() => ({
         canvases: document.querySelectorAll("[data-flow-lw-box] canvas").length,
-        notice: document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-lw-notice]") != null,
+        notice: document.querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-lw-notice]") != null,
         logo: document.querySelector('[data-flow-lw-box] a[href*="tradingview"]') != null,
       }));
       check(
@@ -5289,11 +5324,11 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       page.evaluate(
         () =>
           document
-            .querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-value-line]")
+            .querySelector(":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-value-line]")
             ?.getAttribute("data-flow-value-line") ??
           [
             ...document.querySelectorAll(
-              ':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="value"] svg path',
+              ':is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip-view="value"] svg path',
             ),
           ]
             .map((p) => p.getAttribute("d"))
