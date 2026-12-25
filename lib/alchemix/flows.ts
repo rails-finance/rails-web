@@ -332,7 +332,13 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
           if (credit == null)
             unstated.push({ side: "debt", why: "a repay's cleared debt was not resolved when its log was captured." });
           else add(AX.repaid, credit);
-          add(AX.repayFee, c.resolvedAtCapture?.collateralFee);
+          const fee = c.resolvedAtCapture?.collateralFee ?? null;
+          if (fee == null)
+            unstated.push({
+              side: "collateral",
+              why: "a repay's redemption fee was not read from its transaction.",
+            });
+          else add(AX.repayFee, fee);
           break;
         }
         case "force_repay": {

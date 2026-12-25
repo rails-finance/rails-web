@@ -80,6 +80,12 @@ export function protocolFeeNow(chainId: number, key: string): ProtocolFeeStep | 
   return steps ? steps[steps.length - 1] : null;
 }
 
+/** A fee rate as a figure: "—" where the line's rate was not read, and "0%"
+ *  where it was read as zero. */
+export function feePercent(bps: number | null | undefined): string {
+  return bps == null ? "—" : `${(bps / 100).toLocaleString("en-US")}%`;
+}
+
 /** Every step of a line, oldest first. */
 export function protocolFeeSteps(chainId: number, key: string): readonly ProtocolFeeStep[] {
   return SCHEDULES[`${chainId}:${key}`] ?? [];

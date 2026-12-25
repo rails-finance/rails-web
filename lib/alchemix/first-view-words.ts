@@ -103,7 +103,11 @@ export const ALCHEMIX_FIRST_VIEW = {
     earmarked: "{earmarked} of the debt is set aside for redemptions.",
     earmarkedCost:
       "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}.",
+    earmarkedCostUnread:
+      "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}: the market's redemption fee was not read.",
     fee: "A redemption takes collateral worth the debt it clears, plus a {fee} fee.",
+    feeUnread:
+      "A redemption takes collateral worth the debt it clears, plus a {fee} fee: the market's rate was not read.",
     liquidations: "The {market} market has had {count} so far.",
     noLiquidations: "{count} on the {market} market has been liquidated so far.",
   },

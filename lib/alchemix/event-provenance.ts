@@ -115,6 +115,7 @@ export function emittedAmountProv(
 export function resolvedAtCaptureProv(
   what: "debt credit" | "collateral fee",
   symbol: string,
+  /** Null where it was not read. */
   raw: string | null,
   coords: AlchemixCoords,
   /** Set where the offered shares were worth more than was owed: their worth,
@@ -122,6 +123,7 @@ export function resolvedAtCaptureProv(
   held?: { offeredRaw?: string | null; debtBefore?: { raw: string; blockNumber: number } },
 ): Provenance {
   const debt = what === "debt credit";
+  if (raw == null) return notReadAtCaptureProv(debt ? "Debt cleared" : "Redemption fee", debt, coords);
   const { offeredRaw, debtBefore } = held ?? {};
   return {
     kind: offeredRaw ? "derived" : "chain-derived",
@@ -132,7 +134,7 @@ export function resolvedAtCaptureProv(
     contract: alchemistContract(coords),
     via: offeredRaw
       ? `getCDP(${coords.tokenId}) at the reading before this block, moved by the block's earlier logs`
-      : `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"}${raw ? `: ${raw}` : ""}`,
+      : `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"}: ${raw}`,
     formula: offeredRaw
       ? "debt at the reading before this block + the block's earlier mints − its earlier burns, repays, forced repays and redemptions"
       : debt
@@ -174,7 +176,22 @@ export function resolvedAtCaptureProv(
         kind: "offchain",
       },
     ]),
-    scaling: raw && !offeredRaw ? { raw, from: "log", places: 18, why: `${symbol} carries 18 decimals` } : undefined,
+    scaling: !offeredRaw ? { raw, from: "log", places: 18, why: `${symbol} carries 18 decimals` } : undefined,
+  };
+}
+
+/** The absence of either: the log does not state it, and it was not read from
+ *  the transaction when the log was captured. */
+function notReadAtCaptureProv(figure: string, debt: boolean, coords: AlchemixCoords): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "indexed",
+    summary: `${figure} not read — the log does not state it, and it was not read from the transaction when the log was captured`,
+    contract: alchemistContract(coords),
+    via: `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"} is empty`,
+    verify: { kind: "none", text: "There is no figure to check" },
+    source: { block: coords.blockNumber, txHash: coords.txHash },
+    inputs: coordInputs(coords),
   };
 }
 
