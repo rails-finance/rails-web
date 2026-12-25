@@ -19,7 +19,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Provenance } from "@/components/shared/provenance";
-import type { EventSheet, SheetRow, SheetSide } from "@/components/shared/event-sheet";
+import type { EventSheet, SheetFigure, SheetRow, SheetSide } from "@/components/shared/event-sheet";
 import { SHEET_NO_USD, sheetUsd } from "@/components/shared/event-sheet";
 import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-price-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -327,6 +327,10 @@ function summedCarry(memberSides: SheetSide[], over: string): SheetRow[] | null 
   return out;
 }
 
+/** A total as a group states it: over several events the assets left out can
+ *  differ, so one that leaves any out is a dash. */
+const wholeOf = (f: SheetFigure): SheetFigure => f.partial?.whole ?? f;
+
 /** The group's sheet from its members' (oldest first); null where they do
  *  not read as one. The debt the group started from is the first member's
  *  "Last event", and every member's accrual and market move is summed into
@@ -404,12 +408,12 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
       carry: [],
       before: lastEvent
         ? { ...lastEvent, key: "before", label: WORDS.before, tip: undefined }
-        : s.before && { ...s.before, label: WORDS.before },
+        : s.before && { ...s.before, usd: s.before.usd && wholeOf(s.before.usd), label: WORDS.before },
       rows: [...carried, ...rows],
       assets: legs,
       assetsMuted: undefined,
       repaid: undefined,
-      total: lastSide.total,
+      total: "none" in lastSide.total ? lastSide.total : wholeOf(lastSide.total),
       // The last member's amount, where every member's side holds that one asset.
       totalAmount: memberSides.every((x) => x!.totalAmount?.symbol === lastSide.totalAmount?.symbol)
         ? lastSide.totalAmount

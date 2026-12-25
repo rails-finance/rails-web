@@ -178,7 +178,7 @@ function useMakerStats(
   const owes = (Number(ctx.debtAfter ?? "0") || 0) > 0 || debtMove !== 0;
   // The price the Lifetime flows replay took for this row, and its read.
   const flowAt = useMakerFlowPrice(eventId);
-  const flowPrice = focus?.model && flowAt && flowAt.price > 0 ? flowAt.price : null;
+  const flowPrice = focus?.model ? (flowAt?.price ?? null) : null;
   const collLedger = flowRow && (cells != null || flowsPending) ? { ledger: "collateral" as const } : {};
   const debtLedger = flowRow && (cells?.debt || (flowsPending && owes)) ? { ledger: "debt" as const } : {};
 

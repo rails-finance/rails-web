@@ -143,6 +143,11 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       );
       continue;
     }
+    // f(x)'s event route draws the position's page, which mounts the context.
+    if (/return FxPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/fx/[position]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
     // Fluid's event route draws the position's page, which mounts the context.
     if (/return FluidPositionPage\(/.test(s)) {
       assert.match(src("app/(app)/ethereum/fluid/[nft]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);

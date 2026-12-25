@@ -36,6 +36,8 @@ export interface MakerdaoPositionPageProps extends LendingPageServed {
   /** What the cards read beyond their row. */
   history: MakerVaultHistory;
   prices: MakerFlowPrices | null;
+  /** Reads the daily prices again, where that read failed. */
+  pricesAgain?: () => void;
   facts: MakerFlowsFacts | null;
   flows: Pick<PositionFlows, "read" | "timeline" | "over">;
   focus: FlowFocusValue;
@@ -47,6 +49,7 @@ export function MakerdaoPositionPage({
   view,
   history,
   prices,
+  pricesAgain,
   facts,
   flows,
   focus,
@@ -74,6 +77,7 @@ export function MakerdaoPositionPage({
                     debtSymbol={debtSymbol}
                     ilk={view.ilk}
                     capped={view.priceCap != null}
+                    again={pricesAgain}
                   />
                 </FlowsText>
               ),

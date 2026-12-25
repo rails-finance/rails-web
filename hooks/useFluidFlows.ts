@@ -93,9 +93,8 @@ export interface FluidRisk {
 export interface FluidFlowsNoteFacts {
   borrower: boolean;
   /** Collateral flows valued at their own block's oracle price (`rowLiq`
-   *  of them liquidations), at the nearest priced row's, and at today's
-   *  oracle read. */
-  pricing: { row: number; rowLiq: number; nearest: number; today: number };
+   *  of them liquidations), at the nearest within 7 days, and not valued. */
+  pricing: { row: number; rowLiq: number; nearest: number; none: number };
   /** "store": days between events at the store's price; "carried": the store
    *  did not answer. */
   between: "store" | "carried";
@@ -286,9 +285,7 @@ export function useFluidFlows(p: FluidFlowsInput): {
       ? fetched.read
       : now == null || !p.liveSettled || !p.collSymbol || !p.debtSymbol || !dailySettled || !thresholdsSettled
         ? "reading"
-        : // A borrower whose collateral has no price at all (no priced row and
-          // no live read) cannot be drawn in the debt token.
-          rows && rows.length > 0 && timeline == null
+        : rows && rows.length > 0 && timeline == null
           ? "failed"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);

@@ -48,6 +48,7 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { showNoteRows } from "./lib/market-notes.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const RATE_STEP_MIN_PP = 1;
@@ -377,6 +378,12 @@ await showNoteRows(context);
 for (const f of FIXTURES) {
   const key = `${f.market}/${f.id}`;
   const page = await open(context, polarisUrl(f.market, f.id));
+  // Beside a pane a long list draws only the rows near the window, and a note
+  // stands by its row: the ids and the row count are read off the whole list.
+  // Sync stays on: nothing on this page selects or steps after, and the page
+  // is closed once the counts are read.
+  const whole = await drawWholeList(page);
+  check("the list is drawn whole before its notes are counted", whole.complete, `${whole.drawn} of ${whole.loaded}`);
   // The notes draw after the page's reads land, which under load is after the
   // count line: wait for the historical rows the route derives, up to 60 s.
   await page

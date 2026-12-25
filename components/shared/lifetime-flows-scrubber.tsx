@@ -24,7 +24,7 @@
 // width that takes comes off the largest segments, and the bar's total length
 // stays exact on the axis (`layoutStrip`).
 
-import { FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
+import { FlowsLevelReadsContext, FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
 import {
   createContext,
   useCallback,
@@ -744,29 +744,31 @@ export function LifetimeFlowsScrubber({
   return (
     <FlowUnitContext.Provider value={model.unit ?? null}>
       <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
-        <CombinedFlows
-          model={model}
-          bars={bars}
-          from={from}
-          busy={busy}
-          series={lifetime?.series ?? null}
-          prices={prices}
-          failed={lifetime?.failed ?? false}
-          priceOnly={life === "price"}
-          chartAlone={life === "full" && timeline.chartAlone === true}
-          marks={marks ?? null}
-          renderBars={(shown, stop, when, isLive, atLive) => (
-            <PlainBars
-              model={shown}
-              keyOf={bars}
-              stop={stop}
-              when={when}
-              isLive={isLive}
-              atLive={atLive}
-              onKey={setHatches}
-            />
-          )}
-        />
+        <FlowsLevelReadsContext.Provider value={timeline.levelReads ?? null}>
+          <CombinedFlows
+            model={model}
+            bars={bars}
+            from={from}
+            busy={busy}
+            series={lifetime?.series ?? null}
+            prices={prices}
+            failed={lifetime?.failed ?? false}
+            priceOnly={life === "price"}
+            chartAlone={life === "full" && timeline.chartAlone === true}
+            marks={marks ?? null}
+            renderBars={(shown, stop, when, isLive, atLive) => (
+              <PlainBars
+                model={shown}
+                keyOf={bars}
+                stop={stop}
+                when={when}
+                isLive={isLive}
+                atLive={atLive}
+                onKey={setHatches}
+              />
+            )}
+          />
+        </FlowsLevelReadsContext.Provider>
       </FlowSideUnitsContext.Provider>
     </FlowUnitContext.Provider>
   );

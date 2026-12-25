@@ -64,6 +64,7 @@ import {
 } from "./lib/event-pane.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 import { formatCompact as compact, formatDate } from "./lib/house-format.mjs";
 
 const PORT = process.argv[2] ?? "3457";
@@ -367,12 +368,20 @@ const noDollar = (name, text) => {
   );
   check("Owner set at creation initialization row renders", /Owner set at creation/.test(t));
   // Each of the five settlements is a row beside a pane, named for what it is.
+  // Beside a pane a list draws only the rows near the window once a row is
+  // placed: the whole list is drawn for the count, and Sync goes back off.
+  const whole = await drawWholeList(page).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
   const settlements = await page.locator("[data-event-id]").filter({ hasText: "Auction settled" }).count();
   const rows = await page.locator("[data-event-id]").count();
+  await restoreNearRows(page, whole.synced).catch(() => {});
   check(
     "Auction settlement reclassification renders",
-    settlements === 5 && rows === 19,
-    `${settlements} "Auction settled" row(s), ${rows} event rows`,
+    whole.complete === true && settlements === 5 && rows === 19,
+    `${settlements} "Auction settled" row(s), ${rows} event rows${whole.complete ? "" : `; the list did not draw whole (${whole.error ?? `${whole.drawn} of ${whole.loaded}`})`}`,
   );
   // The control that lists the challenges: their rows and their sales' alone,
   // then every row again.

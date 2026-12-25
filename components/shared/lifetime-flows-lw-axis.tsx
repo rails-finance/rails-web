@@ -28,10 +28,10 @@ export interface FlowsLwAxis {
   view: FlowsLwView;
   bounds: { t0: number; t1: number };
 }
-/** The cursor's figures, where its dots sit. */
+/** The cursor's figures, where its dots sit; a side with no figure is null. */
 export interface FlowsLwDots {
-  collateral: number;
-  debt: number;
+  collateral: number | null;
+  debt: number | null;
   price: number | null;
   level: number | null;
   warn: number | null;

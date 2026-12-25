@@ -25,9 +25,10 @@
 //
 // Prices. Each row carries the vault oracle's price at its block (server mig
 // 114: every T1 event block, filled by the server's event filler, liquidation
-// blocks first). A row the filler has not reached takes the nearest priced
-// moment in time: a priced row of the position, or today's oracle read; the
-// Explanation counts them. Between events the collateral takes the daily
+// blocks first). A row the filler has not reached takes the nearest price
+// within 7 days (lib/shared/near-price.ts): a priced row of the position, or a
+// stored day's close; with none its collateral has no figure. Today's oracle
+// read values today alone. The Explanation counts them. Between events the collateral takes the daily
 // price store's price for the vault (`fluid:<vault>`, rails-ops
 // reference/daily-prices.md, the oracle at each day's close), carrying the
 // last one over days it lacks (`seriesCarry`); where the store did not
@@ -45,9 +46,18 @@
 // Pure: tested offline in scripts/verify/verify-fluid-flows.ts.
 
 import { actedByOther } from "@/lib/shared/external-actor";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowIndexes, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type {
+  FlowBucket,
+  FlowDayRow,
+  FlowEvent,
+  FlowIndexes,
+  FlowLeg,
+  FlowTimeline,
+} from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import { formatDate } from "@/lib/date";
 import type { BaseActivityEvent, FluidContext, FluidEventType } from "@/lib/shared/types/event-shape";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
 
@@ -207,9 +217,9 @@ export function fluidFlowEvents(events: BaseActivityEvent[]): FluidFlowEvent[] {
   });
 }
 
-/** Where a collateral flow's price came from: its row, the nearest priced
- *  row, or today's oracle read. */
-export type FluidPriceFrom = "row" | "nearest" | "today";
+/** Where a collateral flow's price came from: its row, the nearest within
+ *  7 days, or none. */
+export type FluidPriceFrom = "row" | "nearest" | "none";
 
 /** A replayed row's legs in token units, by bucket. */
 export interface FluidReplayed {
@@ -219,30 +229,36 @@ export interface FluidReplayed {
    *  Fluid balance without an operate). */
   unrecorded: boolean;
   /** The oracle price the row is valued at (debt per collateral), and where
-   *  it came from. */
-  price: number;
+   *  it came from; null with none within 7 days. */
+  price: number | null;
   priceFrom: FluidPriceFrom;
+  /** The day a nearest price is from. */
+  near?: number;
   legs: { bucket: string; amount: number }[];
   /** Balances after the row. */
   coll: number;
   debt: number;
 }
 
-/** The per-row replay. `livePrice` (today's oracle, debt per collateral) is
- *  the nearest price for rows nearer today than any priced row. */
-export function replayFluid(events: FluidFlowEvent[], livePrice: number | null, now: number): FluidReplayed[] {
-  const priced = events.filter((e) => e.price != null);
-  let pi = 0;
-  const nearest = (ts: number): { price: number; from: FluidPriceFrom } => {
-    while (pi + 1 < priced.length && priced[pi + 1].ts <= ts) pi++;
-    const cands: { dt: number; price: number; from: FluidPriceFrom }[] = [];
-    const a = priced[pi];
-    const b = priced[pi + 1];
-    if (a) cands.push({ dt: Math.abs(a.ts - ts), price: a.price as number, from: "nearest" });
-    if (b) cands.push({ dt: Math.abs(b.ts - ts), price: b.price as number, from: "nearest" });
-    if (livePrice != null && livePrice > 0) cands.push({ dt: Math.abs(now - ts), price: livePrice, from: "today" });
-    cands.sort((x, y) => x.dt - y.dt);
-    return cands[0] ?? { price: 0, from: "nearest" };
+/** The prices a row or a day can take as its nearest, oldest first: the priced
+ *  rows', and each stored day's before today, at its close. */
+function pastPrices(events: readonly FluidFlowEvent[], o: Pick<FluidFlowOptions, "daily" | "now">) {
+  const today = Math.floor(o.now / DAY_S);
+  return [
+    ...(o.daily ?? [])
+      .filter(([day, price]) => day < today && price > 0)
+      .map(([day, price]) => ({ at: (day + 1) * DAY_S - 1, day, price })),
+    ...events.flatMap((e) => (e.price != null ? [{ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price }] : [])),
+  ].sort((a, b) => a.at - b.at);
+}
+
+/** The per-row replay. */
+function replayFluid(events: FluidFlowEvent[], o: Pick<FluidFlowOptions, "daily" | "now">): FluidReplayed[] {
+  const past = pastPrices(events, o);
+  const priceOf = (ev: FluidFlowEvent): Pick<FluidReplayed, "price" | "priceFrom" | "near"> => {
+    if (ev.price != null) return { price: ev.price, priceFrom: "row" };
+    const { read } = nearestRead(past, ev.ts);
+    return read ? { price: read.price, priceFrom: "nearest", near: read.day } : { price: null, priceFrom: "none" };
   };
   let coll = 0;
   let debt = 0;
@@ -288,8 +304,6 @@ export function replayFluid(events: FluidFlowEvent[], livePrice: number | null, 
       up: FL.borrowed,
       down: FL.repaid,
     });
-    const own = ev.price != null;
-    const p = own ? { price: ev.price as number, from: "row" as const } : nearest(ev.ts);
     // Two legs into one bucket (an unrecorded fall and the row's own
     // liquidation) are one line.
     const merged: { bucket: string; amount: number }[] = [];
@@ -301,8 +315,7 @@ export function replayFluid(events: FluidFlowEvent[], livePrice: number | null, 
     out.push({
       ev,
       unrecorded: cFell || dFell,
-      price: p.price,
-      priceFrom: p.from,
+      ...priceOf(ev),
       legs: merged,
       coll: ev.colAfter,
       debt: ev.debtAfter,
@@ -368,8 +381,7 @@ export function fluidBorrower(events: FluidFlowEvent[]): boolean {
 }
 
 export function fluidFlowReplay(events: FluidFlowEvent[], o: FluidFlowOptions): FluidFlowReplay {
-  const livePrice = o.live?.price != null && o.live.price > 0 ? o.live.price : null;
-  const replayed = replayFluid(events, livePrice, o.now);
+  const replayed = replayFluid(events, o);
   const borrower = fluidBorrower(events);
   const supplyRate: number[] = [];
   const borrowRate: number[] = [];
@@ -399,8 +411,8 @@ export function fluidFlowReplay(events: FluidFlowEvent[], o: FluidFlowOptions): 
     borrowRate.push(dt > 0 ? rateBetween(legOf(next, FL.accrued), r.debt, dt) : (borrowRate[i - 1] ?? 0));
   }
   // The scale: about five significant digits of the largest figure the bars
-  // can reach, in the unit.
-  const cp = (r: FluidReplayed) => (borrower ? r.price : 1);
+  // can reach, in the unit; a row with no price adds none.
+  const cp = (r: FluidReplayed) => (borrower ? (r.price ?? 0) : 1);
   let peak = 0;
   let inColl = 0;
   let inDebt = 0;
@@ -433,8 +445,15 @@ const COLL = "coll";
 const DEBT = "debt";
 
 /** The collateral's price in the unit, per row: the oracle's for a borrower,
- *  one grain a token for a position drawn in its collateral. */
-const priceOf = (rp: FluidFlowReplay) => (r: FluidReplayed) => (rp.borrower ? r.price * rp.grain : rp.grain);
+ *  null with none; one grain a token for a position drawn in its collateral. */
+const priceOf = (rp: FluidFlowReplay) => (r: FluidReplayed) =>
+  rp.borrower ? (r.price != null ? r.price * rp.grain : null) : rp.grain;
+
+/** A collateral leg at its row's price; with none it has no figure. */
+const collLeg = (price: number | null, l: { bucket: string; amount: number }, symbol: string): FlowLeg =>
+  price != null
+    ? { bucket: l.bucket, usd: l.amount * price, symbol }
+    : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol };
 
 /** Each replayed row as the timeline's event, in the replay's order. */
 function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
@@ -457,9 +476,8 @@ function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
       },
     ];
     const prices: FlowEvent["prices"] = [];
-    // Every row states the price its collateral flows were valued at (its
-    // own, or the nearest), so a card and the bars agree on its day.
-    prices.push({ asset: COLL, usd: cp(r) });
+    const price = cp(r);
+    if (price != null && !(borrower && r.priceFrom === "nearest")) prices.push({ asset: COLL, usd: price });
     if (borrower) {
       balances.push({
         asset: DEBT,
@@ -471,8 +489,8 @@ function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
       prices.push({ asset: DEBT, usd: G });
     }
     const liq = isLiquidation(r.ev.kind);
-    // A row the server's filler has not reached is priced at the nearest
-    // priced moment: its collateral figures that day rest on that price.
+    // A row the server's filler has not reached: its collateral figures that
+    // day rest on the nearest price, or are not stated.
     const unpriced =
       borrower && r.priceFrom !== "row" && (r.coll > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket)));
     return {
@@ -482,7 +500,7 @@ function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
       tick: liq ? "liquidation" : moved.coll && moved.debt ? "both" : moved.debt ? "debt" : "collateral",
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: o.collSymbol }
+          ? collLeg(price, l, o.collSymbol)
           : { bucket: l.bucket, usd: l.amount * G, symbol: o.debtSymbol },
       ),
       tx: r.ev.tx,
@@ -496,9 +514,9 @@ function fluidDayEvents(rp: FluidFlowReplay, o: FluidFlowOptions): FlowEvent[] {
               {
                 side: "collateral" as const,
                 why:
-                  r.priceFrom === "today"
-                    ? `${o.collSymbol} priced at the latest block's oracle price: the oracle price at this block is not stored yet.`
-                    : `${o.collSymbol} priced at the nearest read: the oracle price at this block is not stored yet.`,
+                  r.near != null
+                    ? `${o.collSymbol} priced at the vault oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: the one at the event's block is not stored yet.`
+                    : `${o.collSymbol} has no figure at an event where the vault oracle's price at the block is not stored yet, nor one within ${NEAR_DAYS} days of it.`,
                 held: true,
               },
             ],
@@ -532,14 +550,11 @@ export function fluidFlowMarks(
 }
 
 /** The position's rows as the Lifetime flows panel's timeline, in the debt
- *  token (a borrower) or the collateral token. Null with no rows, or where a
- *  borrower's collateral has no price at all. */
+ *  token (a borrower) or the collateral token. Null with no rows. */
 export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions): FlowTimeline | null {
   if (events.length === 0) return null;
   const rp = fluidFlowReplay(events, o);
   const { replayed, borrower, grain: G, scale } = rp;
-  if (borrower && !replayed.some((r) => r.price > 0)) return null;
-  const cp = priceOf(rp);
   const buckets = fluidFlowBuckets(borrower);
   const flowEvents = fluidDayEvents(rp, o);
   const days: FlowDayRow[] = daysFromEvents(
@@ -560,15 +575,28 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
   const sinceLast = o.now - last.ev.ts;
   const nowColl = open ? (o.live?.coll ?? last.coll * grow(rp.supplyRate[li], sinceLast)) : 0;
   const nowDebt = open ? (o.live?.debt ?? last.debt * grow(rp.borrowRate[li], sinceLast)) : 0;
-  const priceNow = borrower ? (livePrice ?? last.price) * G : G;
+  // With no live price, the nearest within 7 days of now.
+  const past = pastPrices(events, o);
+  const nearNow = borrower && livePrice == null && open ? (nearestRead(past, o.now).read ?? null) : null;
+  const pricedNow = borrower ? (livePrice ?? nearNow?.price ?? null) : 1;
+  const priceNow = (pricedNow ?? 0) * G;
 
-  // The collateral's price: the store's on each day, each event day the price
-  // its flows were valued at, and today's.
+  // The collateral's price: the store's on each day, each event day its
+  // block's, and today's. An event day with none takes the nearest within 7
+  // days, else it is a gap.
   const daily = o.daily && o.daily.length > 0 ? o.daily : null;
   const collObs = new Map<number, number>();
+  const stands: [number, number | null][] = [];
   if (borrower) {
     for (const [d, p] of daily ?? []) if (d < today && p > 0) collObs.set(d, p * G);
-    for (const r of replayed) collObs.set(Math.floor(r.ev.ts / DAY_S), cp(r));
+    for (const r of replayed) if (r.ev.price != null) collObs.set(Math.floor(r.ev.ts / DAY_S), r.ev.price * G);
+    const eventDays = replayed.map((r) => Math.floor(r.ev.ts / DAY_S));
+    for (const d of new Set(open && livePrice == null ? [...eventDays, today] : eventDays)) {
+      if (collObs.has(d) || (d === today && livePrice != null)) continue;
+      const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+      collObs.set(d, near ? near.price * G : Number.NaN);
+      stands.push([d, near?.day ?? null]);
+    }
     if (livePrice != null && open) collObs.set(today, livePrice * G);
   }
   // Each balance's exchange price at each day's close: the last row's, grown
@@ -602,7 +630,13 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
     if (nowColl > DUST)
-      assets.push({ side: "collateral", symbol: o.collSymbol, amount: nowColl, usd: nowColl * priceNow });
+      assets.push({
+        side: "collateral",
+        symbol: o.collSymbol,
+        amount: nowColl,
+        usd: nowColl * priceNow,
+        ...(pricedNow == null ? { unpriced: true as const } : {}),
+      });
     if (borrower && nowDebt > DUST)
       assets.push({ side: "debt", symbol: o.debtSymbol, amount: nowDebt, usd: nowDebt * G });
   }
@@ -620,10 +654,22 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
       collateralUsd: open ? nowColl * priceNow : 0,
       debtUsd: open && borrower ? nowDebt * G : 0,
       assets,
+      ...(nearNow && nowColl > DUST
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.collSymbol} is valued at the vault oracle's price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
-    todayPrices: { [COLL]: priceNow, ...(borrower ? { [DEBT]: G } : {}) },
+    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), ...(borrower ? { [DEBT]: G } : {}) },
     dailyPrices,
+    ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
+    ...(borrower ? { oldAfter: NEAR_DAYS } : {}),
     // Without the store, a day between events keeps the last event's price.
     ...(borrower && !daily
       ? {
@@ -671,7 +717,7 @@ export function fluidFlowWords(
       debt: "the interest built up on the debt at the vault's rate since the position's last event",
     },
     basis: {
-      collateral: `Every figure is in ${debtSymbol}, the vault's debt token; each ${collSymbol} flow is converted at the vault oracle's price at its block where one is recorded, else at the nearest recorded one.`,
+      collateral: `Every figure is in ${debtSymbol}, the vault's debt token; each ${collSymbol} flow is converted at the vault oracle's price at its block, or where that is not stored yet at the nearest one within ${NEAR_DAYS} days.`,
       debt: `Every figure is in ${debtSymbol}, the vault's debt token.`,
     },
     heldBasis: {
@@ -699,7 +745,7 @@ export function fluidFlowWords(
  *  at that row's price, less the transaction's acts. */
 export function fluidFocusEvents(rp: FluidFlowReplay, collSymbol: string, debtSymbol: string): FocusEvent[] {
   const { replayed, borrower, grain: G } = rp;
-  const cp = (r: FluidReplayed) => (borrower ? r.price * G : G);
+  const cp = priceOf(rp);
   const byTx = new Map<string, FluidReplayed[]>();
   for (const r of replayed) {
     const k = r.ev.tx ?? r.ev.id;
@@ -721,7 +767,7 @@ export function fluidFocusEvents(rp: FluidFlowReplay, collSymbol: string, debtSy
       }
     const collHeld = Math.max(0, lastOf.coll);
     const debtHeld = Math.max(0, lastOf.debt);
-    const collPrice = cp(lastOf);
+    const collPrice = cp(lastOf) ?? Number.NaN;
     const rate = borrower ? rp.borrowRate[i] : rp.supplyRate[i];
     return {
       id: r.ev.id,
@@ -730,10 +776,8 @@ export function fluidFocusEvents(rp: FluidFlowReplay, collSymbol: string, debtSy
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
           ? {
-              bucket: l.bucket,
-              usd: l.amount * cp(r),
+              ...collLeg(cp(r), l, collSymbol),
               amount: l.amount,
-              symbol: collSymbol,
               ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
             }
           : {
@@ -766,10 +810,9 @@ export function fluidFocusEvents(rp: FluidFlowReplay, collSymbol: string, debtSy
 }
 
 /** How the collateral flows were priced: at their own block (`rowLiq` of
- *  them liquidations), at the nearest priced row's, or at today's oracle
- *  read. */
-export function fluidPricing(rp: FluidFlowReplay): { row: number; rowLiq: number; nearest: number; today: number } {
-  const out = { row: 0, rowLiq: 0, nearest: 0, today: 0 };
+ *  them liquidations), at the nearest within 7 days, or not. */
+export function fluidPricing(rp: FluidFlowReplay): { row: number; rowLiq: number; nearest: number; none: number } {
+  const out = { row: 0, rowLiq: 0, nearest: 0, none: 0 };
   if (!rp.borrower) return out;
   for (const r of rp.replayed) {
     if (!r.legs.some((l) => COLL_KEYS.has(l.bucket) && l.bucket !== FL.earned)) continue;

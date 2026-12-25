@@ -132,9 +132,28 @@ test("the fixtures are read for their position alone, and never in production", 
     open: "open",
     liquidated: "closed",
     "pool-liquidation": "closed",
+    unpriced: "open",
   });
   for (const f of Object.values(got.fixtures)) assert.ok(f.events > 0 && f.other === null);
   assert.deepEqual(got.off, [null, null]);
+});
+
+test("an event with no price takes the nearest within 7 days, else its collateral has no figure", () => {
+  const u = got.unpriced;
+  assert.deepEqual(u.none, ["none", null, null]);
+  assert.equal(u.pricing.none, 1);
+  assert.deepEqual([...new Set(u.legs)], ["stETH"]);
+  assert.deepEqual(u.stands, [[0, null]]);
+  assert.match(u.why.join(), /stETH has no figure at an event where .*nor one within 7 days of it\./);
+  assert.deepEqual(u.before, ["nearest", u.beforePrice, -4]);
+  assert.deepEqual(u.far, ["none", null, null]);
+});
+
+test("with no price read now, the last one within 7 days stands and says so", () => {
+  const [near, far] = got.unpriced.today;
+  assert.equal(near.priced, true);
+  assert.match(near.why, /its current price was not read/);
+  assert.deepEqual(far, { priced: false, unpriced: true });
 });
 
 test("a rebalance run's sheet states the position after its last block, on the page's read", () => {

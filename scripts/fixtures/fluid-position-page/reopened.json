@@ -130,7 +130,14 @@
             "debtAfter": "3746896731"
           },
           "colDelta": "2.225919176282301391",
-          "debtDelta": "3746.896726"
+          "debtDelta": "3746.896726",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2584.8164536171093,
+            "exact": "2584.816453617109176",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -226,7 +233,14 @@
             "debtInterestSincePrevious": "1086458"
           },
           "colDelta": "0",
-          "debtDelta": "350"
+          "debtDelta": "350",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2632.025221611635,
+            "exact": "2632.025221611635172",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -330,7 +344,14 @@
             "debtInterestSincePrevious": "2080607"
           },
           "colDelta": "1.817672775260152281",
-          "debtDelta": "3300"
+          "debtDelta": "3300",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2721.9592029127552,
+            "exact": "2721.959202912755365",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -426,7 +447,14 @@
             "debtInterestSincePrevious": "3916272"
           },
           "colDelta": "0.41",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2537.1855892432836,
+            "exact": "2537.185589243283788",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -481,7 +509,14 @@
             "debtInterestSincePrevious": "1909173"
           },
           "colDelta": "0",
-          "debtDelta": "900"
+          "debtDelta": "900",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2599.591236807267,
+            "exact": "2599.591236807267018",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -536,7 +571,14 @@
             "debtInterestSincePrevious": "9745674"
           },
           "colDelta": "0",
-          "debtDelta": "500"
+          "debtDelta": "500",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2760.6087341325974,
+            "exact": "2760.608734132597522",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -591,7 +633,14 @@
             "debtInterestSincePrevious": "5573003"
           },
           "colDelta": "0.49",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2587.143719176445,
+            "exact": "2587.143719176445031",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -646,7 +695,14 @@
             "debtInterestSincePrevious": "122820"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2577.0740108426476,
+            "exact": "2577.074010842647439",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -701,7 +757,14 @@
             "debtInterestSincePrevious": "8739163"
           },
           "colDelta": "0.1",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2420.702484309857,
+            "exact": "2420.702484309856892",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -756,7 +819,14 @@
             "debtInterestSincePrevious": "3799062"
           },
           "colDelta": "0.1",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2368.5048018142284,
+            "exact": "2368.504801814228155",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -811,7 +881,14 @@
             "debtInterestSincePrevious": "4022552"
           },
           "colDelta": "0.13",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2263.1579152544787,
+            "exact": "2263.157915254478538",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -866,7 +943,14 @@
             "debtInterestSincePrevious": "126965"
           },
           "colDelta": "0.41",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2232.142386115911,
+            "exact": "2232.14238611591099",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -921,7 +1005,14 @@
             "debtInterestSincePrevious": "2761911"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2304.4919514900935,
+            "exact": "2304.491951490093674",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -976,7 +1067,14 @@
             "debtInterestSincePrevious": "12414898"
           },
           "colDelta": "0",
-          "debtDelta": "400"
+          "debtDelta": "400",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2413.210300096684,
+            "exact": "2413.210300096684155",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1121,7 +1219,14 @@
             "debtInterestSincePrevious": "2148998"
           },
           "colDelta": "-5.695105038341717223",
-          "debtDelta": "-11255.344287"
+          "debtDelta": "-11255.344287",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2280.878682120961,
+            "exact": "2280.878682120960985",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1264,7 +1369,14 @@
             "debtInterestSincePrevious": "7"
           },
           "colDelta": "2.88185935403302964",
-          "debtDelta": "5684"
+          "debtDelta": "5684",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2491.9270601996277,
+            "exact": "2491.927060199627796",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1409,7 +1521,14 @@
             "debtInterestSincePrevious": "13869068"
           },
           "colDelta": "2.504562802768158251",
-          "debtDelta": "5085"
+          "debtDelta": "5085",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2697.5726932855114,
+            "exact": "2697.572693285511349",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1505,7 +1624,14 @@
             "debtInterestSincePrevious": "6689123"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3041.4864708288496,
+            "exact": "3041.486470828849691",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1560,7 +1686,14 @@
             "debtInterestSincePrevious": "7592851"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3324.5752343347635,
+            "exact": "3324.575234334763562",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1615,7 +1748,14 @@
             "debtInterestSincePrevious": "9138346"
           },
           "colDelta": "-0.191",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3187.5226671902606,
+            "exact": "3187.522667190260404",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1719,7 +1859,14 @@
             "debtInterestSincePrevious": "420945"
           },
           "colDelta": "2.521238561161793787",
-          "debtDelta": "5000"
+          "debtDelta": "5000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3194.2231628302748,
+            "exact": "3194.223162830274579",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1864,7 +2011,14 @@
             "debtInterestSincePrevious": "17804562"
           },
           "colDelta": "1.944028275166793212",
-          "debtDelta": "4400"
+          "debtDelta": "4400",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3120.9738254552085,
+            "exact": "3120.97382545520838",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -1960,7 +2114,14 @@
             "debtInterestSincePrevious": "10669313"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3122.53462449653,
+            "exact": "3122.534624496529828",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2015,7 +2176,14 @@
             "debtInterestSincePrevious": "33232662"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3399.8822441527414,
+            "exact": "3399.882244152741337",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2070,7 +2238,14 @@
             "debtInterestSincePrevious": "7280343"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3357.314595549918,
+            "exact": "3357.314595549917932",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2125,7 +2300,14 @@
             "debtInterestSincePrevious": "32105128"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3579.5540374962175,
+            "exact": "3579.554037496217534",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2229,7 +2411,14 @@
             "debtInterestSincePrevious": "12858631"
           },
           "colDelta": "2.438093358552382584",
-          "debtDelta": "7300"
+          "debtDelta": "7300",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3592.8222551016347,
+            "exact": "3592.822255101634911",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2325,7 +2514,14 @@
             "debtInterestSincePrevious": "15064814"
           },
           "colDelta": "0",
-          "debtDelta": "1000"
+          "debtDelta": "1000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3712.243468110926,
+            "exact": "3712.243468110926233",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2429,7 +2625,14 @@
             "debtInterestSincePrevious": "146931954"
           },
           "colDelta": "5.331812689568683563",
-          "debtDelta": "14902"
+          "debtDelta": "14902",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3613.3587886669557,
+            "exact": "3613.358788666955474",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2525,7 +2728,14 @@
             "debtInterestSincePrevious": "65258851"
           },
           "colDelta": "1.5",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3920.164736059145,
+            "exact": "3920.16473605914485",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2580,7 +2790,14 @@
             "debtInterestSincePrevious": "7412560"
           },
           "colDelta": "0.3",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3881.936656543788,
+            "exact": "3881.936656543787926",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2635,7 +2852,14 @@
             "debtInterestSincePrevious": "24236"
           },
           "colDelta": "0",
-          "debtDelta": "5000"
+          "debtDelta": "5000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3887.763639328904,
+            "exact": "3887.763639328904158",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2690,7 +2914,14 @@
             "debtInterestSincePrevious": "4139257"
           },
           "colDelta": "0",
-          "debtDelta": "1100"
+          "debtDelta": "1100",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3853.31777665195,
+            "exact": "3853.317776651950372",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2745,7 +2976,14 @@
             "debtInterestSincePrevious": "17161651"
           },
           "colDelta": "0",
-          "debtDelta": "3000"
+          "debtDelta": "3000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3892.4315224756015,
+            "exact": "3892.431522475601276",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2800,7 +3038,14 @@
             "debtInterestSincePrevious": "346363"
           },
           "colDelta": "0.9",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3857.944302021586,
+            "exact": "3857.944302021585983",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2855,7 +3100,14 @@
             "debtInterestSincePrevious": "87268779"
           },
           "colDelta": "2",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3385.9719580260025,
+            "exact": "3385.971958026002713",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2910,7 +3162,14 @@
             "debtInterestSincePrevious": "30639202"
           },
           "colDelta": "0.45",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3441.61275961439,
+            "exact": "3441.612759614389943",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -2965,7 +3224,14 @@
             "debtInterestSincePrevious": "18841"
           },
           "colDelta": "0",
-          "debtDelta": "700"
+          "debtDelta": "700",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3445.055921512812,
+            "exact": "3445.055921512811973",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3020,7 +3286,14 @@
             "debtInterestSincePrevious": "41039202"
           },
           "colDelta": "0.35",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3260.3771921856646,
+            "exact": "3260.377192185664585",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3075,7 +3348,14 @@
             "debtInterestSincePrevious": "67167028"
           },
           "colDelta": "0.5",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3484.900741014378,
+            "exact": "3484.900741014378115",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3130,7 +3410,14 @@
             "debtInterestSincePrevious": "2289338"
           },
           "colDelta": "0",
-          "debtDelta": "4000"
+          "debtDelta": "4000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3445.744967147674,
+            "exact": "3445.744967147673751",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3185,7 +3472,14 @@
             "debtInterestSincePrevious": "2075194"
           },
           "colDelta": "0",
-          "debtDelta": "1100"
+          "debtDelta": "1100",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3472.031075308149,
+            "exact": "3472.031075308148785",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3240,7 +3534,14 @@
             "debtInterestSincePrevious": "40588502"
           },
           "colDelta": "0",
-          "debtDelta": "2200"
+          "debtDelta": "2200",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3414.873933987274,
+            "exact": "3414.873933987274214",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3295,7 +3596,14 @@
             "debtInterestSincePrevious": "469904"
           },
           "colDelta": "0.75",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3425.8184853008074,
+            "exact": "3425.818485300807547",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3350,7 +3658,14 @@
             "debtInterestSincePrevious": "950415"
           },
           "colDelta": "0.75",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3388.342849569253,
+            "exact": "3388.34284956925297",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3405,7 +3720,14 @@
             "debtInterestSincePrevious": "377362"
           },
           "colDelta": "0",
-          "debtDelta": "2000"
+          "debtDelta": "2000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3395.1259769841586,
+            "exact": "3395.125976984158684",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3460,7 +3782,14 @@
             "debtInterestSincePrevious": "33686413"
           },
           "colDelta": "0",
-          "debtDelta": "1050"
+          "debtDelta": "1050",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3347.927731759496,
+            "exact": "3347.92773175949587",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3515,7 +3844,14 @@
             "debtInterestSincePrevious": "121773594"
           },
           "colDelta": "0.3",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3414.191061633037,
+            "exact": "3414.19106163303699",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3570,7 +3906,14 @@
             "debtInterestSincePrevious": "28891"
           },
           "colDelta": "0",
-          "debtDelta": "500"
+          "debtDelta": "500",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3414.5324807392003,
+            "exact": "3414.532480739200294",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3715,7 +4058,14 @@
             "debtInterestSincePrevious": "68094961"
           },
           "colDelta": "-6",
-          "debtDelta": "-18000"
+          "debtDelta": "-18000",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3612.636225295534,
+            "exact": "3612.636225295534115",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3811,7 +4161,14 @@
             "debtInterestSincePrevious": "38489678"
           },
           "colDelta": "0",
-          "debtDelta": "400"
+          "debtDelta": "400",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3440.924540297085,
+            "exact": "3440.924540297085123",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -3915,7 +4272,14 @@
             "debtInterestSincePrevious": "532596"
           },
           "colDelta": "7.873783225043736099",
-          "debtDelta": "22025"
+          "debtDelta": "22025",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3416.240088466965,
+            "exact": "3416.240088466965",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4011,7 +4375,14 @@
             "debtInterestSincePrevious": "23856636"
           },
           "colDelta": "0.3",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3253.2126045222712,
+            "exact": "3253.212604522271149",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4066,7 +4437,14 @@
             "debtInterestSincePrevious": "30735981"
           },
           "colDelta": "0.26",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3177.3394057174764,
+            "exact": "3177.339405717476554",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4121,7 +4499,14 @@
             "debtInterestSincePrevious": "98090390"
           },
           "colDelta": "0.5",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3050.0141397361704,
+            "exact": "3050.014139736170316",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4176,7 +4561,14 @@
             "debtInterestSincePrevious": "525374"
           },
           "colDelta": "0.9",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3059.483379854518,
+            "exact": "3059.483379854517829",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4231,7 +4623,14 @@
             "debtInterestSincePrevious": "5621615"
           },
           "colDelta": "0.3",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3031.769754986422,
+            "exact": "3031.769754986422071",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4286,7 +4685,14 @@
             "debtInterestSincePrevious": "62457591"
           },
           "colDelta": "0",
-          "debtDelta": "1100"
+          "debtDelta": "1100",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3357.650327009473,
+            "exact": "3357.650327009472924",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4341,7 +4747,14 @@
             "debtInterestSincePrevious": "76049211"
           },
           "colDelta": "0",
-          "debtDelta": "1100"
+          "debtDelta": "1100",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3172.894464977294,
+            "exact": "3172.894464977293958",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4396,7 +4809,14 @@
             "debtInterestSincePrevious": "9817140"
           },
           "colDelta": "0",
-          "debtDelta": "360"
+          "debtDelta": "360",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3414.191061633037,
+            "exact": "3414.19106163303699",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4451,7 +4871,14 @@
             "debtInterestSincePrevious": "780276"
           },
           "colDelta": "0",
-          "debtDelta": "100"
+          "debtDelta": "100",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3409.414777136231,
+            "exact": "3409.414777136230744",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4506,7 +4933,14 @@
             "debtInterestSincePrevious": "14218999"
           },
           "colDelta": "0",
-          "debtDelta": "2050"
+          "debtDelta": "2050",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3382.9261063926424,
+            "exact": "3382.926106392642611",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4561,7 +4995,14 @@
             "debtInterestSincePrevious": "69108874"
           },
           "colDelta": "0.4",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3240.550415780085,
+            "exact": "3240.550415780085118",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4616,7 +5057,14 @@
             "debtInterestSincePrevious": "43441329"
           },
           "colDelta": "0",
-          "debtDelta": "1550"
+          "debtDelta": "1550",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3398.8624834384364,
+            "exact": "3398.862483438436441",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4671,7 +5119,14 @@
             "debtInterestSincePrevious": "54735693"
           },
           "colDelta": "0.45",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3227.9375109437588,
+            "exact": "3227.937510943758748",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4726,7 +5181,14 @@
             "debtInterestSincePrevious": "826465"
           },
           "colDelta": "0.65",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3191.988100730531,
+            "exact": "3191.988100730531297",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4781,7 +5243,14 @@
             "debtInterestSincePrevious": "6399469"
           },
           "colDelta": "0.3",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 3049.4042283964486,
+            "exact": "3049.404228396448742",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4836,7 +5305,14 @@
             "debtInterestSincePrevious": "152486992"
           },
           "colDelta": "1",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2997.7052866516347,
+            "exact": "2997.705286651634496",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4891,7 +5367,14 @@
             "debtInterestSincePrevious": "2211348"
           },
           "colDelta": "1",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2969.3633408885626,
+            "exact": "2969.36334088856242",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -4946,7 +5429,14 @@
             "debtInterestSincePrevious": "3462856"
           },
           "colDelta": "1",
-          "debtDelta": "0"
+          "debtDelta": "0",
+          "oraclePriceAtBlock": {
+            "debtPerCol": 2811.0281505948205,
+            "exact": "2811.028150594820733",
+            "source": "fluid-oracle-liquidate",
+            "oracle": "0x5b2860c6d6f888319c752aacdaf8165c21095e3a",
+            "liquidationPenaltyPct": 1.0
+          }
         }
       }
     },
@@ -5073,5 +5563,9 @@
     "vaultTotalBorrow": null,
     "chainStale": false
   },
-  "reads": { "daily": null, "thresholds": null }
+  "reads": {
+    "daily": null,
+    "thresholds": null
+  },
+  "prices": "Each event's oracle price is the server's price read at its block, from scripts/verify/fixtures/fluid-stored-prices.json (1 Oct 2026)."
 }

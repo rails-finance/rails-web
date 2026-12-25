@@ -34,6 +34,7 @@ import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 try {
@@ -133,6 +134,21 @@ const eventId = (r) => `${r.tx_hash.startsWith("0x") ? r.tx_hash : `0x${r.tx_has
 // set them, and the third-party figure's COMPUTED colour, since presence alone
 // would not prove the party-pink tone.
 async function drawnRows(page) {
+  // Beside a pane a long list draws only the rows near the window: the whole
+  // list is drawn for the read, and Sync goes back off for the selects after.
+  const whole = await drawWholeList(page).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
+  const rows = await readRows(page);
+  await restoreNearRows(page, whole.synced).catch(() => {});
+  // A part of the rows would pass the checks on them: the run stops instead.
+  if (whole.complete !== true)
+    throw new Error(`drawnRows: the list did not draw whole (${whole.error ?? `${whole.drawn} of ${whole.loaded}`})`);
+  return rows;
+}
+function readRows(page) {
   return page.evaluate(() =>
     [...document.querySelectorAll("[data-event-id]")].map((row) => {
       const title = row.querySelector("[data-pane-title]");

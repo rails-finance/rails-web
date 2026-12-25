@@ -6,6 +6,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import { FxRebalanceCostLine } from "@/components/protocol/fx/fx-rebalance-cost-line";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 
 const DOCS = "https://fxprotocol.gitbook.io/fx-docs";
 
@@ -65,16 +66,17 @@ export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: F
       )}
       {p && (
         <p>
-          {pricingSentence(p)} No daily price is recorded for f(x), so between events the collateral keeps the price of
-          its latest event, a price more than 30 days old is stated as such, and the last stop takes the oracle&apos;s
-          anchor price at the latest block, the one the position card values it at.
+          {pricingSentence(p, collSymbol)} No daily price is recorded for f(x), so between events the collateral keeps
+          the price of its latest event, a price more than {NEAR_DAYS} days old is stated as such, and the last stop
+          takes the oracle&apos;s anchor price at the latest block, the one the position card values it at, or where
+          that was not read the nearest within {NEAR_DAYS} days.
         </p>
       )}
     </div>
   );
 }
 
-function pricingSentence(p: FxFlowsNoteFacts["pricing"]): string {
+function pricingSentence(p: FxFlowsNoteFacts["pricing"], collSymbol: string): string {
   const parts: string[] = [];
   if (p.row > 0)
     parts.push("Deposits, withdrawals and liquidations are valued at the oracle price the pool recorded with each");
@@ -82,10 +84,14 @@ function pricingSentence(p: FxFlowsNoteFacts["pricing"]): string {
     parts.push(
       "rebalances, redemptions and pool-wide liquidations at the oracle's min price at the block before each, the price they were judged at",
     );
-  const k = p.nearest + p.today;
-  if (k > 0)
+  const at = (k: number) => (k === 1 ? "its block" : "their blocks");
+  if (p.nearest > 0)
     parts.push(
-      `${k === 1 ? "one event takes" : `${k.toLocaleString("en-US")} events take`} the nearest recorded price in time, with no price read at ${k === 1 ? "its block" : "their blocks"}`,
+      `${n(p.nearest, "one event takes", "events take")} the nearest price within ${NEAR_DAYS} days, with none read at ${at(p.nearest)}`,
+    );
+  if (p.none > 0)
+    parts.push(
+      `the ${collSymbol} at ${n(p.none, "one event", "events")} has no figure, with no price read at ${at(p.none)} or within ${NEAR_DAYS} days`,
     );
   if (parts.length === 0) return "";
   const s = parts.join("; ");

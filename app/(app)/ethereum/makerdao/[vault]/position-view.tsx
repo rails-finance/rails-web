@@ -41,6 +41,7 @@ import { usdPrice } from "@/lib/makerdao/price-format";
 import { MakerdaoFirstView } from "@/components/protocol/makerdao/makerdao-first-view";
 import { makerVaultNotice } from "@/components/protocol/makerdao/makerdao-vault-lines";
 import { mergeView, type MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 import { MakerdaoPositionPage } from "@/components/protocol/makerdao/position-page";
 import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
@@ -428,7 +429,8 @@ export default function MakerVaultDetailView({
   const flowColl = view?.collateralSymbol ?? null;
   const flowDebt = ilk ? ilkDebtSymbol(ilk) : null;
   // The event route draws the sub-nav and the event's card beside the shared column (ui-jobs 236).
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const eventId = useParams<{ eventId?: string }>()?.eventId;
+  const onEventPage = eventId != null;
   const flows = useMakerFlows({
     ilk,
     pending: loading,
@@ -442,6 +444,7 @@ export default function MakerVaultDetailView({
     risk: flowRisk,
     rateLog,
     capped: (cardView ?? view)?.priceCap != null,
+    viewed: eventId && decodeEventId(eventId),
   });
 
   // Market notes: the stretches between two of this vault's own touches where
@@ -657,6 +660,7 @@ export default function MakerVaultDetailView({
       history={vaultHistory}
       prices={flows.prices}
       facts={flows.facts}
+      pricesAgain={flows.again}
       flows={{ read: flows.read, timeline: flows.timeline, over: flows.over }}
       focus={flows.focus}
       tl={tl}

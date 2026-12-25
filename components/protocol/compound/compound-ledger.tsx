@@ -30,6 +30,9 @@ import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv, ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
 import { compoundSideBalances, replayedIndex, type CompoundFlowReplay } from "@/lib/compound/flows";
 import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
+import { partialSide } from "@/components/shared/partial-total";
+
+export const COMPOUND_REPLAY_VIA = "the position's replay of its rows · each asset's amount × its price at its block";
 
 /** The position's replay, for the cards' ledgers; null where the page has
  *  none (the cells then stand as they always did). */
@@ -54,7 +57,8 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
   // With an asset unpriced the side has no dollars: why, over its tokens.
   const missing = sb.held == null && (
     <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
-      {noTotalWords(SIDE_NAME[side], sb.balances)}
+      {partialSide(side, sb.balances, sb.moved, COMPOUND_REPLAY_VIA)?.note ??
+        noTotalWords(SIDE_NAME[side], sb.balances)}
     </p>
   );
   const heldUsd = sb.held ?? 0;

@@ -33,7 +33,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 // The lending families' event-sheet dollar cells (ui-jobs 743): each figure is
 // its rows' cents, each price named with its block; a market with no price
 // draws "—" and names it; Market move is the difference of shown sums.
-const { amountsUsd, marketMoveUsd, sheetUsd } = await import(ROOT + "lib/shared/sheet-usd-rows.ts");
+const { amountsUsd, cellOf, marketMoveUsd, sheetUsd, sideTotals } = await import(ROOT + "lib/shared/sheet-usd-rows.ts");
 const { shownUsd, centsOf } = await import(ROOT + "lib/shared/shown-usd.ts");
 
 const num = (t) => Number(String(t).replace(/[^0-9.]/g, ""));
@@ -91,7 +91,7 @@ test("Market move is the difference of the shown sums, to the cent", () => {
 });
 
 test("a group's Market move is after less before, the moves and the interest, each a shown sum; a cell carries its cents", async () => {
-  const { groupMoveUsd, cellOf } = await import(ROOT + "lib/shared/sheet-usd-rows.ts");
+  const { groupMoveUsd } = await import(ROOT + "lib/shared/sheet-usd-rows.ts");
   const after = amountsUsd("After", [{ ...wbtc, price: 99_000.5 }], o);
   const before = amountsUsd("Before", [{ ...wbtc, amount: 1 }], o);
   const moved = amountsUsd("Moved", [{ ...wbtc, amount: 0.2345678 }], o);
@@ -126,4 +126,55 @@ test("a negative leg's amount and product lead with a minus sign (ui-jobs 743)",
   assert.equal(val("WETH amount"), "−0.5 WETH");
   assert.equal(val("WETH amount × price"), "−$1,500.00");
   assert.equal(c.usd, -1498);
+});
+
+const fei = { symbol: "FEI", amount: 120.5, price: null, noPrice: { far: "3 Jan 2023" } };
+const both = (before, after, moved = [], side = "collateral") => sideTotals(side, { before, after }, moved, () => o);
+
+test("both totals leave out the same unmoved asset: each is the sum of the rest and names it", () => {
+  const less = { ...usdc, amount: 100 };
+  const t = both([wbtc, usdc, fei], [wbtc, less, fei], ["USDC"]);
+  assert.equal(t.before.text, amountsUsd("", [wbtc, usdc], o).text);
+  assert.equal(t.after.text, amountsUsd("", [wbtc, less], o).text);
+  for (const c of [t.before, t.after]) {
+    assert.equal(c.partial.words, "without FEI");
+    assert.match(c.info.summary, /leaves out 120\.5 FEI: the nearest FEI price is 3 Jan 2023, more than 7 days/);
+    assert.ok(c.info.summary.endsWith(c.partial.note));
+    assert.equal(c.partial.whole.text, "—");
+    assert.equal(cellOf(c).cents, undefined, "no sum is made of it");
+  }
+  // What rests on such a total has no figure.
+  assert.equal(marketMoveUsd("Market move", t.before, amountsUsd("Last", [wbtc], o), null).text, "—");
+});
+
+test("an event that moves the unpriced asset, or totals that leave out different ones, state none", () => {
+  const moved = both([wbtc, fei], [wbtc, { ...fei, amount: 50 }], ["FEI"]);
+  const unlike = both([wbtc, fei], [wbtc, fei, { ...usdc, price: null }], ["USDC"]);
+  const none = both([fei], [fei]);
+  for (const t of [moved, unlike, none])
+    for (const c of [t.before, t.after]) assert.deepEqual([c.text, c.usd, c.partial], ["—", null, undefined]);
+});
+
+test("a debt with an unpriced part has no total", () => {
+  const t = both([wbtc, fei], [wbtc, fei], [], "debt");
+  for (const c of [t.before, t.after]) assert.deepEqual([c.text, c.partial], ["—", undefined]);
+  assert.match(t.after.info.summary, /^Debt after this event, in USD/);
+});
+
+test("the assets left out are the same whatever their order, and one of nothing is not among them", () => {
+  const rai = { symbol: "RAI", amount: 7, price: null, noPrice: "none" };
+  const empty = { symbol: "TUSD", amount: 0, price: null };
+  const t = both([fei, wbtc, rai, empty], [rai, fei, wbtc], []);
+  assert.equal(t.before.partial.words, "without FEI and RAI");
+  assert.equal(t.after.partial.words, "without FEI and RAI");
+  assert.doesNotMatch(t.before.partial.note, /TUSD/);
+});
+
+test("the amount left out is stated in every digit held, and a long one says its last are approximate", () => {
+  const long = { ...fei, amount: 26.360597123456789 };
+  const [note, short] = [both([wbtc, long], [wbtc, long]), both([wbtc, fei], [wbtc, fei])].map(
+    (t) => t.after.partial.note,
+  );
+  assert.match(note, /leaves out 26\.360597123456788 FEI: .*\. The last digits are approximate\.$/);
+  assert.doesNotMatch(short, /approximate/);
 });

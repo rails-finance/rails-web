@@ -79,6 +79,7 @@ import {
   openGroup,
 } from "./lib/group-rows.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 /** An open group's first window (components/shared/group-frame.tsx). */
 const GROUP_MEMBER_BATCH = 50;
@@ -198,8 +199,15 @@ async function countLine(page) {
 }
 
 async function folderRows(page) {
+  // Beside a pane a long list draws only the rows near the window, and the
+  // folders can all sit past it: where none is drawn, the whole list is.
+  const drawn = await page
+    .waitForSelector(GROUP_FRAME, { timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!drawn && (await page.locator("[data-timeline-rows-near]").count()) > 0) await drawWholeList(page);
   return page
-    .waitForSelector(GROUP_FRAME, { timeout: 120_000 })
+    .waitForSelector(GROUP_FRAME, { timeout: drawn ? 1_000 : 90_000 })
     .then(() => page.locator(GROUP_FRAME).count())
     .catch(() => 0);
 }
