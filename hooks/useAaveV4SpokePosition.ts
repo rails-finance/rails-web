@@ -509,10 +509,8 @@ export function useAaveV4SpokePosition({
     const served = res.events ?? [];
     return {
       events: expandAaveV4Swaps(served).filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
-      // The route states no row ceiling of its own — its 5,000-row fetcher cap
-      // is unreported, and reporting a short file as whole is what `missing` is
-      // there to prevent. Nothing to pass through until the route says.
-      missing: 0,
+      // The position's own rows the api's read left out, where it says any.
+      missing: res.leftOut?.bySpoke[spokeName]?.own ?? 0,
     };
   }, [wallet, spokeName, apiRoot]);
 

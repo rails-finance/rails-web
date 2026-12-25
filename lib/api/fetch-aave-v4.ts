@@ -40,6 +40,10 @@ export interface FetchAaveV4TimelineResult {
    *  onward. Null when no window was asked for, and when the wallet holds
    *  fewer events than the window — then the events ARE the history. */
   cutoffBlock?: number | null;
+  /** The address's events this answer does not carry: those of its own
+   *  positions and those it sent for other owners, by spoke as well. Absent
+   *  when it carries them all, and from an api that does not say. */
+  leftOut?: { own: number; others: number; bySpoke: Record<string, { own: number; others: number }> };
   /** The index's status of the wallet's position on each spoke, keyed as
    *  `eventsBySpoke`, the listing's word. Absent from an api before the field. */
   statusBySpoke?: Record<string, AaveV4ServedStatus>;
@@ -98,7 +102,9 @@ export async function fetchAaveV4Timeline({
   recent,
   apiRoot = "/api/aave-v4",
 }: FetchAaveV4TimelineParams): Promise<FetchAaveV4TimelineResult> {
-  const recentQs = recent ? `&recent=${encodeURIComponent(String(recent))}` : "";
+  // `own=1`: the window keeps every event of the address's own positions and
+  // falls on those it sent for other owners.
+  const recentQs = recent ? `&recent=${encodeURIComponent(String(recent))}&own=1` : "";
   // `swaps=1`: each position swap is one event (lib/aave-v4/swaps.ts).
   const url = `${baseUrl}${apiRoot}/timeline?wallet=${encodeURIComponent(wallet)}${recentQs}&swaps=1`;
   const done = settleFetchMark("aave-v4-timeline");
