@@ -12,6 +12,12 @@
 // A page that did not load, landed elsewhere (the deployment's login), made no
 // /api read, or was still reading after 90 s is NOT CHECKED, never a pass.
 //
+// Two stops keep one bad family from spending the stage (manager, 25 Dec 2026):
+// a page's 61st /api read is not sent and the page FAILs there (PAGE_MAX, 60),
+// and once the run has sent TOTAL_MAX /api reads (475: stage 2's 500 less
+// verify-lido-receipt-text's 25) the next is not sent, the families not yet
+// loaded are named, and the run ends INCOMPLETE with what it had.
+//
 // The pages are those the 24 Dec pass loaded, one a family. A family with none
 // there is found on its listing: the first link to a page under the family's
 // route, which costs that listing's load too. ONLY=aave-v3,lido runs those.
@@ -29,6 +35,10 @@ const { chromium } = await import("./lib/browser.mjs");
 const ORIGIN = new URL(BASE).origin;
 
 const LIMIT = Number(process.env.LIMIT ?? 30);
+const PAGE_MAX = Number(process.env.PAGE_MAX ?? 60);
+const TOTAL_MAX = Number(process.env.TOTAL_MAX ?? 475);
+/** Every /api read the run has sent, listings too. */
+let spent = 0;
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",").map((s) => s.trim())) : null;
 
 /** One position page a family, from the 24 Dec pass's loads; null: found on the listing. */
@@ -101,28 +111,48 @@ async function oneLoad(ctx, path) {
   const page = await ctx.newPage();
   const reads = [];
   let last = Date.now();
-  page.on("request", (r) => {
-    const u = new URL(r.url());
-    if (u.origin === ORIGIN && u.pathname.startsWith("/api/")) {
+  let stopped = null;
+  // A read past a stop is not sent; the others go on to the context's own
+  // handlers (the bypass, the browser's watch).
+  await page.route(
+    (url) => url.origin === ORIGIN && url.pathname.startsWith("/api/"),
+    (route) => {
+      if (reads.length >= PAGE_MAX) stopped ??= "page";
+      else if (spent >= TOTAL_MAX) stopped ??= "total";
+      if (stopped) return route.abort();
+      const u = new URL(route.request().url());
       reads.push(u.pathname + u.search);
+      spent++;
       last = Date.now();
-    }
-  });
+      return route.fallback();
+    },
+  );
   const t0 = Date.now();
   const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180_000 }).catch(() => null);
   await page.waitForLoadState("load", { timeout: 60_000 }).catch(() => {});
-  while (Date.now() - last < 3_000 && Date.now() - t0 < 90_000) await page.waitForTimeout(500);
-  const capped = Date.now() - last < 3_000;
+  while (!stopped && Date.now() - last < 3_000 && Date.now() - t0 < 90_000) await page.waitForTimeout(500);
+  const capped = !stopped && Date.now() - last < 3_000;
   const landed = new URL(page.url()).pathname;
-  return { page, reads, status: res?.status() ?? null, landed, capped, ms: Date.now() - t0 };
+  return { page, reads, status: res?.status() ?? null, landed, capped, stopped, ms: Date.now() - t0 };
 }
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 const rows = [];
 
-for (const [family, listed] of PAGES) {
-  if (ONLY && !ONLY.has(family)) continue;
+const todo = PAGES.filter(([family]) => !ONLY || ONLY.has(family));
+let outOfBudget = false;
+for (const [i, [family, listed]] of todo.entries()) {
+  if (spent >= TOTAL_MAX) {
+    outOfBudget = true;
+    console.log(
+      `\nSTOPPED — the run's ${TOTAL_MAX} /api reads are spent; not loaded: ${todo
+        .slice(i)
+        .map(([f]) => f)
+        .join(", ")}`,
+    );
+    break;
+  }
   let path = listed;
   if (!path) {
     const listing = await oneLoad(ctx, `/ethereum/${family}`);
@@ -147,7 +177,7 @@ for (const [family, listed] of PAGES) {
     skip(`${family}: ${path}`, "on a paused chain (PAUSED_CHAINS)");
     continue;
   }
-  const { page, reads, status, landed, capped, ms } = await oneLoad(ctx, path);
+  const { page, reads, status, landed, capped, stopped, ms } = await oneLoad(ctx, path);
   await page.close();
   const counts = new Map();
   for (const r of reads) counts.set(r, (counts.get(r) ?? 0) + 1);
@@ -160,7 +190,12 @@ for (const [family, listed] of PAGES) {
   );
   for (const r of repeats.slice(0, 4)) console.log(`      repeats: ${r}`);
   const want = new URL(path, "http://x").pathname;
-  if (status == null) skip(`${family}: the page`, "did not load");
+  if (stopped === "page")
+    check(`${family}: one load makes at most ${LIMIT} /api reads`, false, `over ${PAGE_MAX}: stopped there`);
+  else if (stopped === "total") {
+    outOfBudget = true;
+    skip(`${family}: the page`, `the run's ${TOTAL_MAX} /api reads ran out during its load (${reads.length} counted)`);
+  } else if (status == null) skip(`${family}: the page`, "did not load");
   else if (status >= 400) skip(`${family}: the page`, `answered ${status}`);
   else if (landed !== want) skip(`${family}: the page`, `landed on ${landed}`);
   else if (reads.length === 0) skip(`${family}: the page`, "made no /api read");
@@ -175,4 +210,5 @@ console.log(
 );
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(rows, null, 2) + "\n");
 console.log(`${passed} passed, ${failed} failed${notChecked ? `, ${notChecked} not checked` : ""}`);
-process.exit(failed ? 1 : passed === 0 || notChecked ? 2 : 0);
+if (outOfBudget) console.log(`INCOMPLETE — stopped at the run's ${TOTAL_MAX} /api reads (${spent} sent)`);
+process.exit(failed ? 1 : passed === 0 || notChecked || outOfBudget ? 2 : 0);
