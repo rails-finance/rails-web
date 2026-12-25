@@ -212,6 +212,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/ipor-fusion/vaults/info",
   "/ethereum/lido",
   "/ethereum/lido/[wallet]",
+  "/ethereum/lido/[wallet]/event/[eventId]",
   "/ethereum/lido/info",
   "/ethereum/lido-lend/[positionId]",
   "/ethereum/lido-lend/[positionId]/event/[eventId]",

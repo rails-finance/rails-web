@@ -136,7 +136,17 @@ const SPLIT = {
       ["asymmetry", "ebisu", "aave-v3", "aave-v3-closed", "aave-v3-asset", "aave-v4", "spark"],
       ["morpho", "morpho-supply", "lido-lend", "lido-lend-vault", "lido-lend-closed", "makerdao"],
       ["fluid", "fx", "compound-v3", "compound-v3-closed", "compound-v2"],
-      ["moonwell", "alchemix", "frankencoin", "frankencoin-closed", "dolomite", "llamalend", "sky", "lido"],
+      [
+        "moonwell",
+        "alchemix",
+        "frankencoin",
+        "frankencoin-closed",
+        "dolomite",
+        "llamalend",
+        "sky",
+        "lido",
+        "lido-event",
+      ],
     ],
   },
   "verify-event-share.mjs": {

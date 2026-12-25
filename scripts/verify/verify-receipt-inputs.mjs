@@ -92,6 +92,7 @@ const PAGES = {
   llamalend: at("llamalend", ["user"], "sample", { path: (f) => `llamalend/${f.controller}` }),
   sky: at("sky-savings", ["holder"]),
   lido: `/ethereum/lido/${held("lido-history", "sample").address}?fixture=sample`,
+  "lido-event": `/ethereum/lido/${held("lido-history", "sample").address}/event/wsteth-23900000-41-210?fixture=sample`,
 };
 
 /** The receipts drawn now, each read off the figure's React props: a formula and its input rows; a
