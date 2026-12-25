@@ -9,6 +9,7 @@ import type { LidoLendFlowsNoteFacts } from "@/hooks/useLidoLendFlows";
 import { LIDO_LEND_FLOW_PRICE_DAYS } from "@/lib/lido-lend/flows";
 import { LIDO_LEND_POSITION_DETAILS } from "@/lib/lido-lend/learn-more";
 import { LIDO_LEND_DOCS } from "@/lib/lido-lend/deployment";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | null }): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
@@ -70,7 +71,9 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
           {facts.noFigure > 0
             ? ` ${n(facts.noFigure, "One collateral flow has", "collateral flows have")} no figure in WETH, with no price read within ${NEAR_DAYS} days.`
             : ""}
-          {facts.nearest + facts.noFigure > 0 ? ` The page reads at most ${LIDO_LEND_FLOW_PRICE_DAYS} days.` : ""}{" "}
+          {facts.notAsked > 0
+            ? ` ${notAskedWords(facts.notAsked, facts.nearest + facts.noFigure, ["collateral flow", "collateral flows"], "the price on the day", `at most ${LIDO_LEND_FLOW_PRICE_DAYS} days`)}`
+            : ""}{" "}
           Between days with events the collateral keeps the price of the latest priced day, and a price more than{" "}
           {NEAR_DAYS} days old is stated as such.
         </p>

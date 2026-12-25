@@ -115,7 +115,14 @@ const RETRY_STORED_MS = 600;
 export interface CometEventPrices {
   prices: Map<number, Record<string, number>>;
   factors: Map<number, Record<string, CometFactor>>;
+  /** The blocks not stored that the page did not ask the archive for. */
+  notAsked: Set<number>;
 }
+
+/** The blocks whose prices the page asks for, of a life with more than
+ *  `cap`, in words. */
+export const cometAsksFor = (deployment: CompoundDeploymentKey, cap: number): string =>
+  `the newest ${cap} blocks with an event${GROUPED[deployment] ? `, and of those the server has not stored, the newest ${GROUP_BLOCKS}` : ""}`;
 
 export async function fetchCometEventPrices(p: {
   deployment: CompoundDeploymentKey;
@@ -129,7 +136,7 @@ export async function fetchCometEventPrices(p: {
   stopped?: () => boolean;
 }): Promise<CometEventPrices> {
   const { deployment, market, blocks, assets, viewed, stopped } = p;
-  const out: CometEventPrices = { prices: new Map(), factors: new Map() };
+  const out: CometEventPrices = { prices: new Map(), factors: new Map(), notAsked: new Set() };
   if (blocks.length === 0) return out;
   let list = [...blocks];
   if (COMPOUND_STORED[deployment]) {
@@ -156,6 +163,7 @@ export async function fetchCometEventPrices(p: {
         const newest = list.slice(0, GROUP_BLOCKS);
         // The viewed event's block takes the oldest one's place.
         if (viewed != null && list.includes(viewed) && !newest.includes(viewed)) newest.splice(-1, 1, viewed);
+        out.notAsked = new Set(list.filter((b) => !newest.includes(b)));
         for (const [b, r] of await loadPricesTogether(deployment, market.key, newest, assets)) {
           out.prices.set(b, r.prices);
           out.factors.set(b, r.factors);

@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
+import { COMPOUND_V2_PRICE_PAIRS } from "@/lib/compound-v2/flows";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = "https://docs.compound.xyz/v2/";
 
@@ -68,12 +70,15 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} ${facts.noFigure == null ? "the nearest priced row's price on its market" : "the nearest price in time on its market, within 7 days: another row's or a day's close"}, since ${facts.nearestWhy === "cap" ? "the page reads at most 400 block prices" : facts.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block"}. `
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} ${facts.noFigure == null ? "the nearest priced row's price on its market" : "the nearest price in time on its market, within 7 days: another row's or a day's close"}${facts.notAsked ? "" : `, since ${facts.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block"}`}. `
             : facts.noFigure
               ? ""
               : "Every row is valued at the oracle price at its block. "}
           {facts.noFigure
             ? `${n(facts.noFigure, "One row has", "rows have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals the page works out leave ${facts.noFigure === 1 ? "it" : "them"} out; the server's running totals can still value ${facts.noFigure === 1 ? "it" : "them"} at an older price. `
+            : ""}
+          {facts.notAsked
+            ? `${notAskedWords(facts.notAsked, facts.nearest + (facts.noFigure ?? 0), ["row", "rows"], "the price at the block", `at most ${COMPOUND_V2_PRICE_PAIRS} block prices, spread over each market's history`)} `
             : ""}
           {facts.ethEra > 0
             ? `Before 17 Aug 2020 Compound's oracle priced every market in ETH: ${n(facts.ethEra, "one row", "rows")} from then ${facts.ethEra === 1 ? "is" : "are"} turned into dollars with the same oracle's USDC price at the block. `

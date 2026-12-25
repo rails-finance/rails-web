@@ -3,6 +3,8 @@
 // remainders hold, the prices, and how a closed life and a zombie read.
 
 import type { ReactNode } from "react";
+import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 export interface LiquityFlowsNoteProps {
   collSymbol: string;
@@ -85,6 +87,9 @@ export interface LiquityV1FlowsNoteProps {
   daily: boolean;
   /** Draws whose fee was not read. */
   feesUnread: number;
+  /** Of the draws, the prices and the gas not read, those of transactions the
+   *  page did not ask for (lib/liquity-v1/flows.ts). */
+  notAsked?: { fees: number; prices: number; gas: number };
   /** Rows that applied redistribution gains. */
   redistributions: number;
   /** This life's number and the wallet's lives. */
@@ -98,11 +103,17 @@ export interface LiquityV1FlowsNoteProps {
 
 const fmtGasEth = (eth: number): string => (eth < 0.001 ? eth.toFixed(6) : eth.toFixed(4));
 
+const RECEIPTS_ASKED = `at most ${LIQUITY_V1_RECEIPT_READS} of the owner's transactions the server has not stored`;
+/** The transactions a line has just counted that the page did not ask for. */
+const notAskedOf = (k: number | undefined, of: number, nouns: readonly [string, string]): string =>
+  k ? ` ${notAskedWords(k, of, nouns, "the transaction", RECEIPTS_ASKED)}` : "";
+
 /** The Explanation lines for a Liquity V1 Trove life (lib/liquity-v1/flows.ts). */
 export function LiquityV1FlowsNote({
   prices,
   daily,
   feesUnread,
+  notAsked,
   redistributions,
   life,
   gas,
@@ -127,7 +138,7 @@ export function LiquityV1FlowsNote({
         it. The reserve is burned when the owner closes the Trove or a redemption cancels the last of its debt (Reserve
         burned); a liquidation pays it to the liquidator, so there it is part of the debt liquidated.
         {feesUnread > 0 &&
-          ` The fee of ${n(feesUnread, "one draw", "draws")} was not read from its transaction, so it stays in Borrowed.`}
+          ` The fee of ${n(feesUnread, "one draw", "draws")} was not read from its transaction, so it stays in Borrowed.${notAskedOf(notAsked?.fees, feesUnread, ["draw", "draws"])}`}
       </p>
       <p>
         A redistribution has no event of its own: a liquidation the Stability Pool cannot cover shares its debt and ETH
@@ -143,7 +154,8 @@ export function LiquityV1FlowsNote({
         {prices.dayClose > 0 &&
           ` ${n(prices.dayClose, "One event whose transaction was not read takes", "events whose transactions were not read take")} that day's closing price.`}
         {prices.nearest > 0 &&
-          ` ${n(prices.nearest, "One event takes", "events take")} the nearest recorded price before ${prices.nearest === 1 ? "it" : "them"}.`}{" "}
+          ` ${n(prices.nearest, "One event takes", "events take")} the nearest recorded price before ${prices.nearest === 1 ? "it" : "them"}.`}
+        {notAskedOf(notAsked?.prices, prices.dayClose + prices.nearest, ["event", "events"])}{" "}
         {daily
           ? "Between events the line and the bars take ETH's price at each day's close from 19 May 2025 (the last price any Liquity V2 WETH Trove recorded that day); before then, the price of the Trove's latest event, a price more than 30 days old stated as such."
           : "Between events the line and the bars keep the price of the Trove's latest event, a price more than 30 days old stated as such."}
@@ -157,7 +169,7 @@ export function LiquityV1FlowsNote({
         <p data-liquity-v1-flows-gas="">
           {gas.unread === 0
             ? `The owner's ${n(gas.txs, "transaction", "transactions")} on this life paid ${fmtGasEth(gas.eth)} ETH in gas. A redemption's or a liquidation's gas is paid by its caller.`
-            : `Each of the owner's transactions states its gas on its card. ${n(gas.unread, "One", "of them")} could not be read, so no total is given here.`}
+            : `Each of the owner's transactions states its gas on its card. ${n(gas.unread, "One", "of them")} were not read, so no total is given here.${notAskedOf(notAsked?.gas, gas.unread, ["one", "transactions"])}`}
         </p>
       )}
     </div>

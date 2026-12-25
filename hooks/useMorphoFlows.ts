@@ -37,7 +37,7 @@ import {
   type MorphoLive,
   type MorphoRoles,
 } from "@/lib/morpho/flows";
-import { morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
+import { type MorphoDayMiss, morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
 import {
   type MorphoDayPrices,
   morphoPricesRead,
@@ -108,6 +108,8 @@ export interface MorphoFlowsNoteFacts {
   priced: number;
   nearest: number;
   noFigure: number;
+  /** Of those two, the flows on a day the page did not ask the oracle about. */
+  notAsked: number;
   /** The store's closes price the past days, all but `unstored` of those with a
    *  collateral flow; null where the store was not asked or has none. */
   closes: { unstored: number } | null;
@@ -194,7 +196,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   } | null>(null);
   useEffect(() => {
     if (source == null) return;
-    const none = { map: new Map<number, number>(), closes: null, unread: 0 };
+    const none = { map: new Map<number, number>(), closes: null, unread: 0, missed: new Map<number, MorphoDayMiss>() };
     const put = (got: MorphoDayPrices | "failed") => setPrices({ key: pricesKey, market: marketKey, source, got });
     if (fixturePrices) {
       put({ ...none, map: morphoDayPriceMap(bare, new Map(fixturePrices)) });
@@ -239,6 +241,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     [source, pricedSource, priced, p.chainId],
   );
 
+  const missed = got === "failed" ? undefined : got?.missed;
   const nearOnly = p.chainId === MAINNET_CHAIN_ID;
   const unreadDays = got === "failed" || !nearOnly ? 0 : (got?.unread ?? 0);
 
@@ -261,10 +264,24 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
             now,
             live: p.open ? p.live : null,
             closes,
+            missed,
             nearOnly,
           }
         : null,
-    [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live, closes, nearOnly, waits],
+    [
+      now,
+      p.loanSymbol,
+      p.collSymbol,
+      p.loanAddress,
+      p.collAddress,
+      p.lltv,
+      p.open,
+      p.live,
+      closes,
+      missed,
+      nearOnly,
+      waits,
+    ],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
@@ -316,13 +333,14 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     const collFlows = replay.replayed.filter((r) =>
       r.legs.some((l) => l.bucket === MO.collIn || l.bucket === MO.collOut || l.bucket === MO.collSeized),
     );
-    const { near, none } = morphoUnpriced(replay);
+    const { near, none, notAsked } = morphoUnpriced(replay, missed);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     return {
       roles: replay.roles,
       priced: collFlows.length - near - none,
       nearest: near,
       noFigure: none,
+      notAsked,
       closes: closes && { unstored: closes.unstored },
       unreadDays,
       nowUnread,
@@ -332,7 +350,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
     };
-  }, [replay, closes, unreadDays, nowUnread]);
+  }, [replay, closes, missed, unreadDays, nowUnread]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read

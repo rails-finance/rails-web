@@ -8,6 +8,7 @@ import { TryAgain } from "@/components/shared/try-again";
 import type { MorphoFlowsNoteFacts } from "@/hooks/useMorphoFlows";
 import { MORPHO_PRICE_DAYS } from "@/lib/morpho/price-days";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = {
   MARKET: "https://docs.morpho.org/learn/concepts/blue/",
@@ -93,8 +94,8 @@ export function MorphoFlowsNote({
           {facts.noFigure > 0
             ? ` ${n(facts.noFigure, "One collateral flow has", "collateral flows have")} no figure in ${loanSymbol}, with no price within ${NEAR_DAYS} days.`
             : ""}
-          {facts.nearest + facts.noFigure > 0 && !facts.closes
-            ? ` The page prices at most ${MORPHO_PRICE_DAYS} days.`
+          {facts.notAsked > 0
+            ? ` ${notAskedWords(facts.notAsked, facts.nearest + facts.noFigure, ["collateral flow", "collateral flows"], "the price on the day", `at most ${MORPHO_PRICE_DAYS} days`)}`
             : ""}{" "}
           {facts.closes
             ? `Between days with events the collateral takes the price at each day's close; a day with none takes the nearest within ${NEAR_DAYS} days, and beyond that the line breaks.`

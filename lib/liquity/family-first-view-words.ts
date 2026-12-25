@@ -60,6 +60,8 @@ export interface FamilyFirstViewWords {
     unsplit: string;
     /** Liquity V1's fees where a draw's fee receipt is not read. */
     feesUnread: string;
+    /** The same where the page did not ask for a draw's transaction. */
+    feesNotAsked: string;
     /** A figure the whole history is needed for, while it is not read. */
     unread: string;
   };
@@ -152,6 +154,8 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
             (fees ? ` It also paid ${fees} ${n.debtSymbol} of upfront fees when it borrowed.` : ""),
       unsplit: "Not shown: an event's debt moved with no operation row to separate the interest from it.",
       feesUnread: "Not shown: the borrowing fee of one of the Trove's draws was not read.",
+      feesNotAsked:
+        "Not shown: the page did not ask for every draw's transaction, which states its borrowing fee. The Explanation under Lifetime flows counts them.",
       unread: "The page has not read the Trove's whole history, so this figure is not shown.",
     },
     history: {

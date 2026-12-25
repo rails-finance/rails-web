@@ -243,6 +243,9 @@ export interface LlamalendFlowEvent {
   /** The page did not ask for the row's block: it lies past the newest
    *  LLAMALEND_BLOCK_READS not stored. */
   notAsked?: true;
+  /** The row states no balances and is not the position's last in its block: a
+   *  read gives the state at the block's end alone. */
+  midBlock?: true;
   /** The borrowed token the AMM holds in the position's bands after the
    *  row, base units: the server's stored user_state at the row's block,
    *  where the row is the position's last in it; else null. */
@@ -343,6 +346,7 @@ export function llamalendFlowEvents(
       debtDecimals: c.borrowedDecimals,
       price: p != null && p > 0 ? p : null,
       ...(asked && !asked.has(e.blockNumber) ? { notAsked: true as const } : {}),
+      ...(unstated && !lastInBlock ? { midBlock: true as const } : {}),
       convAfter: stored && lastInBlock ? (sDebt > ZERO ? sConv : ZERO) : null,
       stored,
       before: bColl != null && bConv != null ? { coll: bColl, conv: bConv } : null,
@@ -737,7 +741,10 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
         why: unpricedWhy(o.collSymbol, r),
         held: true,
       });
-    const unread = `Balances at this row not ${r.ev.notAsked ? "asked for" : "read"}: it states none and the server has not stored its block yet. ${r.ev.notAsked ? `The page asks for the newest ${LLAMALEND_BLOCK_READS} blocks not stored. ` : ""}The next row that states its balances settles both sides.`;
+    const missing = r.ev.midBlock
+      ? "Balances at this row not known: it states none, and they can be read only at the end of its block, after a later row."
+      : `Balances at this row not ${r.ev.notAsked ? "asked for" : "read"}: it states none and the server has not stored its block yet.${r.ev.notAsked ? ` The page asks for the newest ${LLAMALEND_BLOCK_READS} blocks not stored.` : ""}`;
+    const unread = `${missing} The next row that states its balances settles both sides.`;
     if (!r.collStated) unsure.push({ side: "collateral", why: unread, untilNext: true });
     if (!r.debtStated) unsure.push({ side: "debt", why: unread, untilNext: true });
     if (r.convUnread)

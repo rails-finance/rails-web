@@ -42,6 +42,7 @@ import type { CometFactor } from "@/lib/compound/at-block-prices";
 import {
   COMPOUND_CHAIN_ID,
   COMPOUND_STORED,
+  cometAsksFor,
   fetchCometEventPrices,
   loadPricesAt,
 } from "@/lib/api/fetch-compound-event-prices";
@@ -101,6 +102,8 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: CompoundFlowFacts | null;
+  /** The blocks whose prices the page asks for, in words. */
+  asksFor: string;
   replay: CompoundFlowReplay | null;
   /** The flow history over these events alone, for the strip's marks. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
@@ -157,6 +160,8 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     key: string;
     map: Map<number, Record<string, number>>;
     factors: Map<number, Record<string, CometFactor>>;
+    /** The blocks asked for; unset where a fixture answers. */
+    asked?: ReadonlySet<number>;
   } | null>(null);
   useEffect(() => {
     if (source == null) return;
@@ -173,7 +178,8 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       viewed: viewedBlock,
       stopped: () => !live,
     }).then((got) => {
-      if (live) setPrices({ key: blocksKey, map: got.prices, factors: got.factors });
+      const asked = new Set(blocks.filter((b) => !got.notAsked.has(b)));
+      if (live) setPrices({ key: blocksKey, map: got.prices, factors: got.factors, asked });
     });
     return () => {
       live = false;
@@ -202,10 +208,13 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   }, [viewedBlock, p.deployment, market.key, assets, blocksKey]);
   const priced = prices?.key === blocksKey ? prices.map : null;
   const factors = prices?.key === blocksKey ? prices.factors : null;
+  const askedFor = prices?.key === blocksKey ? prices.asked : undefined;
   const rows = useMemo(
     () =>
-      source && priced ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors) : null,
-    [source, priced, factors, market.baseToken, market.baseDecimals],
+      source && priced
+        ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors, askedFor)
+        : null,
+    [source, priced, factors, askedFor, market.baseToken, market.baseDecimals],
   );
 
   // The daily store, one read per page: each asset's series (the base's
@@ -385,5 +394,6 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       priceUnread ? { ...tied, unread: { why: "The prices at this event did not load.", again: askViewed } } : tied,
     [tied, priceUnread, askViewed],
   );
-  return { timeline, read, focus, facts, replay, over, noReader: reader == null };
+  const asksFor = cometAsksFor(p.deployment, COMPOUND_PRICE_READS);
+  return { timeline, read, focus, facts, asksFor, replay, over, noReader: reader == null };
 }

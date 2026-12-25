@@ -26,7 +26,7 @@ import {
   type MorphoLive,
   type MorphoRoles,
 } from "@/lib/morpho/flows";
-import { morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
+import { type MorphoDayMiss, morphoDayPriceMap, morphoMissedDays, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
 import {
   LIDO_LEND_FLOW_PRICE_DAYS,
   lidoLendFlowEvents,
@@ -58,6 +58,8 @@ export interface LidoLendFlowsNoteFacts {
   priced: number;
   nearest: number;
   noFigure: number;
+  /** Of those two, the flows on a day the page did not ask the oracle about. */
+  notAsked: number;
   /** Oracle reads the panel made for this page. */
   reads: number;
   liquidations: number;
@@ -82,11 +84,17 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     [bare],
   );
   const blocksKey = `${market.id}:${blocks.join(",")}`;
-  const [prices, setPrices] = useState<{ key: string; map: Map<number, number>; reads: number } | null>(null);
+  const [prices, setPrices] = useState<{
+    key: string;
+    map: Map<number, number>;
+    reads: number;
+    missed: ReadonlyMap<number, MorphoDayMiss>;
+  } | null>(null);
   useEffect(() => {
     if (wholeRows == null) return;
     let live = true;
     const reads = new Map<number, number>();
+    const answered = new Set<number>();
     let next = 0;
     // The price at the end of the day's last block: the at-block read of the
     // block after it.
@@ -94,11 +102,18 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       while (live && next < blocks.length) {
         const b = blocks[next++];
         const r = fixture ? fixture[b + 1] : await loadLidoLendAtBlock(market.id, b + 1);
+        if (r) answered.add(b);
         if (r && r.price > 0) reads.set(b, r.price);
       }
     };
     Promise.all(Array.from({ length: Math.min(2, blocks.length) }, worker)).then(() => {
-      if (live) setPrices({ key: blocksKey, map: morphoDayPriceMap(bare, reads), reads: blocks.length });
+      if (live)
+        setPrices({
+          key: blocksKey,
+          map: morphoDayPriceMap(bare, reads),
+          reads: blocks.length,
+          missed: morphoMissedDays(bare, blocks, (b) => answered.has(b)),
+        });
     });
     return () => {
       live = false;
@@ -107,6 +122,7 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocksKey, wholeRows == null]);
   const priced = prices?.key === blocksKey ? prices.map : null;
+  const missed = prices?.key === blocksKey ? prices.missed : undefined;
   const rows = useMemo(
     () => (wholeRows && priced ? lidoLendFlowEvents(wholeRows, market, priced) : null),
     [wholeRows, market, priced],
@@ -141,11 +157,11 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
             lltv: market.lltv,
             now,
             live: p.open ? flowLive : null,
-            fewDays: true,
+            missed,
             nearOnly: true,
           }
         : null,
-    [now, market, p.open, flowLive],
+    [now, market, p.open, flowLive, missed],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
@@ -198,19 +214,20 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
           l.bucket === MO.collSettled,
       ),
     );
-    const { near, none } = morphoUnpriced(replay);
+    const { near, none, notAsked } = morphoUnpriced(replay, missed);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     return {
       roles: replay.roles,
       priced: collFlows.length - near - none,
       nearest: near,
       noFigure: none,
+      notAsked,
       reads: prices?.reads ?? 0,
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
       settlements: replay.replayed.filter((r) => r.ev.settled != null).length,
       vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
     };
-  }, [replay, prices, wholeRows]);
+  }, [replay, prices, missed, wholeRows]);
   return { timeline, read, focus, facts, over };
 }

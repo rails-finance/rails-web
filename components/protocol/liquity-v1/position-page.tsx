@@ -224,6 +224,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
                     prices={flows.mapped.prices}
                     daily={flows.hasDaily}
                     feesUnread={flows.mapped.feesUnread}
+                    notAsked={flows.mapped.notAsked}
                     redistributions={flows.mapped.redistributions}
                     life={t.life}
                     gas={flows.hasReceipts ? flows.mapped.gas : undefined}

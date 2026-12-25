@@ -58,7 +58,7 @@ export interface LiquityV1FirstViewProps {
   /** The Trove's whole history in the Lifetime flows' shape
    *  (`liquityV1FlowEvents`, with its unread fees), once the page holds
    *  every row and their receipts; null until then. */
-  flow: Pick<LiquityV1FlowEvents, "events" | "feesUnread"> | null;
+  flow: Pick<LiquityV1FlowEvents, "events" | "feesUnread" | "notAsked"> | null;
 }
 
 export function LiquityV1FirstView({
@@ -91,7 +91,10 @@ export function LiquityV1FirstView({
   });
   // The card states the collateral's USD from the live read's price alone.
   const price = live && priceUsd != null && priceUsd > 0 ? priceUsd : null;
-  const life = useMemo(() => (flow ? familyLife(flow.events, { feesUnread: flow.feesUnread }) : null), [flow]);
+  const life = useMemo(
+    () => (flow ? familyLife(flow.events, { feesUnread: flow.feesUnread, feesNotAsked: flow.notAsked.fees }) : null),
+    [flow],
+  );
   return (
     <LiquityFamilyFirstView
       card={card}

@@ -10,6 +10,7 @@ import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { formatNumber } from "@/lib/utils/format";
 import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { ExplainBullet, ExplainGroup, ExplainMore } from "@/components/shared/explain-groups";
+import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = "https://docs.curve.finance/user/llamalend/overview";
 
@@ -146,7 +147,7 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
             {p.none > 0 &&
               `The ${collSymbol} at ${count(p.none, "one event", "events")} has no figure, with no price read within ${NEAR_DAYS} days. `}
             {facts.notAsked > 0 &&
-              `Of these, the page did not ask for the price at the block of ${facts.notAsked.toLocaleString("en-US")}: it asks for the newest ${LLAMALEND_BLOCK_READS} blocks the server has not stored. `}
+              `${notAskedWords(facts.notAsked, p.nearest + p.none, ["event", "events"], "the price at the block", `the newest ${LLAMALEND_BLOCK_READS} blocks the server has not stored`)} `}
             Between events, a price more than {NEAR_DAYS} days old is stated as such.
           </p>
         )}

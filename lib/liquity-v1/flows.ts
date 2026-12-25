@@ -33,6 +33,7 @@
 //
 // Pure: tested offline in scripts/verify/verify-liquity-flows.ts.
 
+import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
 import type { BaseActivityEvent, LiquityV1Context } from "@/lib/shared/types/event-shape";
 import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
@@ -62,6 +63,8 @@ export interface LiquityV1FlowInput {
   events: BaseActivityEvent[];
   /** Receipt reads by transaction hash (lower case). */
   reads: Map<string, LiquityV1FlowRead> | null;
+  /** The transactions whose receipts the page asked for, where it asked. */
+  asked?: ReadonlySet<string> | null;
   /** ETH's closing price per UTC day, `[day, usd, block?]` ascending (Liquity
    *  V2's WETH branch), where the page read it. */
   daily: DayObs[] | null;
@@ -76,6 +79,10 @@ export interface LiquityV1FlowEvents {
   prices: { block: number; dayClose: number; nearest: number };
   /** Draws whose receipt was not read: their fee stays in Borrowed. */
   feesUnread: number;
+  /** The owner's transactions the page did not ask for: past
+   *  LIQUITY_V1_RECEIPT_READS. The draws, the events priced without them, and
+   *  those with no gas. */
+  notAsked: { fees: number; prices: number; gas: number };
   /** Rows that applied redistribution gains. */
   redistributions: number;
   /** The gas the owner's own transactions paid, in ETH, from the index or the
@@ -94,7 +101,7 @@ const num = (s: string | undefined | null): number => {
 /** The owner transactions whose receipts the flows read: every open, adjust
  *  and close. Those whose row brought its read all count; at most `cap` of the
  *  others are asked for, draws first (their fee). */
-export function liquityV1FlowTxs(events: BaseActivityEvent[], cap = 250): string[] {
+export function liquityV1FlowTxs(events: BaseActivityEvent[], cap = LIQUITY_V1_RECEIPT_READS): string[] {
   const held: string[] = [];
   const draws: string[] = [];
   const rest: string[] = [];
@@ -117,6 +124,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
   const dailyBlock = new Map((input.daily ?? []).map(([d, , block]) => [d, block ?? null]));
   const prices = { block: 0, dayClose: 0, nearest: 0 };
   let feesUnread = 0;
+  const notAsked = { fees: 0, prices: 0, gas: 0 };
   let redistributions = 0;
   let surplusOnBlockPrice = false;
   const gas = { eth: 0, txs: 0, unread: 0 };
@@ -147,12 +155,17 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     const read = input.reads?.get(tx) ?? null;
     const kind: LiquityFlowEvent["kind"] =
       c.eventType === "redemption" ? "redemption" : c.eventType === "liquidation" ? "liquidation" : "owner";
+    const unasked =
+      kind === "owner" && read == null && !c.priceAtBlock?.usd && input.asked != null && !input.asked.has(tx);
     if (kind === "owner" && tx && !gasSeen.has(tx)) {
       gasSeen.add(tx);
       gas.txs++;
       const paid = e.gas?.gasCostEth ?? read?.gas?.gasCostEth ?? null;
       if (paid != null && paid > 0) gas.eth += paid;
-      else gas.unread++;
+      else {
+        gas.unread++;
+        if (unasked) notAsked.gas++;
+      }
     }
     const own = c.priceAtBlock?.usd ?? read?.priceUsd ?? null;
     const dayClose = daily.get(Math.floor(e.timestamp / DAY_S)) ?? null;
@@ -160,6 +173,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     if (own != null && own > 0) prices.block++;
     else if (dayClose != null) prices.dayClose++;
     else prices.nearest++;
+    if (unasked && !(own != null && own > 0)) notAsked.prices++;
 
     const redistColl = Math.max(0, gain.coll);
     const redistDebt = Math.max(0, gain.debt);
@@ -174,8 +188,10 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     let fee = 0;
     let feeExact: string | undefined = "0";
     if (kind === "owner" && moved - reserve > EPS) {
-      if (read == null) feesUnread++;
-      else if (read.borrowingFee != null && !feeTaken.has(tx)) {
+      if (read == null) {
+        feesUnread++;
+        if (unasked) notAsked.fees++;
+      } else if (read.borrowingFee != null && !feeTaken.has(tx)) {
         fee = Math.min(Math.max(0, num(read.borrowingFee)), moved - reserve);
         feeExact = read.borrowingFee;
         feeTaken.add(tx);
@@ -247,5 +263,5 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     debtExact = c.debtAfter;
     gainExact = { coll: "0", debt: "0" };
   }
-  return { events: out, prices, feesUnread, redistributions, gas, surplusOnBlockPrice };
+  return { events: out, prices, feesUnread, notAsked, redistributions, gas, surplusOnBlockPrice };
 }

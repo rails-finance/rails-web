@@ -128,6 +128,23 @@ test("a row past the blocks the page asks for says it was not asked for, a faile
   assert.match(near.why.join("\n"), /the nearest: the page did not ask for the one at the event's block\./);
 });
 
+test("a row before another in its block says why its balances are unknown, whatever the page asked for", () => {
+  const bare = events.slice(0, 2).map((e) => {
+    const raw = Object.fromEntries(Object.entries(e.context.data.raw).filter(([k]) => !/AtBlock$|Before$/.test(k)));
+    return { ...e, blockNumber: 1000, context: { ...e.context, data: { ...e.context.data, raw } } };
+  });
+  delete bare[0].context.data.raw.debtAfter;
+  for (const asked of [undefined, new Set(), new Set([1000])]) {
+    const t = llamalendFlowTimeline(llamalendFlowEvents(bare, null, null, asked), opts);
+    const why = t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why);
+    const said = why.filter((w) => w.startsWith("Balances"));
+    assert.ok(said.length > 0);
+    assert.ok(
+      said.every((w) => /not known: it states none, and they can be read only at the end of its block/.test(w)),
+    );
+  }
+});
+
 test("an event with no price near it leaves its collateral line with no figure and the debt as it was", () => {
   const f = load("unpriced");
   const t = llamalendFlowTimeline(llamalendFlowEvents(f.timeline.events), opts);

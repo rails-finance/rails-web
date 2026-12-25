@@ -133,7 +133,9 @@ const whyNoPrice = (x: PricedAmount): string =>
       ? `the oracle gave no ${x.symbol} price near this event`
       : x.noPrice === "unread"
         ? `the ${x.symbol} price near this event was not read`
-        : `${x.symbol} has no price at this block`;
+        : x.noPrice === "unasked"
+          ? `the page did not ask for the ${x.symbol} price at this event, and read none near it`
+          : `${x.symbol} has no price at this block`;
 
 /** What a side's totals stand at, in a receipt's words. */
 export const TOTAL_AT = { before: "before this event", after: "after this event" } as const;
@@ -221,7 +223,9 @@ export function amountsUsd(
     const reason =
       why === "none"
         ? `the oracle gave no ${prices} near this event`
-        : `the ${prices} near this event ${names.length > 1 ? "were" : "was"} not read`;
+        : why === "unasked"
+          ? `the page did not ask for the ${prices} at this event, and read none near it`
+          : `the ${prices} near this event ${names.length > 1 ? "were" : "was"} not read`;
     return { text: NO_FIGURE, info: { kind: "derived", summary: `${what}. No dollar figure: ${reason}.` }, usd: null };
   }
   if (unpriced.length)

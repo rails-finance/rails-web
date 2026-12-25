@@ -72,6 +72,7 @@ export function CompoundV3PositionPage({
                 <FlowsText>
                   <CompoundFlowsNote
                     facts={flows.facts}
+                    asksFor={flows.asksFor}
                     baseSymbol={market.baseSymbol}
                     ethQuoted={market.quoteUnit === "ETH"}
                   />

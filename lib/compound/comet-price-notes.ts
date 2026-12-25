@@ -23,7 +23,7 @@ export function cometFlowPriceNote(o: {
   factor?: { price: number; ethUsd: number } | null;
   /** Another block's price, where the event's was asked for: why, and the UTC
    *  day of the price (`close`: the stored one at its end). */
-  near?: { why: "none" | "unread"; symbol: string; day: number; close?: true };
+  near?: { why: CometWhy; symbol: string; day: number; close?: true };
 }): string {
   const read = o.factor
     ? cometComposedPriceNote({
@@ -44,9 +44,18 @@ export function cometFlowPriceNote(o: {
     : `${read}, price at block ${o.priceBlock.toLocaleString("en-US")}, the nearest read; this event is at block ${o.eventBlock.toLocaleString("en-US")}`;
 }
 
-/** Why an event has no price at its block, the page having asked. */
-export const cometMissing = (comet: string, symbol: string, why: "none" | "unread"): string =>
-  why === "none" ? `${comet} gave no ${symbol} price at this block` : `the ${symbol} price at this block was not read`;
+/** Why an event has no price at its block: the Comet gave none, the read
+ *  failed, or the page did not ask. */
+export type CometWhy = "none" | "unread" | "unasked";
+export const cometMissing = (comet: string, symbol: string, why: CometWhy): string =>
+  why === "none"
+    ? `${comet} gave no ${symbol} price at this block`
+    : why === "unasked"
+      ? `the page did not ask for the ${symbol} price at this block`
+      : `the ${symbol} price at this block was not read`;
+/** The same where there is none near it either. */
+export const cometMissingNear = (comet: string, symbol: string, why: CometWhy, near: string): string =>
+  `${cometMissing(comet, symbol, why)}, ${why === "unasked" ? "and read none" : "nor"} ${near}`;
 
 /** An absorb's collateral leg: the dollars its AbsorbCollateral log states. */
 export const cometAbsorbValueNote = (block: number): string =>

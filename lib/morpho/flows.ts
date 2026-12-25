@@ -47,7 +47,7 @@ import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { morphoPriceHelp } from "@/lib/morpho/flows-health";
-import type { MorphoClosePrice } from "@/lib/morpho/price-days";
+import type { MorphoClosePrice, MorphoDayMiss } from "@/lib/morpho/price-days";
 import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
 import type { DayObs, PriceStands } from "@/lib/shared/price-series";
 import { formatDate } from "@/lib/date";
@@ -495,9 +495,9 @@ export interface MorphoFlowOptions {
    *  the store has the market's oracle; unset, each day is priced at the block
    *  of its last event. */
   closes?: MorphoCloses | null;
-  /** The page reads the oracle on few of the days with events (Lido Lend): a
-   *  day with no price was not read. */
-  fewDays?: boolean;
+  /** The days the page did not ask the oracle about, and those whose read
+   *  failed. */
+  missed?: ReadonlyMap<number, MorphoDayMiss>;
   /** No past row's price stands for today's, and one carried between events is
    *  old after `NEAR_DAYS` (Morpho on Ethereum, Lido Lend). */
   nearOnly?: boolean;
@@ -565,11 +565,15 @@ const SUPPLY = "supply";
 const DEBT = "debt";
 
 /** Why a row's price is not its day's: the day it is from, or that it has none. */
-const unpricedWhy = (symbol: string, r: MorphoReplayed, fewDays = false): string => {
-  const day = formatDate(Math.floor(r.ev.ts / DAY_S) * DAY_S);
+const unpricedWhy = (symbol: string, r: MorphoReplayed, missed?: ReadonlyMap<number, MorphoDayMiss>): string => {
+  const utc = Math.floor(r.ev.ts / DAY_S);
+  const day = formatDate(utc * DAY_S);
+  const miss = missed?.get(utc);
   return r.near != null
-    ? `The ${symbol} moved on ${day} is priced at the oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: ${fewDays ? "the oracle was not read on that day" : "that day has none"}.`
-    : `The ${symbol} moved on ${day} has no figure: the oracle ${fewDays ? "was not read" : "has no price"} within ${NEAR_DAYS} days of it.`;
+    ? `The ${symbol} moved on ${day} is priced at the oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: ${miss === "unasked" ? "the page did not ask for that day's" : miss === "unread" ? "the oracle was not read on that day" : "that day has none"}.`
+    : miss === "unasked"
+      ? `The ${symbol} moved on ${day} has no figure: the page did not ask for that day's price, and read none within ${NEAR_DAYS} days of it.`
+      : `The ${symbol} moved on ${day} has no figure: the oracle ${miss === "unread" ? "was not read" : "has no price"} within ${NEAR_DAYS} days of it.`;
 };
 
 /** A collateral leg at its row's price; with none it has no figure. */
@@ -603,7 +607,7 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
         ? [
             {
               side: "collateral" as const,
-              why: unpricedWhy(o.collSymbol, r, o.fewDays),
+              why: unpricedWhy(o.collSymbol, r, o.missed),
               held: true,
             },
           ]
@@ -1026,8 +1030,12 @@ export function morphoFocusEvents(rp: MorphoFlowReplay, loanSymbol: string, coll
 
 /** How many collateral flows were valued at another day's oracle price
  *  (`near`), and how many have no price near them (`none`). */
-export function morphoUnpriced(rp: MorphoFlowReplay): { near: number; none: number } {
+export function morphoUnpriced(
+  rp: MorphoFlowReplay,
+  missed?: ReadonlyMap<number, MorphoDayMiss>,
+): { near: number; none: number; notAsked: number } {
   const rows = rp.replayed.filter((r) => !r.ownPrice && r.legs.some((l) => COLL_KEYS.has(l.bucket)));
   const none = rows.filter((r) => r.price == null).length;
-  return { near: rows.length - none, none };
+  const notAsked = rows.filter((r) => missed?.get(Math.floor(r.ev.ts / DAY_S)) === "unasked").length;
+  return { near: rows.length - none, none, notAsked };
 }
