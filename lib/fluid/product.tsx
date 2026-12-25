@@ -34,7 +34,13 @@ import { ratePercentText } from "@/lib/shared/rate-percent";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
 import { serverReadOf, type ServerRead } from "@/lib/shared/server-head-read";
-import { FLUID_ADDRESSES, poolShareLabel, vaultKindOf, type FluidVaultKind } from "@/lib/fluid/asset-catalog";
+import {
+  FLUID_ADDRESSES,
+  fluidLegAddress,
+  poolShareLabel,
+  vaultKindOf,
+  type FluidVaultKind,
+} from "@/lib/fluid/asset-catalog";
 import {
   fluidBorrowableProv,
   fluidOpenPositionsProv,
@@ -127,7 +133,7 @@ function LegSize({ v, side }: { v: FluidVaultRow; side: "supply" | "borrow" }) {
           <span key={i} className="inline-flex items-center gap-1.5">
             {i > 0 && "+ "}
             {amount(t.amount)}
-            <AssetUnit symbol={t.symbol ?? "?"} address="" named={t.symbol != null} />
+            <AssetUnit symbol={t.symbol ?? "?"} address={fluidLegAddress(t.symbol) ?? ""} named={t.symbol != null} />
           </span>
         ))}
       </span>
@@ -136,7 +142,7 @@ function LegSize({ v, side }: { v: FluidVaultRow; side: "supply" | "borrow" }) {
     return (
       <span className="inline-flex items-center gap-1.5">
         {amount(value)}
-        <AssetUnit symbol={symbol} address="" />
+        <AssetUnit symbol={symbol} address={fluidLegAddress(symbol) ?? ""} />
       </span>
     );
   return (
