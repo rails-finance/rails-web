@@ -5,6 +5,9 @@
 import type { FlowModel, FlowSide } from "@/lib/shared/flows-timeline";
 import { BIN_PX, sum } from "@/lib/shared/rail-bins";
 
+/** The balance chart's height over the bars, where the window has the room. */
+export const VALUE_H = 96;
+
 type Sides = Record<FlowSide, number>;
 export interface DayFlow {
   into: Sides;

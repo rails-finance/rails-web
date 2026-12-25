@@ -103,7 +103,7 @@ import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
-import { dayFlows, flowBars, type DayFlow } from "@/lib/shared/flow-bars";
+import { dayFlows, flowBars, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
 import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
@@ -638,6 +638,7 @@ export function CombinedFlows({
   const trial = useJoinedBars(split && !noBars && !model.sideUnits);
   // While the page has the days alone there is nothing to draw bars from.
   const joined = trial && !model.daysOnly;
+  const valueHeight = useBarsInView(joined ? paneSlot : null);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
   const riskSlot = useEventPaneState((s) => s.slots.risk);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
@@ -1223,6 +1224,7 @@ export function CombinedFlows({
           scale={lineScale}
           hasDebt={hasDebt}
           value={noBars ? null : model.sideUnits ? "split" : "one"}
+          valueHeight={valueHeight}
           priced={joined ? null : priced}
           priceScale={priced && !joined ? priceScales.get(priced.key)! : null}
           startDay={startDay}
@@ -2681,6 +2683,34 @@ function useJoinedBars(can: boolean): boolean {
     return () => pane?.set({ joined: false });
   }, [pane, on]);
   return on;
+}
+
+/** The balance chart's least height, and the room left under the bars. */
+const VALUE_MIN_H = 56;
+const BARS_ROOM = 8;
+
+/** The balance chart's height in the Chart tab: less in a short window, so the
+ *  scrubber's bars under it end inside the card. */
+function useBarsInView(slot: HTMLElement | null | undefined): number {
+  const [height, setHeight] = useState(VALUE_H);
+  const now = useRef(height);
+  now.current = height;
+  useLayoutEffect(() => {
+    const card = slot?.closest<HTMLElement>("[data-swipe-card]");
+    if (!slot || !card) return setHeight(VALUE_H);
+    const fit = () => {
+      const bars = slot.querySelector("[data-flow-marks-strip]")?.getBoundingClientRect();
+      if (!bars?.height) return;
+      const end = bars.bottom - card.getBoundingClientRect().top + card.scrollTop;
+      const room = card.clientHeight - BARS_ROOM - (end - now.current);
+      setHeight(Math.max(VALUE_MIN_H, Math.min(VALUE_H, Math.floor(room))));
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(card);
+    ro.observe(slot);
+    return () => ro.disconnect();
+  }, [slot]);
+  return height;
 }
 
 /** The price and the liquidation price under Risk and limits, with a window of
