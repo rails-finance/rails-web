@@ -67,6 +67,56 @@ const ticks = (t) => {
 const marks = (list) => llamalendFlowMarks(replay, opts, new Set(list.map((r) => r.id)));
 const whole = ticks(llamalendFlowTimeline(rows, opts));
 
+test("a row with no price takes one within 7 days and names its day, else none, and never today's", () => {
+  const at = (day, price) => ({
+    ...rows[2],
+    id: `d${day}`,
+    tx: `t${day}`,
+    ts: rows[2].ts + day * DAY,
+    block: day,
+    price,
+  });
+  const list = [at(0, 3000), at(7, null), at(20, null), at(40, 2000)];
+  const rp = llamalendFlowReplay(list, { ...opts, now: list[3].ts + DAY });
+  assert.deepEqual(
+    rp.replayed.map((r) => [r.price, r.priceFrom]),
+    [
+      [3000, "row"],
+      [3000, "nearest"],
+      [null, "none"],
+      [2000, "row"],
+    ],
+  );
+  assert.equal(rp.replayed[1].near, Math.floor(list[0].ts / DAY));
+  // Unpriced a day ago, with today's price in hand.
+  const late = llamalendFlowReplay([at(0, 3000), at(30, null)], { ...opts, now: rows[2].ts + 31 * DAY });
+  assert.equal(late.replayed[1].price, null);
+});
+
+test("an event with no price near it leaves its collateral line with no figure and the debt as it was", () => {
+  const f = load("unpriced");
+  const t = llamalendFlowTimeline(llamalendFlowEvents(f.timeline.events), opts);
+  const legs = (x) => x.days.flatMap((d) => d.legs ?? []);
+  const was = llamalendFlowTimeline(rows, opts);
+  const gone = legs(t).filter((l) => l.usd == null);
+  assert.equal(gone.length, 1);
+  assert.equal(gone[0].symbol, "WETH");
+  assert.deepEqual(
+    legs(t).filter((l) => l.symbol === "crvUSD"),
+    legs(was).filter((l) => l.symbol === "crvUSD"),
+  );
+  assert.equal(t.live.collateralUsd, was.live.collateralUsd);
+  const day = Math.floor(f.timeline.events[3].timestamp / DAY);
+  assert.deepEqual(t.priceStands.coll, [[day, null]]);
+  assert.match(
+    t.days
+      .flatMap((d) => d.unsure ?? [])
+      .map((u) => u.why)
+      .join(),
+    /nor one within 7 days/,
+  );
+});
+
 test("over every event the marks are the whole history's", () => {
   assert.deepEqual(ticks(marks(rows)), whole);
 });
@@ -104,7 +154,7 @@ test("a fixture answers every read the page makes at a block", () => {
     for (const e of timeline.events) {
       const at = reads.states[e.blockNumber];
       assert.equal(at?.block, e.blockNumber, `${name} ${e.id}`);
-      assert.equal(at.priceOracleRaw, e.context.data.raw.priceAtBlock);
+      assert.equal(at.priceOracleRaw ?? undefined, e.context.data.raw.priceAtBlock);
     }
   }
 });

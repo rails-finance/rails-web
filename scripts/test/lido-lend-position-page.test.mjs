@@ -48,6 +48,7 @@ test("a fixture answers for its own position alone, off production", async () =>
 
 test("a fixture holds the oracle's price at every event's block and the one after", () => {
   for (const name of LIDO_LEND_PAGE_FIXTURE_NAMES) {
+    if (name === "unpriced") continue;
     const { prices, timeline } = load(name);
     for (const r of timeline.rows)
       for (const b of [Number(r.block_number), Number(r.block_number) + 1]) assert.ok(prices[b], `${name} ${b}`);
@@ -249,6 +250,33 @@ test("over some events the marks are those events' days, and over every event th
     [...days],
   );
   assert.equal(marks([]), null);
+});
+
+test("a flow with no price within 7 days has no figure, and one within them names the day", () => {
+  const j = load("unpriced");
+  const { oraclePrice } = j.head.market;
+  const flows = flowRows(parts(j).timeline, j.positions[0].owner);
+  const read = new Map(Object.values(j.prices).map((p) => [p.priceBlock, oraclePrice]));
+  const o = {
+    loanSymbol: M.loan.symbol,
+    collSymbol: M.collateral.symbol,
+    lltv: M.lltv,
+    now: j.head.market.timestamp,
+    live: { price: oraclePrice },
+    fewDays: true,
+    nearOnly: true,
+  };
+  const events = lidoLendFlowEvents(flows, M, read);
+  const rp = morphoFlowReplay(events, o);
+  assert.deepEqual([rp.replayed[0].price, rp.replayed[0].ownPrice], [null, false]);
+  assert.ok(rp.replayed.slice(2).every((r) => r.price > 0));
+  const why = (es) => morphoFlowTimeline(es, o).days.flatMap((d) => (d.unsure ?? []).map((u) => u.why));
+  assert.match(why(events)[0], /has no figure: the oracle was not read within 7 days of it/);
+  // The first flow within reach of the next priced day.
+  const DAY = 86_400;
+  const near = events.map((e, i) => (i < 2 ? { ...e, ts: e.ts + 16 * DAY } : e));
+  assert.ok(morphoFlowReplay(near, o).replayed[0].price > 0);
+  assert.match(why(near)[0], /the nearest: the oracle was not read on that day/);
 });
 
 const { lidoLendHeld } = await import("../../lib/lido-lend/held.ts");
