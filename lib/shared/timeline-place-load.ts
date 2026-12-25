@@ -23,6 +23,10 @@ export const NO_ROUTE_MS = 10 * 60_000;
 /** The opening rows, and the block the opening balance ends at. */
 export type OpeningPlace = TimelinePlaceResult & { cutoffBlock: number | null };
 
+/** The query that names one history: its wallet, and its market where the
+ *  family has several. */
+type LifeKey = Record<string, string>;
+
 /** A family's place reads for its pages. Each answers "too long" where the
  *  history is past the backend's bound, "failed" where the read did, or null
  *  where the backend has no such route or the history does not hold the event. */
@@ -36,7 +40,7 @@ export function placeLoader(o: {
   let noPlaceUntil = 0;
 
   async function readPlace(
-    wallet: string,
+    life: LifeKey,
     hop: SsrHop,
     ask: Record<string, string>,
   ): Promise<TimelinePlaceResult | "too long" | "failed" | null> {
@@ -44,7 +48,7 @@ export function placeLoader(o: {
     try {
       const answer = await withReadDeadline(
         OPENING_READ_MS,
-        () => o.read(new URLSearchParams({ wallet, ...ask }), hop),
+        () => o.read(new URLSearchParams({ ...life, ...ask }), hop),
         () => {
           throw new Error(`no answer in ${OPENING_READ_MS} ms`);
         },
@@ -64,9 +68,9 @@ export function placeLoader(o: {
 
   /** The page's opening rows by place; without them the page reads its newest
    *  rows the older way. */
-  async function readOpening(wallet: string, hop: SsrHop): Promise<OpeningPlace | "too long" | null> {
+  async function readOpening(life: LifeKey, hop: SsrHop): Promise<OpeningPlace | "too long" | null> {
     const at = String(Math.floor(Date.now() / 1000));
-    const place = await readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" });
+    const place = await readPlace(life, hop, { at, older: String(OPENING_ROWS), newer: "0" });
     if (place === "failed") return null;
     if (!place || place === "too long") return place;
     const { rows, totalEvents } = placeAnswerOf(place);
@@ -80,12 +84,11 @@ export function placeLoader(o: {
 
   /** The rows round one event, with its whole transaction. */
   async function readRoundEvent(
-    wallet: string,
+    life: LifeKey,
     hop: SsrHop,
     eventId: string,
   ): Promise<TimelinePlaceResult | "too long" | "failed" | null> {
-    const round = (rows: number) =>
-      readPlace(wallet, hop, { event: eventId, older: String(rows), newer: String(rows) });
+    const round = (rows: number) => readPlace(life, hop, { event: eventId, older: String(rows), newer: String(rows) });
     const got = await round(EVENT_ROWS);
     if (!got || typeof got === "string" || !cutsTransaction(got, eventId)) return got;
     const more = await round(OPENING_ROWS);

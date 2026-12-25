@@ -17,8 +17,7 @@
 //
 // SERVER-ONLY — imported from the /api/spark/* route handlers.
 
-import type { AaveFamilyEarlier } from "@/lib/aave-v3/market-notes";
-import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
+import type { UpstreamLane } from "@/lib/aave-v3/family-place";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import type {
   BaseActivityEvent,
@@ -28,6 +27,7 @@ import type {
   SparkEventType,
   SparkSnapshotItem,
 } from "@/lib/shared/types/event-shape";
+import { bigintOf } from "@/lib/shared/scale-raw";
 import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -142,15 +142,6 @@ function hexFromBytea(v: Buffer | string): string {
   return `0x${v.toString("hex")}`;
 }
 
-function bigintOf(raw: string | null): bigint {
-  if (raw == null || raw === "") return ZERO;
-  try {
-    return BigInt(raw.split(".")[0]);
-  } catch {
-    return ZERO;
-  }
-}
-
 /** Exact raw → decimal string for a token's decimals (trims trailing zeros). */
 function fmtUnits(raw: bigint, decimals: number): string {
   const neg = raw < ZERO;
@@ -228,71 +219,6 @@ export async function buildSparkTimeline(rows: MvRow[], walletRaw: string): Prom
   for (const r of rows) for (const a of sparkRowTokens(r)) addrs.add(a);
   return sparkRowsToEvents(rows, walletRaw, await resolveErc20Meta([...addrs]));
 }
-
-interface UpstreamLane {
-  reserve: string;
-  side: "supply" | "borrow";
-  amount: string;
-}
-
-/** What the account held before a place read's first row, as the api answers
- *  it (rails-server api/src/services/aave-family-held.ts). */
-export interface UpstreamEarlier {
-  touch: {
-    event: string;
-    block: number;
-    logIndex: number;
-    txHash: string;
-    at: number;
-    action: string;
-    held: UpstreamLane[];
-  } | null;
-  held: UpstreamLane[];
-  stable: string[];
-}
-
-/** The same in each reserve's units. A lane in a token whose decimals did not
- *  load is left out, as the notes leave it (lib/aave-v3/market-notes.ts). */
-export function sparkEarlierOf(up: UpstreamEarlier, wallet: string, metas: Map<string, Erc20Meta>): AaveFamilyEarlier {
-  const lanes = (held: UpstreamLane[]) =>
-    held.flatMap(({ reserve, side, amount }) => {
-      const m = metas.get(reserve);
-      return m && !m.unresolved ? [{ reserve, side, amount: scaleRaw(bigintOf(amount), m.decimals) }] : [];
-    });
-  const { touch } = up;
-  return {
-    touch: touch && {
-      event: { id: touch.event, wallet: wallet.toLowerCase(), flows: [] },
-      block: touch.block,
-      logIndex: touch.logIndex,
-      txHash: touch.txHash.toLowerCase(),
-      kind: touch.action,
-      timestamp: touch.at,
-      held: lanes(touch.held),
-    },
-    held: lanes(up.held),
-    stable: up.stable,
-  };
-}
-
-/** What a lane has moved since it last started from zero (rails-server
- *  api/src/services/aave-family-chain-rows.ts). */
-export interface UpstreamSinceZero {
-  reserve: string;
-  side: "supply" | "borrow";
-  at: number;
-  moved: string;
-}
-
-/** The same in each reserve's units, without a token whose decimals did not
- *  load. */
-export const sparkSinceZeroOf = (up: readonly UpstreamSinceZero[], metas: Map<string, Erc20Meta>): SinceZeroLane[] =>
-  up.flatMap(({ reserve, side, at, moved }) => {
-    const m = metas.get(reserve);
-    return m && !m.unresolved
-      ? [{ reserve, side: side === "supply" ? side : "debt", at, moved: scaleRaw(bigintOf(moved), m.decimals) }]
-      : [];
-  });
 
 /** The event without the account's other balances after it. */
 export function withoutBaskets(e: BaseActivityEvent): BaseActivityEvent {
