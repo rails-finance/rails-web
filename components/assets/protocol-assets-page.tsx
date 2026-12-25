@@ -38,6 +38,7 @@ import { AssetReceipts } from "@/components/assets/asset-receipts";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { BoldLivePrice } from "@/components/assets/bold-live-price";
 import {
+  fetchAssetCardsServer,
   fetchAssetExplorerServer,
   fetchAssetHeadServer,
   type AssetExplorerData,
@@ -111,8 +112,8 @@ const explorerOf = (e: ProtocolEntry): AssetsExplorer => ({
   noun: positionNounPlural(e.session),
 });
 
-async function read(saved?: SavedAssetAnswers | null) {
-  return fetchAssetExplorerServer(await readerIpFromHeaders(), saved).catch(() => null);
+async function read() {
+  return fetchAssetExplorerServer(await readerIpFromHeaders()).catch(() => null);
 }
 
 /** The answers `?fixture=` names for this page, read once a render (its metadata and its body). */
@@ -121,7 +122,7 @@ const savedFor = cache(async (id: string, token: string, fixture: string | null)
   return file ? readAssetPageFixture(file, id, token) : null;
 });
 
-const linesFor = (data: AssetExplorerData, e: ProtocolEntry): ProtocolAssetLine[] =>
+const linesFor = (data: Pick<AssetExplorerData, "cards" | "everyCard">, e: ProtocolEntry): ProtocolAssetLine[] =>
   protocolAssetLines(
     explorerCards(data, e),
     explorerOf(e),
@@ -202,7 +203,8 @@ export async function protocolAssetMetadata(
 ): Promise<Metadata> {
   const e = entryOf(id);
   if (!validToken(token)) return { robots: { index: false, follow: false } };
-  const data = await read(await savedFor(id, token, fixture));
+  const [readerIp, saved] = await Promise.all([readerIpFromHeaders(), savedFor(id, token, fixture)]);
+  const data = await fetchAssetCardsServer(readerIp, saved).catch(() => null);
   const t = token.toLowerCase();
   const card = data
     ? explorerCards(data, e).find((c) => c.chains.some((x) => x.chain === e.chainId && x.token === t))
@@ -235,7 +237,7 @@ export async function ProtocolAssetPage({
   const chain = e.chainId;
   const [readerIp, saved] = await Promise.all([readerIpFromHeaders(), savedFor(id, token, fixture)]);
   const [data, answer] = await Promise.all([
-    fetchAssetExplorerServer(readerIp, saved).catch(() => null),
+    fetchAssetCardsServer(readerIp, saved).catch(() => null),
     saved ? saved.roster : fetchAssetRosterServer(t).catch(() => null),
   ]);
   // A failed read is no answer about the token: the page says so, as the
@@ -321,9 +323,9 @@ export async function ProtocolAssetPage({
       price: priceCell(read),
       info: read?.ok ? priceProv(pageLine, read, symbol) : null,
       symbol,
-      change: head?.row?.change ?? null,
-      changeInfo: head?.row ? changeProv(head.row, symbol) : null,
-      changeDays: changeDays(head?.row ?? { day: null }),
+      change: head?.change ?? null,
+      changeInfo: head ? changeProv(head, symbol) : null,
+      changeDays: changeDays(head ?? { day: null }),
       updated: headTime(read, saved ? saved.readAt * 1000 : Date.now()),
     };
   });

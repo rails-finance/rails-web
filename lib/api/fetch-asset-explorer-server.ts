@@ -30,10 +30,11 @@ export interface AssetExplorerData {
   rounds: boolean;
 }
 
-/** One build a page render: an asset page asks for the cards in its metadata, its body and its price header.
- *  Outside a render (a route handler) each call builds. A fixture's cards make no read. */
-const buildCards = cache(async (readerIp?: string | null, saved?: SavedAssetAnswers | null) => {
-  const { roster, pages, list } = await buildAssetPrices(readerIp, saved);
+/** One build a page render: an asset page asks for the cards in its metadata and its body.
+ *  Without `prices` the rows carry none. Outside a render (a route handler) each call builds.
+ *  A fixture's cards make no read. */
+const buildCards = cache(async (readerIp?: string | null, saved?: SavedAssetAnswers | null, prices = true) => {
+  const { roster, pages, list } = await buildAssetPrices(readerIp, saved, prices ? undefined : null);
   const [{ chips, listed, every }, figures] = await Promise.all([
     assetChips(roster.assets, { listsOnly: saved != null }),
     saved ? [] : assetCardFigures().catch(() => [] as Awaited<ReturnType<typeof assetCardFigures>>),
@@ -51,28 +52,32 @@ export async function fetchAssetPricesAndCards(readerIp?: string | null) {
   return buildCards(readerIp);
 }
 
-export async function fetchAssetExplorerServer(
-  readerIp?: string | null,
-  saved?: SavedAssetAnswers | null,
-): Promise<AssetExplorerData> {
-  const { list, cards, everyCard } = await buildCards(readerIp, saved);
+export async function fetchAssetExplorerServer(readerIp?: string | null): Promise<AssetExplorerData> {
+  const { list, cards, everyCard } = await buildCards(readerIp);
   return { cards, everyCard, day: list.day, rounds: list.rows.some((r) => r.asOf) };
 }
 
-/** The asset page's top band (A1): the card of the token on that chain, and
- *  its row on that chain, priced with `via` by the line its explorer reads. */
+/** The cards with their chips and links and no price: what an asset page and
+ *  the resolver to it (app/api/asset-page) read of them. The price stores are not asked. */
+export async function fetchAssetCardsServer(
+  readerIp?: string | null,
+  saved?: SavedAssetAnswers | null,
+): Promise<Pick<AssetExplorerData, "cards" | "everyCard">> {
+  const { cards, everyCard } = await buildCards(readerIp, saved, false);
+  return { cards, everyCard };
+}
+
+/** The asset page's top band (A1): the token's row on that chain, priced with
+ *  `via` by the line its explorer reads, from the token's own series and oracles alone. */
 export async function fetchAssetHeadServer(
   chain: number,
   token: string,
   via: string | null,
   readerIp?: string | null,
   saved?: SavedAssetAnswers | null,
-): Promise<{ card: AssetCard | null; row: AssetPriceRow | null }> {
-  const { list, cards } = await buildCards(readerIp, saved);
+): Promise<AssetPriceRow | null> {
   const t = token.toLowerCase();
+  const { list } = await buildAssetPrices(readerIp, saved, t);
   const row = rowFor(list, chain, t, via);
-  return {
-    card: cards.find((c) => c.chains.some((x) => x.chain === chain && x.token === t)) ?? null,
-    row: row ? { ...bare(row), elsewhere: [] } : null,
-  };
+  return row ? { ...bare(row), elsewhere: [] } : null;
 }

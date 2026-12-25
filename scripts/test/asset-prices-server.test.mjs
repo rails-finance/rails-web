@@ -194,9 +194,7 @@ test("a token's roster: one read for two readers, and a 404 or a failure is not 
 
 test("a fixture's page: its rows, chips and head come from the file, and nothing is fetched", async () => {
   const { readAssetPageFixture, assetPageFixturePath } = await import(ROOT + "lib/api/asset-page-fixture.ts");
-  const { fetchAssetExplorerServer, fetchAssetHeadServer } = await import(
-    ROOT + "lib/api/fetch-asset-explorer-server.ts"
-  );
+  const { fetchAssetCardsServer, fetchAssetHeadServer } = await import(ROOT + "lib/api/fetch-asset-explorer-server.ts");
   const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const file = assetPageFixturePath("sample", { NODE_ENV: "development" }, REPO);
   assert.equal(assetPageFixturePath("sample", { NODE_ENV: "production", VERCEL_ENV: "production" }, REPO), null);
@@ -209,10 +207,10 @@ test("a fixture's page: its rows, chips and head come from the file, and nothing
     throw new Error("no read");
   };
   try {
-    const { everyCard } = await fetchAssetExplorerServer(null, saved);
+    const { everyCard } = await fetchAssetCardsServer(null, saved);
     const card = everyCard.find((c) => c.chains.some((x) => x.token === WETH));
     assert.ok(card.chips.some((c) => c.explorer === "aave-v3"));
-    const { row } = await fetchAssetHeadServer(1, WETH, "aave-v3", null, saved);
+    const row = await fetchAssetHeadServer(1, WETH, "aave-v3", null, saved);
     // The change is from 30 days before the file's day, whatever day it is read on.
     assert.equal(row.day, Math.floor(saved.readAt / 86_400));
     assert.equal(row.changeFrom[0], row.day - 30);
@@ -220,4 +218,32 @@ test("a fixture's page: its rows, chips and head come from the file, and nothing
   } finally {
     globalThis.fetch = live;
   }
+});
+
+test("an asset page asks for its token's prices alone, and its row is the whole list's", async () => {
+  const { fetchAssetCardsServer, fetchAssetHeadServer } = await import(ROOT + "lib/api/fetch-asset-explorer-server.ts");
+  const { rowFor } = await import(ROOT + "lib/shared/asset-prices.ts");
+  const own = asset(ETHEREUM, "0x" + "a".repeat(40), "AAA", "aave-v3:core:aaa", "0x" + "1".repeat(40));
+  const priceless = { ...asset(ETHEREUM, "0x" + "c".repeat(40), "CCC", "x", "0x" + "3".repeat(40)), lines: [] };
+  // More series and oracles than one read takes.
+  const others = Array.from({ length: 50 }, (_, i) => {
+    const n = (i + 100).toString(16).padStart(40, "0");
+    return asset(ETHEREUM, "0x" + n, `T${i}`, `spark:t${i}`, "0xf" + n.slice(1));
+  });
+  const asked = stub([own, priceless, ...others]);
+  const { list } = await buildAssetPrices();
+  assert.equal(asked.daily.length, 2);
+  const whole = rowFor(list, ETHEREUM, own.token, "aave-v3");
+  globalThis.__kept.clear();
+  asked.daily.length = asked.rounds.length = 0;
+  const { cards } = await fetchAssetCardsServer(null);
+  assert.deepEqual(asked, { daily: [], rounds: [] }, "the cards read no price");
+  assert.equal(cards.length > 52, true);
+  const row = await fetchAssetHeadServer(ETHEREUM, own.token, "aave-v3", null);
+  assert.deepEqual(asked, { daily: [ETHEREUM], rounds: [ETHEREUM] });
+  for (const k of ["price", "day", "change", "changeFrom", "oracle", "key"]) assert.deepEqual(row[k], whole[k], k);
+  assert.equal(row.price, 2);
+  assert.equal((await fetchAssetHeadServer(ETHEREUM, priceless.token, null, null)).price, null);
+  assert.equal(await fetchAssetHeadServer(ETHEREUM, "0x" + "d".repeat(40), null, null), null);
+  assert.equal(asked.daily.length + asked.rounds.length, 2, "a token with no series asks for nothing");
 });

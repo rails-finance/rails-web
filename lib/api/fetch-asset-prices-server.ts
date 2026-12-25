@@ -51,11 +51,17 @@ export async function fetchAssetRosterServer(readerIp?: string | null) {
 }
 
 /** The list, with the roster and the pages it was built from (the asset explorer's cards);
- *  with `saved`, from a fixture's answers at its time. */
-export async function buildAssetPrices(readerIp?: string | null, saved?: SavedAssetAnswers | null) {
+ *  with `saved`, from a fixture's answers at its time. With `only`, one token's prices are read and
+ *  the list holds its row alone (null: no price is read, and every row stands without one). */
+export async function buildAssetPrices(
+  readerIp?: string | null,
+  saved?: SavedAssetAnswers | null,
+  only?: string | null,
+) {
   const read = saved ? getSaved(saved) : get;
   const roster = await read<Omit<AssetRosterAnswer, "related">>("/api/prices/assets", readerIp);
   const pages = rosterPages(roster.assets, roster.readAt, roster.native);
+  const priced = only === undefined ? pages : pages.filter((p) => p.page.token === only);
   const today = Math.floor((saved ? saved.readAt * 1000 : Date.now()) / DAY_MS);
   // Back far enough to find the price 30 days before a series' last day.
   const from = today - ROW_DAYS - 10;
@@ -64,7 +70,7 @@ export async function buildAssetPrices(readerIp?: string | null, saved?: SavedAs
   // shown chain fails the build on purpose, so the page says the assets were
   // not read rather than that no price is stored.
   const oracles = new Map<number, Map<string, string>>();
-  for (const p of pages)
+  for (const p of priced)
     for (const c of p.page.chains)
       for (const l of c.lines)
         if (l.drawn && isShownChain(c.chain))
@@ -108,7 +114,7 @@ export async function buildAssetPrices(readerIp?: string | null, saved?: SavedAs
     points.set(id, pts);
     if (r) stamps.set(id, { asOf: r.rounds.asOf, joinDay: r.rounds.joinDay });
   }
-  return { roster, pages, list: priceRows(pages, prices, today, points, stamps) };
+  return { roster, pages, list: priceRows(only == null ? pages : priced, prices, today, points, stamps) };
 }
 
 /** One chain's stored rounds, 12 oracles a read; the first read answering
