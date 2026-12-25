@@ -40,12 +40,17 @@ test("LlamaLend: the open overview says what it holds and where the price stands
   assert.doesNotMatch(got.llOpen.html, /data-first-view-outcome|data-first-view-note/);
 });
 
-test("LlamaLend: a bar while the live read is out, a dash where it failed", () => {
+test("LlamaLend: a bar while the live read is out, and why where it failed", () => {
   // The info bar's prices wait with the figures, here and on f(x).
   assert.equal(pending("llReading"), 6);
   assert.equal(pending("llFailed"), 0);
-  has("llFailed", "Band state — Bands — Converted —");
+  has("llFailed", "Band state not read Bands not read Converted not read");
   lacks("llFailed", "Its health is");
+  has(
+    "llNoLoan",
+    "The Controller reads no debt at block 24,400,000; the balances shown are from the last event we hold.",
+  );
+  lacks("llFailed", "the balances shown are");
 });
 
 test("LlamaLend: a closed position states its latest loan", () => {
@@ -122,10 +127,10 @@ test("f(x): the open overview says what it holds and how far the pool's two line
   has("fxPastLiquidate", "past the pool's liquidation line, so a keeper can liquidate it.");
 });
 
-test("f(x): a bar while a read is out, a dash where it failed", () => {
+test("f(x): a bar while a read is out, and why where it failed", () => {
   assert.equal(pending("fxReading"), 3);
   assert.equal(pending("fxFailed"), 0);
-  has("fxFailed", "Rebalances at — Liquidates at —");
+  has("fxFailed", "Rebalances at not read Liquidates at not read");
   assert.equal(pending("fxClosedOut"), 1);
   has("fxClosedFailed", "could not be read, so this figure is not shown. —");
   has("fxUnsettled", "have not been read yet.");
@@ -215,7 +220,7 @@ test("Lido Lend: the open borrow overview says what it holds and how far the liq
   has("lidoOpen", "103.90 wstETH");
   assert.equal(pending("lidoReading"), 4);
   assert.equal(pending("lidoFailed"), 0);
-  has("lidoFailed", "LTV — Liquidates at — Borrow APY —");
+  has("lidoFailed", "LTV not read Liquidates at not read Borrow APY not read");
   lacks("lidoFailed", "would have to fall");
 });
 

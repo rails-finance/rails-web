@@ -240,12 +240,11 @@ test("the Pool read is out, failed, or finds no debt where the index still has s
   const { chain, view } = await pageProps(derivedAt(1.37));
   assert.equal(notice({ chain: null, view: { ...view, hfRead: "reading" } }), "");
   assert.match(text(notice({ chain: null, view: { ...view, hfRead: "unread" } })), /was not read from the Pool/);
-  const html = notice({
-    chain: { ...chain, totalDebtUsd: 0, healthFactor: null },
-    view: { ...view, healthFactor: null },
-  });
-  assert.match(html, /data-spark-pool-no-debt=""/);
-  assert.match(text(html), /The Pool reads no debt at block [\d,]+; the balances shown predate/);
+  // The overview says it, under the balances (`liveDiffers`).
+  assert.equal(
+    notice({ chain: { ...chain, totalDebtUsd: 0, healthFactor: null }, view: { ...view, healthFactor: null } }),
+    "",
+  );
 });
 
 test("a closed account states nothing here", async () => {

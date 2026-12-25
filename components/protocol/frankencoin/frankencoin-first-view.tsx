@@ -140,7 +140,8 @@ function overviewCard(
     pending: waiting,
     tip: W.challengesTip,
   };
-  return { ...card, panel: [[...kept, expiry, challenges], []] };
+  // The page's notice states a running challenge with its dates.
+  return { ...card, notice: undefined, panel: [[...kept, expiry, challenges], []] };
 }
 
 /** An ended position's figures, its lifetime facts. */

@@ -582,6 +582,10 @@ const states = {
   }),
   llReading: ll("open-in-bands", { pending: true }),
   llFailed: ll("open-in-bands"),
+  // The live read finds no loan.
+  llNoLoan: ll("open-in-bands", {
+    chain: llChain("open-in-bands", { hasLoan: false, blockNumber: 24_400_000 }),
+  }),
   llReopened: ll("open-interest", { chain: llChain("open-interest") }),
   llPartial: ll("partial-last", { chain: llChain("partial-last") }),
   llPartialWindow: ll("partial-last", { chain: llChain("partial-last"), whole: false }),

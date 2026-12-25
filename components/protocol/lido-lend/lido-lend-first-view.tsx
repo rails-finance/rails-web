@@ -27,6 +27,7 @@ import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import {
   GLANCE_NOT_READ,
+  NOT_READ,
   glanceShare,
   type FirstViewFigure,
   type FirstViewSlots,
@@ -228,9 +229,9 @@ function supplyFigures(
           {(mkt.supplyApy * 100).toFixed(2)}%
         </Prov>
       ) : (
-        "—"
+        NOT_READ
       ),
-      ...(live === null ? { pending: true } : {}),
+      ...(live === null ? { pending: true } : mkt ? {} : { unavailable: true as const }),
     },
     earned == null
       ? { label: W.earned, tip: missing, value: "—" }

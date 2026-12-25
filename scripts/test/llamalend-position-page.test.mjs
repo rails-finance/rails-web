@@ -249,13 +249,14 @@ test("the notice says nothing over a loan above its bands, a read still out or a
   for (const name of ["above", "waiting", "closed"]) assert.equal(NOTICE()[name], "", name);
 });
 
-test("a failed read, a health not read and a loan the read did not find are named, in the plain tone", () => {
+test("a failed read and a health not read are named, in the plain tone", () => {
   const n = NOTICE();
   assert.deepEqual(ids(n.failed), ["unread"]);
   assert.deepEqual(ids(n.stale), ["unread"]);
   assert.deepEqual(ids(n.noHealth), ["health-unread"]);
-  assert.deepEqual(ids(n.noLoan), ["no-loan"]);
-  for (const name of ["failed", "stale", "noHealth", "noLoan"]) assert.equal(cautions(n[name]), false, name);
+  // The overview says it, under the balances (`liveDiffers`).
+  assert.equal(n.noLoan, "");
+  for (const name of ["failed", "stale", "noHealth"]) assert.equal(cautions(n[name]), false, name);
 });
 
 test("inside and below its bands a loan is warned of what the AMM's trades cost it", () => {

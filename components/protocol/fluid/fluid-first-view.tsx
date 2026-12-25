@@ -23,6 +23,7 @@ import {
   lifeUnread,
   openForFigure,
   type CardFigure,
+  NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
@@ -66,7 +67,7 @@ const FIGURES: CardFigure[] = [
   { id: "position-ratio", label: W.ratio, debt: true },
   { id: "liquidates-at", label: W.liquidatesAt, debt: true },
   { id: "room", label: W.room, debt: true },
-  { id: "borrow-rate", label: "Borrow rate", debt: true },
+  { id: "borrow-rate", label: "Borrow rate", debt: true, unpriced: true },
 ];
 /** The vault states no whole rate for a debt in pool shares. */
 const SHARES_FIGURES = FIGURES.filter((f) => f.id !== "borrow-rate");
@@ -319,6 +320,13 @@ export function FluidFirstView({
       menu,
     },
     glance: glanceOf(chain),
+    // With the vault read and no ratio, its oracle's price is what is missing.
+    why: (id) =>
+      !chain || id === "borrow-rate" || chain.ratio != null
+        ? undefined
+        : chain.supply > 0
+          ? true
+          : NO_FIGURE_WHY.nothingCounts,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt,
     figures: v.borrowSymbol == null ? SHARES_FIGURES : FIGURES,

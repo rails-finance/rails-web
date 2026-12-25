@@ -67,6 +67,12 @@ function spreadWords(chain: DolomiteChainResponse): string {
 const DEBT_TIP =
   "The debt, in dollars, at which the account can be liquidated: the supplies' value after Dolomite's risk adjustments divided by the liquidation line.";
 
+/** The account is at or past its liquidation line. */
+export const dolomitePastLine = (chain: DolomiteChainResponse): boolean =>
+  chain.collateralization != null &&
+  chain.requiredCollateralization != null &&
+  chain.collateralization <= chain.requiredCollateralization;
+
 /** The rows the overview of an account with debt holds before the read
  *  answers: a bar while it is out, a dash where it failed. */
 export function dolomiteHeldRows(pending: boolean): PositionPanelRow[] {

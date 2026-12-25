@@ -26,7 +26,12 @@ import {
   type MorphoPast,
   morphoSupplyLine,
 } from "@/components/protocol/morpho/morpho-position-explanation";
-import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import {
+  cardFirstViewSlots,
+  FirstViewWithReceipts,
+  NO_FIGURE_WHY,
+  openForFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   GLANCE_NOT_READ,
   glanceShare,
@@ -53,6 +58,7 @@ import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { positionName } from "@/lib/shared/position-name";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -62,7 +68,7 @@ const PROV_EXEMPT =
 const ROOM = "Room to borrow";
 const FIGURES = [
   { id: "health-factor", label: MORPHO_TERMS.healthFactor, debt: true },
-  { id: "borrow-rate", label: MORPHO_TERMS.borrowRate, debt: true },
+  { id: "borrow-rate", label: MORPHO_TERMS.borrowRate, debt: true, unpriced: true },
   { id: "room-to-borrow", label: ROOM },
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
@@ -303,6 +309,20 @@ export function MorphoFirstView({
           }
         : {}),
     },
+    live: chain && {
+      reader: "Morpho",
+      block: chain.blockNumber,
+      holds: chain.collateral > 0,
+      owes: chain.currentDebt > 0,
+    },
+    why: (id) =>
+      !chain
+        ? undefined
+        : id === "liquidation-drop" && pastLiquidationLine(chain.healthFactor)
+          ? NO_FIGURE_WHY.pastLine
+          : id !== "borrow-rate" && chain.currentDebt > 0 && !(chain.collateral > 0)
+            ? NO_FIGURE_WHY.nothingCounts
+            : undefined,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
     closedFigures: [
@@ -357,7 +377,8 @@ export function MorphoFirstView({
             ...h,
             tip: headlineTip(v, h),
             said: told(h),
-            ...(empty ? { value: "None" } : {}),
+            // A closed position that never borrowed has no peak debt.
+            ...(empty || (h.hook === "peak-debt" && v.peakBorrowed === 0 && h.value === "—") ? { value: "None" } : {}),
           })),
           ...(empty
             ? {
@@ -383,11 +404,11 @@ export function MorphoFirstView({
             if (f.label === MORPHO_TERMS.borrowRate) return withYearlyCost(f, v, chain);
             if (f.label !== ROOM) return f;
             const idle = v.status === "open" && chain?.currentDebt === 0 && chain.maxBorrow > 0;
+            if (!idle && (f.unavailable || f.value === "—")) return f;
             const room = idle ? roomWithNoDebt(chain) : f.value;
-            if (room === "—") return f;
             return {
               ...f,
-              ...(idle ? { tip: W.roomNoDebtTip } : {}),
+              ...(idle ? { tip: W.roomNoDebtTip, unavailable: undefined } : {}),
               value: (
                 <>
                   {room} {v.loanSymbol}

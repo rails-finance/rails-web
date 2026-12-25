@@ -72,9 +72,11 @@ export function SparkFirstView({
       noun={POSITION_NOUN.spark}
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
+      reader="The Pool"
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       limitInfo={accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", card.v.readBy)}
-      figures={FIGURES}
+      // An average over several debts weighs them by price.
+      figures={FIGURES.map((f) => (f.id === "borrow-rate" && card.v.borrows.length < 2 ? { ...f, unpriced: true } : f))}
       life={life}
       liquidations={liquidations}
       liquidationCount={card.v.liquidationCount}

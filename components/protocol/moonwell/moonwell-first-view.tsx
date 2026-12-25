@@ -21,7 +21,12 @@ import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { useMoonwellCardSlots, type MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  NO_FIGURE_WHY,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
@@ -163,6 +168,9 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
               }
             : null,
           unpriced,
+          // Its debts are the read's, save one the read finds repaid.
+          reader: "Moonwell",
+          why: () => (chain && !(chain.collateralCapacityUsd > 0) ? NO_FIGURE_WHY.nothingCounts : undefined),
           limitInfo,
           figures: FIGURES,
           said: saidSides(v, card),

@@ -25,6 +25,7 @@ import {
   outcomeFromCard,
   spanWords,
   type CardFigure,
+  NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -87,6 +88,8 @@ export interface LiquityFamilyFirstViewProps {
     limit: string | null;
     limitInfo?: Provenance;
   };
+  /** The branch is shut down: its card states no liquidation price or cost. */
+  shutDown?: boolean;
   /** The open Trove's figures, in order. */
   figures: CardFigure[];
   /** How the Trove ended, null while it is open; with its peaks, for the
@@ -118,8 +121,13 @@ export interface LiquityFamilyFirstViewProps {
 
 /** The overview's slots, from the card and the deployment's words. */
 export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): FirstViewSlots | null {
-  const { card, words, collSymbol, troveId } = p;
-  if (card.surface !== "detail") return null;
+  const { words, collSymbol, troveId } = p;
+  if (p.card.surface !== "detail") return null;
+  const noDebt = p.ending == null && p.glance.debtUsd === 0;
+  // The card's ratio is a dash with no debt; the overview says why.
+  const card = noDebt
+    ? { ...p.card, heads: p.card.heads.map((h) => (h.id === "collateral-ratio" ? { ...h, value: null } : h)) }
+    : p.card;
   const ended = p.ending != null && card.outcome != null;
   const slots = firstViewFromCard(card, {
     hook: p.hook,
@@ -210,7 +218,12 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       </>
     ),
   }));
-  const figures = cardFigures(card, slots, p.figures);
+  const figures = cardFigures(card, slots, p.figures, {
+    glance: slots.glance?.unavailable,
+    // A shut-down branch's card drops its panel, and a Trove redeemed to no
+    // debt has no ratio, cost or liquidation price.
+    why: () => (noDebt ? NO_FIGURE_WHY.noDebt : p.shutDown ? NO_FIGURE_WHY.shutDown : undefined),
+  });
   const open: FirstViewSlots = { ...slots, headlines, figures, note: coverage };
   if (!told) return open;
   // The history, ending on today's values.

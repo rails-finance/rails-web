@@ -28,6 +28,7 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { Provenance } from "@/components/shared/provenance";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import { formatDate } from "@/lib/date";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import {
   AAVE_FAMILY_STATUS_WORD,
@@ -59,6 +60,11 @@ interface AccountProps {
   /** The sides with an asset that has no price, which the read's totals leave
    *  out. */
   unpriced?: { held: boolean; owed: boolean };
+  /** What was read, where the page's balances are its events' and can fall
+   *  behind it ("The Pool"): a side the read no longer finds is said. */
+  reader?: string;
+  /** Why a figure the read answered for has no value. */
+  why?: Parameters<typeof cardFirstViewSlots>[0]["why"];
   /** A read the glance's sides need, beside `chain`, ended with no answer. */
   unread?: boolean;
   /** The receipt of the liquidation threshold the glance marks, listed under
@@ -198,7 +204,21 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
   const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
   const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
+  // Only a head that is collateral answers to the read's collateral, and an
+  // asset with no price is in neither total.
+  const backs = p.card.heads.some((h) => h.id === "collateral" && h.label === CARD_VOCAB.collateral);
+  const live =
+    p.reader && chain && !p.unread
+      ? {
+          reader: p.reader,
+          block: chain.blockNumber,
+          ...(backs && !p.noCollateral && !p.unpriced?.held && coll != null ? { holds: coll > 0 } : {}),
+          ...(!p.unpriced?.owed && debt != null ? { owes: debt > 0 } : {}),
+        }
+      : null;
   const slots = cardFirstViewSlots({
+    live,
+    why: p.why,
     card: p.card,
     hook: p.hook,
     noun: p.noun,
@@ -304,9 +324,10 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
           "the Aave family overview's summary",
         )
       : slots.summary;
-  // A side with no figure stays out of the summary.
+  // A side with no figure stays out of the summary, and one the closed account
+  // never held says so.
   const headlines = slots.headlines.map((h) =>
-    open && h.value === "—" && !h.pending ? { ...h, unavailable: true as const } : h,
+    h.value !== "—" || h.pending ? h : open ? { ...h, unavailable: true as const } : { ...h, value: "None" },
   );
   return <FirstViewWithReceipts slots={{ ...slots, headlines, summary, note, map: map ?? null }} />;
 }

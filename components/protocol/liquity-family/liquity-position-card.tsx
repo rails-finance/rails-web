@@ -35,7 +35,6 @@ import { priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
 import {
   PositionCard,
   type PositionCardExports,
@@ -55,7 +54,7 @@ import { FadeNumber } from "@/components/ui/FadeNumber";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { useEnsName } from "@/lib/ens/use-ens-names";
-import { formatMonthDayYear } from "@/lib/date";
+import { DelegateDeprecationNotice } from "@/components/protocol/liquity-family/delegate-deprecation";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -152,40 +151,6 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { branchShutdownState, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown, shutdownDateProv, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
 import { SAME_TX_CLOSE_WORD, sameTxCloseProv } from "@/lib/liquity-v2/same-tx-close";
-
-// The shared card renders inside Link-wrapped rows on
-// listing/umbrella pages, so an inner <a> would nest anchors (invalid HTML,
-// React hydration error). Render the announcement as a focusable span that
-// opens the URL via click/keypress and stops propagation so the card's outer
-// Link doesn't fire.
-function AnnouncementLink({ url }: { url: string }) {
-  const open = () => {
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener");
-    }
-  };
-  return (
-    <span
-      role="link"
-      tabIndex={0}
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        open();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          e.stopPropagation();
-          open();
-        }
-      }}
-      className="underline hover:no-underline cursor-pointer"
-    >
-      Official announcement
-    </span>
-  );
-}
 
 /** The per-protocol face-receipt + learn-more OPS lookup — the React/logic
  *  bearing bits kept OUT of the plain-data config table on purpose (mirrors
@@ -720,25 +685,7 @@ export function useLiquityCardSlots({
   const resolvedEns = useEnsName(ownerAddr);
   const ownerEns = v.ownerEns ?? resolvedEns;
 
-  const deprecationBanner = v.batch?.deprecation && cfg.delegateDeprecationAnnouncement && (
-    <div className="notice-caution flex items-start gap-2 p-3 mb-2 text-sm text-caution-700 dark:text-caution-400">
-      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-      <p>
-        {v.batch.deprecation.isPast ? (
-          <>
-            The {v.batch.managerName} delegate is no longer maintained and has been removed from the frontend. This
-            position should be moved to a new delegate. <AnnouncementLink url={cfg.delegateDeprecationAnnouncement} />
-          </>
-        ) : (
-          <>
-            The {v.batch.managerName} delegate will no longer be maintained after{" "}
-            {formatMonthDayYear(v.batch.deprecation.deprecatedDate + "T00:00:00Z")}. This position should be moved to a
-            new delegate before this date. <AnnouncementLink url={cfg.delegateDeprecationAnnouncement} />
-          </>
-        )}
-      </p>
-    </div>
-  );
+  const deprecationBanner = v.batch && <DelegateDeprecationNotice protocol={protocol} batch={v.batch} />;
 
   const ended = v.status === "closed" || v.status === "liquidated";
   // The pool's collateral below the Trove's own (ui-jobs 607's comparison).
@@ -1040,9 +987,9 @@ export function useLiquityCardSlots({
     heads,
     identity,
     notice:
-      deprecationBanner || branchNotice ? (
+      (v.batch?.deprecation && cfg.delegateDeprecationAnnouncement) || branchNotice ? (
         <>
-          {deprecationBanner || null}
+          {deprecationBanner}
           {branchNotice}
         </>
       ) : undefined,
