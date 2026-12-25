@@ -7,7 +7,7 @@ import type { CTokenFlowRow, CTokenOpening, CTokenRead } from "@/lib/shared/ctok
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { compoundV2FlowRows } from "@/lib/compound-v2/flows";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { ETH_FACTOR, USDC_ETH } from "@/lib/compound-v2/at-block-prices";
+import { compoundV2EthFactor, ETH_FACTOR, USDC_ETH } from "@/lib/compound-v2/at-block-prices";
 
 /** An ETH-year price's two parts, else null: the market's in ETH, and USDC's. */
 type EthParts = [market: number, usdc: number] | null;
@@ -66,10 +66,12 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
     ),
     lines: s.lines.map(([line, market, amount, usd, events, unpriced]) => ({
       bucket: `ct-${line}`,
+      market,
       symbol: symbolOf(market),
       amount,
-      usd: unpriced > 0 ? null : usd,
+      usd: unpriced >= events ? null : usd,
       events,
+      ...(unpriced > 0 ? { leftOut: unpriced } : {}),
     })),
     next: s.next,
   };
@@ -85,9 +87,42 @@ export function compoundV2StretchRows(
   if (at.size !== events.length || events.some((e) => !at.has(e.id))) return null;
   return compoundV2FlowRows(events, null).map((row) => {
     const [, price, block, parts] = at.get(row.id)!;
-    if (!(price > 0)) return row;
+    // The server has no price for the market at any event of the life.
+    if (!(price > 0)) return { ...row, noPrice: "unread" as const };
     if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
     return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
+  });
+}
+
+/** What the price reads answered: USD by `${block}:${market}`, and the pairs the
+ *  oracle gave no price. */
+export interface CompoundV2PricesRead {
+  prices: ReadonlyMap<string, number>;
+  none: ReadonlySet<string>;
+}
+
+const pairOf = (r: CTokenFlowRow) => `${r.block}:${r.market}`;
+
+/** A transaction's (block, market) pairs with no price of their own. */
+export const compoundV2UnpricedPairs = (rows: readonly CTokenFlowRow[], tx: string): string[] => [
+  ...new Set(rows.flatMap((r) => (r.tx === tx && r.price == null ? [pairOf(r)] : []))),
+];
+
+/** Those rows with what the read answered: their own price, or why they have
+ *  none. */
+export function compoundV2PricedRows(
+  rows: readonly CTokenFlowRow[],
+  asked: ReadonlySet<string>,
+  got: CompoundV2PricesRead,
+): CTokenFlowRow[] {
+  return rows.map((r) => {
+    const pair = pairOf(r);
+    if (r.price != null || !asked.has(pair)) return r;
+    const price = got.prices.get(pair);
+    if (price == null) return { ...r, noPrice: got.none.has(pair) ? ("none" as const) : ("unread" as const) };
+    const { nearest: _, ...own } = r;
+    const ethFactor = compoundV2EthFactor(got.prices, r.block, r.market);
+    return { ...own, price, ...(ethFactor ? { ethFactor } : {}) };
   });
 }
 
@@ -109,6 +144,22 @@ export type NumberedEvents = ReadonlyMap<number, BaseActivityEvent>;
 
 /** The most events a read takes on each side of the one asked for. */
 const ROUND = 60;
+
+/** The days of daily prices a stretch needs. */
+export interface PriceDays {
+  from: number;
+  to: number;
+}
+
+/** Days read either side of a stretch. A price stands for an event within 7
+ *  days, and a block past the days read is dated by a steady 7,200 a day; at
+ *  the slowest the chain has made them (about 4,900), 14 days keep it out. */
+const PRICE_DAYS = 14;
+
+export function compoundV2PriceDays(events: readonly BaseActivityEvent[]): PriceDays {
+  const days = events.map((e) => Math.floor(e.timestamp / 86_400));
+  return { from: Math.min(...days) - PRICE_DAYS, to: Math.max(...days) + PRICE_DAYS };
+}
 
 /** The events round one, oldest first: those that follow on by number, whole
  *  transactions at both ends. */

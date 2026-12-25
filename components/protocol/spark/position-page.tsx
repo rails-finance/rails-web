@@ -43,9 +43,10 @@ export interface SparkPositionPageProps extends LendingPageServed {
   counted: ReadonlySet<string>;
   /** Those it opened on, whose rate notes it has. */
   noted: ReadonlySet<string>;
-  /** Reads the rows before an event the page holds, by its number; null where
-   *  that event is in a group, which the reader opens. */
-  readBefore: (number: number) => (() => ReturnType<PlacedTimeline["readBefore"]>) | null;
+  /** Reads the rows before an event the page holds, by its number; "group"
+   *  where that event is in one, which the reader opens, and "tooLong" where
+   *  the backend no longer reads the history by place. */
+  readBefore: (number: number) => (() => ReturnType<PlacedTimeline["readBefore"]>) | "group" | "tooLong";
   /** `events` is the account's whole history. */
   wholeHistory: boolean;
   neighbours: ReturnType<typeof aaveV3Neighbours<SparkTimelineEvent>>;
@@ -65,29 +66,31 @@ export interface SparkPositionPageProps extends LendingPageServed {
 const useCardShown = (id: string) => useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
 
 /** A card whose event before it the page does not hold: opened, it reads that
- *  one, and says so where it cannot. `read` is null where it is in a group. */
+ *  one, and says so where it cannot. */
 function BeforeUnread({ id, read }: { id: string; read: ReturnType<SparkPositionPageProps["readBefore"]> }) {
   const shown = useCardShown(id);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
-  const inGroup = read == null;
+  const never = typeof read === "string" ? read : null;
   // `read` is a new function every render; the event is what it is made for.
   useEffect(() => {
-    if (!shown || inGroup) return;
+    if (!shown || typeof read === "string") return;
     let live = true;
     setFailed(false);
-    const { done, leave } = read!();
+    const { done, leave } = read();
     void done.then((ok) => live && setFailed(!ok));
     return () => {
       live = false;
       leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, inGroup, id, tries]);
+  }, [shown, never, id, tries]);
   return (
-    <p className="text-sm text-rb-500" data-before-unread={inGroup ? "group" : failed ? "failed" : "reading"}>
-      {inGroup ? (
+    <p className="text-sm text-rb-500" data-before-unread={never ?? (failed ? "failed" : "reading")}>
+      {never === "group" ? (
         "The event before this one is in a group and is not loaded, so what changed since it is left out."
+      ) : never ? (
+        "The event before this one cannot be loaded here, so what changed since it is left out."
       ) : failed ? (
         <TryAgain ask={() => setTries((n) => n + 1)}>
           The event before this one was not read, so what changed since it is left out.

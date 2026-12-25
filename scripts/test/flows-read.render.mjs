@@ -210,7 +210,7 @@ const cAnswered = {
   timeline: ctokenFlowTimeline([mint], cOpts),
   events: ctokenFocusEvents(cReplay),
 };
-const cStates = ctokenEventStates(cReplay, cOpts);
+const cStates = ctokenEventStates(cReplay);
 const ctoken = (focus, states, eventId = "mint") =>
   drawCard(
     focus,

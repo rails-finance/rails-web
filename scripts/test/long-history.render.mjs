@@ -181,7 +181,7 @@ const v2Rows = v2Events.map((e, i) => {
 });
 const v2Opts = { vocab: { brand: "Compound", receipt: "cToken" }, now: NOW, live: null };
 const v2Replay = ctokenFlowReplay(v2Rows, v2Opts);
-const v2States = ctokenEventStates(v2Replay, v2Opts);
+const v2States = ctokenEventStates(v2Replay);
 const v2Focus = focusOf(ctokenFlowTimeline(v2Rows, v2Opts), ctokenFocusEvents(v2Replay));
 const v2Ids = v2Events.map((e) => e.id);
 const v2By = new Map(v2Events.map((e) => [e.id, e]));
@@ -363,7 +363,7 @@ function walk(model, events, i) {
 }
 function compare(rows) {
   const replay = ctokenFlowReplay(rows, v2Opts);
-  const states = ctokenEventStates(replay, v2Opts);
+  const states = ctokenEventStates(replay);
   const events = ctokenFocusEvents(replay);
   const model = buildFlowModel(ctokenFlowTimeline(rows, v2Opts));
   const out = [];

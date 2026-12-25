@@ -40,6 +40,7 @@ test("a failed history the page can read again keeps its tab and hands over the 
   said.again();
   assert.equal(asks, 1);
   assert.doesNotMatch(said.why, /Reload/);
+  assert.doesNotMatch(parts.flows.why, /Reload/);
   assert.equal(
     withRetry(drawn, () => {}),
     drawn,

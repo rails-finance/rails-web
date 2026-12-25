@@ -82,8 +82,13 @@ export function CompoundFlowsNote({ facts, baseSymbol, ethQuoted }: CompoundFlow
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One event is", "events are")} valued at the prices read at its block; ${n(facts.nearest, "one takes", "take")} the nearest priced event's. `
-            : "Every event is valued at the prices at its block. "}
+            ? `${n(facts.priced, "One event is", "events are")} valued at the prices read at its block; ${n(facts.nearest, "one takes", "take")} another price near it. `
+            : facts.noFigure
+              ? ""
+              : "Every event is valued at the prices at its block. "}
+          {facts.noFigure > 0
+            ? `${n(facts.noFigure, "One event has", "events have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals leave ${facts.noFigure === 1 ? "it" : "them"} out. `
+            : ""}
           {facts.between === "store"
             ? "Between events each asset is valued at Comet's price feed at the end of each day; the last stop takes the price feed at the latest block."
             : "No daily price is recorded for Compound V3, so between events each asset keeps the price of its latest event, and a price more than 30 days old is stated as such."}

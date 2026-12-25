@@ -24,9 +24,8 @@ export const NO_ROUTE_MS = 10 * 60_000;
 export type OpeningPlace = TimelinePlaceResult & { cutoffBlock: number | null };
 
 /** A family's place reads for its pages. Each answers "too long" where the
- *  history is past the backend's bound, or null where the backend does not
- *  answer: it has no such route, the history does not hold the event, or the
- *  read failed. */
+ *  history is past the backend's bound, "failed" where the read did, or null
+ *  where the backend has no such route or the history does not hold the event. */
 export function placeLoader(o: {
   /** The loader's name in the log. */
   label: string;
@@ -40,7 +39,7 @@ export function placeLoader(o: {
     wallet: string,
     hop: SsrHop,
     ask: Record<string, string>,
-  ): Promise<TimelinePlaceResult | "too long" | null> {
+  ): Promise<TimelinePlaceResult | "too long" | "failed" | null> {
     if (Date.now() < noPlaceUntil) return null;
     try {
       const answer = await withReadDeadline(
@@ -53,11 +52,14 @@ export function placeLoader(o: {
       if (answer.ok) return answerTimeline<TimelinePlaceResult>(answer, o.what);
       if (answer.body.code === HISTORY_TOO_LONG) return "too long";
       // A 404 with a code is the route's own: the event is not in the history.
-      if (answer.status === 404 && !answer.body.code) noPlaceUntil = Date.now() + NO_ROUTE_MS;
+      if (answer.status === 404) {
+        if (!answer.body.code) noPlaceUntil = Date.now() + NO_ROUTE_MS;
+        return null;
+      }
     } catch (err) {
       console.error(`${o.label}: the place read failed`, err);
     }
-    return null;
+    return "failed";
   }
 
   /** The page's opening rows by place; without them the page reads its newest
@@ -65,6 +67,7 @@ export function placeLoader(o: {
   async function readOpening(wallet: string, hop: SsrHop): Promise<OpeningPlace | "too long" | null> {
     const at = String(Math.floor(Date.now() / 1000));
     const place = await readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" });
+    if (place === "failed") return null;
     if (!place || place === "too long") return place;
     const { rows, totalEvents } = placeAnswerOf(place);
     const cut = cutAbove(rows);
@@ -75,33 +78,55 @@ export function placeLoader(o: {
     return { ...place, cutoffBlock: cut?.cutoffBlock ?? null };
   }
 
-  /** The rows round one event. */
-  async function readRoundEvent(wallet: string, hop: SsrHop, eventId: string): Promise<TimelinePlaceResult | null> {
-    const rows = String(EVENT_ROWS);
-    const got = await readPlace(wallet, hop, { event: eventId, older: rows, newer: rows });
-    return got === "too long" ? null : got;
+  /** The rows round one event, with its whole transaction. */
+  async function readRoundEvent(
+    wallet: string,
+    hop: SsrHop,
+    eventId: string,
+  ): Promise<TimelinePlaceResult | "too long" | "failed" | null> {
+    const round = (rows: number) =>
+      readPlace(wallet, hop, { event: eventId, older: String(rows), newer: String(rows) });
+    const got = await round(EVENT_ROWS);
+    if (!got || typeof got === "string" || !cutsTransaction(got, eventId)) return got;
+    const more = await round(OPENING_ROWS);
+    return more && typeof more !== "string" ? more : got;
   }
 
   return { readOpening, readRoundEvent };
 }
 
+/** The event's transaction reaches one end of the rows, and the history goes on
+ *  past it. */
+function cutsTransaction(got: TimelinePlaceResult, eventId: string): boolean {
+  const tx = got.events.find((e) => e.id === eventId)?.txHash;
+  if (tx == null) return false;
+  const { rows, totalEvents } = placeAnswerOf(got);
+  const [first, last] = [rows[0], rows[rows.length - 1]];
+  return (
+    (first.kind === "event" && first.event.txHash === tx && first.ordinal > 1) ||
+    (last.kind === "event" && last.event.txHash === tx && last.ordinal < totalEvents)
+  );
+}
+
 /** What an event's page opens on: `tail`, the newest rows, and where they do
- *  not hold the event, the rows `round` it as `place`. */
+ *  not hold the event, the rows `round` it as `place`. `eventFailed`: those were
+ *  asked for and not read. */
 export async function withEventPlace<T extends { events: BaseActivityEvent[] | null | undefined }>(
   tail: T,
   eventId: string,
   hop: SsrHop | null,
-  round: (hop: SsrHop) => Promise<TimelinePlaceResult | null>,
+  round: (hop: SsrHop) => Promise<TimelinePlaceResult | "too long" | "failed" | null>,
 ) {
   // Newest rows that did not arrive say nothing about the event.
   if (!hop || !tail.events || tail.events.some((e) => e.id === eventId))
-    return { ...tail, event: eventIn(tail.events, eventId) };
-  const place = await round(hop);
-  return { ...tail, place, event: eventIn(place?.events, eventId) };
+    return { ...tail, event: eventIn(tail.events, eventId), eventFailed: false };
+  const got = await round(hop);
+  const place = typeof got === "string" ? null : got;
+  return { ...tail, place, event: eventIn(place?.events, eventId), eventFailed: got === "failed" };
 }
 
 /** The event, and the rows it was found among. */
-function eventIn(events: BaseActivityEvent[] | null | undefined, id: string) {
+export function eventIn(events: BaseActivityEvent[] | null | undefined, id: string) {
   const event = events?.find((e) => e.id === id);
   return event && events ? { event, events } : null;
 }

@@ -39,7 +39,7 @@ import {
   oldPriceOf,
   type PricedAmount,
 } from "@/lib/shared/sheet-usd-rows";
-import { priceText } from "@/lib/shared/shown-usd";
+import { balanceAt, grownSince, movedAt, pricesText, type BalancePick } from "@/lib/shared/market-balances";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
 import { MOONWELL_WORDS, PROSE } from "@/lib/moonwell/event-templates";
 import {
@@ -178,10 +178,10 @@ function sheetSide(
     : [];
   const addr = (sym: string) => addresses?.[sym];
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
-  const total = (bs: readonly AssetBalance[], pick: (b: AssetBalance) => number, at: string) =>
+  const total = (bs: readonly AssetBalance[], pick: BalancePick, at: string) =>
     amountsUsd(
       `${sideWord} ${at}, in USD`,
-      bs.map((b) => ({ ...b, amount: pick(b) })),
+      bs.map((b) => balanceAt(b, pick)),
       {
         amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
         grownNote: grownNote(side),
@@ -211,7 +211,7 @@ function sheetSide(
         value: exact?.value,
       },
       usd: cellOf(
-        amountsUsd(`The ${b.symbol} moved by ${word} in this transaction, in USD`, [{ ...b, amount: l.amount }], {
+        amountsUsd(`The ${b.symbol} moved by ${word} in this transaction, in USD`, [movedAt(b, l)], {
           amountNote: "what this line's events moved",
           via: VIA,
           signed: true,
@@ -240,7 +240,7 @@ function sheetSide(
         value: exact?.value,
       },
       usd: cellOf(
-        amountsUsd(`The ${b.symbol} this transaction moved, in USD`, [{ ...b, amount: c }], {
+        amountsUsd(`The ${b.symbol} this transaction moved, in USD`, [balanceAt(b, (x) => x.amount - x.before)], {
           amountNote: "the balance once the transaction had run less the balance just before it",
           via: VIA,
           signed: false,
@@ -271,11 +271,12 @@ function sheetSide(
       if (!p) continue;
       const i = b.before - p.amount;
       if (!(Math.abs(i) > Math.max(DUST, Math.abs(b.before) * 1e-9))) continue;
-      legs.push({ ...b, amount: i });
+      const grew = grownSince(b, p);
+      legs.push(grew);
       sub.push({
         key: `interest-${b.symbol}`,
         label: b.symbol,
-        note: b.price != null ? priceText(b.price) : undefined,
+        note: pricesText(b),
         amount: {
           text: `${i < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(i))}`,
           symbol: b.symbol,
@@ -284,7 +285,7 @@ function sheetSide(
           ...differenceValue(i, b.before),
         },
         usd: cellOf(
-          amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {
+          amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [grew], {
             amountNote: INTEREST_NOTE,
             via: VIA,
           }),
@@ -334,7 +335,7 @@ function sheetSide(
       ? after.map((b: AssetBalance) => ({
           key: `asset-${b.symbol}`,
           label: b.symbol,
-          note: b.price != null ? priceText(b.price) : undefined,
+          note: pricesText(b),
           amount: {
             text: fmtPositionAmount(b.amount),
             symbol: b.symbol,
