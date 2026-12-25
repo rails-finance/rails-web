@@ -66,6 +66,8 @@ export function MorphoPositionPage({
                     loanSymbol={market.loanSymbol}
                     collSymbol={market.collateralSymbol}
                     name="Morpho Blue"
+                    again={flows.again}
+                    nearOnly
                   />
                 </FlowsText>
               ),

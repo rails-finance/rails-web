@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { startLiveRead } from "@/lib/shared/live-read";
 
 /** A position's live chain read, off the critical path: the indexed figures
@@ -17,10 +17,17 @@ export function useLivePosition<T extends { chainStale?: boolean }>({
    *  page that has none. */
   fixture: T | null | undefined;
   read: () => Promise<T>;
-}): { chain: T | null; settled: boolean } {
+}): {
+  chain: T | null;
+  settled: boolean;
+  /** Reads it again. */
+  again: () => void;
+} {
   const fixtured = fixture !== undefined;
   const [chain, setChain] = useState<T | null>(fixture ?? null);
   const [settled, setSettled] = useState(fixtured);
+  const [tries, setTries] = useState(0);
+  const again = useCallback(() => setTries((n) => n + 1), []);
 
   useEffect(() => {
     if (position == null || fixtured) return;
@@ -28,7 +35,7 @@ export function useLivePosition<T extends { chainStale?: boolean }>({
     setSettled(false);
     return startLiveRead(read, { answer: setChain, settled: () => setSettled(true) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, fixtured]);
+  }, [position, fixtured, tries]);
 
-  return { chain, settled };
+  return { chain, settled, again };
 }
