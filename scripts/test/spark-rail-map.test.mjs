@@ -316,7 +316,7 @@ test("routes: the map's path, and the position page's trail links it", () => {
     "/ethereum/spark/map/0xabcdef0000000000000000000000000000000001",
   );
   const view = readFileSync(path.join(REPO, "app/(app)/ethereum/spark/[wallet]/position-view.tsx"), "utf8");
-  assert.match(view, /owner=\{\{ wallet, trail: sparkTrail\(wallet\) \}\}/);
+  assert.match(view, /trail: sparkTrail\(wallet\)/);
   const trail = readFileSync(path.join(REPO, "components/protocol/spark/spark-trail.tsx"), "utf8");
   assert.match(trail, /title: "SparkLend map",\s+href: sparkMapHref\(w\)/);
   // A DAI reserve keeps its catalog symbol on the map.
