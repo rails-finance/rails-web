@@ -245,18 +245,20 @@ const debtLane = (symbol, address, before, after) => ({
   price: 1,
   fmt: String,
 });
-const laneCards = (stated) =>
+const laneCards = (stated, some = true) =>
   [
     ["a", debtLane("DAI", "0xda1", 50, 7)],
     ["b", debtLane("USDC", "0xa0b", 90, 0)],
     ["c", debtLane("GHO", "0x40d", 70, 20)],
-    ["d", debtLane("DAI", "0xda1", 7, 0)],
-  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, stated }] }));
+    ["d", debtLane("DAI", "0xda1", 9, 0)],
+    ["e", debtLane("GHO", "0x40d", 23, 10)],
+  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, stated: stated && (some || n > 0) }] }));
 const lanes = mergeLaneSheet(laneCards(false), "Repays");
 const groupDebt = (sheet) => {
   const d = sheet.sides.find((s) => s.side === "debt");
   return {
     total: d.total.none ?? d.total.text,
+    rows: Object.fromEntries(d.rows.map((r) => [r.key, r.amount?.text ?? r.usd?.text])),
     legs: d.assets.filter((r) => !r.key.startsWith("after-")).map((r) => r.amount.text),
     before: Object.fromEntries(d.carry.map((r) => [r.label, r.amount.text])),
     after: Object.fromEntries(d.assets.filter((r) => r.key.startsWith("after-")).map((r) => [r.label, r.amount.text])),
@@ -363,7 +365,7 @@ const lines = (sheet) =>
   );
 const groupSays = [lines(groupSheetOf(false)), lines(groupSheetOf(true))];
 
-// A position that both lends and borrows draws cells, not the sheet.
+// A position that both lends and borrows draws its cells.
 const { useMorphoOpened } = await import("@/components/protocol/morpho/morpho-cells");
 const cellsOf = (unlisted) => {
   let opened;
@@ -422,6 +424,10 @@ const v2Debts = (name, unlisted) => {
       total: debt && (debt.total.none ?? debt.total.text),
       rows: debt && Object.fromEntries((debt.assets ?? []).map((a) => [a.amount.symbol, a.amount.text])),
       repaid: debt?.repaid ?? [],
+      carry: Object.fromEntries((debt?.carry ?? []).map((r) => [r.key, r.usd.text])),
+      interest: Object.fromEntries(
+        (debt?.carry.find((r) => r.key === "interest")?.sub ?? []).map((r) => [r.amount.symbol, r.amount.text]),
+      ),
     };
   });
 };
@@ -439,6 +445,31 @@ const v2EndsNow = endsUnseen(
   v2Ends.map((e) => ({ ...e, key: "k", before: { value: e.before }, after: { value: e.after } })),
   { why: "", has: () => true },
 ).map((e) => [e.before?.value ?? null, e.after?.value ?? null]);
+
+// A group whose members state interest and a market move.
+const carried = (unlisted) => {
+  const drawn = aave({ owed: 1000, raw: true });
+  const usd = { text: "$3", cents: 3 };
+  const carry = [
+    { key: "last", label: "Last event", usd: { text: "$9", cents: 9 } },
+    {
+      key: "interest",
+      label: "Interest",
+      usd,
+      sub: ["DAI", "USDC"].map((symbol) => ({ key: symbol, label: symbol, amount: { text: "1", value: "1", symbol } })),
+    },
+    { key: "market", label: "Market move", usd },
+  ];
+  const sides = drawn.sides.map((s) =>
+    s.side !== "debt" ? s : unlisted ? debtUnseen({ ...s, carry }, unseenIn("DAI")) : { ...s, carry },
+  );
+  const merged = mergeGroupSheet(
+    ["a", "b"].map((id, n) => ({ id, timestamp: n, sheet: { ...drawn, sides, tx: id } })),
+    "Repays",
+  );
+  const rows = merged?.sides.find((s) => s.side === "debt").rows ?? [];
+  return Object.fromEntries(rows.filter((r) => /interest|market/.test(r.key)).map((r) => [r.key, r.usd.text]));
+};
 
 console.log(
   JSON.stringify({
@@ -471,12 +502,14 @@ console.log(
       listed: groupDebt(lanes),
       unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(false))),
       stated: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true))),
+      mixed: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true, false))),
     },
     ends,
     says,
     groupSays,
     v2,
     v2EndsNow,
+    carried: [carried(false), carried(true)],
     cells: [cellsOf(false), cellsOf(true)],
   }),
 );

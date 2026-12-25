@@ -275,7 +275,8 @@ const DUST = 1e-6;
 
 /** The debt side where the live read finds a debt the events do not show
  *  (components/shared/unlisted-debt-context.tsx): the debts in other assets
- *  keep their rows, a sole one its amount in a row, and no total is stated.
+ *  keep their rows, a sole one its amount in a row, and no total is stated,
+ *  nor the interest and market move, which add up to it.
  *  `stated`: whether the event states the balance in an asset. */
 export function debtUnseen(
   s: SheetSide,
@@ -300,7 +301,15 @@ export function debtUnseen(
       : s.assets;
   return {
     ...s,
-    carry: s.carry.map((r) => (r.key === "last" ? noTotal(r) : r)),
+    carry: s.carry.map((r) => {
+      if (r.key !== "interest") return noTotal(r);
+      // Per asset, as a balance: interest is worked out from two of them.
+      const symbol = r.amount?.symbol;
+      const lines =
+        r.sub ?? (symbol ? [{ key: `interest-${symbol}`, label: symbol, amount: r.amount, usd: r.usd }] : []);
+      const kept = r.sub ? lines : lines.filter(() => !unseen.has({ symbol: symbol! }));
+      return { ...noTotal(r), sub: kept.map((l) => unseenBalance(l, unseen)) };
+    }),
     before: s.before && noTotal(s.before),
     assets: assets?.map((r) => unseenBalance(r, unseen, stated(r.amount?.symbol ?? ""))),
     repaid: s.repaid?.filter((symbol) => !balanceUnseen(unseen, { symbol, stated: stated(symbol) })),

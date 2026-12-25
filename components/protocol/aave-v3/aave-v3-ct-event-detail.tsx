@@ -902,10 +902,12 @@ export function useAaveV3EventBody({
     });
     // The row's balances are its events', but where it read them from the chain.
     sheet =
-      unlisted && !axes.some((a) => a.chain)
+      unlisted && !axes.some((a) => a.side === "debt" && a.chain)
         ? {
             ...row,
-            sides: row.sides.map((s) => (s.side === "debt" && s.rows.length > 0 ? debtUnseen(s, unlisted) : s)),
+            sides: row.sides.map((s) =>
+              s.side === "debt" && s.rows.length + (s.assets?.length ?? 0) > 0 ? debtUnseen(s, unlisted) : s,
+            ),
           }
         : row;
   }

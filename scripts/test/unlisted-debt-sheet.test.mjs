@@ -84,11 +84,16 @@ test("Compound V3: a row that states the base balance keeps its figures", () => 
 });
 
 test("a group's balances in the asset the events miss read —, and another asset's stay", () => {
-  const { listed, unlisted, stated } = got.group;
-  assert.deepEqual(listed.after, { DAI: "0", USDC: "0", GHO: "20" });
-  assert.deepEqual([unlisted.total, unlisted.after], ["—", { DAI: "—", USDC: "0", GHO: "20" }]);
+  const { listed, unlisted, stated, mixed } = got.group;
+  assert.deepEqual(listed.after, { DAI: "0", USDC: "0", GHO: "10" });
+  assert.deepEqual([unlisted.total, unlisted.after], ["—", { DAI: "—", USDC: "0", GHO: "10" }]);
   assert.deepEqual(unlisted.before, { ...listed.before, DAI: "—" });
   assert.deepEqual(unlisted.legs, listed.legs, "what each event moved is known");
+  // What the events moved stands; interest in the missing asset does not.
+  assert.deepEqual(unlisted.rows, { ...listed.rows, "interest-DAI": "—" });
+  assert.notEqual(listed.rows["interest-DAI"], undefined);
+  assert.notEqual(listed.rows["interest-GHO"], undefined);
+  assert.deepEqual(mixed, unlisted, "one balance summed from the events is enough");
   assert.deepEqual(stated, listed, "balances read from the chain at each block have every debt");
   // The missing asset at 0 and at 3; another asset; one read at the block; a supply.
   assert.deepEqual(got.ends, [null, "0", null, "0", "0"]);
@@ -131,12 +136,18 @@ test("Compound V2: a balance the event's log states is kept, and a carried one r
   let kept = 0;
   let carried = 0;
   let cleared = 0;
+  let accrued = 0;
   for (const [name, [was, now]] of Object.entries(got.v2))
     was.forEach((w, n) => {
       const e = now[n];
       if (!w.rows) return;
       const at = `${name} ${n} ${w.type} ${w.market}`;
       assert.equal(e.total, "—", at);
+      // The rows that add up to the total, and each asset's interest.
+      for (const [k, text] of Object.entries(e.carry)) assert.equal(text, "—", `${at}: ${k}`);
+      assert.deepEqual(Object.keys(e.carry), Object.keys(w.carry), at);
+      assert.deepEqual(e.interest, "DAI" in w.interest ? { ...w.interest, DAI: "—" } : w.interest, at);
+      accrued += Object.keys(w.interest).length;
       const states = w.market === "DAI" && ["borrow", "repay", "liquidation"].includes(w.type);
       const { DAI: before, ...others } = w.rows;
       const { DAI: after, ...othersNow } = e.rows;
@@ -147,6 +158,16 @@ test("Compound V2: a balance the event's log states is kept, and a carried one r
       assert.equal(e.repaid.includes("DAI"), states && w.repaid.includes("DAI"), at);
       if (e.repaid.includes("DAI")) cleared++;
     });
-  assert.ok(kept > 0 && carried > 0 && cleared > 0, `${kept} kept, ${carried} carried, ${cleared} cleared`);
+  assert.ok(
+    accrued > 0 && kept > 0 && carried > 0 && cleared > 0,
+    `${kept} kept, ${carried} carried, ${cleared} cleared`,
+  );
   assert.deepEqual(got.v2EndsNow, [["5", "0"]], "a group's ends are its first and last rows' own");
+});
+
+test("a group's interest and market move read — where its members' miss a debt", () => {
+  assert.deepEqual(got.carried, [
+    { "group-interest": "$6.00", "group-market": "$6.00" },
+    { "group-interest": "—", "group-market": "—" },
+  ]);
 });
