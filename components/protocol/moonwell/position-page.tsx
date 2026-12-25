@@ -20,10 +20,6 @@ import { MoonwellFlowsNote, moonwellFlowsContent } from "@/components/protocol/m
 import { moonwellExplorer } from "@/lib/moonwell/explorer";
 import { MOONWELL_ACTIVITY_RUNS } from "@/lib/moonwell/timeline-runs";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
-import type { FigurePart } from "@/lib/shared/figure-tabs";
-
-/** Its sheets draw no Risk or Limits. */
-const FIGURE_TABS: readonly FigurePart[] = ["collateral", "debt"];
 
 export interface MoonwellPositionPageProps extends LendingPageServed {
   wallet: string;
@@ -44,7 +40,6 @@ export function MoonwellPositionPage({ wallet, read, flows, levels, ...page }: M
   return (
     <LendingPositionPage
       {...page}
-      figureTabs={FIGURE_TABS}
       focus={flows.focus}
       flows={
         read
