@@ -18,10 +18,11 @@ import { aaveFamilyTerms } from "@/lib/aave-family/terms";
 import { useEffect, useMemo, useState } from "react";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { AAVE_V3_LEVELS, aaveV3ThresholdRead, type AaveHealthSource } from "@/lib/aave-v3/flows-health";
-import { readAaveV3PositionStateInBackground } from "@/hooks/useAaveV3PositionState";
+import { positionStateGroups, readAaveV3PositionStateInBackground } from "@/hooks/useAaveV3PositionState";
 import { aaveV4FactorRead } from "@/lib/aave-v4/flows-health";
 import type { AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { healthRead } from "@/lib/shared/health-reads";
+import { groupsByBlock } from "@/lib/shared/level-reads";
 import { useFlowsHealth, type HealthPick, type HealthReader } from "@/hooks/useFlowsHealth";
 import {
   aaveConfigChanges,
@@ -107,6 +108,51 @@ export interface AaveFamilyHealthInput {
   chartsShown?: boolean;
 }
 
+const acceptSpoke = (b: unknown): AaveV4SpokePositionChainResponse | null => {
+  const r = b as AaveV4SpokePositionChainResponse | null;
+  return r && Array.isArray(r.reserves) && !r.chainStale ? r : null;
+};
+
+/** The reader for one Aave V4 spoke account on Ethereum. */
+export function aaveV4HealthReader(wallet: string, spoke: string): HealthReader {
+  const path = "/api/chain/aave-v4/spoke-position";
+  const query = `wallet=${wallet}&spoke=${spoke}`;
+  return {
+    key: `aave-v4:${wallet.toLowerCase()}:${spoke}`,
+    load: (e) =>
+      healthRead(`${path}?${query}&block=${e.blockNumber}`, acceptSpoke).then((r) =>
+        r ? aaveV4FactorRead(r, e.timestamp) : null,
+      ),
+    groups: groupsByBlock({
+      path,
+      query,
+      accept: acceptSpoke,
+      read: (r, e: HealthPick) => aaveV4FactorRead(r, e.timestamp),
+    }),
+  };
+}
+
+/** The reader for one account of an Aave V3 Pool or a fork of it. */
+export function aaveV3HealthReader(wallet: string, market: string): HealthReader {
+  const at = (e: HealthPick) => ({
+    wallet,
+    market: (e as ChangePick).change && INDEX_MARKETS.has(market) ? `chain:${market}` : market,
+    block: e.blockNumber,
+    txHash: e.txHash!,
+  });
+  return {
+    key: `aave-v3:${wallet.toLowerCase()}:${market}`,
+    load: (e) =>
+      readAaveV3PositionStateInBackground(at(e)).then((r) =>
+        r.status === "ready" && r.data.complete ? aaveV3ThresholdRead(r.data) : null,
+      ),
+    // Base, Arbitrum and Seamless ask a block at a time.
+    ...(INDEX_MARKETS.has(market) || market === "spark"
+      ? { groups: positionStateGroups(at, aaveV3ThresholdRead) }
+      : {}),
+  };
+}
+
 export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthInput): FlowTimeline | null {
   const { events, market, wallet, source, liveHf, liveLevels, emode, chartsShown } = p;
   const v4 = source.reader === "aave-v4-spoke";
@@ -124,28 +170,7 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
   const fixture = usePageFixture() != null;
   const reader = useMemo<HealthReader | null>(() => {
     if (!market || fixture || unread) return null;
-    if (v4)
-      return {
-        key: `aave-v4:${wallet.toLowerCase()}:${market}`,
-        load: (e) =>
-          healthRead(
-            `/api/chain/aave-v4/spoke-position?wallet=${wallet}&spoke=${market}&block=${e.blockNumber}`,
-            (b) => {
-              const r = b as AaveV4SpokePositionChainResponse | null;
-              return r && Array.isArray(r.reserves) && !r.chainStale ? r : null;
-            },
-          ).then((r) => (r ? aaveV4FactorRead(r, e.timestamp) : null)),
-      };
-    return {
-      key: `aave-v3:${wallet.toLowerCase()}:${market}`,
-      load: (e) =>
-        readAaveV3PositionStateInBackground({
-          wallet,
-          market: (e as ChangePick).change && INDEX_MARKETS.has(market) ? `chain:${market}` : market,
-          block: e.blockNumber,
-          txHash: e.txHash!,
-        }).then((r) => (r.status === "ready" && r.data.complete ? aaveV3ThresholdRead(r.data) : null)),
-    };
+    return v4 ? aaveV4HealthReader(wallet, market) : aaveV3HealthReader(wallet, market);
   }, [v4, wallet, market, fixture, unread]);
   const configMarket = !v4 && market && CONFIG_MARKETS.has(market) && emode ? market : null;
   const { log, unavailable: changesUnavailable } = useConfigLog(configMarket);
