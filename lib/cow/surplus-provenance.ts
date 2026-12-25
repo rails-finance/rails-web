@@ -187,8 +187,8 @@ function signedFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): P
     pclass: "input",
     summary: `${COW_FEE_LABEL} — the fee this order signed, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}, in basis points (0.01%) of the amount at the clearing price. Before block 19,815,319 Rails reads no other fee in a trade's price, and this trade's price carried no per-trade entries: the settlement contract priced it on each token's first clearingPrices entry, [${u.sellIndex}, ${u.buyIndex}], the clearing price.`,
     formula: sell
-      ? `signed fee = ⌊fee × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; signed fee ÷ ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋ × 10,000`
-      : `fee ÷ ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉ × 10,000`,
+      ? `signed fee = ⌊fee × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; signed fee ÷ ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋ × 10,000, cut to 3 decimals`
+      : `fee ÷ ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉ × 10,000, cut to 3 decimals`,
     inputs: [
       inputLeaf(c, `clearingPrices[${u.sellIndex}] (sold token, first entry)`, u.sell),
       inputLeaf(c, `clearingPrices[${u.buyIndex}] (bought token, first entry)`, u.buy),
@@ -233,8 +233,8 @@ export function cowFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords
     pclass: "input",
     summary: `${COW_FEE_LABEL} — what this trade gave up against the settlement's clearing price, in ${sym}, and that in basis points (0.01%) of the amount at the clearing price. CoW charges fees in the price, in the surplus token, not as transfers. The settlement contract priced the trade on clearingPrices entries [${o.sellIndex}, ${o.buyIndex}]; each token's first entry, [${u.sellIndex}, ${u.buyIndex}], is the clearing price.${signed ? ` The figure includes the order's signed fee, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}.` : ""} The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
     formula: sell
-      ? `at the clearing price = ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; (at the clearing price − bought${signedTerm}) ÷ at the clearing price × 10,000`
-      : `at the clearing price = ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉; (${net} − at the clearing price${signedTerm}) ÷ at the clearing price × 10,000`,
+      ? `at the clearing price = ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; (at the clearing price − bought${signedTerm}) ÷ at the clearing price × 10,000, cut to 3 decimals`
+      : `at the clearing price = ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉; (${net} − at the clearing price${signedTerm}) ÷ at the clearing price × 10,000, cut to 3 decimals`,
     inputs: [
       inputLeaf(c, `clearingPrices[${u.sellIndex}] (sold token, first entry)`, u.sell),
       inputLeaf(c, `clearingPrices[${u.buyIndex}] (bought token, first entry)`, u.buy),

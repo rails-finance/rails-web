@@ -289,7 +289,7 @@ export function cowSwapBpProv(s: CowAaveSwap): Provenance | null {
     kind: "derived",
     pclass: "input",
     summary: `Fees in the trade's price — what this trade gave up against its settlement's clearing price, in basis points (0.01%) of its amount at that price. The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
-    formula: "fee gap ÷ trade at the clearing price × 10,000",
+    formula: "fee gap ÷ trade at the clearing price × 10,000, cut to 3 decimals",
     inputs: [
       { label: `fee gap, in ${unit(t.token)}`, value: inUnit(t.feeGap, t.token), kind: "chain", pclass: "input" },
       {

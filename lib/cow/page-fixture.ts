@@ -129,5 +129,6 @@ export async function cowAaveSwapsFixture(
     matched: kept.length,
     swaps: kept.slice(q.offset, q.offset + q.limit),
     tokens,
+    fixture: true,
   };
 }

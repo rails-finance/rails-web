@@ -71,10 +71,12 @@ test("the fee's receipt lists the amount at the clearing price it is measured on
 test("a trade with no fee or no price says why", () => {
   const { s, t, sell, buy } = TRADES.find((x) => x.s.blockNumber === 16807176 && x.t.logIndex === 31);
   assert.match(P.pairFeeNoneProv(s, t).summary, /before block 19,815,319/);
+  const none = { ...t, buyAmount: "0" };
   const above = structuredClone(t);
   above.buyAmount = (BigInt(t.buyAmount) * 2n).toString();
   assert.match(P.pairFeeNoneProv(s, above).summary, /above the settlement's clearing price/);
   assert.match(P.pairFeeNoneProv(s, { ...t, settled: null }).summary, /is not in the settle\(\) call/);
-  assert.match(P.pairPriceNoneProv(s, t, { ...sell, decimals: null }, buy).summary, /decimals of USDC are not read/);
-  assert.match(P.pairPriceNoneProv(s, { ...t, buyAmount: "0" }, sell, buy).summary, /shows no amount bought/);
+  assert.match(P.pairPriceNoneProv(s, t, t, { ...sell, decimals: null }, buy).summary, /decimals of USDC are not read/);
+  assert.match(P.pairPriceNoneProv(s, none, t, sell, buy).summary, /its Trade log shows no amount bought/);
+  assert.match(P.pairPriceNoneProv(s, t, none, sell, buy).summary, /this page's trade shows no amount bought/);
 });

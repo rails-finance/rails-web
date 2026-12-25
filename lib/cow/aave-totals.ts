@@ -103,6 +103,8 @@ export interface CowAaveSwapsPage {
   limit: number;
   swaps: CowAaveSwap[];
   tokens: Record<string, { symbol: string | null; decimals: number | null }>;
+  /** Set where the answer is a saved sample's (lib/cow/page-fixture.ts). */
+  fixture?: true;
 }
 
 export const COW_AAVE_FAMILY_NAME: Record<CowAaveFamily, string> = { "aave-v3": "Aave V3", "aave-v4": "Aave V4" };

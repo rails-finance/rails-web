@@ -150,7 +150,7 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
         </p>
       </div>
 
-      {totals?.fixture && <CowFixtureNote prices />}
+      {(totals?.fixture || pages.some((p) => p.fixture)) && <CowFixtureNote prices />}
       {totals ? <FigurePanel t={totals} figure={figure} /> : <CowFiguresWait read={totalsRead} />}
 
       <section className="space-y-4" data-anatomy="I10.2" aria-label="Swaps" data-cow-swaps={figure}>

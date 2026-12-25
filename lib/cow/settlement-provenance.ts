@@ -179,13 +179,17 @@ export function clearingPriceProv(
 export function pairPriceNoneProv(
   s: CowSettlement,
   t: CowSettlementTrade,
+  self: CowSettlementTrade,
   sell: CowTokenLabel,
   buy: CowTokenLabel,
 ): Provenance {
   const unread = [sell, buy].filter((x) => x.decimals == null).map(tokenText);
+  const none = (x: CowSettlementTrade) => executedPriceNone(x, sell.decimals, buy.decimals);
   const why = unread.length
     ? `the decimals of ${unread.join(" and ")} are not read, so its amounts cannot be scaled`
-    : `its Trade log shows ${executedPriceNone(t, sell.decimals, buy.decimals) ?? "no amount to divide"}`;
+    : none(t)
+      ? `its Trade log shows ${none(t)}`
+      : `this page's trade shows ${none(self) ?? "no amount to divide"}, and the table states every price the way round that trade's is`;
   return {
     kind: "chain",
     pclass: "emitted",

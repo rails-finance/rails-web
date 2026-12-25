@@ -214,7 +214,7 @@ export function CowSettlementPanel({
                             <span className="text-foreground">{priceTag(p)}</span>
                           </Prov>
                         ) : (
-                          <Prov info={pairPriceNoneProv(s, t, sell, buy)}>—</Prov>
+                          <Prov info={pairPriceNoneProv(s, t, view.self, sell, buy)}>—</Prov>
                         )}
                       </td>
                       {view.decoded && (
