@@ -67,7 +67,7 @@ export function SparkFirstView({
   ...card
 }: SparkFirstViewProps) {
   const read = chain && !chain.chainStale ? chain : null;
-  const unlisted = aaveFamilyUnlistedDebts(read, card.v.borrows, history);
+  const unlisted = aaveFamilyUnlistedDebts(read, card.v.borrows, history, card.v.priceByAddress);
   const debts = card.v.borrows.length + unlisted.length;
   const slots = useSparkCardSlots({ ...card, chain, unlisted, surface: "detail" });
   // Supplies that back no borrowing stand in neither head.

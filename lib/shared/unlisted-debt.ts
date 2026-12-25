@@ -9,7 +9,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 /** The page's loaded history. */
 export interface LoadedHistory {
   events: readonly BaseActivityEvent[];
-  folders?: readonly Pick<ServedFolder, "lastBlock" | "stateAfter">[] | null;
+  folders?: readonly (Pick<ServedFolder, "lastBlock" | "stateAfter"> & { legs?: readonly { verb: string }[] })[] | null;
 }
 
 export interface UnlistedDebt {
@@ -41,9 +41,16 @@ function groupDebts(after: Record<string, string>): [key: string, after: unknown
   });
 }
 
-/** `found`: every debt of the read above zero. `listed`: the keys the index's
- *  balances owe. A read older than a loaded event says nothing, as that event
- *  may have repaid. */
+/** Less than this of a token is what a repayment leaves behind, whatever its
+ *  price. */
+const DUST = 1e-6;
+
+const isDust = (d: UnlistedDebt) => d.amount < DUST || (d.priceUsd != null && d.amount * d.priceUsd < 0.01);
+
+/** `found`: every debt of the read. `listed`: the keys the index's balances
+ *  owe; they cover the events older than the loaded ones. A read older than a
+ *  loaded event says nothing, as that event may have repaid, and nor does one
+ *  where a group borrowed and does not state what it left owing. */
 export function unlistedDebts<T extends UnlistedDebt>(
   found: readonly T[],
   listed: Iterable<string>,
@@ -52,9 +59,7 @@ export function unlistedDebts<T extends UnlistedDebt>(
   stated: StatedDebts,
 ): T[] {
   const known = new Set([...listed].map((k) => k.toLowerCase()));
-  const left = found.filter(
-    (d) => d.amount > 0 && !known.has(d.key.toLowerCase()) && !(d.priceUsd != null && d.amount * d.priceUsd < 0.01),
-  );
+  const left = found.filter((d) => !isDust(d) && !known.has(d.key.toLowerCase()));
   if (left.length === 0) return left;
   const last = new Map<string, { block: number; owes: boolean }>();
   for (const e of inChainOrder(history?.events ?? [])) {
@@ -62,14 +67,20 @@ export function unlistedDebts<T extends UnlistedDebt>(
     for (const [key, after] of stated((e.context?.data ?? {}) as unknown as Record<string, unknown>))
       if (key && after != null) last.set(key.toLowerCase(), { block: e.blockNumber, owes: owing(after) });
   }
+  let untold = 0;
   for (const f of history?.folders ?? []) {
     if (f.lastBlock > readBlock) return [];
-    for (const [k, after] of groupDebts(f.stateAfter ?? {})) {
+    const debts = groupDebts(f.stateAfter ?? {});
+    if (debts.length === 0 && f.legs?.some((l) => l.verb === "Borrowed")) untold = Math.max(untold, f.lastBlock);
+    for (const [k, after] of debts) {
       const key = k.toLowerCase();
       if (f.lastBlock > (last.get(key)?.block ?? 0)) last.set(key, { block: f.lastBlock, owes: owing(after) });
     }
   }
-  return left.filter((d) => !last.get(d.key.toLowerCase())?.owes);
+  return left.filter((d) => {
+    const told = last.get(d.key.toLowerCase());
+    return !told?.owes && (told?.block ?? 0) >= untold;
+  });
 }
 
 /** The Aave family's rows: a swap states a second reserve's debt. */

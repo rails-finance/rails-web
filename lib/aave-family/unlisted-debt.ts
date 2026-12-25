@@ -27,6 +27,7 @@ export function aaveFamilyUnlistedDebts(
   chain: PoolRead | null,
   borrows: readonly { address: string }[],
   history: LoadedHistory | undefined,
+  prices: Record<string, number> | undefined,
 ): UnlistedReserve[] {
   // All the debt together under a cent is dust.
   if (!chain || !(chain.totalDebtUsd >= 0.01)) return [];
@@ -39,6 +40,7 @@ export function aaveFamilyUnlistedDebts(
       amount: scaleV3ChainBalance(r.debtBalanceRaw, r.decimals),
       raw: r.debtBalanceRaw,
       amountRaw: r.debtBalanceRaw,
+      priceUsd: prices?.[r.address.toLowerCase()],
     })),
     borrows.map((b) => b.address),
     history,

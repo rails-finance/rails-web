@@ -71,7 +71,7 @@ export function AaveV3FirstView({
 } & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
-  const unlisted = aaveFamilyUnlistedDebts(chain, card.v.borrows, history);
+  const unlisted = aaveFamilyUnlistedDebts(chain, card.v.borrows, history, card.v.priceByAddress);
   const debts = card.v.borrows.length + unlisted.length;
   const slots = useAaveV3CardSlots({ ...card, unlisted });
   // The Pool the read hit, as the card's room-to-borrow receipt names it.

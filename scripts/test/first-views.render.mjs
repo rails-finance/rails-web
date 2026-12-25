@@ -1694,6 +1694,36 @@ process.stdout.write(
       { ...owedChain, reserves: [...owedChain.reserves, poolReserve("DAI", DAI, 18, 1)] },
     ),
     aaveUnlistedDust: aaveOpen({ borrows: [] }, { ...owedChain, totalDebtUsd: 0.004 }),
+    // Dust of one asset beside a debt that is not; and of one with no price.
+    aaveUnlistedDustBeside: aaveOpen(
+      {},
+      {
+        ...owedChain,
+        reserves: [poolReserve("DAI", DAI, 18, 12000), { ...poolReserve("USDC", USDC, 6, 0), debtBalanceRaw: "5000" }],
+      },
+    ),
+    aaveUnlistedWei: aaveOpen(
+      {},
+      {
+        ...owedChain,
+        reserves: [{ ...poolReserve("wstETH", WSTETH, 18, 0), debtBalanceRaw: "3" }],
+      },
+    ),
+    morphoUnlistedDust: morpho(morphoView(), { ...morphoOwed, borrowSharesRaw: "900000", currentDebt: 0.001 }, null, {
+      indexOwes: false,
+    }),
+    compoundUnlistedWei: compound(cv3Ended({}), {
+      ...compoundLive(),
+      quoteUnit: "ETH",
+      baseSymbol: "WETH",
+      baseDecimals: 18,
+      borrowBalanceRaw: "2",
+    }),
+    // A group that borrowed and does not say what it left owing.
+    aaveUnlistedUntold: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [],
+      folders: [{ lastBlock: 24_399_000, stateAfter: { [`supply:${WETH}`]: "1" }, legs: [{ verb: "Borrowed" }] }],
+    }),
     aaveUnlistedInRows: aaveOpen({ borrows: [] }, owedChain, undefined, {
       events: [rowOf(24_399_000, { reserve: USDC, debtAfter: "2000" })],
     }),

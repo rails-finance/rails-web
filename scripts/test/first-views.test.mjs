@@ -1315,6 +1315,11 @@ test("a debt the live read finds and the events do not show is said, with its am
 test("nothing is said of a debt a loaded event or group shows, of dust, or by a read older than the last event", () => {
   for (const name of [
     "aaveUnlistedDust",
+    "aaveUnlistedDustBeside",
+    "aaveUnlistedWei",
+    "aaveUnlistedUntold",
+    "morphoUnlistedDust",
+    "compoundUnlistedWei",
     "aaveUnlistedInRows",
     "aaveUnlistedInGroup",
     "aaveUnlistedLater",

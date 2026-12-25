@@ -41,6 +41,7 @@ import {
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { morphoHasDebt } from "@/lib/morpho/position-legs";
 import { formatNumber } from "@/lib/utils/format";
 import { unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
@@ -274,23 +275,25 @@ export function MorphoFirstView({
 }: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
-  const unlisted = chain
-    ? unlistedDebts(
-        [
-          {
-            key: "loan",
-            symbol: v.loanSymbol,
-            amount: chain.currentDebt,
-            raw: owedRaw(chain),
-            decimals: chain.loanDecimals,
-          },
-        ],
-        indexOwes ? ["loan"] : [],
-        history,
-        chain.blockNumber,
-        (d) => [["loan", d.debtAfter ?? d.borrowedAfter]],
-      )
-    : [];
+  // Borrow shares at or under the dust line are no debt, as on the page.
+  const unlisted =
+    chain && morphoHasDebt(chain.borrowSharesRaw)
+      ? unlistedDebts(
+          [
+            {
+              key: "loan",
+              symbol: v.loanSymbol,
+              amount: chain.currentDebt,
+              raw: owedRaw(chain),
+              decimals: chain.loanDecimals,
+            },
+          ],
+          indexOwes ? ["loan"] : [],
+          history,
+          chain.blockNumber,
+          (d) => [["loan", d.debtAfter ?? d.borrowedAfter]],
+        )
+      : [];
   const noun = POSITION_NOUN.morpho;
   const lltv = chain?.lltv ?? (v.lltv > 0 ? v.lltv : null);
   // A position liquidated in part can be closed by its owner later.
