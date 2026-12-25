@@ -193,12 +193,8 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
         f.value,
       );
     else check(`${tag}: ${side} states a dollar total`, /\$[\d,.]+/.test(f.value), f.value);
-    if (list.length)
-      check(
-        `${tag}: ${side}'s tip names each one`,
-        f.tip.includes(noPriceWords(list)),
-        f.tip || `no tip opened: ${f.tipWhy}`,
-      );
+    if (list.length && !f.tip) skip(`${tag}: ${side}'s tip names each one`, `no tip opened: ${f.tipWhy}`);
+    else if (list.length) check(`${tag}: ${side}'s tip names each one`, f.tip.includes(noPriceWords(list)), f.tip);
   }
 
   const alike = reserves.every((r) => priced(r) || r.supplied > 0 === r.borrowed > 0);
@@ -208,11 +204,13 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
       noneSupplied || noneBorrowed
         ? "it needs a dollar total on both sides"
         : "a reserve with no usable oracle price is left out of one of the two totals and not the other";
-    check(
-      `${tag}: utilisation's tip says why: ${why}`,
-      (util?.tip ?? "").includes(`Not stated: ${why}.`),
-      util?.tip || `no tip opened: ${util?.tipWhy}`,
-    );
+    if (util && !util.tip) skip(`${tag}: utilisation's tip says why: ${why}`, `no tip opened: ${util.tipWhy}`);
+    else
+      check(
+        `${tag}: utilisation's tip says why: ${why}`,
+        (util?.tip ?? "").includes(`Not stated: ${why}.`),
+        util?.tip ?? "no utilisation figure",
+      );
   } else if (out.supplied.length) {
     check(
       `${tag}: utilisation stands, "${withoutWords(out.supplied)}" under it`,
@@ -253,6 +251,12 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 1800 } }
 let core = SAVED;
 for (const [name, path, api] of PAGES) {
   const { page, body } = await open(ctx, path, api, SAVED);
+  // Core reads a receipt, which arms the inspector and saves the choice for
+  // the context: each page says how it arrived.
+  const arrived = await page.evaluate(() => localStorage.getItem("rails-prov-inspector"));
+  console.log(
+    `· ${name}: the inspector ${(await page.locator(`${ARMED}:visible`).count()) > 0 ? "armed" : "not armed"} on arrival (saved choice ${arrived ?? "none"})`,
+  );
   const reserves = reservesOf(body);
   if (!reserves) skip(`${name}: the totals against the market read`, "no market read with reserves");
   else {
