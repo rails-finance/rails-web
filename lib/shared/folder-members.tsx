@@ -91,7 +91,14 @@ export interface FolderMembersState {
   /** Read without the page's filters. */
   whole?: boolean;
   /** The further page being read, or the one that did not load. */
-  more?: { side: "older" | "newer"; failed: boolean };
+  more?: FurtherRead;
+}
+
+interface FurtherRead {
+  side: "older" | "newer";
+  failed: boolean;
+  /** The reader pressed for it; else a step or a jump asked. */
+  pressed: boolean;
 }
 
 interface FolderMembersApi {
@@ -101,7 +108,7 @@ interface FolderMembersApi {
    *  first is in flight, or after it landed, does nothing. */
   open: (folder: ServedFolder) => void;
   /** The page of a group's members beside the ones held. */
-  more: (folder: ServedFolder, side: "older" | "newer") => void;
+  more: (folder: ServedFolder, side: "older" | "newer", pressed: boolean) => void;
   /** Stops waiting for the group's read under way: it stands as failed until
    *  its answer lands. */
   late: (folder: ServedFolder) => void;
@@ -166,12 +173,22 @@ async function inTime<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> 
 function readersCard(): { el: Element; top: number } | null {
   for (const el of [
     ...document.querySelectorAll("[data-pane-at]"),
-    ...document.querySelectorAll("[data-row-at] [data-event-id]"),
+    ...document.querySelectorAll("[data-row-at][data-event-id], [data-row-at] [data-event-id]"),
   ]) {
     const { top, height } = el.getBoundingClientRect();
     if (height > 0 && top >= 0 && top < window.innerHeight) return { el, top };
   }
   return null;
+}
+
+/** Whether the place a group's members come in at is over what the reader sees:
+ *  over the window, or under the docked strip. */
+function comesInOver(id: string, side: "older" | "newer" | undefined): boolean {
+  const group = `[data-flow-folder="${CSS.escape(id)}"]`;
+  const part = document.querySelector(`${group} [data-group-page${side ? `-side="${side}"` : ""}]`);
+  if (!part) return false;
+  const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect().bottom ?? 0;
+  return part.getBoundingClientRect().bottom <= Math.max(0, strip);
 }
 
 /** The members held with a further page of them. */
@@ -220,8 +237,14 @@ export function FolderMembersProvider({
   const stay = useRef<{ el: Element; top: number } | null>(null);
   const set = useCallback((id: string, state: FolderMembersState) => {
     const had = byId.current.get(id);
-    // Members nobody is waiting for any more leave the reader where they are.
-    if (state.status === "ready" && !state.more && (had?.again || had?.more?.failed)) stay.current = readersCard();
+    // Members the reader pressed for open where they stand, if that is in view.
+    // Any others leave the reader where they are, and a step that waits for
+    // them goes on from there: the reader can have scrolled since it was asked.
+    if (state.status === "ready" && !state.more) {
+      const more = had?.more;
+      if (had?.again || more?.failed || more?.pressed === false || comesInOver(id, more?.side))
+        stay.current = readersCard();
+    }
     byId.current.set(id, state);
     bump((v) => v + 1);
   }, []);
@@ -301,7 +324,10 @@ export function FolderMembersProvider({
       const side = had?.more && !had.more.failed ? had.more.side : null;
       if (!had || (had.status !== "pending" && !side)) return;
       out.current.get(`${id} ${side ?? "first"}`)?.();
-      set(id, side ? { ...had, more: { side, failed: true } } : { status: "error", error: NOT_READ, again: true });
+      set(
+        id,
+        side ? { ...had, more: { ...had.more!, failed: true } } : { status: "error", error: NOT_READ, again: true },
+      );
     };
     /** Waits again for a read still out, as long as a step does. */
     const join = (id: string, state: FolderMembersState) => {
@@ -315,13 +341,13 @@ export function FolderMembersProvider({
         if (byId.current.has(folder.responseId)) return;
         void run(folder.responseId, folder, { folder: folder.responseId });
       },
-      more: (folder, side) => {
+      more: (folder, side, pressed) => {
         const id = folder.responseId;
         const had = byId.current.get(id);
         const cursor = had?.pages?.[side];
         if (!had || !cursor || (had.more && !had.more.failed)) return;
         const map = byId.current;
-        const next: FolderMembersState = { ...had, more: { side, failed: false } };
+        const next: FolderMembersState = { ...had, more: { side, failed: false, pressed } };
         if (out.current.has(`${id} ${side}`)) return join(id, next);
         set(id, next);
         // The other side may have landed since, or be out.
@@ -333,7 +359,7 @@ export function FolderMembersProvider({
           readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole, signal }),
         ).then(
           (got) => land((now) => withPage(now, got, side)),
-          () => land((now) => ({ ...now, more: { side, failed: true } })),
+          () => land((now) => ({ ...now, more: { side, failed: true, pressed } })),
         );
       },
       late: (folder) => late(folder.responseId),

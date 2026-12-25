@@ -115,6 +115,11 @@ export function groupWaits(): { next: () => AbortSignal; drop: () => void } {
   };
 }
 
+let pressing = false;
+/** Whether the press being handled is a step's or a jump's, and not the
+ *  reader's. */
+export const isStepsPress = (): boolean => pressing;
+
 /** Draws or reads what stands in a step's way. Resolves to null once done, to
  *  the name of the part that did not load, or to false where the members did
  *  not come to be drawn. A wait dropped (`drop`) resolves to no use. */
@@ -131,7 +136,9 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
   const button = stop.querySelector("button");
   if (!button && stop.dataset.groupPage === "failed") return name;
   if (button) {
+    pressing = true;
     button.click();
+    pressing = false;
     await changed(
       () => groupPart(name)?.dataset.groupPage !== "idle" && groupPart(name)?.dataset.groupPage !== "failed",
       drop,
