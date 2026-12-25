@@ -77,8 +77,8 @@ export interface GroupLane {
    *  743). */
   priceBlock?: number | null;
   priceNote?: string;
-  /** The balances are the chain's at the row's block. */
-  atBlock?: boolean;
+  /** The balances were read from the chain at the row's block. */
+  stated?: boolean;
   /** A token amount as the family prints it. */
   fmt: (v: number) => string;
 }
@@ -718,19 +718,21 @@ export function mergeLaneSheet(cards: CollectedCard[], label: string): EventShee
   };
 }
 
-/** A lane sheet where the live read finds a debt the rows do not show: a
- *  balance in its asset is not known, nor the side's total. Balances every row
- *  read from the chain at its block have that debt. */
+/** A lane sheet where the live read finds a debt the rows do not show: its
+ *  balances by the rule in `balanceUnseen`, and no total. Where every row read
+ *  them from the chain, the sheet stands. */
 export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt, cards: CollectedCard[]): EventSheet {
-  if (cards.every((c) => c.lanes?.every((l) => l.side !== "debt" || l.atBlock))) return sheet;
+  if (cards.every((c) => c.lanes?.every((l) => l.side !== "debt" || l.stated))) return sheet;
   return {
     ...sheet,
     sides: sheet.sides.map((s) =>
       s.side !== "debt" || s.icons.length + s.rows.length + (s.assets?.length ?? 0) === 0
         ? s
-        : debtUnseen({ ...s, carry: s.carry.map((r) => unseenBalance(r, unseen)) }, unseen, (r) =>
-            r.key.startsWith("after-"),
-          ),
+        : {
+            ...debtUnseen({ ...s, carry: s.carry.map((r) => unseenBalance(r, unseen)) }, unseen),
+            // The others are what each event moved.
+            assets: s.assets?.map((r) => (r.key.startsWith("after-") ? unseenBalance(r, unseen) : r)),
+          },
     ),
   };
 }

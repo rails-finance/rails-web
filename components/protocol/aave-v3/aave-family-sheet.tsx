@@ -1028,7 +1028,7 @@ export function aaveGroupLanes(lanes: AaveRowLane[], label: string): GroupLane[]
       price,
       priceBlock: l.block ?? null,
       priceNote: rowPriceNote(l.symbol, l.priceField, l.block),
-      atBlock: l.chain,
+      stated: l.chain,
       fmt: fmtPositionAmount,
     };
   });

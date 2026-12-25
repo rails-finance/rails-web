@@ -84,12 +84,12 @@ test("Compound V3: a row that states the base balance keeps its figures", () => 
 });
 
 test("a group's balances in the asset the events miss read —, and another asset's stay", () => {
-  const { listed, unlisted, atBlock } = got.group;
+  const { listed, unlisted, stated } = got.group;
   assert.deepEqual(listed.after, { DAI: "0", USDC: "0", GHO: "20" });
   assert.deepEqual([unlisted.total, unlisted.after], ["—", { DAI: "—", USDC: "0", GHO: "20" }]);
   assert.deepEqual(unlisted.before, { ...listed.before, DAI: "—" });
   assert.deepEqual(unlisted.legs, listed.legs, "what each event moved is known");
-  assert.deepEqual(atBlock, listed, "balances read from the chain at each block have every debt");
+  assert.deepEqual(stated, listed, "balances read from the chain at each block have every debt");
   // The missing asset at 0 and at 3; another asset; one read at the block; a supply.
   assert.deepEqual(got.ends, [null, "0", null, "0", "0"]);
 });
@@ -125,4 +125,28 @@ test("the Explanation says nothing of the whole debt, and gives the reason once"
 
 test("a group's Explanation gives the reason in place of what the debt went from and to", () => {
   assert.deepEqual(got.groupSays, [["The debt went from 2,000 to 1,000 USDC."], [whyIn("DAI")]]);
+});
+
+test("Compound V2: a balance the event's log states is kept, and a carried one reads —", () => {
+  let kept = 0;
+  let carried = 0;
+  let cleared = 0;
+  for (const [name, [was, now]] of Object.entries(got.v2))
+    was.forEach((w, n) => {
+      const e = now[n];
+      if (!w.rows) return;
+      const at = `${name} ${n} ${w.type} ${w.market}`;
+      assert.equal(e.total, "—", at);
+      const states = w.market === "DAI" && ["borrow", "repay", "liquidation"].includes(w.type);
+      const { DAI: before, ...others } = w.rows;
+      const { DAI: after, ...othersNow } = e.rows;
+      assert.deepEqual(othersNow, others, `${at}: another asset's stay`);
+      assert.equal(after, before == null || states ? before : "—", at);
+      if (before != null) states ? kept++ : carried++;
+      // Repaid in full: listed as owed none of only where the log says so.
+      assert.equal(e.repaid.includes("DAI"), states && w.repaid.includes("DAI"), at);
+      if (e.repaid.includes("DAI")) cleared++;
+    });
+  assert.ok(kept > 0 && carried > 0 && cleared > 0, `${kept} kept, ${carried} carried, ${cleared} cleared`);
+  assert.deepEqual(got.v2EndsNow, [["5", "0"]], "a group's ends are its first and last rows' own");
 });

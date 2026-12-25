@@ -10,10 +10,19 @@ import { listWords } from "@/lib/shared/flows-sum";
 export interface UnseenDebt {
   why: string;
   /** Whether an asset is one of them: by the key its family's rows use (a token
-   *  or market) where both have one, and then by
-   *  nothing else (two markets can share a symbol), else by symbol. */
+   *  or market) where both have one (two markets can share a symbol), else by
+   *  symbol. */
   has: (asset: { key?: string | null; symbol: string }) => boolean;
 }
+
+/** The one rule for a balance on a past event or at a group's end. `stated`:
+ *  the event's log states it, or it was read from the chain at the event's
+ *  block; it is kept. One carried from an earlier event or summed from the
+ *  events reads "—" in an asset the missing debt is in. */
+export const balanceUnseen = (
+  unseen: UnseenDebt,
+  balance: { key?: string | null; symbol: string; stated?: boolean },
+): boolean => !balance.stated && unseen.has(balance);
 
 const UnseenDebtContext = createContext<UnseenDebt | null>(null);
 export const useUnseenDebt = () => useContext(UnseenDebtContext);

@@ -57,7 +57,7 @@ import {
 import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
 import { heldParts } from "@/lib/shared/figure-tabs";
 import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
-import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
+import { balanceUnseen, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { tipWithout, WithoutLine } from "@/components/shared/partial-total";
 import { exactNumber } from "@/lib/utils/format";
 import { signedCents, type PartialTotal } from "@/lib/shared/sheet-usd-rows";
@@ -252,12 +252,11 @@ export const SHEET_WORDS = {
  *  (Morpho, Fluid): its total states the amount in the asset column. */
 export const SHEET_NO_USD = { none: "" };
 
-/** A balance of an asset the live read finds a debt in: the events may miss
- *  part of it, so it is not stated. By symbol, the one name every family's
- *  rows and debts share. */
-export function unseenBalance<R extends SheetRow>(r: R, unseen: UnseenDebt): R {
+/** A balance's row by the rule in `balanceUnseen`. By symbol, the one name
+ *  every family's rows and debts share. */
+export function unseenBalance<R extends SheetRow>(r: R, unseen: UnseenDebt, stated = false): R {
   const symbol = r.amount?.symbol;
-  if (!r.amount || !symbol || !unseen.has({ symbol })) return r;
+  if (!r.amount || !symbol || !balanceUnseen(unseen, { symbol, stated })) return r;
   return {
     ...r,
     amount: {
@@ -277,12 +276,11 @@ const DUST = 1e-6;
 /** The debt side where the live read finds a debt the events do not show
  *  (components/shared/unlisted-debt-context.tsx): the debts in other assets
  *  keep their rows, a sole one its amount in a row, and no total is stated.
- *  `isBalance`: which of the side's asset rows are balances (a group's are its
- *  members' moves too). */
+ *  `stated`: whether the event states the balance in an asset. */
 export function debtUnseen(
   s: SheetSide,
   unseen: UnseenDebt,
-  isBalance: (r: SheetRow) => boolean = () => true,
+  stated: (symbol: string) => boolean = () => false,
 ): SheetSide {
   const { why } = unseen;
   const dash = (f: SheetFigure | undefined) =>
@@ -304,8 +302,8 @@ export function debtUnseen(
     ...s,
     carry: s.carry.map((r) => (r.key === "last" ? noTotal(r) : r)),
     before: s.before && noTotal(s.before),
-    assets: assets?.map((r) => (isBalance(r) ? unseenBalance(r, unseen) : r)),
-    repaid: s.repaid?.filter((symbol) => !unseen.has({ symbol })),
+    assets: assets?.map((r) => unseenBalance(r, unseen, stated(r.amount?.symbol ?? ""))),
+    repaid: s.repaid?.filter((symbol) => !balanceUnseen(unseen, { symbol, stated: stated(symbol) })),
     total: { none: "—" },
     totalAmount: undefined,
     totalTip: why,

@@ -6,7 +6,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { ExactTip } from "@/components/shared/amount-text";
-import { useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
+import { balanceUnseen, useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { SheetCollectContext, type CollectedCard, type GroupLane } from "@/components/shared/group-sheet";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -35,7 +35,7 @@ interface EndRow {
   side: GroupEnd["side"];
   /** The token or market the row's state names. */
   asset?: string | null;
-  atBlock?: boolean;
+  stated?: boolean;
   /** Why its ends state nothing. */
   why?: string;
 }
@@ -63,7 +63,7 @@ const fromState = (e: GroupEnd, [lo, hi]: [number, number]): EndRow => {
     address: e.address,
     side: e.side,
     asset: e.asset,
-    atBlock: e.atBlock,
+    stated: e.stated,
     before: at(e.before, "before"),
     after: at(e.after, "after"),
   };
@@ -81,7 +81,7 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
       address: l.address,
       side: l.side,
       asset: l.address,
-      atBlock: l.atBlock,
+      stated: l.stated,
       before: null,
       after: null,
     };
@@ -92,11 +92,10 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
   return [...rows.values()];
 };
 
-/** A balance in an asset the live read finds a missing debt in reads "—" at
- *  both ends, unless it was read from the chain at the block. */
+/** Both ends of each balance, by the rule in `balanceUnseen`. */
 export const endsUnseen = (rows: EndRow[], unseen: UnseenDebt | null): EndRow[] =>
   rows.map((r) =>
-    unseen && r.side === "debt" && !r.atBlock && unseen.has({ key: r.asset, symbol: r.symbol })
+    unseen && r.side === "debt" && balanceUnseen(unseen, { key: r.asset, symbol: r.symbol, stated: r.stated })
       ? { ...r, before: null, after: null, why: unseen.why }
       : r,
   );

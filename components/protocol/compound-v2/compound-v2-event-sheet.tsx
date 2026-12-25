@@ -487,7 +487,9 @@ export function useCompoundV2Sheet({
         moves(side),
         eventId,
       );
-      return side === "debt" && unseen ? debtUnseen(drawn, unseen) : drawn;
+      // A borrow's, repay's or liquidation's log states the debt after it in its market.
+      const stated = (symbol: string) => ctx.debtAfter != null && symbol === ctx.marketSymbol;
+      return side === "debt" && unseen ? debtUnseen(drawn, unseen, stated) : drawn;
     });
     // Risk and Limits: the Comptroller at the event's block, which the page
     // does not read.

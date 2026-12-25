@@ -245,13 +245,13 @@ const debtLane = (symbol, address, before, after) => ({
   price: 1,
   fmt: String,
 });
-const laneCards = (atBlock) =>
+const laneCards = (stated) =>
   [
     ["a", debtLane("DAI", "0xda1", 50, 7)],
     ["b", debtLane("USDC", "0xa0b", 90, 0)],
     ["c", debtLane("GHO", "0x40d", 70, 20)],
     ["d", debtLane("DAI", "0xda1", 7, 0)],
-  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, atBlock }] }));
+  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, stated }] }));
 const lanes = mergeLaneSheet(laneCards(false), "Repays");
 const groupDebt = (sheet) => {
   const d = sheet.sides.find((s) => s.side === "debt");
@@ -276,7 +276,7 @@ const ends = endsUnseen(
     end("DAI", "0xda1", "0"),
     end("USDC", "0xa0b", "0"),
     end("DAI", "0xda1", "3"),
-    end("DAI", null, "0", { atBlock: true }),
+    end("DAI", null, "0", { stated: true }),
     end("DAI", "0xda1", "0", { side: "collateral" }),
   ],
   unseenIn("DAI"),
@@ -387,6 +387,59 @@ const cellsOf = (unlisted) => {
   return { sheet: opened.sheet == null, cells: Object.fromEntries(opened.cells.map((c) => [c.key, text(c)])) };
 };
 
+// Compound V2's debts after each event of one history, without a missing DAI
+// debt and with one: a borrow's or repay's log states its market's.
+const v2All = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v2-flows.json", "utf8")).fixtures;
+const { folderEnds } = await import("@/lib/shared/group-ends");
+const v2Debts = (name, unlisted) => {
+  const x = v2All.find((y) => y.name === name);
+  const r = compoundV2FlowRows(x.events, new Map([...compoundV2RowPrices(x.events), ...Object.entries(x.prices)]));
+  const o = { ...opts, now: x.events.at(-1).timestamp + 60 };
+  const replay = C.ctokenFlowReplay(r, o);
+  const focus = {
+    model: buildFlowModel(C.ctokenFlowTimeline(r, o)),
+    events: C.ctokenFocusEvents(replay),
+    read: "done",
+  };
+  const ledger = { states: C.ctokenEventStates(replay), brand: "Compound" };
+  return x.events.map((e) => {
+    let sheet;
+    const Read = () => {
+      sheet = useCompoundV2Sheet({ ctx: e.context.data, eventId: e.id, label: "Event" });
+      return null;
+    };
+    renderToStaticMarkup(
+      h(
+        UnseenDebtProvider,
+        { debts: unlisted ? [{ key: "dai", symbol: "DAI" }] : [] },
+        h(FlowFocusContext.Provider, { value: focus }, h(CTokenLedgerContext.Provider, { value: ledger }, h(Read))),
+      ),
+    );
+    const debt = sheet?.sides.find((y) => y.side === "debt");
+    return {
+      type: e.context.data.eventType,
+      market: e.context.data.marketSymbol,
+      total: debt && (debt.total.none ?? debt.total.text),
+      rows: debt && Object.fromEntries((debt.assets ?? []).map((a) => [a.amount.symbol, a.amount.text])),
+      repaid: debt?.repaid ?? [],
+    };
+  });
+};
+const v2 = Object.fromEntries(
+  ["open-interest", "closed-repaid-transfers"].map((n) => [n, [v2Debts(n, false), v2Debts(n, true)]]),
+);
+// A Compound V2 group's ends are the first and last rows' own.
+const v2Folder = {
+  stateBefore: { "debt:dai": "5" },
+  stateAfter: { "debt:dai": "0" },
+  legs: [{ verb: "Repaid", asset: "dai", assetKeyKind: "marketKey", symbol: "DAI", decimals: 0 }],
+};
+const v2Ends = folderEnds(v2Folder, false);
+const v2EndsNow = endsUnseen(
+  v2Ends.map((e) => ({ ...e, key: "k", before: { value: e.before }, after: { value: e.after } })),
+  { why: "", has: () => true },
+).map((e) => [e.before?.value ?? null, e.after?.value ?? null]);
+
 console.log(
   JSON.stringify({
     ...Object.fromEntries(
@@ -417,11 +470,13 @@ console.log(
     group: {
       listed: groupDebt(lanes),
       unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(false))),
-      atBlock: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true))),
+      stated: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true))),
     },
     ends,
     says,
     groupSays,
+    v2,
+    v2EndsNow,
     cells: [cellsOf(false), cellsOf(true)],
   }),
 );

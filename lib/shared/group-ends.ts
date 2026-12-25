@@ -14,9 +14,9 @@ export interface GroupEnd {
   decimals: number;
   /** What the state's key names after its colon: a token, or a market. */
   asset: string | null;
-  /** The market's balance of the account at the event's block, which has
-   *  every debt: Compound V3's base. */
-  atBlock: boolean;
+  /** The end's event states the balance (`balanceUnseen`): Compound V3's base,
+   *  and Compound V2's debt, which only a row whose log has it stores. */
+  stated: boolean;
   /** Base units; null where the end's event states no such balance. */
   before: string | null;
   after: string | null;
@@ -72,7 +72,7 @@ export function folderEnds(folder: ServedFolder, aave: boolean): GroupEnd[] {
       before: raw(before?.[key]),
       after: raw(after?.[key]),
       asset: asset ?? null,
-      atBlock: name === "base",
+      stated: name === "base" || (name === "debt" && leg.assetKeyKind === "marketKey"),
       orPrincipal: aave,
     });
   }
