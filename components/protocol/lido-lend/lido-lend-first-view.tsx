@@ -409,6 +409,8 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
   const pos = live?.position;
   const slots = cardFirstViewSlots({
     card: overviewCard(card, side, life, m, live, figures),
+    // The debt is null where the market's totals were not read.
+    empty: [...(b?.collateral.n === 0 ? ["collateral"] : []), ...(noDebt ? ["debt"] : [])],
     hook: "lido-lend-first-view",
     noun: POSITION_NOUN["lido-lend"],
     heading: {
@@ -503,7 +505,10 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
   const drawn: FirstViewSlots = open
     ? {
         ...slots,
-        headlines: slots.headlines.map((h) => ({ ...h, said: amounts[h.hook] ?? h.said })),
+        headlines: slots.headlines.map((h) => ({
+          ...h,
+          said: amounts[h.hook] ?? h.said,
+        })),
         figures: side === "borrow" ? slots.figures : supplyFigures(life, m, live, supplyNow, missing),
       }
     : {

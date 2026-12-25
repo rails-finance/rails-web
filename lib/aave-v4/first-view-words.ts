@@ -24,6 +24,7 @@ export const aaveV4FirstViewWords = (spoke: string) =>
     suppliedOnly: `This position on Aave V4 (${spoke} spoke) supplies {supplied} and owes nothing.`,
     /** Its collateral is not known until the spoke is read. */
     owesOnly: `This position on Aave V4 (${spoke} spoke) owes {debt}.`,
+    collateralUnread: "Its collateral was not read.",
     /** Nothing the page has read says whether the position is open. */
     openUnread: `The page has not read whether this position on Aave V4 (${spoke} spoke) still holds anything.`,
     outcome: "Outcome",

@@ -363,6 +363,7 @@ process.stdout.write(
     asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
     v2Deprecated: v2(),
     v2NoDebt: v2({ debt: { current: 0, peak: 12000 }, batch: { isMember: false, manager: null } }),
+    v2OwesOnly: v2({ collateral: { amount: 0, peakAmount: 10 } }),
     v2Closed: v2({ status: "closed" }),
     asymmetryNoDebt: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED, debt: 0 }, 0),
     // Read live, its branch's price missing and not.

@@ -40,7 +40,7 @@ import type {
 } from "@/components/shared/first-view/slots";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
-import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
+import { FIRST_VIEW_NAMED_UNITS, NOT_READ } from "@/components/shared/first-view/slots";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -388,22 +388,103 @@ function listed(parts: ReactNode[]): ReactNode {
   ));
 }
 
+/** What the summary can say of a side: its amount, that it is nothing, that
+ *  the page did not read it, or that it has no price. Undefined while it is
+ *  being read. */
+type SideState = "known" | "none" | "unread" | "unpriced";
+
+function sideState(h: FirstViewHeadline): SideState | undefined {
+  if (h.pending || h.noticed) return undefined;
+  if (h.none) return "none";
+  if (h.said != null || (!h.unavailable && h.value != null && h.value !== "—")) return "known";
+  return h.unavailable && h.value !== "—" && h.value !== NOT_READ ? "unpriced" : "unread";
+}
+
+const SUPPLIED = "Supplied";
+
+/** The two sides in words: "holds 25 WETH of collateral and 12K DAI of debt".
+ *  A side with nothing in it says so ("owes 12K DAI, with nothing supplied"),
+ *  and `missing` says a side whose amount is not known. Null where neither
+ *  side has an amount. */
+function sidesInWords(slots: FirstViewSlots): { said: ReactNode; missing: string[] } {
+  const debt = slots.headlines.find((h) => h.hook === "debt");
+  const held = slots.headlines.find((h) => h !== debt);
+  const holds = held && sideState(held);
+  const owes = debt ? sideState(debt) : slots.debt;
+  const past = slots.past === true;
+  const verb = { hold: past ? "held" : "holds", owe: past ? "owed" : "owes", supply: past ? "supplied" : "supplies" };
+  const amount = (h: FirstViewHeadline) => h.said ?? h.value;
+  const name = held && inSentence(held.label);
+  const supplied = held != null && /^supplied/i.test(held.label);
+  const nothingHeld = supplied ? "nothing supplied" : `no ${name}`;
+  const missing = [
+    { state: holds, side: held?.label === SUPPLIED ? "supplied assets" : name },
+    { state: owes, side: debt ? inSentence(debt.label) : "debt" },
+  ].flatMap(({ state, side }) => {
+    if (state !== "unread" && state !== "unpriced") return [];
+    const many = side?.endsWith("s");
+    return [
+      `Its ${side} ${state === "unread" ? `${many ? "were" : "was"} not read` : `${many ? "have" : "has"} no price`}.`,
+    ];
+  });
+  // With neither read, whether the position is open is not known either.
+  if (holds === "unread" && owes === "unread") return { said: "has balances that were not read", missing: [] };
+  const said = ((): ReactNode => {
+    if (held && holds === "known") {
+      const lead =
+        held.label === SUPPLIED ? (
+          <>
+            {verb.supply} {amount(held)}
+          </>
+        ) : (
+          <>
+            {verb.hold} {amount(held)} of {name}
+          </>
+        );
+      if (owes === "none")
+        return (
+          <>
+            {lead} and {verb.owe} nothing
+          </>
+        );
+      if (!debt || owes !== "known") return lead;
+      if (held.label === SUPPLIED)
+        return (
+          <>
+            {lead} and {verb.owe} {amount(debt)}
+          </>
+        );
+      return (
+        <>
+          {lead} and {amount(debt)} of {inSentence(debt.label)}
+        </>
+      );
+    }
+    if (debt && owes === "known")
+      return (
+        <>
+          {verb.owe} {amount(debt)}
+          {holds === "none" && `, with ${nothingHeld}`}
+        </>
+      );
+    if (holds === "none")
+      return owes === "none" ? `${verb.hold} nothing and ${verb.owe} nothing` : `has ${nothingHeld}`;
+    return owes === "none" ? `${verb.owe} nothing` : null;
+  })();
+  return { said, missing };
+}
+
 /** The shared summary (Miles, 15 Dec 2026: "shared with overrides"): the
  *  position in words from its slots, its headlines and its first two
  *  figures. A family passes `summary` to say more. `following`: the close
  *  of a history, which has named the position, said as one sentence. */
 export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
-  const { heading, headlines, figures, noun } = slots;
+  const { heading, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
   // An amount or figure still being read waits for its read; the summary
   // says what has come.
-  const held = headlines
-    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
-    .map((h) => (
-      <Fragment key={h.hook}>
-        {h.said ?? h.value} of {inSentence(h.label)}
-      </Fragment>
-    ));
+  const sides = sidesInWords(slots);
+  const missing = sides.missing.length > 0 && ` ${sides.missing.join(" ")}`;
   // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
     if (f.pending || (f.unavailable && f.said == null)) return false;
@@ -418,22 +499,16 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
   if (following)
     return (
       <>
-        Today it holds {listed(held)}
-        {said.length > 0 && <>; {listed(said)}</>}.
+        Today it {sides.said ?? "is open"}
+        {said.length > 0 && <>; {listed(said)}</>}.{missing}
       </>
     );
   return (
     <>
       {slots.past ? "At the last event we hold, this" : "This"} {unit} on {heading.protocol.label}
       {heading.market ? ` (${heading.market.label})` : ""}
-      {held.length > 0 ? (
-        <>
-          {slots.past ? " held " : " holds "}
-          {listed(held)}.
-        </>
-      ) : (
-        "."
-      )}
+      {sides.said != null ? <> {sides.said}.</> : missing ? " is open." : "."}
+      {missing}
       {said.length > 0 && <> {listed(said)}.</>}
     </>
   );
@@ -498,7 +573,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               </div>
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
-                  <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                  <p className="text-[15px] leading-7 text-rb-500" data-anatomy="Z1.5" data-first-view-summary="">
                     {history ? (
                       <FirstViewHistorySummary history={history} />
                     ) : (

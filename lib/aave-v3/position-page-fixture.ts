@@ -15,7 +15,8 @@ import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position"
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each):
  *  `emptied` is the sample where the Pool finds neither side, `debt-not-listed`
- *  one whose events show no debt and whose Pool read finds one. */
+ *  one whose events show no debt and whose Pool read finds one, `no-debt`
+ *  one where both show none. */
 export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "closed",
@@ -24,6 +25,7 @@ export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "liquidated-last",
   "emptied",
   "debt-not-listed",
+  "no-debt",
 ]);
 
 /** The rail-map fixture beside each page fixture: its account's answer

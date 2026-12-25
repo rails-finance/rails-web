@@ -55,6 +55,8 @@ interface AccountProps {
   card: PositionCardSlots;
   hook: string;
   noun: string;
+  /** The open heads whose side the balances state as nothing, by id. */
+  empty: readonly string[];
   protocol: { icon: string; name: string };
   /** Null until the page's Pool read lands. */
   chain: AaveFamilyAccountRead | null;
@@ -202,6 +204,17 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
 export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]): boolean =>
   card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
 
+/** The empty heads of a family whose balances are lists of what each side
+ *  holds. An account with no state recorded has empty lists that say nothing. */
+export const emptySides = (v: {
+  status: string;
+  supplies: readonly unknown[];
+  borrows: readonly unknown[];
+}): string[] =>
+  v.status === "unread"
+    ? []
+    : [...(v.supplies.length === 0 ? ["collateral"] : []), ...(v.borrows.length === 0 ? ["debt"] : [])];
+
 export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain, said } = p;
   const coll = chain?.totalCollateralUsd ?? null;
@@ -236,6 +249,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
           ? "price unavailable"
           : undefined),
     card: p.card,
+    empty: p.empty,
     hook: p.hook,
     noun: p.noun,
     heading: {
