@@ -588,6 +588,30 @@ for (const [how, was, event] of [
     await ctx.close();
   });
 
+test("a filter taken off brings the chosen day's row into view after the reader scrolled", { skip }, async () => {
+  const { ctx, page } = await open({ count: 900 });
+  const filter = () => page.evaluate(() => window.t.filter("withdraw"));
+  // The one event of its day, hidden, then its day chosen.
+  const day = await page.evaluate(() => window.t.dayOf("withdraw"));
+  await filter();
+  await page.waitForTimeout(400);
+  await page.evaluate((d) => window.t.pane().seek(d, "scroll"), day);
+  await page.waitForTimeout(800);
+  await page.mouse.move(300, 600);
+  await page.mouse.wheel(0, 4000);
+  await page.waitForTimeout(500);
+  await filter();
+  await page.waitForTimeout(1200);
+  const got = await page.evaluate(() => {
+    const at = document.querySelector("[data-pane-at]");
+    const { top, bottom } = at.getBoundingClientRect();
+    return { id: at.closest("[data-event-id]").dataset.eventId, seen: top >= 0 && bottom <= window.innerHeight };
+  });
+  assert.match(got.id, /^withdraw/);
+  assert.ok(got.seen);
+  await ctx.close();
+});
+
 test("members the reader presses for open where the press was", { skip }, async () => {
   const { ctx, page, show } = await open({ paged: true, count: 900 });
   await show();

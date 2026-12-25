@@ -647,6 +647,7 @@ export function usePaneSelect<R>({
     // The filters changed: a step or a jump still waiting is not taken, and the
     // row chosen before it stays.
     dropWait.current = () => {
+      ask();
       waits.drop();
       waiting = null;
       if (!grouped) return;
