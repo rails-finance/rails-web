@@ -27,7 +27,7 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
-import { receiptIn } from "./lib/prov-inspector.mjs";
+import { ARMED, receiptIn } from "./lib/prov-inspector.mjs";
 
 const PAGES = [
   ["Aave V3 Core", "/ethereum/aave-v3/markets?market=core", "/api/chain/aave-v3/market"],
@@ -91,21 +91,40 @@ async function figure(page, label) {
   const value = ((await dd.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
   const without = (await dd.locator("[data-total-unpriced]").allTextContents()).map((t) => t.trim());
   // A RevealTip opens on a click or a tap, never on hover; Escape shuts it.
+  // While the inspector is armed a click on a traced value traces it and the
+  // tip stays shut, and a click inside the hydration window is lost, so the
+  // inspector is put down first and the click is tried up to three times.
+  // `tipWhy` says what was seen where no tip opened.
   let tip = "";
+  let tipWhy = "";
   const reveal = dd.locator("[data-reveal-tip]").first();
-  if ((await reveal.count()) > 0) {
-    await reveal.click().catch(() => {});
-    tip = (
-      (await reveal
-        .locator('[role="tooltip"]')
-        .first()
-        .innerText({ timeout: 3000 })
-        .catch(() => "")) ?? ""
-    ).replace(/\s+/g, " ");
+  if ((await reveal.count()) === 0) tipWhy = "no [data-reveal-tip] in the figure";
+  else {
+    const armed = (await page.locator(`${ARMED}:visible`).count()) > 0;
+    if (armed) {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+    }
+    const bubble = reveal.locator('[role="tooltip"]').first();
+    let tries = 0;
+    for (; tries < 3 && !tip; tries++) {
+      await reveal.click().catch(() => {});
+      if (
+        await bubble.waitFor({ state: "visible", timeout: 2000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        tip = ((await bubble.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
+      else await page.waitForTimeout(500);
+    }
+    if (!tip)
+      tipWhy = `${tries} clicks, aria-expanded ${await reveal.getAttribute("aria-expanded")}, inspector ${armed ? "armed at the start" : "not armed"}${(await page.locator(".prov-inspect-pop").count()) > 0 ? ", a receipt opened" : ""}`;
     await page.keyboard.press("Escape");
     await page.waitForTimeout(150);
   }
-  return { value, without, tip };
+  return { value, without, tip, tipWhy };
 }
 
 /** The market's (i): its words, opened where they are not on the page. */
@@ -175,7 +194,11 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
       );
     else check(`${tag}: ${side} states a dollar total`, /\$[\d,.]+/.test(f.value), f.value);
     if (list.length)
-      check(`${tag}: ${side}'s tip names each one`, f.tip.includes(noPriceWords(list)), f.tip || "no tip opened");
+      check(
+        `${tag}: ${side}'s tip names each one`,
+        f.tip.includes(noPriceWords(list)),
+        f.tip || `no tip opened: ${f.tipWhy}`,
+      );
   }
 
   const alike = reserves.every((r) => priced(r) || r.supplied > 0 === r.borrowed > 0);
@@ -188,7 +211,7 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
     check(
       `${tag}: utilisation's tip says why: ${why}`,
       (util?.tip ?? "").includes(`Not stated: ${why}.`),
-      util?.tip || "no tip opened",
+      util?.tip || `no tip opened: ${util?.tipWhy}`,
     );
   } else if (out.supplied.length) {
     check(
