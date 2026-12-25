@@ -364,7 +364,7 @@ function MarketSection({
     live: flowLive,
     chain,
     chartsShown: flowChartsShown,
-    viewed: eventId && decodeURIComponent(eventId),
+    viewed: eventId && decodeEventId(eventId),
     chartsByPanel: true,
   });
 

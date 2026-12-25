@@ -197,8 +197,9 @@ export function compoundFlowEvents(
 }
 
 /** The blocks whose prices the replay needs read, newest first, each once,
- *  at most `cap`. */
-export function compoundPriceBlocks(events: CompoundFlowEvent[], cap = 250): number[] {
+ *  at most `cap`. The viewed event's stands in for the oldest where the cap
+ *  leaves it out. */
+export function compoundPriceBlocks(events: CompoundFlowEvent[], cap = 250, viewed: number | null = null): number[] {
   const out: number[] = [];
   const seen = new Set<number>();
   for (let i = events.length - 1; i >= 0 && out.length < cap; i--) {
@@ -207,6 +208,7 @@ export function compoundPriceBlocks(events: CompoundFlowEvent[], cap = 250): num
     seen.add(b);
     out.push(b);
   }
+  if (viewed != null && !seen.has(viewed)) out.splice(cap - 1, 1, viewed);
   return out;
 }
 

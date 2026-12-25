@@ -26,8 +26,14 @@ export async function resolve(specifier, context, next) {
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const { fetchCometEventPrices } = await import("../../lib/api/fetch-compound-event-prices.ts");
-const { compoundFlowFacts, compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents, compoundSideBalances } =
-  await import("../../lib/compound/flows.ts");
+const {
+  compoundPriceBlocks,
+  compoundFlowFacts,
+  compoundFlowReplay,
+  compoundFlowTimeline,
+  compoundFocusEvents,
+  compoundSideBalances,
+} = await import("../../lib/compound/flows.ts");
 const { noTotalWords } = await import("../../lib/shared/sheet-usd-rows.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 
@@ -75,12 +81,47 @@ test("the archive is asked for the blocks not stored, and after a failed stored 
     asked = [];
     assert.equal((await read(life, null)).prices.size, 0);
     assert.deepEqual(asked, ["stored", "stored"], "a position page asks the archive nothing");
+    asked = [];
+    assert.deepEqual([...(await read(life, 7)).prices.keys()], [7], "a viewed block the list leaves out");
+    assert.deepEqual(asked, ["stored", "stored", 7]);
     // Arbitrum has no stored prices.
     asked = [];
     assert.equal((await read([5, 6], null, "arbitrum")).prices.size, 2);
     assert.deepEqual(asked, [5, 6]);
   } finally {
     globalThis.fetch = was;
+  }
+});
+
+test("a read with no answer by its limit has failed", async () => {
+  const was = globalThis.fetch;
+  const timeout = AbortSignal.timeout;
+  const asked = [];
+  AbortSignal.timeout = (ms) => {
+    assert.equal(ms, 15_000);
+    return timeout.call(AbortSignal, 5);
+  };
+  // Held open: the limit's own timer does not keep the test running.
+  const open = setInterval(() => {}, 1000);
+  globalThis.fetch = (url, init) =>
+    new Promise((_, no) => {
+      asked.push(new URL(url, "http://x").pathname);
+      init.signal.addEventListener("abort", () => no(init.signal.reason));
+    });
+  try {
+    const got = await fetchCometEventPrices({
+      deployment: "ethereum",
+      market: { key: "slow", comet: "0xc" },
+      blocks: [1, 2],
+      assets: [base],
+      viewed: 2,
+    });
+    assert.equal(got.prices.size, 0);
+    assert.deepEqual(asked, ["/api/compound/prices-at", "/api/chain/compound/prices-at-block"]);
+  } finally {
+    clearInterval(open);
+    globalThis.fetch = was;
+    AbortSignal.timeout = timeout;
   }
 });
 
@@ -116,6 +157,14 @@ const events = (rows) =>
     prices,
     factors: null,
   }));
+
+test("the viewed event's block is read where the newest blocks leave it out", () => {
+  const life = events(Array.from({ length: 6 }, (_, i) => [i, null]));
+  const blocks = life.map((e) => e.block).reverse();
+  assert.deepEqual(compoundPriceBlocks(life, 3), blocks.slice(0, 3));
+  assert.deepEqual(compoundPriceBlocks(life, 3, blocks[1]), blocks.slice(0, 3));
+  assert.deepEqual(compoundPriceBlocks(life, 3, blocks[5]), [blocks[0], blocks[1], blocks[5]]);
+});
 
 test("an event with no price takes one within 7 days and says why, else has no dollars", () => {
   const rows = events([

@@ -21,6 +21,8 @@ const READS_AT_ONCE: Record<CompoundDeploymentKey, number> = { ethereum: 6, base
  *  bursts. */
 const RETRY: Record<CompoundDeploymentKey, boolean> = { ethereum: false, base: false, arbitrum: true };
 const RETRY_BACKOFF_MS = 800;
+/** A read with no answer by then has failed. */
+const READ_MS = 15_000;
 
 /** One block's read: the prices, and an ETH-quoted Comet's two factors. */
 type PricesAt = { prices: Record<string, number>; factors: Record<string, CometFactor> };
@@ -28,7 +30,7 @@ const cache = new Map<string, Promise<PricesAt | null>>();
 
 /** Comet's oracle prices at one block, cached for the page's life (a past
  *  block's answer never changes); null where the read failed. */
-function loadPricesAt(
+export function loadPricesAt(
   deployment: CompoundDeploymentKey,
   market: string,
   block: number,
@@ -38,7 +40,7 @@ function loadPricesAt(
   let p = cache.get(url);
   if (!p) {
     const once = () =>
-      fetch(url)
+      fetch(url, { signal: AbortSignal.timeout(READ_MS) })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) =>
           d?.prices && typeof d.prices === "object"
@@ -87,10 +89,12 @@ export async function fetchCometEventPrices(p: {
   if (blocks.length === 0) return out;
   let list = [...blocks];
   if (COMPOUND_STORED[deployment]) {
+    // One limit for both asks.
+    const limit = AbortSignal.timeout(READ_MS);
     const readStored = () =>
-      fetchStoredCometPrices(COMPOUND_CHAIN_ID[deployment], market.comet, blocks).catch(() => null);
+      fetchStoredCometPrices(COMPOUND_CHAIN_ID[deployment], market.comet, blocks, limit).catch(() => null);
     let stored = await readStored();
-    if (!stored && !stopped?.()) {
+    if (!stored && !limit.aborted && !stopped?.()) {
       await new Promise((go) => setTimeout(go, RETRY_STORED_MS));
       if (!stopped?.()) stored = await readStored();
     }
@@ -104,7 +108,7 @@ export async function fetchCometEventPrices(p: {
       }
       const missing = new Set(stored.missing);
       list = blocks.filter((b) => missing.has(b));
-    } else list = blocks.filter((b) => b === viewed);
+    } else list = viewed != null ? [viewed] : [];
   }
   let next = 0;
   const worker = async () => {

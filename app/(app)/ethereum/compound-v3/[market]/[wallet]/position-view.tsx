@@ -70,6 +70,7 @@ import { CompoundV3PositionPage } from "@/components/protocol/compound/position-
 import { DetailMenu } from "@/components/shared/position-card";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 import type { CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { useCompoundFlows, type CompoundFixturePrices } from "@/hooks/useCompoundFlows";
 import type { CompoundLive } from "@/lib/compound/flows";
@@ -337,7 +338,7 @@ export default function CompoundPositionView({
     live: flowLive,
     chain,
     chartsShown: asking.asked,
-    viewed: eventId && decodeURIComponent(eventId),
+    viewed: eventId && decodeEventId(eventId),
     fixturePrices,
   });
   const levels = usePriceLevels(asking, levelsRead(flows));

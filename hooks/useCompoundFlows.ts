@@ -33,12 +33,18 @@ import {
   compoundFlowTimeline,
   compoundFocusEvents,
   compoundPriceBlocks,
+  replayedIndex,
   type CompoundFlowFacts,
   type CompoundFlowReplay,
   type CompoundLive,
 } from "@/lib/compound/flows";
 import type { CometFactor } from "@/lib/compound/at-block-prices";
-import { COMPOUND_CHAIN_ID, COMPOUND_STORED, fetchCometEventPrices } from "@/lib/api/fetch-compound-event-prices";
+import {
+  COMPOUND_CHAIN_ID,
+  COMPOUND_STORED,
+  fetchCometEventPrices,
+  loadPricesAt,
+} from "@/lib/api/fetch-compound-event-prices";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
@@ -140,7 +146,12 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     () => (source ? compoundFlowEvents(source, market.baseToken, market.baseDecimals) : []),
     [source, market.baseToken, market.baseDecimals],
   );
-  const blocks = useMemo(() => compoundPriceBlocks(bare, COMPOUND_PRICE_READS), [bare]);
+  const { fixturePrices, viewed } = p;
+  const viewedBlock = useMemo(
+    () => (viewed ? (bare.find((e) => e.id === viewed)?.block ?? null) : null),
+    [bare, viewed],
+  );
+  const blocks = useMemo(() => compoundPriceBlocks(bare, COMPOUND_PRICE_READS, viewedBlock), [bare, viewedBlock]);
   const assets = useMemo(() => compoundAssets(bare, market.baseToken), [bare, market.baseToken]);
   const blocksKey = `${p.deployment}:${market.key}:${assets.join(",")}:${blocks.join(",")}`;
   const [prices, setPrices] = useState<{
@@ -148,7 +159,6 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     map: Map<number, Record<string, number>>;
     factors: Map<number, Record<string, CometFactor>>;
   } | null>(null);
-  const { fixturePrices, viewed } = p;
   useEffect(() => {
     if (source == null) return;
     if (fixturePrices) {
@@ -161,7 +171,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       market,
       blocks,
       assets,
-      viewed: (viewed && source.find((e) => e.id === viewed)?.blockNumber) || null,
+      viewed: viewedBlock,
       stopped: () => !live,
     }).then((got) => {
       if (live) setPrices({ key: blocksKey, map: got.prices, factors: got.factors });
@@ -171,7 +181,26 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     };
     // `blocksKey` stands for the deployment, the market, the assets and the blocks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocksKey, source == null]);
+  }, [blocksKey, source == null, viewedBlock]);
+  // The viewed event's block once more, on a press: one archive read.
+  const [asking, setAsking] = useState(false);
+  const askViewed = useCallback(() => {
+    if (viewedBlock == null) return;
+    setAsking(true);
+    void loadPricesAt(p.deployment, market.key, viewedBlock, assets).then((got) => {
+      setAsking(false);
+      if (!got) return;
+      setPrices((was) =>
+        was?.key === blocksKey
+          ? {
+              ...was,
+              map: new Map(was.map).set(viewedBlock, got.prices),
+              factors: new Map(was.factors).set(viewedBlock, got.factors),
+            }
+          : was,
+      );
+    });
+  }, [viewedBlock, p.deployment, market.key, assets, blocksKey]);
   const priced = prices?.key === blocksKey ? prices.map : null;
   const factors = prices?.key === blocksKey ? prices.factors : null;
   const rows = useMemo(
@@ -347,6 +376,23 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       : now == null || (source != null && priced == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
+  const tied = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
+  // The viewed event has no dollars because its block was not read. Arbitrum
+  // has no stored prices and asks twice already.
+  const row = replay && viewed ? replay.replayed[replayedIndex(replay.replayed, viewed)] : undefined;
+  const priceUnread =
+    read === "done" &&
+    !asking &&
+    !fixturePrices &&
+    COMPOUND_STORED[p.deployment] &&
+    row != null &&
+    Object.entries(row.miss).some(
+      ([t, m]) => m.why === "unread" && (t === row.ev.token || (t === replay?.base ? row.base : row.coll.get(t))),
+    );
+  const focus = useMemo<FlowFocusValue>(
+    () =>
+      priceUnread ? { ...tied, unread: { why: "The prices at this event did not load.", again: askViewed } } : tied,
+    [tied, priceUnread, askViewed],
+  );
   return { timeline, read, focus, facts, replay, over, noReader: reader == null };
 }
