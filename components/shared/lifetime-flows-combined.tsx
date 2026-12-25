@@ -654,7 +654,9 @@ export function CombinedFlows({
   const scrubbing = useScrubPress(split && !trial ? pane : null);
   // While the page has the days alone there is nothing to draw bars from.
   const joined = trial && !model.daysOnly;
-  const valueHeight = useBarsInView(joined ? paneSlot : null);
+  // In the sheet the bars come first, so the chart under them keeps its height.
+  const sheet = useEventPaneState((s) => s.place === "sheet");
+  const valueHeight = useBarsInView(joined && !sheet ? paneSlot : null);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
   const riskSlot = useEventPaneState((s) => s.slots.risk);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
@@ -1414,7 +1416,7 @@ export function CombinedFlows({
             !model.daysOnly &&
             paneSlot &&
             createPortal(
-              <div className="text-sm" data-pane-charts="">
+              <div className={joined && sheet ? "flex flex-col text-sm" : "text-sm"} data-pane-charts="">
                 {priceOnly && prices.length === 0 ? null : priceOnly ? (
                   <div className="flex justify-end">
                     <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
@@ -2684,17 +2686,13 @@ const SCALE_ROOM = 56;
 /** The families the trial draws with the scrubber's bars in the Chart tab. */
 const JOINED = /^\/ethereum\/(liquity-v2\/trove|compound-v2)\//;
 
-/** Trial: beside a pane the scrubber's bars stand in the Chart tab, and the
- *  price chart under Risk and limits. `?scrubber=strip` draws the trial before
- *  this one. */
+/** Trial: the scrubber's bars stand in the Chart tab, and the price chart under
+ *  Risk and limits. */
 function useJoinedBars(can: boolean): boolean {
   const pane = useEventPane();
-  const side = useEventPaneState((s) => s.place === "side");
   const path = usePathname();
   const parts = useEventPaneState((s) => s.figureParts?.includes("risk") ?? false);
-  const [asked, setAsked] = useState(false);
-  useLayoutEffect(() => setAsked(new URLSearchParams(window.location.search).get("scrubber") !== "strip"), []);
-  const on = can && asked && side && parts && JOINED.test(path);
+  const on = can && parts && JOINED.test(path);
   useLayoutEffect(() => {
     pane?.set({ joined: on });
     return () => pane?.set({ joined: false });
@@ -3014,7 +3012,9 @@ function MarkLine({
         const left = pipX(at, w);
         const opacity = day != null && all[0].day > day ? 0.45 : 1;
         const shape = <MarkShape tick={as.tick?.tick ?? null} n={all.length} opacity={opacity} />;
-        const own = all.flatMap((m) => (m.tick ? [m.tick] : []));
+        const own = all
+          .flatMap((m) => (m.tick ? [m.tick] : []))
+          .sort((a, b) => tickRank(b.tick) - tickRank(a.tick) || a.day - b.day);
         const words = own.map((t) => `${dayStamp((startDay + t.day) * 86_400)}: ${t.kinds.join(", ")}`);
         const said = [...words.slice(0, 6), ...(words.length > 6 ? [`and ${words.length - 6} more days`] : [])].join(
           "; ",
@@ -3141,13 +3141,11 @@ function MarksStrip({
   return (
     <div
       ref={ref}
-      className={flows ? "pt-2" : "pt-1.5"}
+      className={flows ? "pt-2 max-md:order-first max-md:pb-4 max-md:pt-0" : "pt-1.5"}
       data-flow-marks-strip={flows ? "bars" : ""}
       data-prov-exempt=""
     >
-      {flows && (
-        <p className="mb-1 text-xs text-rb-500">Added or repaid above the line, withdrawn or borrowed below it</p>
-      )}
+      {flows && <p className="mb-1 text-xs text-rb-500">Added or repaid above, withdrawn or borrowed below</p>}
       {w > 0 && (
         <div style={{ width: w }}>
           <StripSlider

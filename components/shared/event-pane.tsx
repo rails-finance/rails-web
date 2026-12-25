@@ -500,7 +500,7 @@ export function PaneSplit({
           ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
           : undefined
       }
-      {...(pane && railed ? { "data-pane-railed": side ? "over" : "right" } : {})}
+      {...(pane && railed && (side || !bare) ? { "data-pane-railed": side ? "over" : "right" } : {})}
       {...(bare ? { "data-pane-bare": "" } : {})}
     >
       {/* The pane stands before the list for the Tab key, which reaches the
