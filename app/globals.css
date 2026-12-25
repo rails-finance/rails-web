@@ -3965,16 +3965,21 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   --spine-node-x: calc(var(--spine-gutter) + var(--spine-flank-l) + var(--spine-inset));
   --spine-phone-x: calc(var(--card-pad) + var(--spine-node-x));
   --row-tools-w: 0rem;
+  /* Between a row's drawing and its word. */
+  --pane-word-gap: 0.75rem;
   /* The last row reaches the line under the strip (pane-scroll.tsx). */
   padding-bottom: var(--pane-tail, 0px);
 }
 .dark [data-pane-list] {
   --pane-quiet: color-mix(in oklab, var(--color-rb-400) 35%, var(--color-rb-500));
 }
+/* Room for a six-figure amount inside the chosen row's border. */
 @media (max-width: 359.98px) {
   [data-pane-list] {
-    --spine-flank-l: 4.5rem;
-    --spine-flank-r: 4.75rem;
+    --flank-gap: 0rem;
+    --spine-flank-l: 5rem;
+    --spine-flank-r: 5rem;
+    --pane-word-gap: 0.5rem;
   }
 }
 @media (min-width: 640px) {
@@ -4011,7 +4016,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
     minmax(calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)), max-content)
     minmax(0, 1fr);
   grid-template-rows: auto 1fr;
-  column-gap: 0.75rem;
+  column-gap: var(--pane-word-gap);
 }
 .pane-row > .spine-cell {
   grid-row: 1 / span 2;
@@ -4024,6 +4029,22 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   width: auto;
   padding-left: var(--spine-gutter);
   grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) minmax(var(--spine-flank-r), max-content);
+}
+/* On a phone too a group's glyph stands on its grid's line, the drawing
+   starting at the cell's left edge. */
+@media (max-width: 639.98px) {
+  .pane-row > .spine-cell > div:has(.spine-grid),
+  .pane-row > .spine-cell :is([data-spine-node], [data-spine-legs]):has(.spine-grid) {
+    align-items: flex-start !important;
+  }
+  .pane-row > .spine-cell > div > .flex-1 {
+    align-self: stretch;
+  }
+  .pane-row > .spine-cell .spine-grid {
+    grid-template-columns:
+      calc(var(--spine-node-x) - 4px - var(--spine-arrow, 16px) - var(--spine-glyph, 28px) / 2)
+      var(--spine-arrow, 16px) var(--spine-glyph, 28px) var(--spine-arrow, 16px) auto;
+  }
 }
 /* The disc's slot is measured from the row's top. */
 .pane-row > .spine-end-slot {
@@ -4171,7 +4192,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   content: "";
   position: absolute;
   top: calc(-0.25rem - 0.5px);
-  left: calc(var(--card-pad) + var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r) + 0.75rem);
+  left: calc(var(--card-pad) + var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r) + var(--pane-word-gap));
   right: 1rem;
   height: 1px;
   background-color: var(--timeline-row);
