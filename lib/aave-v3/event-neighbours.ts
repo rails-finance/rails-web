@@ -60,11 +60,23 @@ export function placedNeighbours<E extends NeighbourEvent>(
 ): Map<string, AaveV3Neighbours<E>> {
   const all = aaveV3Neighbours(events);
   const of = (rows: readonly E[]) => rows.flatMap((e) => numbers.get(e.id) ?? []);
+  // Each transaction's answer is kept: a long run with no numbers is walked once.
+  const found = new Map<string, AaveV3Neighbours<E>["previous"]>();
+  const numbered = (from: AaveV3Neighbours<E>["previous"]) => {
+    const walked: string[] = [];
+    let at = from;
+    while (at?.event && !numbers.has(at.event.id) && !found.has(at.event.id)) {
+      walked.push(at.event.id);
+      at = all.get(at.event.id)?.previous;
+    }
+    if (at?.event && found.has(at.event.id)) at = found.get(at.event.id);
+    for (const id of walked) found.set(id, at);
+    return at;
+  };
   const out = new Map<string, AaveV3Neighbours<E>>();
   for (const [id, n] of all) {
     // Past the rows with no number, the one this row's has to follow.
-    let before = n.previous;
-    while (before?.event && !numbers.has(before.event.id)) before = all.get(before.event.id)?.previous;
+    const before = numbered(n.previous);
     const last = before?.event ? Math.max(...of(all.get(before.event.id)!.siblings)) : 0;
     const first = numbers.has(id) ? Math.min(...of(n.siblings)) : last + 1;
     out.set(id, first === last + 1 ? n : { siblings: n.siblings, before: first - 1 });
