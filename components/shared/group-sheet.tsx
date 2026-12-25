@@ -421,6 +421,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         ? lastSide.totalAmount
         : undefined,
       totalTip: lastSide.totalTip,
+      unseen: lastSide.unseen,
       after: WORDS.after,
     });
   }

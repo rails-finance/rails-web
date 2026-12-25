@@ -89,8 +89,8 @@ const side = (debt) => ({
   liquidationThresholdBps: 8300,
   healthFactor: debt === 0 ? null : "2490000000000000000",
 });
-const aave = ({ owed = 0, balances = "scaled-deltas", unlisted, account = true, order }) =>
-  none(
+const aave = ({ owed = 0, balances = "scaled-deltas", unlisted, account = true, order, raw }) =>
+  (raw ? (x) => x : none)(
     aaveFamilySheet({
       state: {
         wallet: "0x1",
@@ -280,6 +280,87 @@ const ends = endsUnseen(
   unseenIn("DAI"),
 ).map((r) => r.after?.value ?? null);
 
+// The Explanation: each event's sentences without a missing debt and with one.
+const { aaveV3EventProse } = await import("@/lib/aave-v3/event-prose");
+const { morphoEventProse } = await import("@/lib/morpho/event-prose");
+const { sheetSideBullets } = await import("@/components/shared/timeline-run-card");
+const { debtUnseen } = await import("@/components/shared/event-sheet");
+const { mergeGroupSheet } = await import("@/components/shared/group-sheet");
+const both = (say, missing) => [say(null), say(missing)].map((p) => p.L4.map((s) => s.text));
+const aaveSays = (ctx, state, symbol = "DAI") =>
+  both(
+    (unlisted) =>
+      aaveV3EventProse({
+        ctx: { reserveSymbol: "USDC", reserve: "0xa0b", amount: "-100", ...ctx },
+        protocol: "Aave V3",
+        chainId: 1,
+        state,
+        unlisted,
+      }),
+    unseenIn(symbol),
+  );
+const morphoSays = (ctx) =>
+  both(
+    (unlisted) =>
+      morphoEventProse({
+        ctx: { loanSymbol: "USDC", collateralSymbol: "WETH", borrowedAfter: "0", ...ctx },
+        unlisted,
+      }),
+    unseenIn("USDC", "position"),
+  );
+const says = {
+  aaveCleared: aaveSays({ eventType: "repay", debtAfter: "0" }, { hfBefore: 2, hfAfter: null }),
+  aaveSameAsset: aaveSays({ eventType: "repay", debtAfter: "0" }, undefined, "USDC"),
+  aaveNear: aaveSays({ eventType: "withdraw", supplyAfter: "5" }, { hfBefore: 1.5, hfAfter: 1.15, prevHf: 1.9 }),
+  aaveSafe: aaveSays({ eventType: "repay", debtAfter: "9" }, { hfBefore: 3, hfAfter: 4 }),
+  aaveLiquidation: aaveSays(
+    { eventType: "liquidation", debtToCover: "50", liquidatedCollateralAmount: "1", collateralSymbol: "WETH" },
+    { hfBefore: 0.98, hfAfter: 1.3 },
+  ),
+  morphoRepaid: morphoSays({
+    eventType: "repay",
+    assetsDelta: "-10",
+    debtAfter: "0",
+    debtBefore: "10",
+    collateralAfter: "1",
+  }),
+  morphoClosed: morphoSays({
+    eventType: "withdraw_collateral",
+    assetsDelta: "-1",
+    debtAfter: "0",
+    collateralAfter: "0",
+  }),
+  morphoFirst: morphoSays({
+    eventType: "borrow",
+    assetsDelta: "10",
+    debtAfter: "10",
+    debtBefore: "0",
+    collateralAfter: "1",
+  }),
+  morphoSupply: morphoSays({ eventType: "supply", assetsDelta: "10", collateralAfter: "0" }),
+};
+// A group's: its sides' lines.
+const groupSheetOf = (unlisted) => {
+  const drawn = aave({ owed: 1000, raw: true });
+  // What the debt was before the group.
+  const before = { key: "before", label: "Before", amount: { text: "2,000", value: "2000", symbol: "USDC" } };
+  const sides = drawn.sides.map((s) =>
+    s.side !== "debt" ? s : unlisted ? debtUnseen({ ...s, before }, unseenIn("DAI").why) : { ...s, before },
+  );
+  const sheet = { ...drawn, sides };
+  return mergeGroupSheet(
+    ["a", "b"].map((id, n) => ({ id, timestamp: n, sheet: { ...sheet, tx: id } })),
+    "Repays",
+  );
+};
+const lines = (sheet) =>
+  sheetSideBullets(sheet, new Set()).map((l) =>
+    renderToStaticMarkup(l)
+      .replace(/<[^>]*>/g, "")
+      .replaceAll("&#x27;", "'"),
+  );
+const groupSays = [lines(groupSheetOf(false)), lines(groupSheetOf(true))];
+
 console.log(
   JSON.stringify({
     ...Object.fromEntries(
@@ -309,5 +390,7 @@ console.log(
     v3: { stated: v3(true), replayed: v3(false) },
     group: { listed: groupDebt(lanes), unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"))) },
     ends,
+    says,
+    groupSays,
   }),
 );

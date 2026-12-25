@@ -1,5 +1,5 @@
 // A past event does not say the account owed nothing where the live read finds
-// a debt the events do not show (components/shared/unlisted-debt-context.ts).
+// a debt the events do not show (components/shared/unlisted-debt-context.tsx).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -87,4 +87,30 @@ test("a group's 0 after its last event reads — for the debt the events miss, a
   assert.deepEqual(got.group.unlisted, { total: "—", after: { DAI: "—", USDC: "0", GHO: "20" } });
   // The missing debt; another asset; a balance the events do show; one read at the block; a supply.
   assert.deepEqual(got.ends, [null, "0", "3", "0", "0"]);
+});
+
+test("the Explanation says nothing of the whole debt, and gives the reason once", () => {
+  const { says } = got;
+  const why = whyIn("DAI");
+  const now = (k) => says[k][1];
+  const was = (k) => says[k][0];
+  assert.equal(was("aaveCleared")[1], "With no debt left, the account cannot be liquidated.");
+  assert.deepEqual(now("aaveCleared"), [was("aaveCleared")[0], why]);
+  // A fall to liquidation and a health factor's move: one reason for both.
+  assert.equal(was("aaveNear").length, 3);
+  assert.deepEqual(now("aaveNear"), [was("aaveNear")[0], why]);
+  // The Pool liquidates only below 1; the figure is what is not known.
+  assert.deepEqual(now("aaveLiquidation").slice(1), ["The health factor had fallen below 1.", why]);
+  // The debt it is said to clear is the one the live read finds.
+  assert.deepEqual(now("aaveSameAsset"), ["Repaid 100 USDC of the account's debt.", whyIn("USDC")]);
+  const loan = whyIn("USDC", "position");
+  assert.deepEqual(now("morphoRepaid"), ["Repaid 10 USDC of the position's debt.", loan]);
+  assert.deepEqual(now("morphoClosed"), ["Withdrew 1 WETH of collateral from the position.", loan]);
+  assert.deepEqual(now("morphoFirst"), ["Borrowed 10 USDC against the position's WETH collateral.", loan]);
+  // An event that said nothing of the whole debt reads as it did.
+  for (const k of ["aaveSafe", "morphoSupply"]) assert.deepEqual(now(k), was(k), k);
+});
+
+test("a group's Explanation gives the reason in place of what the debt went from and to", () => {
+  assert.deepEqual(got.groupSays, [["The debt went from 2,000 to 1,000 USDC."], [whyIn("DAI")]]);
 });

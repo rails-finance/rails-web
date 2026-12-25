@@ -18,6 +18,7 @@
 // liquidation line, or cleared.
 
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import type { ChainId } from "@/lib/shared/chains";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
@@ -60,7 +61,35 @@ export interface AaveV3ProseInput {
   timestamp?: number;
   /** The event's block: a swap's CoW trade opens on the wallet's CoW page at it. */
   blockNumber?: number;
+  /** The debts the live read finds that the account's events do not show;
+   *  unset where the state was read from the chain at the block. */
+  unlisted?: UnseenDebt | null;
 }
+
+/** The sentences that rest on the account's whole debt. */
+const WHOLE_DEBT: ReadonlySet<string> = new Set([
+  "hf.under",
+  "hf.close",
+  "hf.close_basket",
+  "hf.close_same",
+  "hf.close_owed",
+  "hf.near",
+  "hf.near_basket",
+  "hf.near_same",
+  "hf.near_owed",
+  "hf.started_close",
+  "hf.cleared",
+  "hf.closed",
+  "prior.price",
+  "prior.prices",
+  "prior.interest",
+  "prior.threshold",
+  "prior.emode",
+  "prior.plain",
+  "liq.half_usd",
+  "liq.again",
+  "liq.again_now",
+]);
 
 const num = (s: string | undefined | null): number | null => {
   if (s == null) return null;
@@ -169,11 +198,12 @@ function returnedFrom(ctx: AaveV3Context, prev: AaveV3TimelineEvent | undefined)
 
 /** One event's explanation and modal. */
 export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
-  const { ctx, protocol, chainId, state, owner, siblings, previousEvent, timestamp } = input;
+  const { ctx, protocol, chainId, state, owner, siblings, previousEvent, timestamp, unlisted } = input;
   const sel = pick(ctx, chainId, siblings, owner);
   const variant = sel.variant;
   const run = PROSE.start(PROSE.template(sel.id));
   const { t, values, sp } = run;
+  if (unlisted) sp.withhold(WHOLE_DEBT, unlisted.why);
   const v = values;
   const sym = ctx.reserveSymbol ?? "";
 
@@ -356,7 +386,10 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       break;
     }
     case "aave3.repay": {
-      const cleared = (num(ctx.debtAfter) ?? 1) <= 0;
+      const none = (num(ctx.debtAfter) ?? 1) <= 0;
+      // The events' balance reads 0 where the live read finds a debt in this asset.
+      const missed = none && unlisted?.has({ key: ctx.reserve, symbol: sym }) === true;
+      const cleared = none && !missed;
       sp.say(
         caller
           ? actor
@@ -392,6 +425,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
         v.swap_received = abs(s.receivedAmount);
         sp.say("repay.funded");
       }
+      if (missed) sp.say("hf.cleared");
       hfLine(true);
       priorLine();
       rateLine();
@@ -505,7 +539,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       sp.say("liq.what", { cleared: "cleared", seized: "seized" });
       // The health factor before the call on the basis it ran at: block N's
       // prices where the read has them, else the end of N−1.
-      const hfCall = state?.hfAtCall ?? state?.hfBefore ?? null;
+      const hfCall = unlisted ? null : (state?.hfAtCall ?? state?.hfBefore ?? null);
       if (hfCall != null) {
         v.hf_call = hfCall;
         sp.say("liq.why");
