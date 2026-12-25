@@ -28,13 +28,17 @@ import { useEnsName } from "@/lib/ens/use-ens-names";
 import { operatorLead, type ExternalActorSummary } from "@/lib/shared/external-actor";
 import { AmountText } from "@/components/shared/amount-text";
 import { formatDate, formatDateRange } from "@/lib/date";
-import type { MaplePoolHolding } from "@/lib/maple/row-times";
+import { waitedGroups, type MaplePoolHolding } from "@/lib/maple/row-times";
+import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { formatCompactTitled as bandCompact } from "@/lib/shared/format-compact";
 
 /** The figure the card's claim line asserts — the current redeemable value
  *  when the chain read landed, the recorded net deposits otherwise (the same
  *  fallback the card renders). */
 const claimAmount = (p: MaplePoolAmount): number => p.currentValue ?? p.depositedPrincipal;
+
+/** The days held a yield figure needs. */
+const YIELD_LEAST_DAYS = 7;
 
 /** The yield a pool's holding shows: the rate's rise over the stretches the
  *  wallet held shares, the open one up to the exit rate at head, compounded
@@ -59,7 +63,7 @@ function yieldWindow(h: MaplePoolHolding | undefined, st: MaplePoolState) {
   // A pool the wallet holds now ends in an open stretch.
   if (!legs[legs.length - 1].today) return null;
   const days = heldSec / 86400;
-  if (days < 7 || growth <= 1) return null;
+  if (days < YIELD_LEAST_DAYS || growth <= 1) return null;
   const gaps = h.stretches.slice(1).map((s, i) => ({ from: h.stretches[i].toAt!, to: s.fromAt }));
   return {
     firstAt: h.stretches[0].fromAt,
@@ -77,6 +81,7 @@ export function MaplePositionExplanation({
   captions,
   externalActivity,
   holdings,
+  holdingWaits,
   cancelledRequests,
   receivedPools,
 }: {
@@ -91,6 +96,8 @@ export function MaplePositionExplanation({
   /** Per pool, the stretches the wallet held shares and the rate at each
    *  end: the window a yield figure covers. Omit to state none. */
   holdings?: Map<string, MaplePoolHolding>;
+  /** Per pool, the folders that window waits for the reader to open. */
+  holdingWaits?: Map<string, ServedFolder[]>;
   /** Requests the wallet cancelled, where the page holds its whole history. */
   cancelledRequests?: number;
   /** The assets of the pools the wallet received shares in by transfer. */
@@ -300,6 +307,22 @@ export function MaplePositionExplanation({
           )}
           : {(y.rise * 100).toFixed(2)}%, or about {(y.yearly * 100).toFixed(1)}% a year if that pace compounded for a
           full year. Past rates do not set future ones.
+        </span>,
+      );
+    }
+
+    // A window under a week states no yield, so one that short waits for none.
+    const waits = holdingWaits?.get(p.pool);
+    if (
+      st != null &&
+      waits &&
+      Date.now() / 1000 - Math.min(...waits.map((f) => f.firstAt)) >= YIELD_LEAST_DAYS * 86400
+    ) {
+      bullets.push(
+        <span key={`yield-${p.pool}`} data-maple-waits="yield">
+          How much {multi ? `the ${p.assetSymbol} pool` : "the pool"}&rsquo;s rate rose while the wallet held shares:
+          &mdash;. It is worked out once {waitedGroups(waits)} in the timeline {waits.length === 1 ? "is" : "are"}{" "}
+          opened.
         </span>,
       );
     }

@@ -27,6 +27,11 @@ export function folderPools(f: ServedFolder): Set<string> {
   return pools;
 }
 
+/** The most events a folder holds for the page to read it by itself. A larger
+ *  one is read when the reader opens it, and a figure that needs its events
+ *  waits for that: none is worked out from a part. */
+export const MAPLE_READ_MOST = 500;
+
 /** Folders whose members are not on the page, with the pools they cover. */
 function unreadFolders(folders: readonly ServedFolder[] | null | undefined, read: ReadonlySet<string>) {
   return (folders ?? []).filter((f) => !read.has(f.responseId)).map((f) => ({ f, pools: folderPools(f) }));
@@ -104,13 +109,63 @@ export interface MaplePoolHolding {
 
 /** Event kinds that can leave a pool holding empty. */
 const EMPTYING = new Set(["request_fill", "withdraw", "transfer_out"]);
+/** Event kinds that never raise it. A request moves shares into the queue,
+ *  which the holding counts. */
+const NEVER_RAISING = new Set([...EMPTYING, "request", "request_decrease", "request_cancel"]);
+
+/** Whether a folder could hold a row that left a pool empty. One pool's folder
+ *  that never raises the holding and leaves some of it, by its header, does not. */
+function couldEmpty(f: ServedFolder): boolean {
+  if (f.other > 0) return true;
+  const kinds = f.counts.filter((c) => c.count > 0).map((c) => c.key);
+  if (!kinds.some((k) => EMPTYING.has(k))) return false;
+  const pools = [...folderPools(f)];
+  if (pools.length !== 1 || !kinds.every((k) => NEVER_RAISING.has(k))) return true;
+  const left = (lane: string) => Number(f.stateAfter?.[`${lane}:${pools[0]}`] ?? 0);
+  return !(left("shares") + left("escrow") > 0);
+}
+
+/** Per pool, the unread folders its held stretches need: any that could hold
+ *  an emptying row, or the pool's first. `firstAt` is each pool's first row on
+ *  the page. */
+function holdingNeeds(
+  firstAt: ReadonlyMap<string, number>,
+  folders: readonly ServedFolder[] | null | undefined,
+  read: ReadonlySet<string>,
+): Map<string, ServedFolder[]> {
+  const out = new Map<string, ServedFolder[]>();
+  for (const { f, pools } of unreadFolders(folders, read)) {
+    const emptying = couldEmpty(f);
+    for (const pool of pools) {
+      if (emptying || f.firstAt < (firstAt.get(pool) ?? Infinity)) out.set(pool, [...(out.get(pool) ?? []), f]);
+    }
+  }
+  return out;
+}
+
+/** Per pool, the folders its held stretches wait for the reader to open. A
+ *  pool that also needs a folder the page reads by itself is left out. */
+export function mapleHoldingWaits(
+  events: readonly BaseActivityEvent[],
+  folders: readonly ServedFolder[] | null | undefined,
+  read: ReadonlySet<string>,
+): Map<string, ServedFolder[]> {
+  const firstAt = new Map<string, number>();
+  for (const e of events) {
+    if (!isMapleEvent(e)) continue;
+    const pool = e.context.data.pool;
+    firstAt.set(pool, Math.min(firstAt.get(pool) ?? Infinity, e.timestamp));
+  }
+  return new Map(
+    [...holdingNeeds(firstAt, folders, read)].filter(([, need]) => need.every((f) => f.count > MAPLE_READ_MOST)),
+  );
+}
 
 /** Per pool, the stretches the wallet held shares, from each row's shares and
  *  queued shares after it and the pool rate in the row's block (assets ÷
- *  shares). A pool with an unread folder that could hold an emptying row, or
- *  a boundary row with no rate, gets nothing: its stretches are not on the
- *  page. A folder of deposits, transfers in or requests cannot empty a
- *  holding, so the holding runs through it. */
+ *  shares). A pool that needs an unread folder (`holdingNeeds`), or has a
+ *  boundary row with no rate, gets nothing: its stretches are not on the
+ *  page. The holding runs through any other folder. */
 export function mapleHoldings(
   events: readonly BaseActivityEvent[],
   folders?: readonly ServedFolder[] | null,
@@ -146,14 +201,8 @@ export function mapleHoldings(
       else Object.assign(open, { toAt: e.timestamp, toRate: rate });
     }
   }
-  for (const f of folders ?? []) {
-    if (read.has(f.responseId)) continue;
-    const emptying = f.counts.some((c) => EMPTYING.has(c.key) && c.count > 0) || f.other > 0;
-    for (const pool of folderPools(f)) {
-      const h = out.get(pool);
-      if (!h || emptying || f.firstAt < h.firstAt) bad.add(pool);
-    }
-  }
+  const firstAt = new Map([...out].map(([pool, h]) => [pool, h.firstAt]));
+  for (const pool of holdingNeeds(firstAt, folders, read).keys()) bad.add(pool);
   for (const pool of bad) out.delete(pool);
   return out;
 }
@@ -174,7 +223,7 @@ export function mapleLives(holdings: ReadonlyMap<string, MaplePoolHolding>): { f
   return out;
 }
 
-/** Unread folders whose members the holding stretches need: a folder that
+/** Unread folders the page reads by itself for the held stretches: those that
  *  could hold an emptying row. At most `cap`; past it the stretches stay
  *  unstated. */
 export function mapleStretchFolders(
@@ -182,14 +231,12 @@ export function mapleStretchFolders(
   read: ReadonlySet<string>,
   cap = 6,
 ): ServedFolder[] {
-  const need = (folders ?? []).filter(
-    (f) => !read.has(f.responseId) && (f.counts.some((c) => EMPTYING.has(c.key) && c.count > 0) || f.other > 0),
-  );
+  const need = (folders ?? []).filter((f) => !read.has(f.responseId) && f.count <= MAPLE_READ_MOST && couldEmpty(f));
   return need.length <= cap ? need : [];
 }
 
 /** The folders that hold a pool's first or last row, where the page has not
- *  read them: the reads the yield window and the since-last-event line need. */
+ *  read them and may (`MAPLE_READ_MOST`): the reads the yield window and the since-last-event line need. */
 export function mapleBoundaryFolders(
   events: readonly BaseActivityEvent[],
   folders: readonly ServedFolder[] | null | undefined,
@@ -214,7 +261,7 @@ export function mapleBoundaryFolders(
   }
   for (const [pool, f] of oldest) if (f.firstAt < (first.get(pool) ?? Infinity)) need.set(f.responseId, f);
   for (const [pool, f] of newest) if (f.lastAt > (last.get(pool) ?? -Infinity)) need.set(f.responseId, f);
-  return [...need.values()].filter((f) => !read.has(f.responseId));
+  return [...need.values()].filter((f) => !read.has(f.responseId) && f.count <= MAPLE_READ_MOST);
 }
 
 /** One pool's stretch from the wallet's newest row to now. */
@@ -285,4 +332,55 @@ export function mapleSinceLastEvent(
     });
   }
   return out;
+}
+
+/** A live pool whose interest since the last event waits for the reader to
+ *  open the folders its newest rows sit in. */
+export interface MapleSinceLastWait {
+  pool: string;
+  assetSymbol: string;
+  /** Unix seconds of the newest row in the pool. */
+  lastAt: number;
+  folders: ServedFolder[];
+}
+
+/** Those pools. One whose newest rows also sit in a folder the page reads by
+ *  itself is left out. */
+export function mapleSinceLastWaits(
+  events: readonly BaseActivityEvent[],
+  folders: readonly ServedFolder[] | null | undefined,
+  read: ReadonlySet<string>,
+  pools: readonly {
+    pool: string;
+    assetSymbol: string;
+    currentValue: number | null;
+    shares: number;
+    escrowedShares: number;
+  }[],
+): MapleSinceLastWait[] {
+  const newest = new Map<string, number>();
+  for (const e of events) {
+    if (!isMapleEvent(e)) continue;
+    const pool = e.context.data.pool;
+    newest.set(pool, Math.max(newest.get(pool) ?? 0, e.blockNumber ?? 0));
+  }
+  const unread = unreadFolders(folders, read);
+  return pools.flatMap((p) => {
+    if (p.currentValue == null || p.shares + p.escrowedShares <= 0) return [];
+    const need = unread
+      .filter((u) => u.pools.has(p.pool) && u.f.lastBlock >= (newest.get(p.pool) ?? 0))
+      .map((u) => u.f);
+    if (need.length === 0 || need.some((f) => f.count <= MAPLE_READ_MOST)) return [];
+    return [
+      { pool: p.pool, assetSymbol: p.assetSymbol, lastAt: Math.max(...need.map((f) => f.lastAt)), folders: need },
+    ];
+  });
+}
+
+/** "the group of 1,561 events", "the 2 groups of over 500 events": what a
+ *  waiting figure asks the reader to open. */
+export function waitedGroups(folders: readonly ServedFolder[]): string {
+  return folders.length === 1
+    ? `the group of ${folders[0].count.toLocaleString("en-US")} events`
+    : `the ${folders.length} groups of over ${MAPLE_READ_MOST} events`;
 }

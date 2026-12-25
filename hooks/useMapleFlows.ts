@@ -58,6 +58,8 @@ export interface MapleFlowsNoteFacts extends MapleReplayFacts {
 export function useMapleFlows(p: MapleFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** The whole history, where this read it. */
+  whole: BaseActivityEvent[] | null;
   focus: FlowFocusValue;
   facts: MapleFlowsNoteFacts | null;
   pools: MapleFlowsPool[];
@@ -141,5 +143,5 @@ export function useMapleFlows(p: MapleFlowsInput): {
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done" ? fetched.read : now == null ? "reading" : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts, pools, pool, setPool };
+  return { timeline, read, whole: p.wholeEvents ?? fetched.events, focus, facts, pools, pool, setPool };
 }
