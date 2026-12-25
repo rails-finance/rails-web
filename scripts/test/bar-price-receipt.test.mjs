@@ -9,14 +9,7 @@ import { fileURLToPath } from "node:url";
 const got = JSON.parse(
   execFileSync(
     process.execPath,
-    [
-      "node_modules/tsx/dist/cli.mjs",
-      "--tsconfig",
-      "tsconfig.json",
-      "-e",
-      `import("./lib/aave-v4/position-provenance.ts").then(({ barPriceProv: p }) =>
-        console.log(JSON.stringify([p("WETH", "iaave-oracle", 23000000), p("frxUSD", "chainlink", null)])))`,
-    ],
+    ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "scripts/test/bar-price-receipt.render.mjs"],
     { cwd: fileURLToPath(new URL("../../", import.meta.url)), encoding: "utf8" },
   ),
 );
