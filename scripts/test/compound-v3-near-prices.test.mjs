@@ -45,6 +45,7 @@ const T0 = 19_700 * DAY + 3_600;
 test("the archive is asked for the blocks not stored, and after a failed stored read for the viewed one", async () => {
   const was = globalThis.fetch;
   let asked = [];
+  const unread = new Set();
   let stored = {
     blocks: {
       100: { unit: "usd", quoteUsd: null, prices: { [coll]: "400000000000" } },
@@ -57,6 +58,15 @@ test("the archive is asked for the blocks not stored, and after a failed stored 
     if (u.pathname === "/api/compound/prices-at") {
       asked.push("stored");
       return stored ? Response.json(stored) : new Response("", { status: 503 });
+    }
+    const group = u.searchParams.get("blocks");
+    if (group) {
+      asked.push(group.split(",").map(Number));
+      return Response.json({
+        reads: Object.fromEntries(
+          group.split(",").map((b) => [b, unread.has(b) ? null : { prices: { [coll]: 4100 } }]),
+        ),
+      });
     }
     asked.push(Number(u.searchParams.get("block")));
     return Response.json({ prices: { [coll]: 4100 } });
@@ -71,8 +81,28 @@ test("the archive is asked for the blocks not stored, and after a failed stored 
     });
   try {
     const got = await read([100, 101, 102], null);
-    assert.deepEqual(asked, ["stored", 102]);
+    assert.deepEqual(asked, ["stored", [102]]);
     assert.deepEqual([...got.prices.values()], [{ [coll]: 4000 }, {}, { [coll]: 4100 }]);
+    // Many not stored: one request for the newest twelve, the viewed one's among them.
+    const newest = Array.from({ length: 30 }, (_, i) => 530 - i);
+    stored = { blocks: {}, missing: newest };
+    unread.add("529");
+    asked = [];
+    const twelve = await read(newest, null);
+    assert.deepEqual(asked, ["stored", newest.slice(0, 12)]);
+    assert.deepEqual(
+      [...twelve.prices.keys()],
+      newest.slice(0, 12).filter((b) => b !== 529),
+      "a block the group missed is left unread",
+    );
+    asked = [];
+    await read(newest, 503);
+    assert.deepEqual(asked, ["stored", [...newest.slice(0, 11), 503]]);
+    // Base asks for each.
+    stored = { blocks: {}, missing: [502, 501] };
+    asked = [];
+    await read([502, 501], null, "base");
+    assert.deepEqual(asked, ["stored", 502, 501]);
     stored = null;
     const life = Array.from({ length: 250 }, (_, i) => 1000 + i);
     asked = [];

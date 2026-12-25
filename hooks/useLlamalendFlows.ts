@@ -9,10 +9,10 @@
 // (rails-server mig 373: the AMM's oracle price and the position's state,
 // once its filler has reached the block). For a row it has not stored, the
 // price is the event-state read's `after.priceOracleRaw` at the block
-// (/api/chain/llamalend/event-state, the read its card's detail makes; six at
-// a time, up to LLAMALEND_PRICE_READS blocks), and a row with no after-image
-// (an underwater repay, a partial liquidation) has the position read at its
-// block from the same read.
+// (/api/chain/llamalend/event-state, the read its card's detail makes; the
+// newest LLAMALEND_BLOCK_READS blocks, several a request), and a row with no
+// after-image (an underwater repay, a partial liquidation) has the position
+// read at its block from the same read.
 // LlamaLend is not in the shared daily price store, so nothing is read
 // between events: the collateral keeps its latest event's price. The same
 // event-state read at the last event of each of the latest HEALTH_READS_MAX
@@ -35,14 +35,13 @@ import {
   type LlamalendBandRead,
 } from "@/lib/llamalend/flows-health";
 import {
-  llamalendStateBlocks,
   llamalendFlowEvents,
   llamalendFlowFacts,
   llamalendFlowMarks,
   llamalendFlowReplay,
   llamalendFlowTimeline,
   llamalendFocusEvents,
-  llamalendPriceBlocks,
+  llamalendReadBlocks,
   LLAMALEND_COLL_KEY,
   type LlamalendFlowFacts,
   type LlamalendLive,
@@ -53,12 +52,12 @@ import {
   llamalendLifeHasDiscountChange,
   type LlamalendConfigLog,
 } from "@/lib/llamalend/config-log";
-import { llamalendEventStateGroups, loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
+import { llamalendEventStateGroups } from "@/lib/llamalend/use-event-state";
 import type { LlamalendStateAt } from "@/lib/sources/chain/llamalend-event-state";
 import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
-import { cutGroups, daysOf, LevelReads } from "@/lib/shared/level-reads";
+import { cutGroups, daysOf, LevelReads, readGroups } from "@/lib/shared/level-reads";
 import { useLevelGroups } from "@/hooks/useLevelGroups";
 import type { HealthPick } from "@/hooks/useFlowsHealth";
 import { withChanges } from "@/lib/shared/flows-changes";
@@ -73,18 +72,8 @@ interface StateAt {
   price: number | null;
 }
 
-/** The position at the end of one block, from the read the event cards share
- *  (lib/llamalend/use-event-state.ts), or a page fixture's. */
-async function loadStateAt(
-  controller: string,
-  user: string,
-  block: number,
-  fixture: LlamalendFixtureReads | undefined,
-): Promise<StateAt | null> {
-  const q = `controller=${controller.toLowerCase()}&user=${user.toLowerCase()}&block=${block}`;
-  const a = fixture
-    ? fixture.states[block]
-    : (await loadLlamalendEventState(`/api/chain/llamalend/event-state?${q}`))?.after;
+/** What an answer states of the end of its block. */
+function stateAtOf(a: LlamalendStateAt | null | undefined): StateAt | null {
   if (!a) return null;
   const state = !a.hasLoan
     ? { coll: BigInt(0), debt: BigInt(0) }
@@ -95,18 +84,32 @@ async function loadStateAt(
   return { state, price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
 }
 
-/** Runs `load` over `items`, six at a time. */
-async function sixAtATime<T, R>(items: T[], load: (t: T) => Promise<R | null>, live: () => boolean) {
-  const out = new Map<T, R>();
-  let next = 0;
-  const worker = async () => {
-    while (live() && next < items.length) {
-      const t = items[next++];
-      const v = await load(t);
-      if (v != null) out.set(t, v);
-    }
+/** The position at the end of each block, from the reads the event cards share
+ *  (lib/llamalend/use-event-state.ts), GROUP_BLOCKS a request, or a page
+ *  fixture's. A block that was not read is absent. */
+async function loadStatesAt(
+  controller: string,
+  user: string,
+  blocks: readonly number[],
+  fixture: LlamalendFixtureReads | undefined,
+  live: () => boolean,
+): Promise<Map<number, StateAt>> {
+  const out = new Map<number, StateAt>();
+  const take = (block: number, a: LlamalendStateAt | null | undefined) => {
+    const at = stateAtOf(a);
+    if (at) out.set(block, at);
   };
-  await Promise.all(Array.from({ length: Math.min(6, items.length) }, worker));
+  if (fixture) for (const b of blocks) take(b, fixture.states[b]);
+  else {
+    const picks = blocks.map((blockNumber) => ({ blockNumber }));
+    const reads = await readGroups(
+      cutGroups(picks),
+      llamalendEventStateGroups<{ blockNumber: number }>(controller, user),
+      live,
+      () => {},
+    );
+    for (const [p, r] of reads) take(p.blockNumber, r.after);
+  }
   return out;
 }
 
@@ -184,8 +187,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
 
   const source = p.wholeEvents ?? fetched.events;
   const bare = useMemo(() => (source ? llamalendFlowEvents(source) : null), [source]);
-  const blocks = useMemo(() => (bare ? llamalendPriceBlocks(bare) : null), [bare]);
-  const stateBlocks = useMemo(() => (bare ? llamalendStateBlocks(bare) : null), [bare]);
+  const blocks = useMemo(() => (bare ? llamalendReadBlocks(bare) : null), [bare]);
   // The blocks whose band and health the chart reads: the last event of each
   // of the latest HEALTH_READS_MAX days with events, and before an event that
   // leaves no debt the one before it, whose band and health its day ends on.
@@ -204,24 +206,23 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     });
     return [...at.values()].sort((a, b) => a.blockNumber - b.blockNumber);
   }, [bare]);
-  const blocksKey =
-    blocks && stateBlocks ? `${p.controller}:${p.user}:${blocks.join(",")}:${stateBlocks.join(",")}` : null;
+  const blocksKey = blocks ? `${p.controller}:${p.user}:${blocks.join(",")}` : null;
   const [reads, setReads] = useState<{
     key: string;
     prices: Map<number, number>;
     states: Map<number, LlamalendStateRead>;
   } | null>(null);
   useEffect(() => {
-    if (!blocks || !stateBlocks || !blocksKey) return;
+    if (!blocks || !blocksKey) return;
     let live = true;
-    const alive = () => live;
-    Promise.all([
-      sixAtATime(blocks, async (b) => (await loadStateAt(p.controller, p.user, b, fixture))?.price ?? null, alive),
-      sixAtATime(stateBlocks, (b) => loadStateAt(p.controller, p.user, b, fixture), alive),
-    ]).then(([prices, at]) => {
+    loadStatesAt(p.controller, p.user, blocks, fixture, () => live).then((at) => {
       if (!live) return;
+      const prices = new Map<number, number>();
       const states = new Map<number, LlamalendStateRead>();
-      for (const [b, v] of at) if (v.state) states.set(b, v.state);
+      for (const [b, v] of at) {
+        if (v.price != null) prices.set(b, v.price);
+        if (v.state) states.set(b, v.state);
+      }
       setReads({ key: blocksKey, prices, states });
     });
     return () => {

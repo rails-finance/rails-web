@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { cometPricesAtBlock } from "@/lib/sources/chain/compound-prices";
 import { cometDeploymentOf, compoundDeploymentParam } from "@/lib/compound/deployments";
 
@@ -11,15 +12,26 @@ import { cometDeploymentOf, compoundDeploymentParam } from "@/lib/compound/deplo
 //
 // `?deployment=ethereum|base|arbitrum&market=<key>&block=<n>&assets=a,b,…`
 // Answers `{ block, prices: { [token]: usd }, factors? }`, the base under its token
-// address; an asset the Comet did not list at that block is absent.
+// address; an asset the Comet did not list at that block is absent. `blocks=` in
+// place of `block=` answers several (lib/api/grouped-blocks.ts).
 
 export const runtime = "nodejs";
+
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
+/** The blocks of a group read together. */
+const AT_ONCE = 6;
 
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const MAX_ASSETS = 24;
 const RETRY_BACKOFF_MS = 500;
 
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const key = compoundDeploymentParam(q.get("deployment"));
   const deployment = cometDeploymentOf(key);
