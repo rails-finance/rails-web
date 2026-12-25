@@ -1,6 +1,8 @@
 // A live read that names its block's time leaves the page nothing to ask for
 // it: an Aave family page's notes (hooks/useAaveFamilyNotes.ts) read the
-// chain's head only where the answer has no time. Run: npm test
+// chain's head only where the answer has no time, and a card's stamp
+// (components/shared/position-read.tsx) keeps the time the server gave the same
+// block. Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
@@ -34,6 +36,26 @@ test("an Aave family page asks for the head only where its live read has no time
     await page.evaluate((c) => window.t.notes(c), got);
     await page.waitForTimeout(100);
     assert.deepEqual(asked, asks);
+    await ctx.close();
+  }
+});
+
+test("a live read of the block the server timed keeps that time; another block's is asked for", opts, async () => {
+  const at = 1_700_000_000;
+  const live = { kind: "chain", block: 100, at: null };
+  const ask = ["/api/chain/block-time?chain=1&block=100"];
+  for (const [served, asks, time] of [
+    [{ kind: "chain", block: 100, at }, [], "22:13 UTC"],
+    [{ kind: "index", block: 100, at }, [], "22:13 UTC"],
+    [{ kind: "index", block: 99, at: at - 60 }, ask, "22:13 UTC"],
+    // Taken a minute after its block.
+    [{ kind: "stored", block: 100, at: at + 60 }, ask, "22:13 UTC"],
+  ]) {
+    const { page, ctx, asked } = await open();
+    await page.evaluate(([s, l]) => window.t.stamp(s, l), [served, live]);
+    await page.waitForTimeout(100);
+    assert.deepEqual(asked, asks);
+    assert.ok((await page.locator("body").innerText()).includes(time));
     await ctx.close();
   }
 });

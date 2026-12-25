@@ -53,6 +53,15 @@ export function positionReadWords(r: PositionRead): { lead: string; tail: string
   }
 }
 
+/** The browser's live read over the server's: one that names no time takes the
+ *  server's where both name the same block. A stored read's time is when it was
+ *  taken, which is not its block's. */
+export function liveOver(live: PositionRead | null, served: PositionRead | null): PositionRead | null {
+  if (!live) return served;
+  const same = live.at == null && live.block != null && live.block === served?.block;
+  return same && (served.kind === "index" || served.kind === "chain") ? { ...live, at: served.at } : live;
+}
+
 /** Whether two reads are the same statement. */
 export const sameRead = (a: PositionRead | null, b: PositionRead | null): boolean =>
   a === b || (a != null && b != null && a.kind === b.kind && a.block === b.block && a.at === b.at);
