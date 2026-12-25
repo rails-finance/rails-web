@@ -91,16 +91,14 @@ export function endMembers(list: readonly ReactNode[]): { first: ReactNode; last
 const asMember = (n: ReactNode): (MemberRowProps & { key: string }) | null =>
   isValidElement<MemberRowProps>(n) && n.type === MemberRow ? { ...n.props, key: String(n.key) } : null;
 
-/** The members of a group's list in the window: the first drawn one, where it
- *  stands, and the places of the first and last. Null where none is there. */
+/** The first drawn member of a group's list in the window: where it stands,
+ *  and its place in the list. Null where none is there. */
 interface ReaderAt {
   id: string;
   top: number;
   first: number;
-  last: number;
 }
 function readerAt(box: HTMLElement): ReaderAt | null {
-  let got = null as ReaderAt | null;
   // Its members' places, a stand-in counting for the ones it holds.
   let i = -1;
   for (const el of box.querySelectorAll<HTMLElement>(
@@ -110,11 +108,9 @@ function readerAt(box: HTMLElement): ReaderAt | null {
     if (el.dataset.eventId == null) continue;
     const r = el.getBoundingClientRect();
     if (r.bottom <= 0) continue;
-    if (r.top >= window.innerHeight) break;
-    got ??= { id: el.dataset.eventId, top: r.top, first: i, last: i } satisfies ReaderAt;
-    got.last = i;
+    return r.top < window.innerHeight ? { id: el.dataset.eventId, top: r.top, first: i } : null;
   }
-  return got;
+  return null;
 }
 
 /**
@@ -123,8 +119,7 @@ function readerAt(box: HTMLElement): ReaderAt | null {
  * 600px of the viewport, or on its button. A prefix of the list, so each
  * member keeps its number and its place, and keyboard and reading order stay
  * the document's. In the page, a list longer than a batch draws the members
- * near the window alone (near-rows.tsx), but where the scroll chooses the row
- * ("Sync timeline"), which reads each row's place. Closing the group unmounts
+ * near the window alone (near-rows.tsx). Closing the group unmounts
  * this, so a reopen starts at one batch.
  */
 function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNode; lead?: ReactNode }) {
@@ -132,8 +127,7 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
   const [shown, setShown] = useState(GROUP_MEMBER_BATCH);
   const [near, setNear] = useState(0);
   const pane = useEventPane();
-  const { syncTimeline } = useTimelineDisplay();
-  const windowed = useHydrated() && list.length > GROUP_MEMBER_BATCH && !syncTimeline && pane?.still !== true;
+  const windowed = useHydrated() && list.length > GROUP_MEMBER_BATCH && pane?.still !== true;
   const revealId = useContext(MemberRevealContext);
   const [landed, setLanded] = useState(revealId);
   if (revealId != null && revealId !== landed) setLanded(revealId);
@@ -167,9 +161,7 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
   const reader = useRef<ReaderAt | null>(null);
   if (way.current !== windowed) {
     way.current = windowed;
-    const at = box.current && readerAt(box.current);
-    reader.current = at;
-    if (at && !windowed) setShown((s) => Math.max(s, at.last + GROUP_MEMBER_BATCH));
+    reader.current = box.current && readerAt(box.current);
   }
   useLayoutEffect(() => {
     const at = reader.current;
@@ -180,17 +172,14 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
   }, [windowed]);
   const keyAt = (n: ReactNode) => (isValidElement(n) ? n.key : null);
   const ends = `${list.length} ${keyAt(list[0])} ${keyAt(list[list.length - 1])}`;
-  const live = useRef({ list, windowed, drawn });
-  live.current = { list, windowed, drawn };
+  const live = useRef({ list, windowed });
+  live.current = { list, windowed };
   const tell = useCallback(() => box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true })), []);
   useEffect(() => {
     if (!box.current) return;
     return registerGroupList(box.current, {
-      draw: (i) => {
-        if (live.current.windowed) handle.current?.draw(i);
-        else setShown((s) => Math.max(s + 1, i + 1));
-      },
-      isDrawn: (i) => (live.current.windowed ? handle.current?.isDrawn(i) === true : i < live.current.drawn),
+      draw: (i) => handle.current?.draw(i),
+      isDrawn: (i) => !live.current.windowed || handle.current?.isDrawn(i) === true,
       times: () => live.current.list.map((n) => asMember(n)?.at ?? null),
     });
   }, []);
