@@ -1348,6 +1348,7 @@ function familyParts(useCard, props) {
       words: aaveFamilyFirstViewWords("SparkLend", null),
       hook: "probe",
       noun: "Account",
+      empty: [],
       protocol: { icon: "spark", name: "SparkLend" },
       chain: null,
       figures: [],
@@ -1768,6 +1769,9 @@ process.stdout.write(
       borrowValueUsd: 0,
     }),
     v4OwesOnly: v4([v4Debt(1, "borrow", 1000, [0, 1000])], v4Chain(0, 1000)),
+    // Its live read finds no collateral, its events' prices still out.
+    v4OwesOnlyPrices: v4([v4Debt(1, "borrow", 1000, [0, 1000])], v4Chain(0, 1000), { oracleRead: null }),
+    v4SuppliedNotBacking: v4([v4Coll(0, "supply", 1, [1, 0])], v4Chain(1, 0)),
     compoundOwesOnly: compound(compoundView({ collateral: [] }), compoundLive({ collateral: [] })),
     compoundOwesOnlyFailed: compound(compoundView({ collateral: [] }), "failed"),
     morphoOwesOnly: morpho(morphoView({ collateral: 0 }), {

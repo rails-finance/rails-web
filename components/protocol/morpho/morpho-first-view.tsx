@@ -317,6 +317,10 @@ export function MorphoFirstView({
   const peakDebt = v.loanDecimalsUnread ? "—" : said(v.peakDebtOwed ?? v.peakBorrowed, v.loanSymbol);
   const slots = cardFirstViewSlots({
     card,
+    empty: [
+      ...(!v.collateralDecimalsUnread && !(v.collateral > 0) ? ["collateral"] : []),
+      ...(!morphoHasDebt(v.borrowSharesRaw) ? ["debt"] : []),
+    ],
     hook: "morpho-first-view",
     noun,
     heading: marketHeading(v.marketLabel, menu),

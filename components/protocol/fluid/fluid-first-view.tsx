@@ -306,11 +306,13 @@ export function FluidFirstView({
   const basis = chain || v.settled ? "chain" : "flows";
   const held = Number(chain?.supplyExact ?? v.settled?.supply ?? v.colNet);
   const owed = Number(chain?.borrowExact ?? v.settled?.borrow ?? v.debtNet);
-  const noDebt = !fluidLegHolds(owed, basis);
+  // An amount that does not parse is not known: it is neither held nor 0.
+  const noDebt = Number.isFinite(owed) && !fluidLegHolds(owed, basis);
   const waiting = open && chainPending && !chain;
   const missing = historyComplete ? W.unended : W.unread;
   const slots = cardFirstViewSlots({
     card: overviewCard(fluidCardSlots({ v, surface: "detail", chain, chainPending: waiting }), v, told, chain),
+    empty: [...(held <= 0 ? ["collateral"] : []), ...(owed <= 0 ? ["debt"] : [])],
     hook: "fluid-first-view",
     noun: POSITION_NOUN.fluid,
     heading: {

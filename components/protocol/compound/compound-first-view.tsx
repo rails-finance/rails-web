@@ -312,6 +312,10 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
       : [];
   const slots = cardFirstViewSlots({
     card,
+    empty: [
+      ...(side !== "lend" && v.collateral.length === 0 ? ["collateral"] : []),
+      ...(side !== "borrow" ? ["debt"] : []),
+    ],
     hook: "compound-first-view",
     noun,
     heading: {

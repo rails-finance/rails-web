@@ -261,6 +261,8 @@ export function AlchemixFirstView({
   const lastLiquidation = life?.liquidations.at(-1);
   const slots = cardFirstViewSlots({
     card: overviewCard(card, { ended, life, live, sym, under, myt: mytSymbol, waiting: !live && livePending, now }),
+    // The card draws a stated 0 as one, and the summary is the family's.
+    empty: noDebt ? ["debt"] : [],
     hook: "alchemix-first-view",
     noun: POSITION_NOUN.alchemix,
     heading: {

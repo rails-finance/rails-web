@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
+  emptySides,
   headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
@@ -153,6 +154,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
             card.outcome && liquidatedAt != null
               ? { ...card, outcome: { ...card.outcome, dates: [{ at: liquidatedAt }] } }
               : card,
+          empty: emptySides(v),
           words: W,
           hook: "dolomite-first-view",
           noun: POSITION_NOUN.dolomite,

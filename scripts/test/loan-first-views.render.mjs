@@ -590,10 +590,17 @@ const states = {
   // The live read finds no loan.
   llOwesOnly: ll("open-in-bands", { v: { collateral: 0, collateralRaw: "0" }, chain: llChain("open-in-bands") }),
   llDebtFailed: ll("open-in-bands", { v: { debt: 0, debtRaw: "0" } }),
+  // The index owes nothing and the Controller has a loan.
+  llLoanUntold: ll("open-in-bands", { v: { debt: 0, debtRaw: "0" }, chain: llChain("open-in-bands") }),
   llUnstated: ll("open-in-bands", { v: { collateral: null, collateralRaw: null }, chain: llChain("open-in-bands") }),
   fxOwesOnly: fxHolds({ colls: 0, collsRaw: "0" }),
   fxUnstated: fxHolds({ colls: null, collsRaw: null }),
   fxNoDebt: fxHolds({ debts: 0, debtsRaw: "0" }),
+  // The market's totals were not read, so its shares have no amount.
+  lidoDebtUnstated: lido("borrower", {
+    live: null,
+    p: { borrow: { ...lidoSummary("borrower").borrow, debt: null } },
+  }),
   lidoOwesOnly: lidoAt({ collateral: { n: 0, raw: "0" } }),
   llNoLoanAgreed: ll("open-in-bands", {
     v: { debt: 0, debtRaw: "0" },

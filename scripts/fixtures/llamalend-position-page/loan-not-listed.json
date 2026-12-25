@@ -1,0 +1,503 @@
+{
+  "controller": "0x5a7e00000000000000000000000000000000c0de",
+  "user": "0x2222222222222222222222222222222222222222",
+  "position": {
+    "controller": "0x5a7e00000000000000000000000000000000c0de",
+    "user": "0x2222222222222222222222222222222222222222",
+    "amm": "0x5a7e0000000000000000000000000000000000a1",
+    "version": "v1",
+    "factory": "crvusd",
+    "marketLabel": "WETH / crvUSD",
+    "collateralSymbol": "WETH",
+    "collateralDecimals": 18,
+    "borrowedSymbol": "crvUSD",
+    "borrowedDecimals": 18,
+    "borrowedIsCrvusd": true,
+    "status": "open",
+    "everLiquidated": true,
+    "liquidationCount": 1,
+    "selfLiquidationCount": 0,
+    "collateral": 17.5,
+    "collateralRaw": "17500000000000000000",
+    "debt": 0,
+    "debtRaw": "0",
+    "stateBasis": "chain",
+    "converted": 10600.0,
+    "convertedRaw": "10600000000000000000000",
+    "inSoftLiq": true,
+    "healthFull": 0.0421,
+    "healthFullRaw": "42100000000000000",
+    "liquidatable": false,
+    "priceOracle": 2400.0,
+    "priceBlock": 24478900,
+    "collateralUsd": 42000.0,
+    "debtUsd": 0,
+    "eventCount": 6,
+    "txCount": 6,
+    "lastActivityAt": 1769680800,
+    "lastBlockNumber": 24335500,
+    "lastTxHash": "0xa3820b42d6838e915f0e9eea55c42db854c1941dc41dbdb8230297ab93ce8f6a"
+  },
+  "timeline": {
+    "controller": "0x5a7e00000000000000000000000000000000c0de",
+    "user": "0x2222222222222222222222222222222222222222",
+    "events": [
+      {
+        "id": "borrow:d0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4:10:self",
+        "blockNumber": 23260000,
+        "timestamp": 1756720800,
+        "txHash": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "10000000000000000000",
+            "amountFormatted": 10.0,
+            "direction": "in"
+          },
+          {
+            "token": "0xf939e0a03fb07f59a73314e73794be0e57ac1b4e",
+            "tokenSymbol": "crvUSD",
+            "tokenDecimals": 18,
+            "amount": "20000000000000000000000",
+            "amountFormatted": 20000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "borrow",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "10",
+            "debtDelta": "20000",
+            "collateralAfter": "10",
+            "debtAfter": "20000",
+            "n1": "20",
+            "n2": "39",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "collateralDelta": "10000000000000000000",
+              "debtDelta": "20000000000000000000000",
+              "collateralAfter": "10000000000000000000",
+              "debtAfter": "20000000000000000000000",
+              "liquidationDiscount": "60000000000000000",
+              "priceAtBlock": "3000000000000000000000",
+              "stateCollateralAtBlock": "10000000000000000000",
+              "stateBorrowedAtBlock": "0",
+              "stateDebtAtBlock": "20000000000000000000000"
+            },
+            "isOpen": true
+          }
+        }
+      },
+      {
+        "id": "liquidation:e85130791f31db1699f61a5e7ae7b5e85e70399414f38476091896214771cd17:11:borrower",
+        "blockNumber": 23546800,
+        "timestamp": 1760176800,
+        "txHash": "0xe85130791f31db1699f61a5e7ae7b5e85e70399414f38476091896214771cd17",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0xe85130791f31db1699f61a5e7ae7b5e85e70399414f38476091896214771cd17#eventlog",
+        "actionType": "liquidation",
+        "actionLabel": "Liquidated",
+        "flows": [],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "liquidation",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "-3.9",
+            "debtDelta": "-20210.4",
+            "collateralAfter": "0",
+            "debtAfter": "0",
+            "n1": "0",
+            "n2": "0",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "role": "borrower",
+            "liquidator": "0x7777777777777777777777777777777777777777",
+            "convertedTaken": "13000",
+            "txFrom": "0x7777777777777777777777777777777777777777",
+            "raw": {
+              "collateralDelta": "-3900000000000000000",
+              "debtDelta": "-20210400000000000000000",
+              "collateralAfter": "0",
+              "debtAfter": "0",
+              "convertedTaken": "13000000000000000000000",
+              "priceAtBlock": "2090000000000000000000",
+              "stateCollateralAtBlock": "0",
+              "stateBorrowedAtBlock": "0",
+              "stateDebtAtBlock": "0"
+            },
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "borrow:5a9392784e07eb40cfb3f4a464e0a91451f573eeb59d600983e190bd8aaddca6:12:self",
+        "blockNumber": 23690200,
+        "timestamp": 1761904800,
+        "txHash": "0x5a9392784e07eb40cfb3f4a464e0a91451f573eeb59d600983e190bd8aaddca6",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x5a9392784e07eb40cfb3f4a464e0a91451f573eeb59d600983e190bd8aaddca6#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "20000000000000000000",
+            "amountFormatted": 20.0,
+            "direction": "in"
+          },
+          {
+            "token": "0xf939e0a03fb07f59a73314e73794be0e57ac1b4e",
+            "tokenSymbol": "crvUSD",
+            "tokenDecimals": 18,
+            "amount": "42000000000000000000000",
+            "amountFormatted": 42000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "borrow",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "20",
+            "debtDelta": "42000",
+            "collateralAfter": "20",
+            "debtAfter": "42000",
+            "n1": "16",
+            "n2": "35",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "collateralDelta": "20000000000000000000",
+              "debtDelta": "42000000000000000000000",
+              "collateralAfter": "20000000000000000000",
+              "debtAfter": "42000000000000000000000",
+              "liquidationDiscount": "60000000000000000",
+              "priceAtBlock": "2830000000000000000000",
+              "stateCollateralAtBlock": "20000000000000000000",
+              "stateBorrowedAtBlock": "0",
+              "stateDebtAtBlock": "42000000000000000000000"
+            },
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "add_collateral:369d8e27270351b658b102785616797dab62b659058ca2494872b6bd0181aca4:13:self",
+        "blockNumber": 23905300,
+        "timestamp": 1764496800,
+        "txHash": "0x369d8e27270351b658b102785616797dab62b659058ca2494872b6bd0181aca4",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x369d8e27270351b658b102785616797dab62b659058ca2494872b6bd0181aca4#eventlog",
+        "actionType": "add_collateral",
+        "actionLabel": "Add collateral",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "2000000000000000000",
+            "amountFormatted": 2.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "add_collateral",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "2",
+            "debtDelta": "0",
+            "collateralAfter": "22",
+            "debtAfter": "42262.5",
+            "n1": "18",
+            "n2": "37",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "collateralDelta": "2000000000000000000",
+              "debtDelta": "0",
+              "collateralAfter": "22000000000000000000",
+              "debtAfter": "42262500000000000000000",
+              "liquidationDiscount": "60000000000000000",
+              "priceAtBlock": "2760000000000000000000",
+              "stateCollateralAtBlock": "22000000000000000000",
+              "stateBorrowedAtBlock": "0",
+              "stateDebtAtBlock": "42262500000000000000000"
+            },
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "borrow:76a1bf015f022a01565fa5cb38757614d91f181de38a73ef73551e9ef1b0c865:14:self",
+        "blockNumber": 24048700,
+        "timestamp": 1766224800,
+        "txHash": "0x76a1bf015f022a01565fa5cb38757614d91f181de38a73ef73551e9ef1b0c865",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x76a1bf015f022a01565fa5cb38757614d91f181de38a73ef73551e9ef1b0c865#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xf939e0a03fb07f59a73314e73794be0e57ac1b4e",
+            "tokenSymbol": "crvUSD",
+            "tokenDecimals": 18,
+            "amount": "4000000000000000000000",
+            "amountFormatted": 4000.0,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "borrow",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "0",
+            "debtDelta": "4000",
+            "collateralAfter": "22",
+            "debtAfter": "46438.6",
+            "n1": "19",
+            "n2": "38",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "collateralDelta": "0",
+              "debtDelta": "4000000000000000000000",
+              "collateralAfter": "22000000000000000000",
+              "debtAfter": "46438600000000000000000",
+              "liquidationDiscount": "60000000000000000",
+              "priceAtBlock": "2905000000000000000000",
+              "stateCollateralAtBlock": "22000000000000000000",
+              "stateBorrowedAtBlock": "0",
+              "stateDebtAtBlock": "46438600000000000000000"
+            },
+            "isOpen": false
+          }
+        }
+      },
+      {
+        "id": "repay:a3820b42d6838e915f0e9eea55c42db854c1941dc41dbdb8230297ab93ce8f6a:15:self",
+        "blockNumber": 24335500,
+        "timestamp": 1769680800,
+        "txHash": "0xa3820b42d6838e915f0e9eea55c42db854c1941dc41dbdb8230297ab93ce8f6a",
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0xa3820b42d6838e915f0e9eea55c42db854c1941dc41dbdb8230297ab93ce8f6a#eventlog",
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0xf939e0a03fb07f59a73314e73794be0e57ac1b4e",
+            "tokenSymbol": "crvUSD",
+            "tokenDecimals": 18,
+            "amount": "3000000000000000000000",
+            "amountFormatted": 3000.0,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "llamalend",
+          "data": {
+            "eventType": "repay",
+            "controller": "0x5a7e00000000000000000000000000000000c0de",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "collateralDelta": "0",
+            "debtDelta": "-3000",
+            "n1": "19",
+            "n2": "38",
+            "positionUser": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "collateralDelta": "0",
+              "debtDelta": "-3000000000000000000000",
+              "liquidationDiscount": "60000000000000000",
+              "priceAtBlock": "2470000000000000000000",
+              "stateCollateralAtBlock": "21200000000000000000",
+              "stateBorrowedAtBlock": "1950000000000000000000",
+              "stateDebtAtBlock": "43825300000000000000000"
+            },
+            "isOpen": false
+          }
+        }
+      }
+    ],
+    "totalEvents": 6,
+    "cutoffBlock": null
+  },
+  "chain": {
+    "controller": "0x5a7e00000000000000000000000000000000c0de",
+    "user": "0x2222222222222222222222222222222222222222",
+    "amm": "0x5a7e0000000000000000000000000000000000a1",
+    "blockNumber": 24478900,
+    "version": "v1",
+    "collateralSymbol": "WETH",
+    "collateralDecimals": 18,
+    "borrowedSymbol": "crvUSD",
+    "borrowedDecimals": 18,
+    "borrowedIsCrvusd": true,
+    "A": 100,
+    "hasLoan": true,
+    "collateral": 17.5,
+    "collateralRaw": "17500000000000000000",
+    "converted": 10600.0,
+    "convertedRaw": "10600000000000000000000",
+    "debt": 44012.8,
+    "debtRaw": "44012800000000000000000",
+    "bands": 20,
+    "inSoftLiq": true,
+    "fullyConverted": false,
+    "sumXyXRaw": "10600000000000000000000",
+    "convertedCrossCheckExact": true,
+    "n1": "19",
+    "n2": "38",
+    "pUp": 2512.3787850840195,
+    "pUpRaw": "2512378785084019271084",
+    "pDown": 2054.8920381923217,
+    "pDownRaw": "2054892038192321659481",
+    "basePriceRaw": "3041000000000000000000",
+    "priceOracle": 2400.0,
+    "priceOracleRaw": "2400000000000000000000",
+    "health": 0.9552699673507786,
+    "healthFull": 0.0421,
+    "healthFullRaw": "42100000000000000",
+    "liquidationDiscount": 0.06,
+    "marketLiquidationDiscount": 0.06,
+    "controllerHasApprovals": true,
+    "chainStale": false
+  },
+  "reads": {
+    "states": {
+      "23260000": {
+        "block": 23260000,
+        "hasLoan": true,
+        "collateralRaw": "10000000000000000000",
+        "convertedRaw": "0",
+        "debtRaw": "20000000000000000000000",
+        "n1": "20",
+        "n2": "39",
+        "healthRaw": "231000000000000000",
+        "pUpRaw": "2453720812791692612667",
+        "pDownRaw": "2006915275709041541815",
+        "liquidationDiscountRaw": "60000000000000000",
+        "priceOracleRaw": "3000000000000000000000",
+        "basePriceRaw": "3000000000000000000000"
+      },
+      "23546800": {
+        "block": 23546800,
+        "hasLoan": false,
+        "collateralRaw": null,
+        "convertedRaw": null,
+        "debtRaw": null,
+        "n1": null,
+        "n2": null,
+        "healthRaw": null,
+        "pUpRaw": null,
+        "pDownRaw": null,
+        "liquidationDiscountRaw": null,
+        "priceOracleRaw": "2090000000000000000000",
+        "basePriceRaw": "3009600000000000000000"
+      },
+      "23690200": {
+        "block": 23690200,
+        "hasLoan": true,
+        "collateralRaw": "20000000000000000000",
+        "convertedRaw": "0",
+        "debtRaw": "42000000000000000000000",
+        "n1": "16",
+        "n2": "35",
+        "healthRaw": "142000000000000000",
+        "pUpRaw": "2566634305188393128145",
+        "pDownRaw": "2099268004488635072735",
+        "liquidationDiscountRaw": "60000000000000000",
+        "priceOracleRaw": "2830000000000000000000",
+        "basePriceRaw": "3014400000000000000000"
+      },
+      "23905300": {
+        "block": 23905300,
+        "hasLoan": true,
+        "collateralRaw": "22000000000000000000",
+        "convertedRaw": "0",
+        "debtRaw": "42262500000000000000000",
+        "n1": "18",
+        "n2": "37",
+        "healthRaw": "158000000000000000",
+        "pUpRaw": "2521566781597584735719",
+        "pDownRaw": "2062406964283386022769",
+        "liquidationDiscountRaw": "60000000000000000",
+        "priceOracleRaw": "2760000000000000000000",
+        "basePriceRaw": "3021600000000000000000"
+      },
+      "24048700": {
+        "block": 24048700,
+        "hasLoan": true,
+        "collateralRaw": "22000000000000000000",
+        "convertedRaw": "0",
+        "debtRaw": "46438600000000000000000",
+        "n1": "19",
+        "n2": "38",
+        "healthRaw": "171000000000000000",
+        "pUpRaw": "2500316723176019704706",
+        "pDownRaw": "2045026394076041522609",
+        "liquidationDiscountRaw": "60000000000000000",
+        "priceOracleRaw": "2905000000000000000000",
+        "basePriceRaw": "3026400000000000000000"
+      },
+      "24335500": {
+        "block": 24335500,
+        "hasLoan": true,
+        "collateralRaw": "21200000000000000000",
+        "convertedRaw": "1950000000000000000000",
+        "debtRaw": "43825300000000000000000",
+        "n1": "19",
+        "n2": "38",
+        "healthRaw": "47000000000000000",
+        "pUpRaw": "2508247941964841337393",
+        "pDownRaw": "2051513392947020242744",
+        "liquidationDiscountRaw": "60000000000000000",
+        "priceOracleRaw": "2470000000000000000000",
+        "basePriceRaw": "3036000000000000000000"
+      }
+    },
+    "configLog": null
+  }
+}

@@ -1364,6 +1364,9 @@ test("a side with nothing in it says so in words, and one not read says that ins
     compoundOwesOnly: "This account on Compound V3 (USDC) owes 12.0K USDC, with no collateral.",
     morphoOwesOnly: "This position on Morpho Blue (wstETH / WETH) owes 18.20 WETH, with no collateral.",
     makerOwesOnly: /^This vault on Maker \(ETH-A\) owes 9\.9K.*, with no collateral\./,
+    v4OwesOnlyPrices: /owes 1\.0K.*, with no collateral\./,
+    // A supply that backs nothing is still supplied.
+    v4SuppliedNotBacking: /supplies 1\.00.* and owes nothing\.$/,
     // The supply not read.
     v2OwesOnlyFailed: "This position on Compound V2 owes 12.0K DAI. Its supplied assets were not read.",
     mwOwesOnlyFailed: "This position on Moonwell owes $4.2K. Its supplied assets were not read.",
@@ -1396,6 +1399,24 @@ test("a side with nothing in it says so in words, and one not read says that ins
     else assert.match(summary, words, name);
     assert.ok(!summary.includes("—"), `${name}: ${summary}`);
   }
+});
+
+test("an empty side's headline says None, and one not known never does", () => {
+  const headOf = (name) =>
+    got[name].html
+      .split('data-first-view-headline="collateral"')[1]
+      .split("data-first-view-")[0]
+      .replace(/<[^>]+>/g, " ");
+  for (const p of ["v2", "mw", "dl", "v4", "compound", "morpho", "maker"])
+    assert.match(headOf(`${p}OwesOnly`), /None\s/, p);
+  for (const name of [
+    "v2OwesOnlyFailed",
+    "mwOwesOnlyFailed",
+    "dlOwesOnlyFailed",
+    "v4AllFailed",
+    "morphoOwesOnlyFailed",
+  ])
+    assert.doesNotMatch(headOf(name), /None\s/, name);
 });
 
 test("the summary does not say nothing is there where the read finds something the events do not show", () => {

@@ -17,8 +17,14 @@ import type { CompoundV2ChainResponse } from "../api/fetch-compound-v2-position"
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` borrows across several markets, one asset on both
  *  sides, after a liquidation and a repayment another account sent; `closed`
- *  ended in a liquidation. */
-export const COMPOUND_V2_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed"]);
+ *  ended in a liquidation; `owes-only` lost its whole supply to one and still
+ *  owes, and `owes-only-unread` is that account where the live read failed. */
+export const COMPOUND_V2_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "closed",
+  "owes-only",
+  "owes-only-unread",
+]);
 
 /** The fixture file `name` names, or null. */
 export function compoundV2PageFixturePath(

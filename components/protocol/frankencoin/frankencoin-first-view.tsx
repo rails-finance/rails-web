@@ -32,7 +32,6 @@ import {
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewOutcome,
-  notStated,
 } from "@/components/shared/first-view/slots";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -241,6 +240,7 @@ export function FrankencoinFirstView({
   const parent = v.isClone ? (cloneParent ?? v.original ?? null) : null;
   const slots = cardFirstViewSlots({
     card: overviewCard(card, v, running, count, chainPending && !chain),
+    empty: [...(v.collateral != null && v.collateral <= 0 ? ["collateral"] : []), ...(v.minted <= 0 ? ["debt"] : [])],
     hook: "frankencoin-first-view",
     noun: POSITION_NOUN.frankencoin,
     heading: {
@@ -320,7 +320,6 @@ export function FrankencoinFirstView({
     );
   const headlines = slots.headlines.map((h) => ({
     ...h,
-    ...(h.hook === "collateral" && v.collateral == null ? notStated(h) : {}),
     said: h.hook === "debt" ? said(v.minted, "ZCHF") : v.collateral != null ? said(v.collateral, sym) : W.unstated,
   }));
   return (

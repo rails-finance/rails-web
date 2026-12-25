@@ -205,6 +205,12 @@ export function AaveV4FirstView({
     card: card.outcome
       ? { ...card, outcome: { ...card.outcome, dates: [{ at: endedAt }] } }
       : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unseen),
+    empty: [
+      // Which supplies are collateral is the read's to say.
+      ...(chain && spoke.supplyBreakdown.collateralSymbols.length === 0 ? ["collateral"] : []),
+      ...(!unseen && spoke.supplyingSymbols.length === 0 ? ["supplied"] : []),
+      ...(spoke.borrowingSymbols.length === 0 ? ["debt"] : []),
+    ],
     words: W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
@@ -261,17 +267,9 @@ export function AaveV4FirstView({
     const side = aaveV4SpokeSideUsd(spoke, hook === "supplied" ? "supply" : hook === "debt" ? "debt" : "collateral");
     return side != null && side.prov == null && side.state !== "pending";
   };
-  // The read finds a debt and nothing enabled as collateral.
-  const bare = chain != null && !chain.reserves.some((r) => r.isCollateral && BigInt(r.supplyBalanceRaw) > BigInt(0));
   const said: FirstViewSlots = {
     ...slots,
-    headlines: slots.headlines.map((h) =>
-      h.hook === "collateral" && bare
-        ? { ...h, value: "None", none: true }
-        : unpriced(h)
-          ? { ...h, said: W.unpricedAmount }
-          : h,
-    ),
+    headlines: slots.headlines.map((h) => (!h.none && unpriced(h) ? { ...h, said: W.unpricedAmount } : h)),
   };
   const [supplied] = said.headlines;
   const debtSaid = said.headlines.find((h) => h.hook === "debt" && !h.pending);

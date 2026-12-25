@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
+  emptySides,
   headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
@@ -235,6 +236,7 @@ export function CompoundV2FirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
+          empty: emptySides(v),
           words: W,
           hook: "compound-v2-first-view",
           noun,

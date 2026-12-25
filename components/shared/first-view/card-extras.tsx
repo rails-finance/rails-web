@@ -194,8 +194,11 @@ export interface CardFirstViewSpec {
   /** Why a figure the read answered for has no value (`FigureWhys.why`). A
    *  family names each such case: one it does not name reads "not read". */
   why?: FigureWhys["why"];
-  /** The position owes nothing, where the card states a zero debt; unset,
-   *  a debt head with no value says so. */
+  /** The open heads whose side a stated 0 says holds nothing, by id. A head
+   *  with no value that is not here reads "not read". */
+  empty: readonly string[];
+  /** The position owes nothing, whatever the live read's state; unset, a debt
+   *  head in `empty` says so while that read has not failed. */
   noDebt?: boolean;
   /** A closed position's figures, its lifetime facts. */
   closedFigures: FirstViewFigure[];
@@ -223,7 +226,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   if (card.surface !== "detail") return null;
   const ended = card.outcome != null;
   const [collHead, debtHead] = spec.headlines.open;
-  const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
+  const noDebt = !ended && (spec.noDebt ?? spec.empty.includes(debtHead));
   // A debt the read alone finds has its figures, though no headline.
   const unlisted = !!spec.live?.unlisted?.length;
   const debtless = noDebt && !unlisted;
@@ -244,8 +247,11 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   const figures = spec.figures.filter((f) => !(debtless && f.debt) && !(repaid && isBorrowRate(f)));
   // With no headline for the debt, the summary says there is none, or that a
   // read that failed leaves it unknown. It says neither where the read finds one.
-  const debtSide =
-    !debtless || spec.live?.owes === true || (spec.noDebt !== true && stillReads(card))
+  // A card with no debt head at all has not stated the debt.
+  const unstated = !ended && !noDebt && !reading && !card.heads.some((h) => h.id === debtHead);
+  const debtSide = unstated
+    ? ("unread" as const)
+    : !debtless || spec.live?.owes === true || (spec.noDebt !== true && stillReads(card))
       ? undefined
       : spec.noDebt === true || spec.glance?.unavailable !== NOT_READ
         ? ("none" as const)
@@ -258,6 +264,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     // The bars would weigh balances the read no longer finds.
     glance: ended || debtless || differs?.stale ? null : spec.glance,
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
+    ...(ended ? {} : { empty: spec.empty }),
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
     ...(spec.besides && !ended ? { besides: spec.besides } : {}),
@@ -276,8 +283,10 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
             ? stillReads(card)
               ? { ...h, value: null, pending: true }
               : { ...h, none: false, value: NOT_READ, unavailable: true as const }
-            : h.none && h.value === "—" && !differs
-              ? { ...h, value: "None" }
+            : h.value === "—" && !h.pending && !h.unavailable && !differs
+              ? h.none
+                ? { ...h, value: "None" }
+                : { ...h, value: NOT_READ, unavailable: true as const }
               : h,
       ),
       figures: cardFigures(card, slots, figures, {

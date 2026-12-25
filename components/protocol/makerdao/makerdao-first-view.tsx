@@ -215,6 +215,7 @@ export function MakerdaoFirstView({
   const mat = v.matRatio != null && v.matRatio > 0 ? v.matRatio : null;
   const slots = cardFirstViewSlots({
     card,
+    empty: [...(v.ink <= 0 ? ["collateral"] : []), ...(v.art <= 0 ? ["debt"] : [])],
     hook: "makerdao-first-view",
     noun,
     heading: {
@@ -271,7 +272,5 @@ export function MakerdaoFirstView({
     // The card's date is its last activity, which may not be the liquidation.
     ...(endedAs === "liquidatedUndated" ? { date: null } : {}),
   };
-  // The card states an empty side as 0.
-  const headlines = slots.headlines.map((h) => (h.hook === "collateral" ? { ...h, none: !(v.ink > 0) } : h));
-  return <FirstViewWithReceipts slots={{ ...slots, headlines, outcome, note: makerVaultNote(v, liquidatedBefore) }} />;
+  return <FirstViewWithReceipts slots={{ ...slots, outcome, note: makerVaultNote(v, liquidatedBefore) }} />;
 }
