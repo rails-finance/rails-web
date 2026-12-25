@@ -249,7 +249,12 @@ async function readPosition(path, wanted = () => true, first = null, max = OPEN_
   await pg.waitForTimeout(3000);
   // Beside a pane a long list draws only the rows near the window: the rows to
   // choose from are read off the whole list.
-  await drawWholeList(pg);
+  const whole = await drawWholeList(pg);
+  check(
+    `${path}: the list is drawn whole before its rows are read`,
+    whole.complete,
+    `${whole.drawn} of ${whole.loaded}`,
+  );
   const ids = await pg.evaluate(() => [
     ...new Set([...document.querySelectorAll("[data-event-id]")].map((el) => el.getAttribute("data-event-id"))),
   ]);

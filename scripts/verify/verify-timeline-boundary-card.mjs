@@ -1218,7 +1218,14 @@ for (const f of FIXTURES) {
     const presses = await settle(page);
     // A grouped page's folders are counted against the answer's: beside a pane
     // a long list draws only the rows near the window, so it is drawn whole.
-    if (f.arm === "grouped") await drawWholeList(page);
+    if (f.arm === "grouped") {
+      const whole = await drawWholeList(page);
+      check(
+        `${f.id}: the list is drawn whole before its folders are counted`,
+        whole.complete,
+        `${whole.drawn} of ${whole.loaded}`,
+      );
+    }
     const r = await readPage(page);
     // Beside a pane no row draws its number: the pane states the one selected,
     // so the two ends of the list are selected and read. A grouped page's

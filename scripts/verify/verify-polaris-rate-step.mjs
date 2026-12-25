@@ -382,7 +382,8 @@ for (const f of FIXTURES) {
   // stands by its row: the ids and the row count are read off the whole list.
   // Sync stays on: nothing on this page selects or steps after, and the page
   // is closed once the counts are read.
-  await drawWholeList(page);
+  const whole = await drawWholeList(page);
+  check("the list is drawn whole before its notes are counted", whole.complete, `${whole.drawn} of ${whole.loaded}`);
   // The notes draw after the page's reads land, which under load is after the
   // count line: wait for the historical rows the route derives, up to 60 s.
   await page
