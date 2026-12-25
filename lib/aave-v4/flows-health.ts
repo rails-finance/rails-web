@@ -73,8 +73,7 @@ export const AAVE_V4_HEALTH_SOURCE: AaveHealthSource = {
   reader: "aave-v4-spoke",
   levels: {
     of: aaveV4Levels,
-    formula:
-      "the price at which the health factor reaches 1, every other balance and price held at the day's; with one collateral, its price ÷ the health factor",
+    rule: "the price at which the health factor reaches 1, every other balance and price held at the day's; with one collateral, its price ÷ the health factor",
     label: AAVE_V4_TERMS.liquidationPrice,
     summary:
       "Liquidation price. The asset's price at which the health factor reaches 1, with every other balance and price as they stood on the day and the collateral factors the spoke held at the day's last event. Below it the position can be liquidated.",

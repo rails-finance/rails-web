@@ -30,7 +30,8 @@
 
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import type { ProvInput } from "@/components/shared/provenance";
+import { amountText, shownUsd } from "@/lib/shared/shown-usd";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, LiquityForkPriceAtBlock } from "@/lib/shared/types/event-shape";
 import { isLiquityEvent } from "@/lib/shared/types/event-shape";
@@ -47,7 +48,12 @@ import {
 } from "@/lib/utils/liquidation-utils";
 import { byChainPlace, compareWithinBlock, logOfId } from "@/lib/shared/event-order";
 import { forkMcrAt, type ForkMcrStep } from "@/lib/shared/liquity-fork-ops";
-import { fmtLtv, fmtMaxLtv, liquityFamilyTerms, ltvLiquidationPriceSummary } from "@/lib/liquity/ltv";
+import {
+  fmtLtv,
+  LTV_LIQUIDATION_PRICE_FORMULA,
+  liquityFamilyTerms,
+  ltvLiquidationPriceSummary,
+} from "@/lib/liquity/ltv";
 
 /** Liquity V2's year (Constants.sol `ONE_YEAR = 365 days`); its forks share it. */
 const ONE_YEAR_S = 31_536_000;
@@ -559,7 +565,7 @@ export function liquityLiqLevel(
     /** The branch's shutdown: the level stops there, with no live point. */
     shutdownAt?: number | null;
   },
-): Pick<PriceLevel, "points" | "end"> | null {
+): Pick<PriceLevel, "points" | "end" | "inputs"> | null {
   const shutAt = o.shutdownAt != null && o.shutdownAt < o.now ? o.shutdownAt : null;
   const evs = replayLiquity(events)
     .map((r) => r.ev)
@@ -579,11 +585,28 @@ export function liquityLiqLevel(
     liquidation: e.kind === "liquidation",
     e,
   }));
+  const inputs = (debt: number, coll: number, ts: number): ProvInput[] => {
+    const mcr = mcrAt ? mcrAt(ts) : (branchMcr(o.collateralType) ?? 0);
+    return [
+      { label: "debt", value: amountText(debt), kind: "derived", note: "with the interest built since the event" },
+      { label: "collateral", value: amountText(coll), kind: "chain", pclass: "indexed" },
+      {
+        label: "MCR",
+        value: `${Math.round(mcr * 1e4) / 100}%`,
+        kind: "chain",
+        pclass: "state",
+        note: "the branch's minimum collateral ratio",
+      },
+    ];
+  };
+  const eventInputs = ({ e }: (typeof steps)[number], t: number) =>
+    inputs(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t);
   if (shutAt != null) {
     // The last point is the level at the shutdown; nothing is drawn after it.
     const level = levelByDay(steps, {
       now: shutAt,
       at: ({ e }, t) => liq(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t),
+      inputs: eventInputs,
     });
     return level && level.end === "today" ? { ...level, end: "shutdown" } : level;
   }
@@ -591,6 +614,8 @@ export function liquityLiqLevel(
     now: o.now,
     at: ({ e }, t) => liq(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t),
     live: o.live?.coll != null && o.live.debt != null ? liq(o.live.debt, o.live.coll, o.now) : null,
+    inputs: eventInputs,
+    ...(o.live?.coll != null && o.live.debt != null ? { liveInputs: inputs(o.live.debt, o.live.coll, o.now) } : {}),
   });
 }
 
@@ -844,9 +869,7 @@ function forkLevelWords(
   const word = t.limitShort;
   const steps = [...(f.mcrBefore ?? [])].sort((a, b) => a.untilBlock - b.untilBlock);
   const formula = (m: number) =>
-    t.ltv
-      ? `debt ÷ (collateral × ${lim(m)}) after each event, with interest accruing between`
-      : `${LIQUIDATION_PRICE_FORMULA.replace("MCR", pctOf(m))} after each event, with interest accruing between`;
+    t.ltv ? LTV_LIQUIDATION_PRICE_FORMULA : `${LIQUIDATION_PRICE_FORMULA.replace("MCR", pctOf(m))}`;
   const history =
     steps.length > 0
       ? `${f.name}'s governance moved this branch's ${word} (${forkMcrWords(f)}, each change read from the branch manager's log); each day is drawn against the ${word} in force at its end.`
@@ -941,7 +964,7 @@ function liquityPriceMarks(
               ...level,
               ...(v1
                 ? {
-                    formula: `${LIQUIDATION_PRICE_FORMULA.replace("MCR", `${mcrPct}%`)} after each event`,
+                    formula: `${LIQUIDATION_PRICE_FORMULA.replace("MCR", `${mcrPct}%`)}`,
                     summary: LIQUITY_V1_LEVEL_SUMMARY,
                     here: {
                       live: "Here at the Trove's entire debt and collateral as the TroveManager reports them now, the card's figure.",
@@ -951,7 +974,7 @@ function liquityPriceMarks(
                 : {
                     // Liquity V2: the level in LTV terms, as its docs state
                     // the limit (decision 0065).
-                    formula: `debt ÷ (collateral × ${fmtMaxLtv(collateralType) ?? "Max LTV"}) after each event, with interest accruing between`,
+                    formula: LTV_LIQUIDATION_PRICE_FORMULA,
                     summary: ltvLiquidationPriceSummary(collateralType, collateralType),
                     here: TROVE_LEVEL_HERE,
                   }),

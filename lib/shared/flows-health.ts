@@ -42,7 +42,10 @@
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 
 import { grownBalance, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
-import type { DayObs, PriceMarks, PricePoint, PriceSeries } from "@/lib/shared/price-series";
+import type { ProvInput } from "@/components/shared/provenance";
+import type { DayObs, PriceLevel, PriceMarks, PricePoint, PriceSeries } from "@/lib/shared/price-series";
+import { amountText, priceText, shownPrice } from "@/lib/shared/shown-usd";
+import { numberText } from "@/lib/utils/format";
 
 const DAY_S = 86_400;
 /** The cards read a health factor at or above this as ∞. */
@@ -120,7 +123,9 @@ export interface HealthSource {
    *  in words, and the receipt's sentences where they are the family's. */
   levels?: {
     of?: (lines: readonly HealthLine[], hf: number) => Map<string, number>;
-    formula: string;
+    /** Its formula, whose terms `ratio.inputs` names, or `rule`, a sentence. */
+    formula?: string;
+    rule?: string;
     summary?: string;
     /** The level's name on the chart's mark (PriceLevel.label). */
     label?: string;
@@ -139,9 +144,12 @@ export interface HealthSource {
      *  health factor. */
     liquidates: "below" | "above";
     formula: string;
-    /** The line's formula and receipt; `here`, the sentence on a day's line
+    /** What the ratio's and the levels' formulas call the day's price and the
+     *  line, for the receipts' rows. */
+    inputs?: { price: string; line: string; warn?: string };
+    /** The line's rule and receipt; `here`, the sentence on a day's line
      *  where the line steps. */
-    line: { formula: string; summary: string; here?: { live: string; read: string } };
+    line: { rule: string; summary: string; here?: { live: string; read: string } };
     /** The view's sentence in the charts' how-to-read. */
     help: string;
     /** Places in percent where the card prints other than one. */
@@ -154,14 +162,14 @@ export interface HealthSource {
      *  with one collateral's price alone. */
     warn?: {
       verb: string;
-      formula: string;
+      rule: string;
       summary: string;
       level: { formula: string; summary: string; here: { live: string; read: string } };
     };
   };
 }
 
-export const BASKET_LEVEL_FORMULA =
+export const BASKET_LEVEL_RULE =
   "the price at which the health factor reaches 1, every other balance and price held at the day's";
 
 /** Ruling 7: each asset's price at which the health factor reaches 1, every
@@ -233,6 +241,63 @@ function obsAt(obs: readonly DayObs[] | undefined, day: number): number | null {
   return o && o[1] > 0 ? o[1] : null;
 }
 
+/** A day's price as a receipt row prints it, in the timeline's unit. */
+interface DayPrice {
+  isOne: (v: number) => boolean;
+  text: (v: number) => string;
+}
+
+/** The day's balances: the collaterals (or the one a level is of) and the debts,
+ *  a debt not in the price's unit with its price. */
+function balanceRows(lines: readonly HealthLine[], price: DayPrice, only?: string): ProvInput[] {
+  const row = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
+  return lines.flatMap((l) => [
+    ...(l.coll > 0 && (only == null || l.asset === only)
+      ? [{ ...row(`${l.asset} collateral`, amountText(l.coll)), note: "held at the day's close" }]
+      : []),
+    ...(l.debt > 0 ? [{ ...row(`${l.asset} debt`, amountText(l.debt)), note: "owed at the day's close" }] : []),
+    ...(l.debt > 0 && only != null && !price.isOne(l.price) ? [row(`${l.asset} price`, price.text(l.price))] : []),
+  ]);
+}
+
+const factorValue = (v: number) => numberText(v, { maximumFractionDigits: 6 });
+
+/** What a day's health factor or ratio is worked from: the balances, the prices
+ *  and, on a health factor, each asset's factor. */
+function dayInputs(
+  d: { lines: readonly HealthLine[] } | undefined,
+  price: DayPrice,
+  names: { price: string } | undefined,
+  factor: string | null,
+): ProvInput[] | null {
+  if (!d) return null;
+  return [
+    ...balanceRows(d.lines, price),
+    ...d.lines
+      .filter((l) => l.coll > 0 || !price.isOne(l.price))
+      .map(
+        (l): ProvInput => ({
+          label: `${l.asset} ${names?.price ?? "price"}`,
+          value: price.text(l.price),
+          kind: "chain",
+          pclass: "oracle",
+        }),
+      ),
+    ...(factor
+      ? d.lines
+          .filter((l) => l.coll > 0)
+          .map(
+            (l): ProvInput => ({
+              label: `${l.asset} ${factor}`,
+              value: factorValue(l.lt),
+              kind: "chain",
+              pclass: "state",
+            }),
+          )
+      : []),
+  ];
+}
+
 /** The health view and each held asset's level, from the timeline's day rows
  *  and daily prices and the factor reads (ascending by block). Null where
  *  there is no read or no day with debt. `liveHf` is the card's health factor
@@ -257,6 +322,13 @@ export function healthView(
   // A timeline in grains of a token unit (Fluid's) draws its price pane in
   // the unit: the levels are worked in grains and drawn in the unit.
   const unitDiv = 10 ** (t.unit?.scale ?? 0);
+  const price: DayPrice = {
+    isOne: (v) => v / unitDiv === 1,
+    text: (v) =>
+      t.unit
+        ? `${numberText(shownPrice(v / unitDiv), { maximumSignificantDigits: 12 })} ${t.unit.symbol}`
+        : priceText(v),
+  };
   const days = t.days;
   const held = new Map<string, { side: FlowSide; asset: string; amount: number; index?: number; day: number }>();
   for (const d of days)
@@ -282,6 +354,9 @@ export function healthView(
   const heldDays: number[] = [];
   const levels = new Map<string, PricePoint[]>();
   const warnLevels = new Map<string, PricePoint[]>();
+  // What each day's point is worked from, for its receipt; none on the live
+  // point, which is the card's figure.
+  const atDay = new Map<number, { lines: HealthLine[]; line?: number; warn?: number }>();
   const push = (to: Map<string, PricePoint[]>, asset: string, p: PricePoint) => {
     const run = to.get(asset);
     if (run) run.push(p);
@@ -344,6 +419,7 @@ export function healthView(
     // grows, so it has no cap: its card prints a dust debt's 0.0%.
     if (!(hf > 0) || (hf >= HF_CAP && ratio?.liquidates !== "above")) continue;
     const block = live ? null : read.block;
+    if (!live) atDay.set(day, { lines: dayLines, line: read.line, warn: read.warn });
     let warnShare: number | null = null;
     if (ratio) {
       const line = live ? (o.liveLine ?? read.line) : read.line;
@@ -387,6 +463,12 @@ export function healthView(
     noCarry: true,
     source: `${src.pool}'s ${factors} ${src.readAt ?? "at each day's last event"}, with ${src.oracle} price ${src.priceAt?.[0] ?? "recorded each day"}`,
     points: hfPoints,
+    ...(ratio && !ratio.inputs
+      ? {}
+      : {
+          inputs: (day: number) =>
+            dayInputs(atDay.get(day), price, ratio?.inputs, ratio ? null : (src.factor ?? "liquidation threshold")),
+        }),
     ...(ratio ? { liquidates: ratio.liquidates, help: ratio.help } : {}),
     ...(ratio?.digits != null ? { digits: ratio.digits } : {}),
     here: {
@@ -396,7 +478,7 @@ export function healthView(
     },
     level: {
       points: linePoints,
-      formula: ratio?.line.formula ?? "below 1 the position can be liquidated",
+      rule: ratio?.line.rule ?? "below 1 the position can be liquidated",
       summary:
         ratio?.line.summary ??
         `Liquidation line. Below a health factor of 1 ${src.below ?? `${src.pool} lets a liquidator repay the debt`}.`,
@@ -407,7 +489,7 @@ export function healthView(
       ? {
           warn: {
             points: warnPoints,
-            formula: ratio.warn.formula,
+            rule: ratio.warn.rule,
             summary: ratio.warn.summary,
             end: endWord,
             verb: ratio.warn.verb,
@@ -417,12 +499,30 @@ export function healthView(
     ...(heldDays.length ? { heldDays } : {}),
     ...(sparseBefore != null ? { sparseBefore } : {}),
   };
+  const levelInputs = (asset: string, at: "line" | "warn"): Pick<PriceLevel, "inputs"> => {
+    const names = ratio?.inputs;
+    if (!names) return {};
+    return {
+      inputs: (day) => {
+        const d = atDay.get(day);
+        const line = d?.[at];
+        return d && line != null
+          ? [
+              ...balanceRows(d.lines, price, asset),
+              { label: names[at] ?? at, value: factorValue(line), kind: "chain", pclass: "state" },
+            ]
+          : null;
+      },
+    };
+  };
   const marks: Record<string, PriceMarks> = {};
   for (const [asset, pts] of levels)
     marks[asset] = {
       level: {
         points: pts,
-        formula: src.levels?.formula ?? BASKET_LEVEL_FORMULA,
+        ...(src.levels?.formula
+          ? { formula: src.levels.formula, ...levelInputs(asset, "line") }
+          : { rule: src.levels?.rule ?? BASKET_LEVEL_RULE }),
         ...(src.levels?.label ? { label: src.levels.label } : {}),
         summary:
           src.levels?.summary ??
@@ -438,6 +538,7 @@ export function healthView(
             warn: {
               points: warnLevels.get(asset)!,
               ...ratio.warn.level,
+              ...levelInputs(asset, "warn"),
               end: endWord,
               verb: ratio.warn.verb,
             },

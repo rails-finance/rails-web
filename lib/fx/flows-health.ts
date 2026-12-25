@@ -17,7 +17,7 @@
 //   setter logs show after the first event is one more read on its day
 //   (lib/fx/ratio-log.ts), so the lines step there. Today's are the card's
 //   (/api/chain/fx/terms at the head).
-// - The collateral's levels are debts ÷ (colls × ratio), in fxUSD per
+// - The collateral's levels are debt ÷ (collateral × ratio), in fxUSD per
 //   normalized unit, the price at which the debt ratio meets each line, as
 //   the card's "Rebalances at" and "Liquidates at".
 // - On an open position today's ratio is the card's settled debt ratio, and
@@ -88,7 +88,7 @@ export const FX_HEALTH_SOURCE: HealthSource = {
   live: "the card's LTV now: the settled debt over the collateral's value at the oracle's anchor price",
   stepped: true,
   levels: {
-    formula: "debts ÷ (colls × liquidation line)",
+    formula: "debt ÷ (collateral × liquidation line)",
     summary:
       "Liquidation level — the collateral's price, in fxUSD, at which the position's LTV reaches the pool's liquidation line: the debt divided by the collateral and the line. The pool judges its lines at the oracle's min price.",
     here: {
@@ -99,18 +99,19 @@ export const FX_HEALTH_SOURCE: HealthSource = {
   ratio: {
     label: "LTV",
     liquidates: "above",
-    formula: "debts ÷ (colls × oracle price)",
+    formula: "debt ÷ (collateral × oracle price)",
+    inputs: { price: "oracle price", line: "liquidation line", warn: "rebalance line" },
     line: {
-      formula: "above the liquidation line the position can be liquidated",
+      rule: "above the liquidation line the position can be liquidated",
       summary: "Liquidation line — the pool's getLiquidateRatios: from this LTV a keeper can liquidate the position.",
     },
     warn: {
       verb: "Rebalances",
-      formula: "above the rebalance line the position's tick can be rebalanced",
+      rule: "above the rebalance line the position's tick can be rebalanced",
       summary:
         "Rebalance line — the pool's getRebalanceRatios: from this LTV a keeper can rebalance the position's tick, taking collateral to repay debt.",
       level: {
-        formula: "debts ÷ (colls × rebalance line)",
+        formula: "debt ÷ (collateral × rebalance line)",
         summary:
           "Rebalance level — the collateral's price, in fxUSD, at which the position's LTV reaches the pool's rebalance line: the debt divided by the collateral and the line. The pool judges its lines at the oracle's min price.",
         here: {
@@ -133,7 +134,7 @@ export const FX_LOG_HEALTH_SOURCE: HealthSource = {
   ratio: {
     ...FX_HEALTH_SOURCE.ratio!,
     line: {
-      formula: "above the liquidation line the position can be liquidated",
+      rule: "above the liquidation line the position can be liquidated",
       summary:
         "Liquidation line — the pool's, in force that day (getLiquidateRatios, set by its UpdateLiquidateRatios logs): from this LTV a keeper can liquidate the position.",
     },
@@ -158,4 +159,4 @@ export const FX_LOG_STEADY_SOURCE: HealthSource = {
 
 /** The collateral price's sentence in the how-to-read. */
 export const FX_PRICE_HELP =
-  "on the same days, in fxUSD at the price each event was valued at (the position's rows at the pool's recorded oracle price, the rows the pool made at the oracle's min price), held between events and drawn dotted there; the red line is where the position liquidates and the dashed amber line where its tick can be rebalanced, debts ÷ (colls × each ratio) after each event, at the ratios read at that event's block.";
+  "on the same days, in fxUSD at the price each event was valued at (the position's rows at the pool's recorded oracle price, the rows the pool made at the oracle's min price), held between events and drawn dotted there; the red line is where the position liquidates and the dashed amber line where its tick can be rebalanced, debt ÷ (collateral × each ratio) after each event, at the ratios read at that event's block.";

@@ -149,7 +149,7 @@ export function alchemixHealthSource(chain: number, underlyingSymbol: string, my
       liquidates: "above",
       formula: `debt ÷ (${mytSymbol} × share price), each unit of debt counted as one ${u}`,
       line: {
-        formula: "at or above the liquidation threshold anyone may liquidate the position",
+        rule: "at or above the liquidation threshold anyone may liquidate the position",
         summary:
           "Liquidation threshold — 1 ÷ the Alchemist's collateralizationLowerBound in force at the day's last event, read at that block and held to the next. At or above it anyone may liquidate the position.",
       },

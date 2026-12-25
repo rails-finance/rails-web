@@ -58,8 +58,9 @@ export const FLUID_HEALTH_SOURCE: HealthSource = {
     label: "Debt to collateral ratio",
     liquidates: "above",
     formula: "debt ÷ (collateral × vault oracle price)",
+    inputs: { price: "vault oracle price", line: "liquidation threshold" },
     line: {
-      formula: "above the liquidation threshold the position can be liquidated",
+      rule: "above the liquidation threshold the position can be liquidated",
       summary:
         "Liquidation line — the vault's liquidation threshold today, held across the life: the threshold at a past block is not stored. Above it Fluid can liquidate the position.",
     },
@@ -85,7 +86,7 @@ export const FLUID_HISTORY_HEALTH_SOURCE: HealthSource = {
   ratio: {
     ...FLUID_HEALTH_SOURCE.ratio!,
     line: {
-      formula: "above the liquidation threshold the position can be liquidated",
+      rule: "above the liquidation threshold the position can be liquidated",
       summary:
         "Liquidation line — the vault's liquidation threshold in force that day, from the vault's config logs: it steps on the day Fluid governance changed it. Above it Fluid can liquidate the position.",
     },

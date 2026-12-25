@@ -2329,7 +2329,7 @@ test("the price view's Liquity V2 marks: each row at its block, redemptions at t
   assert.equal(levelAt(s, 104)![1], liqWeth(8100, 19));
   assert.equal(levelAt(s, 105), null);
   // Liquity V2 states the level against its Max LTV, 1 ÷ the MCR (decision 0065).
-  assert.equal(s.level!.formula, "debt ÷ (collateral × 90.91%) after each event, with interest accruing between");
+  assert.equal(s.level!.formula, "debt ÷ (collateral × Max LTV), Max LTV = 1 ÷ MCR");
   // The runway at today, as the card: (price − level) ÷ price.
   const share = runwayShare(2100, levelAt(s, 104)![1]);
   assert.equal(runwayPct(share), String(Math.round(((2100 - liqWeth(8100, 19)) / 2100) * 100)));
@@ -2775,7 +2775,7 @@ test("Liquity V1's level: debt × 110 % ÷ collateral after each event, no accru
   assert.equal(levelAt(s, 103)![1], (10_000 * 1.1) / 20);
   // Today the card's: the entire debt × 1.1 ÷ the entire collateral.
   assert.equal(levelAt(s, 104)![1], (10_200 * 1.1) / 20);
-  assert.equal(s.level!.formula, "debt × 110% ÷ collateral after each event");
+  assert.equal(s.level!.formula, "debt × 110% ÷ collateral");
   assert.ok(s.level!.summary.includes("Recovery Mode is not drawn"));
   assert.ok(s.help!.includes("Recovery Mode"));
 });
@@ -2982,14 +2982,8 @@ test("a fork's level (ui-jobs 328 step 6): the MCR in force at each day's end, s
     priceView: { collateralType: "weETH", fork },
   })!;
   const m = t.priceMarks!["coll:weETH"]!;
-  assert.equal(
-    levelFormulaAt(m.level!, 102),
-    "debt × 128% ÷ collateral after each event, with interest accruing between",
-  );
-  assert.equal(
-    levelFormulaAt(m.level!, 103),
-    "debt × 120% ÷ collateral after each event, with interest accruing between",
-  );
+  assert.equal(levelFormulaAt(m.level!, 102), "debt × 128% ÷ collateral");
+  assert.equal(levelFormulaAt(m.level!, 103), "debt × 120% ÷ collateral");
   assert.ok(m.help!.includes("128% until"), m.help);
   // A branch whose minimum no list names holds today's, and says so.
   const held = liquityFlowTimeline([OPEN, ADD], {
@@ -3002,10 +2996,7 @@ test("a fork's level (ui-jobs 328 step 6): the MCR in force at each day's end, s
   })!.priceMarks!["coll:WETH"]!;
   // Basedollar states the limit as a Max LTV, 1 ÷ the MCR (decision 0065).
   assert.ok(held.help!.includes("today's 90.91% Max LTV, held across the life"), held.help);
-  assert.equal(
-    levelFormulaAt(held.level!, 104),
-    "debt ÷ (collateral × 90.91%) after each event, with interest accruing between",
-  );
+  assert.equal(levelFormulaAt(held.level!, 104), "debt ÷ (collateral × Max LTV), Max LTV = 1 ÷ MCR");
   assert.ok(held.level!.summary.includes("no earlier value is listed"), held.level!.summary);
 });
 

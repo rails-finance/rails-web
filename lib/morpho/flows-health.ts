@@ -93,8 +93,9 @@ export function morphoHealthSource(chain: number, loanSymbol: string, closes = f
       label: "LTV",
       liquidates: "above",
       formula: "debt ÷ (collateral × market oracle price)",
+      inputs: { price: "market oracle price", line: "LLTV" },
       line: {
-        formula: "above the LLTV the position can be liquidated",
+        rule: "above the LLTV the position can be liquidated",
         summary:
           "LLTV — fixed when the market was created: above it a liquidator can repay the debt and take collateral.",
       },

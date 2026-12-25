@@ -70,7 +70,7 @@ import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
-import { bandAt, levelFormulaAt, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
+import { bandAt, levelBasis, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -1793,7 +1793,7 @@ function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Prove
   return {
     kind: "derived",
     summary: levelReceiptText(s.level!, lv[2], dayWord),
-    formula: levelFormulaAt(s.level!, lv[0]),
+    ...levelBasis(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
   };
 }
@@ -2074,7 +2074,7 @@ function PriceFigures({
                   .replace("{day}", dayWord)}`
               : ""
           }`,
-          formula: levelFormulaAt(s.warn, wv[0]),
+          ...levelBasis(s.warn, wv[0]),
           ...(wv[2] != null ? { source: { block: wv[2] } } : {}),
         }
       : null;
@@ -2406,6 +2406,7 @@ function CursorDate({ x, w, ...date }: CursorDateProps & { x: number; w: number 
  *  (`PriceSeries.here`): the read its point rests on, or the live figure. */
 function healthProv(s: FlowPriceSeries, r: PriceAt, dayWord: string): Provenance {
   const block = r.point[2];
+  const inputs = s.inputs?.(r.point[0]);
   return {
     kind: "derived",
     summary:
@@ -2414,7 +2415,13 @@ function healthProv(s: FlowPriceSeries, r: PriceAt, dayWord: string): Provenance
         : (s.here?.read ?? "Health factor. On {day}, from the read at block {block}.")
             .replace("{block}", block.toLocaleString("en-US"))
             .replace("{day}", dayWord),
-    formula: s.here?.formula ?? "Σ collateral × price × liquidation threshold ÷ Σ debt × price",
+    // The live point is the card's figure, whose receipt there has the working.
+    ...(s.here?.rule
+      ? { rule: s.here.rule }
+      : s.inputs && !inputs
+        ? {}
+        : { formula: s.here?.formula ?? "Σ collateral × price × liquidation threshold ÷ Σ debt × price" }),
+    ...(inputs ? { inputs } : {}),
     ...(block != null ? { source: { block } } : {}),
   };
 }

@@ -75,8 +75,9 @@ export const MAKER_HEALTH_SOURCE: HealthSource = {
     label: "Collateral ratio",
     liquidates: "below",
     formula: "collateral × OSM price ÷ debt",
+    inputs: { price: "OSM price", line: "minimum ratio" },
     line: {
-      formula: "below the minimum ratio the vault can be liquidated",
+      rule: "below the minimum ratio the vault can be liquidated",
       summary:
         "Liquidation line — the Spotter's minimum ratio for the collateral type: below it the Dog can start an auction of the vault's collateral.",
       here: {

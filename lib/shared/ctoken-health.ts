@@ -17,7 +17,7 @@
 //   collateral. Today's levels are worked from the card's read (`cardLevels`),
 //   so they rest on the balances the card states.
 
-import { BASKET_LEVEL_FORMULA, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
+import { BASKET_LEVEL_RULE, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
 import type { CTokenProtocol } from "@/lib/api/fetch-ctoken-liquidity-at";
 import type { HealthReader } from "@/hooks/useFlowsHealth";
 import { healthRead } from "@/lib/shared/health-reads";
@@ -90,7 +90,7 @@ export function ctokenHealthSource(chain: number, changed = false): HealthSource
     held: "the collateral factors and entered markets the Comptroller held at the end of block {block}",
     live: "the card's read of the Comptroller now: collateral capacity ÷ debt",
     levels: {
-      formula: BASKET_LEVEL_FORMULA,
+      rule: BASKET_LEVEL_RULE,
       summary:
         "Liquidation level. The asset's price at which the health factor reaches 1, with every other balance and price as they stood on the day and the collateral factors the Comptroller held at the day's last read.",
       here: {

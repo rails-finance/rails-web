@@ -16,6 +16,7 @@
 // close, earlier days the store's, and the series keeps every round in
 // `rounds` for a chart that draws them.
 
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { DailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 
@@ -50,7 +51,10 @@ export interface PriceSeries {
   /** A derived series' receipt in its family's words (the health factor):
    *  at the live read, and at a point resting on a block ("{block}", "{day}");
    *  `held` on a day in `heldDays` (Maple's pool rate between two events). */
-  here?: { live: string; read: string; held?: string; formula?: string };
+  here?: { live: string; read: string; held?: string; formula?: string; rule?: string };
+  /** The figures `here.formula` names on a day, for its receipt; null where the
+   *  point is the card's figure, whose receipt on the card lists them. */
+  inputs?: (day: number) => ProvInput[] | null;
   /** A ratio view's side of its line (lib/shared/flows-health.ts
    *  `HealthSource.ratio`): the position is liquidatable below it or above
    *  it. */
@@ -141,8 +145,11 @@ export interface PriceLevel {
   /** The level's name on its mark where the family's docs name it (Aave V4's
    *  "Liquidation price"); unset, "Liquidates at" or "Liquidates below". */
   label?: string;
-  /** The caption's formula in words. */
-  formula: string;
+  /** The level's formula, or `rule` where a sentence states it. */
+  formula?: string;
+  rule?: string;
+  /** The figures the formula names on a day, for its receipt. */
+  inputs?: (day: number) => ProvInput[] | null;
   /** The level's receipt: what it is and how it moves. */
   summary: string;
   /** "shutdown": the branch shut down and the line stops there (ui-jobs 612). */
@@ -189,8 +196,16 @@ export interface LevelEvent {
  *  dropped unless `signed` (LlamaLend's health, liquidatable below 0). */
 export function levelByDay<E extends LevelEvent>(
   evs: readonly E[],
-  o: { now: number; at: (e: E, t: number) => number | null; live?: number | null; signed?: true },
-): Pick<PriceLevel, "points" | "end"> | null {
+  o: {
+    now: number;
+    at: (e: E, t: number) => number | null;
+    live?: number | null;
+    signed?: true;
+    /** The figures `at` works from, and today's live ones, for the receipt. */
+    inputs?: (e: E, t: number) => ProvInput[];
+    liveInputs?: ProvInput[];
+  },
+): Pick<PriceLevel, "points" | "end" | "inputs"> | null {
   if (evs.length === 0) return null;
   const today = Math.floor(o.now / DAY_S);
   const last = evs[evs.length - 1];
@@ -198,38 +213,64 @@ export function levelByDay<E extends LevelEvent>(
   const firstDay = Math.floor(evs[0].ts / DAY_S);
   const lastDay = open ? Math.max(today, Math.floor(last.ts / DAY_S)) : Math.floor(last.ts / DAY_S);
   const points: PricePoint[] = [];
+  const from: Map<number, [E, number] | null> = new Map();
   let i = -1;
   for (let d = firstDay; d <= lastDay; d++) {
     const end = Math.min((d + 1) * DAY_S, o.now);
-    const from = i;
+    const before = i;
     while (i + 1 < evs.length && evs[i + 1].ts <= end) i++;
     if (i < 0) continue;
     const e = evs[i];
     let level: number | null = null;
     let block: number | null = e.block;
+    let basis: [E, number] | null = [e, end];
     if (e.holds) {
       if (d === today && open && i === evs.length - 1 && o.live != null) {
         level = o.live;
         block = null;
+        basis = null;
       } else level = o.at(e, end);
     } else {
       // The day's first event to leave nothing: the level before it, from the
       // last event that held both.
-      let k = from + 1;
+      let k = before + 1;
       while (k <= i && evs[k].holds) k++;
       const prev = k > 0 ? evs[k - 1] : null;
       if (k <= i && prev && prev.holds) {
         level = o.at(prev, evs[k].ts);
         block = prev.block;
+        basis = [prev, evs[k].ts];
       }
     }
-    if (level != null && Number.isFinite(level) && (o.signed || level > 0)) points.push([d, level, block]);
+    if (level != null && Number.isFinite(level) && (o.signed || level > 0)) {
+      points.push([d, level, block]);
+      from.set(d, basis);
+    }
   }
   if (points.length === 0) return null;
-  return { points, end: open ? "today" : last.liquidation ? "liquidation" : "close" };
+  const { inputs } = o;
+  return {
+    points,
+    end: open ? "today" : last.liquidation ? "liquidation" : "close",
+    ...(inputs
+      ? {
+          inputs: (day) => {
+            const at = from.get(day);
+            return at ? inputs(...at) : (o.liveInputs ?? null);
+          },
+        }
+      : {}),
+  };
+}
+/** What a level's receipt states it by on a day: its rule, or its formula and
+ *  the figures in it. */
+export function levelBasis(level: PriceLevel, day: number): Pick<Provenance, "formula" | "rule" | "inputs"> {
+  if (level.rule) return { rule: level.rule };
+  const inputs = level.inputs?.(day);
+  return { formula: levelFormulaAt(level, day), ...(inputs ? { inputs } : {}) };
 }
 /** The level's formula on a day (`PriceLevel.formulaBefore`). */
-export function levelFormulaAt(level: PriceLevel, day: number): string {
+export function levelFormulaAt(level: PriceLevel, day: number): string | undefined {
   for (const f of level.formulaBefore ?? []) if (day < f.untilDay) return f.formula;
   return level.formula;
 }

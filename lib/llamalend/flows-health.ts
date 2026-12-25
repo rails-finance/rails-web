@@ -228,12 +228,11 @@ export function llamalendPriceView(
       here: {
         live: "Health — the Controller's figure for the position now, the card's.",
         read: "Health — Controller.health(user, true) at the end of block {block}, the last event on or before {day}: the liquidation discount stored on the position and the AMM's oracle price at that block.",
-        formula:
-          "value of the bands with the price through their bottom × (1 − liquidation discount) ÷ debt − 1, plus the price's gap above the band while out of it",
+        rule: "value of the bands with the price through their bottom × (1 − liquidation discount) ÷ debt − 1, plus the price's gap above the band while out of it",
       },
       level: {
         points: line,
-        formula: "below 0 anyone may liquidate the position",
+        rule: "below 0 anyone may liquidate the position",
         summary: "Liquidation line — below a health of 0 anyone may liquidate the position in full or in part.",
         here: { live: "The line is 0 on every day.", read: "The line is 0 on every day." },
         end: hp.end,

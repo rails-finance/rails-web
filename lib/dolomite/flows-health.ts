@@ -166,7 +166,7 @@ export const DOLOMITE_HEALTH_SOURCE: HealthSource = {
   live: "the card's margin ratio now: adjusted supply ÷ adjusted borrow, the core's getAdjustedAccountValues",
   levels: {
     of: () => new Map(),
-    formula: "none: the card states no liquidation price",
+    rule: "none: the card states no liquidation price",
   },
   ratio: {
     label: "Margin ratio",
@@ -174,7 +174,7 @@ export const DOLOMITE_HEALTH_SOURCE: HealthSource = {
     digits: 2,
     formula: "Σ supply × price ÷ (1 + premium) ÷ Σ borrow × price × (1 + premium)",
     line: {
-      formula: "below 1 + the account's margin ratio the account can be liquidated",
+      rule: "below 1 + the account's margin ratio the account can be liquidated",
       summary:
         "Liquidation line — 1 + the account's margin ratio (the account's override where one is set) as the core held it after the day's last event, read at that block and held to the next. Below it Dolomite can liquidate the account.",
     },
