@@ -340,12 +340,16 @@ export function liquidationNote(
 /** A closed overview's peaks and summary while the life they are told by is
  *  still being read: bars in their places (the summary's two lines, as a
  *  closed summary wraps), so whole-history peaks never stand in for a last
- *  life's, and little moves when the life lands. */
-export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headlines" | "summary"> {
+ *  life's, and little moves when the life lands. The page is not shown until it has
+ *  (`life`), where `by` does not say it is a live read. */
+export function lifePending(
+  slots: FirstViewSlots,
+  by: "life" | "" = "life",
+): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
     headlines: slots.headlines.map((h) => ({ ...h, value: null, valueRoom: h.value, pending: true })),
     summary: (
-      <span className="block" data-first-view-pending="">
+      <span className="block" data-first-view-pending={by}>
         <SkeletonBar width="100%" height={28} className="flex" />
         <SkeletonBar width="60%" height={28} className="flex" />
       </span>

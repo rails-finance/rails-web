@@ -4,10 +4,12 @@
 // seized and cleared. An account that emptied can fill again; the life is
 // the last.
 
+import { formatUnits } from "viem";
+import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { digitsSum } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
-import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
+import { CV3, holds, toUnits, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import { lastLife } from "@/lib/shared/last-life";
 import type { FlowsRead } from "@/lib/shared/flows-read";
@@ -119,6 +121,56 @@ export const CLEARED_PROV = replayProv(
 export interface CompoundLifeFlows {
   read: FlowsRead;
   replay: CompoundFlowReplay | null;
+}
+
+/** What a closed account held and owed at most since it was last opened, where
+ *  it had emptied before, on the index's peak lines. Null else, and where a
+ *  row's balance is not the chain's or a token's decimals are not known. A base
+ *  row's balance before it is its balance after less what it moved. */
+export function compoundLastPeaks(
+  { replay }: CompoundLifeFlows,
+  peak: CompoundPositionView["peak"],
+  baseDecimals: number,
+): { from: number; peak: CompoundPositionView["peak"] } | null {
+  if (!replay) return null;
+  const { replayed, dust } = replay;
+  const held = (r: CompoundReplayed) => holds(r, dust);
+  const span = lastLife(replayed, held);
+  if (!span?.emptied || !replayed.slice(0, span.start).some(held)) return null;
+  const ZERO = BigInt(0);
+  let lent = ZERO;
+  let owed = ZERO;
+  const posted = new Map<string, bigint>();
+  const decimals = new Map(peak.collateral.map((c) => [c.address.toLowerCase(), c]));
+  for (const { ev } of replayed.slice(span.start, span.end + 1)) {
+    const { after, delta } = ev.units;
+    if (ev.baseUnsettled || after == null) return null;
+    for (const v of ev.isBase ? [after, after - delta] : [after]) {
+      if (v > lent) lent = v;
+      if (-v > owed) owed = -v;
+    }
+    if (ev.isBase) continue;
+    const line = decimals.get(ev.token);
+    const amount = line && !line.decimalsUnread ? toUnits(ev.collAfterExact, line.decimals) : null;
+    if (amount == null) return null;
+    if (amount > (posted.get(ev.token) ?? ZERO)) posted.set(ev.token, amount);
+  }
+  const base = (v: bigint) => {
+    const n = Number(formatUnits(v, baseDecimals));
+    return n > dust ? n : 0;
+  };
+  return {
+    from: replayed[span.start].ev.ts,
+    peak: {
+      ...peak,
+      collateral: peak.collateral.flatMap((c) => {
+        const v = posted.get(c.address.toLowerCase());
+        return v ? [{ ...c, amount: Number(formatUnits(v, c.decimals)), amountRaw: v.toString() }] : [];
+      }),
+      lentBase: base(lent),
+      borrowedBase: base(owed),
+    },
+  };
 }
 
 /** Whether the account's borrowing ended in an absorption; false until the

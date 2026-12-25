@@ -118,6 +118,8 @@ export interface CompoundFlowEvent {
   baseUnsettled: boolean;
   /** A collateral row's balance of its asset after it. */
   collAfter: number | null;
+  /** The same in every digit. */
+  collAfterExact?: string;
   /** An absorb row's oracle value in dollars (its event's usdValue). */
   usdValue: number | null;
   /** Comet's price feed per token address at the block, where read; an
@@ -185,6 +187,7 @@ export function compoundFlowEvents(
       },
       baseUnsettled: c.baseUnsettled === true,
       collAfter: num(c.collateralAfter),
+      collAfterExact: c.collateralAfter,
       usdValue: num(c.usdValue),
       prices: prices?.get(e.blockNumber) ?? null,
       factors: factors?.get(e.blockNumber) ?? null,

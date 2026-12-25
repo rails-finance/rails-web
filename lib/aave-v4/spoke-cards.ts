@@ -296,6 +296,9 @@ export interface AaveSpokeCardInfo {
   /** Its latest life; null where the page holds a window of the history or an
    *  event states no shares (lib/aave-v4/latest-life.ts). */
   lastLife: AaveV4LatestLife | null;
+  /** The four peak fields over the last life alone, where the position is closed
+   *  and had emptied before; absent where an asset of that life has no price. */
+  lastLifePeaks?: Pick<AaveSpokeCardInfo, "peakSupply" | "peakDebt" | "peakSupplyUnpriced" | "peakDebtUnpriced">;
   /** True when the life's FINAL event is a liquidation — the position's own
    *  transactions never resumed after the seizure. Distinguishes the closed
    *  explanation's two liquidated tellings ("ended in liquidation" vs "ran
@@ -1156,6 +1159,9 @@ export function buildSpokeCards(
       statusBySpoke?.[g.name],
     );
 
+    const since =
+      state?.holds === false && lastLife && lastLife.first > 0 ? calculateAaveEconomics(lastLife.events) : null;
+
     // The collateral factor the health factor weighs at, over the legs its
     // receipt lists: Σ(collateralUsd × lt) / Σ(collateralUsd).
     const counted = calcSupplies.filter((s) => s.collateralEnabled && s.lt > 0);
@@ -1202,6 +1208,16 @@ export function buildSpokeCards(
       wasLiquidated,
       ending: aaveV4Ending(lastLife, statusBySpoke?.[g.name], aaveV4LiquidationTimes(g.events)),
       lastLife,
+      ...(since && !since.peakSupplyUnpriced?.length && !since.peakDebtUnpriced?.length
+        ? {
+            lastLifePeaks: {
+              peakSupply: since.peakSupply,
+              peakDebt: since.peakDebt,
+              peakSupplyUnpriced: undefined,
+              peakDebtUnpriced: undefined,
+            },
+          }
+        : {}),
       endedByLiquidation: g.result.lastAction === "liquidation",
       liquidationCount,
       supplyBreakdown: computeSupplyBreakdown(calcSupplies),

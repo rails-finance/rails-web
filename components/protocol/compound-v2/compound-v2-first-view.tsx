@@ -33,6 +33,7 @@ import {
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
+  sinceOpened,
 } from "@/components/shared/first-view/ctoken-overview";
 import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -40,8 +41,14 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { computeCompoundV2CardCaptions, type CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { COMPOUND_V2_FIRST_VIEW as W, COMPOUND_V2_LAST_PEAKS as LAST_PEAKS } from "@/lib/compound-v2/first-view-words";
-import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
+import {
+  ctokenEndedInLiquidation,
+  ctokenLastPeaks,
+  ctokenLife,
+  ctokenLifeProv,
+  type CTokenFlows,
+} from "@/lib/shared/ctoken-life";
 import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
@@ -84,21 +91,6 @@ export interface CompoundV2FirstViewProps {
   history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
-}
-
-/** The words of an account whose peaks are since it was last opened. */
-function sinceOpened(from: number) {
-  const { closedUnread, liquidatedUnread } = W.ended;
-  const said = (how: string, peaks: string) => `${how} ${peaks.replace("{opened}", formatDate(from))}`;
-  return {
-    ...W,
-    ended: {
-      ...W.ended,
-      closed: said(closedUnread, LAST_PEAKS.borrowed),
-      closedNoDebt: said(closedUnread, LAST_PEAKS.noDebt),
-      liquidated: said(liquidatedUnread, LAST_PEAKS.borrowed),
-    },
-  };
 }
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
@@ -212,7 +204,13 @@ export function CompoundV2FirstView({
   const told = useMemo(() => toldOf(flows), [flows]);
   const unlisted = unlistedOf(served, live, history);
   const extra = served.status === "open" && unlisted.length > 0;
-  const v = extra ? withUnlisted(served, unlisted) : served;
+  // The server's peaks where it has them, else those of the page's rows.
+  const last = useMemo(
+    () => (served.status === "open" || told.peaks !== undefined ? null : ctokenLastPeaks(flows, served)),
+    [flows, served, told.peaks],
+  );
+  const v = extra ? withUnlisted(served, unlisted) : last ? { ...served, ...last.peaks } : served;
+  const lastPeaks = told.lastPeaks === true || last != null;
   const captions =
     extra && listed ? { ...listed, borrowRate: rateOver(v, compoundV2LiveAnswer(live)!.markets) } : listed;
   const card = useCompoundV2CardSlots({
@@ -220,7 +218,7 @@ export function CompoundV2FirstView({
     surface: "detail",
     chain: live,
     captions,
-    flows: { read: told.read, timeline: flows.timeline, peaks: told.peaks },
+    flows: { read: told.read, timeline: flows.timeline, peaks: told.peaks, ...(last ? { from: last.from } : {}) },
   });
   const chain = compoundV2LiveAnswer(live);
   const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
@@ -251,7 +249,7 @@ export function CompoundV2FirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
-          words: told.lastPeaks && r.told ? sinceOpened(r.told.from) : W,
+          words: lastPeaks && r.told ? sinceOpened(W, r.told.from) : W,
           hook: "compound-v2-first-view",
           noun,
           protocol: { icon: "compound-v2", name: "Compound V2" },
@@ -296,15 +294,7 @@ export function CompoundV2FirstView({
           menu,
         })
       : null;
-  const overview = ctokenOverviewSlots(
-    slots,
-    r,
-    v.status,
-    W,
-    note,
-    "the Compound V2 overview's summary",
-    told.lastPeaks,
-  );
+  const overview = ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary", lastPeaks);
   // A closed account's peaks and figures come from the read that failed.
   const again = overview?.outcome && told.read === "failed" ? told.ask : undefined;
   return (

@@ -32,13 +32,20 @@ import {
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
+  sinceOpened,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { computeMoonwellCardCaptions, type MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
-import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import {
+  ctokenEndedInLiquidation,
+  ctokenLastPeaks,
+  ctokenLife,
+  ctokenLifeProv,
+  type CTokenFlows,
+} from "@/lib/shared/ctoken-life";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ctokenStatedDebts, unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
@@ -160,7 +167,12 @@ export function MoonwellFirstView({
   // An open account's debts are the live read's, those included: the headline
   // and the rate count them.
   const extra = served.status === "open" && unlisted.length > 0;
-  const v = extra ? { ...served, borrows: [...served.borrows, ...unlisted] } : served;
+  const last = useMemo(() => (served.status === "open" ? null : ctokenLastPeaks(flows, served)), [flows, served]);
+  const v = extra
+    ? { ...served, borrows: [...served.borrows, ...unlisted] }
+    : last
+      ? { ...served, ...last.peaks }
+      : served;
   const captions = extra && listed ? { ...listed, borrowRate: rateOver(v, moonwellLiveAnswer(live)!.markets) } : listed;
   const card = useMoonwellCardSlots({
     v,
@@ -168,7 +180,7 @@ export function MoonwellFirstView({
     live,
     captions,
     exports: null,
-    flows: { read: flows.read, timeline: flows.timeline },
+    flows: { read: flows.read, timeline: flows.timeline, ...(last ? { from: last.from } : {}) },
   });
   const chain = moonwellLiveAnswer(live);
   const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
@@ -205,7 +217,7 @@ export function MoonwellFirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
-          words: W,
+          words: last ? sinceOpened(W, last.from) : W,
           hook: "moonwell-first-view",
           noun,
           protocol: { icon: "moonwell", name: "Moonwell" },
@@ -243,7 +255,7 @@ export function MoonwellFirstView({
       : null;
   return (
     <FirstViewWithReceipts
-      slots={ctokenOverviewSlots(slots, r, v.status, W, note, "the Moonwell overview's summary")}
+      slots={ctokenOverviewSlots(slots, r, v.status, W, note, "the Moonwell overview's summary", last != null)}
     />
   );
 }

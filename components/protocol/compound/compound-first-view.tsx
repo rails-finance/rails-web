@@ -23,6 +23,7 @@ import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
+  lastLifePeaks,
   lifePending,
   lifeUnread,
   liquidationNote,
@@ -47,6 +48,7 @@ import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import {
   CLEARED_PROV,
   compoundEndedInAbsorb,
+  compoundLastPeaks,
   compoundLifeOf,
   EARNED_PROV,
   PAID_PROV,
@@ -239,7 +241,12 @@ export interface CompoundFirstViewProps {
   history?: LoadedHistory;
 }
 
-export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }: CompoundFirstViewProps) {
+export function CompoundFirstView({ v: served, live, flows, history, priceAssets, menu }: CompoundFirstViewProps) {
+  const last = useMemo(
+    () => (served.status === "open" ? null : compoundLastPeaks(flows, served.peak, served.base.decimals)),
+    [flows, served],
+  );
+  const v = last ? { ...served, peak: last.peak } : served;
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
   const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
@@ -358,18 +365,21 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
         thenClosed(
-          told?.reopened
-            ? liquidated
-              ? W.ended.liquidatedLast
-              : W.ended.closedLast
-            : liquidated
-              ? W.ended.liquidated
-              : borrowedAtPeak
-                ? W.ended.closed
-                : W.ended.closedNoDebt,
+          last
+            ? W.lastPeaks(liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread, borrowedAtPeak)
+            : told?.reopened
+              ? liquidated
+                ? W.ended.liquidatedLast
+                : W.ended.closedLast
+              : liquidated
+                ? W.ended.liquidated
+                : borrowedAtPeak
+                  ? W.ended.closed
+                  : W.ended.closedNoDebt,
         ),
         {
           market: v.marketLabel,
+          opened: last ? formatDate(last.from) : "—",
           ended: closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
           liquidated: absorbedAt != null ? formatDate(absorbedAt) : "—",
           coll: said["peak-collateral"] ?? coll,
@@ -393,9 +403,11 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     ...slots,
     headlines: slots.headlines.map(worded),
     outcome,
-    // The peaks are the whole history's (the index's): one that emptied
-    // and filled again says so.
-    ...(slots.outcome && told?.reopened ? { headlines: wholeHistoryPeaks(slots.headlines.map(worded)) } : {}),
+    // One that emptied and filled again says whether its peaks are the last
+    // life's or the whole history's (the index's).
+    ...(slots.outcome && told?.reopened
+      ? { headlines: (last ? lastLifePeaks : wholeHistoryPeaks)(slots.headlines.map(worded)) }
+      : {}),
     // Until the history is read, whether it reopened is not known; where
     // the read ended without it, the peaks are "—" and the summary names none.
     ...(slots.outcome && reading ? lifePending(slots) : {}),
@@ -419,7 +431,15 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
           ),
         }
       : {}),
-    ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+    ...(note
+      ? {
+          note: (
+            <p className="text-sm text-rb-500" {...(reading ? { "data-first-view-pending": "life" } : {})}>
+              {note}
+            </p>
+          ),
+        }
+      : {}),
   };
   return (
     <FirstViewWithReceipts

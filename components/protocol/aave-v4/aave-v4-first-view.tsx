@@ -25,6 +25,7 @@ import {
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
+  sinceOpened,
 } from "@/components/shared/first-view/ctoken-overview";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewHeadline, FirstViewSlots } from "@/components/shared/first-view/slots";
@@ -157,7 +158,7 @@ export interface AaveV4FirstViewProps {
 }
 
 export function AaveV4FirstView({
-  spoke,
+  spoke: served,
   live,
   events,
   historyComplete,
@@ -168,6 +169,8 @@ export function AaveV4FirstView({
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
+  const last = served.lastLifePeaks;
+  const spoke = last ? { ...served, ...last } : served;
   const { owes } = spoke;
   const known = !spoke.openUnknown;
   const holds = !spoke.isClosed;
@@ -205,7 +208,7 @@ export function AaveV4FirstView({
     card: card.outcome
       ? { ...card, outcome: { ...card.outcome, dates: [{ at: endedAt }] } }
       : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unseen),
-    words: W,
+    words: last && r.told ? sinceOpened(W, r.told.from) : W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
     protocol: { icon: "aave-v4", name: "Aave V4" },
@@ -231,14 +234,15 @@ export function AaveV4FirstView({
         aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced),
       ].some((s) => s != null && s.prov == null),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),
-    borrowedAtPeak: borrowedEver,
+    borrowedAtPeak: last ? spoke.lastLife?.borrowed === true : borrowedEver,
     liquidated: r.liquidated,
     priceAssets,
     pricesPending: holds && prices === "pending",
     menu,
   });
   if (!slots) return null;
-  if (!holds) return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME)} />;
+  if (!holds)
+    return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME, last != null)} />;
 
   if (!known) {
     const waiting = live === null;
@@ -247,7 +251,7 @@ export function AaveV4FirstView({
         slots={{
           ...slots,
           glance: null,
-          ...(waiting ? lifePending(slots) : { summary: W.openUnread }),
+          ...(waiting ? lifePending(slots, "") : { summary: W.openUnread }),
           ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
         }}
       />

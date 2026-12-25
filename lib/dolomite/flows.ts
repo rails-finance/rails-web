@@ -252,6 +252,8 @@ export interface DolomiteFlowRow {
   /** The market's balance just before and after the row, signed. */
   before: number;
   after: number;
+  /** The same two in every digit. */
+  exact?: { before?: string; after?: string };
   /** The market's supply and borrow index at the row's block. */
   supplyIndex: number;
   borrowIndex: number;
@@ -306,6 +308,7 @@ export function dolomiteFlowRows(events: readonly BaseActivityEvent[], owner: st
       decimals: c.decimals,
       before,
       after,
+      exact: { before: c.balanceBefore, after: c.balanceAfter },
       supplyIndex: si / 1e18,
       borrowIndex: bi / 1e18,
       amount: num(c.weiDelta),

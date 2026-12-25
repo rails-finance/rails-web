@@ -49,7 +49,10 @@ export function usePageWait(
       const now: PageHas = {
         history: historyReadsOut() === 0,
         overview: root.querySelector("[data-first-view-pending], [data-positions-leg='pending']") == null,
-        flows: isBare.current || parts.flows !== FLOWS_PARTS.reading.flows,
+        // What the overview tells from the life is read with the flows.
+        flows:
+          (isBare.current || parts.flows !== FLOWS_PARTS.reading.flows) &&
+          root.querySelector('[data-first-view-pending="life"]') == null,
         // A link to a tab of Figures opens the pane there, and no chart is drawn.
         chart:
           isBare.current ||

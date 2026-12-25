@@ -151,6 +151,24 @@ export function ctokenClosedFigures(
   ];
 }
 
+/** The words of an account whose peaks are since it was last opened. */
+export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(
+  W: W,
+  from: number,
+) {
+  const { closedUnread, liquidatedUnread } = W.ended;
+  const since = `Since it was last opened, on ${formatDate(from)}, it supplied at most {supplied}`;
+  return {
+    ...W,
+    ended: {
+      ...W.ended,
+      closed: `${closedUnread} ${since} and owed at most {debt}.`,
+      closedNoDebt: `${closedUnread} ${since}.`,
+      liquidated: `${liquidatedUnread} ${since} and owed at most {debt}.`,
+    },
+  };
+}
+
 /** The overview's slots told by the last life: the open summary names the
  *  supplies; a closed account that emptied and filled again says its peaks
  *  are the whole history's (bars while that is not known yet, "—" where the
@@ -169,7 +187,17 @@ export function ctokenOverviewSlots(
 ): FirstViewSlots | null {
   if (!slots) return null;
   const { told, liquidated } = r;
-  const notes: { note?: ReactNode } = note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {};
+  // A read of the life can change the note, on an open account too.
+  const waits = r.reading && r.life == null;
+  const notes: { note?: ReactNode } = note
+    ? {
+        note: (
+          <p className="text-sm text-rb-500" {...(waits ? { "data-first-view-pending": "life" } : {})}>
+            {note}
+          </p>
+        ),
+      }
+    : {};
   if (!slots.outcome) {
     // The card heads its supplies "Supplied"; the summary says what they are.
     const named = {
@@ -183,7 +211,6 @@ export function ctokenOverviewSlots(
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(told.to) }
       : slots.outcome;
   // The peaks are the whole history's (the index's), save with `lastPeaks`.
-  const waits = r.reading && r.life == null;
   const again = told?.reopened === true;
   const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;

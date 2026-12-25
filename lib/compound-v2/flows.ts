@@ -130,6 +130,9 @@ export function compoundV2FlowRows(
       supplyAfter: supply ? num(c.supplyAfter) : null,
       debtBefore: supply ? null : num(c.debtBefore),
       debtAfter: supply ? null : num(c.debtAfter),
+      exact: supply
+        ? { side: "supply", before: c.supplyBefore, after: c.supplyAfter }
+        : { side: "debt", before: c.debtBefore, after: c.debtAfter },
       exchangeRate: exchangeRate != null && Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : null,
       amount: c.assetsDelta != null ? Math.abs(Number(c.assetsDelta)) : null,
       price: price != null && price > 0 ? price : null,
