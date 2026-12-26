@@ -8,14 +8,14 @@ const js = browser ? await bundle("after-tokens.dom.tsx") : null;
 test.after(() => browser?.close());
 
 test(
-  "Morpho: the position after an event follows the chart's unit in",
+  "Morpho and Fluid: the position after an event follows the chart's unit in",
   { skip: browser ? false : "Chromium did not start" },
   async () => {
     const { ctx, page } = await openPage(browser, { html: shell(""), js });
     await page.evaluate(() => window.t.mount());
-    assert.equal(await page.evaluate(() => window.t.status()), null);
+    assert.deepEqual(await page.evaluate(() => window.t.status()), [null, null]);
     await page.evaluate(() => window.t.arrive());
-    assert.equal(await page.evaluate(() => window.t.status()), "ready");
+    assert.deepEqual(await page.evaluate(() => window.t.status()), ["ready", "ready"]);
     await ctx.close();
   },
 );

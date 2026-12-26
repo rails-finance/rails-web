@@ -1,28 +1,33 @@
-// The browser entry after-tokens-late.test.mjs bundles: Morpho's read after an
+// The browser entry after-tokens-late.test.mjs bundles: Morpho's and Fluid's read after an
 // event chosen before the page's flows, and so the chart's unit, are in.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import { useFluidReadAfter } from "@/components/protocol/fluid/read-after";
 import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
 import type { AfterRead } from "@/lib/shared/after-event";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import fluid from "../fixtures/fluid-position-page/sample.json";
 import sample from "../fixtures/morpho-position-page/sample.json";
 
 // The withdrawal that empties the position: it needs no price.
 const event = (sample.timeline.events as unknown as BaseActivityEvent[]).findLast((e) => e.blockNumber === 25122785)!;
+const nft = (fluid.events as unknown as BaseActivityEvent[]).at(-1)!;
 let read: AfterRead | null = null;
+let fluidRead: AfterRead | null = null;
 let arrive: (u: FlowUnit) => void;
 
 function Page() {
   const [unit, setUnit] = useState<FlowUnit>();
   arrive = setUnit;
   read = useMorphoReadAfter(unit).useRead(event);
+  fluidRead = useFluidReadAfter(unit, unit && true).useRead(nft);
   return null;
 }
 
 (window as unknown as { t: unknown }).t = {
   mount: () => flushSync(() => createRoot(document.body.appendChild(document.createElement("div"))).render(<Page />)),
   arrive: () => flushSync(() => arrive({ symbol: "USDC", scale: 2 })),
-  status: () => read?.status ?? null,
+  status: () => [read?.status ?? null, fluidRead?.status ?? null],
 };

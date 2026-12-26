@@ -15,6 +15,7 @@ import { FluidEventCard } from "@/components/protocol/fluid/fluid-event-card";
 import { FluidFlowsNote, fluidFlowsContent } from "@/components/protocol/fluid/fluid-flows-note";
 import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
 import { FluidSheetProvider, type FluidSheetFacts } from "@/components/protocol/fluid/fluid-sheet";
+import { useFluidReadAfter } from "@/components/protocol/fluid/read-after";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import type { FluidEvent } from "@/lib/fluid/explainer-clauses";
 import { fluidExplorer } from "@/lib/fluid/explorer";
@@ -58,6 +59,7 @@ export function FluidPositionPage({
   flows,
   ...page
 }: FluidPositionPageProps) {
+  const after = useFluidReadAfter(flows.timeline?.unit, flows.facts?.borrower);
   return (
     <LendingPositionPage
       {...page}
@@ -71,6 +73,7 @@ export function FluidPositionPage({
                 unread: flows.unread,
                 noReload: flows.noReload,
                 timeline: flows.timeline,
+                after,
                 over: flows.over,
                 explanation: (
                   <FlowsText>
