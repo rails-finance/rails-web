@@ -18,6 +18,12 @@ test("each asset has a leg on the side it moved to, the collateral's first", () 
   ]);
 });
 
+test("Maker's generated DAI goes to the wallet, in the debt's strand", () => {
+  assert.deepEqual(shape(runLegs([{ verb: "Generated", value: 500, symbol: "DAI" }])), [
+    ["DAI", "left", "debt", 500, false],
+  ]);
+});
+
 test("an asset that moved both ways has its two sums", () => {
   const usdc = { verb: "Net borrowed", value: 70000, symbol: "USDC" };
   const bothWays = { in: { verb: "repaid", value: 22000 }, out: { verb: "borrowed", value: 92000 } };

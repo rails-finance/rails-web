@@ -431,7 +431,8 @@ export function TimelineRunCard({
       ? []
       : runLegs(legAggs).map(({ net, ...leg }) => ({
           ...leg,
-          ...(net ? { display: `net ${fmtHeaderMagnitude(leg.value, leg.symbol)}` } : {}),
+          // Said as a net too, where the row is read aloud.
+          ...(net ? { display: `net ${fmtHeaderMagnitude(leg.value, leg.symbol)}`, verb: `net ${leg.verb}` } : {}),
         }));
   // The group opens from its pill or its row's ⋮ ("Show 48 grouped events")
   // and closes from a pill or a member's ⋮ ("Group 48 events"); the range of
