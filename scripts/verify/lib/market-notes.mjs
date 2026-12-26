@@ -22,34 +22,18 @@
 //   showLiveGroup(page)         chooses the live notes' card, whose lines the
 //                               pane then has; elsewhere they stand in it.
 
+import { openTimelineDisplay } from "./timeline-display.mjs";
+
 // eslint-disable-next-line no-unused-vars
 export async function showNoteRows(context) {}
 
-/** The timeline's own Display trigger; the page chrome has a Display control
- *  of its own with the same accessible name. Beside a pane its title names the
- *  timeline, elsewhere each row. */
-const displayTrigger = (page) =>
-  page
-    .locator(
-      'button[aria-label="Display"]:is([title="Choose what each timeline row shows"], [title="Choose what the timeline shows"])',
-    )
-    .first();
-
 export async function setMarketNotes(page, wantOn) {
-  const trigger = displayTrigger(page);
-  if ((await trigger.count()) === 0) return false;
-  await trigger.click();
-  const item = page.locator("button.overlay-item", { hasText: /^Market Notes$/i }).first();
-  const offered = await item
-    .waitFor({ state: "visible", timeout: 3000 })
-    .then(() => true)
-    .catch(() => false);
-  if (offered) {
-    const on = (await item.locator(".bg-rb-500").count()) > 0;
-    if (on !== wantOn) await item.click();
-  }
-  // A second press of the trigger closes the menu.
-  await trigger.click();
+  const display = await openTimelineDisplay(page);
+  if (!display) return false;
+  const item = display.item("Market notes");
+  const offered = (await item.count()) > 0;
+  if (offered && (await display.isOn(item)) !== wantOn) await item.click();
+  await display.close();
   return offered;
 }
 

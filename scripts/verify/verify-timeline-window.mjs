@@ -349,7 +349,7 @@ async function main() {
         const menuRows = await page.evaluate(() =>
           [
             ...document.querySelectorAll(
-              "[data-pill-option]:not([data-pill-nested]), [data-filter-sheet-option]:not([data-pill-nested])",
+              "[data-pill-option]:not([data-pill-nested]), [data-filter-sheet-view='type'] [data-filter-sheet-option]:not([data-pill-nested])",
             ),
           ].map((el) => el.textContent ?? ""),
         );

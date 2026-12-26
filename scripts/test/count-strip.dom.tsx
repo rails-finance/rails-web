@@ -9,7 +9,9 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { Case, createFlowFocusStore } from "./lifetime-flows-panel.cases";
 
 const how = (
-  window as unknown as { how: { count?: number; chart?: boolean; detail?: string; set?: boolean; loaded?: boolean } }
+  window as unknown as {
+    how: { count?: number; chart?: boolean; detail?: string; set?: boolean; loaded?: boolean; part?: boolean };
+  }
 ).how;
 const store = createFlowFocusStore();
 const EVENTS = Array.from({ length: how.count ?? 1200 }, (_, i) => ({
@@ -23,6 +25,19 @@ const EVENTS = Array.from({ length: how.count ?? 1200 }, (_, i) => ({
   flows: [],
 }));
 
+const OPENING = {
+  cutoffBlock: 1,
+  totalEvents: 2200,
+  firstTimestamp: 1_600_000_000,
+  lastTimestamp: 1_699_000_000,
+  firstBlock: 0,
+  lastBlock: 0,
+  byAction: [],
+  byDay: [],
+  byAsset: null,
+  flows: [],
+};
+
 function InStrip({ children }: { children: ReactNode }) {
   const slot = useEventPaneState((s) => s.slots.filters);
   return slot ? createPortal(children, slot) : null;
@@ -33,6 +48,8 @@ function Page() {
     storageKey: "t",
     protocolKey: "spark",
     ...(how.loaded ? { olderCount: 2200 } : {}),
+    // The page holds the newest events and the opening balance the 2,200 before.
+    ...(how.part ? { window: { state: "ready", cutoffBlock: 1, opening: OPENING } } : {}),
   };
   const tl = useTimelineEvents(EVENTS as never, opts as never);
   const { setDateRange, setTimelineDates } = tl;

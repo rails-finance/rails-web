@@ -51,7 +51,7 @@
  * names what the list shows: every option is ticked at rest, a press unticks
  * and hides one, "Only" keeps one alone, and the last one shown stays. Its first
  * such dimension stands open, and `extra` is a section under the filters. From
- * sm the panel is a card on the docked header's ground, as wide as the page, which
+ * sm the panel stands on the docked header's ground, as wide as the page, which
  * grows over the results and does not dim them.
  */
 
@@ -123,8 +123,6 @@ export interface FilterSheetProps<F> {
   extra?: SheetSection;
   /** The button's word beside its mark, and the panel's name. */
   label?: string;
-  /** The word shows from sm alone. */
-  labelFromSm?: boolean;
   /** Opens a live sheet from elsewhere, on a dimension (a set pill). */
   openRef?: MutableRefObject<((id: string) => void) | null>;
 }
@@ -236,7 +234,6 @@ export function FilterSheet<F>({
   live = false,
   extra,
   label,
-  labelFromSm = false,
   openRef,
 }: FilterSheetProps<F>) {
   const [open, setOpen] = useState(false);
@@ -316,17 +313,17 @@ export function FilterSheet<F>({
           }
           openSheet(null);
         }}
-        className={`${PILL_ICON_BUTTON} relative ${label ? `${labelFromSm ? "sm:w-auto sm:gap-2.5 sm:px-3" : "w-auto gap-2.5 px-3 sm:w-auto"} ${FIRST_VIEW.mapRowHeading}` : ""} ${inStrip ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
+        className={`${PILL_ICON_BUTTON} relative ${label ? `w-auto gap-2.5 px-3 sm:w-auto ${FIRST_VIEW.mapRowHeading}` : ""} ${inStrip ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
         aria-haspopup={inline ? undefined : "dialog"}
         aria-controls={open && inline ? regionId : undefined}
         aria-expanded={open}
         aria-label={active > 0 ? `${name}, ${active} active` : name}
-        title={label && !labelFromSm ? undefined : name}
+        title={label ? undefined : name}
         data-filter-sheet-open=""
         data-anatomy="N1.8.1"
       >
         <ListFilter className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-        {label && <span className={`whitespace-nowrap ${labelFromSm ? "max-sm:hidden" : ""}`}>{label}</span>}
+        {label && <span className="whitespace-nowrap">{label}</span>}
         {/* Below sm the set pills can scroll out of sight, so the button
             counts them; from sm the pills beside it say it. */}
         {active > 0 && (
@@ -628,13 +625,19 @@ function Sheet<F>({
   // Escape closes; in the dialog Tab cycles inside it and the page does not
   // scroll. In the page (from sm, in the toolbar's slot) the filters are no
   // modal: the page scrolls, Tab moves on through it, and Escape is the
-  // panel's only while focus is in it, on its button or nowhere.
+  // panel's only while focus is in it, on its button (or a live panel's row) or
+  // nowhere.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         const at = document.activeElement;
         const ours =
-          modal || at == null || at === document.body || at === buttonRef.current || panelRef.current?.contains(at);
+          modal ||
+          at == null ||
+          at === document.body ||
+          at === buttonRef.current ||
+          panelRef.current?.contains(at) ||
+          (live && at.closest("[data-filters-keep]") != null);
         if (!ours) return;
         e.preventDefault();
         closeSheetRef.current();
@@ -855,7 +858,7 @@ function Sheet<F>({
   // The panel's slot can go while it closes (a timeline row unmounting).
   if (inline && !slot) return null;
   // The live panel: the open dimension, the others and the extra section side by
-  // side, in fewer columns as the card narrows.
+  // side, in fewer columns as the panel narrows.
   if (inline && slot && live) {
     const beside = plain.filter((d) => d !== shownDim && standsBeside(d, filters));
     const others = plain.filter((d) => d !== shownDim && !beside.includes(d));
@@ -893,19 +896,13 @@ function Sheet<F>({
     const columns = ["", "", "@lg:grid-cols-2", "@lg:grid-cols-2 @3xl:grid-cols-3", "@lg:grid-cols-2 @3xl:grid-cols-4"][
       count
     ];
-    // Trial: `?panel=plain` draws the panel on the header's ground, with no card.
-    const plainGround = new URLSearchParams(window.location.search).get("panel") === "plain";
     return createPortal(
       <div
         ref={panelRef}
         id={regionId}
         role="region"
         aria-labelledby="filter-sheet-title"
-        className={`@container [&_[data-display-switch]]:min-h-10 [&_[data-display-switch]]:py-2 [&_[data-filter-sheet-option]]:min-h-10 mt-1 mb-4 [--off-mark:var(--color-rb-500)] text-foreground ${
-          plainGround
-            ? "pt-3 pb-2"
-            : "rounded-(--pane-radius) border border-(--edge-raised) bg-(--pane-ground) p-(--pane-pad) [&_.overlay-search]:bg-(--pane-ground)!"
-        }`}
+        className="@container [&_[data-display-switch]]:min-h-10 [&_[data-display-switch]]:py-2 [&_[data-filter-sheet-option]]:min-h-10 pt-4 pb-6 [--off-mark:var(--color-rb-500)] text-foreground"
         data-filter-sheet="inline"
         data-anatomy="N1.8"
       >

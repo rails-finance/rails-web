@@ -21,6 +21,7 @@
 // the two live pages, and fails on any /api request.
 
 import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
@@ -108,14 +109,6 @@ async function notesUnmarked(page) {
   await page.evaluate(() => document.activeElement?.blur());
   return { rows: rows.length, missing: rows.filter((r) => !named.has(r)) };
 }
-const displayTrigger = (page) =>
-  page
-    .locator(
-      'button[aria-label="Display"]:is([title="Choose what each timeline row shows"], [title="Choose what the timeline shows"])',
-    )
-    .first();
-const menuItem = (page, text) => page.locator("button.overlay-item", { hasText: new RegExp(`^${text}$`, "i") }).first();
-const isTicked = async (item) => (await item.locator(".bg-rb-500").count()) > 0;
 
 console.log(`Market notes — against ${BASE}\n`);
 
@@ -178,13 +171,13 @@ console.log(`Market notes — against ${BASE}\n`);
     unmarked.missing.length ? `not named: ${unmarked.missing.join(" | ")}` : `${unmarked.rows} rows`,
   );
 
-  await displayTrigger(page).click();
-  const notesItem = menuItem(page, "Market Notes");
+  const display = await openTimelineDisplay(page);
+  const notesItem = display.item("Market notes");
   check(
     '4. Display offers "Market notes", ticked, and no "Open all market notes"',
     (await notesItem.count()) === 1 &&
-      (await isTicked(notesItem)) &&
-      (await menuItem(page, "Open All Market Notes").count()) === 0,
+      (await display.isOn(notesItem)) &&
+      (await display.item("Open all market notes").count()) === 0,
   );
   await notesItem.click();
   await page.waitForTimeout(400);
@@ -195,7 +188,7 @@ console.log(`Market notes — against ${BASE}\n`);
   await notesItem.click();
   await page.waitForTimeout(400);
   check("5b. turning them back on restores every row", (await rowNotes(page)) === total);
-  await displayTrigger(page).click();
+  await display.close();
 
   // Every event type filtered out: the notes share one gap, so each kind's
   // run is one group row that counts its changes.
