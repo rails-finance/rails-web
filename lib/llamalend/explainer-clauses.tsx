@@ -474,7 +474,7 @@ function liquidationSlots(
     // lead is drawn without the read, so it says closed on the log's word
     // alone; what the read at the block adds is a sentence of its own.
     const closed = rs.closedLoan || (f != null && !f.hasLoan);
-    const debtLeft = closed ? null : f?.hasLoan ? (f.debtAfter ?? rs.debtAfter) : rs.debtAfter;
+    const debtLeft = closed ? null : f?.hasLoan ? f.debtAfter : rs.debtAfter;
     const happened = rs.closedLoan ? (
       <>The borrower closed the position{from}, settling the debt themselves.</>
     ) : (
@@ -609,15 +609,15 @@ function liquidationSlots(
   // Controller then logs no after-state, and the read at this block states it.
   const next = liq?.next ?? null;
   const partialPath: ClauseInput =
-    f && f.hasLoan && f.debtAfter != null
+    f && f.hasLoan
       ? clause(
           <>
             It took part of the loan: {formatNumber(f.debtAfter)} {debtSym} of debt stayed, against{" "}
-            {fmtColl(f.collAfter ?? 0)} {collSym}
-            {(f.convAfter ?? 0) > 0 ? (
+            {fmtColl(f.collAfter)} {collSym}
+            {f.convAfter > 0 ? (
               <>
                 {" "}
-                and {formatNumber(f.convAfter ?? 0)} {debtSym} converted
+                and {formatNumber(f.convAfter)} {debtSym} converted
               </>
             ) : null}
             .{" "}
@@ -669,7 +669,7 @@ export interface LlamalendLiquidationContext {
  *  read at its block. */
 function distanceClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null): ClauseInput {
   if (!f || !f.hasLoan || f.pUpAfter == null || f.priceAfter == null || f.pUpAfter <= 0) return null;
-  if ((f.convAfter ?? 0) > 0) return null;
+  if (f.convAfter > 0) return null;
   if (f.priceAfter <= f.pUpAfter) return clause(<>At this block the oracle price sat inside the bands.</>);
   const fall = priceFallText(f.priceAfter, f.pUpAfter);
   return clause(
@@ -732,11 +732,11 @@ function healthMoveClause(f?: LlamalendEventFigures | null): ClauseInput {
 
 /** A repay while the AMM held converted collateral. */
 function inBandRepayClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null): ClauseInput {
-  if (!f || ctx.eventType !== "repay" || !f.hadLoan || (f.convBefore ?? 0) <= 0 || !f.hasLoan) return null;
+  if (!f || ctx.eventType !== "repay" || !f.hadLoan || f.convBefore <= 0 || !f.hasLoan) return null;
   return clause(
     <>
-      The position was in soft-liquidation: the AMM held {formatNumber(f.convBefore ?? 0)} {ctx.borrowedSymbol} from
-      sold collateral. A repay then lowers the debt and raises health; the bands stay where they are.
+      The position was in soft-liquidation: the AMM held {formatNumber(f.convBefore)} {ctx.borrowedSymbol} from sold
+      collateral. A repay then lowers the debt and raises health; the bands stay where they are.
     </>,
   );
 }

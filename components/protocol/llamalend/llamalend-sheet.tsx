@@ -313,21 +313,14 @@ export function llamalendSheet({
     const isLiq = ctx.eventType === "liquidation";
     const isSelf = ctx.role === "self" || ctx.selfLiquidation === true;
 
-    const collAfter = f.collAfter ?? 0;
-    const convAfter = f.convAfter ?? 0;
-    const collBefore = f.collBefore ?? 0;
-    const convBefore = f.convBefore ?? 0;
-    const debtAfter = f.debtAfter ?? 0;
-    const debtBefore = f.debtBefore ?? 0;
+    const { collAfter, convAfter, collBefore, convBefore, debtAfter, debtBefore } = f;
     // The same amounts as decimal strings, which the receipts key: the row's
     // after-image where it states one, else the read's raw scaled (0 with no loan).
-    const scaledRaw = (side: LlamalendEventState["after"], raw: string | null, decimals: number) =>
-      side.hasLoan && raw != null ? formatUnitsExact(raw, decimals) : "0";
-    const collAfterExact =
-      ctx.collateralAfter ?? scaledRaw(state.after, state.after.collateralRaw, ctx.collateralDecimals);
-    const collBeforeExact = scaledRaw(state.before, state.before.collateralRaw, ctx.collateralDecimals);
-    const debtAfterExact = ctx.debtAfter ?? scaledRaw(state.after, state.after.debtRaw, ctx.borrowedDecimals);
-    const debtBeforeExact = scaledRaw(state.before, state.before.debtRaw, ctx.borrowedDecimals);
+    const scaledRaw = (raw: string | null, decimals: number) => (raw != null ? formatUnitsExact(raw, decimals) : "0");
+    const collAfterExact = ctx.collateralAfter ?? scaledRaw(state.after.collateralRaw, ctx.collateralDecimals);
+    const collBeforeExact = scaledRaw(state.before.collateralRaw, ctx.collateralDecimals);
+    const debtAfterExact = ctx.debtAfter ?? scaledRaw(state.after.debtRaw, ctx.borrowedDecimals);
+    const debtBeforeExact = scaledRaw(state.before.debtRaw, ctx.borrowedDecimals);
 
     const collAmt = (text: string, info: Provenance, value?: string) => ({
       text,
