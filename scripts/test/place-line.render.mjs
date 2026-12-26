@@ -22,13 +22,7 @@ console.log(
       chartsNote({ time: null, note: "at the day’s close: position not read" }, null),
       chartsNote({ time: ts, without: "without MORPHO" }, null),
       chartsNote({ time: ts, without: "without MORPHO" }, "4 Apr '26"),
-      chartsNote({ time: ts }, "4 Apr '26", false, "without WETH"),
-      chartsNote(placeWords(one, "chart", day, "3 Dec '26", { without: "without WETH" }), null, false, "without WETH"),
     ],
-    left: placeWords(one, "chart", day, "3 Dec '26", {
-      after: { why: "position not read" },
-      without: "without WETH",
-    }),
     event: Object.fromEntries(
       ["chart", "activity", "figures", "map"].map((t) => [
         t,

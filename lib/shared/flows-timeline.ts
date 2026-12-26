@@ -652,6 +652,8 @@ export interface FlowWords {
   /** How a side's held or owed figure is valued between events, for its
    *  receipt ("each Trove's …"). */
   heldBasis?: Partial<Record<FlowSide, string>>;
+  /** What a side's figure of today counts that the days before it do not. */
+  today?: Partial<Record<FlowSide, string>>;
   /** A served series' line receipts: the day rows are summed by the server
    *  and name no legs (`FlowModel.hasLegs` false). */
   served?: string;
@@ -908,6 +910,8 @@ export interface FlowSegment {
   without?: SmallHeld[];
   /** On the held segment, a part of the side the page has no amount for. */
   leaves?: FlowLeaves;
+  /** On today's held segment, what it counts that the days before do not. */
+  today?: string;
   /** On a line whose legs carry no parts: how many events it adds, and the
    *  first and last of them (not enumerable). */
   adds?: (symbol?: string) => LineSpan;
@@ -2176,7 +2180,7 @@ function sideState(
     without?: SmallHeld[];
     unseen?: string;
   },
-  leaves?: FlowLeaves,
+  said?: Pick<FlowSegment, "leaves" | "today">,
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -2205,7 +2209,7 @@ function sideState(
       ...(held?.unread?.length ? { unread: held.unread } : {}),
       ...(held?.without?.length ? { without: held.without } : {}),
       ...(held?.unseen ? { unseen: held.unseen } : {}),
-      ...(leaves ? { leaves } : {}),
+      ...said,
     },
     ...outs.map((b) => {
       const v = Math.max(0, cum[b.key] ?? 0);
@@ -2373,6 +2377,11 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
   };
   const unitRows = (side: FlowSide) =>
     unitOf(m, side) ? (isLive ? m.liveHeld : (m.heldAt[vi] ?? [])).filter((h) => h.side === side) : undefined;
+  const saidOf = (side: FlowSide) => {
+    const leaves = leavesAt(m, stop, side);
+    const today = isLive ? m.words.today?.[side] : undefined;
+    return { ...(leaves ? { leaves } : {}), ...(today ? { today } : {}) };
+  };
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);
   const debtNow = isLive ? m.live.debtUsd : (v?.debt ?? 0);
   return {
@@ -2389,14 +2398,14 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
         isLive ? (m.live.collateralInterestUsd ?? null) : null,
         parts,
         heldOn("collateral"),
-        leavesAt(m, stop, "collateral"),
+        saidOf("collateral"),
       ),
       m,
       i,
       unitRows("collateral"),
     ),
     debt: withOperands(
-      sideState(m, "debt", cum, debtNow, null, parts, owedOn(), leavesAt(m, stop, "debt")),
+      sideState(m, "debt", cum, debtNow, null, parts, owedOn(), saidOf("debt")),
       m,
       i,
       unitRows("debt"),

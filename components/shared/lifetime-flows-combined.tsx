@@ -1388,6 +1388,7 @@ export function CombinedFlows({
   );
 
   /** A side's figure at the cursor, a label on the value scale. */
+  const leavesHere = readHead.collateral.bar[0]?.leaves;
   const valueLabel = (side: "collateral" | "debt") => {
     const st = readHead[side];
     const unit = unitOf(model, side);
@@ -1441,6 +1442,17 @@ export function CombinedFlows({
         >
           <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
           At least this much {model.labels.debt.toLowerCase()}
+        </p>
+      )}
+      {/* The same for a part of the collateral left out, on the days that leave one out. */}
+      {leaves && !noBars && (
+        <p
+          className={`flex items-center gap-1.5 text-[10px] font-semibold leading-none text-blue-600 dark:text-blue-400 ${lineReady && leavesHere ? "" : "invisible"}`}
+          data-flow-line-without=""
+          data-anatomy="F4.3"
+        >
+          <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
+          Without {(leavesHere ?? leaves).what}
         </p>
       )}
       <StripSlider
@@ -1548,7 +1560,6 @@ export function CombinedFlows({
               without: eventAfter.read.sides.collateral.without,
             })
       }
-      without={readHead.collateral.bar[0]?.leaves && `without ${readHead.collateral.bar[0].leaves.what}`}
       chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}

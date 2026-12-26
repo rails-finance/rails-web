@@ -36,8 +36,6 @@ test("Over an event's own figures the note names the charts, on the day pressed 
     "charts at the day’s close: position not read",
     "charts right after this event, without MORPHO",
     "charts at 4 Apr '26",
-    "4 Apr '26, without WETH",
-    "charts without WETH",
   ]);
 });
 
@@ -87,10 +85,4 @@ test("the Chart tab gives the event's time once it states the position after it,
 
 test("a fall is never rounded up", () => {
   assert.deepEqual(got.falls, ["94%", "45%", "under 1%", "over 99%", null, null]);
-});
-
-test("a day whose collateral leaves a part out says so in place of the reason the event's own is not drawn", () => {
-  const { note, without, full } = got.left;
-  assert.deepEqual([note, without], ["at the day’s close", "without WETH"]);
-  assert.equal(full, "at the day’s close: position not read, without WETH");
 });

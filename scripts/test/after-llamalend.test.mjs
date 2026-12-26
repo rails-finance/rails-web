@@ -68,6 +68,9 @@ test("where it is not stored, the day and those after it say what the figure is 
     assert.deepEqual([repay.leaves, later.leaves], [LEFT, LEFT]);
     assert.match(repay.receipt, / Without the crvUSD already swapped: the crvUSD the AMM holds/);
   }
-  assert.deepEqual(got.days.none.live.leaves, LEFT);
+  // Today counts it, from the live read; with none, today is marked too.
+  const { live } = got.days.none;
+  assert.deepEqual([Math.round(live.now), live.leaves], [54314, null]);
+  assert.match(live.receipt, / The crvUSD the AMM holds from its sales is counted from the live read\.$/);
   assert.match(got.days.last.live.leaves.why, /was not read\.$/);
 });
