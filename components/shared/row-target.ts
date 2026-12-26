@@ -21,14 +21,16 @@ import { useRef, type MouseEvent, type PointerEvent } from "react";
 
 const INTERACTIVE =
   'a, button, input, select, textarea, summary, label, [role="button"], [role="menuitem"], [role="menu"], [role="dialog"], [role="link"]';
-/** How far the pointer may move between press and release for a click. */
+/** How far the pointer may move between press and release for a click. A touch
+ *  that moved sends no click, and a tap's click may stand on a control beside
+ *  the finger, so a touch is not measured. */
 const DRAG_PX = 4;
 
 export function useRowTarget(toggle: (() => void) | null) {
   const down = useRef<{ x: number; y: number } | null>(null);
   return {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      down.current = { x: e.clientX, y: e.clientY };
+      down.current = e.pointerType === "touch" ? null : { x: e.clientX, y: e.clientY };
     },
     onMouseDown: (e: MouseEvent<HTMLElement>) => {
       if (!toggle || e.detail < 2) return;
