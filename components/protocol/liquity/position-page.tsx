@@ -27,6 +27,7 @@ import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/dele
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CollSurplusCtx, type CollSurplusState } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
+import { TROVE_READ_AFTER } from "@/components/protocol/liquity/read-after";
 import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
 import { LiquityTroveMetaContext, type LiquityTroveMeta } from "@/components/protocol/liquity/event-prose-render";
 import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run-sheet";
@@ -156,6 +157,7 @@ export function LiquityV2PositionPage({
               read: flowsRead,
               timeline: flowTimeline,
               over,
+              after: TROVE_READ_AFTER,
               explanation: (
                 <LiquityFlowsExplanation
                   economics={economics}

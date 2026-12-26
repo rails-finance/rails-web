@@ -21,12 +21,16 @@ export interface AfterEvent {
   /** The event's transaction; null for a group. */
   tx: string | null;
   ts: number;
+  /** Its number, the group's last: one transaction can hold several. */
+  hi: number;
   read: AfterRead;
 }
 
 /** Whether the pane's place is what `after` states. */
-export const isAt = (after: Pick<AfterEvent, "tx" | "ts">, at: { tx: string | null; to: number } | null): boolean =>
-  at != null && at.tx === after.tx && at.to === after.ts;
+export const isAt = (
+  after: Pick<AfterEvent, "tx" | "ts" | "hi">,
+  at: (Pick<AfterEvent, "tx" | "hi"> & { to: number }) | null,
+): boolean => at != null && at.tx === after.tx && at.to === after.ts && at.hi === after.hi;
 
 /** A side of the bars with what it held right after the event in place of the
  *  day's close. What left it stays the day's. */
@@ -37,6 +41,13 @@ export function sideAfter(st: FlowSideState, usd: number): FlowSideState {
   return { ...st, now: usd, total: usd + st.out, bar: [{ key, label, fill, width: usd, value: usd }, ...rest] };
 }
 
-/** The group's last event among those held: the newest block's. */
-export const lastOf = <T extends Pick<BaseActivityEvent, "blockNumber">>(events: readonly T[]): T | null =>
-  events.reduce<T | null>((last, e) => (last && last.blockNumber > e.blockNumber ? last : e), null);
+/** The group's last event among those held: the newest block's, and in one
+ *  block the one with the highest number. */
+export const lastOf = <T extends Pick<BaseActivityEvent, "blockNumber">>(
+  events: readonly T[],
+  numberOf: (event: T) => number,
+): T | null =>
+  events.reduce<T | null>(
+    (last, e) => (last && (last.blockNumber - e.blockNumber || numberOf(last) - numberOf(e)) > 0 ? last : e),
+    null,
+  );

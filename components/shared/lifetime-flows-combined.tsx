@@ -1843,7 +1843,7 @@ const dotsAfter = ({ collateral, debt }: Record<"collateral" | "debt", AfterSide
 const AFTER_HELP = [
   {
     bold: "The dots",
-    text: "with an event selected, collateral and debt right after its transaction, the totals Figures states. For a group, right after its last event. With only a day selected, at that day's close.",
+    text: "with an event selected, collateral and debt right after it, the totals Figures states. For a group, right after its last event. With only a day selected, at that day's close.",
   },
   {
     bold: "The rings",

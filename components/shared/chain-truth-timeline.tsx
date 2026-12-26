@@ -2337,11 +2337,12 @@ function ChainTruthTimelineBody({
   usePaneEmpty(rows.length === 0);
 
   // What the selected row holds, for the Chart tab's read (chart-after.tsx).
+  const last = (events: readonly BaseActivityEvent[]) => lastOf(events, (e) => tl.eventNumberOf(e) ?? 0);
   const afterTarget = (ids: readonly string[], at: PanePlace): AfterTarget | null => {
     if (at.tx != null) {
       for (const row of rows) {
         const own = row.kind === "event" ? [row.event] : row.kind === "run" ? row.events : membersHeld(row);
-        const event = own?.find((e) => ids.includes(e.id));
+        const event = own && last(own.filter((e) => ids.includes(e.id)));
         if (event) return { event };
       }
       return null;
@@ -2351,13 +2352,13 @@ function ChainTruthTimelineBody({
       return r.kind === "folder" ? r.folder.ordinalFirst === at.lo : numberSpan(r.events).lo === at.lo;
     });
     if (!row || row.kind === "event") return null;
-    if (row.kind === "run") return { event: lastOf(row.events) };
+    if (row.kind === "run") return { event: last(row.events) };
     const { folder } = row;
     const got = folders.stateOf(folder.responseId);
     if (got?.status === "error") return { event: null, why: "its events not read" };
     if (got?.status === "ready" && (got.pages?.newer || got.stale))
       return { event: null, why: "last event not loaded" };
-    return { event: lastOf(membersHeld(row) ?? []), ask: () => folders.open(folder) };
+    return { event: last(membersHeld(row) ?? []), ask: () => folders.open(folder) };
   };
   const membersHeld = (row: Extract<(typeof rows)[number], { kind: "folder" }>) =>
     row.members?.map((m) => m.event) ?? folders.stateOf(row.folder.responseId)?.events;

@@ -59,7 +59,7 @@ function Reader({ find, pane, read }: Props & { pane: EventPane; read: ReadAfter
   const target = shows && card && card !== TODAY_CARD && at ? find(events, at) : null;
   const key = target ? card : null;
   // A range of dates can cut a group short of its last event.
-  const event = target?.event && isAt({ tx: at!.tx, ts: target.event.timestamp }, at) ? target.event : null;
+  const event = target?.event && isAt({ tx: at!.tx, ts: target.event.timestamp, hi: at!.hi }, at) ? target.event : null;
   const held = event != null && read.held(event);
   const [settled, setSettled] = useState<string | null>(null);
   useEffect(() => {
@@ -79,10 +79,11 @@ function Reader({ find, pane, read }: Props & { pane: EventPane; read: ReadAfter
   const why = event ? null : (target?.why ?? null);
   const tx = at?.tx ?? null;
   const ts = at?.to ?? 0;
+  const hi = at?.hi ?? 0;
   useLayoutEffect(() => {
     const said = why != null ? ({ status: "none", why } as const) : got;
-    pane.set({ after: key != null && said ? { tx, ts, read: said } : null });
-  }, [pane, key, tx, ts, got, why]);
+    pane.set({ after: key != null && said ? { tx, ts, hi, read: said } : null });
+  }, [pane, key, tx, ts, hi, got, why]);
   useEffect(() => () => pane.set({ after: null }), [pane]);
   return null;
 }

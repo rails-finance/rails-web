@@ -21,14 +21,17 @@ test("what is held is the event's, and what left stays the day's", () => {
 });
 
 test("an answer stands for its own event or group alone", () => {
-  assert.ok(isAt({ tx: "0xa", ts: 5 }, { tx: "0xa", to: 5 }));
-  assert.ok(!isAt({ tx: "0xa", ts: 5 }, { tx: "0xb", to: 5 }));
-  assert.ok(!isAt({ tx: null, ts: 5 }, { tx: null, to: 6 }));
-  assert.ok(!isAt({ tx: null, ts: 5 }, null));
+  assert.ok(isAt({ tx: "0xa", ts: 5, hi: 2 }, { tx: "0xa", to: 5, hi: 2 }));
+  assert.ok(!isAt({ tx: "0xa", ts: 5, hi: 2 }, { tx: "0xb", to: 5, hi: 2 }));
+  assert.ok(!isAt({ tx: "0xa", ts: 5, hi: 2 }, { tx: "0xa", to: 5, hi: 3 }));
+  assert.ok(!isAt({ tx: null, ts: 5, hi: 2 }, { tx: null, to: 6, hi: 2 }));
+  assert.ok(!isAt({ tx: null, ts: 5, hi: 2 }, null));
 });
 
 test("a group's last event is its newest block's, whatever the order", () => {
-  const at = (blockNumber) => ({ blockNumber });
-  assert.equal(lastOf([at(3), at(9), at(4)]).blockNumber, 9);
-  assert.equal(lastOf([]), null);
+  const at = (blockNumber, n = 0) => ({ blockNumber, n });
+  const last = (events) => lastOf(events, (e) => e.n);
+  assert.equal(last([at(3), at(9), at(4)]).blockNumber, 9);
+  assert.equal(last([at(9, 5), at(9, 7), at(9, 6)]).n, 7);
+  assert.equal(last([]), null);
 });
