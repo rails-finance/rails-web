@@ -11,7 +11,7 @@ import { pendleNotIndexed, type PendleFailure } from "@/lib/pendle/read-state";
 export function PendleReadNotice({ failure }: { failure: PendleFailure }) {
   if (pendleNotIndexed(failure))
     return (
-      <p className="text-sm text-rb-500" data-pendle-not-indexed={failure.code ?? failure.status}>
+      <p className="text-sm text-ink-body" data-pendle-not-indexed={failure.code ?? failure.status}>
         Rails has not indexed Pendle&rsquo;s routers yet. This page fills in once it has.
       </p>
     );

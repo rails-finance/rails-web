@@ -141,7 +141,7 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
         <h1 className="text-2xl font-semibold text-foreground" data-anatomy="I10.1">
           {fam} swaps via CoW
         </h1>
-        <p className="mt-1 text-sm text-rb-500">
+        <p className="mt-1 text-sm text-ink-body">
           The swaps behind the CoW figures on{" "}
           <Link href={`/ethereum/${family}/info`} className={INLINE_LINK}>
             the {fam} info page
@@ -206,12 +206,12 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
               </EventDateContext.Provider>
             ))}
             {first.status === "ready" && swaps.length === 0 && (
-              <p className="py-6 text-sm text-rb-500">No swap is behind this figure.</p>
+              <p className="py-6 text-sm text-ink-body">No swap is behind this figure.</p>
             )}
           </div>
         </ProvReceiptsScope>
         {first.status === "not-yet" && (
-          <p className="text-sm text-rb-500">The swaps are still being read. Reload the page in a minute.</p>
+          <p className="text-sm text-ink-body">The swaps are still being read. Reload the page in a minute.</p>
         )}
         {(first.status === "failed" || moreState === "failed") && (
           <p className="text-sm text-rb-500">The swaps could not be read. Reload the page to try again.</p>
@@ -241,7 +241,7 @@ function FigurePanel({ t, figure }: { t: CowAaveTotals; figure: CowAaveFigure })
   return (
     <ProvSection scope={`cow-swaps-${t.family}`} data-anatomy="I10.4" data-cow-figure-panel={figure}>
       <SectionHeading title={FIGURE_LABEL[figure]} />
-      <div className="mt-1.5 max-w-3xl space-y-1 text-sm text-rb-500">
+      <div className="mt-1.5 max-w-3xl space-y-1 text-sm text-ink-body">
         {figure === "surplus" && (
           <>
             <p>

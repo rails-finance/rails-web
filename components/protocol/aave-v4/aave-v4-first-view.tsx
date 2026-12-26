@@ -262,7 +262,7 @@ export function AaveV4FirstView({
           ...slots,
           glance: null,
           ...(waiting ? lifePending(slots, "") : { summary: W.openUnread }),
-          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+          ...(note ? { note: <p className="text-sm text-ink-body">{note}</p> } : {}),
         }}
       />
     );
@@ -299,7 +299,7 @@ export function AaveV4FirstView({
         ...said,
         summary,
         ...(unseen && live !== null ? { glance: null } : {}),
-        ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+        ...(note ? { note: <p className="text-sm text-ink-body">{note}</p> } : {}),
       }}
     />
   );

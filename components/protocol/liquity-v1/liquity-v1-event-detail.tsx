@@ -500,7 +500,7 @@ function RedemptionOutcome({
             {fmtEth(split.ethSurplus)} {COLLATERAL_SYMBOL}
           </P>
           {surplus && (
-            <span className={surplus.claimed ? "text-rb-500" : "font-semibold text-green-600 dark:text-green-400"}>
+            <span className={surplus.claimed ? "text-ink-heading" : "font-semibold text-green-600 dark:text-green-400"}>
               {" "}
               {surplus.claimed
                 ? `claimed${surplus.claimed.timestamp != null ? ` ${formatDate(surplus.claimed.timestamp)}` : ""}`

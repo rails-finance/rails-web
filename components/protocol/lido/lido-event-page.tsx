@@ -119,7 +119,7 @@ export async function LidoEventPage({
             )}
             <div className="mt-6" data-anatomy="U14" data-lido-event-state={load.kind}>
               {load.kind === "incomplete" ? (
-                <p className="text-sm text-rb-500" data-lido-history-incomplete="">
+                <p className="text-sm text-ink-body" data-lido-history-incomplete="">
                   {HISTORY.incomplete}
                 </p>
               ) : load.kind === "unavailable" ? (

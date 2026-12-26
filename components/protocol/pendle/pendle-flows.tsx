@@ -47,11 +47,11 @@ export function PendleFlows({ p, meta }: { p: PendlePosition; meta: Record<strin
       <ProvReceiptsScope registry={registry}>
         <div className="rounded-xl bg-raised p-4 text-sm sm:p-5" data-anatomy="F23·pendle" data-pendle-flows="">
           {f.events === 0 ? (
-            <p className="text-rb-500">No router event names this wallet in this market.</p>
+            <p className="text-ink-body">No router event names this wallet in this market.</p>
           ) : (
             <>
               {f.asset && (
-                <p className="mb-3 text-rb-500" data-pendle-flows-asset="">
+                <p className="mb-3 text-ink-body" data-pendle-flows-asset="">
                   Paid in:{" "}
                   <span className="font-semibold tabular-nums text-foreground">
                     <Cell raw={f.asset.out} decimals={dec} what={`Paid in, in ${asset}`} events={f.events} />

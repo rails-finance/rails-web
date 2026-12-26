@@ -270,7 +270,7 @@ export function Chosen({
           An account can allow another address to manage it in a Comet. A manager can supply from the account and
           withdraw or transfer on its behalf, which includes borrowing against its collateral.
         </p>
-        <p className="mt-2 text-sm leading-6 text-rb-500">
+        <p className="mt-2 text-sm leading-6 text-ink-body">
           Rails does not store the grants yet, so this map cannot say whether this address has a manager. A withdrawal a
           manager made reads as this address’s own.
         </p>
@@ -335,10 +335,10 @@ export function Chosen({
       <>
         <RailOneSheetHead symbol={coll?.symbol ?? symbol(key)} title={title} />
         {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
-        {blurb && <p className="mt-3 text-sm leading-6 text-rb-500">{blurb}</p>}
+        {blurb && <p className="mt-3 text-sm leading-6 text-ink-body">{blurb}</p>}
         {sid === "reserves" && (
           // Q3 (ui-jobs 998): both are off the map; the sheet names them.
-          <p className="mt-2 text-sm leading-6 text-rb-500" data-one-reserves-off="">
+          <p className="mt-2 text-sm leading-6 text-ink-body" data-one-reserves-off="">
             Anyone can buy absorbed collateral from the Comet at a discount while its reserves are under their target
             (buyCollateral), and governance can take reserves out (withdrawReserves). Neither moves this address’s
             balances, so the map leaves both off.
@@ -374,7 +374,7 @@ export function Chosen({
         {l && (
           <div className="space-y-2 text-sm leading-6">
             <p className="text-foreground">{l.note}</p>
-            <p className="text-rb-500">{l.part}</p>
+            <p className="text-ink-body">{l.part}</p>
           </div>
         )}
       </>
@@ -407,7 +407,7 @@ function BandSheet({ band, gap }: { band: RailOneBand; gap: RailGap | null }) {
   return (
     <>
       <RailOneSheetHead title={band.title ?? band.symbol} />
-      <p className="text-sm leading-6 text-rb-500">
+      <p className="text-sm leading-6 text-ink-body">
         {gap ? railGapLine(gap) : "This address has not used these markets."}
       </p>
       {band.names && <p className="mt-2 text-sm leading-6 text-foreground">{band.names}</p>}

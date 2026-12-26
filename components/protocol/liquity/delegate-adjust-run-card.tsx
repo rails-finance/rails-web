@@ -178,7 +178,7 @@ export function DelegateRunRatePill({
   if (plain)
     return (
       <span
-        className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-rb-500"
+        className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-ink-body"
         data-group-rate={r.unchanged ? "unchanged" : "moved"}
       >
         {body}

@@ -318,12 +318,12 @@ export function Chosen({
           </p>
         )}
         {uncounted && (
-          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
+          <p className="mt-3 text-sm leading-6 text-ink-body" data-one-sheet-note="delegate">
             {`${uncounted.charAt(0).toUpperCase()}${uncounted.slice(1)} rate changes aren’t counted yet; the changes here are this address’s.`}
           </p>
         )}
         {m.note && (
-          <p className="mt-3 text-sm leading-6 text-rb-500" data-rail-popup-note="">
+          <p className="mt-3 text-sm leading-6 text-ink-body" data-rail-popup-note="">
             {m.note}
           </p>
         )}
@@ -384,7 +384,7 @@ export function Chosen({
       <>
         <RailOneSheetHead symbol={symbolOf(branch)} title={s?.name ?? sid} />
         {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
-        {s && <p className="mt-3 text-sm leading-6 text-rb-500">{s.blurb}</p>}
+        {s && <p className="mt-3 text-sm leading-6 text-ink-body">{s.blurb}</p>}
       </>
     );
   }
@@ -499,7 +499,7 @@ function OutsideLiquity({ model }: { model: RailModel }) {
   return (
     <div className="mt-4" data-one-outside="">
       <h3 className="text-sm font-bold text-foreground">Outside Liquity</h3>
-      <ul className="mt-1 space-y-1 text-sm leading-6 text-rb-500">
+      <ul className="mt-1 space-y-1 text-sm leading-6 text-ink-body">
         <li>Other addresses: {n > 0 ? railTxWords(n) : "none"}</li>
         <li>Liquidity pools and DEX swaps: not counted yet</li>
       </ul>

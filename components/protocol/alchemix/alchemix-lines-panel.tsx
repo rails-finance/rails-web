@@ -71,7 +71,7 @@ function gradeSentence(line: AlchemixLineCoverage): string {
 
 export function AlchemixLinesPanel({ lines }: { lines: AlchemixLineCoverage[] }) {
   if (lines.length === 0) {
-    return <p className="text-sm text-rb-500">No market on this chain answered.</p>;
+    return <p className="text-sm text-ink-body">No market on this chain answered.</p>;
   }
   return (
     // The shared sub-page panel: the raised rounded-xl card every protocol-level
@@ -126,7 +126,7 @@ export function AlchemixCoverageGroup({ title, children }: { title: string; chil
 // created.
 export function AlchemixTransmuterCoveragePanel({ lines }: { lines: AlchemixTransmuterLineCoverage[] | null }) {
   if (lines == null) return <p className="text-sm text-rb-500">The Transmuter coverage read did not answer.</p>;
-  if (lines.length === 0) return <p className="text-sm text-rb-500">No Transmuter on this chain answered.</p>;
+  if (lines.length === 0) return <p className="text-sm text-ink-body">No Transmuter on this chain answered.</p>;
   return (
     <div className="flex flex-col gap-3">
       {lines.map((line) => (

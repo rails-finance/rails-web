@@ -394,7 +394,7 @@ export function AlchemistPositionView(props: AlchemistPositionProps) {
               scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
               read={flows.read}
               explanation={
-                <div className="space-y-2 text-sm text-rb-500">
+                <div className="space-y-2 text-sm text-ink-body">
                   <AlchemixFlowsNote
                     facts={flows.facts}
                     underlyingSymbol={flowUnder?.symbol ?? "the underlying"}

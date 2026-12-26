@@ -210,7 +210,7 @@ function Head({ c, S }: { c: string; S: string }) {
 function Col({ label, cell, strong }: { label: string; cell: Cell | null; strong?: boolean }) {
   return (
     <span className="flex items-baseline justify-between gap-3 lg:block lg:text-right">
-      <span className="text-xs text-rb-500 lg:hidden">{label}</span>
+      <span className="text-xs text-ink-body lg:hidden">{label}</span>
       <span className={`tabular-nums ${strong ? "font-semibold text-foreground" : "text-foreground"}`}>
         {cell ? <Fig cell={cell} /> : null}
       </span>

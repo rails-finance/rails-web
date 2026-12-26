@@ -344,7 +344,7 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
       <>
         {props.note}
         {liquidated && (
-          <p className="text-sm text-rb-500" data-aave-liquidation-note="">
+          <p className="text-sm text-ink-body" data-aave-liquidation-note="">
             {liquidated}
           </p>
         )}

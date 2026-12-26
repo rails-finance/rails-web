@@ -70,12 +70,12 @@ export function AaveOneMapPage({
     gap != null || fixture ? (
       <div className="space-y-1">
         {gap != null && (
-          <p className="max-w-xs leading-relaxed text-rb-500" data-aave-map-gap={gap}>
+          <p className="max-w-xs leading-relaxed text-ink-body" data-aave-map-gap={gap}>
             {railGapLine(gap)}
           </p>
         )}
         {fixture && (
-          <p className="text-rb-500" data-one-fixture={fixture}>
+          <p className="text-ink-body" data-one-fixture={fixture}>
             {fixtureLine ?? `Fixture data (${fixture}); the rows are made up.`}
           </p>
         )}
@@ -115,7 +115,7 @@ export function AaveOneMapPage({
                     {mark?.tx ? (
                       <TxStrip tx={mark.tx} clearHref={clearHref} chainId={1} zapLine={null} />
                     ) : mark?.notice ? (
-                      <p className="text-rb-500" data-rail-tx-notice="">
+                      <p className="text-ink-body" data-rail-tx-notice="">
                         {mark.notice}
                       </p>
                     ) : null}

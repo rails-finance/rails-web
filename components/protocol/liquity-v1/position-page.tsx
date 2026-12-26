@@ -221,7 +221,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
               over: flows.over,
               after: LIQUITY_V1_READ_AFTER,
               explanation: (
-                <div className="space-y-2 text-sm text-rb-500">
+                <div className="space-y-2 text-sm text-ink-body">
                   <LiquityV1FlowsNote
                     prices={flows.mapped.prices}
                     daily={flows.hasDaily}

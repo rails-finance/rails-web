@@ -58,7 +58,7 @@ export function makerVaultNote(v: MakerVaultView, liquidatedBefore: readonly Mak
       }),
     );
   return lines.length > 0 ? (
-    <p className="text-sm leading-relaxed text-rb-500" data-maker-vault-note="">
+    <p className="text-sm leading-relaxed text-ink-body" data-maker-vault-note="">
       {sentences(lines)}
     </p>
   ) : null;

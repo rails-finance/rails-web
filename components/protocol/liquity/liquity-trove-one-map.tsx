@@ -230,7 +230,7 @@ function OtherProtocols({ others }: { others: NonNullable<LiquityTroveOne["other
     <div className="mt-4" data-one-other-protocols="">
       <h3 className="text-sm font-bold text-foreground">Other protocols</h3>
       {others.length === 0 ? (
-        <p className="mt-1 text-sm leading-6 text-rb-500">No other positions Rails tracks.</p>
+        <p className="mt-1 text-sm leading-6 text-ink-body">No other positions Rails tracks.</p>
       ) : (
         <ul className="mt-1 space-y-1 text-sm leading-6">
           {others.map((o) => (

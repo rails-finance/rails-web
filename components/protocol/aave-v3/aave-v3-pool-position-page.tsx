@@ -789,7 +789,7 @@ export function AaveV3PoolPositionView({
                     unread={flows.unread}
                     building={flows.building}
                     explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
+                      <div className="space-y-2 text-sm text-ink-body">
                         <AaveV3BaseFlowsNote facts={flows.facts} brand="Aave" pool={d.sourceLabel} />
                       </div>
                     }
@@ -923,7 +923,7 @@ function WriteOffGapWell({ leftovers, chain }: { leftovers: WriteOffLeftover[]; 
       <p className="font-medium text-foreground">
         This history ends with {listed} of debt that no longer exists on chain.
       </p>
-      <p className="mt-1 text-rb-500">
+      <p className="mt-1 text-ink-body">
         A liquidation left no collateral to cover {it}, so Aave wrote {it} off (a <code>DeficitCreated</code> event),
         and Rails does not show write-offs on {chain} yet.
       </p>

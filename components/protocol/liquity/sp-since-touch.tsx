@@ -309,7 +309,7 @@ export function LiquityV2DepositSinceTouchRow({
           </span>
           {!v2 && (
             <>
-              <span className="text-xs text-rb-500">change in {S}</span>
+              <span className="text-xs text-ink-body">change in {S}</span>
               {/* An ECHO of the receipt in the sheet's note. */}
               <Prov echo info={stableNetProv} value={exactUnits(stableNet)}>
                 <span className="text-sm font-semibold text-foreground tabular-nums">{signedStable}</span>
@@ -318,7 +318,7 @@ export function LiquityV2DepositSinceTouchRow({
           )}
           {v2 && net != null && netProv && (
             <>
-              <span className="text-xs text-rb-500">change in USD</span>
+              <span className="text-xs text-ink-body">change in USD</span>
               {/* An ECHO of the receipt in the sheet's note: one fact, stated
                   where the row is closed and again where it opens. */}
               <Prov echo info={netProv} value={String(net)}>

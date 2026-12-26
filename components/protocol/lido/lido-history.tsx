@@ -53,7 +53,7 @@ export function LidoHistory({
     <section data-anatomy="U13" data-lido-history={wallet} data-lido-history-state={answer.kind}>
       <h2 className="text-sm font-semibold text-foreground">{HISTORY.title}</h2>
       {answer.kind === "incomplete" ? (
-        <p className="mt-2 text-sm text-rb-500" data-lido-history-incomplete="">
+        <p className="mt-2 text-sm text-ink-body" data-lido-history-incomplete="">
           {HISTORY.incomplete}
         </p>
       ) : answer.kind === "unavailable" ? (
