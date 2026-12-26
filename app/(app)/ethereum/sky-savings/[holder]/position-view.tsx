@@ -130,6 +130,7 @@ export default function SkySavingsPositionView({
             title: "Savings Rate change",
             tip: `Savings Rate ${from} → ${to}`,
             statement: `Sky governance set the Savings Rate to ${to} a year, from ${from}, for every sUSDS holder`,
+            says: "Sky governance changed the Savings Rate for every sUSDS holder at once.",
             prov: rateChangeProv(n.blockNumber, n.txHash, n.fields.ssr, to),
             rate: {
               from: Number(n.fields.previousAnnualRate) * 100,

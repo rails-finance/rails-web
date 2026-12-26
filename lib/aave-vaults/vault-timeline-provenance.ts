@@ -233,6 +233,15 @@ const NOTE_CLAUSE: Record<AaveVaultNote["kind"], string> = {
     "Unstake window change — the seconds of redemption window that follow a cooldown, for every holder",
 };
 
+const secondsOf = (raw: string) => Number(raw).toLocaleString("en-US");
+/** What the log states: a wait's seconds, which the note prints in days. */
+const noteValues = ({ kind, fields: f }: AaveVaultNote): string =>
+  kind === "cooldown-config"
+    ? `The log states ${secondsOf(f.newCooldown)} seconds, from ${secondsOf(f.oldCooldown)}.`
+    : kind === "unstake-window-config"
+      ? `The log states ${secondsOf(f.newUnstakeWindow)} seconds, from ${secondsOf(f.oldUnstakeWindow)}.`
+      : "The values are the log's, raw.";
+
 /** A vault-wide configuration change: a note, never a row. */
 export const vaultTimelineNoteProv = (c: VaultTimelineCoords, note: AaveVaultNote): Provenance => ({
   kind: "chain",
@@ -242,7 +251,7 @@ export const vaultTimelineNoteProv = (c: VaultTimelineCoords, note: AaveVaultNot
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for the vault's logs of this event over the whole chain and open the one at block ${note.blockNumber}.`,
   },
-  summary: `A change to the vault's terms — ${NOTE_CLAUSE[note.kind]}, read at block ${note.blockNumber.toLocaleString("en-US")}. It is not this address's event: it moved every holder's terms at once, which is why it sits beside the rows and this page's event counts leave it out. The values are the log's, raw. What the vault's terms are now is in the sections above, read at the page's block.`,
+  summary: `A change to the vault's terms — ${NOTE_CLAUSE[note.kind]}, read at block ${note.blockNumber.toLocaleString("en-US")}. It is not this address's event: it moved every holder's terms at once, which is why it sits beside the rows and this page's event counts leave it out. ${noteValues(note)} What the vault's terms are now is in the sections above, read at the page's block.`,
   contract: vaultContract(c),
   via: `${LANE} · the vault's configuration log for this event`,
 });

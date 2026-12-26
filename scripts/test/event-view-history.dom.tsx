@@ -21,7 +21,7 @@ const draw = () => {
         label: "Event",
         title: "Borrowed",
         steps: null,
-        data: { "data-event-view": open ? "open" : "shut" },
+        data: { "data-event-pane": "figures", "data-event-view": open ? "open" : "shut" },
       } as unknown as Parameters<typeof EventView>[0],
       { fixed: null, figures: null } as never,
     ),

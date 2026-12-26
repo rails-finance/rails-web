@@ -33,9 +33,9 @@ export const SKY_T1 = {
   /** A Savings Rate change, a market note in the T1 shape (ui-jobs 399): the
    *  kind in words; the rate after rides the spine's flank. */
   rateNote: {
-    increased: "Savings rate increased",
-    decreased: "Savings rate decreased",
-    adjusted: "Savings rate adjusted",
+    increased: "Savings rate rose",
+    decreased: "Savings rate fell",
+    adjusted: "Savings rate changed",
   },
 } as const;
 

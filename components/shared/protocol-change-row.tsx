@@ -114,7 +114,7 @@ export function ProtocolChangeRow({ group }: { group: ProtocolChangeGroup }) {
             <span className="text-xs text-foreground">{dates}</span>
           </span>
         }
-        title={one ? words : `${PROTOCOL_CHANGES_T1}, ${all.length}`}
+        title={one ? all[0].name : `${PROTOCOL_CHANGES_T1}, ${all.length}`}
         when={{
           ts: group.days[0].notes[0].to.timestamp,
           ...(group.days.length > 1 ? { from: group.days[group.days.length - 1].notes[0].to.timestamp } : {}),

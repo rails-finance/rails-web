@@ -888,7 +888,8 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
             data-anatomy="Z3.5"
             data-prov-exempt=""
           >
-            <span hidden={!!before}>
+            {/* A block, so the clamp counts the words' lines alone. */}
+            <span className="block" hidden={!!before}>
               <Slot name="title" pane={pane} />
             </span>
           </h2>

@@ -62,7 +62,7 @@ export async function openedNote(row) {
   const expander = row.getByRole("button", { expanded: false }).first();
   if (await expander.count()) await expander.click().catch(() => {});
   await page.waitForTimeout(250);
-  const derivation = row.getByRole("button", { name: /how this note was derived/i });
+  const derivation = row.getByRole("button", { name: /what this note says/i });
   if (await derivation.count())
     await derivation
       .first()
