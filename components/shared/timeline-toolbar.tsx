@@ -11,15 +11,16 @@
 // chart's cut as a set pill in its slot), Clear all, and the count at the
 // row's right end. Below sm the row scrolls sideways and the count takes the
 // line under it. The Date opens the navigator panel (the month grid) under
-// the strip. Driven by a
+// the strip. Beside a pane (`oneRow`, ui-jobs 1187) the row is the timeline's
+// heading, as wide as its list: "Timeline", what is filtered, and one button for
+// the filters and Display, which act at once. Driven by a
 // useTimelineEvents() state object, so a page wires it in one line. The
 // position card's ⋮ "Link to this …" row copies the current VIEW
 // (`lib/shared/position-link.ts`).
 
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { useEventPane } from "@/components/shared/event-pane";
 import { StripPart } from "@/components/shared/strip-part";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -29,13 +30,14 @@ import {
   type TimelineDisplayKey,
   type RowStamp,
 } from "@/components/shared/timeline-display-context";
-import { CARD_INSET_START, ctrlWaking, INPLACE_TEXT, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { CARD_INSET_START, ctrlWaking, FIRST_VIEW, INPLACE_TEXT, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDateRange, formatDateShortYear, formatDayMonth, formatDuration } from "@/lib/date";
 import { lifetimeFiguresKnown } from "@/lib/shared/timeline-opening-balance";
 import { loadedDaysStatement, segmentStatement } from "@/lib/shared/timeline-segments";
 import { TimelineNavigatorPanel, type TimelineMonthReach } from "@/components/shared/timeline-navigator";
 import { useHydrated } from "@/hooks/useHydrated";
 import { CalendarDays } from "lucide-react";
+import { SwitchRow } from "@/components/shared/filter-bar/filter-sheet";
 import {
   FilterPill,
   FilterPillReserve,
@@ -319,29 +321,39 @@ const GROUP_EVENTS_ITEM: TimelineDisplayItem = { key: "groupEvents", label: "Gro
 /** The list's scroll chooses the event the pane shows. */
 const SYNC_ITEM: TimelineDisplayItem = { key: "syncTimeline", label: "Sync timeline" };
 
+/** The Display section of the timeline's sheet beside a pane: a switch each. The
+ *  pane states the row's number, date and hash, and its tab is the one shown, so
+ *  neither is a choice there. */
+function TimelineDisplaySwitches({ items }: { items: TimelineDisplayItem[] }) {
+  const display = useTimelineDisplay();
+  return (
+    <ul className="divide-y divide-rb-200 dark:divide-rb-800">
+      {[SYNC_ITEM, GROUP_EVENTS_ITEM, ...items.filter((it) => it !== FIGURES_FIRST_ITEM)].map((it) => (
+        <li key={it.key}>
+          <SwitchRow
+            label={it.label}
+            on={display[it.key]}
+            onPress={() => display.toggle(it.key)}
+            data-display-switch={it.key}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
  *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
  *  copies; callers pass only the flags that have a render path on their cards. */
-export function TimelineDisplayMenu({
-  items: given,
-  strip,
-}: {
-  items: TimelineDisplayItem[];
-  /** Beside a pane, where the options open (FilterDropdown `strip`). */
-  strip?: ComponentProps<typeof FilterDropdown>["strip"];
-}) {
+export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
-  // Beside a pane the strip's line states the row's number, date and hash
-  // (lifetime-flows-combined.tsx), and the pane's tab is the one shown.
-  const pane = useEventPane() != null;
-  const items = pane ? [SYNC_ITEM, GROUP_EVENTS_ITEM, ...given.filter((it) => it !== FIGURES_FIRST_ITEM)] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
-    ...(pane ? [] : ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" }))),
+    ...ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" })),
     ...items.map((it, i) => ({
       key: it.key,
       label: it.label,
-      separatorBefore: (i === 0 && !pane) || it.separatorBefore,
+      separatorBefore: i === 0 || it.separatorBefore,
     })),
   ];
   return (
@@ -354,10 +366,9 @@ export function TimelineDisplayMenu({
       multi
       minimal
       showLabel
-      triggerTitle={pane ? "Choose what the timeline shows" : "Choose what each timeline row shows"}
+      triggerTitle="Choose what each timeline row shows"
       align="right"
       variant="pill"
-      strip={strip}
       triggerIcon={<DisplaySettingsIcon size={16} />}
       onToggle={(key) => {
         const chosen = ROW_STAMP_OPTIONS.find((o) => o.key === key);
@@ -378,9 +389,9 @@ export interface TimelineToolbarProps {
   displayItems: TimelineDisplayItem[];
   /** Optional left-side eyebrow (e.g. "replayed from chain"). */
   leading?: React.ReactNode;
-  /** One line for a docked bar (event-pane.tsx): the display controls close
-   *  the pill row, and the filters, Display and the dates open as a part of
-   *  the bar, one at a time (strip-part.tsx). */
+  /** The timeline's row in a docked bar (event-pane.tsx), led by "Timeline
+   *  settings": its panel and the dates open as a part of the bar, one at a
+   *  time (strip-part.tsx). */
   oneRow?: boolean;
   /** A control beside Display, before it (the "Sync to chart" button). */
   beforeDisplay?: React.ReactNode;
@@ -390,6 +401,8 @@ export interface TimelineToolbarProps {
   /** The count an unapplied view would give (ChainTruthTimeline's
    *  `countDraft`); the editors read "Apply" without it. */
   countDraft?: (view: TimelineAxesView) => DraftCount | Promise<DraftCount>;
+  /** The filters' panel or sheet opened, or closed. */
+  onFiltersOpen?: (open: boolean) => void;
   /** A title on the count line, for a family whose count is a true but
    *  surprising number (see ChainTruthTimelineProps.countTooltip). Unset
    *  renders identically to today. */
@@ -629,18 +642,22 @@ export function stripCount(line: string, base: number, max: number, filtered: st
 /** A line under the count, at the foot of the count's row, which keeps its height
  *  and raises the count to make the room: the line comes, goes and changes its
  *  words over nothing below the row and without moving the strip or the list.
- *  One short line, which a 320px page holds. `end`: the count stands at the row's
- *  right on a phone too. */
-export function CountNote({ end, children }: { end: boolean; children: ReactNode }) {
+ *  One short line, which a 320px page holds. `end`: beside a pane it ends with the
+ *  count, on the list's edge or before the date's button, and the settings'
+ *  button takes the presses where they meet. The pills' line keeps clear of it. */
+export function CountNote({ end, children }: { end?: "edge" | "button"; children: ReactNode }) {
   return (
     <span
-      className={`absolute bottom-0 whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
+      className={`absolute whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? `pointer-events-none top-8 sm:top-7.5 ${end === "button" ? "right-11" : "right-0"} z-10 [&_button]:pointer-events-auto` : "bottom-0 left-0 rounded-sm bg-background sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}
     </span>
   );
 }
+
+/** The list's width beside its pane (`PaneSplit`'s two columns, event-pane.tsx). */
+const LIST_WIDTH = "md:w-[calc(50%-0.75rem)] lg:w-[calc(50%-1.25rem)]";
 
 export function TimelineToolbar({
   tl,
@@ -650,6 +667,7 @@ export function TimelineToolbar({
   beforeDisplay,
   projection,
   countDraft,
+  onFiltersOpen,
   countTooltip,
   countDetail,
   countNote,
@@ -698,8 +716,7 @@ export function TimelineToolbar({
   const [sheetSlot, setSheetSlot] = useState<HTMLDivElement | null>(null);
   // While that panel is open the row's other controls stand back (ui-jobs 801).
   const [panelOpen, setPanelOpen] = useState(false);
-  const [displaySlot, setDisplaySlot] = useState<HTMLDivElement | null>(null);
-  const [displayOpen, setDisplayOpen] = useState(false);
+  const openFilters = useRef<((axis: string) => void) | null>(null);
 
   // The axes as the listings' pills (ui-jobs 735); see timeline-filter-bar.tsx.
   const model = timelineFilterModel(tl);
@@ -741,7 +758,7 @@ export function TimelineToolbar({
     ? stripCount(
         countLine,
         baseCountLine.length,
-        setCount > 0 ? 24 : tl.datesAxis ? 34 : 44,
+        setCount > 0 ? 24 : 34,
         tl.isFiltered && countLine.includes(" of ") ? listed : null,
       )
     : null;
@@ -832,51 +849,141 @@ export function TimelineToolbar({
     // the effect honest without re-arming on every render.
   }, [dropdownOpen, tl.toggleHeatmap]);
 
-  // In the docked bar the pane counts the events; the bar does where a filter
-  // narrows them or the count needs a word or a line under it.
-  const countHidden =
-    oneRow &&
-    !countNote &&
-    !tl.isFiltered &&
-    !countTooltip &&
-    countLine === baseCountLine &&
-    tl.historyWindow.state === "whole";
+  // The heading states no count at rest: the pane counts the events. It does
+  // where a filter narrows them, the page holds a part of them, or the count has
+  // a line under it.
+  const countHidden = !countNote && !tl.isFiltered && tl.historyWindow.state === "whole" && countLine.length > 0;
+  /** The date's mark at the row's right end, until a date is set and its pill stands. */
+  const dateMark = tl.datesAxis && !filterActive;
   const displayControls = !still && (beforeDisplay != null || projection != null || displayItems.length > 0) && (
-    <div className={`flex shrink-0 items-center gap-2 ${oneRow ? "" : "ml-auto"}`}>
+    <div className="ml-auto flex shrink-0 items-center gap-2">
       {beforeDisplay}
       {/* The 30-day projection's switch (ui-jobs 733): outside Clear all and
           the URL, so it sits with the display controls. */}
       {projection}
-      {displayItems.length > 0 && (
-        <TimelineDisplayMenu
-          items={displayItems}
-          strip={
-            oneRow
-              ? {
-                  slot: displaySlot,
-                  open: displayOpen,
-                  onOpenChange: (o) => {
-                    setDisplayOpen(o);
-                    if (o && tl.heatmapOpen) tl.toggleHeatmap();
-                  },
-                }
-              : undefined
-          }
-        />
-      )}
+      {displayItems.length > 0 && <TimelineDisplayMenu items={displayItems} />}
     </div>
   );
 
+  if (oneRow && !still)
+    return (
+      <div ref={stripRef} className="relative" data-anatomy="L1" {...ctrlWaking(hydrated)}>
+        {/* The row over the list, as wide as it: the settings' button at its left
+            end in the heading's place, the count at its right. One set pill
+            stands after the button in a wide list; otherwise the pills take the
+            line under it. */}
+        <div className={`@container relative ${LIST_WIDTH}`} data-filters-keep="">
+          <div className={`flex flex-wrap items-center gap-x-2 ${dateMark ? "pr-11" : ""}`}>
+            <h2 className="sr-only" data-anatomy="L1.1">
+              Timeline
+            </h2>
+            {/* Its mark stands on the list's edge. */}
+            <div className="-ml-3 shrink-0">
+              <TimelineFilterSheet
+                model={model}
+                slot={sheetSlot}
+                live
+                label="Timeline settings"
+                openRef={openFilters}
+                extra={{
+                  title: "Display",
+                  anatomy: "L1.9",
+                  node: <TimelineDisplaySwitches items={displayItems} />,
+                }}
+                yields={dropdownOpen}
+                onOpenChange={onFiltersOpen}
+                onPanelOpenChange={(o) => {
+                  setPanelOpen(o);
+                  if (o && tl.heatmapOpen) tl.toggleHeatmap();
+                }}
+              />
+            </div>
+            <span
+              className={
+                countHidden
+                  ? "sr-only"
+                  : `ml-auto flex min-h-11 min-w-0 flex-1 items-center justify-end sm:min-h-10 ${setCount > 1 ? "" : "@lg:order-last"} ${countNote ? "pb-4" : ""}`
+              }
+            >
+              {countNode}
+              {countNote && <CountNote end={dateMark ? "button" : "edge"}>{countNote}</CountNote>}
+            </span>
+            {(setCount > 0 || cutPill != null) && (
+              <div
+                className={`flex min-w-0 items-center gap-2 pt-1.5 ${dateMark ? "-mr-11 basis-[calc(100%+2.75rem)]" : "basis-full"} ${setCount > 1 ? "" : "@lg:mr-0 @lg:basis-auto @lg:pt-0"}`}
+              >
+                <div
+                  className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] @lg:flex-wrap [&::-webkit-scrollbar]:hidden"
+                  data-pill-row=""
+                  data-anatomy="N1.2"
+                >
+                  <TimelineAxisPills model={model} onEdit={(axis) => openFilters.current?.(axis)} />
+                  {tl.datesAxis && filterActive && (
+                    <FilterPill
+                      name="Date"
+                      anatomy="L1.7"
+                      openData={{ "data-date-control": "" }}
+                      state="set"
+                      locked={false}
+                      label="Date"
+                      value={dateLabel}
+                      spoken={`Date ${dateLabel}`}
+                      expanded={datePanelOpen}
+                      onOpen={tl.toggleHeatmap}
+                      onRemove={clearDate}
+                    />
+                  )}
+                  {!tl.datesAxis && cutPill}
+                </div>
+                {setCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    className={`text-sm font-medium ${INPLACE_TEXT} shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${setCount < 2 ? "sm:hidden" : ""}`}
+                    data-pill-clear=""
+                    data-anatomy="L1.12"
+                  >
+                    <span className="sm:hidden">Reset</span>
+                    <span className="max-sm:hidden">Clear all</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {/* Its mark ends on the list's edge. */}
+          {dateMark && (
+            <button
+              type="button"
+              onClick={tl.toggleHeatmap}
+              className={`${PILL_ICON_BUTTON} ${STRIP_BUTTON} absolute top-0 -right-3`}
+              aria-haspopup="dialog"
+              aria-expanded={datePanelOpen}
+              aria-label="Add Date filter"
+              title="Date"
+              data-pill-open=""
+              data-date-control=""
+              data-anatomy="L1.7"
+            >
+              <CalendarDays className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <StripPart open={panelOpen ? "filters" : dropdownOpen ? "dates" : null}>
+          <div ref={setSheetSlot} data-filter-sheet-slot="" />
+          {tl.datesAxis && dropdownOpen && (
+            <div data-nav-dropdown="" data-anatomy="L1.8" className="pt-1 pb-4">
+              <TimelineNavigatorPanel tl={tl} reach={monthReach} loadOlder={loadOlder} />
+            </div>
+          )}
+        </StripPart>
+      </div>
+    );
+
   return (
-    <div
-      ref={stripRef}
-      className={`relative ${oneRow ? "sm:-ml-3.5" : "space-y-3"}`}
-      data-anatomy="L1"
-      {...ctrlWaking(hydrated)}
-    >
+    <div ref={stripRef} className="relative space-y-3" data-anatomy="L1" {...ctrlWaking(hydrated)}>
       {/* The heading line (Miles, 18 Nov 2026): the leading words inset
           CARD_INSET_START at the left, the display controls at the right. */}
-      {!oneRow && (leading != null || displayControls) && (
+      {(leading != null || displayControls) && (
         <div className="flex items-center gap-2">
           <div className={`min-w-0 ${CARD_INSET_START}`} data-anatomy="L1.1">
             {leading}
@@ -892,21 +999,12 @@ export function TimelineToolbar({
         // scroll sideways behind the Filters button, and Reset and the count
         // take the line under them, at its left as the listings set it.
         <div
-          className={`group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1 ${oneRow ? "max-sm:flex-nowrap" : ""}`}
+          className="group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1"
           data-filters-open={panelOpen ? "" : undefined}
         >
-          {oneRow && displayControls}
-          <div
-            className={`relative sm:contents ${
-              // Docked, the row keeps to one line on a phone too, and the count
-              // gives way to the buttons, or to the edge of the first pill set.
-              oneRow
-                ? `max-sm:-ml-3 max-sm:flex-1 ${setCount > 0 ? "max-sm:min-w-22" : tl.datesAxis ? "max-sm:min-w-27" : "max-sm:min-w-14"}`
-                : "max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)]"
-            }`}
-          >
+          <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
             <div
-              className={`flex items-center gap-2 overflow-x-auto ${oneRow ? "px-3" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
+              className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
               data-pill-row=""
               data-anatomy="N1.2"
             >
@@ -915,11 +1013,8 @@ export function TimelineToolbar({
                 count={draftBase}
                 countFor={countFor}
                 slot={sheetSlot}
-                inStrip={oneRow}
-                yields={displayOpen}
                 onPanelOpenChange={(o) => {
                   setPanelOpen(o);
-                  if (o) setDisplayOpen(false);
                   // One editor at a time: the Date navigator closes.
                   if (o && tl.heatmapOpen) tl.toggleHeatmap();
                 }}
@@ -938,7 +1033,7 @@ export function TimelineToolbar({
                   <button
                     type="button"
                     onClick={tl.toggleHeatmap}
-                    className={`${PILL_ICON_BUTTON} ${oneRow ? STRIP_BUTTON : ""}`}
+                    className={PILL_ICON_BUTTON}
                     aria-haspopup="dialog"
                     aria-expanded={datePanelOpen}
                     aria-label="Add Date filter"
@@ -974,15 +1069,13 @@ export function TimelineToolbar({
               )}
               <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
             </div>
-            {(!oneRow || setCount > 0) && (
-              <div
-                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--pill-fade,var(--background))] to-transparent sm:hidden"
-                aria-hidden="true"
-              />
-            )}
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--pill-fade,var(--background))] to-transparent sm:hidden"
+              aria-hidden="true"
+            />
           </div>
           <div
-            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "sm:flex-1" : "flex-1"} ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 sm:min-h-10 ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
@@ -999,28 +1092,11 @@ export function TimelineToolbar({
                 <span className="max-sm:hidden">Clear all</span>
               </button>
             )}
-            <span
-              className={
-                countHidden ? "sr-only" : `min-w-0 sm:ml-auto ${oneRow ? "max-sm:flex max-sm:justify-end" : ""}`
-              }
-            >
-              {countNode}
-            </span>
-            {countNote && <CountNote end={oneRow}>{countNote}</CountNote>}
+            <span className="min-w-0 sm:ml-auto">{countNode}</span>
+            {countNote && <CountNote>{countNote}</CountNote>}
           </div>
-          {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}
+          <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />
         </div>
-      )}
-      {oneRow && !still && (
-        <StripPart open={panelOpen ? "filters" : displayOpen ? "display" : dropdownOpen ? "dates" : null}>
-          <div ref={setSheetSlot} data-filter-sheet-slot="" />
-          <div ref={setDisplaySlot} />
-          {tl.datesAxis && dropdownOpen && (
-            <div data-nav-dropdown="" data-anatomy="L1.8" className="pt-1 pb-4">
-              <TimelineNavigatorPanel tl={tl} reach={monthReach} loadOlder={loadOlder} />
-            </div>
-          )}
-        </StripPart>
       )}
 
       {/* THE NAVIGATOR PANEL — a dropdown, not a section. Absolutely
@@ -1029,8 +1105,7 @@ export function TimelineToolbar({
           hangs from: the month matrix is a twelve-column grid and a
           button-width popover would make each month four pixels wide.
           z-40 clears the spine's z-20. */}
-      {!oneRow &&
-        tl.datesAxis &&
+      {tl.datesAxis &&
         tl.heatmapOpen &&
         (isPhone ? (
           <MobileSheet

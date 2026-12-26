@@ -17,6 +17,7 @@ const [browser, js, css] = await Promise.all([
     "../components/shared/section-*.tsx",
     "../components/shared/timeline-*.tsx",
     "../components/shared/filter-*.tsx",
+    "../components/shared/filter-bar/*.tsx",
     "../components/shared/pill*.tsx",
     "../lib/shared/ui-grammar.ts",
     "../components/protocol/aave-v3/emode-read-line.tsx",
@@ -52,7 +53,11 @@ for (const [width, hasTouch] of WIDTHS)
             const { left, top, right, bottom } = document.querySelector(s).getBoundingClientRect();
             return { left, top, right, bottom };
           }, sel);
-        const places = async () => [await box("[data-pill-row]"), await box("#under"), await box("#list")];
+        const places = async () => [
+          await box(how.free ? "[data-pill-row]" : "[data-filter-sheet-open]"),
+          await box("#under"),
+          await box("#list"),
+        ];
         const was = await places();
         const says = async (words) => {
           await page.getByRole("status").getByText(words).waitFor();
@@ -67,6 +72,19 @@ for (const [width, hasTouch] of WIDTHS)
           assert.ok(note.bottom <= under.top, `"${words}" covers ${note.bottom - under.top}px of what is below`);
           assert.ok(note.left >= 0 && note.right <= width - 16, `"${words}" runs from ${note.left} to ${note.right}`);
           assert.ok(note.top >= count.bottom - 2, `"${words}" is over the count`);
+          if (how.free) return;
+          // The settings' button stays where it was, its word clear of the line.
+          assert.deepEqual((await places())[0], was[0], `the settings' button moved at "${words}"`);
+          const word = await box("[data-filter-sheet-open] > span");
+          assert.ok(
+            note.left >= word.right || note.top >= word.bottom - 2,
+            `"${words}" is over the settings' button's word: ${JSON.stringify({ note, word })}`,
+          );
+          const pill = how.set ? await box("[data-pill-row] button") : null;
+          assert.ok(
+            !pill || note.bottom <= pill.top || note.left >= pill.right || pill.left >= note.right,
+            `"${words}" is over a pill: ${JSON.stringify({ note, pill })}`,
+          );
         };
         await page.evaluate(() => window.set("failed"));
         await says("were not read");

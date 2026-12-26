@@ -7,7 +7,7 @@
 
 import { useRef, useState } from "react";
 import { FilterPill } from "@/components/shared/filter-bar/filter-pill";
-import { FilterSheet } from "@/components/shared/filter-bar/filter-sheet";
+import { FilterSheet, type FilterSheetProps } from "@/components/shared/filter-bar/filter-sheet";
 import { GroupEditor } from "@/components/shared/filter-bar/pill-editor";
 import { groupDimensions, pillFor, resetGroup, type PillModel } from "@/components/shared/filter-bar/pill-model";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -39,7 +39,10 @@ export function TimelineAxisPills({
   count,
   countFor,
   inert = false,
+  onEdit,
 }: {
+  /** A press on a pill opens its axis in the sheet, in place of an editor. */
+  onEdit?: (axis: string) => void;
   /** True while the Filters panel is open in the page: the pills stand back. */
   inert?: boolean;
   model: TimelineFilterModel;
@@ -60,7 +63,7 @@ export function TimelineAxisPills({
             key={pill.name}
             pill={pill}
             open={open === pill.name}
-            setOpen={(o) => setOpen(o ? pill.name : null)}
+            setOpen={(o) => (onEdit ? onEdit(pill.dims[0].id) : setOpen(o ? pill.name : null))}
             model={model}
             count={count}
             countFor={countFor}
@@ -136,12 +139,14 @@ export function TimelineFilterSheet({
   countFor,
   slot,
   onPanelOpenChange,
-  inStrip,
   yields,
-}: {
-  /** The slot is a part of the docked strip, and another part has opened
-   *  (FilterSheet). */
-  inStrip?: boolean;
+  live,
+  extra,
+  label,
+  openRef,
+  onOpenChange,
+}: Pick<FilterSheetProps<TimelineFilters>, "live" | "extra" | "label" | "openRef" | "onOpenChange"> & {
+  /** Another part of the docked strip has opened (FilterSheet). */
   yields?: boolean;
   onPanelOpenChange?: (open: boolean) => void;
   model: TimelineFilterModel;
@@ -150,7 +155,7 @@ export function TimelineFilterSheet({
   /** Where the filters open from sm (FilterSheet `slot`). */
   slot?: HTMLElement | null;
 }) {
-  if (model.dimensions.length === 0) return null;
+  if (model.dimensions.length === 0 && !extra) return null;
   return (
     <FilterSheet
       dimensions={model.dimensions}
@@ -160,8 +165,12 @@ export function TimelineFilterSheet({
       countFor={countFor}
       slot={slot}
       onPanelOpenChange={onPanelOpenChange}
-      inStrip={inStrip}
       yields={yields}
+      live={live}
+      extra={extra}
+      label={label}
+      openRef={openRef}
+      onOpenChange={onOpenChange}
     />
   );
 }

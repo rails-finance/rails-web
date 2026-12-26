@@ -39,14 +39,28 @@ const { compoundV2FlowRows, compoundV2PricePairs, compoundV2RowPrices } = await 
 const { ctokenFlowMarks, ctokenFlowReplay, ctokenFlowTimeline } = await import(ROOT + "lib/shared/ctoken-flows.ts");
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { flowPriceSeries } = await import(ROOT + "lib/shared/flows-price.ts");
-const { COMPOUND_V2_PAGE_FIXTURE_NAMES, compoundV2PageFixturePath, readCompoundV2PageFixture } = await import(
-  ROOT + "lib/compound-v2/position-page-fixture.ts"
-);
+const {
+  COMPOUND_V2_PAGE_FIXTURE_NAMES,
+  LONG_OPENS_ON,
+  compoundV2OpeningFlows,
+  compoundV2PageFixturePath,
+  readCompoundV2PageFixture,
+} = await import(ROOT + "lib/compound-v2/position-page-fixture.ts");
+const { openingOfEvents, placeOfEvents } = await import(ROOT + "lib/shared/place-of-events.ts");
 
 const DAY = 86_400;
 const file = (name) => path.join(REPO, "scripts/fixtures/compound-v2-position-page", `${name}.json`);
 const load = (name) => JSON.parse(fs.readFileSync(file(name), "utf8"));
 const sample = load("sample");
+/** What each name reads: its file, or every event of one the page opens by place. */
+const read = new Map(
+  await Promise.all(
+    [...COMPOUND_V2_PAGE_FIXTURE_NAMES].map(async (name) => {
+      const got = await readCompoundV2PageFixture(file(name), load(name).wallet ?? sample.wallet);
+      return [name, got && { ...got, timeline: { events: got.life ?? got.events } }];
+    }),
+  ),
+);
 const { events } = sample.timeline;
 const rows = compoundV2FlowRows(events, new Map(Object.entries(sample.prices.atBlock)));
 const opts = {
@@ -93,9 +107,20 @@ test("a fixture answers for its own account alone, and never in production", asy
   assert.equal(compoundV2PageFixturePath("other", { NODE_ENV: "development" }, REPO), null);
   for (const name of COMPOUND_V2_PAGE_FIXTURE_NAMES) {
     assert.equal(compoundV2PageFixturePath(name, { NODE_ENV: "development" }, REPO), file(name));
-    assert.ok(await readCompoundV2PageFixture(file(name), load(name).wallet));
+    assert.ok(await readCompoundV2PageFixture(file(name), load(name).wallet ?? sample.wallet));
     assert.equal(await readCompoundV2PageFixture(file(name), `0x${"9".repeat(40)}`), null);
   }
+});
+
+test("the long fixture opens on its newest events, with the older ones to be read", async () => {
+  const { life, events: opened, position } = read.get("long");
+  assert.ok(life.length > opened.length * 3);
+  assert.deepEqual(opened, life.slice(-opened.length));
+  assert.equal(position.txCount, life.length);
+  assert.deepEqual(
+    life.map((e) => e.timestamp),
+    life.map((e) => e.timestamp).sort((a, b) => a - b),
+  );
 });
 
 test("the fixtures cover what the page draws", () => {
@@ -111,7 +136,7 @@ test("the fixtures cover what the page draws", () => {
 
 test("the fixtures' balances follow from their rows", () => {
   for (const name of COMPOUND_V2_PAGE_FIXTURE_NAMES) {
-    const { timeline, position } = load(name);
+    const { timeline, position } = read.get(name);
     const cTokens = {};
     const debt = {};
     for (const e of timeline.events) {
@@ -138,7 +163,7 @@ test("the fixtures' balances follow from their rows", () => {
 
 test("the seizure's two legs are the liquidation's seized cTokens", () => {
   for (const name of COMPOUND_V2_PAGE_FIXTURE_NAMES) {
-    const evs = load(name).timeline.events;
+    const evs = read.get(name).timeline.events;
     const liq = evs.find((e) => e.actionType === "liquidation");
     const legs = evs.filter((e) => e.txHash === liq.txHash && e.actionType.startsWith("seize_"));
     assert.equal(legs.length, 2);
@@ -149,7 +174,7 @@ test("the seizure's two legs are the liquidation's seized cTokens", () => {
 
 test("a fixture prices every row, so no row asks for a read", () => {
   for (const name of COMPOUND_V2_PAGE_FIXTURE_NAMES) {
-    const { timeline, prices } = load(name);
+    const { timeline, prices } = read.get(name);
     const known = new Map([...compoundV2RowPrices(timeline.events), ...Object.entries(prices.atBlock)]);
     assert.deepEqual(compoundV2PricePairs(timeline.events, known), []);
   }
@@ -247,4 +272,20 @@ test("a borrow in a deprecated market is warned of at any health", () => {
   assert.deepEqual(warned(NOTICE().deprecated), ["deprecated"]);
   assert.match(NOTICE().deprecated, /USDT/);
   assert.match(NOTICE().deprecated, /liquidated in full at any time/);
+});
+
+test("the long fixture's menus hold every type, and one kept alone leaves no other", () => {
+  const { life } = read.get("long");
+  const { place, opening } = openingOfEvents(life, LONG_OPENS_ON, compoundV2OpeningFlows);
+  const count = (list) => list.reduce((m, e) => m.set(e.actionType, (m.get(e.actionType) ?? 0) + 1), new Map());
+  const all = new Map(opening.byAction.map((b) => [b.key, b.count]));
+  for (const [key, n] of count(place.events.filter((e) => e.blockNumber >= opening.cutoffBlock)))
+    all.set(key, (all.get(key) ?? 0) + n);
+  assert.deepEqual([...all].sort(), [...count(life)].sort());
+  assert.ok(!place.events.some((e) => e.actionType === "liquidation") && all.has("liquidation"));
+  const hideActions = [...all.keys()].filter((k) => k !== "mint");
+  const ask = { ordinal: life.length, older: life.length, newer: 0 };
+  const got = placeOfEvents(life, ask, { hideActions, hideAssets: [], dates: null });
+  assert.equal(got.matching, all.get("mint"));
+  assert.ok(got.rows.length === got.matching && got.rows.every((r) => r.event.actionType === "mint"));
 });

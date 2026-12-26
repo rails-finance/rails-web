@@ -237,7 +237,10 @@ export function timelineFilterModel(
     }
   };
   // Size after Type, as the listings set it before Assets.
-  const dims = axes.map(dimensionOf);
+  const dims = axes.map((a) => ({
+    ...dimensionOf(a),
+    ...(tl.optionsHeldOnly ? { panelNote: "This list covers the events loaded so far." } : {}),
+  }));
   const typeAt = dims.findIndex((d) => d.id === "type");
   dims.splice(typeAt + 1, 0, ...size);
   return { dimensions: dims, filters, onChange };

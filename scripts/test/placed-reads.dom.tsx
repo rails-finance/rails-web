@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { usePlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { readRoundLanding, useFilterRead, usePlacedTimeline, type PlacedLanding } from "@/hooks/usePlacedTimeline";
 import { useTimelineEvents, type TimelineEventsState } from "@/hooks/useTimelineEvents";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 
@@ -62,8 +62,24 @@ function Page() {
     hideIds: hidden,
     placed: { ...list.placed, record: { events: list.events, rows: list.rows } },
   } as never);
+  const [open, setOpen] = useState(false);
+  panel = setOpen;
+  const [tries, setTries] = useState(0);
+  useFilterRead(
+    list.placed,
+    tl.placeFilter,
+    open,
+    () => {
+      const { narrow } = list.placed;
+      if (readRoundLanding(narrow, tl.placeFilter, landing, () => setTries((n) => n + 1))) return;
+      void narrow(tl.placeFilter, [T0 + 6000]);
+    },
+    tries,
+  );
   return null;
 }
+let panel: (open: boolean) => void;
+let landing: PlacedLanding | null = null;
 let asked: string | null = null;
 (window as unknown as { t: unknown }).t = {
   wire,
@@ -82,6 +98,14 @@ let asked: string | null = null;
     flushSync(() => tl.setDateRange([from, to]));
     await list.placed.narrow(tl.placeFilter, [to]);
   },
+  panel: (open: boolean) => flushSync(() => panel(open)),
+  /** Ticks or unticks a type, as the panel does. */
+  type: (key: string) => flushSync(() => tl.toggleHiddenAction(key)),
+  /** A link has landed on an event, whose list is still to be read round it. */
+  land: (at: number) => void (landing = { id: "e", read: false, at }),
+  landed: () => landing?.read,
+  retryFilter: () => list.placed.retryFilter(),
+  shows: () => ({ reach: tl.reach, first: list.events[0]?.id ?? null, filterKey: list.placed.filterKey }),
   hide: (id: string | null) => flushSync(() => hide(id == null ? null : new Set([id]))),
   days: () => {
     const { daysOfMatches: days, matchesWhole, reach } = tl;

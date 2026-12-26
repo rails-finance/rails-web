@@ -5,7 +5,8 @@
 // route, so a caller reads and ticks the same rows either way.
 // The callers name an axis by its old menu label or its pill name. Hiding an
 // option is "keep every other one", which writes the same ?hide= the old
-// untick did.
+// untick did. Beside a pane a set pill has no editor: it opens the "Timeline
+// settings" panel on its axis (ui-jobs 1187), which acts at once.
 
 import {
   SHEET,
@@ -15,6 +16,7 @@ import {
   openFilterSheet,
   openSheetRow,
   sheetOptionRows,
+  sheetViewOpened,
   tickSheetOptions,
 } from "./listing-toolbar.mjs";
 
@@ -37,7 +39,9 @@ export async function openAxis(page, label, scope = page) {
   const pill = axisPill(scope, label);
   if ((await pill.count()) > 0) {
     await pill.locator("[data-pill-open]").first().click();
-    await page.locator("[data-pill-option]").first().waitFor({ timeout: 5000 });
+    const view = `${SHEET} [data-filter-sheet-view="${axisId(label)}"]`;
+    await page.locator(`[data-pill-option], ${view}`).first().waitFor({ timeout: 5000 });
+    sheetViewOpened(page, axisId(label));
     return true;
   }
   if (!(await openFilterSheet(page, scope))) return false;

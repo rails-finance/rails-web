@@ -85,7 +85,7 @@ import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
 import { ListPlaceLine } from "@/components/shared/pane-place-line";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
-import { filterKeyOf, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { readRoundLanding, useFilterRead, type PlacedLanding, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { NearRows, PRINTED, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
@@ -1350,7 +1350,7 @@ function ChainTruthTimelineBody({
   // newer `landAt` is dropped. Without `landAt` it stays unset.
   const landSeqRef = useRef<number | undefined>(undefined);
   /** The event a list read by place was asked for. */
-  const placedLanding = useRef<{ id: string; read: boolean; at: number | null } | null>(null);
+  const placedLanding = useRef<PlacedLanding | null>(null);
   useEffect(() => {
     if (pinnedId || landSeq == null || !landId) return;
     landSeqRef.current = landSeq;
@@ -1386,7 +1386,7 @@ function ChainTruthTimelineBody({
     }
     // A list read by place reads the rows round the event first, once.
     if (placed && placedLanding.current?.id !== landingWantedId) {
-      const landing: NonNullable<typeof placedLanding.current> = { id: landingWantedId, read: false, at: null };
+      const landing: PlacedLanding = { id: landingWantedId, read: false, at: null };
       placedLanding.current = landing;
       void placed.readEvent(landing.id).then((found) => {
         if (found === "failed") {
@@ -2224,24 +2224,23 @@ function ChainTruthTimelineBody({
   // A list with gaps is read again as the filters change, round the date chosen
   // and the rows in the window.
   const { placeFilter } = tl;
-  const placeKey = filterKeyOf(placeFilter);
   const narrow = placed?.narrow;
-  useEffect(() => {
-    if (!narrow) return;
-    const today = Math.floor(Date.now() / 1000);
-    const chosen = pane?.glide().day != null ? pane.get().at : null;
-    const first = nearHandle.current?.first() ?? 0;
-    const shown = first > 0 && rows[first] ? rowSpan(rows[first]).top : today;
-    const landing = placedLanding.current;
-    if (landing?.at != null && !landing.read)
-      return void narrow(placeFilter, [landing.at], true).then(() => {
-        landing.read = true;
-        setLandingTries((n) => n + 1);
-      });
-    void narrow(placeFilter, chosen ? [chosen.to, shown] : [shown]);
-    // Read as the filters change; the rows and the place are the ones then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [narrow, placeKey, landingTries]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useFilterRead(
+    placed,
+    placeFilter,
+    filtersOpen,
+    () => {
+      if (!narrow) return;
+      const today = Math.floor(Date.now() / 1000);
+      const chosen = pane?.glide().day != null ? pane.get().at : null;
+      const first = nearHandle.current?.first() ?? 0;
+      const shown = first > 0 && rows[first] ? rowSpan(rows[first]).top : today;
+      if (readRoundLanding(narrow, placeFilter, placedLanding.current, () => setLandingTries((n) => n + 1))) return;
+      void narrow(placeFilter, chosen ? [chosen.to, shown] : [shown]);
+    },
+    landingTries,
+  );
   useEffect(() => {
     pane?.set({ total: tl.totalCount, synced: syncTimeline });
   }, [pane, tl.totalCount, syncTimeline]);
@@ -3052,6 +3051,7 @@ function ChainTruthTimelineBody({
         }
         loadOlder={loadOlder}
         countDraft={countDraft}
+        onFiltersOpen={setFiltersOpen}
         countTooltip={countTooltip}
         countDetail={countDetail}
         countNote={
