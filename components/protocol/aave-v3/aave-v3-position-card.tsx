@@ -529,7 +529,7 @@ export function useAaveV3CardSlots({
         ...(!unrecorded && reserves.length > 0
           ? assetsHead(
               peakLabel,
-              reserves.map((r) => ({ symbol: r.symbol, address: r.address })),
+              reserves.map((r) => ({ symbol: r.symbol, address: r.address, decimalsUnread: r.decimalsUnread })),
               panel(receiptOf),
               figure,
             )

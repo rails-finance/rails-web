@@ -83,7 +83,14 @@ test("a stored row maps to the chain path's flags and is cached; a missing one g
   assert.equal(asked[0].url, "https://api.example/api/reference/erc20");
   assert.deepEqual(asked[0].addresses, [usdc, nft, bare, gone]);
   assert.deepEqual(out.get(usdc), { address: usdc, symbol: "USDC", decimals: 6, named: true });
-  assert.deepEqual(out.get(nft), { address: nft, symbol: "Some NFT", decimals: 18, named: true, unresolved: true });
+  assert.deepEqual(out.get(nft), {
+    address: nft,
+    symbol: "Some NFT",
+    decimals: 18,
+    named: true,
+    unresolved: true,
+    noDecimals: true,
+  });
   assert.deepEqual(out.get(bare), { address: bare, symbol: "0x0000…1003", decimals: 8, named: false });
   assert.equal(erc20NameOf(usdc, 1), "USD Coin");
   assert.equal(erc20NameOf(bare, 1), undefined);

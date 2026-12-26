@@ -6,7 +6,7 @@
 
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import type { EventSheet, SheetFigure, SheetRow, SheetSide, SheetStat } from "@/components/shared/event-sheet";
-import { listWords } from "@/lib/shared/flows-sum";
+import { decimalsWhy } from "@/lib/shared/decimals-unread";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 
 type UnreadOf = (address?: string | null, symbol?: string | null) => UnreadToken | undefined;
@@ -14,10 +14,6 @@ type UnreadOf = (address?: string | null, symbol?: string | null) => UnreadToken
 /** Risk and Limits rows that no amount enters (Morpho's and PWN's rate, Compound
  *  V3's, and PWN's dates, state and extensions). */
 const APART = new Set(["rate", "borrow-rate", "due-date", "state", "deadline-struck", "extensions", "extension-limit"]);
-
-/** Why the figure is missing. */
-export const decimalsWhy = (tokens: readonly UnreadToken[]): string =>
-  `Not stated: the decimals of ${listWords(tokens.map((t) => t.label))} were not read. Reload to try again.`;
 
 export function sheetUnread(sheet: EventSheet, tokens: readonly UnreadToken[], unreadOf: UnreadOf): EventSheet {
   const why = decimalsWhy(tokens);

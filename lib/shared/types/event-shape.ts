@@ -69,6 +69,8 @@ export interface UnreadToken {
   /** Lowercased token address. */
   address: string;
   label: string;
+  /** The token's contract states no decimals, so a reload reads none either. */
+  noDecimals?: true;
 }
 
 export interface GasCost {

@@ -26,6 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
@@ -111,6 +112,8 @@ export interface FlowLeg {
   /** The market's name, where the position has held the asset in several. */
   market?: string;
   amount?: number;
+  /** The token's decimals were not read: the leg has no amount and no dollars. */
+  unread?: UnreadToken;
   /** USD per token as shown (`shownPrice`); null where the leg has none. */
   price?: number | null;
   /** The block the price stands at, where the read names one. */

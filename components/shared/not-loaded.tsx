@@ -7,6 +7,7 @@
 // why in its own words.
 
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { decimalsWhy } from "@/lib/shared/decimals-unread";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 
 /** A figure the chain did not answer for. `title` is the hover line; the
@@ -48,6 +49,16 @@ export function TokenAmountNotLoaded({ address, label }: { address?: string; lab
         Not loaded <span className="font-mono text-sm font-normal">{label}</span>
       </span>
     </RevealTip>
+  );
+}
+
+/** "— WETH": a token amount inside a sentence or a figure, its decimals not
+ *  read, with why on hover. */
+export function AmountUnread({ label }: { label: string }) {
+  return (
+    <span data-decimals-unread="">
+      <RevealTip tip={decimalsWhy([{ label }])}>—</RevealTip> {label}
+    </span>
   );
 }
 

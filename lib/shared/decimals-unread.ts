@@ -15,19 +15,28 @@
 //
 // Client-safe: no server imports.
 
+import { listWords } from "@/lib/shared/flows-sum";
 import type { BaseActivityEvent, UnreadToken } from "@/lib/shared/types/event-shape";
 
 /** The UnreadToken list for a set of resolved metas: every one whose decimals
  *  did not load (no meta at all, or `unresolved`). Keyed by address. */
 export function unreadTokensOf(
-  entries: Iterable<{ address: string; meta: { symbol: string; unresolved?: true } | null | undefined }>,
+  entries: Iterable<{
+    address: string;
+    meta: { symbol: string; unresolved?: true; noDecimals?: true } | null | undefined;
+  }>,
 ): UnreadToken[] {
   const out = new Map<string, UnreadToken>();
   for (const { address, meta } of entries) {
     if (!address) continue;
     const a = address.toLowerCase();
     if (meta != null && !meta.unresolved) continue;
-    if (!out.has(a)) out.set(a, { address: a, label: meta?.symbol ?? `${a.slice(0, 6)}…${a.slice(-4)}` });
+    if (!out.has(a))
+      out.set(a, {
+        address: a,
+        label: meta?.symbol ?? `${a.slice(0, 6)}…${a.slice(-4)}`,
+        ...(meta?.noDecimals ? { noDecimals: true as const } : {}),
+      });
   }
   return [...out.values()];
 }
@@ -71,6 +80,27 @@ export function leftOutTitle(tokens: readonly UnreadToken[]): string {
 /** The hover line where figures wait on tokens' decimals. */
 export function decimalsTitle(tokens: readonly UnreadToken[]): string {
   return `The chain didn't answer for the decimals of ${tokens.map((t) => t.address).join(", ")}. The figures show once it does.`;
+}
+
+type Named = Pick<UnreadToken, "label" | "noDecimals">;
+
+/** What was not read, before "not read" ("No chart is drawn, because …"). */
+export const decimalsWere = (tokens: readonly Named[]): string =>
+  `the decimals of ${listWords(tokens.map((t) => t.label))} were`;
+
+/** Why a figure that rests on these tokens' decimals reads "—". A reload helps
+ *  only where a request failed. */
+export function decimalsWhy(tokens: readonly Named[]): string {
+  const none = tokens.filter((t) => t.noDecimals).map((t) => t.label);
+  const failed = tokens.filter((t) => !t.noDecimals);
+  const states =
+    none.length === 0
+      ? ""
+      : none.length === 1
+        ? `the contract of ${none[0]} states no decimals`
+        : `the contracts of ${listWords(none)} state no decimals`;
+  if (failed.length === 0) return `Not stated: ${states}.`;
+  return `Not stated: ${states ? `${states}, and ` : ""}${decimalsWere(failed)} not read. Reload to try again.`;
 }
 
 /** The words that stand in for an amount in an export cell. */

@@ -50,9 +50,11 @@ export function pwnEventTitle(event: BaseActivityEvent): EventTitle {
 /** The event's heading, the browser title's last words: the Explanation's
  *  first sentence, as the page's h1 states it, else T1's words. `siblings`:
  *  the events of its transaction, which the teaser reads (a mint's or a burn's
- *  economic event). Also read on the server. */
+ *  economic event). T1's words, which state no amount, where a token's
+ *  decimals were not read. Also read on the server. */
 export function pwnEventHeading(event: BaseActivityEvent, siblings?: BaseActivityEvent[]): string {
   if (!isPwnEvent(event)) return event.actionLabel;
+  if (event.decimalsUnread?.length) return eventTitleWords(pwnEventTitle(event));
   const ctx = event.context.data;
   const coords: PwnCoords = {
     txHash: event.txHash,

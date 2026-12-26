@@ -551,6 +551,7 @@ export default function PwnLoanView({
                   againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
                   scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flows.read}
+                  unread={flows.unread}
                   explanation={
                     <div className="space-y-2 text-sm text-rb-500">
                       <PwnFlowsNote

@@ -41,6 +41,8 @@ delete process.env.ETHEREUM_TRANSFERS_RPC_URL;
 
 const { GET } = await import(ROOT + "app/api/chain/tx-legs/route.ts");
 const { saleReading } = await import(ROOT + "lib/shared/tx-legs.ts");
+const { resolveErc20Meta } = await import(ROOT + "lib/sources/chain/erc20-meta.ts");
+const { decimalsWhy, unreadTokensOf } = await import(ROOT + "lib/shared/decimals-unread.ts");
 const { NextRequest } = await import("next/server.js");
 const { encodeFunctionResult, multicall3Abi, encodeAbiParameters, decodeFunctionData, erc20Abi } = await import("viem");
 
@@ -66,6 +68,8 @@ const log = (address, from, to, value, i) => ({
 /** The chain: 2,500 of a six-decimal token paid back for one sold. `answers`:
  *  whether it answers a call at all. */
 let answers = false;
+/** A token whose contract has no decimals call. */
+const NONE = "0x6666666666666666666666666666666666666666";
 globalThis.fetch = async (url, init) => {
   if (String(url).startsWith("https://api.example")) return new Response("{}", { status: 503 });
   const one = (body) => {
@@ -93,10 +97,11 @@ globalThis.fetch = async (url, init) => {
       return { jsonrpc: "2.0", id: body.id, error: { code: -32000, message: "upstream unavailable" } };
     if (body.method === "eth_call") {
       const { args } = decodeFunctionData({ abi: multicall3Abi, data: body.params[0].data });
-      const result = args[0].map(({ callData }) => {
+      const result = args[0].map(({ target, callData }) => {
         const none = { success: false, returnData: "0x" };
         try {
           const { functionName } = decodeFunctionData({ abi: erc20Abi, data: callData });
+          if (functionName === "decimals" && target.toLowerCase() === NONE) return none;
           if (functionName === "decimals")
             return { success: true, returnData: encodeAbiParameters([{ type: "uint8" }], [6]) };
           return { success: true, returnData: encodeAbiParameters([{ type: "string" }], ["USDX"]) };
@@ -158,4 +163,22 @@ test("a part that came back in a token with no scale states no sale", () => {
     sold: false,
     why: "decimals-unread",
   });
+});
+
+test("a contract that states no decimals is told apart from a chain that did not answer", async () => {
+  const words = async () => {
+    const meta = (await resolveErc20Meta([NONE], 1)).get(NONE);
+    return { meta, why: decimalsWhy(unreadTokensOf([{ address: NONE, meta }])) };
+  };
+  answers = false;
+  const out = await words();
+  assert.equal(out.meta.noDecimals, undefined);
+  assert.equal(out.why, "Not stated: the decimals of 0x6666…6666 were not read. Reload to try again.");
+  answers = true;
+  const refused = await words();
+  assert.deepEqual([refused.meta.unresolved, refused.meta.noDecimals], [true, true]);
+  assert.equal(refused.why, "Not stated: the contract of USDX states no decimals.");
+  // The refusal is an answer, so it is kept: no further call.
+  answers = false;
+  assert.equal((await words()).meta.noDecimals, true);
 });

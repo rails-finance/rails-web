@@ -4,6 +4,7 @@
 // seized and cleared. An account that emptied can fill again; the life is
 // the last.
 
+import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { formatUnits } from "viem";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
@@ -30,7 +31,14 @@ export interface CompoundLife {
   paid: number | null;
   /** What the life's absorptions seized, per collateral token, and the debt
    *  they cleared, in the base. */
-  seized: { token: string; symbol: string; amount: number; digits?: DecimalSum; times: number[] }[];
+  seized: {
+    token: string;
+    symbol: string;
+    amount: number;
+    unread?: UnreadToken;
+    digits?: DecimalSum;
+    times: number[];
+  }[];
   cleared: number;
   absorbs: number;
   /** Unix seconds of the last of them; null with none. */
@@ -71,11 +79,16 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
   if (!span) return null;
   const life = replayed.slice(span.start, span.end + 1);
   const stated = life.every((r) => !r.ev.baseUnsettled);
-  const seized = new Map<string, { token: string; symbol: string; amount: number }>();
+  const seized = new Map<string, { token: string; symbol: string; amount: number; unread?: UnreadToken }>();
   for (const r of life)
     for (const l of r.legs) {
       if (l.bucket !== CV3.seized) continue;
-      const s = seized.get(l.token) ?? { token: l.token, symbol: l.symbol, amount: 0 };
+      const s = seized.get(l.token) ?? {
+        token: l.token,
+        symbol: l.symbol,
+        amount: 0,
+        ...(r.ev.unread ? { unread: r.ev.unread } : {}),
+      };
       s.amount += l.amount;
       seized.set(l.token, s);
     }

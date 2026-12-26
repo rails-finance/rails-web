@@ -51,6 +51,9 @@ export interface Erc20Meta {
    *  such accessor — so `decimals` is the 18 stand-in. A transport failure is
    *  never cached; the next call asks again. */
   unresolved?: true;
+  /** Beside `unresolved`: the contract answered, and states no decimals, so
+   *  asking again changes nothing. */
+  noDecimals?: true;
 }
 
 /** `{ decimalsUnread: true }` for a token whose `decimals` did not load (no
@@ -156,7 +159,7 @@ function storedMeta(addr: string, row: StoredRow): Erc20Meta {
     symbol: sym || short(addr),
     decimals: decimals ?? 18,
     named: Boolean(sym),
-    ...(decimals != null ? {} : { unresolved: true as const }),
+    ...(decimals != null ? {} : { unresolved: true as const, noDecimals: true as const }),
   };
 }
 
@@ -316,7 +319,7 @@ const answered = (r: CallResult): boolean =>
  *  symbol-less ones. Caches what the RPC answered, never a transport failure. */
 async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, Erc20Meta>> {
   const out = new Map<string, Erc20Meta>();
-  let results: unknown[] = [];
+  let results: CallResult[] = [];
   try {
     const client = chainClient(chainId);
     results = (await client.multicall({
@@ -325,7 +328,7 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
         { address: addr as `0x${string}`, abi: ERC20_ABI, functionName: "symbol" } as const,
         { address: addr as `0x${string}`, abi: ERC20_ABI, functionName: "decimals" } as const,
       ]),
-    })) as unknown[];
+    })) as CallResult[];
   } catch {
     results = []; // RPC down — every uncached token falls back below.
   }
@@ -334,8 +337,8 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
   const decimalsOf = new Map<string, number>();
   const noSymbol: string[] = [];
   todo.forEach((addr, i) => {
-    const symRes = results[i * 2] as CallResult;
-    const decRes = results[i * 2 + 1] as CallResult;
+    const symRes = results[i * 2];
+    const decRes = results[i * 2 + 1];
     const onChainSym =
       symRes?.status === "success" && typeof symRes.result === "string" ? (symRes.result as string) : undefined;
     if (onChainSym) symbols.set(addr, onChainSym);
@@ -373,7 +376,9 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
       symbol: sym || short(addr),
       decimals: decimalsOf.get(addr) ?? 18,
       named: Boolean(sym),
-      ...(decimalsOf.has(addr) ? {} : { unresolved: true as const }),
+      ...(decimalsOf.has(addr)
+        ? {}
+        : { unresolved: true as const, ...(answered(results[i * 2 + 1]) ? { noDecimals: true as const } : {}) }),
     };
     // An RPC that did not answer says nothing about the token: only an answer
     // is kept.

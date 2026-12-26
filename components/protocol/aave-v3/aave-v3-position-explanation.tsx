@@ -11,6 +11,7 @@
 // idle ceiling, one asset on both sides, the market, credit delegation,
 // reopening) are the card's "?" (position_* in the same file).
 
+import { AmountUnread } from "@/components/shared/not-loaded";
 import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
@@ -359,7 +360,13 @@ function peakPhrase(reserves: AaveV3ReserveAmount[]): ReactNode {
         <span key={r.address}>
           {i > 0 && (i === named.length - 1 && more === 0 ? ` ${V3_WORDS.and} ` : ", ")}
           <H>
-            <AmountText value={r.amount} /> {r.symbol}
+            {r.decimalsUnread ? (
+              <AmountUnread label={r.symbol} />
+            ) : (
+              <>
+                <AmountText value={r.amount} /> {r.symbol}
+              </>
+            )}
           </H>
         </span>
       ))}

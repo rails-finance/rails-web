@@ -12,6 +12,7 @@
 // market), so magnitudes are stated in base tokens. The mechanisms behind them
 // are the card's "?" (position_* in the same file).
 
+import { AmountUnread } from "@/components/shared/not-loaded";
 import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
@@ -93,7 +94,7 @@ export function CompoundClosedPositionExplanation({
     );
 
   // The card's peak lines: collateral assets, the lent base, the borrowed base.
-  const held = v.peak.collateral.map((c) => ({ amount: c.amount, symbol: c.symbol }));
+  const held = v.peak.collateral;
   if (held.length > 0)
     add(
       "history",
@@ -101,7 +102,13 @@ export function CompoundClosedPositionExplanation({
       positionNodes("peak_held", {
         peak_coll: joinItems(held, (r) => (
           <H>
-            <AmountText value={r.amount} /> {r.symbol}
+            {r.decimalsUnread ? (
+              <AmountUnread label={r.symbol} />
+            ) : (
+              <>
+                <AmountText value={r.amount} /> {r.symbol}
+              </>
+            )}
           </H>
         )),
       }),

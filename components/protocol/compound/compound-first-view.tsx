@@ -7,6 +7,7 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
+import { AmountUnread } from "@/components/shared/not-loaded";
 import { withAgain } from "@/components/shared/first-view/ctoken-overview";
 import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
@@ -199,7 +200,11 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
                 : life.seized.map((s, i) => (
                     <Fragment key={s.token}>
                       {i > 0 && ", "}
-                      {amount(s.amount, s.symbol, seizedProv(s.times), s.digits)}
+                      {s.unread ? (
+                        <AmountUnread label={s.symbol} />
+                      ) : (
+                        amount(s.amount, s.symbol, seizedProv(s.times), s.digits)
+                      )}
                     </Fragment>
                   )),
             tip: W.seizedTip,

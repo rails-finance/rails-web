@@ -18,6 +18,7 @@
 // fixed-economics proof; a loan without one states its cost differently and
 // this pane makes no fixed-total claim for it.
 
+import { AmountUnread } from "@/components/shared/not-loaded";
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
 import {
@@ -39,10 +40,11 @@ import { utcMinuteText } from "@/components/protocol/pwn/pwn-loan-clock";
 const dateOf = (unix: number): string => formatDate(unix);
 
 /** The collateral as prose: "PWN Bundle #29" for an NFT, "2.5 WETH" fungible. */
-function assetText(a: PwnAsset | null): string {
+function assetText(a: PwnAsset | null): React.ReactNode {
   if (!a) return "the collateral";
   const isNft = a.category === "ERC721" || a.category === "ERC1155";
   if (isNft && a.tokenId != null) return `${a.symbol} #${shortTokenId(a.tokenId)}`;
+  if (a.decimalsUnread) return <AmountUnread label={a.symbol} />;
   return `${formatNumber(a.amount)} ${a.symbol}`;
 }
 
@@ -142,11 +144,8 @@ export function PwnPositionExplanation({
     const side = wallet === v.lender ? "lender's" : wallet === v.borrower ? "borrower's" : null;
     bullets.push(
       <span key="parties">
-        The lender {shortAddress(v.lender)} advanced{" "}
-        <H>
-          <AmountText value={v.credit.amount} /> {creditSym}
-        </H>{" "}
-        to the borrower {shortAddress(v.borrower)}: a private agreement between these two wallets
+        The lender {shortAddress(v.lender)} advanced <H>{assetText(v.credit)}</H> to the borrower{" "}
+        {shortAddress(v.borrower)}: a private agreement between these two wallets
         {side ? <>; this page reads the loan from the {side} side</> : null}.
       </span>,
     );
