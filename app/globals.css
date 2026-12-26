@@ -3962,14 +3962,11 @@ html.dark [data-event-view-steps] [data-flow-step] {
   pointer-events: none;
 }
 [data-event-pane][data-event-view] [data-under-topline]:not(:empty) {
-  margin: 0.5rem 0 0;
+  margin-top: 0.5rem;
 }
 [data-event-view] [data-event-explanation] {
   margin-top: 0.75rem;
   padding-top: 1rem;
-}
-[data-event-pane][data-event-view] [data-under-topline] [data-price-row] {
-  padding-inline: 0;
 }
 html.dark {
   --pane-ground: rgb(29 33 44);
