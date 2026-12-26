@@ -1256,7 +1256,7 @@ export function CombinedFlows({
     },
   });
   // The bars stand over the charts in the pane, under one "?".
-  const paneHelp = {
+  const barsHelpInPane: LearnMoreContent = {
     ...stackHelp,
     title: "How to read the bars and charts",
     details: [
@@ -1268,14 +1268,18 @@ export function CombinedFlows({
         ? [
             {
               bold: "Each day's bars",
-              text: `${barsWords(hasDebt)}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
+              text: over
+                ? `in the panel under the timeline: ${barsWords(hasDebt).toLowerCase()}. Days close together share a bar, and events close together share a mark.`
+                : `${barsWords(hasDebt)}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
             },
           ]
         : []),
       ...(stackHelp.details ?? []),
     ],
   };
-  const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
+  const paneHelp = over ? readAloneHelp(barsHelpInPane) : barsHelpInPane;
+  const priceHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
+  const priceOnlyHelp = over ? readAloneHelp(priceHelp) : priceHelp;
   const aloneHelp = lifetimeFlowsStackContent({ events: marks, charts: { value: false, price: priceBrief } });
 
   const barsBlock = (
@@ -3106,6 +3110,23 @@ const OVER_VALUE_MIN_H = 60;
 /** Whether a press is on the line of the day read alone, which lets it go: a
  *  day of a long life is narrower than a finger. */
 const onLine = (px: number, line: number) => Math.abs(px - line) < 6;
+
+/** The charts' how-to-read where they are read alone: a press moves neither the
+ *  event nor the timeline. */
+const readAloneHelp = (help: LearnMoreContent): LearnMoreContent => ({
+  ...help,
+  intro: "The time axis has the oldest day at the left.",
+  details: help.details?.map((d) =>
+    d.bold === "The cursor"
+      ? {
+          ...d,
+          text: "it stands on the event's day. Press another day for its values, and press the cursor to go back.",
+        }
+      : d.bold === "The value line" && typeof d.text === "string"
+        ? { ...d, text: `in the bars' colours: ${d.text}` }
+        : d,
+  ),
+});
 
 /** Half the widest day's label. */
 const AXIS_DAY_HALF = 32;
