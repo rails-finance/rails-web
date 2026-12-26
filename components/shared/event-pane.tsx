@@ -77,7 +77,8 @@ export type PaneSlot =
   | "activity"
   | "explanation"
   | "figures"
-  | "standing";
+  | "standing"
+  | "more";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */

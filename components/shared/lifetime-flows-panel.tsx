@@ -268,7 +268,7 @@ export function LifetimeFlowsPanel({
   const pane = useEventPane();
   const standing = useEventPaneState((s) => s.slots.standing);
   // The end of the overview's summary, where the Explanation's "More" stands.
-  const moreAt = standing?.parentElement?.querySelector<HTMLElement>("[data-standing-more]") ?? null;
+  const moreAt = useEventPaneState((s) => s.slots.more);
   const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat) : null), [unreadWhat]);
   const unreadLine = unreadWhat
     ? `${unreadWhat.charAt(0).toUpperCase()}${unreadWhat.slice(1)} not read.`
