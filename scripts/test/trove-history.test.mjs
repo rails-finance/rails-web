@@ -261,6 +261,9 @@ test("a closed Trove's history ends on how and when it ended", () => {
     summaryOf("closed").text,
     `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. It closed on 16 Dec 2026.`,
   );
+  // The figure of the same total takes the sentence's words.
+  assert.match(summaryOf("closed").page, /Interest and fees paid/);
+  assert.doesNotMatch(summaryOf("closed").page, /Interest paid/);
   assert.equal(
     summaryOf("liquidated").text,
     `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. ` +
