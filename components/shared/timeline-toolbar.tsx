@@ -56,6 +56,7 @@ import {
 } from "@/components/shared/timeline-filter-bar";
 import type { TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FigureSlot } from "@/components/shared/skeleton-card";
+import { useEventPaneState } from "@/components/shared/event-pane";
 
 /** The muted text after a middle dot on the heading line, so only the filters
  *  below read as controls (rails-ops ui-jobs 227). */
@@ -326,18 +327,22 @@ const SYNC_ITEM: TimelineDisplayItem = { key: "syncTimeline", label: "Sync timel
  *  neither is a choice there. */
 function TimelineDisplaySwitches({ items }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
+  // "Sync timeline" is a choice only where the event stands beside the list.
+  const besidePane = useEventPaneState((s) => s.place === "side");
   return (
     <ul className="divide-y divide-rb-200 dark:divide-rb-800">
-      {[SYNC_ITEM, GROUP_EVENTS_ITEM, ...items.filter((it) => it !== FIGURES_FIRST_ITEM)].map((it) => (
-        <li key={it.key}>
-          <SwitchRow
-            label={it.label}
-            on={display[it.key]}
-            onPress={() => display.toggle(it.key)}
-            data-display-switch={it.key}
-          />
-        </li>
-      ))}
+      {[...(besidePane ? [SYNC_ITEM] : []), GROUP_EVENTS_ITEM, ...items.filter((it) => it !== FIGURES_FIRST_ITEM)].map(
+        (it) => (
+          <li key={it.key}>
+            <SwitchRow
+              label={it.label}
+              on={display[it.key]}
+              onPress={() => display.toggle(it.key)}
+              data-display-switch={it.key}
+            />
+          </li>
+        ),
+      )}
     </ul>
   );
 }

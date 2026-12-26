@@ -315,25 +315,41 @@ position_words:
   idle_risk: |-
     This position owes nothing, so its collateral cannot be liquidated.
   idle_room: |-
-    At current prices, the entered collateral could back up to {liquidity} of borrowing.
+    At current prices, the collateral could back up to {liquidity} of borrowing.
   supply_only: |-
-    This position only supplies; nothing is entered as collateral, so it backs no borrowing.
+    This position only supplies; none of it is switched on as collateral, so it backs no borrowing.
   entered: |-
-    The {entered_syms} supply is entered as collateral and counts toward the borrow limit.
+    The {entered_syms} count as collateral.
+  entered_one: |-
+    The {entered_syms} counts as collateral.
   unentered: |-
-    The {unentered_syms} supply is not entered as collateral, so it backs no borrowing.
+    The {unentered_syms} aren't switched on as collateral, so they back no borrowing.
+  unentered_one: |-
+    The {unentered_syms} isn't switched on as collateral, so it backs no borrowing.
   disabled: |-
-    The {disabled_syms} market is entered, but its collateral factor is zero, so it backs nothing.
+    The {disabled_syms} don't count as collateral: Compound has set how much they can back to zero.
+  disabled_one: |-
+    The {disabled_syms} doesn't count as collateral: Compound has set how much it can back to zero.
+  disabled_after: |-
+    The {disabled_syms} don't: Compound has set how much they can back to zero.
+  disabled_after_one: |-
+    The {disabled_syms} doesn't: Compound has set how much it can back to zero.
   earns_rate: |-
-    The supplied markets earn their supply APYs, up to {supply_apr}.
+    The supplies earn interest, up to {supply_apr} a year.
+  earns_rate_one: |-
+    The supply earns interest at {supply_apr} a year.
   earns_nothing: |-
-    The supply earns nothing: no market it supplies pays a supply rate at this read.
+    None of these supplies earns interest now.
+  earns_nothing_one: |-
+    The supply earns no interest now.
   earns_nothing_deprecated: |-
-    The supply earns nothing: each market it supplies has a 100% reserve factor, so all borrower interest goes to reserves.
+    None of these supplies earns interest: Compound sends all the borrowers' interest in their markets to its reserves.
+  earns_nothing_deprecated_one: |-
+    The supply earns no interest: Compound sends all the borrowers' interest in its market to its reserves.
   no_price_one: |-
-    {syms} has no price at this read, so its side is stated in tokens with no dollar total.
+    {syms} has no price now, so its side is shown in tokens with no dollar total.
   no_price_many: |-
-    {syms} have no price at this read, so their sides are stated in tokens with no dollar total.
+    {syms} have no price now, so their sides are shown in tokens with no dollar total.
 
 # ── Sentences more than one template says ──
 shared_sentences:

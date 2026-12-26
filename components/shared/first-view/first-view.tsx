@@ -593,7 +593,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
     <PlainSectionsContext.Provider value={true}>
       <FirstViewHueContext.Provider value={hue}>
         <FirstViewDiscContext.Provider value={disc}>
-          <div className={FIRST_VIEW.stack} {...{ [`data-${slots.hook}`]: "" }}>
+          <div className={FIRST_VIEW.stack} data-first-view-stack="" {...{ [`data-${slots.hook}`]: "" }}>
             {/* The headline: the headlines large, the glance at their right over
             the figures; under them the summary with the figures at its right
             (Miles, 14 and 18 Dec 2026); then the info bar. */}

@@ -582,8 +582,9 @@ export const HEADER_BAND = {
 export const FIRST_VIEW = {
   /** The page's frame round the heading and the first view. */
   page: "py-8",
-  /** The parts top to bottom: headline, map row. */
-  stack: "space-y-12 pb-16",
+  /** The parts top to bottom: headline, map row. The room under it is
+   *  globals.css's (`--view-step`). */
+  stack: "space-y-12",
   /** The headline row: the headlines at the left and the glance at the
    *  right from lg, on `split`'s columns, so the glance takes the figures'
    *  edges (Miles, 18 Dec 2026); below lg the glance under the headlines. */

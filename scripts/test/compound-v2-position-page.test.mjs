@@ -247,10 +247,17 @@ test("the notice says which supplies back nothing, and why", () => {
   assert.deepEqual(said(n.supplyOnly), ["supply-only", "earns"]);
   assert.deepEqual(said(n.unentered), ["entered", "unentered", "earns"]);
   assert.deepEqual(said(n.disabled), ["entered", "disabled", "earns"]);
+  // In a reader's words (ui-jobs 1199): the zero factor answers the
+  // collateral sentence, and none of the protocol's terms stands on the face.
+  assert.match(n.disabled, /count as collateral\.|counts as collateral\./);
+  assert.match(n.disabled, /(don|doesn)&#x27;t: Compound has set how much (they|it) can back to zero\./);
+  // (The deprecated case's caution keeps the protocol's words in its tip.)
+  for (const k of ["idle", "supplyOnly", "unentered", "disabled", "earnsNothing"])
+    assert.doesNotMatch(n[k].replace(/<[^>]*>/g, ""), /entered|at this read|backs nothing|collateral factor/, k);
   // A 0% rate alone gives no reason; a deprecated market's reserve factor does.
-  assert.match(n.earnsNothing, /no market it supplies pays a supply rate at this read/);
-  assert.doesNotMatch(n.earnsNothing, /reserve factor/);
-  assert.match(n.earnsNothingDeprecated, /has a 100% reserve factor/);
+  assert.match(n.earnsNothing, /(None of these supplies earns|The supply earns no) interest now\./);
+  assert.doesNotMatch(n.earnsNothing, /reserves/);
+  assert.match(n.earnsNothingDeprecated, /sends all the borrowers&#x27; interest/);
 });
 
 test("the notice names each asset with no price once", () => {

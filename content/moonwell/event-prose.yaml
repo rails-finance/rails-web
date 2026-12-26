@@ -350,21 +350,37 @@ position_words:
   idle_risk: |-
     This account owes nothing, so its collateral cannot be liquidated.
   idle_room: |-
-    At current prices, the entered collateral gives a credit limit of {liquidity_usd}.
+    At current prices, the collateral gives a credit limit of {liquidity_usd}.
   supply_only: |-
-    This account only supplies; nothing is entered as collateral, so it backs no borrowing.
+    This account only supplies; none of it is switched on as collateral, so it backs no borrowing.
   entered: |-
-    The {syms} supply is entered as collateral and counts toward the credit limit.
+    The {syms} count as collateral toward the credit limit.
+  entered_one: |-
+    The {syms} counts as collateral toward the credit limit.
   no_factor: |-
-    The {syms} supply is entered, but its collateral factor is zero, so it backs no borrowing.
+    The {syms} don't count as collateral: Moonwell has set how much they can back to zero.
+  no_factor_one: |-
+    The {syms} doesn't count as collateral: Moonwell has set how much it can back to zero.
+  no_factor_after: |-
+    The {syms} don't: Moonwell has set how much they can back to zero.
+  no_factor_after_one: |-
+    The {syms} doesn't: Moonwell has set how much it can back to zero.
+  unentered_notice: |-
+    The {syms} aren't switched on as collateral, so they back no borrowing.
+  unentered_notice_one: |-
+    The {syms} isn't switched on as collateral, so it backs no borrowing.
   earns_rate: |-
-    The supplied markets earn their supply APYs, up to {supply_apy}.
+    The supplies earn interest, up to {supply_apy} a year.
+  earns_rate_one: |-
+    The supply earns interest at {supply_apy} a year.
   earns_nothing: |-
-    The supply earns nothing: no market it supplies pays a supply rate at this read.
+    None of these supplies earns interest now.
+  earns_nothing_one: |-
+    The supply earns no interest now.
   no_price_one: |-
-    {syms} has no price at this read, so its side is stated in tokens with no dollar total.
+    {syms} has no price now, so its side is shown in tokens with no dollar total.
   no_price_many: |-
-    {syms} have no price at this read, so their sides are stated in tokens with no dollar total.
+    {syms} have no price now, so their sides are shown in tokens with no dollar total.
 
 # ── Sentences more than one template says ──
 shared_sentences:

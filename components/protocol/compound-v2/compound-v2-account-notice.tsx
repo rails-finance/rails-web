@@ -104,23 +104,58 @@ function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
     if (!owes && chain.liquidityUsd > 0)
       out.push({ id: "idle-room", node: positionNodes("idle_room", { liquidity: formatUsd(chain.liquidityUsd) }) });
     if (backing.length > 0)
-      out.push({ id: "entered", node: positionNodes("entered", { entered_syms: syms(backing) }) });
-    if (unentered.length > 0)
-      out.push({ id: "unentered", node: positionNodes("unentered", { unentered_syms: syms(unentered) }) });
+      out.push({
+        id: "entered",
+        node: positionNodes(backing.length === 1 ? "entered_one" : "entered", { entered_syms: syms(backing) }),
+      });
   }
+  // A market whose collateral factor is zero answers the sentence before it
+  // ("The USDT, COMP and FEI don't: …") where that sentence names the
+  // collateral (ui-jobs 1199).
   if (disabled.length > 0)
-    out.push({ id: "disabled", node: positionNodes("disabled", { disabled_syms: syms(disabled) }) });
+    out.push({
+      id: "disabled",
+      node: positionNodes(
+        out.at(-1)?.id === "entered"
+          ? disabled.length === 1
+            ? "disabled_after_one"
+            : "disabled_after"
+          : disabled.length === 1
+            ? "disabled_one"
+            : "disabled",
+        {
+          disabled_syms: syms(disabled),
+        },
+      ),
+    });
+  if (unentered.length > 0 && !(!owes && !supplyUnread && unentered.length === supplied.length))
+    out.push({
+      id: "unentered",
+      node: positionNodes(unentered.length === 1 ? "unentered_one" : "unentered", { unentered_syms: syms(unentered) }),
+    });
   if (supplyUnread) return out;
+  // "Up to" is the highest rate only where every rate was read.
   const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
-  if (top > 0)
-    out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apr: `${(top * 100).toFixed(2)}%` }) });
+  if (top > 0 && supplied.every((m) => m.supplyApr != null))
+    out.push({
+      id: "earns",
+      node: positionNodes(supplied.length === 1 ? "earns_rate_one" : "earns_rate", {
+        supply_apr: `${(top * 100).toFixed(2)}%`,
+      }),
+    });
   else if (supplied.every((m) => m.supplyApr === 0))
     // A deprecated market's reserve factor is 100%; elsewhere the read gives
-    // the rate and no reason for it.
+    // the rate and no reason for it. A rate not read says nothing.
     out.push({
       id: "earns",
       node: positionNodes(
-        supplied.every((m) => isCompoundV2Deprecated(m.market)) ? "earns_nothing_deprecated" : "earns_nothing",
+        supplied.every((m) => isCompoundV2Deprecated(m.market))
+          ? supplied.length === 1
+            ? "earns_nothing_deprecated_one"
+            : "earns_nothing_deprecated"
+          : supplied.length === 1
+            ? "earns_nothing_one"
+            : "earns_nothing",
       ),
     });
   return out;

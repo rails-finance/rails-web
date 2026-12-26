@@ -59,15 +59,48 @@ function supplyLines(chain: MoonwellChainResponse): NoticeSentence[] {
     if (!owes) out.push({ id: "idle-risk", node: positionNodes("idle_risk") });
     if (!owes && chain.liquidityUsd > 0)
       out.push({ id: "idle-room", node: positionNodes("idle_room", { liquidity_usd: formatUsd(chain.liquidityUsd) }) });
-    if (backing.length > 0) out.push({ id: "entered", node: positionNodes("entered", { syms: syms(backing) }) });
-    if (unentered.length > 0)
-      out.push({ id: "unentered", node: positionNodes("unentered", { syms: syms(unentered) }) });
+    if (backing.length > 0)
+      out.push({
+        id: "entered",
+        node: positionNodes(backing.length === 1 ? "entered_one" : "entered", { syms: syms(backing) }),
+      });
   }
-  if (noFactor.length > 0) out.push({ id: "no-factor", node: positionNodes("no_factor", { syms: syms(noFactor) }) });
+  // A zero collateral factor answers the sentence naming the collateral
+  // where it stands just before (ui-jobs 1199).
+  if (noFactor.length > 0)
+    out.push({
+      id: "no-factor",
+      node: positionNodes(
+        out.at(-1)?.id === "entered"
+          ? noFactor.length === 1
+            ? "no_factor_after_one"
+            : "no_factor_after"
+          : noFactor.length === 1
+            ? "no_factor_one"
+            : "no_factor",
+        {
+          syms: syms(noFactor),
+        },
+      ),
+    });
+  if (unentered.length > 0 && !(!owes && unentered.length === supplied.length))
+    out.push({
+      id: "unentered",
+      node: positionNodes(unentered.length === 1 ? "unentered_notice_one" : "unentered_notice", {
+        syms: syms(unentered),
+      }),
+    });
+  // "Up to" is the highest rate only where every rate was read.
   const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
-  if (top > 0)
-    out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apy: `${(top * 100).toFixed(2)}%` }) });
-  else if (supplied.every((m) => m.supplyApr === 0)) out.push({ id: "earns", node: positionNodes("earns_nothing") });
+  if (top > 0 && supplied.every((m) => m.supplyApr != null))
+    out.push({
+      id: "earns",
+      node: positionNodes(supplied.length === 1 ? "earns_rate_one" : "earns_rate", {
+        supply_apy: `${(top * 100).toFixed(2)}%`,
+      }),
+    });
+  else if (supplied.every((m) => m.supplyApr === 0))
+    out.push({ id: "earns", node: positionNodes(supplied.length === 1 ? "earns_nothing_one" : "earns_nothing") });
   return out;
 }
 
