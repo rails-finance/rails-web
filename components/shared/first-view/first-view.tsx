@@ -22,7 +22,7 @@ import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
-import { StandingSlot } from "@/components/shared/event-pane";
+import { StandingSlot, useEventPane } from "@/components/shared/event-pane";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -574,6 +574,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   // plain sections the identity is null.
   const identity = usePositionCardIdentity();
   const hue = identity?.hue ?? null;
+  const pane = useEventPane();
   const disc = identity && hue != null && hasProtocolGlyph(identity.protocol.id) ? identity.protocol.id : null;
   // The heading's words to the position heading.
   usePublishProtocolRowWords({
@@ -621,6 +622,9 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     ) : (
                       (summary ?? <FirstViewSummary slots={slots} />)
                     )}
+                    {/* "More", which the flows panel draws here (lifetime-flows-panel.tsx). */}
+                    {pane && " "}
+                    {pane && <span data-standing-more="" />}
                   </p>
                   {note && (
                     <div className="mt-3" data-first-view-note="">

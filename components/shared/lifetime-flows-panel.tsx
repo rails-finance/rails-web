@@ -267,6 +267,8 @@ export function LifetimeFlowsPanel({
   // the chart is drawn in the charts' "?".
   const pane = useEventPane();
   const standing = useEventPaneState((s) => s.slots.standing);
+  // The end of the overview's summary, where the Explanation's "More" stands.
+  const moreAt = standing?.parentElement?.querySelector<HTMLElement>("[data-standing-more]") ?? null;
   const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat) : null), [unreadWhat]);
   const unreadLine = unreadWhat
     ? `${unreadWhat.charAt(0).toUpperCase()}${unreadWhat.slice(1)} not read.`
@@ -310,7 +312,7 @@ export function LifetimeFlowsPanel({
   const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
   const infoTabs = (
     <ProvenanceInfoTabs
-      className="mt-3"
+      className={moreAt ? undefined : "mt-3"}
       explanation={
         unread ? (
           <StandingWait {...unread} />
@@ -330,7 +332,8 @@ export function LifetimeFlowsPanel({
       }
       learnMore={learnMore}
       anatomy={FLOWS_ANATOMY}
-      label={pane ? "the position today in full" : `${title} explanation`}
+      label={pane ? "about this position" : `${title} explanation`}
+      moreAt={moreAt}
       onExplanationToggle={(open) => {
         setInfoOpen(open);
         if (open && unread?.read === "idle") unread.ask();
