@@ -96,7 +96,10 @@ export function lifetimeFlowsStackContent(opts: {
       text: `${charts.line ?? `collateral and debt in ${charts.unit ?? "USD"}`} at each day's close.`,
     });
   if (charts?.value && charts.atLeast)
-    details.push({ bold: "The debt line", text: `at least what was owed on a past day. ${charts.atLeast}` });
+    details.push({
+      bold: "The debt line",
+      text: `what the events show was owed at each day's close; the debt was at least this. ${charts.atLeast}`,
+    });
   const price = charts?.price;
   if (price)
     details.push(

@@ -1424,10 +1424,11 @@ export function CombinedFlows({
           {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
         </p>
       )}
-      {/* A debt the events do not show is not in the line. Over the plot, where it hides no line or dot. */}
-      {model.unseenDebt && hasDebt && lineReady && !noBars && (
+      {/* A debt the events do not show is not in the line. Above the plot, clear of its lines and dots; its
+          room is held while the line is read. */}
+      {model.unseenDebt && hasDebt && !noBars && (
         <p
-          className="flex items-center gap-1.5 text-[10px] font-semibold leading-none text-[var(--flow-debt-label,var(--color-green-700))] dark:text-[var(--flow-debt,var(--color-green-400))]"
+          className={`flex items-center gap-1.5 text-[10px] font-semibold leading-none text-[var(--flow-debt-label,var(--color-green-700))] dark:text-[var(--flow-debt,var(--color-green-400))] ${lineReady ? "" : "invisible"}`}
           data-flow-line-at-least=""
           data-anatomy="F4.3"
         >

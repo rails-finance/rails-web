@@ -3,7 +3,9 @@
 // (lib/shared/flows-timeline.ts `withUnseenDebt`). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { register } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const root = new URL("../../", import.meta.url).href;
 const hooks = `
@@ -130,7 +132,29 @@ test("the chart's how-to-read says the debt line is a least figure, and why", ()
   const parts = (atLeast, value = true) =>
     lifetimeFlowsStackContent({ events: null, charts: { value, price: null, atLeast } }).details;
   const line = (d) => d.find((x) => x.bold === "The debt line")?.text;
-  assert.equal(line(parts(WHY)), `at least what was owed on a past day. ${WHY}`);
+  assert.equal(
+    line(parts(WHY)),
+    `what the events show was owed at each day's close; the debt was at least this. ${WHY}`,
+  );
   assert.equal(line(parts(undefined)), undefined);
   assert.equal(line(parts(WHY, false)), undefined);
+});
+
+test("the chart marks its debt line where a debt is hidden, and holds the mark's room while the line is read", () => {
+  const file = (p) => fileURLToPath(new URL(p, root));
+  const args = [file("node_modules/tsx/dist/cli.mjs"), "--tsconfig", file("tsconfig.json")];
+  const run = execFileSync(process.execPath, [...args, file("scripts/test/unseen-debt-line.render.mjs")], {
+    cwd: fileURLToPath(root),
+    encoding: "utf8",
+  });
+  const got = JSON.parse(run.slice(run.indexOf("{")));
+  const mark = (html) => html.match(/<p class="([^"]*)" data-flow-line-at-least=""[^>]*>(.*?)<\/p>/s);
+  const [, cls, inner] = mark(got.hidden);
+  assert.equal(inner.replace(/<[^>]+>/g, ""), "At least this much debt");
+  assert.doesNotMatch(cls, /\binvisible\b/);
+  // In a line of its own before the plot.
+  assert.ok(got.hidden.indexOf("data-flow-line-at-least") < got.hidden.indexOf(`data-flow-strip-view="chart"`));
+  assert.match(mark(got.reading)[1], /\binvisible\b/);
+  assert.equal(mark(got.none), null);
+  assert.equal(mark(got.priceOnly), null);
 });
