@@ -18,6 +18,8 @@ import { isFxPoolKey } from "@/lib/fx/asset-catalog";
 export type { FxEventState, FxStateAt };
 
 const cache = new Map<string, Promise<FxEventState | null>>();
+/** The URLs whose answer is in. */
+const answered = new Set<string>();
 
 const isState = (d: unknown): d is FxEventState => d != null && typeof d === "object" && "reads" in d;
 
@@ -45,11 +47,16 @@ function load(url: string): Promise<FxEventState | null> {
     p = fetchState(url);
     p.then((v) => {
       if (v == null) cache.delete(url);
+      else answered.add(url);
     });
     cache.set(url, p);
   }
   return p;
 }
+
+/** Whether a row's read has answered. */
+export const isFxEventStateHeld = (ctx: FxContext, blockNumber: number, txHash: string): boolean =>
+  answered.has(fxEventStateUrl(ctx, blockNumber, txHash) ?? "");
 
 function useStateAt(url: string | null): FxEventState | null {
   return useStateAtRead(url).value;
@@ -210,7 +217,7 @@ export function fxSide(s: FxStateAt | undefined): FxSide | null {
 
 /** Before (block − 1) and after (block) for one row. */
 export function fxBeforeAfter(
-  state: FxEventState | null,
+  state: Pick<FxEventState, "reads"> | null,
   blockNumber?: number,
 ): { before: FxSide | null; after: FxSide | null } {
   if (!state || blockNumber == null) return { before: null, after: null };
