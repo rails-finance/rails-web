@@ -267,7 +267,20 @@ export interface AlchemixSheetArgs {
   coords: AlchemixCoords;
 }
 
-/** The sheet, or undefined where the block has no stated reading. */
+/** The balances the sheet states: the block's reading, where it is stated and
+ *  so is the one before, or the event's log alone says what moved. */
+export function alchemixStated(
+  state: AlchemixStateAtBlockFromReading | undefined,
+  before: AlchemixReading | null,
+  kinds: readonly string[],
+): { atBlock: number; collateralRaw: string; debtRaw: string } | null {
+  if (state?.status !== "stated") return null;
+  const { blockNumber: atBlock, collateralRaw, debtRaw } = state;
+  if (atBlock == null || collateralRaw == null || debtRaw == null) return null;
+  return before || kinds.every((k) => LOG_TYPES.has(k)) ? { atBlock, collateralRaw, debtRaw } : null;
+}
+
+/** The sheet, or undefined where the event has no balances to state. */
 export function alchemixSheet({
   legs,
   state,
@@ -279,18 +292,12 @@ export function alchemixSheet({
   ratios,
   coords,
 }: AlchemixSheetArgs): EventSheet | undefined {
-  if (
-    !state ||
-    state.status !== "stated" ||
-    state.blockNumber == null ||
-    state.collateralRaw == null ||
-    state.debtRaw == null
-  )
-    return undefined;
-  const logsState = legs.every((l) => LOG_TYPES.has(l.context.data.eventType));
-  if (!before && !logsState) return undefined;
+  const kinds = legs.map((l) => l.context.data.eventType);
+  const stated = alchemixStated(state, before, kinds);
+  if (!state || !stated) return undefined;
+  const logsState = kinds.every((k) => LOG_TYPES.has(k));
 
-  const { blockNumber: atBlock, collateralRaw, debtRaw } = state;
+  const { atBlock, collateralRaw, debtRaw } = stated;
   return sheetOnRead(() => {
     const legCount = legs.length;
     const beyond = state.positionEventsInBlock > legCount;
