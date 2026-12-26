@@ -48,6 +48,9 @@ export interface CardFigure {
   /** With no value it keeps its "—": the card's row gives the reason in its
    *  tip. */
   tipSays?: boolean;
+  /** A quiet line under its value, and what the figure's tip adds of it. */
+  under?: ReactNode;
+  underTip?: string;
 }
 
 /** Why a figure the read answered for has no value, in the figure's place. */
@@ -111,7 +114,8 @@ export function cardFigures(
     if (held === 0) return told(f, { label: f.label, value: "—" });
     const figure = slots.figures[k];
     k += held;
-    return told(f, figure);
+    const tip = f.underTip ? [figure.tip, f.underTip].filter(Boolean).join(" ") : figure.tip;
+    return told(f, f.under ? { ...figure, tip, under: f.under } : figure);
   });
 }
 

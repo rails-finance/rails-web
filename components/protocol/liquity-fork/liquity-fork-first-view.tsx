@@ -36,6 +36,9 @@ import { branchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
+import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
+import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -52,7 +55,7 @@ const QUEUE: readonly (CardFigure & { id: string })[] = [
 ];
 /** A dormant Trove is outside the queue: how a redemption treats it. */
 const DORMANT: readonly (CardFigure & { id: string })[] = [
-  { id: "redemption", label: troveWords("first_view_redemption") },
+  { id: "redemption", label: troveWords("first_view_redemption"), tipSays: true },
 ];
 
 export interface LiquityForkFirstViewProps {
@@ -76,6 +79,9 @@ export interface LiquityForkFirstViewProps {
    *  (`useLiquityForkFlows`'s `events`, once its read is done); null until
    *  it is read. */
   flowEvents: readonly LiquityFlowEvent[] | null;
+  /** The delegate's yearly fee (`forkDelegateFee`); null where the page's
+   *  events do not state it. */
+  delegateFee?: DelegateFee | null;
 }
 
 export function LiquityForkFirstView({
@@ -92,6 +98,7 @@ export function LiquityForkFirstView({
   readBlock,
   menu,
   flowEvents,
+  delegateFee = null,
 }: LiquityForkFirstViewProps) {
   const terms = liquityFamilyTerms(protocol);
   const cfg = LIQUITY_FORK_CARD_CONFIGS[protocol];
@@ -103,26 +110,26 @@ export function LiquityForkFirstView({
   const shutDown =
     (shutdown !== undefined ? shutdown : branchShutdownState(recordedShutdown(protocol, v.collateralType), null)) !=
     null;
-  // A shut-down branch has no queue. Only a redemption empties an open
-  // Trove's debt, and leaves it dormant.
-  const dormant = (lv ? lv.status === "zombie" : v.isZombie) || debt <= 0;
+  // A shut-down branch has no queue. The listing's debt can lag a borrow, so
+  // no debt there does not make the Trove dormant.
+  const dormant = lv ? lv.status === "zombie" : v.isZombie;
   const queue = v.status !== "open" || shutDown ? [] : dormant ? DORMANT : QUEUE;
   // The rows the live read did not give: a bar while it is out, then why.
   const [left, right] = panel ?? [[], livePending ? COSTS_PENDING : []];
-  const queueTips = troveCardTips(v.collateralType, cfg.debtSymbol, terms).rows;
+  const queueTips: Record<string, string> = {
+    ...troveCardTips(v.collateralType, cfg.debtSymbol, terms).rows,
+    redemption: troveWords("first_view_tip_redemption"),
+  };
+  const read = left
+    .filter((r) => r.value != null)
+    .map((r) => (r.id === "redemption" ? { ...r, tip: queueTips[r.id] } : r));
   const unread = queue
-    .filter((f) => !left.some((r) => r.id === f.id))
+    .filter((f) => !read.some((r) => r.id === f.id))
     .map(
       ({ id, label }): PositionPanelRow =>
         livePending
           ? { id, label, value: null, pending: true }
-          : dormant
-            ? {
-                id,
-                label,
-                value: troveWords(debt > 0 ? "first_view_redemption_outside" : "first_view_redemption_none"),
-              }
-            : { id, label, value: null, tip: `${queueTips[id]} ${troveWords("first_view_queue_unread")}` },
+          : { id, label, value: null, tip: `${queueTips[id]} ${troveWords("first_view_queue_unread")}` },
     );
   // The card's menu is the overview's ⋯; its exports stay on the menu.
   const unpriced = v.status === "open" && (live ? live.priceUsd : v.priceUsd) == null;
@@ -136,7 +143,7 @@ export function LiquityForkFirstView({
     surface: "detail",
     live,
     surplus,
-    panel: [[...left, ...unread], right],
+    panel: [[...read, ...unread], right],
     shutdown,
     exports: null,
   });
@@ -173,7 +180,19 @@ export function LiquityForkFirstView({
       shutDown={shutDown}
       figures={[
         { id: "collateral-ratio", label: terms.ltv ? LTV_LABEL : terms.ratio },
-        { id: "interest-rate", label: "Interest rate" },
+        {
+          id: "interest-rate",
+          label: "Interest rate",
+          under:
+            v.status === "open" && v.isBatched ? (
+              <RateDelegate
+                name={getForkBatchManagerName(v.delegate) ?? null}
+                address={v.delegate ?? null}
+                fee={shutDown ? undefined : delegateFee}
+              />
+            ) : undefined,
+          underTip: shutDown ? undefined : troveWords("first_view_tip_delegate_fee"),
+        },
         { id: "liquidates-at", label: terms.liquidationPrice },
         { id: "costs", label: "Costs per year", unpriced: true },
         ...queue,

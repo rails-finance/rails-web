@@ -20,10 +20,10 @@ async function run(steps) {
     await ctx.close();
   }
 }
-const UNREAD = { debtInFront: null, trovesAhead: null, lastZombieTroveId: null, loading: false };
+const UNREAD = { debtInFront: null, trovesAhead: null, queueDebtTotal: null, lastZombieTroveId: null, loading: false };
 
 test("an open Trove asks once, however often its page draws", opts, async () => {
-  const answer = { debtInFront: 0, trovesAhead: 0, lastZombieTroveId: "0" };
+  const answer = { debtInFront: 0, trovesAhead: 0, queueDebtTotal: 9, lastZombieTroveId: "0" };
   const [closed, first, again, got, after] = await run([
     ["draw", false],
     ["draw", true],
@@ -52,7 +52,7 @@ test("a read that fails, or answers without the figure, is unread", opts, async 
 });
 
 test("a fixture page answers from its file and asks nothing", opts, async () => {
-  const troveQueue = { debtInFront: 5, trovesAhead: 1, lastZombieTroveId: "0" };
+  const troveQueue = { debtInFront: 5, trovesAhead: 1, queueDebtTotal: 20, lastZombieTroveId: "0" };
   const [held, none] = await run([
     ["draw", true, { troveQueue }],
     ["draw", true, {}],

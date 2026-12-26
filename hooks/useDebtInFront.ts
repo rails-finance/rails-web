@@ -7,6 +7,8 @@ import { usePageFixture } from "@/components/shared/page-fixture";
 export interface TroveQueueAnswer {
   debtInFront: number | null;
   trovesAhead: number | null;
+  /** The branch's whole debt, which the first is a share of. */
+  queueDebtTotal: number | null;
   /** TroveManager.lastZombieTroveId at the read ("0" for none): the one dormant Trove a
    *  redemption takes before the sorted list. Null where the answer did not carry it. */
   lastZombieTroveId: string | null;
@@ -16,13 +18,19 @@ export interface TroveQueue extends TroveQueueAnswer {
   loading: boolean;
 }
 
-const UNREAD: TroveQueueAnswer = { debtInFront: null, trovesAhead: null, lastZombieTroveId: null };
+const UNREAD: TroveQueueAnswer = {
+  debtInFront: null,
+  trovesAhead: null,
+  queueDebtTotal: null,
+  lastZombieTroveId: null,
+};
 
 const answerOf = (data: Partial<TroveQueueAnswer> | null | undefined): TroveQueueAnswer =>
   typeof data?.debtInFront === "number"
     ? {
         debtInFront: data.debtInFront,
         trovesAhead: typeof data.trovesAhead === "number" ? data.trovesAhead : null,
+        queueDebtTotal: typeof data.queueDebtTotal === "number" ? data.queueDebtTotal : null,
         lastZombieTroveId: typeof data.lastZombieTroveId === "string" ? data.lastZombieTroveId : null,
       }
     : UNREAD;

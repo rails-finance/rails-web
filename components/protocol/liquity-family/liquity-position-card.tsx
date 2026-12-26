@@ -511,6 +511,7 @@ export interface LiquityForkTroveSummaryLike {
   peakDebt: number;
   interestRate: number;
   isBatched: boolean;
+  delegate?: string | null;
   lastActivityAt: number;
   txCount: number;
   liquidationCount: number;
@@ -540,6 +541,7 @@ export function viewFromForkSummary(protocol: ForkProtocol, s: LiquityForkTroveS
     interestRate: s.interestRate,
     isBatched: s.isBatched,
     batch: null,
+    delegate: s.delegate ?? null,
     lastActivityAt: s.lastActivityAt,
     txCount: s.txCount,
     liquidationCount: s.liquidationCount,

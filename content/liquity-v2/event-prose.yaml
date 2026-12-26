@@ -988,6 +988,10 @@ trove_words:
     Interest rate
   first_view_tip_rate: |-
     The yearly rate the owner set. When BOLD is redeemed, the Troves with the lowest rates pay first.
+  first_view_tip_delegate_fee: |-
+    The delegate's fee is a yearly share of the debt, charged on top.
+  first_view_tip_rate_delegate: |-
+    The yearly rate the Trove's delegate set, the same for every Trove in its batch. When BOLD is redeemed, the Troves with the lowest rates pay first.
   first_view_drop: |-
     Liquidates on a drop of
   first_view_tip_drop: |-
@@ -1011,12 +1015,14 @@ trove_words:
   # In their place on a dormant Trove, which is outside that queue.
   first_view_redemption: |-
     Redemption
+  first_view_tip_redemption: |-
+    A redemption took this Trove below the branch's minimum debt, so it stands outside the queue. Of a branch's dormant Troves, a redemption reaches only the last one it left dormant, and takes that one first.
+  first_view_queue_share: |-
+    Share of the queue in front
   first_view_redemption_first: |-
     Redeemed first
   first_view_redemption_none: |-
     Not redeemable
-  first_view_redemption_outside: |-
-    Outside the rate queue
   first_view_map_tip: |-
     A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.
   first_view_full_map: |-

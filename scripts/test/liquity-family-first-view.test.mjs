@@ -206,7 +206,7 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
   has("noticeWarned", "didn’t refresh on this load");
   has(
     "noticeSurplus",
-    "0.004 LBTC is left over from the liquidation, claimable with claimCollateral() by the wallet that owned the Trove.",
+    "0.004 LBTC ( $392.00 ) is left over from the liquidation, claimable with claimCollateral() by the wallet that owned the Trove.",
   );
   assert.equal(got.noticeClaimed.text, "");
   has(
@@ -365,14 +365,67 @@ test("the queue's figures hold a bar while it is read, and a dash with the reaso
 test("a dormant Trove says how a redemption treats it, in the queue's place", () => {
   assert.deepEqual(third("v2DormantFirst"), [["Redemption", "Redeemed first"]]);
   assert.deepEqual(third("v2DormantOther"), [["Redemption", "Not redeemable"]]);
-  assert.deepEqual(third("v2DormantUnread"), [["Redemption", "Outside the rate queue"]]);
+  for (const state of ["v2DormantUnread", "asymmetryDormantUnread"]) {
+    assert.deepEqual(third(state), [["Redemption", "—"]], state);
+    has(state, QUEUE_UNREAD);
+  }
+  assert.deepEqual(third("v2DormantReading"), [["Redemption", "bar"]]);
   assert.deepEqual(third("asymmetryDormantFirst"), [["Redemption", "Redeemed first"]]);
   assert.deepEqual(third("asymmetryDormantOther"), [["Redemption", "Not redeemable"]]);
-  // Redeemed to no debt: no redemption reaches it.
-  assert.deepEqual(third("asymmetryNoDebt"), [["Redemption", "Not redeemable"]]);
+  // The listing's debt can lag a borrow: until the live read lands, it alone
+  // calls no Trove out of reach.
+  assert.deepEqual(third("asymmetryLagging"), [["Redemption", "bar"]]);
+  assert.deepEqual(third("asymmetryNoDebt"), [["Redemption", "no debt"]]);
 });
 
 test("a closed Trove, a shut-down branch and a caller with no read of the queue draw no third row", () => {
   for (const state of ["v2QueueClosed", "basedollarClosed", "ebisuShut", "v2Deprecated"])
     assert.equal(figuresOf(state).length, 4, state);
+});
+
+test("where a delegate sets the rate, a line under it names them with their yearly fee", () => {
+  const under = (state) =>
+    (got[state].html.split('data-first-view-under="">')[1] ?? "").split('data-first-view-figure="')[0];
+  const words = (state) =>
+    under(state)
+      .replace(/<svg.*?<\/svg>/g, "")
+      .replace(/<[^>]+>/g, "");
+  assert.match(words("v2Delegate"), /· 0\.1% fee/);
+  has("v2Delegate", "The yearly rate the Trove's delegate set");
+  for (const state of ["v2Delegate", "asymmetryDelegate"])
+    has(state, "The delegate's fee is a yearly share of the debt, charged on top.");
+  // A fee of 0 is stated; an unknown name is the address, shortened.
+  assert.match(words("v2DelegateFree"), /^0x0000…00d1.*· 0% fee/);
+  assert.match(words("asymmetryDelegate"), /0x0000…00d1.*· 0\.25% fee/);
+  assert.match(words("asymmetryDelegateUnread"), /· —.* fee/);
+  has("asymmetryDelegateUnread", "do not state the delegate's yearly fee");
+  assert.match(words("asymmetryDelegateUnnamed"), /^Delegate· —/);
+  // The name opens the address by a press or a key.
+  assert.match(under("v2DelegateFree"), /role="button"[^>]*tabindex="0"|tabindex="0"[^>]*role="button"/);
+  for (const state of ["v2OwnRate", "asymmetryLive", "v2QueueClosed"]) assert.equal(under(state), "", state);
+  has("v2OwnRate", "The yearly rate the owner set.");
+});
+
+test("the tip of Debt in front holds the queue's share on V2 and the Troves in front on V1", () => {
+  has("v2Queue", "Share of the queue in front");
+  has("v2Queue", "Share of the queue in front 25.0%");
+  lacks("v2QueueNoTotal", "Share of the queue in front");
+  has("v1Live", "Troves in front 37.");
+  has("v1TrovesUnread", "Troves in front not read");
+  assert.equal(figuresOf("v1Live").length, 4);
+});
+
+test("a dormant Trove's notice says why, and what a redemption and the owner can do", () => {
+  has("dormantFirst", "so the next redemption on the branch takes it first");
+  has("dormantOther", "so no redemption reaches this one");
+  has("dormantUnread", "A redemption reaches it only while it is the dormant Trove");
+  for (const state of ["dormantFirst", "dormantOther", "dormantUnread"])
+    has(state, "The owner can close it to take back the collateral and the 0.0375 ETH liquidation reserve");
+  has("dormantNoDebt", "Closing the Trove returns the 1.5 WETH and the 0.0375 ETH liquidation reserve to the owner.");
+});
+
+test("collateral left to claim has its dollar value where a price is read", () => {
+  has("v1Surplus", "2 ETH ( $6,000.00 ) is left over");
+  has("v1SurplusUnpriced", "2 ETH is left over");
+  has("noticeSurplusUnpriced", "0.004 LBTC is left over");
 });

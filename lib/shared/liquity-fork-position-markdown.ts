@@ -203,9 +203,11 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         lines.push(
           live.redeemedFirst
             ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: a partial redemption left the Trove below the minimum debt; it is the branch's lastZombieTroveId, which the next redemption on this branch takes first`
-            : live.entireDebt > 0
-              ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt and not the branch's lastZombieTroveId, so no redemption reaches it`
-              : `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: redemption cancelled all of its debt; it sits outside the queue with nothing left to redeem, and closing it returns its ${coll} to the owner`,
+            : live.entireDebt > 0 && live.redeemedFirst == null
+              ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt, so outside the queue; the branch's lastZombieTroveId was not read, so whether the next redemption takes it is not known`
+              : live.entireDebt > 0
+                ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt and not the branch's lastZombieTroveId, so no redemption reaches it`
+                : `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: redemption cancelled all of its debt; it sits outside the queue with nothing left to redeem, and closing it returns its ${coll} to the owner`,
         );
       } else if (live.debtInFront != null) {
         lines.push(

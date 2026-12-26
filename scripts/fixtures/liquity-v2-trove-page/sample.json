@@ -4,7 +4,7 @@
   "collateralType": "WETH",
   "troveId": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
   "_queue": "made up",
-  "queue": { "debtInFront": 18432510.27, "trovesAhead": 214, "lastZombieTroveId": "0" },
+  "queue": { "debtInFront": 18432510.27, "trovesAhead": 214, "queueDebtTotal": 41250880.5, "lastZombieTroveId": "0" },
   "troves": {
     "success": true,
     "data": [

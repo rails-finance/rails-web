@@ -68,10 +68,23 @@ import {
   troveRedemptionDebtProvFor,
   troveRedemptionsProvFor,
 } from "@/lib/liquity/economics-provenance";
-import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
+import {
+  collChangeProv,
+  debtChangeProv,
+  liquidationSurplusProv,
+  rateAfterProv,
+  TROVE_MANAGER,
+} from "@/lib/liquity/event-provenance";
 import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-card-view";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
-import { troveDebtInFrontProv, troveTrovesAheadProv } from "@/lib/liquity/trove-queue-provenance";
+import {
+  dormantRedemptionProv,
+  troveDebtInFrontProv,
+  troveQueueShareProv,
+  troveTrovesAheadProv,
+} from "@/lib/liquity/trove-queue-provenance";
+import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate";
+import { pct as sharePct } from "@/components/shared/ratio-bar";
 import type { TroveQueue } from "@/hooks/useDebtInFront";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { type DecimalSum, formatExact } from "@/lib/utils/format";
@@ -138,30 +151,36 @@ function queueFigures(
   {
     trove,
     debt,
+    live,
     collSymbol,
     debtSymbol,
-  }: { trove: TroveSummary; debt: number; collSymbol: string; debtSymbol: string },
+  }: { trove: TroveSummary; debt: number; live: boolean; collSymbol: string; debtSymbol: string },
 ): FirstViewFigure[] {
-  // Only a redemption empties an open Trove's debt, and leaves it dormant.
-  if (trove.isZombie || debt <= 0) {
+  // Only a redemption empties an open Trove's debt, and leaves it dormant. The
+  // listing's debt can lag a borrow, so the live read's alone says so.
+  if (trove.isZombie || (live && debt <= 0)) {
     const last = queue.lastZombieTroveId;
-    const first = last == null ? null : last === BigInt(trove.id).toString();
+    // No redemption reaches a Trove the live read finds with no debt.
+    const first = live && debt <= 0 ? false : last == null ? null : last === BigInt(trove.id).toString();
+    const label = troveWords("first_view_redemption");
+    const tip = troveWords("first_view_tip_redemption");
+    if (first == null)
+      return [
+        queue.loading
+          ? { label, tip, value: null, pending: true }
+          : { label, tip: `${tip} ${troveWords("first_view_queue_unread")}`, value: "—" },
+      ];
+    const info = dormantRedemptionProv({
+      contract: { name: "TroveManager", address: TROVE_MANAGER[trove.collateralType.toLowerCase()] },
+      via: "TroveManager.lastZombieTroveId() at the latest block, read by Rails's backend",
+    });
     return [
       {
-        label: troveWords("first_view_redemption"),
-        ...(debt <= 0
-          ? { value: troveWords("first_view_redemption_none") }
-          : queue.loading
-            ? { value: null, pending: true }
-            : {
-                value: troveWords(
-                  first == null
-                    ? "first_view_redemption_outside"
-                    : first
-                      ? "first_view_redemption_first"
-                      : "first_view_redemption_none",
-                ),
-              }),
+        label,
+        tip,
+        value: (
+          <Prov info={info}>{troveWords(first ? "first_view_redemption_first" : "first_view_redemption_none")}</Prov>
+        ),
       },
     ];
   }
@@ -172,17 +191,28 @@ function queueFigures(
       : value == null
         ? { label, tip: `${tips[id]} ${troveWords("first_view_queue_unread")}`, value: "—" }
         : { label, tip: tips[id], value };
-  const { debtInFront, trovesAhead } = queue;
+  const { debtInFront, trovesAhead, queueDebtTotal: total } = queue;
+  const share =
+    debtInFront != null && total != null && total > 0
+      ? {
+          label: troveWords("first_view_queue_share"),
+          value: sharePct(Math.min(1, debtInFront / total)),
+          info: troveQueueShareProv(collSymbol, { debtInFront, total }),
+        }
+      : null;
   return [
-    figure(
-      "debt-in-front",
-      troveWords("first_view_debt_in_front"),
-      debtInFront == null ? null : (
-        <Prov info={troveDebtInFrontProv(collSymbol)} value={formatExact(debtInFront)} symbol={debtSymbol}>
-          {debtInFront === 0 ? "0" : formatCompact(debtInFront)} {debtSymbol}
-        </Prov>
+    {
+      ...figure(
+        "debt-in-front",
+        troveWords("first_view_debt_in_front"),
+        debtInFront == null ? null : (
+          <Prov info={troveDebtInFrontProv(collSymbol)} value={formatExact(debtInFront)} symbol={debtSymbol}>
+            {debtInFront === 0 ? "0" : formatCompact(debtInFront)} {debtSymbol}
+          </Prov>
+        ),
       ),
-    ),
+      ...(share ? { tipFigures: [share] } : {}),
+    },
     figure(
       "troves-in-front",
       troveWords("first_view_troves_in_front"),
@@ -437,7 +467,21 @@ export function TroveFirstView({
         ) : (
           rateText
         ),
-        tip: troveWords("first_view_tip_rate"),
+        tip:
+          open && trove.batch.isMember
+            ? `${troveWords("first_view_tip_rate_delegate")} ${troveWords("first_view_tip_delegate_fee")}`
+            : troveWords("first_view_tip_rate"),
+        ...(open && trove.batch.isMember
+          ? {
+              under: (
+                <RateDelegate
+                  name={getBatchManagerByAddress(trove.batch.manager)?.name ?? null}
+                  address={trove.batch.manager || null}
+                  fee={trove.batch.managementFee == null ? null : { pct: trove.batch.managementFee }}
+                />
+              ),
+            }
+          : {}),
       },
       {
         label: troveWords("first_view_drop"),
@@ -476,7 +520,7 @@ export function TroveFirstView({
         ...noDebt,
         tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
-      ...(open && queue ? queueFigures(queue, { trove, debt, collSymbol, debtSymbol }) : []),
+      ...(open && queue ? queueFigures(queue, { trove, debt, live: liveState != null, collSymbol, debtSymbol }) : []),
     ],
     ...(closed?.slots ?? {}),
     note: againstHolding ? <AgainstHoldingLine result={againstHolding} className="!text-sm" /> : null,
@@ -711,7 +755,7 @@ function historyFacts(
 }
 
 /** A closed or liquidated Trove's slots (Miles, 17 Dec 2026): its outcome in
- *  the glance's place, its peaks as muted headlines, and four lifetime
+ *  the glance's place, its peaks as headlines their labels name, and four lifetime
  *  facts in the open figures' places (Open for for LTV, Last rate for the
  *  rate, Redemptions or Collateral seized for the drop, Interest and fees
  *  paid for the yearly interest); and `ending`, how and when it ended, which

@@ -201,6 +201,8 @@ export interface FirstViewFigure {
   /** Words, or the card's tip as the card draws it (a figure with its receipt in it). */
   tip?: ReactNode;
   tipFigures?: FirstViewTipFigure[];
+  /** A quiet line under the value: who sets it. */
+  under?: ReactNode;
   value: ReactNode;
   /** The value as the summary says it (an echo of its receipt); absent,
    *  `value`. */

@@ -440,7 +440,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("SortedTroves", "getFirst/getNext + TroveManager.getLatestTroveData + lastZombieTroveId"),
-      summary: `${cfg.stablecoin} debt redeemed before this trove. The entire debt of the ${sym} branch troves sitting at LOWER interest rates (redemptions sweep the lowest user-set rate first in this family, not the lowest collateral ratio), from a live walk of the branch's own SortedTroves in its descending-rate order, plus the Trove the TroveManager holds as lastZombieTroveId when it has debt: the one dormant Trove a redemption takes, before the whole list. Branch-scoped: cross-branch redemption routing splits by each branch's unbacked portion.`,
+      summary: `${cfg.stablecoin} debt redeemed before this Trove. The entire debt of the ${sym} branch Troves sitting at LOWER interest rates (redemptions sweep the lowest user-set rate first in this family, not the lowest collateral ratio), from a live walk of the branch's own SortedTroves in its descending-rate order, plus the Trove the TroveManager holds as lastZombieTroveId when it has debt: the one dormant Trove a redemption takes, before the whole list. Branch-scoped: cross-branch redemption routing splits by each branch's unbacked portion.`,
       contract: {
         name: `${cfg.protocolName} ${sym} SortedTroves`,
         address: cfg.branchBySymbol[sym]?.sortedTroves ?? "",
@@ -451,13 +451,13 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("SortedTroves", "getFirst/getNext walk"),
-      summary: `Troves ahead. The number of other ${sym} branch troves sitting at a lower or equal interest rate, counted in the same live walk of the branch's SortedTroves as the debt in front. A redemption reaches them first.`,
+      summary: `Troves in front. The number of other ${sym} branch Troves sitting at a lower or equal interest rate, counted in the same live walk of the branch's SortedTroves as the debt in front. A redemption reaches them first.`,
       contract: {
         name: `${cfg.protocolName} ${sym} SortedTroves`,
         address: cfg.branchBySymbol[sym]?.sortedTroves ?? "",
       },
       via: `${LANE_VIA} · SortedTroves walk @ head`,
-      formula: "count of same-branch troves at rate ≤ this trove's",
+      formula: "count of same-branch Troves at rate ≤ this Trove's",
     }),
     queueShareProv: (sym) => ({
       kind: "chain-derived",

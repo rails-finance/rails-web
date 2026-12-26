@@ -59,6 +59,7 @@ import { lifetimeFiguresKnown, type TimelineOpeningBalance } from "@/lib/shared/
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
+import { forkDelegateFee } from "@/lib/liquity-fork/delegate-fee";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -283,6 +284,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             readBlock={chain?.blockNumber ?? null}
             menu={menu}
             flowEvents={flows.flowEvents}
+            delegateFee={forkDelegateFee(events, folders, view.delegate)}
           />
         )
       }

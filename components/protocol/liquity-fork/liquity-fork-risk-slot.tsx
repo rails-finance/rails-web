@@ -20,6 +20,8 @@ import { priceOperand } from "@/lib/shared/price-operand";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { troveWords } from "@/lib/liquity/event-templates";
+import { dormantRedemptionProv } from "@/lib/liquity/trove-queue-provenance";
 
 // A debt-token figure: the figure, then the token's icon.
 const amount = (figure: ReactNode, symbol: string) => <TokenFigure symbol={symbol}>{figure}</TokenFigure>;
@@ -38,7 +40,12 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
     left.push({
       id: "redemption",
       label: "Redemption",
-      value: chain.redeemedFirst ? "Redeemed first" : "Not redeemable",
+      value:
+        chain.redeemedFirst == null ? null : (
+          <Prov info={dormantRedemptionProv(vocab.troveStateProv("Redemption", "lastZombieTroveId", chain.symbol))}>
+            {troveWords(chain.redeemedFirst ? "first_view_redemption_first" : "first_view_redemption_none")}
+          </Prov>
+        ),
     });
   }
   if (chain.status === "active" && chain.debtInFront != null) {

@@ -17,6 +17,7 @@ import {
   type FirstViewFigure,
   type FirstViewHistoryFact,
   type FirstViewSlots,
+  type FirstViewTipFigure,
 } from "@/components/shared/first-view/slots";
 import {
   cardFigureIds,
@@ -92,6 +93,8 @@ export interface LiquityFamilyFirstViewProps {
   shutDown?: boolean;
   /** The open Trove's figures, in order. */
   figures: CardFigure[];
+  /** Figures listed under a figure's tip, by its id. */
+  tipFigures?: Record<string, FirstViewTipFigure[]>;
   /** How the Trove ended, null while it is open; with its peaks, for the
    *  summary. */
   ending: "closed" | "liquidated" | "redeemed" | null;
@@ -157,6 +160,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
     outcome: ended ? outcomeFromCard(card, words.outcome, p.life ? endOf(p.life).ts : undefined) : null,
     headlines: ended ? ["peak-collateral", "peak-debt"] : ["collateral", "debt"],
     figures: ended ? [] : cardFigureIds(p.figures),
+    tipFigures: p.tipFigures,
     map: null,
     foot: {
       readBlock: p.readBlock,

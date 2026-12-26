@@ -14,7 +14,7 @@ import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 import { ExplainBullet, ExplainGroup, ExplainMore, Fig } from "@/components/shared/explain-groups";
 
 /** Liquity V2's refundable gas deposit, held apart from the collateral. */
-const LIQUIDATION_RESERVE_ETH = 0.0375;
+export const LIQUIDATION_RESERVE_ETH = 0.0375;
 
 const DUST = 1e-9;
 

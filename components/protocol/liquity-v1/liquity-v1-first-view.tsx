@@ -23,6 +23,10 @@ import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import { familyLife } from "@/lib/liquity/family-life";
 import type { LiquityV1FlowEvents } from "@/lib/liquity-v1/flows";
 import { minimumRatioProv, peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
+import { trovesAheadProv } from "@/lib/liquity-v1/position-provenance";
+import { liquityV1HasRisk } from "@/components/protocol/liquity-v1/liquity-v1-risk-slot";
+import { NOT_READ } from "@/components/shared/first-view/slots";
+import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -121,6 +125,22 @@ export function LiquityV1FirstView({
         { id: "liquidates-at", label: "Liquidates at" },
         { id: "debt-in-front", label: "Debt in front" },
       ]}
+      // A fifth figure would stand alone in its row.
+      tipFigures={
+        chain && liquityV1HasRisk(chain)
+          ? {
+              "debt-in-front": [
+                chain.trovesAhead != null
+                  ? {
+                      label: "Troves in front",
+                      value: chain.trovesAhead.toLocaleString("en-US"),
+                      info: stampServerRead(trovesAheadProv(chain.trovesAhead), serverReadOf(chain)),
+                    }
+                  : { label: "Troves in front", value: NOT_READ },
+              ],
+            }
+          : undefined
+      }
       ending={v.status === "open" ? null : v.status === "closed" && endedBy === "redemption" ? "redeemed" : v.status}
       kept={liquityV1OwnerKept({ outcome: ownerOutcome, endedBy, surplus })}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}

@@ -60,6 +60,8 @@ import { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { useDebtInFront } from "@/hooks/useDebtInFront";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
+import { dormantStatement } from "@/components/protocol/liquity-family/dormant-notice";
+import { LIQUIDATION_RESERVE_ETH } from "@/lib/liquity/economics-explanation";
 import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
@@ -214,11 +216,6 @@ export default function TroveView({
     setWallets([lower], { [lower]: ens });
   }, [effectiveOwner, troveData?.ownerEns, setWallets]);
 
-  // The Trove's place in the redemption queue, for the overview and the ⋯'s
-  // exports: one read, once the page knows the Trove is open.
-  const inQueue = troveData?.status === "open";
-  const queue = useDebtInFront(inQueue ? collateralType : undefined, inQueue ? troveId : undefined);
-
   // Mount. A seeded view goes to the chain enhancements; an unseeded
   // one fetches the tail first. The ref keeps React's
   // development double-invoke from issuing the reads twice.
@@ -362,10 +359,16 @@ export default function TroveView({
   // only, as a closed Trove keeps its recorded state and accrues nothing.
   const branchShutdown = useBranchShutdown("liquity-v2", collateralType, troveData != null);
   const shutdown = troveData?.status === "open" ? branchShutdown : null;
+  // The Trove's place in the redemption queue, for the overview and the ⋯'s
+  // exports: one read, once the page knows the Trove is open. A shut-down branch
+  // has no queue.
+  const inQueue = troveData?.status === "open" && shutdown == null;
+  const queue = useDebtInFront(inQueue ? collateralType : undefined, inQueue ? troveId : undefined);
   // The branch below its CCR (ui-jobs 747), on an open Trove of a branch not shut down.
   const branchCcr = useLiquityV2BranchCcr(troveData?.status === "open");
   const ccrBranch = normalizeCcrBranch(collateralType);
   const noticeSymbol = troveData?.collateralType ?? collateralType;
+  const noticePrice = prices?.[noticeSymbol.toLowerCase() as keyof OraclePricesData];
   const branchNotice = (
     <>
       {troveData?.status === "open" && shutdown == null && ccrBranch && (
@@ -384,9 +387,26 @@ export default function TroveView({
       )}
       <PositionNoticeBox
         said={
-          troveData?.status === "open" && liveState
-            ? redistributionWaiting(...liquityV2Redistribution(liveState, noticeSymbol))
-            : surplusWaiting(surplus, noticeSymbol)
+          troveData?.status === "open"
+            ? [
+                ...(troveData.isZombie && shutdown == null
+                  ? [
+                      dormantStatement({
+                        protocol: "liquity-v2",
+                        coll: liveState?.collateral.entire ?? troveData.collateral.amount,
+                        symbol: noticeSymbol,
+                        owes: (liveState?.debt.entire ?? troveData.debt.current) > 0,
+                        redeemedFirst:
+                          queue.lastZombieTroveId == null
+                            ? null
+                            : queue.lastZombieTroveId === BigInt(troveData.id).toString(),
+                        reserve: `${LIQUIDATION_RESERVE_ETH} ETH`,
+                      }),
+                    ]
+                  : []),
+                ...(liveState ? redistributionWaiting(...liquityV2Redistribution(liveState, noticeSymbol)) : []),
+              ]
+            : surplusWaiting(surplus, noticeSymbol, noticePrice != null ? { usd: noticePrice } : null)
         }
       />
     </>
