@@ -514,7 +514,7 @@ export interface FlowsAfter {
 export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
 
 function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; label: string }) {
-  const { usd, prov, assets } = sides[side];
+  const { usd, prov, without, assets } = sides[side];
   return (
     <div className="flex flex-col gap-1" data-flow-seg-tip={side} data-flow-seg-after="">
       <p className="pr-7 text-rb-500 tabular-nums" data-flow-panel-date="">
@@ -526,6 +526,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
           <Prov info={prov}>{wholeUsd(usd)}</Prov>
         </span>
       </div>
+      {without && <p className="text-right text-rb-500">{without}</p>}
       {/* data-prov-exempt: the receipt above names each. */}
       <ul className="tabular-nums text-rb-500" data-prov-exempt="">
         {assets.map((a) => (

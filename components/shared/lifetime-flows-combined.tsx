@@ -1520,7 +1520,11 @@ export function CombinedFlows({
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
       after={
         eventAfter &&
-        (eventAfter.read.status === "none" ? { why: eventAfter.read.why } : { why: null, of: eventAfter.read.of })
+        (eventAfter.read.status === "none" ? { why: eventAfter.read.why } : {
+              why: null,
+              of: eventAfter.read.of,
+              without: eventAfter.read.sides.collateral.without,
+            })
       }
       chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}

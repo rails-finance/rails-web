@@ -54,7 +54,8 @@ export const useReplayReadAfter = (states: ReplayStates | null, focus: FlowFocus
           return states
             ? replayAfter(event.id, states, focus, debtMissing)
             : { status: "none", why: "position not read" };
-        }, [event, debtMissing]);
+          // The replay can land, or grow, with the event already chosen.
+        }, [event, debtMissing, states, focus]);
       },
     }),
     [states, focus],

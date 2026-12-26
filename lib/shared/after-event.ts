@@ -10,6 +10,9 @@ import type { FlowSide, FlowSideState } from "@/lib/shared/flows-timeline";
 export interface AfterSide {
   usd: number;
   prov: Provenance;
+  /** What `usd` leaves out for want of a price, in its Figures' words
+   *  ("without MORPHO"); the receipt says it too. */
+  without?: string;
   /** `usd` null where the asset has no price. */
   assets: { symbol: string; amount: number; usd: number | null }[];
 }

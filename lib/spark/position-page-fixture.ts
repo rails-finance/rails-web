@@ -100,12 +100,11 @@ export function sparkFixtureStates({ events, flows, position }: SparkPageFixture
     const last = rows.findLast((r) => r.txHash === e.txHash)!;
     if (out[e.txHash]) continue;
     const now = heldAfter(last);
-    const state = stateAround(e, was, now, reserves, flows, {
+    out[e.txHash] = stateAround(e, was, now, reserves, flows, {
       wallet: e.wallet!,
       market: "SparkLend",
       marketKey: "spark",
     });
-    out[e.txHash] = { ...state, sources: { ...state.sources, balances: "chain-read-at-block" } };
     was = now;
   }
   return out;

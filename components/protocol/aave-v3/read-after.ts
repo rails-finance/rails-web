@@ -6,11 +6,13 @@
 
 import { useCallback, useMemo } from "react";
 import type { ReadAfter } from "@/components/shared/chart-after";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { isAaveV3PositionStateHeld, useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import { useV3Pool, type V3PoolIdentity } from "@/lib/aave-v3/pool-context";
 import { big, humanOf, rawToUsd } from "@/lib/aave-v3/position-state";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
+import { NO_TOTAL, UNSEEN_DEBT } from "@/lib/shared/after-totals";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -70,6 +72,8 @@ export function useStateReadAfter(
         const chainId = useChainId();
         const source = useCaptureSource();
         const unseen = useUnseenDebt();
+        const fixture = usePageFixture();
+        const unread = fixture != null && !fixture.positionStates;
         const shared = event != null && sharedBlocks.has(event.blockNumber);
         const fee = event != null && isFee(event);
         const got = useAaveV3PositionState(event && !shared ? askOf(event) : {});
@@ -77,11 +81,13 @@ export function useStateReadAfter(
           if (!event) return null;
           // Its Figures state no total either: the read is of the whole block.
           if (shared) return none("several transactions at once");
+          // A fixture that holds no position reads answers none.
+          if (unread) return none("position not read");
           if (!got || got.status === "loading") return null;
           if (got.status === "unavailable") return none("position not read");
           const state = got.data;
           // The index's sums leave out a debt that only the Pool states.
-          if (unseen && state.sources.balances === "scaled-deltas") return none("a debt is not listed");
+          if (unseen && state.sources.balances === "scaled-deltas") return none(UNSEEN_DEBT);
           const coords = {
             txHash: event.txHash,
             blockNumber: event.blockNumber,
@@ -112,8 +118,8 @@ export function useStateReadAfter(
           const [collateral, debt] = [sideOf("collateral"), sideOf("debt")];
           return collateral && debt
             ? { status: "ready", sides: { collateral, debt }, ...(fee ? { of: "its liquidation" } : {}) }
-            : none("no total stated");
-        }, [event, shared, fee, got, unseen, chainId, source]);
+            : none(NO_TOTAL);
+        }, [event, shared, fee, unread, got, unseen, chainId, source]);
       },
     };
   }, [wallet, marketOf, sharedBlocks, isFee, pool]);
