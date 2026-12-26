@@ -34,7 +34,7 @@ const CASES = {
   "MakerDAO's words on a long life": { detail: ": 1,013 transactions and 12 liquidations", says: "1,200 events" },
   "Alchemix's words": { detail: " in 1,011 transactions", says: "1,200 events in 1,011 transactions" },
   "a filter set": { set: true, says: "12 of 1,200 events" },
-  "a filter set on a loaded span": { set: true, loaded: true, says: "Showing 12" },
+  "a filter set on a loaded span": { set: true, loaded: true, says: "Showing 12 events" },
 };
 for (const width of [390, 320])
   for (const [name, how] of Object.entries(CASES))

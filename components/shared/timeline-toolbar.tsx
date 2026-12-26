@@ -613,14 +613,17 @@ export function dateRangeLabel(range: [number, number]): string {
     : `${formatDayMonth(range[0])} – ${formatDayMonth(range[1])}`;
 }
 
-/** The count line in two parts, `max` characters of it at most in the first: cut
- *  after the count (`base` characters, a family's words following), at a "·", or
- *  before "of", so that no figure or date is split. */
-export function stripCount(line: string, base: number, max: number): [string, string] {
-  if (line.length <= max) return [line, ""];
-  const cuts = [base < line.length ? base : -1, line.lastIndexOf(" · "), line.indexOf(" of ")].filter((at) => at > 0);
-  const at = cuts.find((c) => c <= max) ?? line.length;
-  return [line.slice(0, at), line.slice(at)];
+/** What a phone's docked strip shows of the count line where the whole is over
+ *  `max` characters, else null: `filtered`, a filtered line's count with its noun,
+ *  or the longest start of the line that ends after the count (`base` characters,
+ *  a family's words following) or before a "·" or ";", so that no figure or date
+ *  is split. Null too where the line has no such start. */
+export function stripCount(line: string, base: number, max: number, filtered: string | null): string | null {
+  if (line.length <= max) return null;
+  if (filtered) return filtered;
+  const cuts = [base < line.length ? base : -1, line.lastIndexOf(" · "), line.indexOf("; ")];
+  const at = Math.max(...cuts.filter((c) => c <= max));
+  return at > 0 ? line.slice(0, at) : null;
 }
 
 /** A line under the count, at the foot of the count's row, which keeps its height
@@ -731,15 +734,23 @@ export function TimelineToolbar({
     tl.clearHideIds?.();
   };
   // In a phone's docked strip the words take two lines of the row at most, and
-  // one with a line under them. What two lines cannot hold at 320px is left out
-  // whole, from the end, and still read out.
-  const [said, more] = oneRow
-    ? stripCount(countLine, baseCountLine.length, setCount > 0 ? 24 : tl.datesAxis ? 34 : 44)
-    : [countLine, ""];
-  const countWords = more ? (
+  // one with a line under them. Where two lines cannot hold the line at 320px a
+  // shorter one is shown and the whole is read out.
+  const listed = `${tl.filteredCountIsFloor ? "At least" : "Showing"} ${tl.filteredCount.toLocaleString("en-US")} ${tl.filteredCount === 1 ? "event" : "events"}`;
+  const short = oneRow
+    ? stripCount(
+        countLine,
+        baseCountLine.length,
+        setCount > 0 ? 24 : tl.datesAxis ? 34 : 44,
+        tl.isFiltered && countLine.includes(" of ") ? listed : null,
+      )
+    : null;
+  const countWords = short ? (
     <>
-      {said}
-      <span className="max-sm:sr-only">{more}</span>
+      <span className="sm:hidden" aria-hidden="true">
+        {short}
+      </span>
+      <span className="max-sm:sr-only">{countLine}</span>
     </>
   ) : (
     countLine
