@@ -773,6 +773,10 @@ trove_words:
     How many of the {coll_symbol} branch's Troves pay a lower interest rate and stand ahead of this one for redemption.
   card_tip_costs: |-
     A year's interest at today's rate: the debt times the annual interest rate. It moves with the rate and the debt.
+  card_tip_costs_fee: |-
+    A year's interest and delegate's fee at today's rates: the debt times the two together. It moves with the rates and the debt.
+  card_tip_costs_fee_unread: |-
+    The delegate's yearly fee isn't in it: the events on this page do not state the fee.
   card_tip_liquidates_at: |-
     The {coll_symbol} price at which the Trove's {ratio_text} meets the branch's {limit_text}: the debt times the {limit_short}, divided by the collateral.
   card_tip_liquidates_at_ltv: |-
@@ -1002,6 +1006,8 @@ trove_words:
     Interest per year
   first_view_tip_yearly: |-
     What the debt costs over a year at today's rate. It is added to the debt as it accrues.
+  first_view_room: |-
+    Room to borrow
   first_view_tip_yearly_fee: |-
     What the debt costs over a year at today's rate, the delegate's fee included. It is added to the debt as it accrues.
   # The Trove's place in its branch's redemption queue; the headings' tips are

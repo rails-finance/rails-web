@@ -1,0 +1,69 @@
+{
+  "base": "sample2",
+  "_made_up": "sample2's Trove in a delegate's batch, as if its branch had shut down on 13 Dec 2026",
+  "collateralType": "WETH",
+  "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+  "shutdown": {
+    "shutDown": true,
+    "at": 1797120000,
+    "raw": "1797120000",
+    "source": {
+      "contract": "TroveManager",
+      "address": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a",
+      "call": "shutdownTime()",
+      "block": 26635239
+    }
+  },
+  "troves": {
+    "success": true,
+    "data": [
+      {
+        "id": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+        "owner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "lastOwner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "ownerEns": null,
+        "status": "open",
+        "isZombie": false,
+        "collateralType": "WETH",
+        "assetType": "BOLD",
+        "protocolId": "liquity-v2",
+        "debt": {
+          "current": 26853.03,
+          "currentRaw": "26853029370271045346875",
+          "peak": 26872.45,
+          "peakRaw": "26872453156394797246208"
+        },
+        "collateral": {
+          "amount": 25.76,
+          "amountRaw": "25758889520190104709",
+          "valueUsd": 37589.174710127816,
+          "symbol": "WETH",
+          "peakAmount": 25.76,
+          "peakAmountRaw": "25758889520190104709"
+        },
+        "metrics": {
+          "collateralRatio": 139.98113282422705,
+          "interestRate": 0.51
+        },
+        "activity": {
+          "createdAt": 1795127267,
+          "lastActivityAt": 1797062999,
+          "lifetimeDays": 22,
+          "transactionCount": "14",
+          "redemptionCount": 0
+        },
+        "batch": {
+          "isMember": true,
+          "manager": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "interestRate": 0.51,
+          "managementFee": 0.25
+        }
+      }
+    ],
+    "pagination": {
+      "total": 1,
+      "page": 1,
+      "limit": 100
+    }
+  }
+}

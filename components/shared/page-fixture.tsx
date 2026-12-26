@@ -16,6 +16,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-position";
+import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
 
 export interface PageFixture {
@@ -30,6 +31,9 @@ export interface PageFixture {
   /** What a Liquity V2 Trove's redemption queue read answers
    *  (useDebtInFront). Unset, the read has no answer. */
   troveQueue?: TroveQueueAnswer;
+  /** What a Trove's branch shutdown read answers (useBranchShutdown). Unset,
+   *  the catalog's record draws alone. */
+  shutdown?: BranchShutdownLive;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);

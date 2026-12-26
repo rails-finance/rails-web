@@ -37,6 +37,7 @@ import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
+import type { FirstViewTipFigure } from "@/components/shared/first-view/slots";
 import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
 import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate";
 
@@ -82,6 +83,8 @@ export interface LiquityForkFirstViewProps {
   /** The delegate's yearly fee (`forkDelegateFee`); null where the page's
    *  events do not state it. */
   delegateFee?: DelegateFee | null;
+  /** What the Trove could still borrow (`forkRoomToBorrow`). */
+  room?: FirstViewTipFigure | null;
 }
 
 export function LiquityForkFirstView({
@@ -99,6 +102,7 @@ export function LiquityForkFirstView({
   menu,
   flowEvents,
   delegateFee = null,
+  room = null,
 }: LiquityForkFirstViewProps) {
   const terms = liquityFamilyTerms(protocol);
   const cfg = LIQUITY_FORK_CARD_CONFIGS[protocol];
@@ -178,6 +182,7 @@ export function LiquityForkFirstView({
         limitInfo: branchMcrProvOf(protocol, v.collateralType) ?? undefined,
       }}
       shutDown={shutDown}
+      tipFigures={room && v.status === "open" && !shutDown ? { "collateral-ratio": [room] } : undefined}
       figures={[
         { id: "collateral-ratio", label: terms.ltv ? LTV_LABEL : terms.ratio },
         {

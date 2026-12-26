@@ -230,6 +230,9 @@ export interface TroveFirstViewProps {
   /** The Trove's place in the redemption queue (`useDebtInFront`); null
    *  draws no row: a shut-down branch, or a caller with no read of it. */
   queue?: TroveQueue | null;
+  /** The branch is shut down: interest and the delegate's fee have stopped, so
+   *  no yearly cost stands, and no liquidation is claimed. */
+  shutDown?: boolean;
   /** A closed Trove's prices are its closing row's, at this block. */
   pricesAt?: PricesAt;
   /** The Trove's ⋯ menu, after its ID: its status, copy and save, the
@@ -259,6 +262,7 @@ export function TroveFirstView({
   pricesAt,
   againstHolding,
   queue = null,
+  shutDown = false,
   menu,
   readBlock,
   map,
@@ -321,6 +325,7 @@ export function TroveFirstView({
   // A redemption can take an open Trove's whole debt: nothing to weigh, cost
   // or liquidate.
   const noDebt = open && debt <= 0 ? { value: NO_FIGURE_WHY.noDebt, unavailable: true as const } : null;
+  const stopped = noDebt ?? (open && shutDown ? { value: NO_FIGURE_WHY.shutDown, unavailable: true as const } : null);
   const deprecation = open ? getBatchManagerDeprecation(trove.batch.manager) : null;
   const rateText = open ? pct(rate) : "—";
 
@@ -440,7 +445,12 @@ export function TroveFirstView({
                   ltvText
                 ),
             })),
-        tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
+        tip:
+          open && shutDown
+            ? troveWords("card_tip_ltv_shutdown")
+            : maxLtv
+              ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv })
+              : troveWords("first_view_tip_ltv_unknown"),
       },
       {
         label: troveWords("first_view_rate"),
@@ -459,16 +469,20 @@ export function TroveFirstView({
           rateText
         ),
         tip:
-          open && trove.batch.isMember
-            ? `${troveWords("first_view_tip_rate_delegate")} ${troveWords("first_view_tip_delegate_fee")}`
-            : troveWords("first_view_tip_rate"),
+          open && shutDown
+            ? troveWords("card_tip_rate_shutdown")
+            : open && trove.batch.isMember
+              ? `${troveWords("first_view_tip_rate_delegate")} ${troveWords("first_view_tip_delegate_fee")}`
+              : troveWords("first_view_tip_rate"),
         ...(open && trove.batch.isMember
           ? {
               under: (
                 <RateDelegate
                   name={getBatchManagerByAddress(trove.batch.manager)?.name ?? null}
                   address={trove.batch.manager || null}
-                  fee={trove.batch.managementFee == null ? null : { pct: trove.batch.managementFee }}
+                  fee={
+                    shutDown ? undefined : trove.batch.managementFee == null ? null : { pct: trove.batch.managementFee }
+                  }
                 />
               ),
             }
@@ -484,7 +498,7 @@ export function TroveFirstView({
           ) : (
             "—"
           ),
-        ...(liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
+        ...(open && shutDown ? stopped : liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
         tip:
           liqPrice != null && price != null
             ? troveWords("first_view_tip_drop_priced", {
@@ -508,7 +522,7 @@ export function TroveFirstView({
           ) : (
             "—"
           ),
-        ...noDebt,
+        ...stopped,
         tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
       ...(open && queue ? queueFigures(queue, { trove, debt, live: liveState != null, collSymbol, debtSymbol }) : []),

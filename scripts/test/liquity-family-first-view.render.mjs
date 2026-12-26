@@ -23,6 +23,8 @@ const { LiquityForkFirstView } = await import("@/components/protocol/liquity-for
 const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
 const { PositionNoticeBox } = await import("@/components/protocol/liquity-family/position-notice-box");
 const { redistributionWaiting } = await import("@/components/protocol/liquity-family/redistribution-waiting");
+const { ShutdownBullet } = await import("@/components/protocol/liquity-family/shutdown-bullet");
+const { branchShutdownState } = await import("@/lib/liquity-fork/shutdown");
 const { dormantStatement } = await import("@/components/protocol/liquity-family/dormant-notice");
 const { liquityV2Redistribution } = await import("@/lib/liquity-v2/redistribution");
 const { LiquityV1PositionNotice } = await import("@/components/protocol/liquity-v1/liquity-v1-position-notice");
@@ -30,7 +32,9 @@ const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/li
 const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
 );
-const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
+const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
+  "@/components/protocol/liquity-fork/liquity-fork-risk-slot"
+);
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
 const { liquityFlowTimeline } = await import("@/lib/shared/liquity-flows");
@@ -248,7 +252,8 @@ function fork(protocol, s, live, history = null, more = {}, over = {}) {
     protocol,
     v,
     live: c ? liveFromForkChain(c) : null,
-    panel: c ? liquityForkPanelColumns(c) : undefined,
+    panel: c ? liquityForkPanelColumns(c, v.isBatched ? (more.delegateFee ?? null) : undefined) : undefined,
+    room: c ? forkRoomToBorrow(c) : null,
     priceAssets: assets,
     readBlock: c?.blockNumber ?? null,
     menu: null,
@@ -299,6 +304,18 @@ function dormant(redeemedFirst, owes = true) {
       reserve: "0.0375 ETH",
     }),
   ];
+  const el = h(PositionNoticeBox, { said });
+  return { text: text(el), html: markup(el) };
+}
+
+function shutNotice(protocol, symbol, debtSymbol) {
+  const state = branchShutdownState(null, {
+    shutDown: true,
+    at: 1797120000,
+    raw: "1797120000",
+    source: { contract: "TroveManager", address: OTHER, call: "shutdownTime()", block: 1 },
+  });
+  const said = [h(ShutdownBullet, { key: "s", protocol, state, symbol, debtSymbol, coll: 10, debt: 2500 })];
   const el = h(PositionNoticeBox, { said });
   return { text: text(el), html: markup(el) };
 }
@@ -354,7 +371,7 @@ const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
 // maintained (data/batch-managers.json).
 const { TroveFirstView } = await import("@/components/trove/TroveFirstView");
 const V2_ID = "10851767869639799745630534548176706472384436299647911680437434736210555500720";
-const v2 = (over = {}, queue = undefined) => {
+const v2 = (over = {}, queue = undefined, more = {}) => {
   const el = h(TroveFirstView, {
     trove: {
       id: V2_ID,
@@ -378,6 +395,7 @@ const v2 = (over = {}, queue = undefined) => {
     whole: false,
     map: null,
     mapHref: null,
+    ...more,
   });
   return { text: text(el), html: markup(el) };
 };
@@ -477,6 +495,8 @@ process.stdout.write(
     asymmetryDelegateUnread: fork("asymmetry", { collateralType: "tBTC", isBatched: true, delegate: OTHER }, 18),
     asymmetryDelegateUnnamed: fork("asymmetry", { collateralType: "tBTC", isBatched: true }, 18),
     v1TrovesUnread: v1({}, null, null, { ...V1_CHAIN, trovesAhead: null }),
+    v2Shut: v2({ batch: { isMember: true, manager: ARM, managementFee: 0.1 } }, null, { shutDown: true }),
+    v2ShutNotice: shutNotice("liquity-v2", "WETH", "BOLD"),
     dormantFirst: dormant(true),
     dormantOther: dormant(false),
     dormantUnread: dormant(null),

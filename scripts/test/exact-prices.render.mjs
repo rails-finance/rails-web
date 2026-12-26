@@ -228,7 +228,9 @@ const eventsOf = (name) => {
 {
   // A Trove's panel inputs, from integers whose doubles print fewer digits.
   const { settleTrove } = await import("@/lib/sources/chain/liquity-fork-settle");
-  const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
+  const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
+    "@/components/protocol/liquity-fork/liquity-fork-risk-slot"
+  );
   const n = BigInt;
   const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1 };
   const chain = settleTrove({ protocol: "ebisu", debtSymbol: "ebUSD", branches: { susde: b } }, b, "7", {
@@ -260,7 +262,7 @@ const eventsOf = (name) => {
     if (Array.isArray(x)) x.forEach(walk);
     else for (const k of ["props", "children", "value"]) walk(x[k]);
   };
-  walk(liquityForkPanelColumns(chain));
+  walk([liquityForkPanelColumns(chain), forkRoomToBorrow(chain)]);
   out.trovePanel = inputs;
 }
 console.log(JSON.stringify(out));

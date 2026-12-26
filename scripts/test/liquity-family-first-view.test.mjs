@@ -429,3 +429,32 @@ test("collateral left to claim has its dollar value where a price is read", () =
   has("v1SurplusUnpriced", "2 ETH is left over");
   has("noticeSurplusUnpriced", "0.004 LBTC is left over");
 });
+
+test("a fork's yearly cost holds the delegate's fee, or says it does not", () => {
+  const cost = (state) => figuresOf(state).find(([label]) => label === "Costs per year")[1];
+  // 3,200 at 5% is 160; the 0.25% fee adds 8.
+  assert.match(cost("asymmetryLive"), /^~160/);
+  assert.match(cost("asymmetryDelegate"), /^~168/);
+  has("asymmetryDelegate", "A year's interest and delegate's fee at today's rates");
+  assert.match(cost("asymmetryDelegateUnread"), /^~160/);
+  has("asymmetryDelegateUnread", "The delegate's yearly fee isn't in it");
+  lacks("asymmetryLive", "The delegate's yearly fee isn't in it");
+});
+
+test("a fork's ratio tip holds the room to borrow, and none without a price", () => {
+  // 0.05988588 × 98,000 ÷ 1.1 − 3,201 = 2,134.3.
+  has("asymmetryLive", "Room to borrow 2.1K USDaf");
+  assert.equal(figuresOf("asymmetryLive").length, 6);
+  lacks("asymmetryWaiting", "Room to borrow");
+  lacks("ebisuShut", "Room to borrow");
+});
+
+test("a Trove on a shut-down V2 branch is told so, with no yearly cost and no liquidation claimed", () => {
+  has("v2ShutNotice", "shut down on");
+  has("v2ShutNotice", "Closing, surplus claims and shutdown redemptions remain, and the shutdown is permanent.");
+  const drawn = Object.fromEntries(figuresOf("v2Shut"));
+  assert.equal(drawn["Interest per year"], "branch shut down");
+  assert.equal(drawn["Liquidates on a drop of"], "branch shut down");
+  has("v2Shut", "Interest stopped accruing then.");
+  assert.equal(figuresOf("v2Shut").length, 4);
+});

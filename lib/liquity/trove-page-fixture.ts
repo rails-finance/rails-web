@@ -9,6 +9,7 @@ import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { TroveTail } from "./trove-page-data";
 import type { TroveQueueAnswer } from "../../hooks/useDebtInFront";
+import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
 export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
@@ -20,6 +21,7 @@ export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "runs",
   "delegate-retired",
   "dormant",
+  "shutdown",
 ]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
@@ -33,6 +35,7 @@ const MAP_FIXTURES: Record<string, string> = {
   runs: "trove-page",
   "delegate-retired": "trove-page-2",
   dormant: "trove-page-2",
+  shutdown: "trove-page-2",
 };
 
 /** The map fixture the Trove fixture `name` pairs with, or null. */
@@ -57,6 +60,8 @@ interface TroveFixtureFile {
   prices?: { success?: boolean; data?: TroveTail["prices"] };
   /** The redemption queue's answer; without one the page states it unread. */
   queue?: TroveQueueAnswer;
+  /** The branch shutdown read's answer; without one the branch is live. */
+  shutdown?: BranchShutdownLive;
 }
 
 async function readFixtureFile(file: string): Promise<TroveFixtureFile> {
@@ -76,7 +81,7 @@ export async function readTroveFixture(
   file: string,
   collateralType: string,
   troveId: string,
-): Promise<(TroveTail & { queue?: TroveQueueAnswer }) | null> {
+): Promise<(TroveTail & { queue?: TroveQueueAnswer; shutdown?: BranchShutdownLive }) | null> {
   try {
     const json = await readFixtureFile(file);
     if (json.collateralType !== collateralType || json.troveId !== troveId) return null;
@@ -90,6 +95,7 @@ export async function readTroveFixture(
       prices: json.prices?.success ? (json.prices.data ?? null) : null,
       missing: false,
       ...(json.queue ? { queue: json.queue } : {}),
+      ...(json.shutdown ? { shutdown: json.shutdown } : {}),
     };
   } catch (err) {
     console.error("trove page fixture unreadable:", err);

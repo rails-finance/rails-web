@@ -121,7 +121,11 @@ export default async function TrovePage({ params, searchParams }: Props) {
   return (
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
-    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName, troveQueue: fixture.queue } : null}>
+    <PageFixtureProvider
+      value={
+        fixture && fixtureName ? { name: fixtureName, troveQueue: fixture.queue, shutdown: fixture.shutdown } : null
+      }
+    >
       <PositionReadProvider
         focus={{ source: tail.trove }}
         key={`${collateralType}:${troveId}`}

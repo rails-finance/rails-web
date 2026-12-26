@@ -38,6 +38,7 @@ import { forkAmount, forkCollAmount, forkDebtMove, forkRedistArrival } from "@/l
 import { AmountText } from "@/components/shared/amount-text";
 import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { L2_WORDS } from "@/lib/liquity/event-templates";
 import { familyRatioPct, type LiquityFamilyTerms } from "@/lib/liquity/ltv";
 
 /** The fork vocabulary's builders the cells read (lib/<fork>/event-provenance.ts). */
@@ -232,6 +233,7 @@ export function liquityForkStateStats(
                   <AmountText value={f.costPerYear} />
                 </Figure>{" "}
                 {debtSymbol} / year
+                {ctx.isBatched && Number(ctx.batchRate?.managementFee ?? NaN) !== 0 ? L2_WORDS.excl_fee : null}
               </>
             ),
           }

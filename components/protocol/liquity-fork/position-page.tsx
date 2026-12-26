@@ -33,7 +33,7 @@ import { liquityForkExports } from "@/components/protocol/liquity-fork/liquity-f
 import { LiquityForkFirstView } from "@/components/protocol/liquity-fork/liquity-fork-first-view";
 import { LiquityForkPositionNotice } from "@/components/protocol/liquity-fork/liquity-fork-position-notice";
 import { useForkReadAfter } from "@/components/protocol/liquity-fork/read-after";
-import { liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
+import { forkRoomToBorrow, liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
 import { liquityForkExplorer } from "@/lib/liquity-fork/explorer";
 import { forkLastHolderProv } from "@/lib/liquity-fork/holder-provenance";
 import { troveWords } from "@/lib/liquity/event-templates";
@@ -263,6 +263,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   );
   const economics =
     view && fork.economics(view, { events, known: lifetimeFiguresKnown(historyWindow), opening, folders });
+  const delegateFee = view ? forkDelegateFee(events, folders, view.delegate) : null;
   const said = { name, debtSymbol, docsLinks: positionDocsLinks, shutdown };
 
   return (
@@ -276,7 +277,8 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             v={view}
             live={chain ? liveFromForkChain(chain) : null}
             livePending={t.chainPending}
-            panel={chain ? liquityForkPanelColumns(chain) : undefined}
+            panel={chain ? liquityForkPanelColumns(chain, view.isBatched ? delegateFee : undefined) : undefined}
+            room={chain ? forkRoomToBorrow(chain) : null}
             surplus={surplus}
             shutdown={shutdown}
             priceAssets={closing?.assets ?? assets}
@@ -284,7 +286,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             readBlock={chain?.blockNumber ?? null}
             menu={menu}
             flowEvents={flows.flowEvents}
-            delegateFee={forkDelegateFee(events, folders, view.delegate)}
+            delegateFee={delegateFee}
           />
         )
       }

@@ -60,6 +60,7 @@ import { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { useDebtInFront } from "@/hooks/useDebtInFront";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
+import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
 import { dormantStatement } from "@/components/protocol/liquity-family/dormant-notice";
 import { LIQUIDATION_RESERVE_ETH } from "@/lib/liquity/economics-explanation";
 import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
@@ -389,6 +390,19 @@ export default function TroveView({
         said={
           troveData?.status === "open"
             ? [
+                ...(shutdown
+                  ? [
+                      <ShutdownBullet
+                        key="shutdown"
+                        protocol="liquity-v2"
+                        state={shutdown}
+                        symbol={noticeSymbol}
+                        debtSymbol={troveData.assetType || "BOLD"}
+                        coll={liveState?.collateral.entire ?? troveData.collateral.amount}
+                        debt={liveState?.debt.entire ?? troveData.debt.current}
+                      />,
+                    ]
+                  : []),
                 ...(troveData.isZombie && shutdown == null
                   ? [
                       dormantStatement({
@@ -815,6 +829,7 @@ export default function TroveView({
       // A closed Trove's strip: its closing row's prices, muted.
       againstHolding={againstHolding}
       queue={shutdown ? null : queue}
+      shutDown={shutdown != null}
       priceAssets={closing?.assets ?? stripAssets}
       {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
       priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
