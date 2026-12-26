@@ -1115,7 +1115,7 @@ export function CombinedFlows({
       if (timer != null) clearTimeout(timer);
     };
   }, [split, pane, startDay, stops]);
-  const sliderLabel = "Date, by day: moves the headlines and the bars";
+  const sliderLabel = `Date, by day: moves the ${over ? "bars" : "headlines and the bars"}`;
   /** The stop under a pointer's x: on the chart, the day whose span holds
    *  the moment there, at any zoom; before the chart is drawn, the stop whose
    *  close is nearest on the whole life's axis. */
@@ -1128,6 +1128,10 @@ export function CombinedFlows({
 
   const valueText = tickHere?.kinds.length ? `${dateLine}: ${tickHere.kinds.join(", ")}` : dateLine;
   const cursorWord = cur.live ? (closed ? closeWord : "Today") : dayStamp(dayStart(model, cur.stop));
+  // The day the chart is read at where it is another than the event's, and the
+  // slider's stop, from which the keys go on.
+  const readWord = read === cur ? null : read.live ? (closed ? closeWord : "Today") : readDate;
+  const readStop = readWord != null && readAt != null ? readAt : Math.min(at, last);
   const dateProps: CursorDateProps = {
     word: cursorWord,
     byDays,
@@ -1360,8 +1364,8 @@ export function CombinedFlows({
       )}
       <StripSlider
         stops={stops}
-        at={Math.min(at, last)}
-        valueText={valueText}
+        at={readStop}
+        valueText={readWord ?? valueText}
         onPick={over ? readDay : go}
         hand={over ? "read" : undefined}
         freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
@@ -1439,7 +1443,7 @@ export function CombinedFlows({
             ) : null
           }
         />
-        {over && <DayOnAxis day={read === cur ? null : read.live ? cursorWord : readDate} x={cx} w={rowW} />}
+        {over && <DayOnAxis day={readWord} x={cx} w={rowW} />}
       </StripSlider>
     </div>
   );
@@ -1452,7 +1456,7 @@ export function CombinedFlows({
       day={cur.live ? null : curDay}
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
-      chartsAt={read === cur ? null : read.live ? cursorWord : readDate}
+      chartsAt={readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />
@@ -1487,7 +1491,7 @@ export function CombinedFlows({
       today={today}
       cursorDay={cursorDay}
       dim={dim}
-      isLive={cur.live && !closed}
+      isLive={read.live && !closed}
       alone={split}
       frame={(plot) => (
         <StripSlider
@@ -1655,23 +1659,15 @@ export function CombinedFlows({
                   span={span}
                   cursorDay={cursorDay}
                   dim={dim}
-                  isLive={cur.live && !closed}
+                  isLive={read.live && !closed}
                   stops={stops}
-                  at={Math.min(at, last)}
-                  valueText={valueText}
+                  at={readStop}
+                  valueText={readWord ?? valueText}
                   valuesAt={valuesAt}
                   help={priceOnlyHelp}
                   onAsset={setAssetKey}
                   onPick={over ? readDay : go}
-                  readWord={
-                    !over
-                      ? undefined
-                      : read === cur
-                        ? null
-                        : read.live
-                          ? cursorWord
-                          : dayStamp(dayStart(model, read.stop))
-                  }
+                  readWord={over ? readWord : undefined}
                 />
               ) : (
                 <div className="text-sm" data-pane-charts="">
@@ -1940,10 +1936,14 @@ function StripSlider({
       freeze.onTap(at);
       return;
     }
-    if (e.key === "Home") onPick(0);
-    else if (e.key === "End") onPick(stops.length - 1);
-    else if (e.key in step) onPick(at + step[e.key]);
-    else return;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? stops.length - 1 : e.key in step ? at + step[e.key] : null;
+    if (to == null) return;
+    if (hand !== "read") onPick(to);
+    else {
+      // A day picked twice is let go, so a key at either end picks nothing.
+      const stop = Math.max(0, Math.min(stops.length - 1, to));
+      if (stop !== at) onPick(stop);
+    }
     e.preventDefault();
   };
   return (
