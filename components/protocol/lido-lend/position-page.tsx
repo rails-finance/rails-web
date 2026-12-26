@@ -13,6 +13,8 @@ import {
 } from "@/components/shared/position-page/lending-position-page";
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
 import { LidoLendEventCard, type LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
+import { useLidoLendReadAfter } from "@/components/protocol/lido-lend/read-after";
+import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { LidoLendFlowsNote, lidoLendFlowsContent } from "@/components/protocol/lido-lend/lido-lend-flows-note";
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
@@ -24,6 +26,8 @@ export interface LidoLendPositionPageProps extends LendingPageServed {
   positionNotice: ReactNode;
   open: boolean;
   flows: ReturnType<typeof useLidoLendFlows>;
+  /** The whole history's rows; null while the page holds a part of it. */
+  rows: readonly LidoLendFlowRow[] | null;
   againstHolding: PositionFlows["againstHolding"];
 }
 
@@ -32,9 +36,11 @@ export function LidoLendPositionPage({
   account,
   open,
   flows,
+  rows,
   againstHolding,
   ...page
 }: LidoLendPositionPageProps) {
+  const after = useLidoLendReadAfter(flows.timeline?.unit, rows);
   return (
     <LendingPositionPage
       {...page}
@@ -43,6 +49,7 @@ export function LidoLendPositionPage({
         page.overview
           ? {
               ...flows,
+              after,
               explanation: (
                 <FlowsText>
                   <LidoLendFlowsNote facts={flows.facts} />

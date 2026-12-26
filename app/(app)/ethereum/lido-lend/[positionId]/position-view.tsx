@@ -190,6 +190,7 @@ export default function LidoLendPositionView({
         onEventPage={onEventPage}
         tl={tl}
         flows={flows}
+        rows={flowRows}
         againstHolding={holding ?? undefined}
         heading={
           <>
