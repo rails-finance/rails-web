@@ -302,7 +302,9 @@ test("an ETH-quoted Comet's head dollars convert through the read's WETH price",
 });
 
 // ── a Trove on a shut-down branch (ui-jobs 802) ─────────────────────────────
-const { shutDownTrove, recordedCollateralLeg, walletBranchState } = await import("../../lib/wallet/trove-shutdown.ts");
+const { shutDownTrove, unstatedRiskLine, recordedCollateralLeg, walletBranchState } = await import(
+  "../../lib/wallet/trove-shutdown.ts"
+);
 const { closestToLiquidation } = await import("../../lib/wallet/wallet-sections.ts");
 const { branchShutdownState } = await import("../../lib/liquity-fork/shutdown.ts");
 const { recordedShutdown } = await import("../../lib/shared/liquity-family-shutdown.ts");
@@ -401,12 +403,55 @@ test("a live read answering live against the record is stated as the Trove page 
   assert.match(leg.prov.summary, /the record and the chain disagree/);
 });
 
-test("Closest to liquidation leaves out a Trove on a shut-down branch, and is absent where every Trove is", () => {
+test("Closest to liquidation leaves out a Trove on an emptied branch, and is absent where every Trove is", () => {
   const shut = shutDownTrove(forkTrove("ebisu", "stcUSD", 14404.93), ebisuState("stcUSD"));
   assert.equal(closestToLiquidation(walletSections([shut], { bands: true })), undefined);
   const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
   const s = walletSections([shut, live], { bands: true });
   assert.equal(closestToLiquidation(s).positionId, live.positionId);
+});
+
+test("a shut-down fork Trove that can still be liquidated keeps its place in Closest to liquidation and its verdict", () => {
+  const shutLive = branchShutdownState(null, liveAnswer(true));
+  const shut = shutDownTrove(
+    forkTrove("asymmetry", "tBTC", 5000, {
+      buffer: -0.02,
+      riskFigure: { value: "117.6% CR", label: "liquidates below 120%" },
+      liquidatable: true,
+    }),
+    shutLive,
+  );
+  assert.deepEqual([shut.buffer, shut.riskFigure.value, shut.liquidatable], [-0.02, "117.6% CR", true]);
+  assert.equal(shut.debtRate, undefined);
+  const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
+  const s = walletSections([live, shut], { bands: true });
+  assert.equal(closestToLiquidation(s).card.kind, "asymmetry");
+  assert.equal(unstatedRiskLine([shut, live]), null);
+});
+
+test("a shut-down V2 Trove takes no rank from the market's price, and is named with the reason", () => {
+  const shutLive = branchShutdownState(null, liveAnswer(true));
+  const v2 = (sym, extra = {}) =>
+    shutDownTrove(
+      forkTrove("liquity-v2", sym, 5000, {
+        familyName: "Liquity V2",
+        card: { kind: "liquity-v2", row: { collateralType: sym, collateral: { amount: 2 } } },
+        ...extra,
+      }),
+      shutLive,
+    );
+  const t = v2("WETH");
+  assert.deepEqual([t.buffer, t.riskFigure, t.liquidatable, t.riskUnstated], [undefined, undefined, undefined, true]);
+  assert.equal(closestToLiquidation(walletSections([t], { bands: false })), undefined);
+  assert.equal(
+    unstatedRiskLine([t]),
+    "Liquidation risk is not worked out for the Liquity V2 WETH Trove: its branch is shut down, and a liquidation there takes the contract's price, which this page does not read. It can still be liquidated.",
+  );
+  assert.match(unstatedRiskLine([t, v2("WETH")]), /for 2 Liquity V2 Troves \(WETH\): their branch is shut down/);
+  assert.match(unstatedRiskLine([t, v2("rETH")]), /for 2 Liquity V2 Troves \(WETH and rETH\): their branches are/);
+  // Nothing owed: nothing to liquidate. An emptied branch: no liquidation.
+  assert.equal(unstatedRiskLine([v2("WETH", { debtUsd: 0 })]), null);
+  assert.equal(unstatedRiskLine([shutDownTrove(forkTrove("ebisu", "stcUSD", 10), ebisuState("stcUSD"))]), null);
 });
 
 test("a head that failed or timed out hands no state: the card takes the record, and hides the ratio", () => {
@@ -451,7 +496,6 @@ test("a live branch's Trove is unchanged but for shutdown: null", () => {
 
 test("a live read alone shuts a branch with no record; its collateral dollars stand", () => {
   const t = shutDownTrove(forkTrove("liquity-v2", "WETH", 5000), branchShutdownState(null, liveAnswer(true)));
-  assert.equal(t.buffer, undefined);
   assert.equal(t.collateralUsd, 5000);
   const [s] = walletSections([t, forkTrove("liquity-v2", "WETH", 10)], { bands: false });
   assert.equal(

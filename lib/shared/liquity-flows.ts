@@ -309,8 +309,11 @@ export interface LiquityFlowOptions {
    *  its 110 % minimum). */
   priceView?: { collateralType: string; fork?: LiquityForkLevel };
   /** Unix seconds the Trove's branch shut down (ui-jobs 612): interest stops
-   *  accruing then, and the liquidation level ends there. */
+   *  accruing then. */
   shutdownAt?: number | null;
+  /** Its pools were emptied (`liquidatesAfterShutdown` false): the liquidation
+   *  level ends at the shutdown. */
+  levelEndsAtShutdown?: boolean;
   /** Whose price the collateral takes, in words, where the page names it
    *  (Liquity V2: `liquityV2PriceNote`); unset, "the branch PriceFeed's price". */
   priceNote?: string;
@@ -570,15 +573,21 @@ export function liquityLiqLevel(
     now: number;
     live?: Pick<LiquityLive, "coll" | "debt"> | null;
     mcrAt?: (ts: number) => number;
-    /** The branch's shutdown: the level stops there, with no live point. */
+    /** The branch's shutdown: interest stops there. */
     shutdownAt?: number | null;
+    /** The level stops at the shutdown too, with no live point. */
+    endsAtShutdown?: boolean;
     /** The level's formula names the MCR; else the Max LTV worked from it. */
     byMcr?: boolean;
     /** False on Liquity V1, which charges none. */
     interest?: boolean;
   },
 ): Pick<PriceLevel, "points" | "end" | "inputs"> | null {
-  const shutAt = o.shutdownAt != null && o.shutdownAt < o.now ? o.shutdownAt : null;
+  const stopped = o.shutdownAt != null && o.shutdownAt < o.now ? o.shutdownAt : null;
+  const shutAt = o.endsAtShutdown ? stopped : null;
+  // The debt at `t`: interest builds to the shutdown, and none after it.
+  const owed = (e: LiquityFlowEvent, t: number) =>
+    e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, stopped == null ? t : Math.max(e.ts, Math.min(t, stopped)));
   const evs = replayLiquity(events)
     .map((r) => r.ev)
     .filter((e) => shutAt == null || e.ts <= shutAt);
@@ -627,20 +636,19 @@ export function liquityLiqLevel(
           ]),
     ];
   };
-  const eventInputs = ({ e }: (typeof steps)[number], t: number) =>
-    inputs(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t);
+  const eventInputs = ({ e }: (typeof steps)[number], t: number) => inputs(owed(e, t), e.collAfter, t);
   if (shutAt != null) {
     // The last point is the level at the shutdown; nothing is drawn after it.
     const level = levelByDay(steps, {
       now: shutAt,
-      at: ({ e }, t) => liq(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t),
+      at: ({ e }, t) => liq(owed(e, t), e.collAfter, t),
       inputs: eventInputs,
     });
     return level && level.end === "today" ? { ...level, end: "shutdown" } : level;
   }
   return levelByDay(steps, {
     now: o.now,
-    at: ({ e }, t) => liq(e.debtAfter * accrualFactor(e.rate, e.fee, e.ts, t), e.collAfter, t),
+    at: ({ e }, t) => liq(owed(e, t), e.collAfter, t),
     live: o.live?.coll != null && o.live.debt != null ? liq(o.live.debt, o.live.coll, o.now) : null,
     inputs: eventInputs,
     ...(o.live?.coll != null && o.live.debt != null ? { liveInputs: inputs(o.live.debt, o.live.coll, o.now) } : {}),
@@ -969,15 +977,19 @@ function liquityPriceMarks(
     now: o.now,
     live: o.live,
     shutdownAt: o.shutdownAt,
+    endsAtShutdown: o.levelEndsAtShutdown,
     byMcr: fork ? !liquityFamilyTerms(fork.name).ltv : o.family === "v1",
     ...(o.family === "v1" ? { interest: false } : {}),
     ...(fork ? { mcrAt: (ts: number) => forkMcrAt(fork, { timestamp: ts }) } : {}),
   });
-  // The how-to-read says where a level cut short by the shutdown ends.
+  // The how-to-read says where a level cut short by the shutdown ends, or that
+  // a level running on past it takes no more interest.
   const shutWords =
     level?.end === "shutdown" && o.shutdownAt != null
       ? ` It ends on ${formatDate(o.shutdownAt)}, when the branch shut down.`
-      : "";
+      : level?.end === "today" && o.shutdownAt != null
+        ? ` Interest stopped on ${formatDate(o.shutdownAt)}, when the branch shut down.`
+        : "";
   const mcrPct = getLiquidationThreshold(collateralType);
   const v1 = o.family === "v1";
   const firstDay = Math.floor(replayed[0].ev.ts / DAY_S);

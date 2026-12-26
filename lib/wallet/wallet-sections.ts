@@ -650,9 +650,9 @@ export function walletSections(
 }
 
 /** The "Closest to liquidation" tile's position (W2): the smallest buffer
- *  any section ranks that states its risk figure. A Trove on a shut-down
- *  branch states neither (lib/wallet/trove-shutdown.ts), so it is never the
- *  one; undefined where no position states one. */
+ *  any section ranks that states its risk figure; undefined where no position
+ *  states one. A Trove on a shut-down branch states its own where it can still
+ *  be liquidated, or is named beside the tile (lib/wallet/trove-shutdown.ts). */
 export function closestToLiquidation(sections: WalletSection[]): WalletPosition | undefined {
   return sections
     .filter((s) => !s.testnet)

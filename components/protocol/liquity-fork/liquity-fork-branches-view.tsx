@@ -55,7 +55,7 @@ import { BlockRef } from "@/components/shared/block-ref";
 import { INPLACE_TEXT, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { shutdownDateProv, shutdownDay, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
-import { allBranchesShutDown } from "@/lib/liquity-fork/shutdown";
+import { allBranchesShutDown, liquidatesAfterShutdown } from "@/lib/liquity-fork/shutdown";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import type { LiquityV2BranchCcr } from "@/lib/liquity-v2/branch-ccr";
 import { OPEN_ACTIVE } from "@/lib/liquity-v2/listing-visibility";
@@ -305,8 +305,9 @@ function BranchCard({
         </div>
       </div>
 
-      {/* A shut-down branch takes no borrowing and no liquidation: its ratio
-          against the CCR and the per-Trove and shutdown lines go. */}
+      {/* A shut-down branch takes no borrowing: its ratio against the CCR and
+          the shutdown line go, and the per-Trove line where the pools were
+          emptied. */}
       {shut ? null : branch.tcr != null && ccrFill != null ? (
         <>
           <RatioBar fill={ccrFill} ticks={ticks} />
@@ -337,7 +338,7 @@ function BranchCard({
         </p>
       )}
 
-      {!shut && (
+      {(!shut || liquidatesAfterShutdown(shut)) && (
         <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
           {terms.ltv ? (
             // The docs state the per-Trove limit as a Max LTV, 1 ÷ MCR
@@ -370,12 +371,17 @@ function BranchCard({
               <Prov info={vocab.branchConstantProv("Minimum collateral ratio", "MCR", sym)}>{ratio(branch.mcr)}</Prov>{" "}
               per trove.
             </>
-          )}{" "}
-          {data.protocol === "liquity-v2"
-            ? "Below CCR, borrowing reverts unless the branch ends at or above it; below "
-            : "Below CCR the branch stops new borrowing; below "}
-          <Prov info={vocab.branchConstantProv("Shutdown collateral ratio", "SCR", sym)}>{ratio(branch.scr)}</Prov> it
-          can be shut down. Each branch sets its own.
+          )}
+          {!shut && (
+            <>
+              {" "}
+              {data.protocol === "liquity-v2"
+                ? "Below CCR, borrowing reverts unless the branch ends at or above it; below "
+                : "Below CCR the branch stops new borrowing; below "}
+              <Prov info={vocab.branchConstantProv("Shutdown collateral ratio", "SCR", sym)}>{ratio(branch.scr)}</Prov>{" "}
+              it can be shut down. Each branch sets its own.
+            </>
+          )}
         </p>
       )}
     </div>

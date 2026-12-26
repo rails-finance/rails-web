@@ -36,7 +36,7 @@ import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { AmountText } from "@/components/shared/amount-text";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
-import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import {
   forkBranchRatioStatement,
   forkDormantStatement,
@@ -330,8 +330,9 @@ export function LiquityForkPositionExplanation({
     );
   }
 
-  // A shut-down branch: no liquidation line, borrowing room, queue place or branch ratio.
-  if (shut) return <ProseExplainer paragraph={lead} items={bullets} />;
+  // A shut-down branch: no borrowing room, queue place or branch ratio, and no
+  // liquidation line where the pools were emptied.
+  if (shut && !liquidatesAfterShutdown(shut)) return <ProseExplainer paragraph={lead} items={bullets} />;
 
   if (hasDebt && chain.icr != null) {
     bullets.push(
@@ -368,7 +369,7 @@ export function LiquityForkPositionExplanation({
         </span>,
       );
     }
-    if (chain.priceUsd != null) {
+    if (chain.priceUsd != null && !shut) {
       // Borrowing headroom to the branch minimum — the risk row's own formula
       // (coll × price ÷ MCR − debt), so the figures twin.
       const headroom = Math.max(0, (chain.entireColl * chain.priceUsd) / chain.mcr - chain.entireDebt);
@@ -386,6 +387,8 @@ export function LiquityForkPositionExplanation({
       }
     }
   }
+
+  if (shut) return <ProseExplainer paragraph={lead} items={bullets} />;
 
   if (chain.status === "zombie") {
     bullets.push(forkDormantStatement(chain));

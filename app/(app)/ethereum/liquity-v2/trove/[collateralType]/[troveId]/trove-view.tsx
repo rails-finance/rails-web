@@ -60,10 +60,14 @@ import { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { useDebtInFront } from "@/hooks/useDebtInFront";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
+import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
+import { dormantStatement } from "@/components/protocol/liquity-family/dormant-notice";
+import { LIQUIDATION_RESERVE_ETH } from "@/lib/liquity/economics-explanation";
 import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bullet";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
+import { contractPriceInput } from "@/lib/liquity-v2/branch-ccr-provenance";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import { normalizeCcrBranch } from "@/lib/liquity-v2/branch-ccr";
 import { liquityV2Redistribution } from "@/lib/liquity-v2/redistribution";
@@ -146,12 +150,6 @@ export interface TroveViewProps {
  *  longest Trove's 2,204 events (19 Nov 2026). */
 const FLOW_HISTORY_PAGES = 11;
 
-/** Runs `run` when the menu it stands in opens. */
-function OnMount({ run }: { run: () => void }) {
-  useEffect(run, [run]);
-  return null;
-}
-
 export default function TroveView({
   collateralType,
   troveId,
@@ -219,21 +217,6 @@ export default function TroveView({
     const ens = troveData?.ownerEns ?? null;
     setWallets([lower], { [lower]: ens });
   }, [effectiveOwner, troveData?.ownerEns, setWallets]);
-
-  // The debt in front, for the ⋯'s exports alone: read once the menu opens.
-  const [menuOpened, setMenuOpened] = useState(false);
-  const queueAsked = menuOpened && troveData?.status === "open";
-  const openMenu = useCallback(() => setMenuOpened(true), []);
-  const debtInFrontRate = liveState?.rates.annualInterestRate ?? troveData?.metrics.interestRate;
-  const {
-    debtInFront,
-    trovesAhead,
-    loading: queueReading,
-  } = useDebtInFront(
-    queueAsked ? collateralType : undefined,
-    queueAsked ? debtInFrontRate : undefined,
-    queueAsked ? troveId : undefined,
-  );
 
   // Mount. A seeded view goes to the chain enhancements; an unseeded
   // one fetches the tail first. The ref keeps React's
@@ -378,10 +361,29 @@ export default function TroveView({
   // only, as a closed Trove keeps its recorded state and accrues nothing.
   const branchShutdown = useBranchShutdown("liquity-v2", collateralType, troveData != null);
   const shutdown = troveData?.status === "open" ? branchShutdown : null;
+  // The Trove's place in the redemption queue, for the overview and the ⋯'s
+  // exports: one read, once the page knows the Trove is open. A shut-down branch
+  // has no queue.
+  const inQueue = troveData?.status === "open" && shutdown == null;
+  const queue = useDebtInFront(inQueue ? collateralType : undefined, inQueue ? troveId : undefined);
   // The branch below its CCR (ui-jobs 747), on an open Trove of a branch not shut down.
   const branchCcr = useLiquityV2BranchCcr(troveData?.status === "open");
   const ccrBranch = normalizeCcrBranch(collateralType);
   const noticeSymbol = troveData?.collateralType ?? collateralType;
+  const noticePrice = prices?.[noticeSymbol.toLowerCase() as keyof OraclePricesData];
+  // A shut-down branch's contracts can take another price than the market's (the
+  // last good one, where the oracle failed), so the overview and the chart weigh
+  // the Trove at the one the branch read gives; unread, they state no figure
+  // that needs it. `lib/liquity-fork/shutdown.ts`, `liquidatesAfterShutdown`.
+  const contractPrice = shutdown && ccrBranch ? (branchCcr[ccrBranch] ?? null) : null;
+  const heldPrices = useMemo((): OraclePricesData | undefined => {
+    if (!shutdown || !ccrBranch) return prices;
+    const { [ccrBranch.toLowerCase() as keyof OraclePricesData]: _market, ...rest } = prices ?? {};
+    return {
+      ...rest,
+      ...(contractPrice ? { [ccrBranch.toLowerCase()]: contractPrice.price } : {}),
+    } as OraclePricesData;
+  }, [shutdown, ccrBranch, prices, contractPrice]);
   const branchNotice = (
     <>
       {troveData?.status === "open" && shutdown == null && ccrBranch && (
@@ -400,9 +402,39 @@ export default function TroveView({
       )}
       <PositionNoticeBox
         said={
-          troveData?.status === "open" && liveState
-            ? redistributionWaiting(...liquityV2Redistribution(liveState, noticeSymbol))
-            : surplusWaiting(surplus, noticeSymbol)
+          troveData?.status === "open"
+            ? [
+                ...(shutdown
+                  ? [
+                      <ShutdownBullet
+                        key="shutdown"
+                        protocol="liquity-v2"
+                        state={shutdown}
+                        symbol={noticeSymbol}
+                        debtSymbol={troveData.assetType || "BOLD"}
+                        coll={liveState?.collateral.entire ?? troveData.collateral.amount}
+                        debt={liveState?.debt.entire ?? troveData.debt.current}
+                      />,
+                    ]
+                  : []),
+                ...(troveData.isZombie && shutdown == null
+                  ? [
+                      dormantStatement({
+                        protocol: "liquity-v2",
+                        coll: liveState?.collateral.entire ?? troveData.collateral.amount,
+                        symbol: noticeSymbol,
+                        owes: (liveState?.debt.entire ?? troveData.debt.current) > 0,
+                        redeemedFirst:
+                          queue.lastZombieTroveId == null
+                            ? null
+                            : queue.lastZombieTroveId === BigInt(troveData.id).toString(),
+                        reserve: `${LIQUIDATION_RESERVE_ETH} ETH`,
+                      }),
+                    ]
+                  : []),
+                ...(liveState ? redistributionWaiting(...liquityV2Redistribution(liveState, noticeSymbol)) : []),
+              ]
+            : surplusWaiting(surplus, noticeSymbol, noticePrice != null ? { usd: noticePrice } : null)
         }
       />
     </>
@@ -529,7 +561,7 @@ export default function TroveView({
   useEffect(() => setFlowsNow(Date.now() / 1000), []);
   const flowCollSymbol = troveData?.collateralType ?? collateralType;
   const flowDebtSymbol = liquityEvents[0]?.context.data.assetType || "BOLD";
-  const flowPrice = prices?.[flowCollSymbol.toLowerCase() as keyof OraclePricesData];
+  const flowPrice = heldPrices?.[flowCollSymbol.toLowerCase() as keyof OraclePricesData];
   const flowOpen = troveData?.status === "open";
   const flowSurplusClaimed = surplus?.claimed != null;
   // The branch's daily price for the collateral between the Trove's events;
@@ -587,6 +619,7 @@ export default function TroveView({
     liveState: liveState ?? fixtureState ?? undefined,
     surplusClaimed: surplusState?.claimed != null,
     batched: troveData?.batch?.isMember === true,
+    shutDown: shutdown != null,
   });
 
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - liquityEvents.length) : 0;
@@ -776,7 +809,6 @@ export default function TroveView({
       menu={{
         leading: () => (
           <>
-            <OnMount run={openMenu} />
             <TroveHeadingMenuRows
               wallet={effectiveOwner ?? null}
               troveId={troveId}
@@ -791,12 +823,13 @@ export default function TroveView({
         exports: troveExports({
           trove: troveData,
           liveState,
-          prices,
-          debtInFront,
-          trovesAhead,
+          prices: heldPrices,
+          // A dormant Trove is outside the queue the read counts.
+          debtInFront: troveData.isZombie ? null : queue.debtInFront,
+          trovesAhead: queue.trovesAhead,
           events: tl.sortedEvents,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
-          reading: troveData.status === "open" && (!menuOpened || queueReading),
+          reading: queue.loading,
         }),
       }}
       identityText={identityText}
@@ -807,9 +840,12 @@ export default function TroveView({
     <TroveFirstView
       trove={troveData}
       liveState={liveState}
-      prices={prices}
+      prices={heldPrices}
+      priceRow={contractPrice ? contractPriceInput(contractPrice) : undefined}
       // A closed Trove's strip: its closing row's prices, muted.
       againstHolding={againstHolding}
+      queue={shutdown ? null : queue}
+      shutDown={shutdown != null}
       priceAssets={closing?.assets ?? stripAssets}
       {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
       priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}

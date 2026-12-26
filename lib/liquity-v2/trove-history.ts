@@ -25,7 +25,7 @@ export interface TroveHistory<E> {
   peak: Told<{ coll: number; debt: number }>;
   /** The index's count, and the debt the redemptions cleared. */
   redeemed: Told<{ count: number; debtCleared: number; times: number[] }>;
-  /** The interest, delegate fees and upfront fees the Trove has been
+  /** The interest, management fees and upfront fees the Trove has been
    *  charged: what left its debt or is still in it, less what it borrowed. */
   interest: Told<{ amount: number }>;
   /** The owner's rate changes. */

@@ -17,8 +17,10 @@ export function useBranchShutdown(
 ): BranchShutdownState | null {
   const [live, setLive] = useState<BranchShutdownLive | null>(null);
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
-  // the catalog's record draws alone.
-  const fixture = usePageFixture() != null;
+  // the catalog's record draws, with the fixture's answer where it holds one.
+  const page = usePageFixture();
+  const fixture = page != null;
+  const answer = fixture ? (page.shutdown ?? null) : live;
   useEffect(() => {
     if (fixture || !enabled || !branch) return;
     let cancelled = false;
@@ -34,7 +36,7 @@ export function useBranchShutdown(
     };
   }, [protocol, branch, enabled, fixture]);
   return useMemo(
-    () => (enabled ? branchShutdownState(recordedShutdown(protocol, branch), live) : null),
-    [protocol, branch, enabled, live],
+    () => (enabled ? branchShutdownState(recordedShutdown(protocol, branch), answer) : null),
+    [protocol, branch, enabled, answer],
   );
 }

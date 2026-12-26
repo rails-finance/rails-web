@@ -1,0 +1,148 @@
+// Run by scripts/test/wallet-shutdown-risk.test.mjs through tsx: the wallet page
+// (WalletView) over three made-up Troves, a Liquity V2 WETH Trove and an
+// Asymmetry tBTC Trove on branches shut down with their pools still holding
+// collateral, the second past its liquidation line, and a healthy Asymmetry one
+// on a live branch. The rows are the Trove pages' saved samples'. Prints the
+// page's markup, once with the two shut-down Troves and once with none.
+import * as React from "react";
+import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+
+// The app's .tsx compiles to `React.createElement` under tsx.
+globalThis.React = React;
+const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+Module._extensions[".yaml"] = (m, filename) => {
+  m.exports = parseContent(readFileSync(filename, "utf8"));
+};
+const { WalletView } = await import("@/components/wallet/wallet-view");
+const { shutDownTrove } = await import("@/lib/wallet/trove-shutdown");
+const { branchShutdownState } = await import("@/lib/liquity-fork/shutdown");
+const h = React.createElement;
+
+const saved = (at) => JSON.parse(readFileSync(new URL(`../fixtures/${at}`, import.meta.url), "utf8"));
+const v2Row = saved("liquity-v2-trove-page/shutdown.json").troves.data[0];
+const asymRow = saved("liquity-fork-trove-page/asymmetry-sample.json").trove;
+
+const WALLET = "0x5a7e00000000000000000000000000000000c0de";
+const shut = branchShutdownState(null, {
+  shutDown: true,
+  at: 1_797_120_000,
+  raw: "1797120000",
+  source: { contract: "TroveManager", address: `0x${"0".repeat(40)}`, call: "shutdownTime()", block: 26_635_239 },
+});
+
+/** A Trove at a collateral ratio, with the buffer its family's head read works
+ *  out from it (1 − minimum ÷ ratio). */
+function trove({ family, familyName, card, id, ratio, minimum, debtUsd }) {
+  const symbol = card.row.collateralType;
+  return {
+    chain: 1,
+    family,
+    familyName,
+    market: `${symbol} Trove`,
+    positionId: id,
+    href: `/ethereum/${family}/${id}`,
+    status: "open",
+    card,
+    headRead: "read",
+    debtUsd,
+    collateralUsd: debtUsd * ratio,
+    usdOwnOracle: true,
+    buffer: 1 - minimum / ratio,
+    riskFigure: { value: `${(ratio * 100).toFixed(1)}% CR`, label: `liquidates below ${minimum * 100}%` },
+    liquidatable: ratio < minimum,
+    debtRate: 0.05,
+  };
+}
+
+const v2 = trove({
+  family: "liquity-v2",
+  familyName: "Liquity V2",
+  card: { kind: "liquity-v2", row: v2Row, prices: { weth: 3000 } },
+  id: "v2-shut",
+  // Past its line at the market's price: the page may not say so.
+  ratio: 1.05,
+  minimum: 1.1,
+  debtUsd: v2Row.debt.current,
+});
+const asymmetry = (id, ratio) =>
+  trove({
+    family: "asymmetry",
+    familyName: "Asymmetry",
+    // Its card works the ratio out of the row's price.
+    card: {
+      kind: "asymmetry",
+      row: {
+        ...asymRow,
+        id,
+        priceUsd: (asymRow.debt * ratio) / asymRow.collateral,
+        collateralUsd: asymRow.debt * ratio,
+        collateralRatio: ratio,
+      },
+    },
+    id,
+    ratio,
+    minimum: 1.2,
+    debtUsd: asymRow.debt,
+  });
+
+const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+
+function page(positions) {
+  const slugs = [...new Set(positions.map((p) => p.family))];
+  const read = {
+    address: WALLET,
+    positions,
+    families: slugs.map((id) => ({
+      id,
+      name: positions.find((p) => p.family === id).familyName,
+      chain: 1,
+      positions: positions.filter((p) => p.family === id).length,
+      open: positions.filter((p) => p.family === id).length,
+      headRead: "read",
+      ms: 0,
+      reads: 0,
+    })),
+    total: positions.length,
+    readAt: 1_797_500_000,
+    serverMs: 0,
+    ms: 0,
+    held: slugs.map((slug) => ({
+      slug,
+      name: positions.find((p) => p.family === slug).familyName,
+      positions: positions.filter((p) => p.family === slug).length,
+      testnet: false,
+    })),
+  };
+  const view = h(WalletView, {
+    address: WALLET,
+    ensName: null,
+    read,
+    cow: null,
+    liquidity: null,
+    notRead: [],
+    back: null,
+  });
+  return renderToStaticMarkup(
+    h(
+      AppRouterContext.Provider,
+      { value: router },
+      h(
+        PathnameContext.Provider,
+        { value: `/wallet/${WALLET}` },
+        h(SearchParamsContext.Provider, { value: new URLSearchParams() }, view),
+      ),
+    ),
+  );
+}
+
+const healthy = shutDownTrove(asymmetry("asym-healthy", asymRow.collateralRatio), null);
+process.stdout.write(
+  JSON.stringify({
+    shut: page([healthy, shutDownTrove(asymmetry("asym-shut", 1.15), shut), shutDownTrove(v2, shut)]),
+    live: page([healthy, shutDownTrove(v2, null)]),
+  }),
+);

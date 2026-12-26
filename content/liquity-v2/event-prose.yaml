@@ -608,7 +608,7 @@ L2_words:
   liquidates_at: |-
     Liquidates at
   delegate_fee: |-
-    Delegate's fee
+    Management fee
   max_ltv: |-
     Max LTV
   critical_ratio: |-
@@ -773,13 +773,18 @@ trove_words:
     How many of the {coll_symbol} branch's Troves pay a lower interest rate and stand ahead of this one for redemption.
   card_tip_costs: |-
     A year's interest at today's rate: the debt times the annual interest rate. It moves with the rate and the debt.
+  card_tip_costs_fee: |-
+    A year's interest and management fee at today's rates: the debt times the two together. It moves with the rates and the debt.
+  card_tip_costs_fee_unread: |-
+    The delegate's management fee isn't in it: the events on this page do not state it.
   card_tip_liquidates_at: |-
     The {coll_symbol} price at which the Trove's {ratio_text} meets the branch's {limit_text}: the debt times the {limit_short}, divided by the collateral.
   card_tip_liquidates_at_ltv: |-
     The {coll_symbol} price at which the Trove's LTV reaches the branch's Max LTV: the debt divided by the collateral times the Max LTV.
   # An open Trove on a shut-down branch (ui-jobs 612): the heads that stay,
-  # in the state they are in. Interest stopped at the shutdown; whether the
-  # Trove can be liquidated has not been read.
+  # in the state they are in. Interest stopped at the shutdown. The ratio's
+  # tip here is for a branch whose pools were emptied; elsewhere the Trove
+  # can still be liquidated and the usual tip stands.
   card_tip_collateral_shutdown: |-
     The {coll_symbol} the Trove records against its debt.
   card_tip_debt_shutdown: |-
@@ -982,12 +987,19 @@ trove_words:
     LTV
   first_view_tip_ltv: |-
     Loan to value: the debt as a share of the collateral's value. At {max_ltv} the Trove can be liquidated.
+  # Added to the LTV's and the drop's tips on a shut-down branch.
+  first_view_tip_contract_price: |-
+    It uses the price the {coll_symbol} branch's contracts take, which can differ from the market's.
   first_view_tip_ltv_unknown: |-
     Loan to value: the debt as a share of the collateral's value. At the branch's maximum the Trove can be liquidated.
   first_view_rate: |-
     Interest rate
   first_view_tip_rate: |-
     The yearly rate the owner set. When BOLD is redeemed, the Troves with the lowest rates pay first.
+  first_view_tip_delegate_fee: |-
+    The delegate charges the management fee, a yearly share of the debt, on top.
+  first_view_tip_rate_delegate: |-
+    The yearly rate the Trove's delegate set, the same for every Trove in its batch. When BOLD is redeemed, the Troves with the lowest rates pay first.
   first_view_drop: |-
     Liquidates on a drop of
   first_view_tip_drop: |-
@@ -998,8 +1010,29 @@ trove_words:
     Interest per year
   first_view_tip_yearly: |-
     What the debt costs over a year at today's rate. It is added to the debt as it accrues.
+  first_view_room: |-
+    Room to borrow
   first_view_tip_yearly_fee: |-
-    What the debt costs over a year at today's rate, the delegate's fee included. It is added to the debt as it accrues.
+    What the debt costs over a year at today's rate, the management fee included. It is added to the debt as it accrues.
+  # The Trove's place in its branch's redemption queue; the headings' tips are
+  # card_tip_debt_in_front and card_tip_troves_in_front above.
+  first_view_debt_in_front: |-
+    Debt in front
+  first_view_troves_in_front: |-
+    Troves in front
+  first_view_queue_unread: |-
+    The redemption queue was not read, so this figure is not shown.
+  # In their place on a dormant Trove, which is outside that queue.
+  first_view_redemption: |-
+    Redemption
+  first_view_tip_redemption: |-
+    A redemption took this Trove below the branch's minimum debt, so it stands outside the queue. Of a branch's dormant Troves, a redemption reaches only the last one it left dormant, and takes that one first.
+  first_view_queue_share: |-
+    Share of the queue in front
+  first_view_redemption_first: |-
+    Redeemed first
+  first_view_redemption_none: |-
+    Not redeemable
   first_view_map_tip: |-
     A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.
   first_view_full_map: |-

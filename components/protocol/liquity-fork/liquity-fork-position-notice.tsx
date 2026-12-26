@@ -8,7 +8,7 @@
 // Explanation (Basedollar) say it once.
 
 import type { ReactNode } from "react";
-import { AmountText } from "@/components/shared/amount-text";
+import { dormantStatement } from "@/components/protocol/liquity-family/dormant-notice";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
@@ -23,43 +23,18 @@ import { forkLiquidationReserve } from "@/lib/shared/liquity-fork-ops";
 
 type Chain = LiquityForkTroveChainResponse;
 
-/** A dormant Trove, else null. The TroveManager points its next redemption at
- *  one dormant Trove, lastZombieTroveId, while that Trove owes debt; no
- *  redemption reaches any other. */
-export function forkDormantStatement(chain: Chain): ReactNode {
-  if (chain.status !== "zombie") return null;
-  const terms = liquityFamilyTerms(chain.protocol);
-  const reserve = forkLiquidationReserve(chain.protocol);
-  return chain.entireDebt > 0 ? (
-    <span key="zombie">
-      A partial redemption left this Trove below the branch&rsquo;s minimum debt, which makes it{" "}
-      <H>{terms.dormantText}</H>: out of the rate-ordered redemption queue.{" "}
-      {chain.redeemedFirst ? (
-        <>
-          The TroveManager holds it as the branch&rsquo;s last {terms.dormantNoun} (lastZombieTroveId), so the next
-          redemption on the branch takes it first.
-        </>
-      ) : (
-        <>
-          A redemption reaches only the {terms.dormantNoun} the TroveManager holds as lastZombieTroveId, and that is
-          another Trove, so no redemption reaches this one.
-        </>
-      )}{" "}
-      The owner can close it to take back the collateral
-      {reserve ? <> and the {reserve} liquidation reserve</> : null}, or borrow back above the minimum to rejoin the
-      queue.
-    </span>
-  ) : (
-    <span key="zombie">
-      Redemption cancelled all of its debt, which leaves it <H>{terms.dormantText}</H>: outside the redemption queue.
-      With no debt, a redemption cannot reach it and there is nothing to liquidate. Closing the Trove returns the{" "}
-      <H>
-        <AmountText value={chain.entireColl} /> {chain.symbol}
-      </H>
-      {reserve ? <> and the {reserve} liquidation reserve</> : null} to the owner.
-    </span>
-  );
-}
+/** A dormant Trove, else null. */
+export const forkDormantStatement = (chain: Chain): ReactNode =>
+  chain.status !== "zombie"
+    ? null
+    : dormantStatement({
+        protocol: chain.protocol,
+        coll: chain.entireColl,
+        symbol: chain.symbol,
+        owes: chain.entireDebt > 0,
+        redeemedFirst: chain.redeemedFirst,
+        reserve: forkLiquidationReserve(chain.protocol),
+      });
 
 /** The branch's total ratio, with what follows where it is under its critical
  *  one; null where the read gave none. The docs name the ratios TCR and CCR
@@ -140,7 +115,11 @@ export function LiquityForkPositionNotice({
   const live = chain && !chain.chainStale ? chain : null;
   // A shut-down branch takes no borrowing and no queued redemption, so its
   // record takes the place of the live read's warnings.
-  const waiting = surplusWaiting(surplus, v.collateralType);
+  const waiting = surplusWaiting(
+    surplus,
+    v.collateralType,
+    v.priceUsd != null ? { usd: v.priceUsd, name: "the branch's PriceFeed price", stale: v.priceStale === true } : null,
+  );
   const said = waiting.length
     ? waiting
     : shutdown

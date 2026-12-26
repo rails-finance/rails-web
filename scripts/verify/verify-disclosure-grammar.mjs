@@ -887,7 +887,7 @@ if (inPart(MAPLE)) {
 // ── 6. ui-jobs 330: the event sheet's words ──────────────────────────────
 // Each subject is an event opened by its `?at=` landing; `rows` are the Risk
 // and Limits rows in order, `params` the breakdown's rows, `optional` the rows
-// a sheet draws only where they apply (a batch's delegate fee, eMode).
+// a sheet draws only where they apply (a batch's management fee, eMode).
 // `panels: false`: a sheet that states its two sides alone (Moonwell).
 const SHEET_WORDS_SUBJECTS = [
   {
@@ -900,7 +900,7 @@ const SHEET_WORDS_SUBJECTS = [
     risk: ["LTV", "Liquidates at"],
     limits: ["Interest Rate"],
     params: ["Max LTV", "Critical Collateral Ratio (CCR)"],
-    optional: ["Delegate's fee"],
+    optional: ["Management fee"],
     // The liquidation reserve, a footnote under Risk and Limits (ui-jobs 388).
     note: /^0\.0375 WETH \(\$[\d,.]+\) held as the liquidation reserve$/,
   },

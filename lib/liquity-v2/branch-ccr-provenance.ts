@@ -52,6 +52,13 @@ const priceRow = (s: LiquityV2BranchCcr): ProvInput => ({
       : `block ${blockOf(s.blockNumber)}; fetchPrice did not answer`,
   contract: pf(s),
 });
+/** The price a shut-down branch's contracts use, as the row "price" of a
+ *  Trove's figures. */
+export const contractPriceInput = (s: LiquityV2BranchCcr): ProvInput => ({
+  ...priceRow(s),
+  label: "price",
+  note: `${priceLabel(s)} at block ${blockOf(s.blockNumber)}, the price a liquidation takes`,
+});
 const constRow = (s: LiquityV2BranchCcr, name: "CCR" | "SCR" | "MCR" | "BCR", raw: string): ProvInput => ({
   label: `BorrowerOperations.${name}()`,
   value: `${raw} (${pct(Number(raw) / 1e18, 0)})`,

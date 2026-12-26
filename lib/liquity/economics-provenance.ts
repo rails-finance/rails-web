@@ -174,7 +174,7 @@ export const troveCollSeizedProv = (parts: SeizedParts): Provenance => ({
 export const troveInterestPaidProv = (terms: InterestTerms): Provenance => ({
   ...flow({
     summary:
-      "Interest and fees paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove was charged over its life.",
+      "Interest and fees paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, management fees and upfront borrowing fees the trove was charged over its life.",
     formula: "(repaid + redeemed + liquidated) − borrowed",
   }),
   inputs: termRows(terms),
@@ -198,19 +198,19 @@ export const troveOpenedProv = (block: number | undefined, txHash: string | unde
 export const troveInterestToDateProv = (terms: InterestTerms, debtNow: number): Provenance => ({
   ...flow({
     summary:
-      "Interest and fees charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
+      "Interest and fees charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, management fees and upfront borrowing fees the trove has been charged.",
     formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
   }),
   inputs: termRows(terms, debtNow),
 });
 
 /** The overview's interest on the Liquity V2 forks: the Lifetime flows
- *  replay's interest and delegate fees, event by event. */
+ *  replay's interest and management fees, event by event. */
 export const troveInterestReplayedProv = (open: boolean, times: Times): Provenance => ({
   ...flow({
     summary: open
-      ? "Interest to the last event — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees up to the trove's last recorded event."
-      : "Interest paid — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees over the trove's life.",
+      ? "Interest to the last event — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and management fees up to the trove's last recorded event."
+      : "Interest paid — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and management fees over the trove's life.",
     formula: "Σ (debt after − debt before − operation − upfront fee − redistributed debt)",
   }),
   ...added(times),

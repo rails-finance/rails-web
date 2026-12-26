@@ -23,16 +23,24 @@ const { LiquityForkFirstView } = await import("@/components/protocol/liquity-for
 const { LiquityForkPositionNotice } = await import("@/components/protocol/liquity-fork/liquity-fork-position-notice");
 const { PositionNoticeBox } = await import("@/components/protocol/liquity-family/position-notice-box");
 const { redistributionWaiting } = await import("@/components/protocol/liquity-family/redistribution-waiting");
+const { ShutdownBullet } = await import("@/components/protocol/liquity-family/shutdown-bullet");
+const { branchShutdownState } = await import("@/lib/liquity-fork/shutdown");
+const { dormantStatement } = await import("@/components/protocol/liquity-family/dormant-notice");
 const { liquityV2Redistribution } = await import("@/lib/liquity-v2/redistribution");
 const { LiquityV1PositionNotice } = await import("@/components/protocol/liquity-v1/liquity-v1-position-notice");
 const { LiquityV1FirstView } = await import("@/components/protocol/liquity-v1/liquity-v1-first-view");
 const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
 );
-const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
+const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
+  "@/components/protocol/liquity-fork/liquity-fork-risk-slot"
+);
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
-const { liquityFlowTimeline } = await import("@/lib/shared/liquity-flows");
+const { recordedShutdown, shutdownDateProv } = await import("@/lib/shared/liquity-family-shutdown");
+const { liquityRedemptionOutcome } = await import("@/lib/liquity/economics-explanation");
+const { liquityForkTroveToMarkdown } = await import("@/lib/shared/liquity-fork-position-markdown");
+const { liquityFlowTimeline, liquityLiqLevel } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
 const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
 const h = React.createElement;
@@ -240,14 +248,15 @@ const text = (el) =>
     .trim();
 const markup = (el) => renderToStaticMarkup(el);
 
-function fork(protocol, s, live, history = null, more = {}) {
+function fork(protocol, s, live, history = null, more = {}, over = {}) {
   const v = viewFromForkSummary(protocol, summary(s));
-  const c = live ? chain(protocol, v.collateralType, live) : null;
+  const c = live ? chain(protocol, v.collateralType, live, over) : null;
   const el = h(LiquityForkFirstView, {
     protocol,
     v,
     live: c ? liveFromForkChain(c) : null,
-    panel: c ? liquityForkPanelColumns(c) : undefined,
+    panel: c ? liquityForkPanelColumns(c, v.isBatched ? (more.delegateFee ?? null) : undefined) : undefined,
+    room: c ? forkRoomToBorrow(c) : null,
     priceAssets: assets,
     readBlock: c?.blockNumber ?? null,
     menu: null,
@@ -268,8 +277,51 @@ function notice(protocol, s, live, over = {}, surplus = null) {
 const V1_CHAIN = JSON.parse(
   readFileSync(new URL("../fixtures/liquity-v1-trove-page/sample.json", import.meta.url), "utf8"),
 ).chain;
-function v1Notice(over, surplus = null) {
-  const el = h(LiquityV1PositionNotice, { chain: over ? { ...V1_CHAIN, ...over } : null, surplus });
+function v1Notice(over, surplus = null, priceUsd = null) {
+  const el = h(LiquityV1PositionNotice, { chain: over ? { ...V1_CHAIN, ...over } : null, surplus, priceUsd });
+  return { text: text(el), html: markup(el) };
+}
+
+// A delegate the names list has, and one it does not.
+const ARM = JSON.parse(readFileSync(new URL("../../data/batch-managers.json", import.meta.url), "utf8"))
+  .batch_managers[0].address;
+const OTHER = "0x00000000000000000000000000000000000000d1";
+const surplusOf = (claimable) => ({
+  surplus: claimable,
+  surplusRaw: "1",
+  claimable,
+  claimableRaw: "1",
+  decimals: 18,
+  pool: OTHER,
+  blockNumber: 1,
+  claimed: null,
+});
+function dormant(redeemedFirst, owes = true) {
+  const said = [
+    dormantStatement({
+      protocol: "liquity-v2",
+      coll: 1.5,
+      symbol: "WETH",
+      owes,
+      redeemedFirst,
+      reserve: "0.0375 ETH",
+    }),
+  ];
+  const el = h(PositionNoticeBox, { said });
+  return { text: text(el), html: markup(el) };
+}
+
+const shutLive = () =>
+  branchShutdownState(null, {
+    shutDown: true,
+    at: 1797120000,
+    raw: "1797120000",
+    source: { contract: "TroveManager", address: OTHER, call: "shutdownTime()", block: 1 },
+  });
+function shutNotice(protocol, symbol, debtSymbol) {
+  const state = shutLive();
+  const said = [h(ShutdownBullet, { key: "s", protocol, state, symbol, debtSymbol, coll: 10, debt: 2500 })];
+  const el = h(PositionNoticeBox, { said });
   return { text: text(el), html: markup(el) };
 }
 
@@ -323,10 +375,11 @@ const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
 // Liquity V2's own overview, its Trove's rate set by a delegate no longer
 // maintained (data/batch-managers.json).
 const { TroveFirstView } = await import("@/components/trove/TroveFirstView");
-const v2 = (over = {}) => {
+const V2_ID = "10851767869639799745630534548176706472384436299647911680437434736210555500720";
+const v2 = (over = {}, queue = undefined, more = {}) => {
   const el = h(TroveFirstView, {
     trove: {
-      id: "10851767869639799745630534548176706472384436299647911680437434736210555500720",
+      id: V2_ID,
       status: "open",
       collateralType: "wstETH",
       assetType: "BOLD",
@@ -338,6 +391,7 @@ const v2 = (over = {}) => {
       ...over,
     },
     prices: { wsteth: 3600 },
+    ...(queue !== undefined ? { queue } : {}),
     priceAssets: [],
     menu: null,
     flowTimeline: null,
@@ -346,9 +400,71 @@ const v2 = (over = {}) => {
     whole: false,
     map: null,
     mapHref: null,
+    ...more,
   });
   return { text: text(el), html: markup(el) };
 };
+
+// The markdown export's lines on a liquidation, on a shut-down branch.
+function shutMarkdown(protocol, protocolLabel, debtSymbol, shutdown) {
+  const view = viewFromForkSummary(protocol, summary({ collateralType: "tBTC" }));
+  const md = liquityForkTroveToMarkdown({
+    protocolLabel,
+    debtSymbol,
+    view,
+    chain: chain(protocol, "tBTC", 18),
+    events: [],
+    shutdown,
+    generatedAt: new Date(1797200000000),
+  });
+  return md.split("\n").filter((l) => /Liquidation price:|LTV:/.test(l)).length;
+}
+
+// 1,000 BOLD redeemed for 0.5 WETH, repriced at $1,450.
+const redemptionOutcome = (shutDown) =>
+  renderToStaticMarkup(
+    liquityRedemptionOutcome(
+      {
+        redemption: {
+          totalDebtCleared: 1000,
+          totalCollateralLost: 0.5,
+          totalCollateralValueAtRedemption: 990,
+          realizedPL: 10,
+        },
+      },
+      1450,
+      "Net to the borrower:",
+      shutDown,
+    ),
+  )
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'");
+
+// One borrow, the branch shut down on day 10, read on day 20.
+function shutLevels() {
+  const at = 86400 * 100;
+  const shutdownAt = at + 86400 * 10;
+  const event = {
+    id: "o",
+    tx: "0x1",
+    ts: at,
+    block: 1000,
+    kind: "adjust",
+    price: 2000,
+    rate: 5,
+    fee: 0,
+    collAfter: 10,
+    debtAfter: 10000,
+    collOp: 10,
+    debtOp: 10000,
+  };
+  const level = (endsAtShutdown) => {
+    const l = liquityLiqLevel([event], { collateralType: "WETH", now: at + 86400 * 20, shutdownAt, endsAtShutdown });
+    return { end: l.end, days: l.points.length, last: l.points.at(-1)[1] };
+  };
+  // 110% of the debt with ten days' interest, over 10 WETH.
+  return { on: level(false), emptied: level(true), atShut: (10000 * (1 + (0.05 * 10) / 365) * 1.1) / 10 };
+}
 
 process.stdout.write(
   JSON.stringify({
@@ -362,6 +478,121 @@ process.stdout.write(
     }),
     asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
     v2Deprecated: v2(),
+    ...Object.fromEntries(
+      Object.entries({
+        v2Queue: [{}, {}],
+        v2QueueZero: [{}, { debtInFront: 0, trovesAhead: 0 }],
+        v2QueueReading: [{}, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null, loading: true }],
+        v2QueueUnread: [{}, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null }],
+        v2DormantFirst: [{ isZombie: true }, { lastZombieTroveId: V2_ID }],
+        v2DormantOther: [{ isZombie: true }, {}],
+        v2DormantUnread: [{ isZombie: true }, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null }],
+        v2DormantReading: [{ isZombie: true }, { lastZombieTroveId: null, loading: true }],
+        v2QueueNoTotal: [{}, { queueDebtTotal: null }],
+        v2Delegate: [{ batch: { isMember: true, manager: ARM, managementFee: 0.1 } }, {}],
+        v2OwnRate: [{ batch: { isMember: false, manager: null } }, {}],
+        v2DelegateFree: [{ batch: { isMember: true, manager: OTHER, managementFee: 0 } }, {}],
+        v2QueueClosed: [{ status: "closed" }, {}],
+      }).map(([name, [over, answer]]) => [
+        name,
+        v2(over, {
+          debtInFront: 2_700_000,
+          trovesAhead: 1041,
+          queueDebtTotal: 10_800_000,
+          lastZombieTroveId: "0",
+          loading: false,
+          ...answer,
+        }),
+      ]),
+    ),
+    asymmetryQueueZero: fork("asymmetry", { collateralType: "tBTC" }, 18, null, {}, { debtInFront: 0, trovesAhead: 0 }),
+    asymmetryQueueUnread: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        debtInFront: null,
+        trovesAhead: null,
+      },
+    ),
+    asymmetryDormantFirst: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        status: "zombie",
+        redeemedFirst: true,
+        debtInFront: 0,
+        trovesAhead: 0,
+      },
+    ),
+    asymmetryDormantOther: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        status: "zombie",
+        debtInFront: null,
+        trovesAhead: null,
+      },
+    ),
+    asymmetryDormantUnread: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        status: "zombie",
+        redeemedFirst: null,
+      },
+    ),
+    // The listing's debt behind a borrow.
+    asymmetryLagging: fork("asymmetry", { collateralType: "tBTC", debt: 0 }, 0, null, { livePending: true }),
+    asymmetryDelegate: fork("asymmetry", { collateralType: "tBTC", isBatched: true, delegate: OTHER }, 18, null, {
+      delegateFee: { pct: 0.25, at: { block: 1, txHash: "0x1" } },
+    }),
+    asymmetryDelegateUnread: fork("asymmetry", { collateralType: "tBTC", isBatched: true, delegate: OTHER }, 18),
+    asymmetryDelegateUnnamed: fork("asymmetry", { collateralType: "tBTC", isBatched: true }, 18),
+    v1TrovesUnread: v1({}, null, null, { ...V1_CHAIN, trovesAhead: null }),
+    v2Shut: v2({ batch: { isMember: true, manager: ARM, managementFee: 0.1 } }, null, {
+      shutDown: true,
+      prices: { wsteth: 3000 },
+    }),
+    v2ShutUnread: v2({}, null, { shutDown: true, prices: {} }),
+    asymmetryShut: fork("asymmetry", { collateralType: "tBTC" }, 18, null, { shutdown: shutLive() }),
+    asymmetryShutNotice: shutNotice("asymmetry", "tBTC", "USDaf"),
+    shutLevels: shutLevels(),
+    shutOutcome: [false, true].map(redemptionOutcome),
+    shutExport: {
+      ebisuReceipt: shutdownDateProv("ebisu", "sUSDe", branchShutdownState(recordedShutdown("ebisu", "sUSDe"), null))
+        .summary,
+      live: shutMarkdown("asymmetry", "Asymmetry", "USDaf", shutLive()),
+      emptied: shutMarkdown("asymmetry", "Asymmetry", "USDaf", {
+        ...shutLive(),
+        record: { by: "admin", shutdown: { at: 1, tx: "0x1", block: 1 }, withdrawal: { at: 2, tx: "0x2", block: 2 } },
+      }),
+    },
+    v2ShutNotice: shutNotice("liquity-v2", "WETH", "BOLD"),
+    dormantFirst: dormant(true),
+    dormantOther: dormant(false),
+    dormantUnread: dormant(null),
+    dormantNoDebt: dormant(null, false),
+    v1Surplus: v1Notice({}, surplusOf(2), 3000),
+    v1SurplusUnpriced: v1Notice({}, surplusOf(2)),
+    noticeSurplusUnpriced: notice(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0, priceUsd: null },
+      0,
+      {},
+      surplusOf(0.004),
+    ),
     v2NoDebt: v2({ debt: { current: 0, peak: 12000 }, batch: { isMember: false, manager: null } }),
     v2OwesOnly: v2({ collateral: { amount: 0, peakAmount: 10 } }),
     v2Closed: v2({ status: "closed" }),
@@ -490,22 +721,35 @@ process.stdout.write(
     v1KeptNone: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
       ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2000.004 },
     }),
-    carried: Object.fromEntries(
-      [
-        ["v1", "ETH", "LUSD"],
-        ["v2", "WETH", "BOLD"],
-      ].map(([family, collSymbol, debtSymbol]) => {
-        const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
-          collSymbol,
-          debtSymbol,
-          family,
-          now: T0 + 9 * 86400,
-          dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
-          live: null,
-        });
-        return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
-      }),
-    ),
+    carried: {
+      ...Object.fromEntries(
+        [
+          ["v1", "ETH", "LUSD"],
+          ["v2", "WETH", "BOLD"],
+        ].map(([family, collSymbol, debtSymbol]) => {
+          const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
+            collSymbol,
+            debtSymbol,
+            family,
+            now: T0 + 9 * 86400,
+            dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
+            live: null,
+          });
+          return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
+        }),
+      ),
+      panel: Object.fromEntries(
+        [
+          ["active", {}],
+          ["zombie", { status: "zombie", redeemedFirst: null }],
+        ].map(([k, over]) => [
+          k,
+          liquityForkPanelColumns(chain("asymmetry", "tBTC", 18, over))
+            .flat()
+            .map((r) => (r.value === "—" ? `${r.id} —` : r.value == null ? `${r.id} blank` : r.id)),
+        ]),
+      ),
+    },
     v1LiveBand: v1({}, null, null, { ...V1_CHAIN, recoveryMode: true, tcr: V1_CHAIN.icr + 0.05 }),
     noticeDebtAlone: v1Notice({ pendingEthReward: 0, pendingLusdReward: 512.25 }),
   }),

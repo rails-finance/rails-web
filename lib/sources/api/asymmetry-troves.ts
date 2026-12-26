@@ -42,6 +42,8 @@ export interface AsymmetryTroveSummary {
   interestRate: number;
   /** Managed by an interest-batch manager. */
   isBatched: boolean;
+  /** That manager's address, where the route gives it. */
+  delegate?: string | null;
   lastActivityAt: number;
   /** The Trove's OWN transactions (distinct tx; redemptions + liquidations
    *  excluded — third parties act in those), from the route's events-MV
@@ -105,7 +107,7 @@ export interface RawAsymmetryTroveRow {
     redemptionCount?: number;
     liquidationCount?: number;
   };
-  batch: { isMember: boolean };
+  batch: { isMember: boolean; manager?: string | null };
   formerHolders?: ForkFormerHolder[];
   changedHands?: boolean;
   nftTransfers?: ForkNftTransfer[];
@@ -140,6 +142,7 @@ export function buildAsymmetryTroveRows(
       peakDebt: r.debt.peak,
       interestRate: r.metrics.interestRate,
       isBatched: r.batch.isMember,
+      delegate: r.batch.isMember ? (r.batch.manager ?? null) : null,
       lastActivityAt: r.activity.lastActivityAt,
       txCount: r.activity.transactionCount ?? 0,
       liquidationCount: r.activity.liquidationCount ?? 0,

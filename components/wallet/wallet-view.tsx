@@ -81,6 +81,7 @@ import {
   type WalletSection,
   type WalletTotal,
 } from "@/lib/wallet/wallet-sections";
+import { unstatedRiskLine } from "@/lib/wallet/trove-shutdown";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { walletPositionAssetKeys } from "@/lib/wallet/aim-assets";
@@ -159,6 +160,7 @@ function Totals({
   const ratedUsd = rated.reduce((s, p) => s + p.debtUsd!, 0);
   const rate = ratedUsd > 0 ? rated.reduce((s, p) => s + p.debtUsd! * p.debtRate!, 0) / ratedUsd : null;
   const closest = closestToLiquidation(sections);
+  const unstated = unstatedRiskLine(sections.filter((s) => !s.testnet).flatMap((s) => s.open));
   return (
     <section aria-label="Totals" data-wallet-tiles="" data-anatomy="W2">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -190,6 +192,11 @@ function Totals({
           }
         />
       </div>
+      {unstated && (
+        <p className="mt-2 text-xs text-rb-500" data-wallet-risk-unstated="">
+          {unstated}
+        </p>
+      )}
       {gaps.length > 0 ? (
         gaps.map((g) => (
           <p key={g} className="mt-2 text-xs text-rb-500" data-wallet-total-gap="">
@@ -235,6 +242,7 @@ function Section({
   status?: WalletStatus;
 }) {
   const atRiskCount = s.open.filter(atRisk).length;
+  const unstated = unstatedRiskLine(s.open);
   const id = `wallet-section-${s.slug}`;
   return (
     <section
@@ -259,6 +267,11 @@ function Section({
         )}
       </div>
       <HolderStrip scoped {...s.band} />
+      {unstated && (
+        <p className="mb-3 text-xs text-rb-500" data-wallet-risk-unstated="">
+          {unstated}
+        </p>
+      )}
       <div className="flex flex-col gap-3">
         {s.positions.map((p) => (
           <WalletPositionCard key={`${p.chain}:${p.family}:${p.positionId}`} position={p} />

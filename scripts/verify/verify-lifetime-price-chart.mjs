@@ -113,8 +113,11 @@
 // of the sUSDS price, today the card's, no level, the how-to-read naming chi.
 // The forks and Polaris (step 6, `level`, `checkLevelView`): Ebisu WBTC 3876
 // (liquidated) and weETH 1065 (closed), whose level steps by the two minimums'
-// ratio on 4 Jan 2026, Ebisu stcUSD 6774 (open on a shut-down branch: the
-// overview states no "Liquidation price" and the level ends on the shutdown's day, ui-jobs 612) and Basedollar cbETH 6846 (open:
+// ratio on 4 Jan 2026, Ebisu stcUSD 6774 (open on a shut-down branch
+// whose pools the admin emptied, the one case where a shutdown ends
+// liquidation: the overview states no "Liquidation price" and the level ends on
+// the shutdown's day), the made-up Liquity V2 sample `shutdown` (its pool still
+// holds collateral: the level runs to today, the overview's) and Basedollar cbETH 6846 (open:
 // today's level the card's "Liquidates at"), Asymmetry ysyBOLD 4577, scrvUSD 2145
 // and Basedollar wstETH 1150 (closed: the level ends that day), Polaris USDp
 // 2420 and GOLDp 18 (open: today's level the card's price × 115 % ÷ its ratio),
@@ -950,6 +953,34 @@ const PAGES = [
         "115% Minimum Collateral Ratio (MCR), which no governance log has moved",
         "It ends on 20 Aug 2026, when the branch shut down.",
       ],
+    },
+  },
+  {
+    // Made up, on Ebisu's weETH branch, which its admin shut down and emptied:
+    // the state of 6774 above from a saved sample, with nothing read live.
+    id: "ebisu weeth emptied sample",
+    path: "/ethereum/ebisu/weETH/50000000000000000000000000000000000000000000000000000000000000000000000000001?fixture=sample",
+    lwOnly: true,
+    panes: "value,price",
+    level: {
+      asset: "weETH",
+      card: "liquidates-at",
+      shutdownDay: 20685,
+      help: ["It ends on 20 Aug 2026, when the branch shut down."],
+    },
+  },
+  {
+    // Made up: a WETH Trove as if its branch had shut down on 13 Dec 2026 (day
+    // 20800), its pool still holding collateral.
+    id: "liquity-v2 weth shutdown sample",
+    path: "/ethereum/liquity-v2/trove/WETH/3699940815114150029457769178789936292520336494685621842487556598418101648892?fixture=shutdown",
+    lwOnly: true,
+    panes: "value,price",
+    level: {
+      asset: "WETH",
+      card: "liquidates-at",
+      runsPast: 20800,
+      help: ["Interest stopped on 13 Dec 2026, when the branch shut down."],
     },
   },
   {
@@ -2901,29 +2932,44 @@ async function checkLevelView(page, tag, pg) {
   check(`${tag}: the level is drawn`, pts.length > 0, `${pts.length} days`);
   if (pts.length === 0) return;
   const days = pts.map((p) => p[0]);
-  // A Trove on a shut-down branch (ui-jobs 612: Ebisu since 20 Aug 2026) is
-  // open with no liquidation to state: its card draws no "Liquidates at", and
-  // beside a pane the overview draws a dash under a notice of the shutdown.
-  const shutDown = pane
-    ? /shut it down/.test((await page.locator("[data-trove-position-notice]").allTextContents()).join(" "))
+  // A Trove on a branch whose pools the admin emptied after the shutdown
+  // (Ebisu since 20 Aug 2026) is open with no liquidation to state: its card
+  // draws no "Liquidates at", and beside a pane the overview gives the reason
+  // under a notice of the withdrawal. On any other shut-down branch the Trove
+  // can still be liquidated, and takes an open Trove's checks.
+  const emptied = pane
+    ? /withdrew the pool.s collateral/.test(
+        (await page.locator("[data-trove-position-notice]").allTextContents()).join(" "),
+      )
     : await page
-        .$eval("[data-card-status]", (e) => e.getAttribute("data-card-status") === "shut down")
+        .$eval(
+          "[data-card-status]",
+          (e) =>
+            e.getAttribute("data-card-status") === "shut down" &&
+            /^\s*pool holds 0 /.test(document.querySelector("[data-pool-coll]")?.textContent ?? ""),
+        )
         .catch(() => false);
   const overview = await page
     .locator(
       `:is([data-first-view-figure="Liquidation price"], [data-first-view-figure="Liquidates at"])${OVERVIEW_ONLY}`,
     )
     .evaluateAll((els) => els.map((el) => el.lastElementChild?.textContent?.trim() ?? ""));
-  if (want.card === "liquidates-at" && shutDown) {
+  if (want.runsPast != null)
+    check(
+      `${tag}: the level runs past the shutdown`,
+      Math.max(...days) > want.runsPast,
+      `last ${Math.max(...days)}, shut down on ${want.runsPast}`,
+    );
+  if (want.card === "liquidates-at" && emptied) {
     if (pane)
       check(
-        `${tag}: a shut-down branch's overview states no liquidation price`,
-        overview.length === 1 && overview[0] === "—",
+        `${tag}: an emptied branch's overview states no liquidation price`,
+        overview.length === 1 && overview[0] === "branch shut down",
         JSON.stringify(overview),
       );
     else {
       const rows = await page.$$('[data-panel-row="liquidates-at"]');
-      check(`${tag}: a shut-down branch's card states no "Liquidates at"`, rows.length === 0, `${rows.length} rows`);
+      check(`${tag}: an emptied branch's card states no "Liquidates at"`, rows.length === 0, `${rows.length} rows`);
     }
     // The level stops at the branch's shutdown: nothing is drawn after it.
     check(
@@ -2943,10 +2989,12 @@ async function checkLevelView(page, tag, pg) {
           .textContent({ timeout: 2000 })
           .catch(() => "")
       : "";
+    // The overview rounds the fall down to a whole per cent (`fallText`).
+    const under = 1 - end.line / end.price - parseFloat(drop) / 100;
     if (!card && drop)
       check(
         `${tag}: today's level is the price the overview's "Liquidates on a drop of" names`,
-        end.line != null && end.price > 0 && Math.abs(1 - end.line / end.price - parseFloat(drop) / 100) <= 0.006,
+        end.line != null && end.price > 0 && under > -0.0005 && under < 0.0101,
         `chart ${end.line}, price ${end.price}, overview ${drop}`,
       );
     else

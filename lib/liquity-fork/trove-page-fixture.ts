@@ -15,7 +15,7 @@ import type { LiquityForkTroveSummaryLike } from "../../components/protocol/liqu
 /** The names each fork's `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
 export const FORK_TROVE_FIXTURE_NAMES: Readonly<Record<"ebisu" | "asymmetry", readonly string[]>> = {
   ebisu: ["sample", "closed"],
-  asymmetry: ["sample", "dormant"],
+  asymmetry: ["sample", "dormant", "delegate"],
 };
 
 type Tail = ForkTroveTail<LiquityForkTroveSummaryLike>;

@@ -258,6 +258,9 @@ export interface WalletPosition {
   /** The family's own verdict that the position can be liquidated now
    *  (Compound's isLiquidatable, a health factor under 1). */
   liquidatable?: boolean;
+  /** It can be liquidated and this page cannot say how close it is: it is
+   *  named with the reason (lib/wallet/trove-shutdown.ts, `unstatedRiskLine`). */
+  riskUnstated?: true;
   /** The debt's yearly rate as a fraction, where the family has one, which
    *  the Debt tile weights by `debtUsd`. A yearly rate the protocol stores is
    *  handed as stored; a per-second rate is handed times the seconds in a
