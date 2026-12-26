@@ -60,7 +60,7 @@ const reconcile = (over = {}) => ({
   logsOut: 1,
   refetched: false,
   refetchDiffered: false,
-  lane: "ALCHEMY_URL",
+  lane: "state endpoint",
   fromBlock: 0,
   toBlock: 24_000_000,
   ...over,

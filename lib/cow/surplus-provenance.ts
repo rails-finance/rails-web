@@ -35,6 +35,10 @@ export interface CowCoords {
 
 const tokenName = (c: CowSwapView) => c.token.symbol ?? c.token.address;
 
+/** The unit of a step worked in the surplus token: its base units, and what they are divided by to print. */
+const stepUnit = (c: CowSwapView) =>
+  `${tokenName(c)} base units${c.token.decimals ? ` (÷ 10^${c.token.decimals})` : ""}`;
+
 /** Where settle()'s arguments sit in the transaction's input, for a leaf read from them: a sentence, or "" on a
  *  direct call. Shared with the settlement panel's receipts (settlement-provenance.ts). */
 export function settleCallNote(call: CowSwapView["call"] | undefined, offset: number | undefined): string {
@@ -96,7 +100,7 @@ export function cowSurplusProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCo
         ? `${label} — the ${sym} this buy order did not spend of the most it would pay: the sell amount the wallet's order signed,${part} less what the order sold.`
         : `${label} — the ${sym} this buy order did not spend of the most it would pay: the sell amount the order signed,${part} less what the order sold. The front end that placed the order sets that limit with a slippage allowance, and the adapter sends the unused part to the wallet in the same transaction: one amount.`,
     formula: sell
-      ? `bought − ⌈limit buy × (sold${fee ? " − fee" : ""}) ÷ limit sell⌉`
+      ? `bought − ⌈limit buy × ${fee ? "(sold − fee)" : "sold"} ÷ limit sell⌉`
       : `⌊limit sell × bought ÷ limit buy⌋${fee ? " + ⌊limit fee × bought ÷ limit buy⌋" : ""} − sold`,
     inputs: [
       inputLeaf(c, "limit sell (the order's sellAmount)", c.limit.sell),
@@ -106,8 +110,8 @@ export function cowSurplusProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCo
       logLeaf("sold (Trade log sellAmount)", trade.sell),
       ...(trade.fee !== "0" ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
       logLeaf("bought (Trade log buyAmount)", trade.buy),
-      { label: `the limit, in ${sym}`, value: c.limit.amount, kind: "derived", step: true },
-      { label: `surplus, in ${sym}`, value: c.surplus, kind: "derived", step: true },
+      { label: `the limit, in ${stepUnit(c)}`, value: c.limit.amount, kind: "derived", step: true },
+      { label: `surplus, in ${stepUnit(c)}`, value: c.surplus, kind: "derived", step: true },
       {
         label: "surplus",
         value: "docs.cow.fi Definitions",
@@ -149,7 +153,7 @@ export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoor
       ? `The sell order's limit — the least ${sym} it would accept for what it sold: the buy amount the order signed, scaled by the share of its signed sell amount this trade sold${part}.`
       : `The buy order's limit — the most ${sym} it would pay for what it bought: the sell amount the order signed${fee ? " with its signed fee" : ""}, scaled by the share of its signed buy amount this trade bought${part}.`,
     formula: sell
-      ? `⌈limit buy × (sold${fee ? " − fee" : ""}) ÷ limit sell⌉`
+      ? `⌈limit buy × ${fee ? "(sold − fee)" : "sold"} ÷ limit sell⌉`
       : `⌊limit sell × bought ÷ limit buy⌋${fee ? " + ⌊limit fee × bought ÷ limit buy⌋" : ""}`,
     inputs: [
       inputLeaf(c, "limit sell (the order's sellAmount)", c.limit.sell),
@@ -162,7 +166,7 @@ export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoor
             ...(fee ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
           ]
         : [logLeaf("bought (Trade log buyAmount)", trade.buy)]),
-      { label: `the limit, in ${sym}`, value: c.limit.amount, kind: "derived", step: true },
+      { label: `the limit, in ${stepUnit(c)}`, value: c.limit.amount, kind: "derived", step: true },
     ],
     contract: SETTLEMENT,
     via: via(c),
@@ -183,15 +187,15 @@ function signedFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): P
     pclass: "input",
     summary: `${COW_FEE_LABEL} — the fee this order signed, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}, in basis points (0.01%) of the amount at the clearing price. Before block 19,815,319 Rails reads no other fee in a trade's price, and this trade's price carried no per-trade entries: the settlement contract priced it on each token's first clearingPrices entry, [${u.sellIndex}, ${u.buyIndex}], the clearing price.`,
     formula: sell
-      ? `signed fee = ⌊fee × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; signed fee ÷ ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋ × 10,000`
-      : `fee ÷ ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉ × 10,000`,
+      ? `signed fee = ⌊fee × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; signed fee ÷ ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋ × 10,000, cut to 3 decimals`
+      : `fee ÷ ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉ × 10,000, cut to 3 decimals`,
     inputs: [
       inputLeaf(c, `clearingPrices[${u.sellIndex}] (sold token, first entry)`, u.sell),
       inputLeaf(c, `clearingPrices[${u.buyIndex}] (bought token, first entry)`, u.buy),
       logLeaf("sold (Trade log sellAmount)", trade.sell),
       logLeaf("fee (Trade log feeAmount)", trade.fee),
       logLeaf("bought (Trade log buyAmount)", trade.buy),
-      { label: `the signed fee, in ${sym}`, value: c.signedFee, kind: "derived", step: true },
+      { label: `the signed fee, in ${stepUnit(c)}`, value: c.signedFee, kind: "derived", step: true },
       { label: "block", value: String(coords.block), kind: "chain", pclass: "emitted" },
       {
         label: "fees",
@@ -229,8 +233,8 @@ export function cowFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords
     pclass: "input",
     summary: `${COW_FEE_LABEL} — what this trade gave up against the settlement's clearing price, in ${sym}, and that in basis points (0.01%) of the amount at the clearing price. CoW charges fees in the price, in the surplus token, not as transfers. The settlement contract priced the trade on clearingPrices entries [${o.sellIndex}, ${o.buyIndex}]; each token's first entry, [${u.sellIndex}, ${u.buyIndex}], is the clearing price.${signed ? ` The figure includes the order's signed fee, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}.` : ""} The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
     formula: sell
-      ? `at the clearing price = ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; (at the clearing price − bought${signedTerm}) ÷ at the clearing price × 10,000`
-      : `at the clearing price = ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉; (${net} − at the clearing price${signedTerm}) ÷ at the clearing price × 10,000`,
+      ? `at the clearing price = ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; (at the clearing price − bought${signedTerm}) ÷ at the clearing price × 10,000, cut to 3 decimals`
+      : `at the clearing price = ⌈bought × clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}]⌉; (${net} − at the clearing price${signedTerm}) ÷ at the clearing price × 10,000, cut to 3 decimals`,
     inputs: [
       inputLeaf(c, `clearingPrices[${u.sellIndex}] (sold token, first entry)`, u.sell),
       inputLeaf(c, `clearingPrices[${u.buyIndex}] (bought token, first entry)`, u.buy),
@@ -240,9 +244,25 @@ export function cowFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords
       ...(trade.fee !== "0" ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
       logLeaf("bought (Trade log buyAmount)", trade.buy),
       ...(signed
-        ? [{ label: `the signed fee, in ${sym}`, value: c.signedFee, kind: "derived" as const, step: true as const }]
+        ? [
+            {
+              label: `the signed fee, in ${stepUnit(c)}`,
+              value: c.signedFee,
+              kind: "derived" as const,
+              step: true as const,
+            },
+          ]
         : []),
-      { label: `the gap, in ${sym}`, value: c.feeGap, kind: "derived", step: true },
+      {
+        label: `at the clearing price, in ${stepUnit(c)}`,
+        value: (sell
+          ? BigInt(trade.buy) + BigInt(c.feeGap) - BigInt(c.signedFee)
+          : BigInt(trade.sell) - BigInt(c.feeGap)
+        ).toString(),
+        kind: "derived",
+        step: true,
+      },
+      { label: `the gap, in ${stepUnit(c)}`, value: c.feeGap, kind: "derived", step: true },
       {
         label: "fees in the surplus token",
         value: "docs.cow.fi Fees",

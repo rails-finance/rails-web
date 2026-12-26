@@ -95,7 +95,6 @@ export function IporFusionVaultPage({
           accessManager: y.accessManager,
           fromBlock: roles.fromBlock,
           toBlock: roles.toBlock,
-          lane: roles.lane,
         })
       : undefined;
   const holderAddress = (h: IporFusionRoleHolder) => {
@@ -131,7 +130,6 @@ export function IporFusionVaultPage({
                     accessManager: y.accessManager,
                     fromBlock: roles.fromBlock,
                     toBlock: roles.toBlock,
-                    lane: roles.lane,
                   })}
                 >
                   none
@@ -259,7 +257,7 @@ export function IporFusionVaultPage({
         </ExplainBullet>
         {data.fuses && (
           <ExplainBullet>
-            It can act through <Fig>{n(data.fuses.length)}</Fig> fuses.
+            It can act through <Fig>{n(data.fuses.length)}</Fig> {data.fuses.length === 1 ? "fuse" : "fuses"}.
           </ExplainBullet>
         )}
       </ExplainGroup>
@@ -358,7 +356,7 @@ export function IporFusionVaultPage({
                               name: "IporFusionAccessManager",
                               address: y.accessManager,
                               reads: roles.read
-                                ? `RoleGranted logs from block ${n(roles.fromBlock)} to ${n(roles.toBlock)} on ${roles.lane}, then hasRole(role, account)`
+                                ? `RoleGranted logs from block ${n(roles.fromBlock)} to ${n(roles.toBlock)}, then hasRole(role, account)`
                                 : "hasRole(role, account)",
                             },
                           ]

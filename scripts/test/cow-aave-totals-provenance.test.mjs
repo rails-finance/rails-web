@@ -95,12 +95,55 @@ test("the surplus receipt cites the docs by its leaves, and checks against the l
   assert.match(r.summary, /on Ethereum\. Each is in US dollars/);
 });
 
-test("a row's fee gap is stated in the token, or in base units where the decimals are unknown", () => {
-  const bp = P.cowSwapBpProv(swap);
-  assert.deepEqual(bp.inputs.map((i) => [i.label, i.value]).slice(0, 1), [["the gap, in cbBTC", "0.52278592"]]);
-  const raw = P.cowSwapBpProv({ ...swap, trade: { ...swap.trade, token: { ...swap.trade.token, decimals: null } } });
-  assert.deepEqual(raw.inputs[0].label, "the gap, in cbBTC base units");
-  assert.equal(raw.inputs[0].value, "52278592");
+const rows = (r) => Object.fromEntries(r.inputs.map((i) => [i.label, i.value]));
+
+test("a sum over many trades says how many it adds and its first and last date", () => {
+  const dated = {
+    ...totals,
+    surplus: { ...totals.surplus, first: 1674000000, last: 1795145687 },
+    fees: { ...totals.fees, first: 1675000000, last: 1795145687 },
+  };
+  for (const [r, count, first] of [
+    [P.cowSurplusTotalProv(dated), "91,243", "18 Jan 2023"],
+    [P.cowFeesTotalProv(dated), "91,218", "29 Jan 2023"],
+  ]) {
+    assert.equal(r.formula, undefined);
+    assert.ok(r.rule);
+    assert.equal(rows(r)["trades added"], count);
+    assert.equal(rows(r).first, first);
+    assert.equal(rows(r).last, "20 Nov 2026");
+  }
+  assert.equal(rows(P.cowMedianFeeProv(dated))["trades counted"], "91,218");
+  const undated = P.cowSurplusTotalProv(totals).inputs.find((i) => i.label === "first");
+  assert.equal(undated.value, "—", "an answer with no dates");
+  assert.match(undated.note, /does not hold the dates/);
+});
+
+test("a kind of surplus does not claim the unpriced trades as its own", () => {
+  assert.equal(rows(P.cowSurplusTotalProv(totals))["trades with no price, left out"], "591");
+  assert.equal(rows(P.cowSurplusTotalProv(totals, "paidLess"))["trades of every kind with no price, left out"], "591");
+});
+
+test("a row's fee in basis points is its fee gap over the trade at the clearing price", () => {
+  // An amount that gives the swap's fee, 28.935 basis points.
+  const atClearing = "18067590000";
+  const with_ = (t) => ({ ...swap, trade: { ...swap.trade, atClearing, ...t } });
+  const bp = P.cowSwapBpProv(with_({}));
+  const [gap, at] = [rows(bp)["fee gap, in cbBTC"], rows(bp)["trade at the clearing price, in cbBTC"]];
+  assert.equal(gap, "0.52278592");
+  assert.equal(((Number(gap) / Number(at)) * 10_000).toFixed(3), swap.trade.feeBp.toFixed(3));
+  const raw = P.cowSwapBpProv(with_({ token: { ...swap.trade.token, decimals: null } }));
+  assert.equal(rows(raw)["fee gap, in cbBTC base units"], "52278592");
+  const older = P.cowSwapBpProv(swap).inputs[1];
+  assert.equal(older.value, "—", "an answer without the amount");
+  assert.match(older.note, /does not hold it/);
+});
+
+test("a row's token amount says what it is worked from, and a gap below zero why it is no fee", () => {
+  assert.match(P.cowSwapTokenProv(swap, "surplus").summary, /in cbBTC — 2\.41762538, worked from the limits/);
+  const below = P.cowSwapTokenProv({ ...swap, trade: { ...swap.trade, feeGap: "-100" } }, "fees");
+  assert.match(below.summary, /A gap below zero is no fee/);
+  assert.equal(P.cowSwapTokenProv({ ...swap, trade: null }, "fees"), null);
 });
 
 test("a row's USD receipt: the amount in the token, the price at the block, the market's oracle", () => {

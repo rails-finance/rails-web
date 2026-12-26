@@ -1,0 +1,106 @@
+{
+  "note": "Made-up figures under vaults of the census (lib/ipor-fusion/vault-catalog.ts), read by lib/ipor-fusion/page-fixture.ts. Amounts are base units. No figure here was read from chain.",
+  "blockNumber": 26445316,
+  "names": {
+    "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "USDC",
+    "0xdac17f958d2ee523a2206206994597c13d831ec7": "USDT",
+    "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": "wstETH",
+    "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": "WBTC",
+    "0x75bafab1b0073f942a244dd0f1061e91d7fd196b": "teUSDC"
+  },
+  "morpho": {
+    "0xb323495f7e4148be5643a4ea4a8221eef163e4bccfdedc2a6f4696baacbc86cc": {
+      "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "lltv": "860000000000000000"
+    }
+  },
+  "vaults": {
+    "0xc825779c89120eeef746c51130b362478e181d39": {
+      "case": "every part answers; the management fee not yet taken is deducted",
+      "totalAssets": "4509608245300",
+      "totalSupply": "430115200000000",
+      "sharePrice": "1048465",
+      "supplyCap": "1000000000000000",
+      "performanceFeeBps": 1000,
+      "managementFeeBps": 30,
+      "unrealizedManagementFee": "1204512345",
+      "inVault": "120500250000",
+      "rewards": "312507645",
+      "markets": [
+        {
+          "id": "1",
+          "balance": "2500000000000",
+          "substrates": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "0xdac17f958d2ee523a2206206994597c13d831ec7"]
+        },
+        {
+          "id": "14",
+          "balance": "1250000000000",
+          "substrates": ["0xb323495f7e4148be5643a4ea4a8221eef163e4bccfdedc2a6f4696baacbc86cc"]
+        },
+        { "id": "100001", "balance": "640000000000", "substrates": ["0x75bafab1b0073f942a244dd0f1061e91d7fd196b"] },
+        { "id": "7", "balance": "0", "substrates": [] },
+        {
+          "id": "12",
+          "balance": "0",
+          "substrates": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "0xdac17f958d2ee523a2206206994597c13d831ec7"]
+        }
+      ],
+      "fuses": [
+        { "type": "AaveV3SupplyFuse", "state": "active", "stateId": 1, "listedAt": 1755000000 },
+        { "type": "MorphoSupplyFuse", "state": "deprecated", "stateId": 2, "listedAt": 1757000000 },
+        { "type": null, "state": "default", "stateId": 0, "listedAt": null },
+        { "type": null, "state": null, "stateId": null, "listedAt": null }
+      ],
+      "roles": ["0", "1", "2", "100", "200", "200", "300", "1000"]
+    },
+    "0x4536d493292e53c5c11defa9e4c6826777502efa": {
+      "case": "a market, the fees, the fuses and the roles did not answer",
+      "totalAssets": "124340294246451301107",
+      "totalSupply": "11800000000000000000000",
+      "sharePrice": null,
+      "supplyCap": null,
+      "performanceFeeBps": null,
+      "managementFeeBps": null,
+      "unrealizedManagementFee": null,
+      "inVault": "24340294246451301107",
+      "rewards": null,
+      "markets": [
+        { "id": "14", "balance": null, "substrates": null },
+        { "id": "29", "balance": "100000000000000000000", "substrates": ["0x9630000000000000000000000000000000000029"] }
+      ],
+      "fuses": null,
+      "roles": null
+    },
+    "0x0f123fa8ee886ebdb9dcd28daa642e77bd6448c5": {
+      "case": "total assets are above the rows; the cap is unset; no address holds a steward role",
+      "totalAssets": "512500000",
+      "totalSupply": "50000000000",
+      "sharePrice": "102500000",
+      "supplyCap": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+      "performanceFeeBps": 0,
+      "managementFeeBps": 0,
+      "unrealizedManagementFee": "0",
+      "inVault": "12500000",
+      "rewards": null,
+      "markets": [{ "id": "1", "balance": "499000000", "substrates": ["0x2260fac5e5542a773aa44fbcfedf7c193bc2c599"] }],
+      "fuses": [{ "type": "AaveV3SupplyFuse", "state": "active", "stateId": 1, "listedAt": 1755000000 }],
+      "roles": ["0"]
+    },
+    "0x2cd8ddfc61f4e1d97e60e8be55dcb6071913b984": {
+      "case": "an empty vault",
+      "totalAssets": "0",
+      "totalSupply": "0",
+      "sharePrice": "1000000",
+      "supplyCap": "1000000000000000",
+      "performanceFeeBps": 1000,
+      "managementFeeBps": 30,
+      "unrealizedManagementFee": "0",
+      "inVault": "0",
+      "rewards": null,
+      "markets": [],
+      "fuses": [],
+      "roles": ["1", "200"]
+    }
+  }
+}

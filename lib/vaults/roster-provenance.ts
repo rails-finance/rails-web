@@ -6,15 +6,31 @@ import type { Provenance } from "@/components/shared/provenance";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
+/** What the preset's criterion says beside its signals. */
+export const PRESET_NOTE = "(the preset; a vault with neither signal is kept)";
+
+/** Where the preset's signals are read, for those it names. */
+const presetReads = (preset: string): string =>
+  [
+    ...(/holders/.test(preset) ? [" The holder threshold counts the holders at the census block."] : []),
+    ...(/endorsed/i.test(preset) ? [" Endorsement is the Yearn V3 registry's answer at the read block."] : []),
+  ].join("");
+
 /** `shown` of the roster's `funded` vaults, under the criteria named. */
 export const vaultRosterShownProv = (shown: number, funded: number, criteria: string[]): Provenance => ({
   kind: "derived",
   pclass: "state",
   summary: `${n(shown)} of the ${n(funded)} vaults that hold assets, each at its roster's block${
     criteria.length > 0 ? `, under: ${criteria.join("; ")}` : ""
-  }. The holder threshold counts the holders at the census block; endorsement is the Yearn V3 registry's answer at the read block. Both choose which rows are drawn.`,
+  }.${presetReads(criteria.find((c) => c.includes(PRESET_NOTE)) ?? "")}`,
   via: "vault roster · count of funded rows passing the chosen facets, search and preset",
-  formula: "count of roster rows where totalAssets() > 0 and every chosen criterion holds",
+  rule: "Counts the vaults whose totalAssets() is above zero and that meet every criterion chosen.",
+  inputs: [
+    { label: "vaults holding assets", value: n(funded), kind: "chain", pclass: "state" },
+    ...(shown < funded
+      ? [{ label: "left out by the criteria", value: n(funded - shown), kind: "derived" as const }]
+      : []),
+  ],
 });
 
 /** One roster's read, as the read stamp states it. */

@@ -288,8 +288,7 @@ export interface VaultHolderReconcile {
   /** …and it returned a different log count from the first. That fact is
    *  worth more to a reader than a third attempt would be. */
   refetchDiffered: boolean;
-  /** The env var NAME of the lane the sweeps ran on. Never the URL: it
-   *  carries a key. */
+  /** The endpoint the sweeps ran on, in words (lib/shared/logs-lane.ts). */
   lane: string;
   fromBlock: number;
   toBlock: number;

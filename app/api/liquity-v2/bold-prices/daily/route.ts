@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
+import { boldDailyFixture, redeemerFixture } from "@/lib/liquity-v2/redeemer-fixture";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // BOLD's market price per completed UTC day: a proxy to rails-server's GET
@@ -21,6 +22,8 @@ export async function GET(request: NextRequest) {
   const to = request.nextUrl.searchParams.get("to") ?? "";
   if (!DAY_RE.test(from) || !DAY_RE.test(to))
     return NextResponse.json({ error: "from and to must be UTC day numbers" }, { status: 400 });
+  if (redeemerFixture(request.nextUrl.searchParams.get("fixture")))
+    return NextResponse.json({ ...(await boldDailyFixture(Number(from), Number(to))), fixture: true });
   const base = process.env.RAILS_API_URL;
   if (!base) {
     console.error("RAILS_API_URL environment variable is not set");

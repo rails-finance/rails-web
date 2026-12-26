@@ -6,6 +6,7 @@ import { fetchVaultTail, putVaultTail } from "@/lib/api/fetch-vault-tail";
 import { routeHop } from "@/lib/shared/listing-ssr";
 import { AAVE_VAULT_TAIL_VERSION, type VaultHolderTimeline } from "@/lib/shared/vault-holder-timeline";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { laneWords } from "@/lib/shared/logs-lane";
 import { servingLogsRpcEnv } from "@/lib/sources/chain/rpc";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
@@ -120,7 +121,7 @@ export async function GET(request: NextRequest) {
       ...data,
       timeline,
       // The chain lane the timeline's sweeps fall back to where rails-server's
-      // holder-logs route cannot answer, BY NAME, and whether the
+      // holder-logs route cannot answer, in words, and whether the
       // wide-range lane is configured on this deployment at all. A boolean
       // about configuration and never a value. Moving chain 1's sweeps onto
       // that lane was measured and declined (2026-09-08): it would buy one
@@ -129,8 +130,7 @@ export async function GET(request: NextRequest) {
       // statement stays so a future reader can see which lane that is.
       lanes: {
         ethereumLogs: {
-          serving: servingLogsRpcEnv(MAINNET_CHAIN_ID),
-          wideLaneVar: "ETHEREUM_LOGS_RPC_URL",
+          serving: laneWords(servingLogsRpcEnv(MAINNET_CHAIN_ID)),
           wideLaneConfigured: Boolean(process.env.ETHEREUM_LOGS_RPC_URL),
         },
       },

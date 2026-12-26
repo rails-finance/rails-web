@@ -5,6 +5,8 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { decodeEventId, eventMetadata } from "@/lib/shared/page-metadata";
 import { isCowTradeId } from "@/lib/cow/landing";
 import { loadCowTrade } from "@/lib/cow/event-page";
+import { cowPageFixture, cowTradeFixture } from "@/lib/cow/page-fixture";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { cowTradeDescription, cowTradeHeading } from "@/lib/cow/explorer";
 import CowTradeEventView from "./event-view";
 
@@ -13,10 +15,12 @@ import CowTradeEventView from "./event-view";
 // the wallet's timeline at the trade, and Copy for an LLM (the `.md` route
 // beside it). The trade is read from the trades route just past it, and its
 // place, "Trade n of m" with the arrows, from the rail route's ?trade=
-// (lib/cow/event-page.ts).
+// (lib/cow/event-page.ts). `?fixture=sample` reads a saved settlement
+// (lib/cow/page-fixture.ts).
 
 interface Props {
   params: Promise<{ wallet: string; eventId: string }>;
+  searchParams?: Promise<{ fixture?: string | string[] }>;
 }
 
 // focus: one trade the URL names, drawn whatever its tokens; FocusChainGate gates the explorer when the focus hides it.
@@ -24,17 +28,20 @@ export const dynamic = "force-dynamic";
 
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
-async function read(params: Props["params"]) {
+async function read({ params, searchParams }: Props) {
   const { wallet: raw, eventId } = await params;
   const id = decodeEventId(eventId);
   if (!ADDRESS.test(raw) || !isCowTradeId(id)) return null;
   const wallet = raw.toLowerCase();
+  const { fixture } = (await searchParams) ?? {};
+  const name = Array.isArray(fixture) ? fixture[0] : fixture;
+  if (name && cowPageFixture(name)) return { wallet, id, fixture: name, ...(await cowTradeFixture(wallet, id)) };
   const ip = readerIpFromRequest({ headers: await headers() });
-  return { wallet, id, read: await loadCowTrade(wallet, id, ip, true) };
+  return { wallet, id, fixture: null, settlement: null, read: await loadCowTrade(wallet, id, ip, true) };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const r = await read(params);
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const r = await read(props);
   const found = r?.read.kind === "found" ? r.read : null;
   return eventMetadata({
     session: "cow",
@@ -47,8 +54,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function CowTradeEventPage({ params }: Props) {
-  const r = await read(params);
+export default async function CowTradeEventPage(props: Props) {
+  const r = await read(props);
   if (!r || r.read.kind === "missing") notFound();
-  return <CowTradeEventView key={`${r.wallet}:${r.id}`} wallet={r.wallet} tradeId={r.id} read={r.read} />;
+  return (
+    <PageFixtureProvider value={r.fixture ? { name: r.fixture } : null}>
+      <CowTradeEventView
+        key={`${r.wallet}:${r.id}`}
+        wallet={r.wallet}
+        tradeId={r.id}
+        read={r.read}
+        settlement={r.settlement}
+      />
+    </PageFixtureProvider>
+  );
 }

@@ -37,7 +37,9 @@ import {
   type RedeemerDaysResponse,
 } from "@/lib/liquity-v2/redeemer-flows";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { LiquityV2RedeemerCard } from "@/components/protocol/liquity/redeemer-card";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import { RedeemerFixtureNote } from "@/components/protocol/liquity/redeemer-fixture-note";
+import { LiquityV2RedeemerCard, type BranchDates } from "@/components/protocol/liquity/redeemer-card";
 import { LiquityV2RedemptionCard } from "@/components/protocol/liquity/redeemer-event-card";
 import { LIQUITY_V2_BASE_PATH } from "@/lib/liquity-v2/sp-routes";
 import {
@@ -66,6 +68,7 @@ export default function RedeemerView({
   address: string;
   initial: LiquityV2RedeemerResponse | null;
 }) {
+  const fixture = usePageFixture()?.name;
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
 
@@ -73,13 +76,13 @@ export default function RedeemerView({
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readLiquityV2Redeemer(address, { order: "desc", limit: String(REDEEMER_FIRST_READ) })
+    readLiquityV2Redeemer(address, { order: "desc", limit: String(REDEEMER_FIRST_READ) }, { fixture })
       .then((d) => !cancelled && setData(d))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [initial, address]);
+  }, [initial, address, fixture]);
 
   // The rows past the first read, on the cut notice's "Load the older
   // events": pages of REDEEMER_FIRST_READ, newest first, read on while a page
@@ -98,11 +101,11 @@ export default function RedeemerView({
     const got: LiquityV2RedemptionRow[] = [];
     try {
       for (let offset = data.rows.length; ; offset += REDEEMER_FIRST_READ) {
-        const page = await readLiquityV2Redeemer(address, {
-          order: "desc",
-          limit: String(REDEEMER_FIRST_READ),
-          offset: String(offset),
-        });
+        const page = await readLiquityV2Redeemer(
+          address,
+          { order: "desc", limit: String(REDEEMER_FIRST_READ), offset: String(offset) },
+          { fixture },
+        );
         got.push(...page.rows);
         if (page.rows.length < REDEEMER_FIRST_READ) break;
       }
@@ -148,13 +151,13 @@ export default function RedeemerView({
   useEffect(() => {
     if (olderCount === 0) return;
     let cancelled = false;
-    readLiquityV2Redeemer(address, { order: "asc", limit: "1" })
+    readLiquityV2Redeemer(address, { order: "asc", limit: "1" }, { fixture })
       .then((d) => !cancelled && d.rows[0] && setFirstRead(Number(d.rows[0].block_timestamp)))
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [olderCount, address]);
+  }, [olderCount, address, fixture]);
 
   // The chart: every redemption day, then BOLD's price over them. Only a
   // failed days read fails the panel; a failed price read keeps the events
@@ -165,7 +168,7 @@ export default function RedeemerView({
   const [priceRead, setPriceRead] = useState<"reading" | "done" | "failed">("reading");
   useEffect(() => {
     const ctl = new AbortController();
-    readLiquityV2RedeemerDays(address, ctl.signal)
+    readLiquityV2RedeemerDays(address, ctl.signal, fixture)
       .then((d) => {
         setDays(d);
         if (d.days.length === 0) {
@@ -174,7 +177,7 @@ export default function RedeemerView({
         }
         const from = d.days[0][0];
         const to = d.days[d.days.length - 1][0];
-        readBoldDailyPrices(from, to, ctl.signal)
+        readBoldDailyPrices(from, to, ctl.signal, fixture)
           .then((p) => {
             setPrices(p);
             setPriceRead("done");
@@ -183,7 +186,7 @@ export default function RedeemerView({
       })
       .catch(() => !ctl.signal.aborted && setDaysFailed(true));
     return () => ctl.abort();
-  }, [address]);
+  }, [address, fixture]);
   // On the days and prices alone: reading more rows leaves the chart's cursor.
   const timeline = useMemo(
     () => (days && priceRead !== "reading" ? redeemerTimeline(days.days, prices) : null),
@@ -237,9 +240,12 @@ export default function RedeemerView({
       <FlowFocusContext.Provider value={timeline ? flowFocus : null}>
         <div className="py-8 space-y-6" data-anatomy="Q1·liquity">
           <DetailTopRow session="liquity-v2" wallet={address} fallbackHref={LIQUITY_V2_BASE_PATH} tools={false} />
+          {fixture && <RedeemerFixtureNote />}
           <LiquityV2RedeemerCard
             data={data}
+            firstAt={firstAt}
             lastAt={newest}
+            branchDates={olderCount === 0 ? branchDates(listed) : null}
             explanation={
               <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
                 <li>
@@ -316,3 +322,13 @@ export default function RedeemerView({
 }
 
 const NO_FOCUS: never[] = [];
+
+/** Each branch's first and last redemption, unix seconds, from every row the wallet has, oldest first. */
+function branchDates(rows: LiquityV2RedemptionRow[]): BranchDates {
+  const out: BranchDates = {};
+  for (const r of rows) {
+    const at = Number(r.block_timestamp);
+    out[r.collateral_type] = { first: out[r.collateral_type]?.first ?? at, last: at };
+  }
+  return out;
+}
