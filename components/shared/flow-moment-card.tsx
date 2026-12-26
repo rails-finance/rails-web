@@ -117,14 +117,7 @@ const accrualLabel = (g: FlowGrowth | null) => (g && ACCRUAL[g.basis]?.label) ??
 const fmtIndex = (v: number) => numberText(v, { minimumSignificantDigits: 12, maximumSignificantDigits: 12 });
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 
-export function FlowMomentCard({
-  moment,
-  model,
-  prev,
-  next,
-  today,
-  flash,
-}: {
+interface FlowMomentProps {
   moment: FlowMoment;
   model: FlowModel;
   /** The last event before the moment and the first after it, where the page
@@ -136,7 +129,15 @@ export function FlowMomentCard({
   /** The header rings for a moment after the chip's text brings it into view
    *  or it first comes into view after "Sync to chart". */
   flash: boolean;
-}) {
+}
+
+/** The sheet the state card draws, for a surface that states the moment
+ *  without the card (note-pane.tsx). */
+export const useMomentSheet = (moment: FlowMoment, model: FlowModel): EventSheet =>
+  useMomentParts({ moment, model, prev: null, next: null, today: 0, flash: false }).sheet;
+
+/** The card's header, its sheet and its explanation. */
+function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentProps) {
   const date = dayStamp(moment.day * DAY_S);
   const compound = model.words.moment?.compound;
   const when = `the close of ${date}`;
@@ -682,6 +683,12 @@ export function FlowMomentCard({
     </div>
   );
 
+  return { header, sheet, explainer };
+}
+
+export function FlowMomentCard(props: FlowMomentProps) {
+  const { moment } = props;
+  const { header, sheet, explainer } = useMomentParts(props);
   return (
     <EventCaptionContext.Provider value={{ kind: "Position at close", ts: moment.endTs }}>
       <div id="flow-moment" data-flow-moment={moment.day} data-anatomy="L4" className="rounded-xl">

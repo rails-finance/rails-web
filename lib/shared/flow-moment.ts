@@ -147,14 +147,16 @@ export function momentHeldProv(
 
 /** The position at the close of the day `endTs` falls in, where that day has
  *  no events of its own and lies between the first event and today; null
- *  otherwise. `events` ascending (the page's focus events). */
-export function flowMoment(model: FlowModel, events: FocusEvent[], endTs: number): FlowMoment | null {
+ *  otherwise. `events` ascending (the page's focus events). `eventDay` takes a
+ *  day with events too, at its close. */
+export function flowMoment(model: FlowModel, events: FocusEvent[], endTs: number, eventDay = false): FlowMoment | null {
   const startDay = model.start / DAY_MS;
   const day = Math.floor(endTs / DAY_S);
   const stop = day - startDay;
   // A chart standing alone has no position to state between its events.
   if (model.chartAlone) return null;
-  if (stop <= 0 || stop >= model.liveStop || model.eventDays.includes(stop)) return null;
+  if (stop < (eventDay ? 0 : 1) || stop >= model.liveStop) return null;
+  if (!eventDay && model.eventDays.includes(stop)) return null;
   // The event days around it (a balance step's row is not one).
   let ei = -1;
   for (let i = 0; i < model.eventDays.length && model.eventDays[i] <= stop; i++) ei = i;

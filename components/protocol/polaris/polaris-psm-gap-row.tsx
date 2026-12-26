@@ -141,6 +141,8 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
           <span className="text-xs text-foreground">{range}</span>
         </span>
       }
+      title={W.psm_gap_head}
+      when={{ ts: note.to.timestamp, from: note.from.timestamp, since: note.from.timestamp }}
     >
       <div className="px-5 pb-3 pt-2 text-sm" data-psm-gap="">
         {note.collShare !== 0 &&

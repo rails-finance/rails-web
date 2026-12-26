@@ -28,6 +28,7 @@ import {
   stopAtDay,
   stopNext,
 } from "@/components/shared/group-list";
+import { noteCards, samePlace } from "@/components/shared/note-cards";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { readWait } from "@/components/shared/read-wait";
@@ -235,7 +236,17 @@ export function usePaneScroll<R>({
       events = [];
       places = [];
       const { rows, rowAnchor, drawn } = live.current;
-      for (const row of rows.slice(0, drawn)) {
+      const notes = noteCards();
+      const under = (seat: number) => {
+        for (const n of notes.filter((n) => n.seat === seat)) {
+          cards.push(n.el);
+          events.push([]);
+          places.push(n.place);
+          found.push({ y: n.el.getBoundingClientRect().top + y, top: n.day, bottom: n.day });
+        }
+      };
+      under(-1);
+      for (const [i, row] of rows.slice(0, drawn).entries()) {
         const a = rowAnchor(row);
         const el = a.find();
         if (!el) continue;
@@ -252,6 +263,7 @@ export function usePaneScroll<R>({
             bottom: utcDay(ts ?? a.bottom),
           });
         });
+        under(i);
       }
       // The row a step goes to can stand further on in the rows drawn now.
       if (to && cards[aim!] !== to) aim = cards.includes(to) ? cards.indexOf(to) : null;
@@ -314,7 +326,7 @@ export function usePaneScroll<R>({
       }
       const place = places[row] ?? null;
       const was = pane.get().at;
-      if (place?.lo !== was?.lo || place?.hi !== was?.hi || place?.tx !== was?.tx) pane.set({ at: place });
+      if (!samePlace(place, was)) pane.set({ at: place });
       const { drawn, rows: all, gapPast } = live.current;
       // A group whose oldest members are not read ends the list at its summary.
       const foot = drawn >= all.length ? cards.at(-1) : undefined;
@@ -486,7 +498,8 @@ export function usePaneScroll<R>({
         pane.seek(day, "scroll");
       });
     };
-    pane.seek = (day, how) => {
+    pane.seek = (day, how, card) => {
+      if (card) return pane.seekCard(card);
       if (stale) measure();
       if (!map) return;
       waits.drop();

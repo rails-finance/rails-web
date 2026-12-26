@@ -22,7 +22,7 @@ import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
-import { marketNoteCount } from "./lib/market-notes.mjs";
+import { marketNoteCount, openedNote } from "./lib/market-notes.mjs";
 import { notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const VAULT_A = "28699";
@@ -113,20 +113,25 @@ console.log(`Market notes — against ${BASE}\n`);
     (await row.locator('[data-spine-node] svg[data-spine-note-glyph="rate"]').count()) >= 1,
   );
 
-  const header = row.locator('[role="button"][aria-expanded]').first();
-  await header.focus();
+  // The row is a card of the list: chosen as an event is, its panel in the
+  // pane, and the row as tall as before.
+  const tall = () => row.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  const rest = await tall();
+  await row.locator("[data-spine-toggle]").focus();
   await page.keyboard.press("Enter");
   await page.waitForTimeout(400);
-  check("3. Enter on the header opens its panel", (await row.getAttribute("data-market-note-open")) !== null);
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(300);
-  check("3b. Enter again closes it", (await row.getAttribute("data-market-note-open")) === null);
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(300);
-  check("3c. Space opens it", (await row.getAttribute("data-market-note-open")) !== null);
-  await header.click();
-  await page.waitForTimeout(300);
-  check("3d. a click on the header closes it", (await row.getAttribute("data-market-note-open")) === null, id ?? "");
+  check("3. Enter on the row chooses it", (await row.getAttribute("data-pane-at")) !== null, id ?? "");
+  const text = await openedNote(row);
+  check(
+    "3b. the pane states the fee before and after",
+    text.includes(flank.text) && (text.match(/\d+\.\d{2}%/g) ?? []).length >= 3,
+    text.slice(0, 160),
+  );
+  check("3c. the row stays as it was", (await tall()) === rest, `${rest}px, then ${await tall()}px`);
+  check(
+    "3d. the scrubber has a mark for each note's day, or one for several",
+    (await page.locator('[data-flow-mark="note"]').count()) >= 1,
+  );
 
   await displayTrigger(page).click();
   const notesItem = menuItem(page, "Market Notes");
@@ -208,12 +213,12 @@ console.log(`Market notes — against ${BASE}\n`);
   const drawn = await rowNotes(page);
   check("7b. at rest the phone draws every note's row", total > 0 && drawn === total, `${drawn} of ${total}`);
   const row = page.locator("[data-market-note]").first();
-  await row.locator('[role="button"][aria-expanded]').first().click();
+  await row.locator(".pane-row-title").click();
   await page.waitForTimeout(400);
   const swOpen = await page.evaluate(() => document.documentElement.scrollWidth);
   check(
-    "7d. a tap opens the row's panel, still no horizontal scroll",
-    (await row.getAttribute("data-market-note-open")) !== null && swOpen <= 390,
+    "7d. a tap chooses the row, still no horizontal scroll",
+    (await row.getAttribute("data-pane-at")) !== null && swOpen <= 390,
     `scrollWidth ${swOpen}`,
   );
   await ctx.close();
@@ -233,7 +238,8 @@ for (const width of [1280, 390]) {
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
   if (drawsPane(URL_GROUP)) check(`8. (${width}) the page stands a pane beside its timeline`, await standsPane(page));
-  const lines = card.locator('[data-market-note$="-head"]');
+  if (await card.count()) await openedNote(card.first());
+  const lines = page.locator('[data-pane-body] [data-market-note$="-head"]');
   const n = await lines.count();
   const headRows = await page.locator('[data-market-note$="-head"]').count();
   if (!check(`8a. (${width}) the wallet's page draws its live notes`, headRows > 0, `${headRows}`) || headRows === 1) {
@@ -244,15 +250,12 @@ for (const width of [1280, 390]) {
   }
   check(
     `8. (${width}) the live notes stand as one card at rest, one line per note`,
-    (await card.count()) === 1 &&
-      n >= 2 &&
-      headRows === n &&
-      Number(await card.getAttribute("data-live-note-group")) === n,
+    (await card.count()) === 1 && n >= 2 && headRows === n,
     `${await card.count()} card(s), ${n} lines, ${headRows} live rows on the page`,
   );
   check(
-    `8b. (${width}) the card is headed "Market since the last event" with "Now"`,
-    /^Market since the last event\s*Now/.test((await card.innerText()).trim()),
+    `8b. (${width}) the card is headed "Market since the last event"`,
+    /^Market since the last event/.test((await card.innerText()).trim()),
   );
   const first = lines.first();
   await first.getByRole("button", { expanded: false }).first().click();
@@ -260,7 +263,7 @@ for (const width of [1280, 390]) {
   check(
     `9. (${width}) a line opens to its note's panel, the other lines stay closed`,
     (await first.getAttribute("data-market-note-open")) !== null &&
-      (await card.locator("[data-market-note-open]").count()) === 1,
+      (await page.locator("[data-pane-body] [data-market-note-open]").count()) === 1,
   );
   const info = first.getByRole("button", { name: /how this note was derived/i });
   await info.click();

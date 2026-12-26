@@ -18,12 +18,14 @@ import {
   endsList,
   groupPart,
   headOf,
+  nextInList,
   groupWaits,
   isLost,
   passStop,
   stopAtDay,
   stopNext,
 } from "@/components/shared/group-list";
+import { noteCards, samePlace } from "@/components/shared/note-cards";
 import type { NearRowsHandle } from "@/components/shared/near-rows";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { gapAt, type PlaceGap } from "@/lib/shared/timeline-place";
@@ -46,7 +48,11 @@ interface Card {
   /** Null for the row that stands for today. */
   place: PanePlace | null;
   day: number;
+  /** A market note's: the row it stands under, -1 over the newest. */
+  seat?: number;
 }
+
+const NO_IDS: readonly string[] = [];
 
 /** A filter that hides every event leaves no row to step back to. After the two
  *  hooks that read the rows, which are off on such a list. */
@@ -86,6 +92,7 @@ export function usePaneSelect<R>({
 }) {
   const pane = useEventPane();
   const hasToday = useEventPaneState((s) => s.today);
+  const shownNotes = useEventPaneState((s) => s.notes);
   const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered });
   live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered };
   const changed = useRef<() => void>(() => {});
@@ -184,7 +191,17 @@ export function usePaneSelect<R>({
       const { drawn, near } = live.current;
       return near?.current ? near.current.isDrawn(i) : i < drawn;
     };
-    const cards = () => drawnRows().flatMap((r) => cardsOf(live.current.rowAnchor(r)));
+    const eventCards = () => drawnRows().flatMap((r) => cardsOf(live.current.rowAnchor(r)));
+    const notes = (): Card[] => noteCards().map((n) => ({ ...n, ids: NO_IDS }));
+    const cards = (): Card[] => {
+      const all = notes();
+      return all.length === 0
+        ? eventCards()
+        : [...eventCards(), ...all].sort((a, b) =>
+            a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+          );
+    };
+    const seatOf = (el: HTMLElement | null) => (el?.dataset.noteSeat ? Number(el.dataset.noteSeat) : null);
     /** The chosen event's place among `list`: a member before its group. */
     const indexIn = (list: Card[]) => {
       if (chosen == null) return -1;
@@ -309,7 +326,15 @@ export function usePaneSelect<R>({
       // A group whose oldest members are not read ends the list at its summary.
       const foot = isDrawn(last) ? cardsOf(rowAnchor(rows[last])).at(-1)?.el : undefined;
       const part = foot != null && !endsList(foot);
-      const end = (chosen != null || onNewest()) && !between && foot != null && c.el === (part ? headOf(foot) : foot);
+      const held = notes();
+      const under = part ? undefined : held.findLast((n) => n.seat === last);
+      const over = held.find((n) => n.seat === -1);
+      const first = over ? c.el === over.el : is(0, 0);
+      const end =
+        (chosen != null || onNewest()) &&
+        !between &&
+        foot != null &&
+        c.el === (part ? headOf(foot) : (under?.el ?? foot));
       const reads = placed && !placed.tooLong ? placed : null;
       const older = reads?.gaps.some((g) => g.lo === 1) === true;
       const shut = placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
@@ -317,9 +342,9 @@ export function usePaneSelect<R>({
         // Back from today stands a gap that cannot be read.
         oldest: (c.el === todayRow() && shut) || (end && !part && !(older && gapPast?.(last, -1))),
         opening: end && !older,
-        stopped: chosen != null && shut && is(0, 0),
+        stopped: chosen != null && shut && first,
         // The row for today is a step past the first event.
-        newest: chosen == null || (!todayRow() && !reads?.gaps.some((g) => g.hi === reads.total) && is(0, 0)),
+        newest: chosen == null || (!todayRow() && !reads?.gaps.some((g) => g.hi === reads.total) && first),
       };
     };
     /** Shows a card in the pane, the strip and the charts. `day` where the
@@ -341,7 +366,7 @@ export function usePaneSelect<R>({
       if (pane.get().noMatch !== none) pane.set({ noMatch: none });
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
-      if (c.place?.lo !== was?.lo || c.place?.hi !== was?.hi || c.place?.tx !== was?.tx) pane.set({ at: c.place });
+      if (!samePlace(c.place, was)) pane.set({ at: c.place });
       pane.set(endOf(c));
       window.clearTimeout(rest);
       const card = c.el.hasAttribute("data-pane-today") ? TODAY_CARD : (c.el.dataset.paneCard ?? null);
@@ -403,7 +428,14 @@ export function usePaneSelect<R>({
         reveal();
       });
     };
-    const seek: typeof pane.seek = (day, how) => {
+    /** Brings the row into view; under a drag, once it ends. */
+    const follow = (how: "drag" | "scroll") => {
+      if (how !== "drag" || !down) return reveal();
+      owed = true;
+      // Docked, the list keeps up with the drag.
+      if (undock() <= 1) reveal("instant");
+    };
+    const seek = (day: number | null, how: "drag" | "scroll") => {
       landed = false;
       const mine = waits.next();
       grouped = false;
@@ -412,13 +444,15 @@ export function usePaneSelect<R>({
       const settle = () => {
         if (day == null || day >= today()) atToday();
         else {
-          const list = cards();
-          // The newest row of that day, the closed group it is inside, or the
-          // last row before it.
+          const list = eventCards();
+          // The newest row of that day, the closed group it is inside, a market
+          // note of that day, or the last event before it.
           const { rows, rowAnchor } = live.current;
           const row = rows.find((r) => utcDay(rowAnchor(r).bottom) <= day);
           const own = row ? cardsOf(rowAnchor(row)) : [];
-          const c = own.length === 1 && own[0].day > day ? own[0] : (list.find((x) => x.day <= day) ?? list.at(-1));
+          let c = own.length === 1 && own[0].day > day ? own[0] : (list.find((x) => x.day <= day) ?? list.at(-1));
+          const note = c && c.day >= day ? undefined : notes().find((n) => n.day === day);
+          if (note) c = note;
           choose(c, how === "drag");
           if (c && c.day !== day) {
             between = c.day < day;
@@ -426,10 +460,7 @@ export function usePaneSelect<R>({
             show(c, day, how === "drag");
           }
         }
-        if (how !== "drag" || !down) return reveal();
-        owed = true;
-        // Docked, the list keeps up with the drag.
-        if (undock() <= 1) reveal("instant");
+        follow(how);
       };
       if (day == null) return settle();
       const { rows, rowAnchor, near } = live.current;
@@ -443,11 +474,7 @@ export function usePaneSelect<R>({
         // The list goes to its oldest row, as a row would come into view.
         return whenDrawn(
           () => false,
-          () => {
-            if (how !== "drag" || !down) return reveal();
-            owed = true;
-            if (undock() <= 1) reveal("instant");
-          },
+          () => follow(how),
         );
       }
       if (how === "drag" && down && !near?.current && !isDrawn(i)) {
@@ -485,8 +512,16 @@ export function usePaneSelect<R>({
       };
       whenDrawn((a) => utcDay(a.bottom) <= day, reach);
     };
-    pane.seek = (day, how) => {
+    pane.seek = (day, how, card) => {
       ask();
+      const note = card && notes().find((n) => n.el.dataset.paneCard === card);
+      if (note) {
+        landed = false;
+        waits.drop();
+        waiting = null;
+        choose(note, how === "drag");
+        return follow(how);
+      }
       seek(day, how);
     };
     pane.seekCard = (id) => {
@@ -588,11 +623,27 @@ export function usePaneSelect<R>({
       const own = at?.isConnected && !(between && dir === -1) ? at : null;
       const inGroup = own && stopNext(own, dir, lost, true);
       if (inGroup) return passGroup(inGroup);
+      const seat = seatOf(own);
+      if (own && (seat != null || !cardInGroup(own, dir, lost))) {
+        // The market notes between two rows come before what stands past them.
+        const row = seat ?? rows.findIndex((r) => rowAnchor(r).find()?.contains(own));
+        const beside = nextInList(own, dir, lost);
+        const at = seatOf(beside);
+        if (
+          beside &&
+          at != null &&
+          (seat != null || dir === -1 ? at === row : at === row - 1 && !(placed && gapPast?.(row, 1)))
+        ) {
+          choose(cards().find((c) => c.el === beside));
+          return reveal();
+        }
+      }
       if (near?.current && at && !(own && cardInGroup(own, dir, lost))) {
         // The rows either side of the chosen one may not be drawn.
-        const row = near.current.drawn().find((i) => rowAnchor(rows[i]).find()?.contains(at));
-        const next = row == null ? null : row - dir;
-        const gap = row == null ? null : gapPast?.(row, dir);
+        const row = seat ?? near.current.drawn().find((i) => rowAnchor(rows[i]).find()?.contains(at));
+        // From a note, on is the row it stands under.
+        const next = row == null ? null : seat != null && dir === 1 ? seat : row - dir;
+        const gap = row == null || row < 0 || (seat != null && dir === 1) ? null : gapPast?.(row, dir);
         if (gap && placed) {
           return readOn(gap, dir === -1 ? "newer" : "older");
         }
@@ -609,7 +660,8 @@ export function usePaneSelect<R>({
       const i = shown >= 0 ? shown : indexIn(list);
       if (dir === 1) {
         // On to today, the events newer than the list are read first.
-        const newer = i <= 0 && chosen != null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;
+        const newer =
+          i <= 0 && chosen != null && seat == null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;
         if (placed && newer) {
           if (placed.tooLong) return;
           return readOn(newer, "older");
@@ -702,7 +754,8 @@ export function usePaneSelect<R>({
         waiting = () => changed.current();
         return near.current.draw(row);
       }
-      choose(list.find((c) => c.day <= by) ?? list.at(-1));
+      const left = list.filter((c) => c.seat == null);
+      choose(left.find((c) => c.day <= by) ?? left.at(-1));
       if (!hiding) return;
       hiding = false;
       reveal();
@@ -855,7 +908,7 @@ export function usePaneSelect<R>({
   useLayoutEffect(() => dropWait.current(), [filterKey]);
   useLayoutEffect(() => {
     if (on) changed.current();
-  }, [on, rows, drawn, hasToday]);
+  }, [on, rows, drawn, hasToday, shownNotes]);
   useEffect(() => {
     const h = on ? near?.current : null;
     if (!h) return;

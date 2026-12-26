@@ -18,21 +18,27 @@
 // The node then lands on the same vertical line as the cards' own, which is
 // the whole point of giving these rows a node at all.
 //
+// Beside a pane a note's row (`when`) is a card of the list: a press chooses it
+// and the pane draws what it holds (note-pane.tsx). It is still no event.
+//
 // The shell owns the geometry, the disclosure control and its keyboard
 // handling, and the row's own <ProvReceiptsScope>, so the provenance inspector
 // can pin the figures inside it the way it pins a card's. The glyph, the
 // header's content and the body are the caller's — the shell reads none of
 // them.
 
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
 
 import { useTimelineScale } from "@/components/shared/activity-timeline";
 import { DiscChevron, ExpandChevron } from "@/components/shared/expand-chevron";
-import { useEventPane } from "@/components/shared/event-pane";
+import { useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
+import { NotePane, NoteSeatContext, noteCard, noteRowData } from "@/components/shared/note-pane";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { SpineColumn, type SpineColumnProps, type SpineIcon } from "@/components/shared/spine-column";
 import { disclosureProps } from "@/components/shared/disclosure";
 import { useRowTarget } from "@/components/shared/row-target";
+import { utcDay } from "@/components/shared/flow-day-mark";
+import type { NoteWhen } from "@/lib/shared/note-moment";
 
 export interface NoteRowShellProps {
   /** The spine glyph this row's class wears. */
@@ -63,18 +69,103 @@ export interface NoteRowShellProps {
    *  row that moved a share into the position (ui-jobs 402); who acted, for
    *  the node's badge (the protocol where unset, ui-jobs 408). */
   spine?: Pick<SpineColumnProps, "rateSpan" | "rateMoves" | "rateTone" | "rateProv" | "tokens" | "actor" | "noteGlyph">;
+  /** When a note's change was: beside a pane the row is then a card of the
+   *  list. Unset on a row that is no note, which opens in place. */
+  when?: NoteWhen;
+  /** The note's words in the list; unset, `header`. */
+  words?: ReactNode;
+  /** The same over the pane, in the title's ink; unset, `words`. */
+  title?: string;
+  /** The note in the pane: its figures, its explanation and the "?" beside
+   *  that. Unset, `children` stands as its figures. */
+  inPane?: { figures: ReactNode; explain?: ReactNode; aside?: ReactNode };
 }
 
-export function NoteRowShell({
+export function NoteRowShell(props: NoteRowShellProps) {
+  const pane = useEventPane();
+  const seat = useContext(NoteSeatContext);
+  return pane && seat != null && props.when ? (
+    <NoteCard {...props} when={props.when} pane={pane} seat={seat} />
+  ) : (
+    <NoteInRow {...props} />
+  );
+}
+
+/** A note's row as a card of the list beside the pane. */
+function NoteCard({
   icon,
   isLast = false,
   label,
   marker,
   header,
   children,
-  meta,
   spine,
-}: NoteRowShellProps) {
+  when,
+  words = header,
+  title,
+  inPane,
+  pane,
+  seat,
+}: NoteRowShellProps & { when: NoteWhen; pane: EventPane; seat: number }) {
+  const scale = useTimelineScale();
+  const registry = useReceiptRegistry();
+  const id = noteCard(marker.value);
+  const chosen = useEventPaneState((s) => s.card === id);
+  const choose = () => {
+    pane.seekCard(id);
+    pane.set({ open: true });
+  };
+  const target = useRowTarget(choose);
+  // The scrubber's stop for it.
+  const day = utcDay(when.live ? Date.now() / 1000 : when.ts);
+  const from = when.from != null && !when.live ? utcDay(when.from) : day;
+  const change = marker.attr === "data-protocol-change-row";
+  useLayoutEffect(() => {
+    const note = { card: id, day, from, words: label, change };
+    pane.set({ notes: [...pane.get().notes, note] });
+    return () => pane.set({ notes: pane.get().notes.filter((n) => n !== note) });
+  }, [pane, id, day, from, label, change]);
+  return (
+    <ProvReceiptsScope registry={registry}>
+      <div
+        data-note-shell=""
+        {...{ [marker.attr]: marker.value, [`${marker.attr}-open`]: chosen ? "" : undefined }}
+        data-anatomy="L7"
+        className={`spine-row evt-row evt-row-target spine-seg pane-row relative ${scale.cardRounded}`}
+        data-pane-card={id}
+        data-pane-selected={chosen ? "" : undefined}
+        data-prov-scope={id}
+        data-note-seat={seat}
+        {...noteRowData(when)}
+        {...target}
+      >
+        <div className="spine-cell">
+          <SpineColumn icon={icon} isLast={isLast} {...spine} />
+          {/* The keyboard's; the row takes the pointer. */}
+          <button
+            type="button"
+            className="pointer-events-none absolute inset-0 z-20 rounded-xl"
+            data-spine-toggle=""
+            aria-label={label}
+            aria-controls="event-pane-panel"
+            aria-current={chosen ? "true" : undefined}
+            onClick={choose}
+          />
+        </div>
+        <div className="pane-row-title" data-pane-title="">
+          {words}
+        </div>
+      </div>
+      {chosen && (
+        <NotePane id={id} title={title ?? words} when={when} explain={inPane?.explain} aside={inPane?.aside}>
+          {inPane?.figures ?? <div className="-mx-5">{children}</div>}
+        </NotePane>
+      )}
+    </ProvReceiptsScope>
+  );
+}
+
+function NoteInRow({ icon, isLast = false, label, marker, header, children, meta, spine }: NoteRowShellProps) {
   const scale = useTimelineScale();
   const registry = useReceiptRegistry();
   const [open, setOpen] = useState(false);

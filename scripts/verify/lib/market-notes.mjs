@@ -15,6 +15,12 @@
 //                               `data-market-notes` on the timeline root. The
 //                               toolbar's "Market notes · N" pill stated it
 //                               until item 118.
+//   openedNote(row)             chooses or opens a note, and gives its row's
+//                               words with its panel's. Beside a pane its row
+//                               is a card of the list and the pane has the
+//                               panel; elsewhere it opens in its row.
+//   showLiveGroup(page)         chooses the live notes' card, whose lines the
+//                               pane then has; elsewhere they stand in it.
 
 // eslint-disable-next-line no-unused-vars
 export async function showNoteRows(context) {}
@@ -54,4 +60,35 @@ export async function marketNoteCount(page) {
     .getAttribute("data-market-notes")
     .catch(() => null);
   return v == null ? 0 : Number(v);
+}
+
+export async function openedNote(row) {
+  const page = row.page();
+  const words = async (l) => ((await l.allTextContents()).join(" ") ?? "").replace(/\s+/g, " ");
+  await row.scrollIntoViewIfNeeded();
+  if ((await row.getAttribute("data-pane-card").catch(() => null)) != null) {
+    const id = await row.getAttribute("data-pane-card");
+    await row.locator(".pane-row-title").click();
+    await page.waitForTimeout(250);
+    const figures = page.locator("[data-event-pane] [role=tab]", { hasText: /^Figures$/ });
+    if (await figures.count()) await figures.first().click();
+    await page.waitForTimeout(250);
+    return `${await words(row)} ${await words(page.locator(`[data-pane-body="${id}"]`))}`;
+  }
+  const expander = row.getByRole("button", { expanded: false }).first();
+  if (await expander.count()) await expander.click().catch(() => {});
+  await page.waitForTimeout(250);
+  const derivation = row.getByRole("button", { name: /how this note was derived/i });
+  if (await derivation.count())
+    await derivation
+      .first()
+      .click()
+      .catch(() => {});
+  await page.waitForTimeout(200);
+  return words(row);
+}
+
+export async function showLiveGroup(page) {
+  const card = page.locator("[data-live-note-group][data-pane-card]");
+  if (await card.count()) await openedNote(card.first());
 }

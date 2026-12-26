@@ -55,14 +55,16 @@
 // spine, same mark, same panel. A third kind is a third arm of that switch
 // plus its own provenance module, never a branch in the layout.
 
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/date";
 import { usePathname } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import { InfoDisclosure } from "@/components/shared/info-disclosure";
 import { LearnMore, type LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { NoteSeatContext } from "@/components/shared/note-pane";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
+import type { NoteWhen } from "@/lib/shared/note-moment";
 import { useTimelineScale } from "@/components/shared/activity-timeline";
 import { ExpandChevron } from "@/components/shared/expand-chevron";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -219,6 +221,11 @@ export function MarketNoteRow({
   const body = useNoteBody(note);
   const span = noteRateSpan(note);
   const words = noteT1Words(note);
+  const inPane = {
+    figures: <NoteStats stats={body.stats} />,
+    explain: <NoteExplanation body={body} />,
+    aside: <LearnMore inline content={body.learnMore} />,
+  };
   // A rate note takes the event row's shape, a T1 (ui-jobs 399): the kind in
   // words, the rate after in the pink pill on the spine's flank.
   if (span && words) {
@@ -234,6 +241,9 @@ export function MarketNoteRow({
         spine={noteSpine(note)}
         header={<T1Words>{head}</T1Words>}
         meta={<NoteTime note={note} datePrefix={datePrefix} />}
+        when={noteWhen(note)}
+        title={head}
+        inPane={inPane}
       >
         <NoteBodyPanel body={body} />
       </NoteRowShell>
@@ -252,11 +262,22 @@ export function MarketNoteRow({
           <NoteTime note={note} datePrefix={datePrefix} />
         </>
       }
+      when={noteWhen(note)}
+      words={body.label}
+      inPane={inPane}
     >
       <NoteBodyPanel body={body} />
     </NoteRowShell>
   );
 }
+
+/** When a note's change was, for its row in the list and the position beside
+ *  it: the time it states, and the position's event before it. */
+export const noteWhen = (note: MarketNote): NoteWhen => ({
+  ts: noteStatedTime(note),
+  ...(note.from.timestamp > 0 && note.from.timestamp < noteStatedTime(note) ? { since: note.from.timestamp } : {}),
+  ...(note.live ? { live: true } : {}),
+});
 
 const pct = (r: number) => `${r.toFixed(2)}%`;
 
@@ -386,6 +407,8 @@ export function NoteRunRow({ run, isLast = false }: { run: NoteRun; isLast?: boo
           <span className="text-xs text-foreground">{range}</span>
         </span>
       }
+      when={{ ...noteWhen(last), from: noteStatedTime(first) }}
+      title={head}
     >
       <p className="px-5 pt-3 pb-1 text-sm text-rb-500" data-note-run-rate="">
         {fig(first, r.from, "from")} <span aria-hidden="true">→</span>
@@ -510,6 +533,19 @@ function NoteHeadline({ note, body }: { note: MarketNote; body: NoteBody }) {
 
 /** The opened note: the lead line, the cells and the (i). */
 function NoteBodyPanel({ body }: { body: NoteBody }) {
+  const pane = useContext(NoteSeatContext) != null;
+  if (pane)
+    return (
+      <div className="space-y-4 px-5 py-3">
+        <NoteStats stats={body.stats} />
+        <div className="flex items-start gap-3 text-xs leading-relaxed">
+          <div className="min-w-0 flex-1">
+            <NoteExplanation body={body} />
+          </div>
+          <LearnMore inline content={body.learnMore} />
+        </div>
+      </div>
+    );
   return (
     <>
       {body.intro && (
@@ -562,19 +598,89 @@ function NoteBodyPanel({ body }: { body: NoteBody }) {
           }
         >
           <p className="text-xs leading-relaxed text-rb-500">
-            {body.derivation}
-            {body.blocks && (
-              <>
-                {" "}
-                The stretch runs from block{" "}
-                <Figure figure={{ ...body.blocks.before, muted: true }} className="text-xs" /> to block{" "}
-                <Figure figure={{ ...body.blocks.after, muted: true }} className="text-xs" />.
-              </>
-            )}
+            <NoteDerivation body={body} />
           </p>
         </InfoDisclosure>
       </div>
     </>
+  );
+}
+
+/** The (i)'s prose: how the note was read, and the blocks it runs between. */
+function NoteDerivation({ body }: { body: NoteBody }) {
+  return (
+    <>
+      {body.derivation}
+      {body.blocks && (
+        <>
+          {" "}
+          The stretch runs from block <Figure figure={{ ...body.blocks.before, muted: true }} className="" /> to block{" "}
+          <Figure figure={{ ...body.blocks.after, muted: true }} className="" />.
+        </>
+      )}
+    </>
+  );
+}
+
+/** The note's explanation in the pane: what the stretch is, then the (i)'s. */
+function NoteExplanation({ body }: { body: NoteBody }) {
+  return (
+    <div className="space-y-2 leading-relaxed text-rb-500">
+      {body.intro && (
+        <p>
+          {body.intro.lead}
+          {body.intro.elapsed && (
+            <>
+              {", "}
+              <Figure figure={{ ...body.intro.elapsed, muted: true }} className="" />
+              {body.intro.tail === "apart" ? " apart" : " ago"}
+            </>
+          )}
+          .
+        </p>
+      )}
+      <p>
+        <NoteDerivation body={body} />
+      </p>
+    </div>
+  );
+}
+
+/** The note's figures in the pane, one under another, each on a line: before,
+ *  after and the move. */
+function NoteStats({ stats }: { stats: NoteStat[] }) {
+  if (stats.length === 0) return null;
+  return (
+    <div className="space-y-4" data-note-stats="">
+      {stats.map((s, i) => {
+        const size = i === 0 ? "text-xl font-semibold" : "text-base font-medium";
+        return (
+          <div key={s.label}>
+            <div className="text-sm text-rb-500">{s.label}</div>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3" data-note-stat="">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                {s.transition ? (
+                  <>
+                    <Figure figure={{ ...s.transition.before, muted: true }} className={size} />
+                    <TransitionArrow />
+                    <Figure figure={s.transition.after} className={size} />
+                  </>
+                ) : (
+                  s.figure && <Figure figure={s.figure} className={size} />
+                )}
+              </span>
+              {s.sub && (
+                <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-sm text-rb-500">
+                  {s.sub.text && !s.sub.changed && <span>{s.sub.text}</span>}
+                  <Figure figure={{ ...s.sub.figure, muted: !s.sub.changed }} className="" />
+                  {s.sub.suffix && <span>{s.sub.suffix}</span>}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -596,6 +702,26 @@ export function LiveNoteGroupRow({
   isLast?: boolean;
 }) {
   const scale = useTimelineScale();
+  const seat = useContext(NoteSeatContext);
+  const lines = group.notes.map((note) => <NoteLine key={note.id} note={note} />);
+  if (seat != null)
+    return (
+      <NoteRowShell
+        icon="market"
+        isLast={isLast}
+        label={`${LIVE_GROUP_TITLE}, ${changesWord(group.notes.length)}`}
+        marker={{ attr: "data-live-note-group", value: group.id }}
+        spine={{ actor: noteActor(group), noteGlyph: noteGlyphOf(group) }}
+        header={LIVE_GROUP_TITLE}
+        when={{
+          ts: Math.max(...group.notes.map((n) => n.to.timestamp)),
+          since: Math.max(...group.notes.map((n) => n.from.timestamp)),
+          live: true,
+        }}
+      >
+        {lines}
+      </NoteRowShell>
+    );
   return (
     <div data-live-note-group={group.notes.length} className={`spine-row relative ${scale.cardRounded}`}>
       <div className="spine-cell">
@@ -606,9 +732,7 @@ export function LiveNoteGroupRow({
           <span className="text-xs font-medium text-rb-500">{LIVE_GROUP_TITLE}</span>
           <span className="ml-auto text-xs text-rb-500">Now</span>
         </div>
-        {group.notes.map((note) => (
-          <NoteLine key={note.id} note={note} />
-        ))}
+        {lines}
       </div>
     </div>
   );

@@ -27,6 +27,8 @@ import {
   noteSpine,
   NoteRunRow,
 } from "@/components/shared/market-note-row";
+import { useEventPane } from "@/components/shared/event-pane";
+import { NoteSeatContext } from "@/components/shared/note-pane";
 import { PolarisPsmGapRow } from "@/components/protocol/polaris/polaris-psm-gap-row";
 import { isPsmGapNote } from "@/lib/polaris/psm-gap";
 import { LiquityV2DepositLiquidationsRow } from "@/components/protocol/liquity/sp-liquidations";
@@ -44,6 +46,7 @@ import {
   isLiveNoteGroup,
   isNoteRun,
   noteRuns,
+  noteStatedTime,
   type LiveNoteGroup,
   type MarketNote,
   type NoteRun,
@@ -81,6 +84,14 @@ function withRuns(items: readonly GapItem[]): GapItem[] {
   return out;
 }
 
+/** Newest first: notes that end at one event stand by when their rates moved. */
+const byMoment = (items: readonly GapItem[]): GapItem[] =>
+  [...items].sort((a, b) =>
+    isRateStep(a) && isRateStep(b) && a.to.block === b.to.block ? noteStatedTime(b) - noteStatedTime(a) : 0,
+  );
+const isRateStep = (n: GapItem): n is Extract<MarketNote, { kind: "rate-step" }> =>
+  "kind" in n && n.kind === "rate-step";
+
 /** A note row's height at rest from 640px: the header panel (the spine
  *  column's top padding, a 28px line, its bottom padding) inside the row's
  *  padding either side. The head slot reserves it while the live notes load. */
@@ -112,48 +123,56 @@ export function NoteGap({
   notes: given,
   datePrefixFor,
   head,
+  seat = null,
 }: {
   notes: GapItem[];
   datePrefixFor: (note: MarketNote) => string | null;
   head?: { tip: SpineTip | null };
+  /** The row the notes stand under, by its index (-1: over the newest), where
+   *  the list beside the pane holds them (note-pane.tsx). */
+  seat?: number | null;
 }) {
-  const notes = useMemo(() => withRuns(given), [given]);
+  const pane = useEventPane();
+  const cards = pane != null && !pane.still && seat != null;
+  const notes = useMemo(() => withRuns(byMoment(given)), [given]);
   const tip = head?.tip ?? null;
   return (
-    <div
-      data-note-gap={head ? "head" : ""}
-      data-anatomy={head ? "L5" : "L7"}
-      className="relative flex flex-col gap-2"
-      style={{ "--spine-x": SPINE_X, paddingTop: tip ? 22 : 0 } as CSSProperties}
-    >
-      {tip && (
-        <div
-          aria-hidden
-          className="absolute left-[var(--spine-phone-x)] top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]"
-        >
-          <PulsingDot side={tip} />
-        </div>
-      )}
-      {notes.map((item) => (
-        <div key={item.id} data-note-item={item.id}>
-          <PhoneNode item={item} />
-          {isProtocolChangeGroup(item) ? (
-            <ProtocolChangeRow group={item} />
-          ) : isProtocolChangeNote(item) ? (
-            <ProtocolChangeRow group={protocolChangeGroup([item])} />
-          ) : isLiveNoteGroup(item) ? (
-            <LiveNoteGroupRow group={item} />
-          ) : isNoteRun(item) ? (
-            <NoteRunRow run={item} />
-          ) : isPsmGapNote(item) ? (
-            <PolarisPsmGapRow note={item} />
-          ) : isSpLiquidationsNote(item) ? (
-            <LiquityV2DepositLiquidationsRow note={item} />
-          ) : (
-            <MarketNoteRow note={item} datePrefix={datePrefixFor(item)} />
-          )}
-        </div>
-      ))}
-    </div>
+    <NoteSeatContext.Provider value={cards ? seat : null}>
+      <div
+        data-note-gap={head ? "head" : ""}
+        data-anatomy={head ? "L5" : "L7"}
+        className="relative flex flex-col gap-2"
+        style={{ "--spine-x": SPINE_X, paddingTop: tip ? 22 : 0 } as CSSProperties}
+      >
+        {tip && (
+          <div
+            aria-hidden
+            className="absolute left-[var(--spine-phone-x)] top-0 z-20 -translate-x-1/2 sm:left-[var(--spine-x)]"
+          >
+            <PulsingDot side={tip} />
+          </div>
+        )}
+        {notes.map((item) => (
+          <div key={item.id} data-note-item={item.id}>
+            {!cards && <PhoneNode item={item} />}
+            {isProtocolChangeGroup(item) ? (
+              <ProtocolChangeRow group={item} />
+            ) : isProtocolChangeNote(item) ? (
+              <ProtocolChangeRow group={protocolChangeGroup([item])} />
+            ) : isLiveNoteGroup(item) ? (
+              <LiveNoteGroupRow group={item} />
+            ) : isNoteRun(item) ? (
+              <NoteRunRow run={item} />
+            ) : isPsmGapNote(item) ? (
+              <PolarisPsmGapRow note={item} />
+            ) : isSpLiquidationsNote(item) ? (
+              <LiquityV2DepositLiquidationsRow note={item} />
+            ) : (
+              <MarketNoteRow note={item} datePrefix={datePrefixFor(item)} />
+            )}
+          </div>
+        ))}
+      </div>
+    </NoteSeatContext.Provider>
   );
 }
