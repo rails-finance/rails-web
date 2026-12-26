@@ -58,10 +58,17 @@ for (const name of ["sample", "open", "liquidated", "pool-liquidation", "unprice
 }
 const { events, reads } = load("sample");
 const repaid = events.find((e) => e.blockNumber === 23846336);
+/** An earlier event of the same transaction, whose row states other balances. */
+const partway = {
+  ...repaid,
+  id: "0",
+  context: { ...repaid.context, data: { ...repaid.context.data, collAfter: "9", debtAfter: "9" } },
+};
 process.stdout.write(
   JSON.stringify({
     rows,
     twice: fxAfter(repaid, { reads }, UNIT, [repaid, { ...repaid, id: "2" }]).of ?? null,
+    partway: [{ reads }, null].map((s) => fxAfter(partway, s, UNIT, [partway, repaid])),
     earlier: fxAfter(repaid, { reads }, UNIT, [repaid, { ...repaid, id: "2", txHash: "0x2" }]),
     later: fxAfter(repaid, { reads }, UNIT, [{ ...repaid, id: "2", txHash: "0x2" }, repaid]),
   }),

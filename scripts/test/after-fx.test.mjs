@@ -67,3 +67,9 @@ test("the balances are the block's: they stand after its last transaction and ke
   );
   assert.deepEqual(held(pair[1].after), [3308.6, 2901.75]);
 });
+
+test("an earlier event of the last transaction states the block's end, and nothing without the read", () => {
+  const [read, missed] = got.partway;
+  assert.deepEqual(held(read), [5206.72, 3054.21]);
+  assert.deepEqual(missed, { status: "none", why: "position not read" });
+});

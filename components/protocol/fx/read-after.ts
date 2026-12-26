@@ -5,7 +5,9 @@
 // position's holds its balances and its price on the row; the pool's events and
 // a liquidation take the read their Figures make, or the page's read of the
 // pool's events. The balances are the block's, after its last event, so an
-// earlier transaction in the block has none. getPosition holds the whole debt.
+// earlier transaction in the block has none. An earlier event of the last
+// transaction takes the block's read too, as its Figures do: its row states the
+// position partway through. getPosition holds the whole debt.
 
 import { useMemo } from "react";
 import type { ReadAfter } from "@/components/shared/chart-after";
@@ -36,6 +38,14 @@ const needsRead = (e: BaseActivityEvent): boolean => {
   return eventType !== "operate" || collAfter == null || debtAfter == null;
 };
 
+/** The events that moved the position in this one's block, in order. */
+const inBlock = (events: readonly BaseActivityEvent[], { blockNumber }: BaseActivityEvent) =>
+  events.filter((e) => e.blockNumber === blockNumber && moves(e)).sort(compareEventsInOrder);
+
+/** Another event of the transaction follows it. */
+const goesOn = (e: BaseActivityEvent, at: readonly BaseActivityEvent[]): boolean =>
+  at.at(-1)?.txHash === e.txHash && at.at(-1)?.id !== e.id;
+
 /** The position right after `event`, in `unit`. `state` is its read, null where
  *  that missed; `at` every event that moved the position in its block, in order. */
 export function fxAfter(
@@ -49,7 +59,7 @@ export function fxAfter(
   const ctx = event.context.data;
   const { after } = fxBeforeAfter(state, event.blockNumber);
   const coords = fxCoordsOf(ctx, event.txHash, event.blockNumber);
-  const stated = fxStated(ctx, after, coords);
+  const stated = after || !goesOn(event, at) ? fxStated(ctx, after, coords) : null;
   if (!stated) return none("position not read");
   const symbol = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool].normalizedSymbol : ctx.poolSymbol;
   const { coll, debt, collUsd, debtUsd } = stated;
@@ -88,14 +98,14 @@ export function useFxReadAfter(
 ): ReadAfter {
   return useMemo(() => {
     const read = (e: BaseActivityEvent) => (pool?.[e.blockNumber] && pool[e.blockNumber - 1] ? { reads: pool } : null);
+    const asksOf = (e: BaseActivityEvent) => needsRead(e) || (moves(e) && goesOn(e, inBlock(events, e)));
     return {
       held: (e) =>
-        !needsRead(e) ||
-        read(e) != null ||
-        (isFxEvent(e) && isFxEventStateHeld(e.context.data, e.blockNumber, e.txHash)),
+        !asksOf(e) || read(e) != null || (isFxEvent(e) && isFxEventStateHeld(e.context.data, e.blockNumber, e.txHash)),
       useRead: (event) => {
-        const own = event != null && unit != null && needsRead(event) ? read(event) : null;
-        const asks = event != null && unit != null && needsRead(event) && !own && isFxEvent(event);
+        const needs = event != null && unit != null && asksOf(event);
+        const own = needs ? read(event) : null;
+        const asks = needs && !own && isFxEvent(event);
         const { value, settled } = useFxEventStateRead(
           asks ? event.context.data : NO_EVENT,
           event?.blockNumber,
@@ -103,8 +113,7 @@ export function useFxReadAfter(
         );
         return useMemo(() => {
           if (!event || !unit || !settled) return null;
-          const at = events.filter((e) => e.blockNumber === event.blockNumber && moves(e)).sort(compareEventsInOrder);
-          return fxAfter(event, own ?? value, unit, at);
+          return fxAfter(event, own ?? value, unit, inBlock(events, event));
           // `own` is the page's read, new only with it.
           // eslint-disable-next-line react-hooks/exhaustive-deps
         }, [event, unit, events, pool, value, settled]);

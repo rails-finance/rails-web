@@ -478,7 +478,7 @@ export function SegmentTipBody({
         </p>
       )}
       {seg.leaves && (
-        <p className="text-rb-500" data-flow-seg-without="" data-prov-exempt="">
+        <p className="text-rb-500" data-flow-seg-leaves="" data-prov-exempt="">
           Without {seg.leaves.what}
         </p>
       )}

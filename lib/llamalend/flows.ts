@@ -440,7 +440,9 @@ export interface LlamalendReplayed {
 
 /** Acts the Controller takes only while the AMM holds none of the borrowed
  *  token for the position. */
-const UNSWAPPED: ReadonlySet<string> = new Set(["borrow", "add_collateral", "remove_collateral"]);
+const provesUnswapped = ({ kind, collDelta }: LlamalendFlowEvent): boolean =>
+  // An action of no known name is read as a withdrawal: one that moved nothing out proves nothing.
+  kind === "borrow" || kind === "add_collateral" || (kind === "remove_collateral" && collDelta < ZERO);
 
 const human = (v: bigint, decimals: number): number => Number(v) / 10 ** decimals;
 
@@ -596,7 +598,7 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
     }
 
     const unstated = ev.read || ev.collAfter == null || ev.debtAfter == null;
-    if (ev.convAfter != null || (debtAfter === ZERO && collAfter === ZERO) || UNSWAPPED.has(ev.kind)) swapped = false;
+    if (ev.convAfter != null || (debtAfter === ZERO && collAfter === ZERO) || provesUnswapped(ev)) swapped = false;
     else if (collGap < ZERO || unstated) swapped = true;
 
     out.push({
