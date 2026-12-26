@@ -409,15 +409,9 @@ export const HEADING_PROTOCOL = {
 
 /** Text roles (ui-jobs 1193, app/globals.css `--ink-*`): headings and
  *  body near-black on the light page and near-white on the dark, secondary
- *  the muted grey for captions, dates and hints. `INK` is the role itself;
- *  `INK_TRIAL` applies it under the heading trial's new look only, so the
- *  trial's switch shows today's look unchanged. A roll-out swaps
- *  `text-rb-500` for `INK.body` or `INK.secondary` in these constants. */
-export const INK = {
-  heading: "text-ink-heading",
-  body: "text-ink-body",
-  secondary: "text-ink-secondary",
-} as const;
+ *  the muted grey for captions, dates and hints, applied under the heading
+ *  trial's new look only, so the trial's switch shows today's look
+ *  unchanged. */
 export const INK_TRIAL = {
   heading: "trial:text-ink-heading",
   body: "trial:text-ink-body",
