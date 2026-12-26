@@ -61,7 +61,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS } from "./_timeline-window.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
+import { marketNoteCount, openedNote, setMarketNotes, showLiveGroup, showNoteRows } from "./lib/market-notes.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -466,8 +466,10 @@ async function loadEveryRow(page, want) {
   return page.locator("[data-event-id]").count();
 }
 
-const noteIdsOn = (page) =>
-  page.locator(SELECTOR).evaluateAll((els) => els.map((e) => e.getAttribute("data-market-note")));
+const noteIdsOn = async (page) => {
+  await showLiveGroup(page);
+  return page.locator(SELECTOR).evaluateAll((els) => els.map((e) => e.getAttribute("data-market-note")));
+};
 
 console.log("Aave V3 + SparkLend rate-step market notes — the rule and the page\n");
 console.log(`BASE ${BASE}${FLOOR_STUBBED ? "  (FLOOR_STUBBED)" : ""}\n`);
@@ -741,21 +743,13 @@ for (const p of PAGES) {
   const headDiffs = [];
   for (const w of exp.above) {
     const id = noteId(p, { ...w, to: null });
+    await showLiveGroup(page);
     const row = page.locator(`[data-market-note="${id}"]`);
     if (!(await row.count())) {
       headDiffs.push(`no row ${id}`);
       continue;
     }
-    await row.scrollIntoViewIfNeeded();
-    const expander = row.getByRole("button", { expanded: false }).first();
-    if (await expander.count()) await expander.click();
-    await page.waitForTimeout(250);
-    // The blocks sit in the (i) since 2026-09-27, and the elapsed time in the
-    // lead line above the cells.
-    const derivation = row.getByRole("button", { name: /how this note was derived/i });
-    if (await derivation.count()) await derivation.first().click();
-    await page.waitForTimeout(150);
-    const text = (await row.textContent()).replace(/\s+/g, " ");
+    const text = await openedNote(row);
     if (!text.includes(ratePct(shownRate(p.proto, w.fromRate / 100))))
       headDiffs.push(`${id} lacks the pinned ${ratePct(shownRate(p.proto, w.fromRate / 100))}`);
     const r = (data.overlay.reserves ?? []).find((x) => x.symbol === w.reserve);
@@ -770,14 +764,6 @@ for (const p of PAGES) {
     }
     if (!/since the last event, \d+ (?:minutes?|hrs?|days?) ago/.test(text))
       headDiffs.push(`${id} states no elapsed time in its lead line`);
-    if (await row.getByRole("button", { expanded: true }).count()) {
-      await row
-        .getByRole("button", { expanded: true })
-        .first()
-        .click()
-        .catch(() => {});
-      await page.waitForTimeout(150);
-    }
   }
   check(
     `2d. ${p.wallet.slice(0, 10)}… — each head row states its earlier rate, and its later end matches the overlay re-read in this run (rate within 0.05 pp, block within 200) with the elapsed time stated`,
@@ -796,13 +782,7 @@ for (const p of PAGES) {
   const row = page.locator(`[data-market-note="${id}"]`);
   check("3. the whale's first pinned USDe stretch is on the page", (await row.count()) === 1, id);
   if (await row.count()) {
-    await row.scrollIntoViewIfNeeded();
-    await row.getByRole("button", { expanded: false }).first().click();
-    await page.waitForTimeout(300);
-    const disclosure = row.getByRole("button", { name: /how this note was derived/i });
-    if (await disclosure.count()) await disclosure.click();
-    await page.waitForTimeout(300);
-    const text = (await row.textContent()).replace(/\s+/g, " ");
+    const text = await openedNote(row);
     check(
       "3a. it states 4.75% → 6.45% and both blocks",
       text.includes("4.75%") && text.includes("6.45%") && text.includes(blk(23031177)) && text.includes(blk(23038036)),
@@ -843,10 +823,7 @@ for (const p of PAGES) {
   const row = page.locator(`[data-market-note="${id}"]`);
   check(`4. 0x763c… carries a SUPPLY-side row (${want.reserve})`, (await row.count()) === 1, id);
   if (await row.count()) {
-    await row.scrollIntoViewIfNeeded();
-    await row.getByRole("button", { expanded: false }).first().click();
-    await page.waitForTimeout(300);
-    const text = (await row.textContent()).replace(/\s+/g, " ");
+    const text = await openedNote(row);
     check(
       '4a. its header word is "supply rate" and it states no interest on the supply',
       text.includes("supply rate") && !/interest on the supply recorded at block/i.test(text),
@@ -866,14 +843,7 @@ for (const p of PAGES) {
   let flat = false;
   for (const id of head) {
     const row = page.locator(`[data-market-note="${id}"]`);
-    await row.scrollIntoViewIfNeeded();
-    await row
-      .getByRole("button", { expanded: false })
-      .first()
-      .click()
-      .catch(() => {});
-    await page.waitForTimeout(300);
-    if (/[+−-]0\.00 points/.test((await row.textContent()).replace(/\s+/g, " "))) flat = true;
+    if (/[+−-]0\.00 points/.test(await openedNote(row))) flat = true;
   }
   check(
     "4b. 0xbdfa… draws no live note whose move rounds to 0.00 points (hidden on every family)",

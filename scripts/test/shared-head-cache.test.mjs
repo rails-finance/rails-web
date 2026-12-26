@@ -22,6 +22,7 @@ import { existsSync } from "node:fs";
 const ROOT = ${JSON.stringify(ROOT)}, STUBS = ${JSON.stringify(STUBS)};
 export async function resolve(spec, ctx, next) {
   if (spec === "next/server") return next("next/server.js", ctx);
+  if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   if (STUBS[spec]) {
     const src = STUBS[spec].map((n) => "export const " + n + " = async () => globalThis.__read;").join("");
     return { url: "data:text/javascript," + encodeURIComponent(src), shortCircuit: true };

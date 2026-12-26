@@ -28,6 +28,7 @@ import { GROUP_SHEET_MOST, type GroupEnd } from "@/lib/shared/group-ends";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
+import { eachWay, runLegs, type BothWays } from "@/lib/shared/run-legs";
 import { RUN_PAST_TENSE, runPastTense, runRowsTitle, runSaysVerb } from "@/lib/shared/run-verbs";
 import { RUN_PRICE_WORDS, runEffectivePrice, runPriceFigure } from "@/lib/shared/run-price";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -136,6 +137,8 @@ export interface RunAggregate {
    *  per-kind counts this way.
    *  Bare count, no ×: beside a magnitude, "×25" would read as arithmetic. */
   count?: number;
+  /** Where `value` is a net: what the asset moved each way. */
+  bothWays?: BothWays;
 }
 
 export interface TimelineRunCardProps {
@@ -408,12 +411,11 @@ export function TimelineRunCard({
   // nodes, the collateral below the debt, in the run's tone: the collateral
   // taken on the left ("← 12.41"), the debt cleared on the right ("37K →"),
   // as one member draws them (rails-ops TO-DO-ui-jobs.md item 408). Any other run
-  // nets each token's legs: a leg whose verb moves the token into the position
-  // counts plus, one that moves it to the wallet minus, and the node's arrow
-  // points the way the net goes. A run whose members moved no asset draws no
-  // node.
+  // draws each asset on the side it moved to (lib/shared/run-legs.ts). A run
+  // whose members moved no asset draws no node.
   const adverse = spineIcon === "warning" && tone !== "neutral";
   const legAggs = (aggregates ?? []).filter((agg) => agg.value > 0);
+  const statedSums = eachWay(legAggs);
   const warningLegs = adverse
     ? [...legAggs]
         .sort((a, b) => Number(DEBT_LEG.test(a.verb)) - Number(DEBT_LEG.test(b.verb)))
@@ -424,7 +426,14 @@ export function TimelineRunCard({
           direction: DEBT_LEG.test(agg.verb) ? ("right" as const) : ("left" as const),
         }))
     : undefined;
-  const netTokens = adverse || spineIcon === "custody" ? [] : netLegs(legAggs);
+  const tokenRows: SpineTokenRow[] =
+    adverse || spineIcon === "custody"
+      ? []
+      : runLegs(legAggs).map(({ net, ...leg }) => ({
+          ...leg,
+          // Said as a net too, where the row is read aloud.
+          ...(net ? { display: `net ${fmtHeaderMagnitude(leg.value, leg.symbol)}`, verb: `net ${leg.verb}` } : {}),
+        }));
   // The group opens from its pill or its row's ⋮ ("Show 48 grouped events")
   // and closes from a pill or a member's ⋮ ("Group 48 events"); the range of
   // event numbers rides the pill's name and the items' sub-line, and the
@@ -452,8 +461,8 @@ export function TimelineRunCard({
         ? // A custody run moved the asset between accounts: the plane, no
           // flank (a transfer is neither direction).
           { icon: "custody" as const }
-        : netTokens.length > 0
-          ? { tokens: netTokens }
+        : tokenRows.length > 0
+          ? { tokens: tokenRows }
           : // Nothing summed: the members' glyph alone, so the row's spine
             // is never empty (a run of batch rate changes draws their ⊜).
             { icon: spineIcon === "warning" ? ("none" as const) : spineIcon }),
@@ -468,14 +477,15 @@ export function TimelineRunCard({
   // (`groupPill`, event-card.tsx). A served shape's name, a custody run and
   // a run with nothing summed keep the glyph and the header's word.
   const groupPill: SpinePill | undefined =
-    !lead && ((adverse && warningLegs?.length) || netTokens.length > 0)
+    !lead && ((adverse && warningLegs?.length) || tokenRows.length > 0)
       ? { words: kindWord, tone: adverse ? (tone === "critical" ? "critical" : "caution") : "owner", adverse }
       : undefined;
 
   /** The sums, verb by verb: the summary card's body, and T1's legs where
    *  the spine does not carry them (a pinned page). */
   const sums = (hide: string, counts: boolean) =>
-    aggregates?.map((agg, i) => {
+    aggregates &&
+    eachWay(aggregates).map((agg, i) => {
       const unread = unreadOf(undefined, agg.symbol);
       if (unread)
         return (
@@ -540,7 +550,7 @@ export function TimelineRunCard({
   // and where the members are. At most two figures to a bullet beyond the
   // count and the dates, and five bullets.
   const W = GROUP_EXPLANATION_WORDS;
-  const saidLegs = legAggs.filter((a) => !unreadOf(undefined, a.symbol));
+  const saidLegs = statedSums.filter((a) => !unreadOf(undefined, a.symbol));
   const bold = (n: ReactNode) => <strong className="font-semibold text-foreground">{n}</strong>;
   // A leg whose verb is the one before it drops the verb: "borrowed 400 GHO
   // and 575 USDC".
@@ -782,7 +792,7 @@ export function TimelineRunCard({
   // The phone caption and the phone control's name: the word and the range
   // ("Redemptions · 1 Oct '25 – 12 Oct '25"); the count is the pill's.
   const spokenRange = sameDay ? formatDate(fromTs) : `${formatDate(fromTs)} to ${formatDate(toTs)}`;
-  const spokenSums = legAggs
+  const spokenSums = statedSums
     .filter((agg) => !unreadOf(undefined, agg.symbol))
     .map((agg) => `${agg.verb.toLowerCase()} ${spokenAmount(agg.value)} ${agg.symbol}`);
 
@@ -1027,46 +1037,3 @@ export function spanWords(a: number, b: number): string {
  *  off, or the ZCHF an auction raised against it. Every other leg is the
  *  collateral taken. */
 const DEBT_LEG = /^(cleared|repaid|repay|debt|liquidators repaid|written off|raised)/i;
-/** A verb that moves the token to the wallet; every other one into the
- *  position. */
-const OUT_VERB = /^(withdr|borrow|received|paid out|claimed|redeemed|sent)/i;
-
-/** A verb on the debt side of an owner's leg. */
-const DEBT_SIDE_VERB = /^(borrow|repa|cleared|debt)/i;
-
-/** A verb on the collateral or deposit side of an owner's leg. */
-const COLL_SIDE_VERB = /^(add|deposit|suppl|withdr|stak|unstak)/i;
-
-/** Net each token's legs: into the position plus, to the wallet minus. The
- *  collateral comes first, so the spine draws it below the debt. A token
- *  whose verbs all sit on one side draws that side's strand (rails-ops
- *  decision 0075, point 7); a claim's, a reward's or a mixed run's, none. */
-function netLegs(aggs: RunAggregate[]): SpineTokenRow[] {
-  const net = new Map<string, { value: number; iconSymbol?: string; debt: boolean; coll: boolean; other: boolean }>();
-  for (const agg of aggs) {
-    const cur = net.get(agg.symbol) ?? {
-      value: 0,
-      iconSymbol: agg.iconSymbol,
-      debt: false,
-      coll: false,
-      other: false,
-    };
-    cur.value += OUT_VERB.test(agg.verb) ? -agg.value : agg.value;
-    const debt = DEBT_SIDE_VERB.test(agg.verb);
-    const coll = !debt && COLL_SIDE_VERB.test(agg.verb);
-    cur.debt ||= debt;
-    cur.coll ||= coll;
-    cur.other ||= !debt && !coll;
-    net.set(agg.symbol, cur);
-  }
-  return [...net.entries()]
-    .filter(([, v]) => v.value !== 0)
-    .sort(([, a], [, b]) => Number(a.debt) - Number(b.debt))
-    .map(([symbol, v]) => ({
-      symbol,
-      iconSymbol: v.iconSymbol,
-      direction: v.value > 0 ? ("right" as const) : ("left" as const),
-      value: Math.abs(v.value),
-      ...(v.other || v.debt === v.coll ? {} : { side: v.debt ? ("debt" as const) : ("collateral" as const) }),
-    }));
-}

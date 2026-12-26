@@ -78,6 +78,7 @@ import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHe
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { fetchAaveV3FlowSeries, type AaveV3FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { fixtureMembers, type AaveFixtureReads } from "@/lib/aave-v3/fixture-reads";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -137,6 +138,8 @@ interface AaveV3PositionDetailProps {
   fixtureChain?: AaveV3PositionChainResponse | null;
   /** The same fixture's day rows. */
   fixtureFlows?: AaveV3FlowSeries;
+  /** What it answers for the groups and the notes' rates. */
+  fixtureReads?: AaveFixtureReads;
   /** The first view in place of the full page (`?view=first`): its map's
    *  read, streamed, and the full page's address. */
   first?: { map?: Promise<AaveAccountStrip | null>; fullHref: string };
@@ -151,6 +154,7 @@ export default function AaveV3PositionDetail({
   boxAsked = false,
   fixtureChain,
   fixtureFlows,
+  fixtureReads,
   first,
 }: AaveV3PositionDetailProps) {
   // The event route draws the sub-nav and the event's card in page mode with
@@ -337,7 +341,10 @@ export default function AaveV3PositionDetail({
     protocolKey: "aave-v3",
   });
   const { keepMembers } = read;
-  const readMembers = useMemo(() => keepMembers(readFolderMembers), [keepMembers, readFolderMembers]);
+  const readMembers = useMemo(
+    () => keepMembers(fixtureReads ? (ask) => fixtureMembers(fixtureReads, ask) : readFolderMembers),
+    [keepMembers, readFolderMembers, fixtureReads],
+  );
   /** The preload's own total, for the export: `tl.totalCount` counts the
    *  segment once one is loaded. */
   const preloadTotal = lifetimeFiguresKnown(historyWindow)
@@ -369,6 +376,7 @@ export default function AaveV3PositionDetail({
     chainSettled,
     open: view?.status === "open",
     fixture,
+    fixtureReads,
   });
 
   // Once the live Pool read lands, the card renders ITS health factor — the

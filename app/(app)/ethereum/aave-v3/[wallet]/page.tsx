@@ -107,7 +107,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const first = !view.detail;
   const [tail, read, boxFilter] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, grouped: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }
+      ? { ...fixture, opening: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }
       : eventId
         ? loadAaveV3EventTail(wallet, market, grouped, decodeEventId(eventId))
         : // The first view has no list to grow.
@@ -157,6 +157,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
             boxAsked={boxAsked(sp)}
             fixtureChain={fixture ? fixture.chain : undefined}
             fixtureFlows={fixture?.flows ?? undefined}
+            fixtureReads={fixture?.reads ?? undefined}
             first={first ? { map: firstMap, fullHref } : undefined}
           />
         </PositionViewScope>

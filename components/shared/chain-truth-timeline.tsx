@@ -921,16 +921,7 @@ function ServedFolderRow({
       byOwner={entry.byOwner}
       muted={entry.muted}
       folder
-      lead={
-        entry.lead ??
-        (entry.shapeLabel ? (
-          // data-prov-exempt: a count of transactions and the kinds they hold,
-          // the "event numbers" class, as the folder's own count pill is.
-          <span data-prov-exempt="" className="text-sm font-medium text-foreground">
-            {entry.shapeLabel}
-          </span>
-        ) : undefined)
-      }
+      lead={entry.lead}
       sheetLead={entry.sheetLead}
       extraHeader={extras.length > 0 ? <>{extras}</> : undefined}
       firstTimestamp={folder.firstAt}
@@ -1522,6 +1513,7 @@ function ChainTruthTimelineBody({
   // The days the scrubber keeps at full strength under a filter.
   const found = useMemo(() => {
     if (!paneHere || !tl.isFiltered) return null;
+    if (tl.daysOfMatches) return tl.daysOfMatches;
     if (!tl.matchesWhole) return "unread";
     return (
       matchDays({
@@ -2765,7 +2757,7 @@ function ChainTruthTimelineBody({
       under:
         rowNotes.length > 0 || (rowIdx === rows.length - 1 && gapsOver.has(rows.length)) ? (
           <>
-            {rowNotes.length > 0 && <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} />}
+            {rowNotes.length > 0 && <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} seat={rowIdx} />}
             {rowIdx === rows.length - 1 && gapRows(gapsOver.get(rows.length))}
           </>
         ) : null,
@@ -3208,6 +3200,7 @@ function ChainTruthTimelineBody({
                       notes={topNotes}
                       datePrefixFor={headDatePrefix}
                       head={{ tip: liveWindowAtTop ? null : tipSide }}
+                      seat={-1}
                     />
                   )}
                   {/* The cut's moment, where it falls on a day with no events:

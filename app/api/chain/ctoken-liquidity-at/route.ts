@@ -4,7 +4,7 @@ import type { CTokenLiquidityAt, CTokenProtocol } from "@/lib/api/fetch-ctoken-l
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
-import { answerBlocks } from "@/lib/api/grouped-blocks";
+import { answerBlocks, type AtBlockRead } from "@/lib/api/grouped-blocks";
 
 // Why a Compound V2, Moonwell or Moonwell Base account could be liquidated:
 // the Comptroller's getAccountLiquidity at the block before the liquidation and
@@ -19,7 +19,8 @@ import { answerBlocks } from "@/lib/api/grouped-blocks";
 //   ?factors=    /api/at-block/ctoken/factors; `tokens` names each key's
 //                cToken or mToken from the catalog
 //
-// `blocks=` in place of `block=` asks for up to 12 (lib/api/grouped-blocks.ts).
+// `blocks=` in place of `block=` asks for up to 12 (lib/api/grouped-blocks.ts),
+// the factors in one read of rails-server.
 //
 // The backend's Cache-Control is forwarded: a year at a finalized block,
 // seconds above it. A read the backend cannot answer is null, as before.
@@ -54,7 +55,35 @@ export const maxDuration = 30;
 const AT_ONCE = 3;
 
 export async function GET(request: NextRequest) {
-  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+  return (await answerBlocks(request, AT_ONCE, atBlock, { whole: factorsOf })) ?? atBlock(request);
+}
+
+/** The `factors` form's parameters, without the block. */
+function factorParams(protocol: CTokenProtocol, wallet: string, factors: string): URLSearchParams {
+  const d = ctokenDeployment(protocol);
+  const markets = [
+    ...new Set(
+      factors
+        .split(",")
+        .map((m) => m.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 40);
+  return new URLSearchParams({
+    protocol,
+    wallet: wallet.toLowerCase(),
+    factors: markets.join(","),
+    tokens: markets.map((k) => d.token(k.toLowerCase())?.toLowerCase() ?? "").join(","),
+  });
+}
+
+/** A group's `factors` read, null for the route's other forms. */
+function factorsOf(q: URLSearchParams): AtBlockRead | null {
+  const protocol = q.get("protocol") as CTokenProtocol | null;
+  const wallet = q.get("wallet") ?? "";
+  const factors = q.get("factors");
+  if (!factors || !protocol || !PROTOCOLS.includes(protocol) || !ADDRESS.test(wallet)) return null;
+  return { path: "ctoken/factors", params: factorParams(protocol, wallet, factors) };
 }
 
 async function atBlock(request: NextRequest) {
@@ -74,21 +103,8 @@ async function atBlock(request: NextRequest) {
     const factors = q.get("factors");
     const d = ctokenDeployment(protocol);
     if (factors) {
-      const markets = [
-        ...new Set(
-          factors
-            .split(",")
-            .map((m) => m.trim())
-            .filter(Boolean),
-        ),
-      ].slice(0, 40);
-      const params = new URLSearchParams({
-        protocol,
-        wallet: wallet.toLowerCase(),
-        block: String(block),
-        factors: markets.join(","),
-        tokens: markets.map((k) => d.token(k.toLowerCase())?.toLowerCase() ?? "").join(","),
-      });
+      const params = factorParams(protocol, wallet, factors);
+      params.set("block", String(block));
       const r = await fromServer(request, "factors", params);
       if (!r) return NextResponse.json(null, { status: 502 });
       return NextResponse.json(r.body, { headers: r.cache });
