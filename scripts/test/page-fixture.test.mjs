@@ -79,7 +79,7 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     if (/return MakerVaultPage\(/.test(s)) continue;
     // Aave V3's event page draws the position's page, which mounts the context.
     if (/import AaveV3PositionPage from "\.\.\/\.\.\/page"/.test(s)) {
-      assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Compound V3's event route hands the account's page to compoundEventToPosition, which draws it.
