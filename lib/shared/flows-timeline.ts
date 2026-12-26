@@ -657,6 +657,9 @@ export interface FlowWords {
   throughputFormula?: string;
   /** The timeline's card for a moment between events (lib/shared/flow-moment.ts). */
   moment?: FlowMomentWords;
+  /** Why the dot after an event can sit off the line beside more having
+   *  happened that day, where it is not the day's price against the event's. */
+  dotOffLine?: string;
   /** What the value line draws, for the how-to-read, where the position has
    *  no collateral and debt ("the claim's value in GHO"). */
   valueLine?: string;

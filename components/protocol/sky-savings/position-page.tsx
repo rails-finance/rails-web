@@ -12,6 +12,7 @@ import {
   type PositionFlows,
   type PositionTimeline,
 } from "@/components/shared/position-page/position-page";
+import { SKY_READ_AFTER } from "@/components/protocol/sky-savings/read-after";
 import { SkySavingsEventCard } from "@/components/protocol/sky-savings/sky-savings-event-card";
 import { isSkySavingsEvent } from "@/lib/shared/types/event-shape";
 import type { SkyPreviousEvent } from "@/lib/sky-savings/explainer-clauses";
@@ -78,6 +79,7 @@ export function SkySavingsPositionPage({
         read: flowsRead ? "done" : "failed",
         timeline: flowTimeline,
         over,
+        after: SKY_READ_AFTER,
         explanation: skyFlowsExplanation(position, totals),
         learnMore: skyFlowsContent(),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },

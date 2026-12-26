@@ -12,6 +12,7 @@ import type { AfterRead } from "@/lib/shared/after-event";
 import { afterTotals } from "@/lib/shared/after-totals";
 import { txEventsOf } from "@/lib/shared/flow-focus";
 import { flowModelStanding } from "@/lib/shared/flows-read";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { balanceUsd } from "@/lib/shared/market-balances";
 import { replayTotals, type ReplayState } from "@/lib/shared/replay-totals";
@@ -43,18 +44,24 @@ export function replayAfter(
   return afterTotals({ collateral: sideOf("collateral"), debt: sideOf("debt") }, debtMissing);
 }
 
+/** The same where the page's replay may still be on its way: null until then. */
+export function replayAfterOnce(
+  event: BaseActivityEvent,
+  states: ReplayStates | null,
+  focus: FlowFocusValue,
+  debtMissing: boolean,
+): AfterRead | null {
+  if (flowModelStanding(focus) === "waiting") return null;
+  return states ? replayAfter(event.id, states, focus, debtMissing) : { status: "none", why: "position not read" };
+}
+
 export const useReplayReadAfter = (states: ReplayStates | null, focus: FlowFocusValue): ReadAfter =>
   useMemo(
     () => ({
       held: () => true,
       useRead: (event) => {
         const debtMissing = useUnseenDebt() != null;
-        return useMemo(() => {
-          if (!event || flowModelStanding(focus) === "waiting") return null;
-          return states
-            ? replayAfter(event.id, states, focus, debtMissing)
-            : { status: "none", why: "position not read" };
-        }, [event, debtMissing]);
+        return useMemo(() => event && replayAfterOnce(event, states, focus, debtMissing), [event, debtMissing]);
       },
     }),
     [states, focus],

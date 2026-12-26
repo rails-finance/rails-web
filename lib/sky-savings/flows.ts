@@ -127,6 +127,8 @@ export function skyFlowTimeline(
       valueLine: "the balance's value in USD",
       live: `At block ${asOf.block.toLocaleString("en-US")}`,
       rest: "Interest earned",
+      dotOffLine:
+        "the line uses the day's share price with USDS at the PSM's rate, and the dot the event's share price with USDS at $1",
     },
   };
 }

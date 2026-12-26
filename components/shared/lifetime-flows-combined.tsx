@@ -48,7 +48,7 @@ import {
 import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
 import { ReadAfterContext } from "@/components/shared/chart-after";
-import { isAt, sideAfter, type AfterSide } from "@/lib/shared/after-event";
+import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
 import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -935,7 +935,7 @@ export function CombinedFlows({
       ? {
           ...s,
           collateral: sideAfter(s.collateral, afterSides.collateral.usd),
-          debt: sideAfter(s.debt, afterSides.debt.usd),
+          ...(afterSides.debt ? { debt: sideAfter(s.debt, afterSides.debt.usd) } : {}),
         }
       : s;
   const readHead = withAfter(close.head);
@@ -948,7 +948,7 @@ export function CombinedFlows({
         ? {
             ...dayAssets,
             held: (["collateral", "debt"] as const).flatMap((side) =>
-              afterSides[side].assets.map((a) => ({
+              (afterSides[side]?.assets ?? []).map((a) => ({
                 side,
                 symbol: a.symbol,
                 amount: a.amount,
@@ -1326,7 +1326,7 @@ export function CombinedFlows({
           ]
         : []),
       ...(stackHelp.details ?? []),
-      ...(readsAfter ? AFTER_HELP : []),
+      ...(readsAfter ? afterHelp(model, hasDebt) : []),
     ],
   };
   const paneHelp = over ? readAloneHelp(barsHelpInPane) : barsHelpInPane;
@@ -1390,7 +1390,7 @@ export function CombinedFlows({
       >
         <Prov
           info={
-            afterSides?.[side].prov ??
+            afterSides?.[side]?.prov ??
             flowSegmentProv(st.bar[0], side, readWhen, readLive, model.daily, unit, (u) => formatFlowUsd(u, unit))
           }
         >
@@ -1842,24 +1842,24 @@ function Steady({ children }: { children: ReactNode }) {
 }
 
 /** The dots' figures, right after the selected event. */
-const dotsAfter = ({ collateral, debt }: Record<"collateral" | "debt", AfterSide>) => ({
+const dotsAfter = ({ collateral, debt }: AfterSides) => ({
   collateral: collateral.usd,
-  debt: debt.usd,
+  debt: debt?.usd ?? null,
 });
 
 /** Where a page reads the position after the selected event. */
-const AFTER_HELP = [
+const afterHelp = ({ labels, words }: FlowModel, hasDebt: boolean) => [
   {
     bold: "The dots",
-    text: "with an event selected, collateral and debt right after it. For a group, right after its last event. With only a day selected, at that day's close.",
+    text: `with an event selected, ${hasDebt ? "collateral and debt" : `the ${labels.collateral.toLowerCase()}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
   },
   {
     bold: "The rings",
-    text: "the line at that day's close, which a dot can sit off because more happened that day, or because the line uses the day's price and the dot the event's.",
+    text: `the line at that day's close, which a dot can sit off because more happened that day, or because ${words.dotOffLine ?? "the line uses the day's price and the dot the event's"}.`,
   },
   {
     bold: "With an event selected",
-    text: "the bars show what was held and owed right after it. What had left the position counts to the day's close.",
+    text: `the bars show what was held${hasDebt ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
   },
 ];
 

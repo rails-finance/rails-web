@@ -876,7 +876,10 @@ function PlainBars({
   const motion = reduced ? "" : "transition-all duration-200 ease-out";
   const after = useContext(FlowsAfterContext);
   const s = stateAt(model, stop);
-  if (after) for (const sd of ["collateral", "debt"] as const) s[sd] = sideAfter(s[sd], after.sides[sd].usd);
+  for (const sd of ["collateral", "debt"] as const) {
+    const held = after?.sides[sd];
+    if (held) s[sd] = sideAfter(s[sd], held.usd);
+  }
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const keyItems = useMemo(() => keyHatches(keyOf), [keyOf]);

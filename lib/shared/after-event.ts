@@ -4,7 +4,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import type { FlowSide, FlowSideState } from "@/lib/shared/flows-timeline";
+import type { FlowSideState } from "@/lib/shared/flows-timeline";
 
 /** One side, right after the event's transaction, in USD. */
 export interface AfterSide {
@@ -14,11 +14,15 @@ export interface AfterSide {
   assets: { symbol: string; amount: number; usd: number | null }[];
 }
 
+/** Both sides, or the one a position without debt has. */
+export interface AfterSides {
+  collateral: AfterSide;
+  debt?: AfterSide;
+}
+
 /** What the read stated, or in a few words why it states nothing. `of`: what
  *  the position is right after, where the event is a part of it. */
-export type AfterRead =
-  | { status: "ready"; sides: Record<FlowSide, AfterSide>; of?: string }
-  | { status: "none"; why: string };
+export type AfterRead = { status: "ready"; sides: AfterSides; of?: string } | { status: "none"; why: string };
 
 /** The selected event, or the last one of the selected group, once read. */
 export interface AfterEvent {
