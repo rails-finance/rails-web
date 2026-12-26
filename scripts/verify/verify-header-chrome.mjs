@@ -319,6 +319,61 @@ console.log("[the site header as the page scrolls]");
   await p.close();
 }
 
+// ── The position heading: who, then what, and the docked line (H13, ui-jobs 1193) ──
+// The wallet row (the facehash, the address menu, its kind and tags), then
+// the protocol's name and the position's under it, one h1. Scrolled past
+// it, the protocol and the position dock as one line on the glass, with the ⋯
+// inside the window at every width. Nothing runs wider than the window at 320.
+console.log("[the position heading and its docked line]");
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  for (const width of [1280, 390, 320]) {
+    await p.setViewportSize({ width, height: 900 });
+    await p.goto(BASE + STICKY_PAGE, { waitUntil: "load" });
+    await p.waitForSelector("[data-heading-what] [data-wallet-trail-protocol]", { timeout: 60000 }).catch(() => {});
+    const rest = await p.evaluate(() => ({
+      who: !!document.querySelector("[data-heading-who] [data-wallet-address-trigger]"),
+      h1: document.querySelectorAll("main h1").length,
+      wide: document.documentElement.scrollWidth - window.innerWidth,
+      dock: document.querySelector("[data-dock-line]")?.getAttribute("data-dock-line") ?? null,
+    }));
+    // Just past the heading, before the timeline's strip arrives to push the
+    // line off (a pane page's run).
+    await p.evaluate(() => {
+      const what = document.querySelector("[data-heading-what]");
+      if (what) window.scrollBy(0, what.getBoundingClientRect().bottom - 20);
+    });
+    await p.waitForTimeout(600);
+    const docked = await p.evaluate(() => {
+      const line = document.querySelector('[data-dock-line="on"]');
+      const r = line?.getBoundingClientRect();
+      const buttons = line ? [...line.querySelectorAll("button")] : [];
+      const last = buttons.at(-1)?.getBoundingClientRect();
+      return {
+        on: !!line,
+        top: r ? Math.round(r.top) : null,
+        height: r ? Math.round(r.height) : null,
+        menuRight: last ? Math.round(last.right) : null,
+        width: window.innerWidth,
+      };
+    });
+    console.log("   ", width, JSON.stringify({ rest, docked }));
+    check(rest.who, `position heading @${width}: the wallet row holds the address menu`);
+    check(rest.h1 === 1, `position heading @${width}: one h1 (${rest.h1})`);
+    check(rest.wide <= 0, `position heading @${width}: nothing wider than the window (${rest.wide}px over)`);
+    check(rest.dock === "off", `position heading @${width}: no docked line at rest (${rest.dock})`);
+    check(
+      docked.on && docked.top === 0 && docked.height === 56,
+      `position heading @${width}: scrolled, the protocol and position dock as one 56px line at the top (${JSON.stringify(docked)})`,
+    );
+    check(
+      docked.menuRight != null && docked.menuRight <= docked.width,
+      `position heading @${width}: the docked line's ⋯ stands inside the window (${docked.menuRight} of ${docked.width})`,
+    );
+  }
+  await p.close();
+}
+
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as

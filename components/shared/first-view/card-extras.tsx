@@ -467,7 +467,16 @@ export function lifeUnread(
   tip: string,
 ): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
-    headlines: slots.headlines.map(({ hook, label }) => ({ hook, label, value: "—", tip, muted: true })),
+    // The dash is near-black like any figure, so its reason stands under it
+    // as well as in the tip (ui-jobs 1193).
+    headlines: slots.headlines.map(({ hook, label }) => ({
+      hook,
+      label,
+      value: "—",
+      tip,
+      muted: true,
+      below: <span className="max-w-xs whitespace-normal">{tip}</span>,
+    })),
     summary,
   };
 }

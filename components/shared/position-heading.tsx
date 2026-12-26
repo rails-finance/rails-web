@@ -249,7 +249,7 @@ export function ProtocolMark({ h, className }: { h: PositionHeadingModel; classN
 
 /** The position's words, as the heading draws them: its pieces, a map's
  *  title, or an event's position linking back to it. */
-function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass: string }) {
+export function TitleWords({ title, linkClass }: { title: NonNullable<Title>; linkClass: string }) {
   return title.kind === "event" ? (
     <Link href={title.href} prefetch={false} className={linkClass}>
       {title.text}

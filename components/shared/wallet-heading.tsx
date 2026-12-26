@@ -30,23 +30,27 @@ import {
   HEADING,
   HEADING_PROTOCOL,
   HOVER_ROW,
+  NEW_HEADING,
   type HeaderStage,
 } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
-import { HeaderBand } from "@/components/shared/header-band";
+import { DockLine, HeaderBand } from "@/components/shared/header-band";
 import {
   PositionTitle,
+  ProtocolMark,
   ProtocolName,
+  TitleWords,
   usePositionHeading,
   type HeadingPosition,
+  type PositionHeadingModel,
 } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -61,11 +65,11 @@ import type { TrailPage } from "@/lib/wallet/summary-counts";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The facehash at `HEADING.face`'s two sizes, below md and from md. */
-function face(address: string, wide: number = HEADING.face.wide) {
+function face(address: string, wide: number = HEADING.face.wide, phone: number = HEADING.face.phone) {
   return (
     <>
       <span className="flex md:hidden">
-        <Facehash address={address} size={HEADING.face.phone} />
+        <Facehash address={address} size={phone} />
       </span>
       <span className="hidden md:flex">
         <Facehash address={address} size={wide} />
@@ -80,11 +84,14 @@ export function HeadingFace({
   address,
   dashboard,
   size,
+  phone,
 }: {
   address?: string | null;
   dashboard?: string;
   /** From md, px; `HEADING.face.wide` by default. */
   size?: number;
+  /** Below md, px; `HEADING.face.phone` by default. */
+  phone?: number;
 }) {
   return address && dashboard ? (
     <Link
@@ -95,10 +102,10 @@ export function HeadingFace({
       className="flex shrink-0 rounded-[9px] focus-ring max-md:rounded-md"
       data-wallet-facehash-link=""
     >
-      {face(address, size)}
+      {face(address, size, phone)}
     </Link>
   ) : address ? (
-    <span className="flex shrink-0">{face(address, size)}</span>
+    <span className="flex shrink-0">{face(address, size, phone)}</span>
   ) : (
     <span
       className={`block ${HEADING.faceBox} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
@@ -373,6 +380,92 @@ export interface PositionOwner {
   position?: HeadingPosition;
 }
 
+/** The position heading on position and event pages (Miles's mock, 26 Dec 2026;
+ *  `NEW_HEADING`): the wallet row ("who"): the facehash, the address with its
+ *  menu, its kind; then "what": the protocol's mark and name as the title and
+ *  the position's name beneath it, its ⋯ at the line's end. The facehash, the
+ *  protocol's mark and the position line share one left edge, the figures'.
+ *  The wallet row scrolls away with the site header (the marker before it
+ *  ends the site header's run there); protocol and position dock as one line
+ *  (`DockLine`). On a position page the h1 names both; on an event page the
+ *  position line links back to the position and the event's title is the
+ *  h1. */
+function NewPositionHeading({
+  h,
+  page,
+  face,
+  address,
+  end,
+}: {
+  h: PositionHeadingModel;
+  page: TrailPage;
+  face: ReactNode;
+  address: ReactNode;
+  end: ReactNode;
+}) {
+  const watch = useRef<HTMLDivElement>(null);
+  const title = h.title;
+  const hasProtocol = !!h.icon && !!h.label;
+  // The h1 is the position line, naming the protocol for a screen reader;
+  // the protocol line where the page has no position name.
+  const protocolIsH1 = page !== "event" && !title && hasProtocol;
+  const ProtocolTag = protocolIsH1 ? "h1" : "div";
+  const PositionTag = title && title.kind !== "event" ? "h1" : "div";
+  const docked = (
+    <div className={NEW_HEADING.dock}>
+      <ProtocolMark h={h} className={NEW_HEADING.dockIcon} />
+      <span className="flex min-w-0 items-baseline whitespace-pre">
+        {hasProtocol && <span className={NEW_HEADING.dockProtocol}>{h.label}</span>}
+        {title && (
+          <span className={NEW_HEADING.dockPosition}>
+            {hasProtocol && NEW_HEADING.dockJoin}
+            <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+          </span>
+        )}
+      </span>
+      {title?.kind === "position" && title.menu && <span className="flex shrink-0">{title.menu}</span>}
+    </div>
+  );
+  return (
+    <>
+      <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
+      <div className={NEW_HEADING.who} data-heading-who="">
+        {face}
+        {address}
+        {end}
+      </div>
+      <div ref={watch} className={NEW_HEADING.what} data-heading-what="">
+        {hasProtocol && (
+          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="">
+            <ProtocolMark h={h} className={NEW_HEADING.icon} />
+            <span className={NEW_HEADING.words} data-wallet-trail-protocol="">
+              {h.name}
+            </span>
+          </ProtocolTag>
+        )}
+        {title ? (
+          <div className={NEW_HEADING.position} data-position-heading={title.kind}>
+            <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
+              {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
+              <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+            </PositionTag>
+            {title.kind === "position" && title.menu && (
+              <div className="flex shrink-0" data-position-heading-menu="">
+                {title.menu}
+              </div>
+            )}
+          </div>
+        ) : h.reserve ? (
+          <div className={NEW_HEADING.reserve} aria-hidden="true" data-position-heading-reserve="" />
+        ) : null}
+      </div>
+      <DockLine watch={watch} height={NEW_HEADING.dockPx}>
+        {docked}
+      </DockLine>
+    </>
+  );
+}
+
 export function PositionWalletHeading({
   owner,
   session,
@@ -478,6 +571,29 @@ export function PositionWalletHeading({
       <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
     </span>
   );
+  // Position and event pages draw the heading (ui-jobs 1193); a wallet page
+  // keeps the wallet group and its trail.
+  if (page !== "wallet")
+    return (
+      <div className={`${HEADER_GROUP} ${className ?? ""}`.trim()} data-anatomy="H13" data-position-wallet-row="">
+        <NewPositionHeading
+          h={h}
+          page={page}
+          face={
+            <HeadingFace
+              address={owner.wallet}
+              dashboard={
+                owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+              }
+              size={NEW_HEADING.face}
+              phone={NEW_HEADING.face}
+            />
+          }
+          address={address}
+          end={end}
+        />
+      </div>
+    );
   return (
     <div
       className={`${HEADER_GROUP} ${className ?? ""}`.trim()}
