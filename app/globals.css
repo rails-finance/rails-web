@@ -3653,6 +3653,12 @@ html:has([data-profile-menu], [data-site-header] :focus) {
 [data-strip-ground] {
   position: relative;
 }
+/* The filters' card opens over the rows with no ground of the strip's behind
+   it, so the ground ends with the row. */
+[data-pane-strip]:not([data-strip-open]) > [data-strip-ground]::before {
+  bottom: auto;
+  height: var(--pane-strip-h, 100%);
+}
 [data-strip-ground]::before {
   inset-inline: var(--strip-l, 0px) var(--strip-r, 0px);
   background-color: transparent;
