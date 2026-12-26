@@ -25,7 +25,8 @@
 // (aaveOraclePricesAtBlock), the native coin as WETH.
 //
 // A receipt never changes, so an answer is kept for the life of the process,
-// keyed by chain, hash and wallet; a failure is not kept. `rpcCalls` counts
+// keyed by chain, hash and wallet; a failure, or an answer with a token whose
+// decimals were not read, is not kept. `rpcCalls` counts
 // this process's own upstream calls, never the store's.
 
 import { decodeEventLog, parseAbi, type Hex } from "viem";
@@ -165,7 +166,7 @@ async function read(chainId: ChainId, hash: string, wallet: string): Promise<{ a
     return {
       token: r.token,
       symbol: m?.symbol ?? r.token,
-      decimals: m?.decimals ?? 18,
+      decimals: m && !m.unresolved ? m.decimals : null,
       raw: r.value.toString(),
       counterparty,
       source: "log",
@@ -198,7 +199,8 @@ async function read(chainId: ChainId, hash: string, wallet: string): Promise<{ a
       if (usd != null) l.usd = usd;
     }
   }
-  return { answer: { chainId, hash, wallet, blockNumber, to, sent, back }, rpcCalls };
+  const unread = back.some((l) => l.decimals == null) ? { decimalsUnread: true as const } : {};
+  return { answer: { chainId, hash, wallet, blockNumber, to, sent, back, ...unread }, rpcCalls };
 }
 
 /** The legs of `hash` from and to `wallet` (both lowercase). */
@@ -214,7 +216,7 @@ export async function readTxLegs(chainId: ChainId, hash: string, wallet: string)
   }
   try {
     const { answer, rpcCalls } = await p;
-    kept.set(key, answer);
+    if (!answer.decimalsUnread) kept.set(key, answer);
     return { ...answer, rpcCalls: joined ? 0 : rpcCalls, cached: joined };
   } finally {
     inFlight.delete(key);

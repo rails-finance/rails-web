@@ -18,10 +18,12 @@ import type { ChainId } from "@/lib/shared/chains";
 export interface TxLeg {
   /** The token contract, lowercase; null for the chain's native coin. */
   token: string | null;
-  /** Read for a leg paid back; a leg the wallet sent carries its token
-   *  address here and 18 decimals, unread (the row names that token). */
+  /** Read for a leg paid back; a leg the wallet sent carries its token's
+   *  address (the row names that token). */
   symbol: string;
-  decimals: number;
+  /** Null where not read: on a leg the wallet sent, and on a leg paid back
+   *  whose token the chain did not answer for (`TxLegs.decimalsUnread`). */
+  decimals: number | null;
   /** The untouched integer the log or the asset transfer carried. */
   raw: string;
   /** The other side of the movement, lowercase. */
@@ -49,10 +51,13 @@ export interface PartialFill {
   decimals: number;
 }
 
+/** A leg whose amount has a scale. */
+export type ScaledLeg = TxLeg & { decimals: number };
+
 /** What the receipt says was sold and what came back. */
 export interface SaleDetail {
   /** The leg back the row names: the only one, or the largest. */
-  leg: TxLeg;
+  leg: ScaledLeg;
   /** Legs back in tokens other than the one sent, fee legs left out. */
   legsBack: number;
   /** Legs back under 1% of the largest, left out as fees. */
@@ -85,6 +90,9 @@ export interface TxLegs {
    *  balance moves (Aave's aToken does this on every transfer), and no
    *  payment. */
   back: TxLeg[];
+  /** A leg paid back has no decimals read: the answer is not kept, so the next
+   *  request reads the token again. */
+  decimalsUnread?: true;
   /** Upstream chain calls this web process spent for the request (the
    *  at-block store's own reads are not counted): 0 on a cache hit. */
   rpcCalls: number;
@@ -103,7 +111,10 @@ export type SaleRefusal =
   | "several-legs"
   /** A token the wallet also sent, other than the row's, came back: a
    *  batched transaction whose legs Rails does not pair. */
-  | "batched";
+  | "batched"
+  /** The leg to name, or the part that came back, is in a token whose decimals
+   *  were not read. */
+  | "decimals-unread";
 
 export type SaleReading = ({ sold: true } & SaleDetail) | { sold: false; why: SaleRefusal };
 
@@ -150,13 +161,15 @@ export function saleReading(legs: Pick<TxLegs, "sent" | "back">, via?: string): 
     if (PARTIAL_FILL === "transferred") return { sold: false, why: "partial-fill" };
     const fill = partialFill(legs.sent, returned, row.token);
     if (fill === "all") return { sold: false, why: "partial-fill" };
+    if (fill === "unread") return { sold: false, why: "decimals-unread" };
     partial = fill;
   }
   const other = legs.back.filter((l) => !sentTokens.has(l.token));
   const kept = dropFeeLegs(other);
   if (kept.length === 0) return { sold: false, why: "no-leg-back" };
   const leg = kept.length === 1 ? kept[0] : SEVERAL_LEGS === "largest" ? largestLeg(kept) : undefined;
-  if (!leg) return { sold: false, why: "several-legs" };
+  if (!leg) return { sold: false, why: kept.every(scaled) ? "several-legs" : "decimals-unread" };
+  if (!scaled(leg)) return { sold: false, why: "decimals-unread" };
   return {
     sold: true,
     leg,
@@ -166,13 +179,17 @@ export function saleReading(legs: Pick<TxLegs, "sent" | "back">, via?: string): 
   };
 }
 
+const scaled = (l: TxLeg): l is ScaledLeg => l.decimals != null;
+
 /** The row's token sent, less what came back of it (`back`, all in that
- *  token): "all" where none of it went. */
-function partialFill(sent: TxLeg[], back: TxLeg[], token: string | null): PartialFill | "all" {
+ *  token): "all" where none of it went, "unread" where its decimals were not
+ *  read. */
+function partialFill(sent: TxLeg[], back: TxLeg[], token: string | null): PartialFill | "all" | "unread" {
   const sum = (ls: TxLeg[]) => ls.reduce((s, l) => s + BigInt(l.raw), BigInt(0));
   const sentRaw = sum(sent.filter((l) => l.token === token));
   const returnedRaw = sum(back);
   if (returnedRaw >= sentRaw) return "all";
+  if (!scaled(back[0])) return "unread";
   return {
     sentRaw: sentRaw.toString(),
     returnedRaw: returnedRaw.toString(),
@@ -210,7 +227,7 @@ function largestLeg(legs: TxLeg[]): TxLeg | undefined {
 }
 
 function usdValue(leg: TxLeg): number | undefined {
-  return leg.usd != null ? Number(legAmount(leg)) * leg.usd : undefined;
+  return leg.usd != null && scaled(leg) ? Number(legAmount(leg)) * leg.usd : undefined;
 }
 
 /** Whether a reading of these legs back compares tokens, and so needs their
@@ -223,7 +240,7 @@ export function needsLegPrices(legs: Pick<TxLegs, "sent" | "back">): boolean {
 
 /** The leg's amount in whole tokens, as a decimal string (string arithmetic,
  *  every digit kept). */
-export function legAmount(leg: Pick<TxLeg, "raw" | "decimals">): string {
+export function legAmount(leg: Pick<ScaledLeg, "raw" | "decimals">): string {
   const raw = leg.raw.replace(/^0+(?=\d)/, "");
   if (leg.decimals <= 0) return raw;
   const padded = raw.padStart(leg.decimals + 1, "0");
