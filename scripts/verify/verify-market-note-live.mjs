@@ -104,7 +104,7 @@ async function openNote(row) {
   await row.scrollIntoViewIfNeeded();
   await row.getByRole("button", { expanded: false }).first().click();
   await row.page().waitForTimeout(250);
-  const trig = row.getByRole("button", { name: /how this note was derived/i });
+  const trig = row.getByRole("button", { name: /what this note says/i });
   if (await trig.count()) await trig.click();
   await row.page().waitForTimeout(200);
   return (await row.innerText()).replace(/\s+/g, " ");
@@ -152,9 +152,9 @@ const FROM_RATE_8 = 0.09343584279726581;
 const FROM_DEBT_8 = 9191687.015714981855337009;
 
 check(
-  "2a. the rate note is a LIVE note naming the position's own last touch, block 11,610,231",
-  /this is a live note:.*this position.s own last touch/i.test(rateText8) &&
-    /yearly interest on the debt at block 11,610,231/i.test(rateText8),
+  "2a. the rate note is a LIVE note: the move since one of the position's events, and that debt's yearly interest",
+  /primary rate has (risen|fallen|not moved) since this position.s \w+ on /i.test(rateText8) &&
+    /yearly interest on (the debt on|today.s debt)/i.test(rateText8),
   rateText8.slice(0, 260),
 );
 check(

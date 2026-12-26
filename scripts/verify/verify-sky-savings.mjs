@@ -489,9 +489,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     "small page at 390: each run row names its count",
     got.runs.length > 0 &&
       got.runs.every(
-        (r) =>
-          r.n >= 2 &&
-          new RegExp(`^Market note, Savings rate (increased|decreased|adjusted), ${r.n} changes, `).test(r.text),
+        (r) => r.n >= 2 && new RegExp(`^Market note, Savings rate (rose|fell|changed), ${r.n} changes, `).test(r.text),
       ),
     JSON.stringify(got.runs),
   );

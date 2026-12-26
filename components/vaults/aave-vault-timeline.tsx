@@ -429,6 +429,7 @@ function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[]
             headline: `${n(Number(note.fields.newRate))} bp`,
             quantity: "target rate",
             statement: `the vault's target rate was set to ${n(Number(note.fields.newRate))} basis points`,
+            says: "Aave's risk council set the rate the vault pays, for every holder at once.",
             prov,
           };
         case "cooldown-config":
@@ -436,6 +437,7 @@ function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[]
             headline: `${n(Number(note.fields.newCooldown))} s`,
             quantity: "cooldown",
             statement: `the cooldown was set to ${n(Number(note.fields.newCooldown))} seconds, from ${n(Number(note.fields.oldCooldown))}`,
+            says: `The wait before a holder can redeem changed for everyone at once, from ${n(Number(note.fields.oldCooldown))} seconds.`,
             prov,
           };
         case "unstake-window-config":
@@ -443,6 +445,7 @@ function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[]
             headline: `${n(Number(note.fields.newUnstakeWindow))} s`,
             quantity: "redemption window",
             statement: `the redemption window was set to ${n(Number(note.fields.newUnstakeWindow))} seconds, from ${n(Number(note.fields.oldUnstakeWindow))}`,
+            says: `The time a holder has to redeem after the cooldown changed for everyone at once, from ${n(Number(note.fields.oldUnstakeWindow))} seconds.`,
             prov,
           };
       }

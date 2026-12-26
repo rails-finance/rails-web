@@ -490,6 +490,8 @@ words:
     PSM mints and redemptions in the gap
   psm_gap_trades_word: |-
     PSM mints and redemptions
+  psm_gap_says: |-
+    Each PSM mint or redemption changes the collateral and debt of every open position in proportion. This position's share is added at its next event.
   psm_pro_rata: |-
     A buy above the target upsizes the market, so every open position takes the new collateral, debt and fee pro rata; the touch that closes the gap writes this position's share into its stated figures.
   tip_psm_gap_coll: |-

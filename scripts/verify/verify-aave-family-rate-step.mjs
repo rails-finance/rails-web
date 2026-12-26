@@ -762,8 +762,8 @@ for (const p of PAGES) {
     if (!blocks.some((b) => Math.abs(b - (data.overlay.blockNumber ?? 0)) <= 200)) {
       headDiffs.push(`${id} names no block within 200 of the overlay's ${data.overlay.blockNumber}`);
     }
-    if (!/since the last event, \d+ (?:minutes?|hrs?|days?) ago/.test(text))
-      headDiffs.push(`${id} states no elapsed time in its lead line`);
+    if (!/has (?:risen|fallen|not moved) since this position.s \w+ on \d/.test(text))
+      headDiffs.push(`${id} does not say since which event it runs`);
   }
   check(
     `2d. ${p.wallet.slice(0, 10)}… — each head row states its earlier rate, and its later end matches the overlay re-read in this run (rate within 0.05 pp, block within 200) with the elapsed time stated`,
@@ -783,11 +783,7 @@ for (const p of PAGES) {
   check("3. the whale's first pinned USDe stretch is on the page", (await row.count()) === 1, id);
   if (await row.count()) {
     const text = await openedNote(row);
-    check(
-      "3a. it states 4.75% → 6.45% and both blocks",
-      text.includes("4.75%") && text.includes("6.45%") && text.includes(blk(23031177)) && text.includes(blk(23038036)),
-      text.slice(0, 160),
-    );
+    check("3a. it states 4.75% → 6.45%", text.includes("4.75%") && text.includes("6.45%"), text.slice(0, 160));
     // No interest pair on an Aave V3 note: the holding it was read against is
     // the row's replayed principal, which leaves out interest, so the note
     // states the rates only (rails-ops TO-DO-ui-jobs §19). It read 109,174 →
@@ -799,9 +795,9 @@ for (const p of PAGES) {
       `USDe figures on the row: ${nums.join(", ") || "none"}`,
     );
     check(
-      // The row's words since the ui-jobs 34 sweep; the export keeps "own" (lib/shared/market-note.ts).
-      '3c. the derivation names block 23,038,027 and the words "before the position\'s transaction"',
-      text.includes(blk(23038027)) && text.includes("before the position's transaction"),
+      // The later rate is the last log before the position's transaction.
+      '3c. the "Read at" line names block 23,038,027, and the words say the rate rose before its next event',
+      text.includes(blk(23038027)) && /rose between this position.s \w+.* and its next event/.test(text),
       text.includes(blk(23038027)) ? "block present" : "block missing",
     );
     check('3d. the header word is "borrow rate"', text.includes("borrow rate"), text.slice(0, 80));

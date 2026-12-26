@@ -615,13 +615,18 @@ const NOTE_SELECTOR = '[data-market-note^="rate-step:makerdao-"]';
 async function openNotes(page) {
   const rows = page.locator(NOTE_SELECTOR);
   const texts = [];
+  const ids = [];
   let open = 0;
   for (let i = 0; i < (await rows.count()); i += 1) {
     texts.push(await openedNote(rows.nth(i)));
+    ids.push(await rows.nth(i).getAttribute("data-market-note"));
     if ((await rows.nth(i).getAttribute("data-market-note-open")) != null) open += 1;
   }
-  return { total: texts.length, open, texts };
+  return { total: texts.length, open, texts, ids };
 }
+/** The words of the note over one stretch: its id carries the vault's two
+ *  blocks, its text the blocks the fee was read at. */
+const noteText = ({ ids, texts }, from, to) => texts[ids.findIndex((id) => id?.endsWith(`:${from}-${to}`))];
 
 console.log("MakerDAO stability-fee rate-step market note — on the page\n");
 console.log(`BASE ${BASE}\n`);
@@ -947,7 +952,7 @@ check(
 );
 const openTexts = opened.texts;
 
-// The head row's own block, read off its opened Blocks stat — the one place
+// The head row's own block, read off its "Read at" line — the one place
 // the page states it. It must be the block the vault route answered at (both
 // are the chain head, read seconds apart), and the row must carry an Elapsed
 // figure, which is only possible because the overlay now returns the head
@@ -956,7 +961,7 @@ const headAt = (await page.locator(NOTE_SELECTOR).evaluateAll((els) => els.map((
   (id) => id?.endsWith("-head"),
 );
 const openHead = openTexts[headAt] ?? "";
-// The row's Blocks stat states BOTH ends — the vault's own last touch and the
+// The line states BOTH ends — the drip the earlier fee was read from and the
 // head. The head is the LATER of the two, so take the max rather than the
 // first match (which is the from-block and would fail this check for the
 // wrong reason).
@@ -968,17 +973,15 @@ check(
     ((flatLive && headStated == null) || (headStated != null && Math.abs(headStated - live28699.atBlock) < 200)),
   `row states ${headStated ?? "(none)"}, route atBlock ${live28699.atBlock}, blockTimestamp ${live28699.blockTimestamp}`,
 );
-// The Elapsed cell moved into the opened note's lead line ("… since the
-// vault's last event, 129 days ago", market-note-row.tsx liftTimeCells).
-const elapsedStated = /\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago/.test(openHead);
+const sinceStated = /has (?:risen|fallen|not moved) since this vault.s \w+ on \d/.test(openHead);
 check(
-  "3d1. the live row states the elapsed time in its lead line — only possible because the overlay returns the head block's timestamp (no row while the fee is flat)",
-  (flatLive && openHead === "" ? true : elapsedStated) && live28699.blockTimestamp > 1_700_000_000,
-  `elapsed in lead line ${elapsedStated}, blockTimestamp ${live28699.blockTimestamp}`,
+  "3d1. the live row says which of the vault's events it runs from and when, and the overlay returns the head block's timestamp (no row while the fee is flat)",
+  (flatLive && openHead === "" ? true : sinceStated) && live28699.blockTimestamp > 1_700_000_000,
+  `since stated ${sinceStated}, blockTimestamp ${live28699.blockTimestamp}`,
 );
 
 const pinned = r28699.notes[r28699.notes.length - 1]; // the five-step run 22,676,311 → 26,247,453
-const pinnedText = openTexts.find((t) => t.includes(blk(pinned.fromBlock)) && t.includes(blk(pinned.toBlock)));
+const pinnedText = noteText(opened, pinned.fromBlock, pinned.toBlock);
 check(
   "3f. the merged 22,676,311 → 26,247,453 note states 6.75% → 11.25% and the interest slice its FIRST member's debt carries at those two fees (≈10,489 → 17,482 DAI on ≈155,396)",
   pinnedText != null &&
@@ -997,21 +1000,23 @@ check(
 // The drip each fee was evidenced by is the receipts' job since the MakerDAO
 // newcomer round 1 (T3 in plain words); §7b asserts the receipts' step lists.
 check(
-  "3g. its explanation states the move in plain words — the two fees, no Jug.drip derivation",
-  pinnedText != null && /stability fee (rose|fell) from/.test(pinnedText) && !/Jug\.drip|rate_delta/.test(pinnedText),
-  pinnedText ? (pinnedText.match(/stability fee (rose|fell) from.{0,60}/)?.[0] ?? "no plain sentence") : "",
+  "3g. its explanation states the move in plain words, with no Jug.drip derivation",
+  pinnedText != null &&
+    /stability fee (rose|fell) between this vault.s/.test(pinnedText) &&
+    !/Jug\.drip|rate_delta/.test(pinnedText),
+  pinnedText ? (pinnedText.match(/stability fee (rose|fell) between.{0,60}/)?.[0] ?? "no plain sentence") : "",
 );
 
 // ── 3i–3k. the three surfaces a merged row owes its members ────────────────
 // A merged row states a span no single member states, so if the members are
 // not recoverable the row is a claim without its proof. §9 names the three
 // (web 8dc12ab4 built them for Maker): the "Stated over N" stat, the
-// derivation prose, and the receipt's step list. §3k is the receipt, asserted
+// the explanation, and the receipt's step list. §3k is the receipt, asserted
 // against the export down at §7 where the clipboard text is read.
 // Web 2ffd7b5 / f32f322 renamed the stats and the prose: "Stated over N of the
 // vault's touches" is "Covers N gaps between the vault's events, as one note",
-// "Fee resets in between" is "Times governance changed the fee", and "across N
-// of the vault's touches" is "over N stretches between the vault's events".
+// "Fee resets in between" is "Times governance changed the fee"; the explanation
+// states the range and the average (lib/shared/market-note-words.ts).
 check(
   `3i. the merged row carries the "Covers" stat — ${pinned.steps} gaps between the vault's events, as one note`,
   pinnedText != null &&
@@ -1028,26 +1033,18 @@ check(
     : "note not found",
 );
 check(
-  "3j. the explanation says how many stretches between the vault's events the merged run spans",
-  pinnedText != null &&
-    new RegExp(`over ${pinned.steps} stretches between the vault.s events, so they make one note`).test(pinnedText),
-  pinnedText
-    ? (pinnedText.match(/over \d+ stretches between the vault.s events.{0,30}/)?.[0] ?? "no merged prose")
-    : "note not found",
+  "3j. the explanation gives the fee's range and average over the merged run",
+  pinnedText != null && /In between it ranged from [\d.]+% to [\d.]+% and averaged about [\d.]+%\./.test(pinnedText),
+  pinnedText ? (pinnedText.match(/In between it ranged.{0,60}/)?.[0] ?? "no range sentence") : "note not found",
 );
 // The silence on a row that merged nothing — the same surfaces must not claim
 // a span on a single stretch. 19,936,166 → 20,323,030 is one step.
 const solo = r28699.notes.find((n) => n.fromBlock === 19936166 && n.toBlock === 20323030);
-const soloText = solo ? openTexts.find((t) => t.includes(blk(solo.fromBlock)) && t.includes(blk(solo.toBlock))) : null;
+const soloText = solo ? noteText(opened, solo.fromBlock, solo.toBlock) : null;
 check(
   `3k. the unmerged ${solo ? `${blk(solo.fromBlock)} → ${blk(solo.toBlock)}` : "(none on the page)"} row claims no merged span at all`,
-  solo != null &&
-    soloText != null &&
-    !/Covers/.test(soloText) &&
-    !/stretches between the vault.s events/.test(soloText),
-  soloText
-    ? (soloText.match(/Covers.{0,40}|\d+ stretches between the vault.s events/)?.[0] ?? "silent, as it must be")
-    : "note not found",
+  solo != null && soloText != null && !/Covers/.test(soloText),
+  soloText ? (soloText.match(/Covers.{0,40}/)?.[0] ?? "silent, as it must be") : "note not found",
 );
 /** Every note the timeline places, drawn or not (`data-market-notes`; the
  *  toolbar's "Market notes · N" pill until item 118), or 0 where the page has
@@ -1193,10 +1190,8 @@ check(
     (run16745?.members ?? []).some((m) => m.fromBlock === last16745.fromBlock && m.toBlock === last16745.toBlock),
   newest16745 ?? `not found in: ${hist16745.join(", ")}`,
 );
-const { texts: texts16745 } = await openNotes(page16745);
-const newestText = run16745
-  ? texts16745.find((t) => t.includes(blk(run16745.fromBlock)) && t.includes(blk(run16745.toBlock)))
-  : null;
+const opened16745 = await openNotes(page16745);
+const newestText = run16745 ? noteText(opened16745, run16745.fromBlock, run16745.toBlock) : null;
 check(
   "4c. that row reads 7.00% → 9.50% on the page — the confirmed fee at its last member's touch (the derived figure was the gap-inflated 9.5094 before server ba2f3f1)",
   newestText != null && newestText.includes(ratePct(0.07)) && newestText.includes(ratePct(0.095)),
@@ -1206,9 +1201,7 @@ check(
 // members' sum (7), which the ends' ordinals agree with now that every change
 // is a stretch.
 const deep16745 = r16745.notes[4];
-const deepText = deep16745
-  ? texts16745.find((t) => t.includes(blk(deep16745.fromBlock)) && t.includes(blk(deep16745.toBlock)))
-  : null;
+const deepText = deep16745 ? noteText(opened16745, deep16745.fromBlock, deep16745.toBlock) : null;
 check(
   "4d. its two-step run states 1.50% → 6.74% over 2 gaps between the vault's events, and 7 changes in between — the members' sum",
   deepText != null &&
@@ -1222,11 +1215,11 @@ check(
 );
 // The stretch the vault began owing nothing: its own note, no interest stat, and
 // the page says the change cost it nothing.
-const nothingText = texts16745.find((t) => t.includes(blk(22556727)) && t.includes(blk(23105751)));
+const nothingText = noteText(opened16745, 22556727, 23105751);
 check(
   "4e. the stretch 16745 began owing nothing (22,556,727 → 23,105,751) says the change cost it nothing, draws no interest stat, and claims no merged span",
   nothingText != null &&
-    /owed nothing across this stretch, so the change cost it nothing/.test(nothingText) &&
+    /owed nothing at the time, so the change cost it nothing/.test(nothingText) &&
     !/Yearly interest on the debt/.test(nothingText) &&
     !/Covers/.test(nothingText),
   nothingText ? nothingText.slice(0, 160) : "note not found",

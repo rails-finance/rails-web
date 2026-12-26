@@ -28,6 +28,7 @@
 // it here. The route is named in each receipt's `via` and leaf note, so a
 // reader can see the path without the kind overstating or understating it.
 
+import { formatDate } from "@/lib/date";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { MarketNotePoint, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { makerRateEndLabel } from "@/lib/shared/market-note";
@@ -105,14 +106,14 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 
 /**
  * The step itself: the two fees, the percentage-point move between them, the
- * two blocks, the elapsed time, or how many times governance changed the fee in
- * between. One builder, five faces, because the sentence states one fact in
+ * elapsed time, or how many times governance changed the fee in
+ * between. One builder, one per face, because the sentence states one fact in
  * several places and a reader who opens any of them should land on the same
  * two drips.
  */
 export const makerRateStepProv = (
   note: RateStepNote,
-  part: "rate" | "delta" | "blocks" | "elapsed" | "sets" | "steps" | "grouped",
+  part: "rate" | "delta" | "elapsed" | "sets" | "steps" | "grouped",
 ): Provenance => {
   if (part === "elapsed") return elapsedProv(note);
   if (part === "sets") return setsProv(note);
@@ -133,27 +134,19 @@ export const makerRateStepProv = (
         `the Vat's own fold series and confirmed against the Jug at that set's block. The later one is the Jug's ` +
         `base + duty read LIVE at the chain head and compounded over a year. Governance sets the duty; nobody ` +
         `borrowing in this ilk chooses it.${between}`
-      : part === "delta"
-        ? `How far the ${ilk} stability fee has moved since this vault's own last event — the fee in force there ` +
-          `against the Jug's own rate read live just now. It is the move in the fee alone: nothing about this ` +
-          `vault's own collateral or debt enters it.`
-        : `The block the stretch runs from, and the chain head it runs TO — this vault's own last event, and the ` +
-          `block the live Jug read answered at. The later block is not one the vault transacted in; it is simply ` +
-          `the latest one Rails read the fee against.`
+      : `How far the ${ilk} stability fee has moved since this vault's own last event — the fee in force there ` +
+        `against the Jug's own rate read live just now. It is the move in the fee alone: nothing about this ` +
+        `vault's own collateral or debt enters it.`
     : part === "rate"
       ? `The ${ilk} stability fee at each end of the stretch. MakerDAO indexes no fee — governance files a duty on ` +
         `the Jug and the spell's own block is not indexed — so the fee in force at an event is the ilk's last RATE ` +
         `SET at or before it, and a set is the first Jug.drip that compounded at a new duty. Each set's figure is ` +
         `derived from that drip's own delta on the Vat's rate accumulator and then CONFIRMED by reading the Jug at ` +
-        `the drip's block; the confirmed figure is what is stated here.${between}`
-      : part === "delta"
-        ? `How far the ${ilk} stability fee moved across the stretch — the later reading against the earlier one, ` +
-          `both confirmed at the Jug at their own blocks. It is the move in the fee alone: nothing about this ` +
-          `vault's own collateral or debt enters it.`
-        : `The two blocks the stretch runs between — this vault's own ${makerRateEndLabel(note.from)} and ` +
-          `${makerRateEndLabel(note.to)}. The stretch is bounded by the vault's own activity, not by a window: ` +
-          `the fee is known at these two blocks because the vault had an event at each, and Rails states nothing ` +
-          `about the fee's path in between beyond how many times it was changed.`;
+        `the drip's block; the confirmed figure is what is stated here.${between} ` +
+        `A note stands wherever governance changed the fee between two of the vault's events.${sinceLast(note)}`
+      : `How far the ${ilk} stability fee moved across the stretch — the later reading against the earlier one, ` +
+        `both confirmed at the Jug at their own blocks. It is the move in the fee alone: nothing about this ` +
+        `vault's own collateral or debt enters it.`;
   // A merged note's every face says so: the two ends are two events with more
   // of this vault's own events between them, and the receipt names each
   // stretch rather than leaving the reader to take the run on trust.
@@ -164,12 +157,6 @@ export const makerRateStepProv = (
         `${memberStretches(note)}.`
       : "";
   const summary = `${summaryBase}${merged}`;
-  const value =
-    part === "rate"
-      ? `${pct(note.from.value)} → ${pct(note.to.value)}`
-      : part === "delta"
-        ? String(note.deltaPp)
-        : `${note.from.block} → ${note.to.block}`;
   return {
     kind: "chain",
     pclass: "state",
@@ -194,7 +181,7 @@ export const makerRateStepProv = (
       rateLeaf(note, "later"),
       {
         label: "blocks",
-        value,
+        value: `${note.from.block} → ${note.to.block}`,
         kind: "chain",
         pclass: "emitted",
         note: note.live
@@ -203,6 +190,17 @@ export const makerRateStepProv = (
       },
     ],
   };
+};
+
+/** On a run stated as one note, the fee over its last stretch: what the row
+ *  that closes it accrued at. */
+const sinceLast = (note: RateStepNote): string => {
+  const p = note.lastPath;
+  if (!p) return "";
+  return (
+    ` Since the vault's previous event, on ${formatDate(p.from)}, the fee ranged from ${pct(p.min)} to ${pct(p.max)} ` +
+    `and averaged ${pct(p.average)} a year, weighted by how long each rate was in force.`
+  );
 };
 
 /** The grouped events a stretch encloses, in one sentence. */

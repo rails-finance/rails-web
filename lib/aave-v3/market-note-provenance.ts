@@ -137,14 +137,11 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 
 /**
  * The step itself: the two rates, the percentage-point move between them, the
- * two blocks, or the elapsed time. One builder, four faces, because the
+ * or the elapsed time. One builder, three faces, because the
  * sentence states one fact in several places and a reader who opens any of
  * them should land on the same two observations.
  */
-export const aaveFamilyRateStepProv = (
-  note: RateStepNote,
-  part: "rate" | "delta" | "blocks" | "elapsed",
-): Provenance => {
+export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elapsed"): Provenance => {
   if (part === "elapsed") return elapsedProv(note);
   const quantity = `${note.marketSymbol} ${aaveFamilyRateNoun(note)}`;
   const summary = note.live
@@ -152,14 +149,11 @@ export const aaveFamilyRateStepProv = (
       ? `The ${quantity} at each end of the stretch — the earlier one is the reserve's last ReserveDataUpdated at ` +
         `or before this position's last touch, the rate that touch left in force; the later one is the Pool's ` +
         `getReserveData read at the chain head. The rate belongs to the reserve: how much of it every account ` +
-        `has borrowed sets it, and nobody picks it. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
-      : part === "delta"
-        ? `How far the ${quantity} has moved since this position's last touch — the rate that touch left in ` +
-          `force against the Pool's read just now. It is the move in the rate alone; the position's balances ` +
-          `play no part in it.`
-        : `The block the stretch runs from, and the chain head it runs to — this position's last touch, and the ` +
-          `block the Pool answered at. The later block is one the position had no hand in: it is the latest ` +
-          `block the reserve's rate could be read against.`
+        `has borrowed sets it, and nobody picks it. A live note is left out where the rate moved less than 0.01 points or is ` +
+        `nothing at both ends. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
+      : `How far the ${quantity} has moved since this position's last touch — the rate that touch left in ` +
+        `force against the Pool's read just now. It is the move in the rate alone; the position's balances ` +
+        `play no part in it.`
     : part === "rate"
       ? `The ${quantity} at each end of the stretch, both from the reserve's ReserveDataUpdated, found by two ` +
         `different rules. The earlier is the last one at or before this position's ` +
@@ -167,22 +161,11 @@ export const aaveFamilyRateStepProv = (
         `event, so it is the rate that action left in force. The later is the last one strictly before the ` +
         `position's next touch and outside that touch's transaction, so a large borrow's effect on the ` +
         `reserve's usage stays out of what the market did. Nothing is drawn between the two: the position ` +
-        `transacted nothing there. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
-      : part === "delta"
-        ? `How far the ${quantity} moved across the stretch — the rate before the position's next touch against ` +
-          `the rate its earlier action left in force. It is the move in the rate alone; the position's balances ` +
-          `play no part in it, and the later end leaves out the transaction the position made.`
-        : `The two blocks the stretch runs between — this position's ${aaveFamilyEndLabel(note.from)} and ` +
-          `${aaveFamilyEndLabel(note.to)}. The position's activity is what bounds the stretch: the rate is read ` +
-          `against these two blocks because the position acted at each, and nothing is claimed about the rate's ` +
-          `path in between.`;
-  const value =
-    part === "rate"
-      ? `${pct(note.from.value)} → ${pct(note.to.value)}`
-      : part === "delta"
-        ? String(note.deltaPp)
-        : `${note.from.block} → ${note.to.block}`;
-  const apy = note.poolRate != null && part !== "blocks";
+        `transacted nothing there. A stretch is stated where the stored rate moved at least one percentage point. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
+      : `How far the ${quantity} moved across the stretch — the rate before the position's next touch against ` +
+        `the rate its earlier action left in force. It is the move in the rate alone; the position's balances ` +
+        `play no part in it, and the later end leaves out the transaction the position made.`;
+  const apy = note.poolRate != null;
   return {
     kind: apy ? "chain-derived" : "chain",
     pclass: "emitted",
@@ -219,7 +202,7 @@ export const aaveFamilyRateStepProv = (
       rateLeaf(note, "later"),
       {
         label: "blocks",
-        value,
+        value: `${note.from.block} → ${note.to.block}`,
         kind: "chain",
         pclass: "emitted",
         note: note.live

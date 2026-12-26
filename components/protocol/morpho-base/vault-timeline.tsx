@@ -535,6 +535,7 @@ function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNo
             headline: `${pct}%`,
             quantity: "performance fee",
             statement: `the vault's performance fee was set to ${pct}% of the interest its markets earn, which the contract stores as ${note.fields.newFee}`,
+            says: "The vault's share of the interest its markets earn changed for every holder at once.",
             prov,
           };
         }
@@ -543,6 +544,7 @@ function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNo
             headline: note.fields.name,
             quantity: "share token name",
             statement: `the share token was named "${note.fields.name}"`,
+            says: "The vault's share token was named, for every holder at once.",
             prov,
           };
         case "vault-symbol":
@@ -550,6 +552,7 @@ function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNo
             headline: note.fields.symbol,
             quantity: "share token symbol",
             statement: `the share token's symbol was set to "${note.fields.symbol}"`,
+            says: "The vault's share token was given its symbol, for every holder at once.",
             prov,
           };
       }

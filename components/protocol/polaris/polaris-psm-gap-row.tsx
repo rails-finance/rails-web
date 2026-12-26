@@ -182,8 +182,8 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
             </Prov>,
             "trades",
           )}
-        <div className="flex items-start gap-2 pt-2 text-xs leading-relaxed text-rb-500">
-          <span className="min-w-0">{W.psm_pro_rata}</span>
+        <div className="flex items-start gap-2 pt-2 text-xs leading-relaxed text-ink-body">
+          <span className="min-w-0">{W.psm_gap_says}</span>
           <span className="ml-auto shrink-0">
             <LearnMore inline content={polarisModal("market")} />
           </span>
