@@ -6,7 +6,8 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FlowSideState } from "@/lib/shared/flows-timeline";
 
-/** One side, right after the event's transaction, in USD. */
+/** One side, right after the event's transaction, in the chart's unit: USD, or
+ *  grains of its token (`FlowUnit`). */
 export interface AfterSide {
   usd: number;
   prov: Provenance;

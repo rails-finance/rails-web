@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadMorphoPositionTail } from "@/lib/morpho/position-page-data";
-import { morphoPageFixturePath, readMorphoPageFixture } from "@/lib/morpho/position-page-fixture";
+import { morphoFixtureBlocks, morphoPageFixturePath, readMorphoPageFixture } from "@/lib/morpho/position-page-fixture";
 import { morphoMarketOracle } from "@/lib/morpho/market-oracle";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import MorphoPositionView from "./position-view";
@@ -93,7 +93,16 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
   return (
     // Under the page's fixture the client reads nothing keyed on the page's
     // address (components/shared/page-fixture.tsx).
-    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+    <PageFixtureProvider
+      value={
+        fixture && fixtureName
+          ? {
+              name: fixtureName,
+              ...(fixtureName === "sample-read" ? { morphoBlocks: morphoFixtureBlocks(fixture) } : {}),
+            }
+          : null
+      }
+    >
       <PositionReadProvider
         focus={{ source: tail.position }}
         key={`${positionId}:${grouped ? "rows" : "events"}`}

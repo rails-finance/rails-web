@@ -16,6 +16,7 @@ import {
 } from "@/components/shared/position-page/lending-position-page";
 import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card";
 import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";
+import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
 import { morphoExplorer } from "@/lib/morpho/explorer";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import { MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
@@ -45,6 +46,7 @@ export function MorphoPositionPage({
   ...page
 }: MorphoPositionPageProps) {
   const { market: marketId, user } = splitMorphoPositionId(positionId);
+  const after = useMorphoReadAfter(flows.timeline?.unit);
   const around = (list: ReactNode) => (
     <MorphoNeighboursProvider events={events} folders={folders}>
       {list}
@@ -59,6 +61,7 @@ export function MorphoPositionPage({
         market
           ? {
               ...flows,
+              after,
               explanation: (
                 <FlowsText>
                   <MorphoFlowsNote
