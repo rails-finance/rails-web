@@ -126,6 +126,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import {
+  axisDayX,
   LwRanges,
   nearestStopAt,
   type FlowsLwApi,
@@ -138,6 +139,7 @@ import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
 import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
+import { noteMoment } from "@/lib/shared/note-moment";
 import {
   barMost,
   barNote,
@@ -917,16 +919,24 @@ export function CombinedFlows({
   }, [stops, restore]);
 
   const cur: CombinedStop = stops[Math.min(at, last)];
-  /** The stop the chart is read at. */
-  const read: CombinedStop = (over && readAt != null && stops[readAt]) || cur;
   // The axis's last day: today, or a closed position's close day.
   const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
   const curDay = cur.live ? today : startDay + cur.stop;
+  const paneAt = useEventPaneState((s) => s.at);
+  // With a market note chosen the charts are read where its figures are
+  // (lib/shared/note-moment.ts), which can be the day before the note's: the
+  // scrubber stays on the note's.
+  const note = useNoteRead(split && !noBars, curDay);
+  const noteStop = note?.day == null ? null : stopForDay(stops, note.day - startDay);
+  /** The day pressed, over the timeline. */
+  const pressed = over && readAt != null && stops[readAt] ? readAt : null;
+  /** The stop the chart is read at. */
+  const read: CombinedStop = stops[pressed ?? noteStop ?? -1] ?? cur;
+  const noClose = pressed == null ? (note?.noClose ?? null) : null;
   const barOn = read.barStop != null && read.barStop >= 0 ? read.barStop : null;
   const close = combinedAt(model, bars, { stop: read.stop, barStop: barOn });
   // In a pane the selected event's position stands in place of the day's,
   // on its day, once read (chart-after.tsx); not while another day is pressed.
-  const paneAt = useEventPaneState((s) => s.at);
   const paneAfter = useEventPaneState((s) => s.after);
   const eventAfter =
     split && paneAfter && isAt(paneAfter, paneAt) && Math.floor(paneAfter.ts / 86_400) === curDay ? paneAfter : null;
@@ -1111,7 +1121,8 @@ export function CombinedFlows({
   const drawGlide = () => {
     if (!split) return;
     const { day: moment, by } = pane.glide();
-    const g = over && readAt != null ? (read.live ? null : cursorDay) : moment;
+    const held = pressed != null || (noteStop != null && Math.min(moment ?? today, today) === curDay);
+    const g = held ? (read.live ? null : cursorDay) : moment;
     const day = g ?? today;
     const was = drawnDay.current;
     drawnDay.current = day;
@@ -1132,7 +1143,9 @@ export function CombinedFlows({
     const a = valuesAt(lo);
     const b = day > lo ? valuesAt(lo + 1) : a;
     const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
-    const line = { collateral: mix(a.collateral, b.collateral), debt: mix(a.debt, b.debt) };
+    const line = noClose
+      ? { collateral: null, debt: null }
+      : { collateral: mix(a.collateral, b.collateral), debt: mix(a.debt, b.debt) };
     lwApi.current.glide(day, g != null, {
       ...(afterSides && lo === cursorDay ? { ...dotsAfter(afterSides), line } : line),
       price: mix(a.price, b.price),
@@ -1182,8 +1195,15 @@ export function CombinedFlows({
   const cursorWord = cur.live ? (closed ? closeWord : "Today") : dayStamp(dayStart(model, cur.stop));
   // The day the chart is read at where it is another than the event's, and the
   // slider's stop, from which the keys go on.
-  const readWord = read === cur ? null : read.live ? (closed ? closeWord : "Today") : readDate;
-  const readStop = readWord != null && readAt != null ? readAt : Math.min(at, last);
+  const readWord =
+    read === cur && (noteStop == null || stops[noteStop] === cur)
+      ? null
+      : read.live
+        ? closed
+          ? closeWord
+          : "Today"
+        : readDate;
+  const readStop = readWord != null ? (pressed ?? noteStop ?? Math.min(at, last)) : Math.min(at, last);
   const dateProps: CursorDateProps = {
     word: cursorWord,
     byDays,
@@ -1346,9 +1366,9 @@ export function CombinedFlows({
     <div className="relative" data-flow-combined-bars={outside ? "outside" : "inside"} data-anatomy="F3">
       {!split && oldPrice}
       <div
-        className={outside ? "pointer-events-none opacity-35 grayscale" : undefined}
-        aria-hidden={outside || undefined}
-        {...(outside ? { inert: true } : {})}
+        className={outside || noClose ? "pointer-events-none opacity-35 grayscale" : undefined}
+        aria-hidden={outside || noClose != null || undefined}
+        {...(outside || noClose ? { inert: true } : {})}
       >
         <FlowsAfterContext.Provider value={outside ? null : barsAfter}>
           <FlowBarsHeadsContext.Provider value={heads}>
@@ -1384,12 +1404,31 @@ export function CombinedFlows({
           Before the bars&rsquo; window, {windowDay}
         </p>
       )}
+      {noClose && !outside && (
+        <p
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm first-letter:uppercase dark:border-rb-700"
+          data-flow-no-close=""
+        >
+          {noClose}
+        </p>
+      )}
     </div>
   );
 
   /** A side's figure at the cursor, a label on the value scale. */
   const leavesHere = readHead.collateral.bar[0]?.leaves;
   const valueLabel = (side: "collateral" | "debt") => {
+    if (noClose)
+      return (
+        <span
+          className={`${SCALE_LABEL} ${side === "collateral" ? "bg-blue-600" : "bg-[var(--flow-debt-label,var(--color-green-700))]"}`}
+          data-value-readout={side}
+          data-prov-exempt=""
+        >
+          <span className="sr-only">{model.labels[side]} </span>
+          {NO_FIGURE}
+        </span>
+      );
     const st = readHead[side];
     const unit = unitOf(model, side);
     return (
@@ -1474,6 +1513,7 @@ export function CombinedFlows({
           value={noBars ? null : model.sideUnits ? "split" : "one"}
           valueHeight={valueHeight ?? undefined}
           stem={!joined}
+          axisDay={readWord != null}
           priced={inRisk || alone ? null : priced}
           priceScale={priced && !inRisk && !alone ? priceScales.get(priced.key)! : null}
           startDay={startDay}
@@ -1482,8 +1522,8 @@ export function CombinedFlows({
           cursorDay={cursorDay}
           dim={dim}
           at={{
-            collateral: figureOf(readHead.collateral),
-            debt: figureOf(readHead.debt),
+            collateral: noClose ? null : figureOf(readHead.collateral),
+            debt: noClose ? null : figureOf(readHead.debt),
             price: cursorPrice,
             level: cursorLevel,
             warn: cursorWarn,
@@ -1537,7 +1577,7 @@ export function CombinedFlows({
             ) : null
           }
         />
-        {over && <DayOnAxis day={readWord} x={cx} w={rowW} />}
+        {(over || readWord) && <DayOnAxis day={readWord} x={cx} w={rowW} />}
       </StripSlider>
     </div>
   );
@@ -1561,6 +1601,9 @@ export function CombinedFlows({
             })
       }
       chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
+      noteCharts={
+        noClose ?? (pressed == null && readWord ? `charts at ${read.live ? readWord.toLowerCase() : readWord}` : null)
+      }
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />
@@ -1772,6 +1815,7 @@ export function CombinedFlows({
                   onAsset={setAssetKey}
                   onPick={over ? readDay : go}
                   readWord={over ? readWord : undefined}
+                  noteDay={over ? null : readWord}
                 />
               ) : (
                 <div className="text-sm" data-pane-charts="">
@@ -1900,6 +1944,29 @@ const afterHelp = ({ labels, words }: FlowModel, hasDebt: boolean) => [
     text: `the bars show what was held${hasDebt ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
   },
 ];
+
+/** Where the charts are read with a market note at the pane's place: the day
+ *  its figures state, or `noClose` where that day has none held. Null with no
+ *  note there, or one whose moment names no day, whose charts keep its own. */
+function useNoteRead(on: boolean, curDay: number): { day?: number; noClose?: string } | null {
+  const focus = useFlowFocus();
+  const at = useEventPaneState((s) => s.at);
+  const notes = useEventPaneState((s) => s.notes);
+  const card = useEventPaneState((s) => s.card);
+  // A synced list's scroll runs off a note before the next row is reached.
+  const synced = useEventPaneState((s) => s.synced);
+  const here = on && at?.uncounted ? notes.filter((n) => !n.when.live && n.when.ts === at.to) : [];
+  const chosen = here.find((n) => n.card === card) ?? here[0];
+  const when = chosen && (!synced || chosen.day === curDay) ? chosen.when : null;
+  const model = focus?.model ?? null;
+  const events = focus?.events;
+  return useMemo(() => {
+    if (!when || !model) return null;
+    const read = noteMoment(model, events ?? [], when);
+    if ("moment" in read) return { day: read.moment.day };
+    return read.noClose ? { noClose: read.noClose } : null;
+  }, [when, model, events]);
+}
 
 /** A side's figure on the chart, null where its label reads "—". */
 const figureOf = (st: Parameters<typeof shownNow>[0]): number | null => {
@@ -3083,6 +3150,7 @@ function RiskPriceChart({
   onAsset,
   onPick,
   readWord,
+  noteDay = null,
 }: {
   model: FlowModel;
   prices: FlowPriceSeries[];
@@ -3106,6 +3174,9 @@ function RiskPriceChart({
   /** Set where the chart is read alone: the day pressed, or null at the
    *  event's. */
   readWord?: string | null;
+  /** Beside the timeline, the day in words where `cursorDay` is a chosen
+   *  note's and not the scrubber's. */
+  noteDay?: string | null;
 }) {
   const pane = useEventPane();
   const over = readWord !== undefined;
@@ -3125,7 +3196,8 @@ function RiskPriceChart({
   }, [scale, priced]);
   const drawnDay = useRef<number | null>(null);
   const draw = () => {
-    const g = readWord != null ? (cursorDay < today ? cursorDay : null) : (pane?.glide().day ?? null);
+    const g =
+      readWord != null || noteDay != null ? (cursorDay < today ? cursorDay : null) : (pane?.glide().day ?? null);
     const day = g ?? today;
     if (!axis || !api.current) return;
     const lo = Math.floor(day);
@@ -3188,6 +3260,7 @@ function RiskPriceChart({
           hasDebt={hasDebt}
           value={null}
           stem={false}
+          axisDay={noteDay != null}
           priced={priced}
           priceScale={scale}
           startDay={startDay}
@@ -3219,6 +3292,7 @@ function RiskPriceChart({
             />
           }
         />
+        {noteDay && axis && <DayOnAxis day={noteDay} x={axis.xClose(cursorDay)} w={axis.plotW} />}
       </StripSlider>
     </div>
   );
@@ -3250,17 +3324,14 @@ const readAloneHelp = (help: LearnMoreContent): LearnMoreContent => ({
   ),
 });
 
-/** Half the widest day's label. */
-const AXIS_DAY_HALF = 32;
-
-/** The day pressed on a chart that is read alone, on its time axis under the
- *  cursor's line. */
+/** The day the chart is read at where the scrubber stands on another (one
+ *  pressed, or a market note's), on its time axis under the cursor's line. */
 function DayOnAxis({ day, x, w }: { day: string | null; x: number; w: number }) {
   return (
     <span
       role="status"
       className={`pointer-events-none absolute bottom-0 -translate-x-1/2 whitespace-nowrap rounded text-[11px] font-medium leading-4 tabular-nums ${day ? "bg-foreground px-1.5 text-background" : ""}`}
-      style={{ left: Math.max(AXIS_DAY_HALF, Math.min(w - AXIS_DAY_HALF, x)) }}
+      style={{ left: axisDayX(x, w) }}
       data-chart-day=""
     >
       {day}

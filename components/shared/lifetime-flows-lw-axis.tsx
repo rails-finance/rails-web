@@ -67,6 +67,12 @@ export interface FlowsLwLink {
   gesture: (e: Event) => void;
 }
 
+/** Half the widest day's label on the time axis. */
+export const AXIS_DAY_HALF = 32;
+/** Where a day's label stands on a plot `w` px wide: over the cursor's line, or
+ *  as near as the plot's ends let it. */
+export const axisDayX = (x: number, w: number) => Math.max(AXIS_DAY_HALF, Math.min(w - AXIS_DAY_HALF, x));
+
 /** The range buttons, in days ("All" the whole axis). */
 const RANGES = [
   ["7D", 7],

@@ -121,11 +121,12 @@ function NoteCard({
   const day = utcDay(when.live ? Date.now() / 1000 : when.ts);
   const from = when.from != null && !when.live ? utcDay(when.from) : day;
   const change = marker.attr === "data-protocol-change-row";
+  const { ts, from: first, since, live } = when;
   useLayoutEffect(() => {
-    const note = { card: id, day, from, words: label, change };
+    const note = { card: id, day, from, when: { ts, from: first, since, live }, words: label, change };
     pane.set({ notes: [...pane.get().notes, note] });
     return () => pane.set({ notes: pane.get().notes.filter((n) => n !== note) });
-  }, [pane, id, day, from, label, change]);
+  }, [pane, id, day, from, ts, first, since, live, label, change]);
   return (
     <ProvReceiptsScope registry={registry}>
       <div
