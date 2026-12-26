@@ -352,9 +352,6 @@ interface AaveV3CardSlotBase {
   captions?: AaveV3CardCaptions;
   /** The page's live Pool read: the room to borrow and the eMode category. */
   chain?: AaveV3PositionChainResponse | null;
-  /** Reserves the Pool's read finds owed that `v` does not list
-   *  (lib/aave-family/unlisted-debt.ts): the liquidation counts them. */
-  unlisted?: readonly AaveV3ReserveAmount[];
   /** The page is still waiting on its live Pool read: the health factor holds
    *  its place with a still bar until the read lands. */
   hfPending?: boolean;
@@ -381,7 +378,6 @@ export function useAaveV3CardSlots({
   explanation,
   captions,
   chain,
-  unlisted = [],
   hfPending = false,
   peaks = true,
   pricesPending = false,
@@ -704,7 +700,6 @@ export function useAaveV3CardSlots({
   // gets a dash and the reason in the notice.
   const hfProv = dep.healthFactor;
   const hfRead = !v.chainHfStale && !!hfProv;
-  const owed = [...v.borrows, ...unlisted];
   const noDebtRead = hfRead && v.healthFactor == null && v.borrows.length > 0;
   const hfHead: PositionCardHead | null =
     hfProv && (hfRead || (detail && hfPending))
@@ -768,7 +763,7 @@ export function useAaveV3CardSlots({
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }
-      : hfRead && owed.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
+      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
         ? { word: "Liquidatable", tone: "caution" }
         : null;
 
@@ -919,7 +914,7 @@ export function useAaveV3CardSlots({
   // oracle prices: one collateral reserve carrying ≥99.5% of the priced
   // collateral (singleCollateral) anchors a liquidation price; otherwise
   // the drop the whole collateral can take.
-  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead({ ...v, borrows: owed }, notCollateral ?? null) : null;
+  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead(v, notCollateral ?? null) : null;
   const liqRow: PositionPanelRow | null = !liq
     ? null
     : liq.sameAsset
@@ -1070,13 +1065,13 @@ export function useAaveV3CardSlots({
   const readPending = detail && hfPending && v.borrows.length > 0;
   const pricePending = detail && pricesPending && v.borrows.length > 0;
   const heldSplit = notCollateral ?? new Set<string>();
-  const sameAsset = sameAssetOf({ ...v, borrows: owed }, heldSplit) != null;
+  const sameAsset = sameAssetOf(v, heldSplit) != null;
   const anchor = singleCollateral(v, heldSplit);
   const anchored =
     anchor === undefined
       ? v.supplies.filter((r) => r.amount > 0 && !heldSplit.has(r.address.toLowerCase())).length === 1
       : anchor != null;
-  const liqHoldsCell = detail && owed.length > 0 && !noDebtRead;
+  const liqHoldsCell = detail && v.borrows.length > 0 && !noDebtRead;
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)

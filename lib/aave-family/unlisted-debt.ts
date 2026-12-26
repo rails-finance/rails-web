@@ -49,6 +49,20 @@ export function aaveFamilyUnlistedDebts(
   );
 }
 
+/** The account's view with those debts among what it owes: its headline, summary
+ *  and totals count them. One with no price leaves the side with no total. A
+ *  closed account's view stands. */
+export function withUnlistedDebts<
+  B extends { symbol: string; address: string; decimals: number; amount: number; amountRaw: string },
+  V extends { status: string; borrows: B[] },
+>(v: V, unlisted: readonly UnlistedReserve[]): V {
+  if (unlisted.length === 0 || v.status === "closed" || v.status === "liquidated") return v;
+  const more = unlisted.map(
+    ({ symbol, address, decimals, amount, amountRaw }) => ({ symbol, address, decimals, amount, amountRaw }) as B,
+  );
+  return { ...v, borrows: [...v.borrows, ...more] };
+}
+
 /** `route`: the page's position read ("GET /api/chain/spark/position"). */
 export const poolDebtProv = (sym: string, route: string, readBy?: ServerRead | null): Provenance =>
   stampServerRead(
