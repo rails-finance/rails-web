@@ -822,7 +822,7 @@ export default function TroveView({
         exports: troveExports({
           trove: troveData,
           liveState,
-          prices,
+          prices: heldPrices,
           // A dormant Trove is outside the queue the read counts.
           debtInFront: troveData.isZombie ? null : queue.debtInFront,
           trovesAhead: queue.trovesAhead,

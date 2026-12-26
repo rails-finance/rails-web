@@ -126,7 +126,8 @@ export function redemptionPath(at: number, shutdownAt: number | null | undefined
  *  `priceFeed.fetchPrice()` (:429) and liquidates where `ICR < MCR` (:500); the
  *  README's "Shutdown logic" lists "Liquidating Troves" among "The following
  *  operations are still allowed after shut down". Asymmetry's published
- *  TroveManager (USDaf-v2 c51caef0) is the same file. In a pool the admin
+ *  TroveManager (USDaf-v2 c51caef0) is the same file, and Basedollar's
+ *  (9fb0365f, :428, :511) makes no check either. In a pool the admin
  *  emptied (Ebisu) a liquidation has no collateral to send: `sendColl` takes it
  *  from the pool's recorded balance (ActivePool.sol:179), which is 0. */
 export function liquidatesAfterShutdown(s: Pick<BranchShutdownState, "record">): boolean {

@@ -37,6 +37,7 @@ const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
 );
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
+const { liquityForkTroveToMarkdown } = await import("@/lib/shared/liquity-fork-position-markdown");
 const { liquityFlowTimeline, liquityLiqLevel } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
 const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
@@ -402,6 +403,21 @@ const v2 = (over = {}, queue = undefined, more = {}) => {
   return { text: text(el), html: markup(el) };
 };
 
+// The markdown export's lines on a liquidation, on a shut-down branch.
+function shutMarkdown(protocol, protocolLabel, debtSymbol, shutdown) {
+  const view = viewFromForkSummary(protocol, summary({ collateralType: "tBTC" }));
+  const md = liquityForkTroveToMarkdown({
+    protocolLabel,
+    debtSymbol,
+    view,
+    chain: chain(protocol, "tBTC", 18),
+    events: [],
+    shutdown,
+    generatedAt: new Date(1797200000000),
+  });
+  return md.split("\n").filter((l) => /Liquidation price:|LTV:/.test(l)).length;
+}
+
 // One borrow, the branch shut down on day 10, read on day 20.
 function shutLevels() {
   const at = 86400 * 100;
@@ -531,6 +547,13 @@ process.stdout.write(
     asymmetryShut: fork("asymmetry", { collateralType: "tBTC" }, 18, null, { shutdown: shutLive() }),
     asymmetryShutNotice: shutNotice("asymmetry", "tBTC", "USDaf"),
     shutLevels: shutLevels(),
+    shutExport: {
+      live: shutMarkdown("asymmetry", "Asymmetry", "USDaf", shutLive()),
+      emptied: shutMarkdown("asymmetry", "Asymmetry", "USDaf", {
+        ...shutLive(),
+        record: { by: "admin", shutdown: { at: 1, tx: "0x1", block: 1 }, withdrawal: { at: 2, tx: "0x2", block: 2 } },
+      }),
+    },
     v2ShutNotice: shutNotice("liquity-v2", "WETH", "BOLD"),
     dormantFirst: dormant(true),
     dormantOther: dormant(false),

@@ -34,7 +34,7 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
-  const { carried: _, shutLevels: _levels, ...drawn } = got;
+  const { carried: _, shutLevels: _levels, shutExport: _export, ...drawn } = got;
   // Liquity V2 has a map row.
   for (const [k, s] of Object.entries(drawn))
     if (!k.startsWith("v2")) assert.doesNotMatch(s.html, /data-first-view-map/, k);
@@ -477,6 +477,8 @@ test("the liquidation level runs past a shutdown with no interest added, and end
   assert.equal(emptied.end, "shutdown");
   assert.ok(Math.abs(on.last - atShut) < 0.01, `${on.last} against ${atShut}`);
   assert.ok(on.days > emptied.days);
+  // The export states the LTV and the liquidation price by the same rule.
+  assert.deepEqual(got.shutExport, { live: 2, emptied: 0 });
 });
 
 test("the forks' panel, which Basedollar's card draws as it stands, has a room row and no blank value", () => {
