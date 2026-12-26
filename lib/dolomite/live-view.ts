@@ -10,6 +10,8 @@
 
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import type { DolomiteChainBalance, DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
+import { unlistedDebts, type StatedDebts } from "@/lib/shared/unlisted-debt";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 
 type Line = DolomitePositionView["supplies"][number];
@@ -66,4 +68,35 @@ export function dolomiteLiveView(
       ...view.ratesByMarket,
     },
   };
+}
+
+/** A row's market after it, by the core's key: below zero is a debt. */
+const statedDebts: StatedDebts = (d) => [
+  [d.marketId == null ? "" : String(d.marketId), d.balanceAfter == null ? null : -Number(d.balanceAfter)],
+];
+
+/** The debts the live read finds in markets the account's events show none in.
+ *  `view`: the index's, before the read is put on it. */
+export function dolomiteUnlistedDebts(
+  view: Pick<DolomitePositionView, "borrows">,
+  chain: DolomiteChainResponse | null,
+  events: readonly BaseActivityEvent[],
+) {
+  if (!chain || chain.chainStale) return [];
+  return unlistedDebts(
+    chain.balances
+      .filter((b) => b.wei < 0)
+      .map((b) => ({
+        key: String(b.marketId),
+        symbol: b.symbol,
+        amount: -b.wei,
+        raw: unsigned(b.weiRaw),
+        decimals: b.decimals,
+        priceUsd: b.priceUsd,
+      })),
+    view.borrows.map((b) => String(b.marketId)),
+    { events },
+    chain.blockNumber,
+    statedDebts,
+  );
 }

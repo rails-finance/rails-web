@@ -44,7 +44,12 @@ import { MOONWELL_MARKET_BY_KEY } from "@/lib/moonwell/asset-catalog";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { viewFromSummary, type MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";
-import { MoonwellFirstView, MoonwellHeadingMenuRows } from "@/components/protocol/moonwell/moonwell-first-view";
+import {
+  MoonwellFirstView,
+  MoonwellHeadingMenuRows,
+  unlistedOf,
+} from "@/components/protocol/moonwell/moonwell-first-view";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { MoonwellPositionPage } from "@/components/protocol/moonwell/position-page";
 import { DetailMenu } from "@/components/shared/position-card";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -341,53 +346,56 @@ export default function MoonwellPositionView({
         </div>
       ),
     );
+  const history = { events: moonwellEvents };
   return (
-    <MoonwellPositionPage
-      wallet={wallet}
-      heading={topRow}
-      overview={
-        cardView ? (
-          <MoonwellFirstView
-            v={cardView}
-            live={live}
-            captions={captions ?? undefined}
-            flows={flows}
-            history={{ events: moonwellEvents }}
-            priceAssets={stripAssets}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <MoonwellHeadingMenuRows
-                      v={cardView}
-                      flows={flows}
-                      noun={noun}
-                      wallet={wallet}
-                      pagePath={`/ethereum/moonwell/${wallet}`}
-                      identityText={identityText}
-                      name={name}
-                    />
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
-        )
-      }
-      positionNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
-      onEventPage={onEventPage}
-      read={liveView != null}
-      flows={flows}
-      levels={levels}
-      tl={tl}
-      closed={closed}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
-    />
+    <UnseenDebtProvider debts={cardView ? unlistedOf(cardView, live, history) : []}>
+      <MoonwellPositionPage
+        wallet={wallet}
+        heading={topRow}
+        overview={
+          cardView ? (
+            <MoonwellFirstView
+              v={cardView}
+              live={live}
+              captions={captions ?? undefined}
+              flows={flows}
+              history={history}
+              priceAssets={stripAssets}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <MoonwellHeadingMenuRows
+                        v={cardView}
+                        flows={flows}
+                        noun={noun}
+                        wallet={wallet}
+                        pagePath={`/ethereum/moonwell/${wallet}`}
+                        identityText={identityText}
+                        name={name}
+                      />
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+          )
+        }
+        positionNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
+        onEventPage={onEventPage}
+        read={liveView != null}
+        flows={flows}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      />
+    </UnseenDebtProvider>
   );
 }

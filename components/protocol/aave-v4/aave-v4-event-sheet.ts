@@ -21,6 +21,8 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import {
   SHEET_PENDING,
   SHEET_WORDS,
+  debtUnseen,
+  restsOnUnseen,
   sheetUsd,
   type EventSheet,
   type SheetFigure,
@@ -33,7 +35,9 @@ import type { AaveV4Context, AaveV4PriceSource } from "@/lib/shared/types/protoc
 import type { AaveV4SnapshotItem } from "@/lib/shared/types/event-shape";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
-import { amountText, priceText } from "@/lib/shared/shown-usd";
+import { amountText, priceText, shownUsd } from "@/lib/shared/shown-usd";
+import { afterTotals, type AfterRead } from "@/lib/shared/after-event";
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { aaveV4PriceNote } from "@/lib/aave-v4/price-notes";
 import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
@@ -629,7 +633,7 @@ function sheetSide({
       });
     }
 
-  const total = sumOf(ctx, after, `The ${side} after this event, in USD`, coord.blockNumber);
+  const { sum: total, stated } = totalAfter(ctx, side, coord.blockNumber);
   // Where the spoke's snapshot shows one asset held after the event, or none
   // after it emptied the one it moved, the total states its amount (decision
   // 0042, point 9). Without a snapshot the side's other assets are unknown.
@@ -650,16 +654,41 @@ function sheetSide({
       rows,
       assets,
       ...(side === "debt" ? { repaid, repaidTip: TIPS.repaid } : {}),
-      total: !snapped
-        ? { none: ctx.otherPosition ? NO_FIGURE : WORDS.unread }
-        : total.missing.length === 0
-          ? cellOf(total.cell)
-          : { none: WORDS.no_price(total.missing) },
+      total: stated,
       totalAmount: sole && amountAfter(sole, after.length === 1 ? moveAt.get(0) : (moved ?? undefined)),
       movedOnly: ctx.otherPosition && { owner: ctx.owner?.toLowerCase() ?? null },
       totalTip: ctx.otherPosition ? OTHER_POSITION_WHY : TIPS.total(side),
     },
   };
+}
+
+/** A side's dollars after an event: `sum` of what it holds, and `stated` as the
+ *  total line draws it. */
+function totalAfter(ctx: AaveV4Context, side: FlowSide, block: number | undefined) {
+  const leg = side === "collateral" ? "supply" : "debt";
+  const sum = sumOf(ctx, holdingsOf(ctx, leg), `The ${side} after this event, in USD`, block);
+  const stated: SheetSide["total"] = !statesSide(ctx, leg)
+    ? { none: ctx.otherPosition ? NO_FIGURE : WORDS.unread }
+    : sum.missing.length === 0
+      ? cellOf(sum.cell)
+      : { none: WORDS.no_price(sum.missing) };
+  return { sum, stated };
+}
+
+/** The position right after an event, as its sheet totals it. `debtMissing`:
+ *  the spoke's read finds a debt its events do not show. */
+export function aaveV4After(ctx: AaveV4Context, block: number, debtMissing: boolean): AfterRead {
+  if (ctx.otherPosition) return { status: "none", why: "it moved another account's position" };
+  if (!statesSide(ctx, "supply") || !statesSide(ctx, "debt")) return { status: "none", why: "position not read" };
+  const sideOf = (side: FlowSide) => ({
+    total: totalAfter(ctx, side, block).stated,
+    assets: holdingsOf(ctx, side === "collateral" ? "supply" : "debt").map((h) => {
+      const p = priceOf(ctx, h);
+      const amount = Number(h.amount);
+      return { symbol: aaveV4DisplaySymbol(h.symbol), amount, usd: p ? shownUsd(amount, p.usd) : null };
+    }),
+  });
+  return afterTotals({ collateral: sideOf("collateral"), debt: sideOf("debt") }, debtMissing);
 }
 
 /** The loan to value from a snapshot's two sums, in percent. */
@@ -714,6 +743,7 @@ export function aaveV4Sheet({
   hf,
   repaid,
   note,
+  unseen,
 }: {
   ctx: AaveV4Context;
   /** The previous event on this spoke, whose snapshot the carry layer reads. */
@@ -730,6 +760,8 @@ export function aaveV4Sheet({
   repaid?: string[];
   /** The sentence under the panels. */
   note?: EventSheet["note"];
+  /** The debts the spoke's read finds that its events do not show. */
+  unseen?: UnseenDebt | null;
 }): EventSheet | undefined {
   if (ctx.eventType === "collateral_toggle") return undefined;
   // What another account's position holds is not known here, nor whose it is
@@ -794,12 +826,12 @@ export function aaveV4Sheet({
 
     // Limits: the loan to value from the snapshot's sums, and the room left
     // before a health factor of 1.
-    const ltv = ltvOf(ctx);
+    const ltv = unseen ? null : ltvOf(ctx);
     const ltvPrev = prev ? ltvOf(prev) : null;
     const cf = read?.collateralFactor ?? null;
     const allCollateral = read?.collateralCount != null && read.collateralCount === supplied.length;
     const room =
-      h != null && debt.usd != null && debt.usd > 0
+      h != null && !unseen && debt.usd != null && debt.usd > 0
         ? { usd: Math.max(0, debt.usd * (h - 1)), how: "debt" as const }
         : read && read.wad == null && cf != null && allCollateral && coll.usd != null
           ? { usd: coll.usd * cf, how: "collateral" as const }
@@ -823,7 +855,7 @@ export function aaveV4Sheet({
                   inputs: ltvInputs(ctx),
                 },
               }
-            : (other ?? { none: "—" }),
+            : (other ?? (unseen ? restsOnUnseen(unseen.why) : { none: "—" })),
         change:
           ltv != null && ltvPrev != null
             ? {
@@ -880,9 +912,11 @@ export function aaveV4Sheet({
             }
           : other
             ? other
-            : read
-              ? { none: WORDS.unread }
-              : noRead,
+            : unseen
+              ? restsOnUnseen(unseen.why)
+              : read
+                ? { none: WORDS.unread }
+                : noRead,
       },
     ];
     const params: SheetStat[] = [
@@ -908,7 +942,13 @@ export function aaveV4Sheet({
     ];
 
     return {
-      sides: [coll.side, debt.side],
+      sides: [
+        coll.side,
+        // The moved reserve's balance is read at the event.
+        unseen
+          ? debtUnseen(debt.side, unseen, (symbol) => ctx.debtAfter != null && symbol === ctx.reserveSymbol)
+          : debt.side,
+      ],
       panels: [
         { panel: "risk", rows: risk, caption: drop != null && !other ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },

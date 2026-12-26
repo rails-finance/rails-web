@@ -17,14 +17,17 @@ import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AfterHistory, BeforeUnread, type CardWaits } from "@/components/protocol/aave-family/card-waits";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
+import { useStateReadAfter } from "@/components/protocol/aave-v3/read-after";
 import { SparkEventCard } from "@/components/protocol/spark/spark-event-card";
 import type { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { sparkEconomicsContent, sparkEconomicsExplanation } from "@/lib/spark/economics-explanation";
 import { sparkExplorer } from "@/lib/spark/explorer";
 import { sparkFlowMarks } from "@/lib/spark/flows-timeline";
-import { isGatewayWithdrawal, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { SPARK_FOLDER_REGISTER, SPARK_TIMELINE_RUNS } from "@/lib/spark/timeline-runs";
+
+const sparkMarket = () => "spark";
 
 export interface SparkPositionPageProps extends LendingPageServed, CardWaits {
   wallet: string;
@@ -69,10 +72,21 @@ export function SparkPositionPage({
   levels,
   ...page
 }: SparkPositionPageProps) {
-  const fixture = usePageFixture() != null;
+  const fixture = usePageFixture();
   const over = useCallback(
     (only: ReadonlySet<string>) => sparkFlowMarks(listed.filter((e) => only.has(e.id))),
     [listed],
+  );
+  const after = useStateReadAfter(
+    wallet,
+    sparkMarket,
+    sharedBlocks,
+    useCallback(
+      (event) =>
+        isSparkEvent(event) && sparkFeeLiquidation(event.context.data, neighbours.get(event.id)?.siblings) != null,
+      [neighbours],
+    ),
+    SPARK_POOL_IDENTITY,
   );
   return (
     <LendingPositionPage
@@ -84,6 +98,7 @@ export function SparkPositionPage({
               read: flowsRead,
               timeline: flowTimeline,
               over,
+              after,
               series: flowSeries,
               levels,
               explanation: sparkEconomicsExplanation(
@@ -108,8 +123,9 @@ export function SparkPositionPage({
       folderRegister={SPARK_FOLDER_REGISTER}
       renderCard={(event, meta) => {
         if (!isSparkEvent(event)) return null;
-        // A fixture page makes no account read, so its cards state their rows.
-        const market = fixture || sharedBlocks.has(event.blockNumber) ? undefined : "spark";
+        // A fixture page with no account read has its cards state their rows.
+        const market =
+          (fixture && !fixture.positionStates) || sharedBlocks.has(event.blockNumber) ? undefined : "spark";
         const sw = event.context.data.emodeSwitch;
         const near = neighbours.get(event.id);
         return sw ? (

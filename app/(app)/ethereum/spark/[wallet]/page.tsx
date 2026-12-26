@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import { loadSparkEventTail, loadSparkPositionTail } from "@/lib/spark/position-page-data";
-import { readSparkPageFixture, sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
+import { readSparkPageFixture, sparkFixtureStates, sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
 import { sparkBoxFilter } from "@/lib/spark/rail-map-page";
@@ -95,7 +95,16 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
   return (
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
-    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+    <PageFixtureProvider
+      value={
+        fixture && fixtureName
+          ? {
+              name: fixtureName,
+              ...(fixtureName === "sample-read" ? { positionStates: sparkFixtureStates(fixture) } : {}),
+            }
+          : null
+      }
+    >
       <PositionReadProvider
         focus={{ source: tail.position }}
         key={`${wallet}:${grouped ? "rows" : "events"}`}

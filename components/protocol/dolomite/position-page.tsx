@@ -4,6 +4,7 @@
 // (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address.
 
+import { useReplayReadAfter } from "@/components/shared/replay-read-after";
 import { useMemo, type ReactNode } from "react";
 import type { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
 import { CTokenLedgerContext, type CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
@@ -60,6 +61,7 @@ export function DolomitePositionPage({
     () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS }),
     [flows.states],
   );
+  const after = useReplayReadAfter(flows.states, flows.focus);
   const around = (list: ReactNode) => (
     <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
   );
@@ -71,6 +73,7 @@ export function DolomitePositionPage({
         read
           ? {
               ...flows,
+              after,
               levels,
               explanation: (
                 <FlowsText>
