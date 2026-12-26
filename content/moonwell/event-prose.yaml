@@ -358,13 +358,13 @@ position_words:
   entered_one: |-
     The {syms} counts as collateral toward the credit limit.
   no_factor: |-
-    The {syms} don't count as collateral: Moonwell has set how much they can back to zero.
+    The {syms} don't count as collateral: Moonwell lets nothing be borrowed against them.
   no_factor_one: |-
-    The {syms} doesn't count as collateral: Moonwell has set how much it can back to zero.
+    The {syms} doesn't count as collateral: Moonwell lets nothing be borrowed against it.
   no_factor_after: |-
-    The {syms} don't: Moonwell has set how much they can back to zero.
+    The {syms} don't: Moonwell lets nothing be borrowed against them.
   no_factor_after_one: |-
-    The {syms} doesn't: Moonwell has set how much it can back to zero.
+    The {syms} doesn't: Moonwell lets nothing be borrowed against it.
   unentered_notice: |-
     The {syms} aren't switched on as collateral, so they back no borrowing.
   unentered_notice_one: |-
@@ -374,7 +374,7 @@ position_words:
   earns_rate_one: |-
     The supply earns interest at {supply_apy} a year.
   earns_nothing: |-
-    None of these supplies earns interest now.
+    None of the position's supplies earns interest now.
   earns_nothing_one: |-
     The supply earns no interest now.
   no_price_one: |-

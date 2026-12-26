@@ -178,10 +178,10 @@ test("the notice says which supplies back nothing, and why", () => {
   assert.deepEqual(said(n.supplyOnly), ["supply-only", "earns"]);
   assert.deepEqual(said(n.unentered), ["entered", "unentered", "earns"]);
   assert.deepEqual(said(n.noFactor), ["entered", "no-factor", "earns"]);
-  assert.match(n.noFactor, /cbBTC doesn&#x27;t: Moonwell has set how much it can back to zero\./);
+  assert.match(n.noFactor, /cbBTC doesn&#x27;t: Moonwell lets nothing be borrowed against it\./);
   for (const k of ["idle", "supplyOnly", "unentered", "noFactor", "earnsNothing"])
     assert.doesNotMatch(n[k].replace(/<[^>]*>/g, ""), /entered|at this read|backs nothing|collateral factor/, k);
-  assert.match(n.earnsNothing, /(None of these supplies earns|The supply earns no) interest now\./);
+  assert.match(n.earnsNothing, /(None of the position&#x27;s supplies earns|The supply earns no) interest now\./);
 });
 
 test("the notice names each asset with no price once, a debt's as a supply's", () => {
