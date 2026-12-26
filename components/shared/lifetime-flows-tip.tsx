@@ -448,7 +448,7 @@ export function SegmentTipBody({
   const unit = useFlowUnit(side);
   const after = useContext(FlowsAfterContext);
   const share = withShare ? barShare(st, seg) : null;
-  if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} {...after} />;
+  if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} unit={unit} {...after} />;
   const pct =
     share == null ? null : share > 0 && share < 1 ? "under 1%" : `${Math.round(share).toLocaleString("en-US")}%`;
   return (
@@ -513,7 +513,7 @@ export interface FlowsAfter {
 }
 export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
 
-function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; label: string }) {
+function AfterTip({ side, label, unit, sides, at }: FlowsAfter & { side: FlowSide; label: string; unit?: FlowUnit }) {
   const after = sides[side];
   if (!after) return null;
   const { usd, prov, without, assets } = after;
@@ -525,7 +525,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
       <div className="flex items-center gap-2 pr-6 text-sm font-semibold">
         <span>{label}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={prov}>{wholeUsd(usd)}</Prov>
+          <Prov info={prov}>{wholeUsd(usd, unit)}</Prov>
         </span>
       </div>
       {without && (
@@ -540,7 +540,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
             <span>
               {fmtPositionAmount(String(a.amount))} {a.symbol}
             </span>
-            <span>{a.usd == null ? `${NO_FIGURE} price unavailable` : wholeUsd(a.usd)}</span>
+            <span>{a.usd == null ? `${NO_FIGURE} price unavailable` : wholeUsd(a.usd, unit)}</span>
           </li>
         ))}
       </ul>
