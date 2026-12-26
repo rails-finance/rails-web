@@ -1,8 +1,8 @@
 // What a market note says under its figures (components/shared/market-note-row.tsx):
-// at most three short sentences. What moved and between which two of the
-// position's events, who or what sets it, and what else the reader needs. A
-// number the figures above state is not said again, and how each end was read is
-// the receipts' to say (lib/<protocol>/market-note-provenance.ts).
+// at most three short sentences, which say what moved and between which two of
+// the position's events, who or what sets it, and what else the reader needs. A
+// number the figures above state is not said again. The receipts say how each end
+// was read (lib/<protocol>/market-note-provenance.ts).
 
 import { formatDate, formatDayMonth } from "@/lib/date";
 import {
@@ -10,7 +10,7 @@ import {
   formatRatePercent,
   makerRateEndLabel,
   polarisEndLabel,
-  rateStepFigures,
+  noteRateMove,
   type MarketNotePoint,
   type RateStepNote,
 } from "@/lib/shared/market-note";
@@ -20,37 +20,39 @@ const join = (...said: (string | false | null | undefined)[]) => said.filter(Boo
 /** " on 24 Jun 2025", or nothing for an end with no time. */
 const on = (p: MarketNotePoint) => (p.timestamp > 0 ? ` on ${formatDate(p.timestamp)}` : "");
 
-/** Which way the rate moved, at the two decimals the figures print. */
-function moved(note: RateStepNote): "rose" | "fell" | null {
-  const f = rateStepFigures(note);
-  return f.fromRate === f.toRate ? null : note.to.value > note.from.value ? "rose" : "fell";
+/** What the rate did, by the test the title's word takes (`noteRateMove`), so a
+ *  move the two decimals don't show is "changed" in both. */
+function did(note: RateStepNote): { past: string; since: string } {
+  const move = noteRateMove(note);
+  if (move === "increased") return { past: "rose", since: "has risen" };
+  if (move === "decreased") return { past: "fell", since: "has fallen" };
+  if (note.from.value === note.to.value) return { past: "was the same", since: "has not moved" };
+  const little = "changed by less than 0.01 percentage points";
+  return { past: little, since: `has ${little}` };
 }
 
-/** "The rate … fell between this position's borrow on 24 Jun and its next event
- *  on 27 Jun 2025.", or, up to now, "… has fallen since this position's borrow on
- *  24 Jun 2025." */
+/** The first sentence. A past note reads "… fell between this position's borrow
+ *  on 24 Jun and its next event on 27 Jun 2025." A live one reads "… has fallen
+ *  since this position's borrow on 24 Jun 2025." */
 function step(note: RateStepNote, what: string, whose: string, end: (p: MarketNotePoint) => string): string {
-  const way = moved(note);
+  const { past, since } = did(note);
   const { from, to } = note;
   if (note.live) {
-    const has = way === "rose" ? "has risen" : way === "fell" ? "has fallen" : "has not moved";
-    return `${what} ${has} since ${whose} ${end(from)}${on(from)}.`;
+    return `${what} ${since} since ${whose} ${end(from)}${on(from)}.`;
   }
   // Events lie between the ends of a run stated as one note, so its later end is
   // named by what it was.
   const next = note.steps != null || note.grouped ? `its ${end(to)}` : "its next event";
-  const did = way ?? "was the same";
   const [a, b] = [formatDate(from.timestamp), formatDate(to.timestamp)];
-  if (from.timestamp > 0 && a === b) return `${what} ${did} between ${whose} ${end(from)} and ${next}, both on ${a}.`;
+  if (from.timestamp > 0 && a === b) return `${what} ${past} between ${whose} ${end(from)} and ${next}, both on ${a}.`;
   const sameYear = to.timestamp > 0 && a.slice(-4) === b.slice(-4);
   const first = sameYear && from.timestamp > 0 ? ` on ${formatDayMonth(from.timestamp)}` : on(from);
-  return `${what} ${did} between ${whose} ${end(from)}${first} and ${next}${on(to)}.`;
+  return `${what} ${past} between ${whose} ${end(from)}${first} and ${next}${on(to)}.`;
 }
 
 /** What moves a reserve's rate. On SparkLend, DAI's and USDS's follow a rate of
- *  Sky governance's (content/spark/event-prose.yaml, from Spark's docs). GHO on
- *  Aave is minted for its borrower, so what is lent out does not set its rate, and
- *  nothing the repo holds says what does. */
+ *  Sky governance's (content/spark/event-prose.yaml, from Spark's docs). No
+ *  source on record says what sets GHO's on Aave, so its note doesn't. */
 function aaveFamilySetter(note: RateStepNote): string | null {
   const asset = note.marketSymbol;
   if (note.protocol === "spark") {
@@ -78,7 +80,7 @@ function makerWords(note: RateStepNote): string {
       ? "The vault owed nothing at the time, so the change cost it nothing."
       : path &&
           several &&
-          `${note.live ? "Since then" : "In between"} it ranged from ${formatRatePercent(path.min)} to ${formatRatePercent(path.max)} and averaged about ${formatRatePercent(path.average)}.`,
+          `${note.live ? "Since then it has" : "In between it"} ranged from ${formatRatePercent(path.min)} to ${formatRatePercent(path.max)} and averaged about ${formatRatePercent(path.average)}.`,
   );
 }
 

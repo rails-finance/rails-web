@@ -22,6 +22,7 @@ const WANT = {
   aaveSameDay: `The rate for borrowing USDT on Aave V3 Core fell between this position's borrow and its next event, both on 24 Jun 2025. ${LENT}`,
   aaveLive: `The rate for borrowing USDT on Aave V3 Core has risen since this position's borrow on 24 Jun 2025. ${LENT}`,
   aaveLiveFlat: `The rate for borrowing USDT on Aave V3 Core has not moved since this position's borrow on 24 Jun 2025. ${LENT}`,
+  aaveLiveSlight: `The rate for borrowing USDT on Aave V3 Core has changed by less than 0.01 percentage points since this position's borrow on 24 Jun 2025. ${LENT}`,
   gho: "The rate for borrowing GHO on Aave V3 Core fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025.",
   spark:
     "The APY for borrowing WETH on SparkLend fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025. SparkLend sets it from how much of the WETH is lent out, across every borrower.",
@@ -30,7 +31,7 @@ const WANT = {
   maker: `WSTETH-B's stability fee rose between this vault's opening on 24 Jun and its next event on 27 Jun 2025. ${FEE}`,
   makerRun: `WSTETH-B's stability fee rose between this vault's adjustment on 24 Jun and its liquidation on 3 Jul 2025. ${FEE} In between it ranged from 2.00% to 9.00% and averaged about 6.10%.`,
   makerOwedNothing: `WSTETH-B's stability fee rose between this vault's adjustment on 24 Jun and its next event on 27 Jun 2025. ${FEE} The vault owed nothing at the time, so the change cost it nothing.`,
-  makerLive: `WSTETH-B's stability fee has risen since this vault's adjustment on 24 Jun 2025. ${FEE} Since then it ranged from 2.00% to 9.00% and averaged about 6.10%.`,
+  makerLive: `WSTETH-B's stability fee has risen since this vault's adjustment on 24 Jun 2025. ${FEE} Since then it has ranged from 2.00% to 9.00% and averaged about 6.10%.`,
   polaris: `The USDp market's primary rate fell between this position's opening on 24 Jun and its next event on 29 Jun 2025. ${PSM} The secondary rate is charged on top of it.`,
   polarisRun: `The USDp market's primary rate fell between this position's opening on 24 Jun and its close on 29 Jun 2025. ${PSM}`,
 };

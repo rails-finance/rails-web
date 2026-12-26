@@ -973,7 +973,10 @@ check(
     ((flatLive && headStated == null) || (headStated != null && Math.abs(headStated - live28699.atBlock) < 200)),
   `row states ${headStated ?? "(none)"}, route atBlock ${live28699.atBlock}, blockTimestamp ${live28699.blockTimestamp}`,
 );
-const sinceStated = /has (?:risen|fallen|not moved) since this vault.s \w+ on \d/.test(openHead);
+const sinceStated =
+  /has (?:risen|fallen|not moved|changed by less than 0\.01 percentage points) since this vault.s [\w ]+? on \d/.test(
+    openHead,
+  );
 check(
   "3d1. the live row says which of the vault's events it runs from and when, and the overlay returns the head block's timestamp (no row while the fee is flat)",
   (flatLive && openHead === "" ? true : sinceStated) && live28699.blockTimestamp > 1_700_000_000,

@@ -59,7 +59,7 @@ test("a deposit's event that no liquidation accounts for", { skip }, async () =>
 test("psm: two sentences under the share's figures", { skip }, async () => {
   assert.equal(
     await body("psm", "[data-psm-gap] > :last-child"),
-    "Each PSM mint or redemption changes the collateral and debt of every open position in proportion. This position's share is added at its next event.",
+    "Each PSM mint or redemption changes the collateral and debt of every open position, each by its share. This position's share is recorded at its next event.",
   );
   assert.deepEqual(await page.locator("#psm [data-psm-gap-line] > .tabular-nums").allInnerTexts(), [
     "+0.5 pETH",

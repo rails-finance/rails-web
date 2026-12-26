@@ -153,8 +153,9 @@ const FROM_DEBT_8 = 9191687.015714981855337009;
 
 check(
   "2a. the rate note is a LIVE note: the move since one of the position's events, and that debt's yearly interest",
-  /primary rate has (risen|fallen|not moved) since this position.s \w+ on /i.test(rateText8) &&
-    /yearly interest on (the debt on|today.s debt)/i.test(rateText8),
+  /primary rate has (risen|fallen|not moved|changed by less than 0\.01 percentage points) since this position.s [\w ]+? on /i.test(
+    rateText8,
+  ) && /yearly interest on (the debt on|today.s debt)/i.test(rateText8),
   rateText8.slice(0, 260),
 );
 check(

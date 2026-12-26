@@ -107,7 +107,7 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 /**
  * The step itself: the two fees, the percentage-point move between them, the
  * elapsed time, or how many times governance changed the fee in
- * between. One builder, one per face, because the sentence states one fact in
+ * between. One builder, six faces, because the sentence states one fact in
  * several places and a reader who opens any of them should land on the same
  * two drips.
  */
@@ -133,7 +133,7 @@ export const makerRateStepProv = (
         `is the fee in force at this vault's own last event: the ilk's last rate set at or before it, derived from ` +
         `the Vat's own fold series and confirmed against the Jug at that set's block. The later one is the Jug's ` +
         `base + duty read LIVE at the chain head and compounded over a year. Governance sets the duty; nobody ` +
-        `borrowing in this ilk chooses it.${between}`
+        `borrowing in this ilk chooses it.${between} A live note is left out where the fee moved under 0.005 percentage points.`
       : `How far the ${ilk} stability fee has moved since this vault's own last event — the fee in force there ` +
         `against the Jug's own rate read live just now. It is the move in the fee alone: nothing about this ` +
         `vault's own collateral or debt enters it.`
@@ -143,7 +143,7 @@ export const makerRateStepProv = (
         `SET at or before it, and a set is the first Jug.drip that compounded at a new duty. Each set's figure is ` +
         `derived from that drip's own delta on the Vat's rate accumulator and then CONFIRMED by reading the Jug at ` +
         `the drip's block; the confirmed figure is what is stated here.${between} ` +
-        `A note stands wherever governance changed the fee between two of the vault's events.${sinceLast(note)}`
+        `A note is stated where governance changed the fee by at least 0.01 percentage points between two of the vault's events.${sinceLast(note)}`
       : `How far the ${ilk} stability fee moved across the stretch — the later reading against the earlier one, ` +
         `both confirmed at the Jug at their own blocks. It is the move in the fee alone: nothing about this ` +
         `vault's own collateral or debt enters it.`;

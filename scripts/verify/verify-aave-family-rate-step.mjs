@@ -762,7 +762,11 @@ for (const p of PAGES) {
     if (!blocks.some((b) => Math.abs(b - (data.overlay.blockNumber ?? 0)) <= 200)) {
       headDiffs.push(`${id} names no block within 200 of the overlay's ${data.overlay.blockNumber}`);
     }
-    if (!/has (?:risen|fallen|not moved) since this position.s \w+ on \d/.test(text))
+    if (
+      !/has (?:risen|fallen|not moved|changed by less than 0\.01 percentage points) since this position.s [\w ]+? on \d/.test(
+        text,
+      )
+    )
       headDiffs.push(`${id} does not say since which event it runs`);
   }
   check(
@@ -797,7 +801,7 @@ for (const p of PAGES) {
     check(
       // The later rate is the last log before the position's transaction.
       '3c. the "Read at" line names block 23,038,027, and the words say the rate rose before its next event',
-      text.includes(blk(23038027)) && /rose between this position.s \w+.* and its next event/.test(text),
+      text.includes(blk(23038027)) && /rose between this position.s [\w ]+?.* and its next event/.test(text),
       text.includes(blk(23038027)) ? "block present" : "block missing",
     );
     check('3d. the header word is "borrow rate"', text.includes("borrow rate"), text.slice(0, 80));

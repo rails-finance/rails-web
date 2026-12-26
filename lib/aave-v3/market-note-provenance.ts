@@ -136,8 +136,8 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 });
 
 /**
- * The step itself: the two rates, the percentage-point move between them, the
- * or the elapsed time. One builder, three faces, because the
+ * The step itself: the two rates, the percentage-point move between them, or
+ * the elapsed time. One builder, three faces, because the
  * sentence states one fact in several places and a reader who opens any of
  * them should land on the same two observations.
  */
@@ -149,8 +149,8 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
       ? `The ${quantity} at each end of the stretch — the earlier one is the reserve's last ReserveDataUpdated at ` +
         `or before this position's last touch, the rate that touch left in force; the later one is the Pool's ` +
         `getReserveData read at the chain head. The rate belongs to the reserve: how much of it every account ` +
-        `has borrowed sets it, and nobody picks it. A live note is left out where the rate moved less than 0.01 points or is ` +
-        `nothing at both ends. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
+        `has borrowed sets it, and nobody picks it. A live note is left out where the ${note.poolRate ? "APY" : "rate"} moved ` +
+        `under 0.005 percentage points, or the ${note.poolRate ? "rate before compounding" : "rate"} is under 0.1% at both ends. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
       : `How far the ${quantity} has moved since this position's last touch — the rate that touch left in ` +
         `force against the Pool's read just now. It is the move in the rate alone; the position's balances ` +
         `play no part in it.`
@@ -161,7 +161,8 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
         `event, so it is the rate that action left in force. The later is the last one strictly before the ` +
         `position's next touch and outside that touch's transaction, so a large borrow's effect on the ` +
         `reserve's usage stays out of what the market did. Nothing is drawn between the two: the position ` +
-        `transacted nothing there. A stretch is stated where the stored rate moved at least one percentage point. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
+        `transacted nothing there. A stretch is stated where the rate moved at least one percentage point` +
+        `${note.poolRate ? " before compounding" : ""}. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
       : `How far the ${quantity} moved across the stretch — the rate before the position's next touch against ` +
         `the rate its earlier action left in force. It is the move in the rate alone; the position's balances ` +
         `play no part in it, and the later end leaves out the transaction the position made.`;

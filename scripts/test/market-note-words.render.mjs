@@ -38,6 +38,7 @@ const cases = {
   aaveSameDay: note({}, undefined, ["repay", JUN_24 + 3600, 0.02]),
   aaveLive: note({ live: true }, undefined, [...live, 0.09]),
   aaveLiveFlat: note({ live: true }, undefined, [...live, 0.0812]),
+  aaveLiveSlight: note({ live: true }, ["borrow", JUN_24, 0.081151], [...live, 0.081249]),
   gho: note({ marketSymbol: "GHO" }),
   spark: note({ protocol: "spark", marketSymbol: "WETH", marketName: "Spark", interest }),
   sparkDai: note({ protocol: "spark", marketSymbol: "DAI", marketName: "Spark", interest, live: true }, undefined, [

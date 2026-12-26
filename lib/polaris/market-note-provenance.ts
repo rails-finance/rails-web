@@ -71,7 +71,7 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 /**
  * The step itself: the two rates, the percentage-point move between them, the
  * elapsed time, or how many times the market reset the rate
- * in between. One builder, one per face, because the sentence states one fact
+ * in between. One builder, five faces, because the sentence states one fact
  * in several places and a reader who opens any of them should land on the
  * same two logs.
  */
@@ -86,7 +86,7 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
         `own last touch, the same as-of figure already on that touch's row; the later one is the cdpManager's own ` +
         `rate read live, at the chain head. Algorithmic: the market sets it on the PSM's mints and redemptions, ` +
         `never chosen by the holder. Nothing between the two is drawn, because this position has transacted nothing ` +
-        `since its own last touch.`
+        `since its own last touch. A live note is left out where the rate moved under 0.005 percentage points.`
       : `How far the ${pair} has moved since this position's own last touch — its own as-of figure against the ` +
         `cdpManager's rate read live just now. It is the move in the rate alone: nothing about this position's own ` +
         `debt or collateral enters it.`
