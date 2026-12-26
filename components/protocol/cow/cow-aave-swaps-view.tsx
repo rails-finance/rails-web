@@ -40,6 +40,7 @@ import {
   cowPricedProv,
   cowSurplusTotalProv,
 } from "@/lib/cow/aave-totals-provenance";
+import { CowFixtureNote } from "@/components/protocol/cow/cow-fixture-note";
 import { CowAaveSwapCard } from "@/components/protocol/cow/cow-aave-swap-card";
 import { CowFiguresWait, useCowAaveTotals } from "@/components/protocol/cow/cow-aave-figures";
 import { useCowAaveRead } from "@/components/protocol/cow/use-cow-aave-read";
@@ -77,9 +78,11 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
   const sp = useSearchParams();
   const { figure, sort } = parseCowSwapsQuery(sp);
   const fam = COW_AAVE_FAMILY_NAME[family];
-  const totalsRead = useCowAaveTotals(family);
+  // A dev aid the routes answer from a saved sample (lib/cow/page-fixture.ts).
+  const fixture = sp.get("fixture");
+  const totalsRead = useCowAaveTotals(family, fixture);
   const totals = totalsRead.status === "ready" ? totalsRead.value : null;
-  const base = `/api/cow/ethereum/aave/${family}/swaps?${new URLSearchParams({ figure, sort, limit: String(PAGE) })}`;
+  const base = `/api/cow/ethereum/aave/${family}/swaps?${new URLSearchParams({ figure, sort, limit: String(PAGE), ...(fixture ? { fixture } : {}) })}`;
   // The first page reads under the same retry rule as the figures; later pages are read on demand.
   const first = useCowAaveRead<CowAaveSwapsPage>(`${base}&offset=0`);
   const [more, setMore] = useState<{ base: string; pages: CowAaveSwapsPage[] }>({ base, pages: [] });
@@ -121,6 +124,7 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
     const p = new URLSearchParams({ figure: next.figure ?? figure });
     const s = next.sort ?? sort;
     if (s !== "recent") p.set("sort", s);
+    if (fixture) p.set("fixture", fixture);
     setMoreState("idle");
     router.replace(`${pathname}?${p.toString()}`, { scroll: false });
   };
@@ -146,6 +150,7 @@ export function CowAaveSwapsView({ family }: { family: CowAaveFamily }) {
         </p>
       </div>
 
+      {(totals?.fixture || pages.some((p) => p.fixture)) && <CowFixtureNote prices />}
       {totals ? <FigurePanel t={totals} figure={figure} /> : <CowFiguresWait read={totalsRead} />}
 
       <section className="space-y-4" data-anatomy="I10.2" aria-label="Swaps" data-cow-swaps={figure}>

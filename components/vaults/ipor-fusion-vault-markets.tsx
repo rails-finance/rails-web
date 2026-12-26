@@ -23,14 +23,16 @@ import {
   iporMarketsGapProv,
   iporMarketSubstratesProv,
   iporRewardsProv,
+  iporShareNoneProv,
   iporShareProv,
   type IporFusionCoords,
 } from "@/lib/ipor-fusion/vault-provenance";
 import type { MarketKind } from "@/lib/ipor-fusion/markets";
+import { formatUnitsExact, groupDigits } from "@/lib/utils/format";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
 import type { IporFusionVaultResponse } from "@/lib/sources/chain/ipor-fusion-vault";
 
-const n = (v: number) => v.toLocaleString("en-US");
+const plural = (v: number, one: string, many: string) => `${v.toLocaleString("en-US")} ${v === 1 ? one : many}`;
 const ZERO = BigInt(0);
 
 /** How each kind's grants are read, for the receipt. */
@@ -78,8 +80,8 @@ export function IporFusionMarketsTile({
     : undefined;
   const line = (
     <>
-      The asset in the vault and the {n(m?.rows.filter((r) => r.kind !== "route").length ?? 0)} markets it acts in,
-      largest first.
+      The asset in the vault and the{" "}
+      {plural(m?.rows.filter((r) => r.kind !== "route").length ?? 0, "market", "markets")} it acts in, largest first.
     </>
   );
   if (!m) {
@@ -176,7 +178,7 @@ export function IporFusionMarketsTile({
       ),
       amount: r.balance,
       amountProv: iporMarketBalanceProv(coords, { id: r.id, constant: r.constant }),
-      shareVenue: `totalAssetsInMarket(${r.id})`,
+      shareVenue: `market ${r.id} (${r.venue})`,
       hooks: {
         "data-market": r.id,
         "data-market-constant": r.constant ?? "",
@@ -194,8 +196,20 @@ export function IporFusionMarketsTile({
   const rewardsUnread = m.rewards != null && m.rewards.balance == null;
   const allRead = drafts.every((d) => d.amount != null) && !rewardsUnread;
   const book = allRead ? drafts.reduce((acc, d) => acc + BigInt(d.amount!.raw), ZERO) : null;
+  const exact = (raw: bigint) => groupDigits(formatUnitsExact(raw.toString(), ad));
+  // What the rows' sum adds, in words, for the receipts.
+  const added = [
+    "the asset in the vault",
+    ...(drafts.some((d) => d.key === "rewards") ? ["the rewards claim manager"] : []),
+    ...(sorted.length ? [plural(sorted.length, "market", "markets")] : []),
+  ];
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
+  const unread = [
+    ...drafts.filter((d) => d.amount == null).map((d) => (typeof d.venue === "string" ? d.venue : d.key)),
+    ...(rewardsUnread ? ["the rewards claim manager"] : []),
+  ];
   const extra: VaultAssetRow[] = [];
-  let feeDeducted = false;
+  let against: "equal" | "less-fee" | "less-fee-differs" | "differs" | "unread" = y.totalAssets ? "equal" : "unread";
   let denominator = book;
   if (book != null && y.totalAssets) {
     const total = BigInt(y.totalAssets.raw);
@@ -203,20 +217,27 @@ export function IporFusionMarketsTile({
     const feeRaw = y.unrealizedManagementFee ? BigInt(y.unrealizedManagementFee.raw) : ZERO;
     const fee = below > ZERO ? (feeRaw < below ? feeRaw : below) : ZERO;
     if (fee > ZERO) {
-      feeDeducted = true;
+      against = "less-fee";
       extra.push({
         key: "fee-not-taken",
         venue: "Management fee not yet taken",
         sub: "accrued, and minted to the fee account when taken",
         amount: amount(fee),
-        amountProv: iporFeeNotTakenProv(coords, { fee: assetText(amount(fee), ad) }),
+        amountProv: iporFeeNotTakenProv(coords, {
+          fee: assetText(amount(fee), ad),
+          answered: exact(feeRaw),
+          short: exact(below),
+          capped: feeRaw > below,
+        }),
         minus: true,
         share: null,
+        shareProv: iporShareNoneProv(coords, "it is taken off the rows' sum and holds no asset"),
         hooks: { "data-figure": "fee-not-taken" },
       });
     }
     const remainder = total - (book - fee);
     if (remainder !== ZERO) {
+      against = fee > ZERO ? "less-fee-differs" : "differs";
       const abs = amount(remainder < ZERO ? -remainder : remainder);
       if (remainder > ZERO) denominator = book + remainder;
       extra.push({
@@ -225,26 +246,39 @@ export function IporFusionMarketsTile({
         sub: remainder > ZERO ? "total assets beyond the rows above" : "the rows above exceed total assets",
         amount: abs,
         amountProv: iporMarketsGapProv(coords, {
-          total: assetText(y.totalAssets, ad),
-          summed: assetText(amount(book), ad),
-          fee: fee > ZERO ? assetText(amount(fee), ad) : null,
-          gap: `${remainder < ZERO ? "−" : ""}${assetText(abs, ad)}`,
+          total: exact(total),
+          summed: exact(book),
+          added: and(added),
+          fee: fee > ZERO ? exact(fee) : null,
+          feeUnread: y.unrealizedManagementFee == null,
+          over: remainder > ZERO,
         }),
-        ...(remainder < ZERO ? { minus: true } : {}),
+        ...(remainder < ZERO
+          ? { minus: true, shareProv: iporShareNoneProv(coords, "the rows' sum is more than the total assets by it") }
+          : {}),
         share: null,
         hooks: { "data-figure": "not-in-a-row" },
       });
     }
   }
   const den = denominator != null ? amount(denominator) : null;
-  const bookText = den ? assetText(den, ad) : "";
+  const denAdded = denominator !== book ? [...added, "the amount not in a row"] : added;
   const shareOf = (d: Draft): Pick<VaultAssetRow, "share" | "shareProv"> =>
     den && d.amount
       ? {
           share: Number((BigInt(d.amount.raw) * BigInt(1e9)) / (BigInt(den.raw) || BigInt(1))) / 1e9,
-          shareProv: iporShareProv(coords, { venue: d.shareVenue ?? String(d.key), book: bookText, feeDeducted }),
+          shareProv: iporShareProv(coords, {
+            venue: d.shareVenue ?? String(d.key),
+            amount: exact(BigInt(d.amount.raw)),
+            book: exact(BigInt(den.raw)),
+            added: and(denAdded),
+            total: against,
+          }),
         }
-      : { share: null };
+      : {
+          share: null,
+          shareProv: iporShareNoneProv(coords, `the rows' sum needs an amount that did not answer: ${and(unread)}`),
+        };
   const rows: VaultAssetRow[] = [
     ...drafts.map(({ shareVenue, ...d }) => ({ ...d, ...shareOf({ ...d, shareVenue }) })),
     ...extra.map((e) =>

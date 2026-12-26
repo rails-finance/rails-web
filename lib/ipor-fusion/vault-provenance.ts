@@ -12,7 +12,7 @@
 // No USD: every amount is in the vault's asset or in shares.
 
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { chainMeta } from "@/lib/shared/chains";
 import { IPOR_ROLES } from "@/lib/ipor-fusion/addresses";
 
@@ -67,14 +67,32 @@ const iporRosterCensusProv_ = (
   rule: "count of FusionInstanceCreated logs up to the census block",
 });
 
-const iporEmptyCountProv_ = (c: IporFusionCoords, count: number, total: number): Provenance => ({
+const iporEmptyCountProv_ = (
+  c: IporFusionCoords,
+  count: number,
+  rest: { listed: number; funded: number; unread: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, "totalAssets() on each vault", "every vault in the roster"),
-  summary: `Empty vaults — ${n(count)} of ${n(total)} answered zero to totalAssets()${atBlock(c)}. A vault never funded and one whose holders have all left read the same.`,
+  summary: `Empty vaults — ${n(count)} of the ${n(rest.listed)} vaults listed answered zero to totalAssets()${atBlock(c)}. A vault never funded and one whose holders have all left read the same.`,
   via: `${lane(c)} · PlasmaVault.totalAssets() on each vault @ the pinned block`,
-  formula: "count of vaults with totalAssets() = 0",
+  formula: `vaults listed − vaults holding assets${rest.unread > 0 ? " − vaults that did not answer" : ""}`,
+  inputs: [
+    { label: "vaults listed", value: n(rest.listed), kind: "derived" },
+    { label: "vaults holding assets", value: n(rest.funded), kind: "chain", pclass: "state" },
+    ...(rest.unread > 0
+      ? [
+          {
+            label: "vaults that did not answer",
+            value: n(rest.unread),
+            kind: "chain" as const,
+            pclass: "state" as const,
+          },
+        ]
+      : []),
+  ],
 });
 
 const iporVaultNameProv_ = (c: IporFusionCoords) =>
@@ -147,7 +165,7 @@ const iporFuseStateProv_ = (
 /** One role holder: found in the access manager's logs, confirmed at the block. */
 const iporRoleProv_ = (
   c: IporFusionCoords,
-  r: { roleId: string; account: string; accessManager: string; fromBlock: number; toBlock: number; lane: string },
+  r: { roleId: string; account: string; accessManager: string; fromBlock: number; toBlock: number },
 ): Provenance => {
   const role = IPOR_ROLES[r.roleId];
   const name = role ? `${role.word ? `${role.word} (${role.constant})` : role.constant}` : `role ${r.roleId}`;
@@ -161,14 +179,14 @@ const iporRoleProv_ = (
     },
     summary: `${name}, role ${r.roleId} — ${r.account} holds it${atBlock(c)}: the access manager answers hasRole true. The address was found in its RoleGranted logs from the vault's creation at block ${n(r.fromBlock)} to block ${n(r.toBlock)}; the access manager keeps no list of a role's holders, so its grants are read from the logs up to the page's block.`,
     contract: { name: "IporFusionAccessManager", address: r.accessManager },
-    via: `${lane(c)} · RoleGranted logs on ${r.lane} · IporFusionAccessManager.hasRole(role, account) @ the pinned block`,
+    via: `${lane(c)} · RoleGranted logs on the access manager · IporFusionAccessManager.hasRole(role, account) @ the pinned block`,
   };
 };
 
 /** A steward role no address holds at the block. */
 const iporRoleNoneProv_ = (
   c: IporFusionCoords,
-  r: { roleId: string; accessManager: string; fromBlock: number; toBlock: number; lane: string },
+  r: { roleId: string; accessManager: string; fromBlock: number; toBlock: number },
 ): Provenance => {
   const role = IPOR_ROLES[r.roleId];
   const name = role ? `${role.word ? `${role.word} (${role.constant})` : role.constant}` : `role ${r.roleId}`;
@@ -182,7 +200,7 @@ const iporRoleNoneProv_ = (
     },
     summary: `${name}, role ${r.roleId} — no address holds it${atBlock(c)}: no account the access manager's RoleGranted logs name from block ${n(r.fromBlock)} to ${n(r.toBlock)} answers hasRole true for it.`,
     contract: { name: "IporFusionAccessManager", address: r.accessManager },
-    via: `${lane(c)} · RoleGranted logs on ${r.lane} · IporFusionAccessManager.hasRole(role, account) @ the pinned block`,
+    via: `${lane(c)} · RoleGranted logs on the access manager · IporFusionAccessManager.hasRole(role, account) @ the pinned block`,
   };
 };
 
@@ -224,37 +242,91 @@ const iporRewardsProv_ = (c: IporFusionCoords, manager: string): Provenance => (
   via: `${lane(c)} · PlasmaVault.getRewardsClaimManagerAddress() · RewardsClaimManager.balanceOf() @ the pinned block`,
 });
 
-/** The management fee accrued and not yet minted, which this vault's
- *  totalAssets() deducts. */
-const iporFeeNotTakenProv_ = (c: IporFusionCoords, f: { fee: string }): Provenance => ({
+/** An amount a receipt lists, in the vault's asset, every decimal of it. */
+const row = (c: IporFusionCoords, label: string, value: string, note?: string): ProvInput => ({
+  label: `${label}, in ${asset(c)}`,
+  value,
   kind: "chain",
+  pclass: "state",
+  ...(note ? { note } : {}),
+});
+/** The rows' sum, and what it adds. */
+const rowsSum = (c: IporFusionCoords, value: string, added: string, above = false): ProvInput => ({
+  ...row(c, above ? "the rows' sum, this one apart" : "the rows' sum", value, `Adds ${added}.`),
+  kind: "derived",
+  step: true,
+});
+
+/** The management fee accrued and not yet minted, which this vault's
+ *  totalAssets() deducts. `answered` is the vault's figure and `short` what
+ *  total assets fall short of the rows by; the row states the smaller. */
+const iporFeeNotTakenProv_ = (
+  c: IporFusionCoords,
+  f: { fee: string; answered: string; short: string; capped: boolean },
+): Provenance => ({
+  kind: f.capped ? "chain-derived" : "chain",
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, "getUnrealizedManagementFee()"),
-  summary: `Management fee not yet taken — ${f.fee} ${asset(c)}${atBlock(c)}: the management fee accrued since the vault last minted it. This vault's version answers totalAssets() as the rows above less this fee; IPOR's current code answers the rows above.`,
+  summary: `Management fee not yet taken — ${f.fee} ${asset(c)}${atBlock(c)}: the management fee accrued since the vault last minted it. This vault's version answers totalAssets() as the rows above less this fee; IPOR's current code answers the rows above.${
+    f.capped
+      ? " The vault's answer for the fee is more than its total assets fall short of the rows, so this row states the shortfall."
+      : ""
+  }`,
   contract: vaultContract(c),
   via: `${lane(c)} · PlasmaVault.getUnrealizedManagementFee() @ the pinned block`,
+  ...(f.capped
+    ? {
+        formula: "min(fee answered, shortfall)",
+        inputs: [
+          row(c, "fee answered", f.answered),
+          row(c, "shortfall", f.short, "The rows' sum less the vault's total assets."),
+        ],
+      }
+    : {}),
 });
 
+/** How the vault's totalAssets() stands to the rows' sum. */
+const TOTAL_AGAINST_SUM = {
+  equal: "This vault's totalAssets() is that sum.",
+  "less-fee": "This vault's totalAssets() is that sum less the management fee not yet taken.",
+  "less-fee-differs":
+    "This vault's totalAssets() is that sum less the management fee not yet taken and the amount not in a row.",
+  differs: "This vault's totalAssets() differs from the rows by the amount not in a row.",
+  unread: "This vault's totalAssets() did not answer at this block.",
+} as const;
+
 /** A row's share: its amount over the rows' sum, the vault's gross book. */
-const iporShareProv_ = (c: IporFusionCoords, f: { venue: string; book: string; feeDeducted: boolean }): Provenance => ({
+const iporShareProv_ = (
+  c: IporFusionCoords,
+  f: { venue: string; amount: string; book: string; added: string; total: keyof typeof TOTAL_AGAINST_SUM },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   source: { block: c.blockNumber },
-  summary: `Share of this vault — ${f.venue}'s amount over the rows' sum, ${f.book} ${asset(c)}${atBlock(c)}: the vault's gross book, so the shares total 100%. ${
-    f.feeDeducted
-      ? "This vault's totalAssets() is that sum less the management fee not yet taken."
-      : "This vault's totalAssets() is that sum."
-  } A ratio of two amounts in one token, so no price is asked.`,
+  summary: `Share of this vault — ${f.venue}: this row's amount over the rows' sum${atBlock(c)}: the vault's gross book, so the shares total 100%. ${TOTAL_AGAINST_SUM[f.total]} A ratio of two amounts in one token, so no price is asked.`,
   contract: vaultContract(c),
   via: `${lane(c)} · the row ÷ the rows' sum @ the pinned block`,
-  formula: "row ÷ (in the vault + rewards claim manager + Σ totalAssetsInMarket)",
+  ...(f.book === "0"
+    ? { rule: "0% for every row where the rows' sum is 0." }
+    : { formula: "this row ÷ the rows' sum" }),
+  inputs: [row(c, `this row (${f.venue})`, f.amount), rowsSum(c, f.book, f.added)],
+});
+
+/** Why a row states no share. */
+const iporShareNoneProv_ = (c: IporFusionCoords, why: string): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  source: { block: c.blockNumber },
+  summary: `No share — none is stated for this row, since ${why}.`,
+  contract: vaultContract(c),
+  via: `${lane(c)} · the row ÷ the rows' sum @ the pinned block`,
 });
 
 /** What remains between the rows, the fee and totalAssets(), where anything does. */
 const iporMarketsGapProv_ = (
   c: IporFusionCoords,
-  f: { total: string; summed: string; fee: string | null; gap: string },
+  f: { total: string; summed: string; added: string; fee: string | null; feeUnread: boolean; over: boolean },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -263,10 +335,17 @@ const iporMarketsGapProv_ = (
     c,
     "totalAssets(), getUnrealizedManagementFee(), totalAssetsInMarket(id) for each active market, and the asset's balanceOf(vault)",
   ),
-  summary: `Not in a row — totalAssets() answers ${f.total} ${asset(c)}${atBlock(c)} and the rows above sum to ${f.summed}${f.fee ? `, less the management fee not yet taken, ${f.fee}` : ""}: a difference of ${f.gap}.`,
+  summary: `Not in a row — what the vault's totalAssets() answers${atBlock(c)} ${f.over ? "beyond" : "short of"} the rows above${f.fee ? ", less the management fee not yet taken" : ""}.${
+    f.feeUnread ? " The vault did not answer for a management fee not yet taken, so this amount may hold one." : ""
+  }`,
   contract: vaultContract(c),
   via: `${lane(c)} · totalAssets() against the rows @ the pinned block`,
-  formula: "totalAssets() − (rows − management fee not yet taken)",
+  formula: f.fee ? "total assets − (the rows' sum − management fee not yet taken)" : "total assets − the rows' sum",
+  inputs: [
+    row(c, "total assets", f.total),
+    rowsSum(c, f.summed, f.added, true),
+    ...(f.fee ? [row(c, "management fee not yet taken", f.fee)] : []),
+  ],
 });
 
 export const iporEmptyCountProv = withServerRead(iporEmptyCountProv_);
@@ -286,5 +365,6 @@ export const iporRewardsProv = withServerRead(iporRewardsProv_);
 export const iporMarketsGapProv = withServerRead(iporMarketsGapProv_);
 export const iporFeeNotTakenProv = withServerRead(iporFeeNotTakenProv_);
 export const iporShareProv = withServerRead(iporShareProv_);
+export const iporShareNoneProv = withServerRead(iporShareNoneProv_);
 export const iporRoleNoneProv = withServerRead(iporRoleNoneProv_);
 export const iporRosterCensusProv = withServerRead(iporRosterCensusProv_);

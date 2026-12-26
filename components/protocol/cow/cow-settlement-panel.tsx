@@ -8,7 +8,7 @@
 // with their prices, the settlement's clearing price and each trade's fees in
 // its price, then the settlement's other pairs, counted and named.
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useState } from "react";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { Prov } from "@/components/shared/provenance";
@@ -36,10 +36,15 @@ import {
   otherPairsProv,
   pairCountProv,
   pairPricing,
+  pairFeeNoneProv,
+  pairPriceNoneProv,
   pairTradePriceProv,
   priceNumber,
   tradePrice,
 } from "@/lib/cow/settlement-provenance";
+
+/** The settlement a fixture's page holds (lib/cow/page-fixture.ts): the card takes it and makes no request. */
+export const CowSettlementFixtureContext = createContext<CowSettlement | null>(null);
 
 type Read = { key: string; value: CowSettlement | null };
 
@@ -53,7 +58,9 @@ function useCowSettlement(trade: CowTrade): {
   const key = `${trade.blockNumber}/${trade.txHash}`;
   const [read, setRead] = useState<Read | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const saved = useContext(CowSettlementFixtureContext);
   useEffect(() => {
+    if (saved) return;
     let live = true;
     fetch(`/api/cow/ethereum/settlement/${key}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -65,11 +72,12 @@ function useCowSettlement(trade: CowTrade): {
     return () => {
       live = false;
     };
-  }, [key, attempt]);
+  }, [key, attempt, saved]);
   const retry = useCallback(() => {
     setRead(null);
     setAttempt((a) => a + 1);
   }, []);
+  if (saved) return { value: saved, pending: false, failed: false, retry };
   const settled = read?.key === key;
   return { value: settled ? read.value : null, pending: !settled, failed: settled && read.value == null, retry };
 }
@@ -206,7 +214,7 @@ export function CowSettlementPanel({
                             <span className="text-foreground">{priceTag(p)}</span>
                           </Prov>
                         ) : (
-                          "—"
+                          <Prov info={pairPriceNoneProv(s, t, view.self, sell, buy)}>—</Prov>
                         )}
                       </td>
                       {view.decoded && (
@@ -218,7 +226,7 @@ export function CowSettlementPanel({
                               </span>
                             </Prov>
                           ) : (
-                            "—"
+                            <Prov info={pairFeeNoneProv(s, t)}>—</Prov>
                           )}
                         </td>
                       )}

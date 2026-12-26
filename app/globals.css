@@ -3557,18 +3557,16 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
-/* On a phone a notice can stand over the heading, under the band's top. */
-@media (max-width: 767.98px) {
-  [data-header-band="fixed"].header-glass::before {
-    background-color: transparent;
-  }
-  [data-header-band="fixed"] {
-    pointer-events: none;
-  }
-  [data-header-band="fixed"] > div > *,
-  [data-header-compact] [data-header-band="fixed"] {
-    pointer-events: auto;
-  }
+/* A notice can stand over the heading, under the band's top. */
+[data-header-band="fixed"].header-glass::before {
+  background-color: transparent;
+}
+[data-header-band="fixed"] {
+  pointer-events: none;
+}
+[data-header-band="fixed"] > div > *,
+[data-header-compact] [data-header-band="fixed"] {
+  pointer-events: auto;
 }
 [data-site-header-spacer] {
   height: calc(var(--site-bar-h) + 0.5rem);
@@ -4308,7 +4306,16 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 }
 /* What stands under Overview's figures lines up with them, a step below. */
 [data-event-pane] [data-under-topline]:not(:empty) {
-  margin: 1rem -1.25rem 0;
+  margin-top: 1rem;
+}
+/* Both run to the card's edges. Their contents pad themselves by 1.25rem, more
+   than --pane-pad on a phone, so the difference is cut at the edge. */
+[data-event-pane] :is([data-under-topline]:not(:empty), [data-sheet-layer="notes"]) {
+  margin-inline: calc(-1 * var(--pane-pad));
+  overflow-x: clip;
+}
+[data-event-pane] :is([data-under-topline], [data-sheet-layer="notes"]) > * {
+  margin-inline: calc(var(--pane-pad) - 1.25rem);
 }
 [data-event-pane] [data-under-topline] [data-price-row] {
   padding-inline: 1.25rem;

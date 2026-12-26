@@ -28,7 +28,7 @@ export async function liquidityHop<T>(
   opts: { readerIp?: string; waitMs: number; deadline: number; noStore?: boolean },
 ): Promise<HopAnswer<T>> {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "");
-  if (!base) return { kind: "failed", error: "RAILS_API_URL is not set" };
+  if (!base) return { kind: "failed", error: "the api's address is not set" };
   try {
     return await apiHop(async (): Promise<HopAnswer<T>> => {
       const wait = Math.min(opts.waitMs, opts.deadline - Date.now());

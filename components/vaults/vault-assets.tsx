@@ -404,7 +404,11 @@ export function VaultAssets({
               >
                 <span data-cell="leg-share">
                   {r.share == null ? (
-                    "—"
+                    r.shareProv ? (
+                      <Prov info={r.shareProv}>—</Prov>
+                    ) : (
+                      "—"
+                    )
                   ) : r.shareProv ? (
                     <Prov info={r.shareProv}>{pctText(r.share)}</Prov>
                   ) : (

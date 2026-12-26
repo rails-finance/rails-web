@@ -1,11 +1,13 @@
 // The explanation of one Lido transfer on a wallet's history
 // (components/protocol/lido/lido-transfer-card.tsx): what the transfer did,
-// with the sender or recipient a transfer's head names, then why a share or ETH
+// with the sender or recipient of a plain one, then why a share or ETH
 // figure is missing where one is, and how the ETH figure was reached.
 //
 // Pure: scripts/test/lido-history.render.mjs reads it, through lido-history.tree.tsx.
 
 import { ethIsLoggedAmount, type LidoHistoryRow, type LidoTransferKind } from "./history";
+
+export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The first sentence, and the bullets under it. */
 export function lidoTransferBullets(
@@ -15,6 +17,7 @@ export function lidoTransferBullets(
 ): { first: string; bullets: string[] } {
   const token = row.token === "steth" ? "stETH" : "wstETH";
   const steth = row.token === "steth";
+  const other = short(row.counterparty.toLowerCase());
   const first = {
     staked: `This wallet staked ether with Lido and was minted ${amount} stETH.`,
     wrapped: steth
@@ -25,8 +28,8 @@ export function lidoTransferBullets(
       ? `This wallet received ${amount} stETH from the wstETH contract for wstETH it unwrapped.`
       : `This wallet unwrapped ${amount} wstETH, which was burned for stETH.`,
     queued: `This wallet sent ${amount} ${token} to Lido's withdrawal queue in a withdrawal request.`,
-    received: `This wallet received ${amount} ${token} from the sender named above.`,
-    sent: `This wallet sent ${amount} ${token} to the recipient named above.`,
+    received: `This wallet received ${amount} ${token} from the sender ${other}.`,
+    sent: `This wallet sent ${amount} ${token} to the recipient ${other}.`,
     self: `This wallet transferred ${amount} ${token} to itself.`,
   }[kind];
   const bullets = [

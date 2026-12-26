@@ -12,7 +12,9 @@
 //   - Lido Lend's pages, when LIDO_LEND_FIXTURES=1 here and on the server
 //     (the server's switch, lib/sources/api/lido-lend.ts): its
 //     /api/lido-lend/* and /api/chain/lido-lend/* routes answer from the
-//     fixtures there, and pass when their answer says `fixture: true`.
+//     fixtures there, and pass when their answer says `fixture: true`;
+//   - the Liquity V2 redeemer's page, whose routes answer from its file when
+//     asked with `fixture=`, and pass on the same answer.
 // A request outside that allowance is aborted before it leaves the browser,
 // so a run against a server with keys spends nothing; the page's server
 // render is the fixture gate's (lib/shared/rail-map/fixture.ts).
@@ -62,6 +64,9 @@ import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fi
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
+import { LIQUITY_V2_REDEEMER_FIXTURE_NAMES } from "../../lib/liquity-v2/redeemer-fixture";
+import { IPOR_FUSION_PAGE_FIXTURE_NAMES } from "../../lib/ipor-fusion/page-fixture";
+import { COW_PAGE_FIXTURE_NAMES } from "../../lib/cow/page-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
 import { LIDO_LEND_PAGE_FIXTURE_NAMES } from "../../lib/lido-lend/position-page-fixture";
@@ -74,7 +79,7 @@ import {
 } from "../../lib/lido-lend/deployment";
 import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
 import { fullMapExit } from "../../lib/shared/position-maps";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
 
@@ -157,6 +162,30 @@ function lidoPages(name: string): FixturePage[] {
   ];
 }
 
+/** The page of the first trade of the first saved CoW settlement. */
+function cowPages(name: string): FixturePage[] {
+  const dir = path.join(ROOT, "scripts/fixtures/cow-settlement");
+  const s = JSON.parse(readFileSync(path.join(dir, readdirSync(dir)[0]), "utf8"));
+  const t = s.trades[0];
+  return [{ family: "cow", url: `/ethereum/cow/${t.owner}/event/${s.blockNumber}-0-${t.logIndex}?fixture=${name}` }];
+}
+
+/** The IPOR Fusion roster and each vault of the saved sample. */
+function iporPages(name: string): FixturePage[] {
+  const file = path.join(ROOT, `scripts/fixtures/ipor-fusion-vaults/${name}.json`);
+  const roster = "/ethereum/ipor-fusion/vaults";
+  return ["", ...Object.keys(JSON.parse(readFileSync(file, "utf8")).vaults).map((a) => `/${a}`)].map((p) => ({
+    family: "ipor-fusion",
+    url: `${roster}${p}?fixture=${name}`,
+  }));
+}
+
+/** The Liquity V2 redeemer of the saved sample. */
+function redeemerPages(name: string): FixturePage[] {
+  const at = fileAddress("liquity-v2-redeemer", name);
+  return [{ family: "liquity-v2-redeemer", url: `/ethereum/liquity-v2/redeemer/${at}?fixture=${name}` }];
+}
+
 const MADE_UP = "0x9630000000000000000000000000000000000001";
 
 const listed: FixturePage[] = [
@@ -237,6 +266,10 @@ const listed: FixturePage[] = [
     return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
   }),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
+  // The Aave swap listings are not here: they read their sample through /api/.
+  ...[...LIQUITY_V2_REDEEMER_FIXTURE_NAMES].flatMap(redeemerPages),
+  ...[...COW_PAGE_FIXTURE_NAMES].flatMap(cowPages),
+  ...[...IPOR_FUSION_PAGE_FIXTURE_NAMES].flatMap(iporPages),
   // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },
   ...RAIL_SHAPE_FIXTURES.map((f) => ({ family: "map-shapes", url: `/dev/map-shapes?shape=${f.key}` })),
@@ -262,6 +295,9 @@ const FIXTURE_MARK = [
   "[data-compound-v3-map-fixture]",
   "[data-morpho-map-fixture]",
   "[data-lido-fixture]",
+  "[data-cow-fixture]",
+  "[data-ipor-fusion-fixture]",
+  "[data-liquity-v2-redeemer-fixture]",
   "[data-lido-lend-fixtures]",
   "[data-map-shapes-fixture]",
 ].join(", ");
@@ -269,13 +305,17 @@ const FIXTURE_MARK = [
 /** Lido Lend's routes, which answer from the fixtures under the switch. */
 const LIDO_LEND_ROUTE = /^\/api\/(chain\/)?lido-lend\//;
 
+/** The Liquity V2 redeemer's routes, which answer from its file when asked with `fixture=`. */
+const REDEEMER_ROUTE = /^\/api\/liquity-v2\/(redeemer\/0x[0-9a-f]{40}(\/days)?|bold-prices\/daily)$/;
+
 interface Hit {
   url: string;
   why: string;
 }
 
 /** Route every request the page makes: an /api/ call, or a fetch to another
- *  origin, is a live read unless Lido Lend's switch answers it. */
+ *  origin, is a live read unless Lido Lend's switch or the redeemer's
+ *  `fixture=` answers it, and says so with `fixture: true`. */
 async function guard(page: Page, hits: Hit[]) {
   const origin = new URL(BASE).origin;
   await page.route("**/*", async (route: Route) => {
@@ -286,11 +326,14 @@ async function guard(page: Page, hits: Hit[]) {
     const foreignRead = !sameOrigin && /^https?:$/.test(u.protocol) && ["fetch", "xhr"].includes(req.resourceType());
     if (!api && !foreignRead) return route.continue();
     const short = sameOrigin ? `${u.pathname}${u.search}` : req.url();
-    if (LIDO_LEND && api && LIDO_LEND_ROUTE.test(u.pathname)) {
+    const fromFile =
+      (LIDO_LEND && LIDO_LEND_ROUTE.test(u.pathname)) ||
+      (u.searchParams.has("fixture") && REDEEMER_ROUTE.test(u.pathname));
+    if (api && fromFile) {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
       const marked = body != null && typeof body === "object" && (body as { fixture?: unknown }).fixture === true;
-      if (!marked) hits.push({ url: short, why: "a Lido Lend route answered without `fixture: true`" });
+      if (!marked) hits.push({ url: short, why: "a fixture route answered without `fixture: true`" });
       return route.fulfill({ response: res });
     }
     hits.push({ url: short, why: api ? "an /api/ read" : "another origin's read" });

@@ -1,0 +1,502 @@
+{
+  "totals": {
+    "family": "aave-v3",
+    "chainId": 1,
+    "asOf": {
+      "block": 26295027,
+      "timestamp": 1764816268,
+      "cursor": 26295027
+    },
+    "counts": {
+      "swaps": 11,
+      "trades": 10,
+      "notDecoded": 1,
+      "priced": 8,
+      "unpriced": 2,
+      "pricedAtBlock": 7,
+      "pricedEarlier": 1,
+      "noFee": 1,
+      "flashPremiumRead": 0
+    },
+    "surplus": {
+      "usd": 138.76223611825566,
+      "byShape": {
+        "received": {
+          "usd": 70.01445345799468,
+          "trades": 5,
+          "first": 1735911184,
+          "last": 1764816232
+        },
+        "returned": {
+          "usd": 68.1158770898261,
+          "trades": 2,
+          "first": 1751918596,
+          "last": 1764374344
+        },
+        "paidLess": {
+          "usd": 0.6319055704348897,
+          "trades": 1,
+          "first": 1764374428,
+          "last": 1764374428
+        }
+      },
+      "first": 1735911184,
+      "last": 1764816232
+    },
+    "fees": {
+      "usd": 83.95133959394252,
+      "trades": 7,
+      "medianBp": 27.509,
+      "first": 1735911184,
+      "last": 1764816100
+    },
+    "priceAge": {
+      "maxBlocks": 8,
+      "medianBlocks": 8,
+      "p90Blocks": 8,
+      "over7200": 0
+    },
+    "unpricedTokens": [
+      {
+        "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+        "symbol": "aEthAAVE",
+        "trades": 1,
+        "reason": "no-price"
+      },
+      {
+        "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+        "symbol": "aEthAAVE",
+        "trades": 1,
+        "reason": "no-decimals"
+      }
+    ],
+    "freshnessBlocks": 14400
+  },
+  "swaps": [
+    {
+      "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430:0",
+      "txHash": "0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430",
+      "logIndex": 4,
+      "block": 26295013,
+      "timestamp": 1764816100,
+      "wallet": "0x3ea2c6671085d77ab5645409c5cb60ec9b5c1295",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_permit",
+      "given": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "received": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "givenAmount": "1000000000",
+      "receivedAmount": "7459620113031672183",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+          "symbol": "aEthAAVE",
+          "decimals": 18
+        },
+        "surplus": "91375479376780733",
+        "feeGap": "24156102934791687",
+        "feeBp": 32.277,
+        "atClearing": "7483776215966463870",
+        "price": {
+          "usd": "131.42",
+          "block": 26295013,
+          "source": "iaave-oracle",
+          "asset": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9"
+        },
+        "unpriced": null,
+        "surplusUsd": 12.008565499696521,
+        "feeUsd": 3.1745950476903233,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x6b175474e89094c44da98b954eedeac495271d0f:0x3317c69dd465a78f4a92876c266be62274959ff65a51e418caa5483aa54c7781:1",
+      "txHash": "0x3317c69dd465a78f4a92876c266be62274959ff65a51e418caa5483aa54c7781",
+      "logIndex": 1,
+      "block": 23886270,
+      "timestamp": 1735911184,
+      "wallet": "0xfb632268c37856c6efd48738ef60a74680c4fb62",
+      "market": "core",
+      "kind": "supply_from_swap",
+      "route": "cow_permit",
+      "given": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "received": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "givenAmount": "100188040371739782152",
+      "receivedAmount": "100215587",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+          "symbol": "aEthUSDT",
+          "decimals": 6
+        },
+        "surplus": "2493",
+        "feeGap": "42585",
+        "feeBp": 4.247,
+        "atClearing": "100258172",
+        "price": {
+          "usd": "1.0002",
+          "block": 23886262,
+          "source": "iaave-oracle",
+          "asset": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a"
+        },
+        "unpriced": null,
+        "surplusUsd": 0.0024934986,
+        "feeUsd": 0.042593517,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x98c23e9d8f34fefb1b7bd6a91b7ff122f4e16f5c:0x1865c8fb3df080d7f84a62a0ca95b5ac799e0c59a0a1f7912e2c7b83f41bea0d:2",
+      "txHash": "0x1865c8fb3df080d7f84a62a0ca95b5ac799e0c59a0a1f7912e2c7b83f41bea0d",
+      "logIndex": 1,
+      "block": 25433677,
+      "timestamp": 1754480068,
+      "wallet": "0xe7136a139a73208673fab61963f0e334abcb1ac6",
+      "market": "core",
+      "kind": "withdraw_and_swap",
+      "route": "cow_permit",
+      "given": "0x98c23e9d8f34fefb1b7bd6a91b7ff122f4e16f5c",
+      "received": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "givenAmount": "43261801",
+      "receivedAmount": "43276922398120172206",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+          "symbol": "DAI",
+          "decimals": 18
+        },
+        "surplus": "6469037920172206",
+        "feeGap": "414117461345029217",
+        "feeBp": 94.783,
+        "atClearing": "43691039859465201423",
+        "price": {
+          "usd": "0.9998",
+          "block": 25433677,
+          "source": "iaave-oracle",
+          "asset": "0x6b175474e89094c44da98b954eedeac495271d0f"
+        },
+        "unpriced": null,
+        "surplusUsd": 0.0064677441125881715,
+        "feeUsd": 0.4140346378527602,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0xc139190f447e929f090edeb554d95abb8b18ac1c:0xd039a4922e62a83bb655ffe9a0827161f11a13e7189c5a529bd4cf1efeb49fdd:3",
+      "txHash": "0xd039a4922e62a83bb655ffe9a0827161f11a13e7189c5a529bd4cf1efeb49fdd",
+      "logIndex": 7,
+      "block": 26258200,
+      "timestamp": 1764374344,
+      "wallet": "0x9630000000000000000000000000000000000004",
+      "market": "core",
+      "kind": "debt_swap",
+      "route": "cow_adapter",
+      "given": "0xc139190f447e929f090edeb554d95abb8b18ac1c",
+      "received": "0xe343167631d89b6ffc58b88d6b7fb0228795491d",
+      "givenAmount": "3190266321497873878503",
+      "receivedAmount": "3188828640",
+      "trade": {
+        "orderKind": "buy",
+        "shape": "returned",
+        "token": {
+          "address": "0xc139190f447e929f090edeb554d95abb8b18ac1c",
+          "symbol": "USDtb",
+          "decimals": 18
+        },
+        "surplus": "631829750864786007",
+        "feeGap": "698953675345399271",
+        "feeBp": 2.191,
+        "atClearing": "3189567367822528479232",
+        "price": {
+          "usd": "1.00012",
+          "block": 26258200,
+          "source": "iaave-oracle",
+          "asset": "0xc139190f447e929f090edeb554d95abb8b18ac1c"
+        },
+        "unpriced": null,
+        "surplusUsd": 0.6319055704348897,
+        "feeUsd": 0.6990375497864407,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48:0xa3eff66cad180ece7be24e6aa5d12e536991fefbe40b269a972fb4fe7ea7d0fa:4",
+      "txHash": "0xa3eff66cad180ece7be24e6aa5d12e536991fefbe40b269a972fb4fe7ea7d0fa",
+      "logIndex": 6,
+      "block": 25220221,
+      "timestamp": 1751918596,
+      "wallet": "0x9630000000000000000000000000000000000005",
+      "market": "core",
+      "kind": "repay_with_collateral",
+      "route": "cow_adapter",
+      "given": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "received": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "givenAmount": "14028530452",
+      "receivedAmount": "7002100000000000000",
+      "trade": {
+        "orderKind": "buy",
+        "shape": "returned",
+        "token": {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "symbol": "USDC",
+          "decimals": 6
+        },
+        "surplus": "67490510",
+        "feeGap": "38485410",
+        "feeBp": 27.509,
+        "atClearing": "13990045042",
+        "price": {
+          "usd": "0.99990312",
+          "block": 25220221,
+          "source": "iaave-oracle",
+          "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        },
+        "unpriced": null,
+        "surplusUsd": 67.4839715193912,
+        "feeUsd": 38.481681533479204,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2:0xb6edc7a8bee45b94b3a02652128c07f16ce8a7b50461aa5683c4e3b6e57b72a4:5",
+      "txHash": "0xb6edc7a8bee45b94b3a02652128c07f16ce8a7b50461aa5683c4e3b6e57b72a4",
+      "logIndex": 6,
+      "block": 25368970,
+      "timestamp": 1753703584,
+      "wallet": "0x9630000000000000000000000000000000000006",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_adapter",
+      "given": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "received": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "givenAmount": "8190000000000000000",
+      "receivedAmount": "13991263454",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "symbol": "USDC",
+          "decimals": 6
+        },
+        "surplus": "45992817",
+        "feeGap": "40444278",
+        "feeBp": 28.823,
+        "atClearing": "14031707732",
+        "price": {
+          "usd": "0.99990312",
+          "block": 25368970,
+          "source": "iaave-oracle",
+          "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        },
+        "unpriced": null,
+        "surplusUsd": 45.98836121588904,
+        "feeUsd": 40.440359758347356,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0xc139190f447e929f090edeb554d95abb8b18ac1c:0xd039a4922e62a83bb655ffe9a0827161f11a13e7189c5a529bd4cf1efeb49fdd:10",
+      "txHash": "0xd039a4922e62a83bb655ffe9a0827161f11a13e7189c5a529bd4cf1efeb49fdd",
+      "logIndex": 7,
+      "block": 26258207,
+      "timestamp": 1764374428,
+      "wallet": "0x639154c3e10dd46010199f9f4c352bcb703018a9",
+      "market": "core",
+      "kind": "debt_swap",
+      "route": "cow_permit",
+      "given": "0xc139190f447e929f090edeb554d95abb8b18ac1c",
+      "received": "0xe343167631d89b6ffc58b88d6b7fb0228795491d",
+      "givenAmount": "3190266321497873878503",
+      "receivedAmount": "3188828640",
+      "trade": {
+        "orderKind": "buy",
+        "shape": "paidLess",
+        "token": {
+          "address": "0xc139190f447e929f090edeb554d95abb8b18ac1c",
+          "symbol": "USDtb",
+          "decimals": 18
+        },
+        "surplus": "631829750864786007",
+        "feeGap": "698953675345399271",
+        "feeBp": 2.191,
+        "atClearing": "3189567367822528479232",
+        "price": {
+          "usd": "1.00012",
+          "block": 26258207,
+          "source": "iaave-oracle",
+          "asset": "0xc139190f447e929f090edeb554d95abb8b18ac1c"
+        },
+        "unpriced": null,
+        "surplusUsd": 0.6319055704348897,
+        "feeUsd": 0.6990375497864407,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430:11",
+      "txHash": "0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430",
+      "logIndex": 4,
+      "block": 26295024,
+      "timestamp": 1764816232,
+      "wallet": "0x3ea2c6671085d77ab5645409c5cb60ec9b5c1295",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_permit",
+      "given": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "received": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "givenAmount": "1000000000",
+      "receivedAmount": "7459620113031672183",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+          "symbol": "aEthAAVE",
+          "decimals": 18
+        },
+        "surplus": "91375479376780733",
+        "feeGap": "-4574900000000000",
+        "feeBp": -6.136,
+        "atClearing": "7455045213031672183",
+        "price": {
+          "usd": "131.42",
+          "block": 26295024,
+          "source": "iaave-oracle",
+          "asset": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9"
+        },
+        "unpriced": null,
+        "surplusUsd": 12.008565499696521,
+        "feeUsd": null,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430:12",
+      "txHash": "0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430",
+      "logIndex": 4,
+      "block": 26295025,
+      "timestamp": 1764816244,
+      "wallet": "0x3ea2c6671085d77ab5645409c5cb60ec9b5c1295",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_permit",
+      "given": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "received": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "givenAmount": "1000000000",
+      "receivedAmount": "7459620113031672183",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+          "symbol": "aEthAAVE",
+          "decimals": 18
+        },
+        "surplus": "91375479376780733",
+        "feeGap": "24156102934791687",
+        "feeBp": 32.277,
+        "atClearing": "7483776215966463870",
+        "price": null,
+        "unpriced": "no-price",
+        "surplusUsd": null,
+        "feeUsd": null,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430:13",
+      "txHash": "0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430",
+      "logIndex": 4,
+      "block": 26295026,
+      "timestamp": 1764816256,
+      "wallet": "0x3ea2c6671085d77ab5645409c5cb60ec9b5c1295",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_permit",
+      "given": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "received": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "givenAmount": "1000000000",
+      "receivedAmount": "7459620113031672183",
+      "trade": {
+        "orderKind": "sell",
+        "shape": "received",
+        "token": {
+          "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+          "symbol": "aEthAAVE",
+          "decimals": null
+        },
+        "surplus": "91375479376780733",
+        "feeGap": "24156102934791687",
+        "feeBp": 32.277,
+        "atClearing": "7483776215966463870",
+        "price": {
+          "usd": "131.42",
+          "block": 26295026,
+          "source": "iaave-oracle",
+          "asset": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9"
+        },
+        "unpriced": "no-decimals",
+        "surplusUsd": null,
+        "feeUsd": null,
+        "flashPremium": null
+      }
+    },
+    {
+      "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430:14",
+      "txHash": "0x2a41be3bf44a94fd36e9b3bf4ed433ef5ef0a0dd3032c2da4a3e2b8378f38430",
+      "logIndex": 4,
+      "block": 26295027,
+      "timestamp": 1764816268,
+      "wallet": "0x3ea2c6671085d77ab5645409c5cb60ec9b5c1295",
+      "market": "core",
+      "kind": "collateral_swap",
+      "route": "cow_permit",
+      "given": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "received": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "givenAmount": "1000000000",
+      "receivedAmount": "7459620113031672183",
+      "trade": null
+    }
+  ],
+  "tokens": {
+    "0x23878914efe38d27c4d67ab83ed1b93a74d4086a": {
+      "symbol": "aEthUSDT",
+      "decimals": 6
+    },
+    "0x6b175474e89094c44da98b954eedeac495271d0f": {
+      "symbol": "DAI",
+      "decimals": 18
+    },
+    "0x98c23e9d8f34fefb1b7bd6a91b7ff122f4e16f5c": {
+      "symbol": "aEthUSDC",
+      "decimals": 6
+    },
+    "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+      "symbol": "USDC",
+      "decimals": 6
+    },
+    "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9": {
+      "symbol": "aEthAAVE",
+      "decimals": 18
+    },
+    "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "0xc139190f447e929f090edeb554d95abb8b18ac1c": {
+      "symbol": "USDtb",
+      "decimals": 18
+    },
+    "0xe343167631d89b6ffc58b88d6b7fb0228795491d": {
+      "symbol": "USDG",
+      "decimals": 6
+    }
+  }
+}

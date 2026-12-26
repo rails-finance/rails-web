@@ -105,7 +105,7 @@
 //  11  the dev provenance tripwire reports no uncovered figure, with a holder
 //      (every row expanded) and without one
 //  12  every fixture still holds a positive balance at the page's own block
-//  13  the lane by name, the chain-1 blast radius of moving it, and whether the
+//  13  the lane in words, the chain-1 blast radius of moving it, and whether the
 //      deployment under test has the wide lane at all
 //
 // ── PROVED IT CAN FAIL, 2026-09-07 (section 13, the lane by name) ───────────
@@ -266,14 +266,14 @@ import { BASE, hostFetch } from "./lib/host.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-// The lane the timeline's sweeps are EXPECTED to name — the env var's name,
-// never its value. Pinned here, not read from chains.ts: the file under test is
+// The lane the timeline's sweeps are EXPECTED to name, in words
+// (lib/shared/logs-lane.ts). Pinned here, not read from chains.ts: the file under test is
 // not a source of expectations. Moving chain 1 onto ETHEREUM_LOGS_RPC_URL was
 // measured and declined on 2026-09-08 (rails-ops aave-ethereum-vault-layer.md
-// §Outstanding); a change here must travel with chains.ts and a reason. Two
-// names: chain 1's logs var (the Alchemy eth-mainnet endpoint) where the
+// §Outstanding); a change here must travel with chains.ts and a reason. Two:
+// chain 1's logs var (the Alchemy eth-mainnet endpoint) where the
 // deployment sets it, the state var it falls back to where it does not.
-const EXPECTED_LANES = ["ETHEREUM_BACKFILL_RPC_URL", "ALCHEMY_URL"];
+const EXPECTED_LANES = ["log endpoint", "state endpoint"];
 const EXPECTED_LANE = EXPECTED_LANES.join(" or ");
 
 const env = Object.fromEntries(
@@ -1809,7 +1809,7 @@ check(
     FIXTURES.map((f) => `${short(f.holder)} ${OWN.get(`${f.vault}:${f.holder}`).rows.length} rows`).join(", "),
 );
 
-// ═══ 13: the lane, by name, and the blast radius of moving it ═══════════════
+// ═══ 13: the lane, in words, and the blast radius of moving it ═══════════════
 // The plan's Phase D would have moved chain 1's `logsRpcEnv` onto a wide-range
 // lane and named three sibling sweeps a missing var would break; measured, every
 // route that calls those parametrised sweeps passes a Base chain id, so the only
@@ -1820,7 +1820,7 @@ check(
 // wide lane at all, so a future flip can be judged against a real deployment.
 const lanes13 = FIXTURES.map((f) => ROUTES.get(`${f.vault}:${f.holder}`).timeline?.reconcile?.lane).filter(Boolean);
 check(
-  "13a every drawn timeline names the expected lane, by env var name",
+  "13a every drawn timeline names the expected lane, in words",
   lanes13.length > 0 && lanes13.every((l) => EXPECTED_LANES.includes(l)),
   lanes13.length
     ? `${lanes13.length} timelines: ${[...new Set(lanes13)].join(", ")} (expected ${EXPECTED_LANE})`
@@ -1874,13 +1874,13 @@ check(
 if (route13.lanes?.ethereumLogs?.wideLaneConfigured !== true)
   skip(
     "13e the wide-range lane is configured on the deployment under test",
-    `${route13.lanes?.ethereumLogs?.wideLaneVar ?? "ETHEREUM_LOGS_RPC_URL"} is not set there — Phase D's flip must wait for it`,
+    "the wide-range log endpoint is not set there — Phase D's flip must wait for it",
   );
 else
   check(
     "13e the wide-range lane is configured on the deployment under test",
-    route13.lanes.ethereumLogs.wideLaneVar === "ETHEREUM_LOGS_RPC_URL",
-    `${route13.lanes.ethereumLogs.wideLaneVar} set (name only; the value is never read here)`,
+    !/[A-Z]+_[A-Z_]*URL/.test(JSON.stringify([route13.lanes, route13.timeline?.reconcile])),
+    "set, and the answer names no server variable",
   );
 
 await browser.close();

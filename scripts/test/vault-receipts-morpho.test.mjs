@@ -37,7 +37,7 @@ const reconcile = (over = {}) => ({
   logsOut: 1,
   refetched: false,
   refetchDiffered: false,
-  lane: "BASE_LOGS_RPC_URL",
+  lane: "log endpoint",
   fromBlock: 20_000_000,
   toBlock: 24_000_000,
   cutBalance: null,

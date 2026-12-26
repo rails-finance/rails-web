@@ -548,27 +548,27 @@ export function useLlamalendConverted(ctx: LlamalendContext, coords: LlamalendCo
   const { blockNumber, user: wallet } = coords;
   const state = useLlamalendEventState(ctx, blockNumber, wallet);
   const f = state ? llamalendEventFigures(ctx, state) : null;
-  if (!f || !state || !((f.convBefore ?? 0) > 0 || (f.convAfter ?? 0) > 0)) return null;
+  if (!f || !state || !(f.convBefore > 0 || f.convAfter > 0)) return null;
   const block = blockNumber ?? 0;
   const bSym = ctx.borrowedSymbol;
   const figure = `${bSym} converted`;
   const getter = "Controller.user_state(user)[1]";
   const b = f.convBefore;
-  const a = f.convAfter ?? 0;
-  const moved = b != null && Math.abs(a - b) > Math.max(Math.abs(b), Math.abs(a), 1) * 1e-12;
+  const a = f.convAfter;
+  const moved = Math.abs(a - b) > Math.max(Math.abs(b), Math.abs(a), 1) * 1e-12;
   return {
     symbol: bSym,
     after: formatNumber(a),
     afterExact: a > 0 ? formatUnitsExact(state.after.convertedRaw ?? "0", ctx.borrowedDecimals) : "0",
     afterProv: stateAtBlockProv(figure, getter, block, coords, state.after.convertedRaw),
-    ...(moved && b != null
+    ...(moved
       ? {
           before: formatNumber(b),
           beforeExact: String(b),
           beforeProv: stateAtBlockProv(figure, getter, block - 1, coords, state.before.convertedRaw),
         }
       : {}),
-    soft: f.hadLoan && (f.convBefore ?? 0) > 0,
+    soft: f.hadLoan && f.convBefore > 0,
   };
 }
 

@@ -15,6 +15,13 @@ import { Prov } from "@/components/shared/provenance";
 import { GlossaryLink, ProtocolInfoPage, type InfoTerm, type InfoView } from "@/components/shared/protocol-info-page";
 import { IporFusionVaultDirectoryView, IPOR_FUSION_DOCS } from "@/components/vaults/ipor-fusion-vault-directory-view";
 import { IporFusionVaultPage } from "@/components/vaults/ipor-fusion-vault-page";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { IporFusionFixtureNote } from "@/components/vaults/ipor-fusion-fixture-note";
+import {
+  iporFusionDirectoryFixture,
+  iporFusionPageFixture,
+  iporFusionVaultFixture,
+} from "@/lib/ipor-fusion/page-fixture";
 import { loadIporFusionVaultDirectory } from "@/lib/sources/chain/ipor-fusion-vault-directory";
 import { IPOR_ROLE_LOG_LANE, loadIporFusionVault } from "@/lib/sources/chain/ipor-fusion-vault";
 import { iporFusionRoster, iporFusionRosterEntry, type IporFusionChainId } from "@/lib/ipor-fusion/vault-roster";
@@ -32,6 +39,7 @@ import { listingMetadata } from "@/lib/shared/page-metadata";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { chainMeta, type ChainId } from "@/lib/shared/chains";
 import { IPOR_FUSION_LEAD } from "@/lib/vaults/family-leads";
+import { railFixturesAllowed } from "@/lib/shared/rail-map/fixture";
 import { toURLSearchParams, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 
@@ -76,9 +84,13 @@ export async function IporFusionRosterPage({
   chainId: IporFusionChainId;
   searchParams: Promise<RawSearchParams>;
 }) {
-  const initialSearch = toURLSearchParams(await searchParams).toString();
-  const data = await loadIporFusionVaultDirectory(chainId);
-  return (
+  const sp = toURLSearchParams(await searchParams);
+  const fixture = sp.get("fixture");
+  const saved = chainId === 1 && iporFusionPageFixture(fixture);
+  if (fixture && chainId === 1 && !saved && railFixturesAllowed(process.env)) notFound();
+  const initialSearch = sp.toString();
+  const data = saved ? iporFusionDirectoryFixture() : await loadIporFusionVaultDirectory(chainId);
+  const page = (
     <div className="min-h-screen">
       <div className="py-8">
         {/* The rail alone: no "Vaults" heading (Miles, 19 Nov 2026); the h1 is for screen readers. */}
@@ -86,6 +98,7 @@ export async function IporFusionRosterPage({
           <RailHeader session={sessionOf(chainId)} venue="subPage" />
           <h1 className="sr-only">IPOR Fusion vaults{chainId === 1 ? "" : ` on ${chainName(chainId)}`}</h1>
         </header>
+        {saved && <IporFusionFixtureNote roster />}
         <div data-roster-panel>
           <IporFusionVaultDirectoryView
             chainId={chainId as ChainId}
@@ -94,13 +107,13 @@ export async function IporFusionRosterPage({
             blockNumber={data.blockNumber}
             readBy={serverReadOf(data)}
             chainStale={data.chainStale}
-            catalogSize={data.catalogSize}
           />
         </div>
         <ProvInspectorLayer />
       </div>
     </div>
   );
+  return saved ? <PageFixtureProvider value={{ name: fixture! }}>{page}</PageFixtureProvider> : page;
 }
 
 // ── the about page ──────────────────────────────────────────────────────────
@@ -249,13 +262,22 @@ export function IporFusionInfoPage({ chainId }: { chainId: IporFusionChainId }) 
 /** One read per request per (chain, vault): metadata and the page share it. */
 const load = cache((chainId: IporFusionChainId, vault: string) => loadIporFusionVault(chainId, vault));
 
+/** The vault's read: the fixture's where `?fixture=` asks for one, null where that lacks the vault. */
+async function vaultRead(chainId: IporFusionChainId, vault: string, searchParams?: Promise<RawSearchParams>) {
+  const fixture = searchParams && chainId === 1 ? toURLSearchParams(await searchParams).get("fixture") : null;
+  if (!fixture || !railFixturesAllowed(process.env)) return { data: await load(chainId, vault), fixture: null };
+  return { data: iporFusionPageFixture(fixture) ? await iporFusionVaultFixture(vault) : null, fixture };
+}
+
 export async function iporFusionVaultMetadata(
   chainId: IporFusionChainId,
   params: Promise<{ vault: string }>,
+  searchParams?: Promise<RawSearchParams>,
 ): Promise<Metadata> {
   const address = (await params).vault.toLowerCase();
   if (!iporFusionRosterEntry(chainId, address)) return { title: "IPOR Fusion vault" };
-  const data = await load(chainId, address);
+  const { data } = await vaultRead(chainId, address, searchParams);
+  if (!data) return { title: "IPOR Fusion vault" };
   const name = data.vault.name ?? data.vault.censusName ?? address;
   return listingMetadata({
     title: `${name} · IPOR Fusion`,
@@ -270,6 +292,8 @@ export async function iporFusionVaultMetadata(
 async function childPagesOf(
   chainId: IporFusionChainId,
   data: Awaited<ReturnType<typeof loadIporFusionVault>>,
+  /** A fixture page looks in this family's census alone: the others' rosters are read from the api. */
+  fixture: boolean,
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const children = new Set(
@@ -288,7 +312,9 @@ async function childPagesOf(
         }
   await Promise.all(
     [...children].map(async (a) => {
-      if (chainId === 1 && (await isYearnRosterVault(a))) out[a] = yearnVaultHref(a);
+      if (fixture) {
+        if (iporFusionRosterEntry(chainId, a)) out[a] = iporFusionVaultHref(chainId, a)!;
+      } else if (chainId === 1 && (await isYearnRosterVault(a))) out[a] = yearnVaultHref(a);
       else if ((chainId === 1 || chainId === 8453) && (await metaMorphoRosterEntry(chainId, a)))
         out[a] = metaMorphoVaultHref(chainId, a);
       else if (iporFusionRosterEntry(chainId, a)) out[a] = iporFusionVaultHref(chainId, a)!;
@@ -300,21 +326,25 @@ async function childPagesOf(
 export async function IporFusionVaultRoute({
   chainId,
   params,
+  searchParams,
 }: {
   chainId: IporFusionChainId;
   params: Promise<{ vault: string }>;
+  searchParams?: Promise<RawSearchParams>;
 }) {
   const address = (await params).vault.toLowerCase();
   if (!iporFusionRosterEntry(chainId, address)) notFound();
-  const data = await load(chainId, address);
-  const childPages = await childPagesOf(chainId, data);
-  return (
+  const { data, fixture } = await vaultRead(chainId, address, searchParams);
+  if (!data) notFound();
+  const childPages = await childPagesOf(chainId, data, fixture != null);
+  const page = (
     <FocusSourceGate source={data.vault} chain={chainId} what="This vault">
       <div className="min-h-screen">
         <div className="py-8">
           <header className="mb-5" data-skel-section="page-header">
             <RailHeader session={sessionOf(chainId)} venue="subPage" />
           </header>
+          {fixture && <IporFusionFixtureNote />}
           {data.chainStale ? (
             <p className="max-w-3xl text-[13px] leading-relaxed text-rb-500">
               This vault could not be read from chain just now, so no figure is stated for it.
@@ -327,6 +357,7 @@ export async function IporFusionVaultRoute({
       </div>
     </FocusSourceGate>
   );
+  return fixture ? <PageFixtureProvider value={{ name: fixture }}>{page}</PageFixtureProvider> : page;
 }
 
 /** The 404 body for an address the census does not hold on the chain. */

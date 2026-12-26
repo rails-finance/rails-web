@@ -45,6 +45,27 @@ test("a non-Error gives the fallback when one is passed, else its string, redact
   assert.ok(!publicErrorMessage(`see https://x.example/${KEY}`).includes(KEY));
 });
 
+test("a server variable's name is replaced, and a contract's own words are kept", () => {
+  assert.equal(
+    publicErrorMessage(new Error("RAILS_API_URL environment variable is not set")),
+    "a server setting is not set",
+  );
+  assert.equal(
+    publicErrorMessage(new Error("ETHEREUM_BACKFILL_RPC_URL not set — Ethereum history sweeps")),
+    "a server setting not set — Ethereum history sweeps",
+  );
+  for (const name of [
+    "SOME_ACCESS_KEY",
+    "SOME_API_KEY",
+    "SOME_BYPASS_SECRET",
+    "SOME_DSN",
+    "SOME_DB_PASSWORD",
+    "API_BEARER_TOKEN",
+  ])
+    assert.equal(publicErrorMessage(new Error(`${name} not set`)), "a server setting not set", name);
+  assert.equal(publicErrorMessage(new Error("reverted: INVALID_TOKEN")), "reverted: INVALID_TOKEN");
+});
+
 test("an ordinary message passes through", () => {
   assert.equal(publicErrorMessage(new Error("market not found")), "market not found");
 });
