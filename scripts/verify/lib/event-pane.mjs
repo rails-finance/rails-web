@@ -1,8 +1,8 @@
 // The shared position page's pane, as the verifiers read it
 // (components/shared/event-pane.tsx, components/shared/pane-scroll.tsx).
 // ----------------------------------------------------------------------------
-// The page stands one tabbed pane beside its timeline from 768px and under it,
-// as a sheet, below that. A row opens nothing: a press puts it at the reading
+// The page stands one tabbed pane beside its timeline from 768px. A row opens
+// nothing there: a press puts it at the reading
 // line and selects it, which marks the row (`data-pane-selected`) and its
 // control (`aria-current="true"`), and draws its explanation and figures in
 // the pane's slots under the event's id (`[data-pane-body]`, scoped by
@@ -24,12 +24,60 @@
 // family has that tab, else in Chart; `openPriceChart` lands on it either way.
 // The position today in full stands under the page's overview.
 //
+// Below 768px the pane is the event view (components/shared/event-view.tsx), a
+// dialog over the whole screen that is in the DOM while shut (`EVENT_VIEW`,
+// `data-event-view="open"` or `"shut"`). A press on a row selects it and opens
+// the view; the panel at the foot of the screen (`EVENT_DOCK`), in once the
+// timeline is reached, holds the scrubber and the button that opens it. The
+// view stands the bars and the balance chart over one row of tabs: the event's
+// own parts, then the market's activity and Map. There is no Chart tab, no
+// range button and no `data-pane-head`, and the chart is read alone: a press or
+// a key on it shows a day's values and moves nothing else.
+//
 //   import { selectRow, openPaneTab, paneBody } from "./lib/event-pane.mjs";
 //   if ((await selectRow(page, id)) && (await openPaneTab(page, "figures")))
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
 import { drawWholeList, restoreNearRows } from "../../lib/timeline-draw.mjs";
 
 export const PANE = "[data-event-pane]";
+/** The pane below 768px, and the panel at the foot of the screen there. */
+export const EVENT_VIEW = "[data-event-view]";
+export const EVENT_DOCK = "[data-event-dock]";
+export const viewIs = async (page, state) => (await page.locator(`[data-event-view="${state}"]`).count()) === 1;
+/** Whether the page's pane is the event view. */
+export const hasEventView = async (page) => (await page.locator(EVENT_VIEW).count()) > 0;
+/** Open the event view on the event the page stands on, by the button in the
+ *  panel at the foot, which is in once the strip has docked. True where the
+ *  view is open, or the pane stands beside the timeline. */
+export async function openEventView(page, { tries = 4 } = {}) {
+  if (!(await hasEventView(page))) return true;
+  for (let i = 0; i < tries; i++) {
+    if (await viewIs(page, "open")) return true;
+    if ((await page.locator('[data-event-dock="in"]').count()) === 0) {
+      await page.evaluate(() => {
+        const seat = document.querySelector("[data-pane-dock]");
+        if (seat) window.scrollTo({ top: seat.getBoundingClientRect().top + scrollY + 2, behavior: "instant" });
+      });
+      await page.waitForTimeout(400);
+    }
+    await page
+      .locator("[data-event-view-open]")
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    await page.waitForTimeout(500);
+  }
+  return viewIs(page, "open");
+}
+/** Shut it by its Close button; the page under it takes presses again. */
+export async function closeEventView(page) {
+  if (!(await viewIs(page, "open"))) return true;
+  await page
+    .locator("[data-event-view-close]")
+    .click({ timeout: 5000 })
+    .catch(() => {});
+  await page.waitForTimeout(400);
+  return viewIs(page, "shut");
+}
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
  *  Ebisu or Asymmetry Trove, a Liquity V1, Aave V3, SparkLend, Compound V2,
  *  Moonwell or Dolomite account, an Aave V4 account on one spoke, a Compound V3
@@ -75,7 +123,8 @@ const quoted = (id) => id.replace(/"/g, '\\"');
 /** A timeline row by its event's id. */
 export const rowById = (page, id) => page.locator(`[data-event-id="${quoted(id)}"]`).first();
 /** The pane's tab button. */
-export const paneTabButton = (page, tab) => page.locator(`[data-pane-head] [data-card-tab="${tab}"]`).first();
+export const paneTabButton = (page, tab) =>
+  page.locator(`:is([data-pane-head], ${EVENT_VIEW}) [data-card-tab="${tab}"]`).first();
 /** What the pane draws in a part of it: `figures`, `risk` (the price chart),
  *  `explanation`, `chart` or `activity`. */
 export const paneSlot = (page, part) => page.locator(`${PANE} [data-pane-slot="${part}"]`).first();
@@ -102,8 +151,9 @@ export const isSelected = (page, id) =>
   }, id);
 
 /** Press the row until it is selected: a press before hydration is lost. Under 640px the press is the
- *  spine's button; from there it is the row's title. False where the page
- *  draws no such row, or the press never selected it. */
+ *  spine's button; from there it is the row's title. Below 768px it leaves the
+ *  event view open. False where the page draws no such row, or the press never
+ *  selected it. */
 export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) {
   const row = rowById(page, id);
   const attached = (ms) =>
@@ -144,13 +194,9 @@ async function pressRow(page, row, selected, tries) {
   const phone = (page.viewportSize()?.width ?? 1280) < 640;
   const press = row.locator(phone ? "[data-spine-toggle]" : "[data-pane-title]").first();
   for (let i = 0; i < tries; i++) {
-    // A raised sheet covers the rows: its handle lowers it first.
-    const handle = page.locator('[data-pane-sheet="open"] [data-pane-handle]');
-    if ((await handle.count()) > 0) {
-      await handle.click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(400);
-    }
-    // Clear of the strip docked at the top and the shut sheet at the foot.
+    // An open event view covers the rows.
+    await closeEventView(page);
+    // Clear of the strip docked at the top and the panel at the foot.
     await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
     await page.waitForTimeout(150);
     await press.click({ timeout: 5000 }).catch(() => {});
@@ -186,11 +232,52 @@ const scrollRests = (page, timeout = 5000) =>
     )
     .catch(() => {});
 
-/** Press a pane tab until the pane shows it, raising the sheet where the pane
- *  is one. `explanation` has no tab: it opens Figures on Overview, where the
- *  explanation stands. `figures` opens on the figures tab last chosen. False
- *  where the page has no such tab, or it never showed. */
+/** The same in the event view: `chart` stands over the tabs, and `figures` is
+ *  the event's own tabs, on the one last chosen, or no tabs at all where the
+ *  event has one part. */
+async function openViewPart(page, part, { tries, timeout }) {
+  const slot = part === "activity" ? "activity" : part === "chart" ? "chart" : "figures";
+  await page
+    .locator(EVENT_VIEW)
+    .first()
+    .waitFor({ state: "attached", timeout })
+    .catch(() => {});
+  if (!(await openEventView(page))) return false;
+  const shows = () =>
+    page
+      .evaluate(
+        ([part, slot]) => {
+          const view = document.querySelector('[data-event-view="open"]');
+          if (part === "map") return view?.querySelector('[data-card-tab="map"][aria-selected="true"]') != null;
+          const el = view?.querySelector(`[data-pane-slot="${slot}"]`);
+          return el != null && el.closest("[hidden]") == null;
+        },
+        [part, slot],
+      )
+      .catch(() => false);
+  let open = await shows();
+  if (!open && part !== "chart") {
+    const figures = (await figureTabKeys(page))[0];
+    const button = paneTabButton(page, part === "activity" || part === "map" ? part : (figures ?? "overview"));
+    for (let i = 0; !open && i < tries && (await button.count()) > 0; i++) {
+      await button.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      open = await shows();
+    }
+  }
+  if (!open || part !== "explanation") return open;
+  if ((await figureTabKeys(page)).includes("overview") && !(await openFigureTab(page, "overview"))) return false;
+  return paneSlot(page, "explanation")
+    .evaluate((el) => el.closest("[hidden]") == null, null, { timeout: 5000 })
+    .catch(() => false);
+}
+
+/** Press a pane tab until the pane shows it. `explanation` has no tab: it opens
+ *  Figures on Overview, where the explanation stands. `figures` opens on the
+ *  figures tab last chosen. Below 768px it opens the event view on that part.
+ *  False where the page has no such tab, or it never showed. */
 export async function openPaneTab(page, part, { tries = 6, timeout = 60_000 } = {}) {
+  if ((page.viewportSize()?.width ?? 1280) < 768) return openViewPart(page, part, { tries, timeout });
   const tab = part === "explanation" ? "figures" : part;
   const button = paneTabButton(page, tab);
   const there = await button
@@ -206,7 +293,6 @@ export async function openPaneTab(page, part, { tries = 6, timeout = 60_000 } = 
         const slot = card?.querySelector(`[data-pane-slot="${tab}"]`);
         return (
           pane?.getAttribute("data-event-pane") === tab &&
-          pane.getAttribute("data-pane-sheet") !== "shut" &&
           card != null &&
           // Slid all the way in.
           Math.abs(card.getBoundingClientRect().left - card.parentElement.getBoundingClientRect().left) < 2 &&
@@ -284,7 +370,11 @@ export async function openHeldPanel(page, side) {
 export const figureTabWords = (page) =>
   page.evaluate(() => {
     const row = document.querySelector('[data-event-pane] [role="tablist"][aria-label="Figures"]');
-    return row ? [...row.querySelectorAll('[role="tab"]')].map((b) => b.textContent.trim()) : null;
+    // The event view's one row holds the page's other tabs after the event's.
+    const own = [...(row?.querySelectorAll('[role="tab"]') ?? [])].filter(
+      (b) => !["activity", "map"].includes(b.getAttribute("data-card-tab")),
+    );
+    return row ? own.map((b) => b.textContent.trim()) : null;
   });
 /** Press a tab under Figures (`overview`, `collateral`, `debt`, `risk`) until
  *  it is the chosen one. */
@@ -343,7 +433,9 @@ export async function openPriceChart(page, { timeout = 60_000 } = {}) {
 export const figureTabKeys = (page) =>
   page
     .locator(`${PANE} [role="tablist"][aria-label="Figures"] [data-card-tab]`)
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-card-tab")));
+    .evaluateAll((els) =>
+      els.map((e) => e.getAttribute("data-card-tab")).filter((k) => k !== "activity" && k !== "map"),
+    );
 /** The event's figures as text, those of every tab under Figures: the pane is
  *  on Figures, and is left on Overview. Throws where a tab will not open or
  *  its figures cannot be read, since callers assert what the text lacks and a

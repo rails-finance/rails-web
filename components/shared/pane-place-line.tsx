@@ -8,24 +8,18 @@
 import { nextEnd, type ListHides } from "@/lib/shared/step-end";
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import {
-  PlaceCount,
-  TODAY_CARD,
-  useEventPane,
-  useEventPaneState,
-  type EventPane,
-} from "@/components/shared/event-pane";
+import { TODAY_CARD, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { placeWords } from "@/lib/shared/place-line";
+import { chartsNote, placeWords } from "@/lib/shared/place-line";
+import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 /** The place in words (`placeWords`): the cursor's day on the Chart
  *  tab, the event at the reading line with its time on the others, a run's
  *  first and last date, and the steps at the right. It is the pane's
- *  first row, over its tabs; on a sheet it shares the handle's band, and states
- *  the event's number while the sheet is shut.
+ *  first row, over its tabs.
  *  The pane's foot states the rest. */
 const EARLY_NOTE = {
   earlier: "earlier than the list",
@@ -39,6 +33,8 @@ export function PlaceLine({
   day,
   start,
   last = null,
+  chartsAt = null,
+  chartsMark = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -49,6 +45,10 @@ export function PlaceLine({
   start: number | null;
   /** The day a closed position ended, which its cursor rests on. */
   last?: number | null;
+  /** Over the timeline, the day pressed on the event's charts, in words. */
+  chartsAt?: string | null;
+  /** The mark on the charts' figures there: an old price, a repricing. */
+  chartsMark?: ReactNode;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -62,30 +62,25 @@ export function PlaceLine({
   const at = useEventPaneState((s) => s.at);
   const side = useEventPaneState((s) => s.place === "side");
   const seat = useEventPaneState((s) => s.slots.place);
-  const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
+  const stepsSeat = useEventPaneState((s) => s.slots.steps);
+  const dock = useEventPaneState((s) => s.slots.dockPlace);
   const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word, { start, last });
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
-  const note = early
-    ? EARLY_NOTE[early]
-    : noMatch != null
-      ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
-      : said.note;
-  const time = said.time != null ? formatTimestamp(said.time) : null;
   const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
-  const line = (
-    <div
-      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-8" : "mt-3.5 h-9"}`}
-      {...KEEP_PANEL}
-      data-strip-place=""
-      data-anatomy="Z2.2"
-      data-prov-exempt=""
-    >
-      {/* On a sheet what does not fit the one line is cut whole. */}
-      <div
-        className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${side ? "" : "h-5 overflow-hidden"}`}
-      >
+  /** The words under a tab, on one line; `className` its place. */
+  const words = (of: PaneTab, className: string) => {
+    const said = placeWords(at, of, day, word, { start, last });
+    const note = early
+      ? EARLY_NOTE[early]
+      : noMatch != null
+        ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
+        : of === "chart" && !side
+          ? null
+          : said.note;
+    const time = said.time != null ? formatTimestamp(said.time) : null;
+    return (
+      <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>
         <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
           {now ? `${said.word},` : said.word}
         </span>
@@ -95,18 +90,64 @@ export function PlaceLine({
             {time}
           </span>
         )}
-        {note && (early || noMatch != null || !shut) && (
+        {note && (
           <span className="min-w-0 truncate text-rb-500" data-strip-note="">
             {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>
         )}
-        {shut && !early && noMatch == null && <PlaceCount />}
       </div>
-      {steps}
-    </div>
+    );
+  };
+  const hooks = { ...KEEP_PANEL, "data-anatomy": "Z2.2", "data-prov-exempt": "" };
+  if (side)
+    return (
+      seat &&
+      createPortal(
+        <div
+          className="mt-1 flex h-8 items-center justify-between gap-2 text-xs tabular-nums"
+          {...hooks}
+          data-strip-place=""
+        >
+          {words(tab, "lg:gap-x-3")}
+          {steps}
+        </div>,
+        seat,
+      )
+    );
+  // The charts over the event's figures may stand on another moment than its own.
+  const charts =
+    drawnBy === "strip" && !early && noMatch == null
+      ? chartsNote(placeWords(at, "chart", day, word, { start, last }).note, chartsAt)
+      : null;
+  // Over the timeline: the scrubber's day at the foot of the screen, and the
+  // event's own moment over its figures, with the steps under them.
+  return (
+    <>
+      {dock &&
+        createPortal(
+          <div className="flex h-8 items-center text-xs tabular-nums" {...hooks} data-strip-place="">
+            {words("chart", "")}
+          </div>,
+          dock,
+        )}
+      {seat &&
+        createPortal(
+          <div className="text-sm tabular-nums" {...hooks}>
+            <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
+            {(charts || chartsMark) && (
+              // Clear of the X above it, it may run past the title's column.
+              <div className="-mx-8 flex h-4 items-center justify-center gap-x-2 whitespace-nowrap text-xs leading-4 text-rb-500">
+                {charts && <span data-strip-note="">{charts}</span>}
+                {chartsMark}
+              </div>
+            )}
+          </div>,
+          seat,
+        )}
+      {stepsSeat && createPortal(steps, stepsSeat)}
+    </>
   );
-  return seat && createPortal(line, seat);
 }
 
 interface ListEnd {

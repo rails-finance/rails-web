@@ -9,7 +9,7 @@
 //   B. The ledger: interest earned = worth + USDS out − USDS in; where the page
 //      holds the whole history, the signed shares of every row add up to the
 //      balance and each row's balance-after follows from the one before.
-//   C. The pages: a pane stands beside the timeline; the overview's balance
+//   C. The pages: a pane stands beside the timeline (at 390px the event view, shut); the overview's balance
 //      and interest earned carry the api's exact figures, the rate is the
 //      api's, the pane's Chart draws one bar, every referral code is on its
 //      row, the listing opens on the largest holder, and the rate history lists
@@ -49,12 +49,14 @@ import {
   PANE,
   PANE_ROW,
   STANDING,
+  closeEventView,
   openHeldPanel,
   openPaneTab,
   openStanding,
   paneBody,
   selectRow,
   settledDate,
+  viewIs,
 } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE } from "./lib/host.mjs";
@@ -460,8 +462,8 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   const pos = positions.small;
   await phone.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.small}`, { waitUntil: "networkidle", timeout: 120000 });
   check(
-    "small page at 390: the pane stands as a shut sheet",
-    (await phone.locator(`${PANE}[data-pane-sheet="shut"]`).count()) === 1,
+    "small page at 390: the pane is the event view, shut",
+    (await phone.locator(PANE).count()) === 1 && (await viewIs(phone, "shut")),
   );
   const got = await phone.evaluate(() => ({
     runs: [...document.querySelectorAll("[data-market-note-run]")].map((e) => ({
@@ -494,6 +496,10 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     JSON.stringify(got.runs),
   );
   check("small page at 390: no horizontal overflow", got.width <= 390, `${got.width}`);
+  check(
+    "small page at 390: the panel's button opens the event view on its chart, and Close shuts it",
+    (await openPaneTab(phone, "chart")) && (await viewIs(phone, "open")) && (await closeEventView(phone)),
+  );
   await phone.close();
 }
 

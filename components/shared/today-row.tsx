@@ -23,7 +23,7 @@ export function TodayRow({ alone = false }: { alone?: boolean }) {
   }, [pane, alone]);
   const choose = () => {
     pane?.seek(null, "scroll");
-    // Where the pane is a sheet, the row raises it.
+    // Where the pane stands over the timeline, the row opens it.
     pane?.set({ open: true });
   };
   const target = useRowTarget(choose);

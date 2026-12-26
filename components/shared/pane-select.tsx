@@ -224,15 +224,12 @@ export function usePaneSelect<R>({
     };
 
     /** The part of the window the list shows in: under the docked strip, over
-     *  the sheet where the pane is one. */
+     *  the panel at the foot of the screen where there is one. */
     const view = () => {
       const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
       const stick = strip ? parseFloat(getComputedStyle(strip).top) || 0 : 0;
-      const sheet = document.querySelector<HTMLElement>("[data-pane-sheet]");
-      const peek = pane.get().open
-        ? (sheet?.offsetHeight ?? 0)
-        : parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-      return { top: stick + (strip?.offsetHeight ?? 0), bottom: window.innerHeight - (sheet ? peek : 0) };
+      const dock = document.querySelector<HTMLElement>("[data-event-dock]");
+      return { top: stick + (strip?.offsetHeight ?? 0), bottom: window.innerHeight - (dock?.offsetHeight ?? 0) };
     };
     /** How far the page may go back up with the strip still docked. */
     const undock = () => {
@@ -241,14 +238,8 @@ export function usePaneSelect<R>({
       if (!seat || !strip) return 0;
       return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
     };
-    /** The chosen row is in the window, and the raised sheet covers some of it. */
-    const underSheet = () => {
-      const { place, open } = pane.get();
-      if (place !== "sheet" || !open || !at?.isConnected) return false;
-      const { top, bottom } = view();
-      const r = at.getBoundingClientRect();
-      return r.bottom > bottom && r.top < window.innerHeight && r.bottom > top;
-    };
+    /** The event is open over the list. */
+    const covered = () => pane.get().place === "over" && pane.get().open;
     // Rows drawn above the window can cut a scroll to a row short: it goes on.
     let goes = 0;
     let settling = 0;
@@ -278,25 +269,22 @@ export function usePaneSelect<R>({
       const room = bottom - top;
       // Back at today from further down, the list stands at its top and the pane
       // whole beside it.
-      const top0 = chosen == null && before == null && !unread && r.top < top && !underSheet() ? undock() : null;
-      // Under the raised sheet, the page moves only as far as clears the row.
+      const top0 = chosen == null && before == null && !unread && r.top < top ? undock() : null;
       const by =
         top0 != null
           ? top0
-          : underSheet()
-            ? Math.min(r.bottom - bottom + MARGIN, r.top - top)
-            : r.top < top - room / 2 || r.bottom > bottom + room / 2
-              ? r.top - top - (room - r.height) / 2
-              : r.top < top
-                ? r.top - top - MARGIN
-                : r.bottom - bottom + MARGIN;
+          : r.top < top - room / 2 || r.bottom > bottom + room / 2
+            ? r.top - top - (room - r.height) / 2
+            : r.top < top
+              ? r.top - top - MARGIN
+              : r.bottom - bottom + MARGIN;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
       goes = more;
       // Under a drag the strip stays docked.
       window.scrollBy({
         top: down ? Math.max(by, undock()) : by,
-        behavior: still || far ? "instant" : how,
+        behavior: still || far || covered() ? "instant" : how,
       });
     };
 
@@ -529,7 +517,7 @@ export function usePaneSelect<R>({
       landed = false;
       waits.drop();
       choose(cards().find((c) => c.el.dataset.paneCard === id));
-      // Where the pane is a sheet, the press raises it over the row.
+      // Once the page has its room for the row.
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -777,28 +765,14 @@ export function usePaneSelect<R>({
     document.addEventListener(GROUP_LIST_EVENT, onGroup);
 
     const root = document.documentElement;
-    // Raised, the sheet has room under the list for its last row to clear it;
-    // lowered, the room stays until the page can lose it without moving.
-    let raised = false;
-    const spare = () => {
-      if (raised || !root.hasAttribute("data-pane-room")) return;
-      const room = parseFloat(getComputedStyle(document.body, "::after").height) || 0;
-      if (window.scrollY + window.innerHeight <= root.scrollHeight - room) root.removeAttribute("data-pane-room");
-    };
-    const unsheet = pane.subscribe(() => {
-      const { place, open } = pane.get();
-      const up = place === "sheet" && open;
-      if (up === raised) return;
-      raised = up;
-      if (!up) return spare();
+    // Shut, the event leaves the list on its row.
+    let over = false;
+    const unopen = pane.subscribe(() => {
+      const is = covered();
+      if (is === over) return;
+      over = is;
       ask();
-      root.setAttribute("data-pane-room", "");
-      // A pressed row brings itself into view.
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (underSheet()) reveal();
-      });
+      if (!is) reveal("instant");
     });
     const dock = () => {
       const seat = document.querySelector<HTMLElement>("[data-pane-dock]");
@@ -816,10 +790,11 @@ export function usePaneSelect<R>({
       docking = requestAnimationFrame(() => {
         docking = 0;
         dock();
-        spare();
       });
     };
     const onHand = () => {
+      // A hand on the event over the list moves no list.
+      if (covered()) return;
       hand = performance.now();
       landed = false;
       goes = 0;
@@ -870,8 +845,7 @@ export function usePaneSelect<R>({
       cancelAnimationFrame(showing);
       ro.disconnect();
       document.removeEventListener(GROUP_LIST_EVENT, onGroup);
-      unsheet();
-      root.removeAttribute("data-pane-room");
+      unopen();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchmove", onHand);
