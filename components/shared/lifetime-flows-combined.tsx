@@ -1177,7 +1177,7 @@ export function CombinedFlows({
           }),
     [hues, model.labels],
   );
-  const oldPrice = <OldPriceLabel note={head.isLive ? null : oldPriceAt(model, cur.stop)} />;
+  const oldPrice = <OldPriceLabel note={readHead.isLive ? null : oldPriceAt(model, read.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
     <Headline
       side={side}
@@ -1329,26 +1329,24 @@ export function CombinedFlows({
       </span>
     );
   };
+  const barsAndChartsHelp = (
+    <SectionHelp content={paneHelp} name="the bars and charts" anatomy="F7.1" extra={flowsKey} />
+  );
   const chartsNode = (
     <div className={shown ? "relative" : "hidden"} data-flows-charts={noBars ? "price" : "value"}>
-      <div className={split && !priceOnly ? "flex min-h-8 items-center justify-between gap-3" : undefined}>
-        {over ? (
-          <ChartNames
-            sides={noBars ? [] : hasDebt ? ["collateral", "debt"] : ["collateral"]}
-            labels={model.labels}
-            day={read === cur ? null : read.live ? cursorWord : dayStamp(dayStart(model, read.stop))}
-          />
-        ) : (
+      {/* Over the timeline the bars are the chart's key, and hold its "?". */}
+      {!over && (
+        <div className={split && !priceOnly ? "flex min-h-8 items-center justify-between gap-3" : undefined}>
           <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
-        )}
-        {split && !priceOnly && (
-          <span className="ml-auto flex items-center gap-2">
-            {/* Over the pane's charts one "?" explains the bars too. */}
-            {oldPrice}
-            <SectionHelp content={paneHelp} name="the bars and charts" anatomy="F7.1" extra={flowsKey} />
-          </span>
-        )}
-      </div>
+          {split && !priceOnly && (
+            <span className="ml-auto flex items-center gap-2">
+              {/* Over the pane's charts one "?" explains the bars too. */}
+              {oldPrice}
+              {barsAndChartsHelp}
+            </span>
+          )}
+        </div>
+      )}
       {!lineReady && !noBars && (
         <p className="pointer-events-none absolute inset-x-0 top-10 text-center text-xs text-rb-500">
           {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
@@ -1435,6 +1433,7 @@ export function CombinedFlows({
             ) : null
           }
         />
+        {over && <DayOnAxis day={read === cur ? null : read.live ? cursorWord : readDate} x={cx} w={rowW} />}
       </StripSlider>
     </div>
   );
@@ -1448,6 +1447,7 @@ export function CombinedFlows({
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
       chartsAt={read === cur ? null : read.live ? cursorWord : readDate}
+      chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />
   ) : null;
@@ -1583,7 +1583,16 @@ export function CombinedFlows({
                 ) : (
                   <div className={joined ? "mb-3" : "mb-6"} data-pane-flows="">
                     <FlowBarsSlimContext.Provider value>
-                      <Steady>{barsBlock}</Steady>
+                      {over ? (
+                        <div className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <Steady>{barsBlock}</Steady>
+                          </div>
+                          {barsAndChartsHelp}
+                        </div>
+                      ) : (
+                        <Steady>{barsBlock}</Steady>
+                      )}
                     </FlowBarsSlimContext.Provider>
                   </div>
                 )}
@@ -3014,7 +3023,9 @@ function RiskPriceChart({
     <div className="text-sm" data-pane-charts="" data-risk-price="" onMouseDown={holdSelection}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         {over ? (
-          <ChartNames sides={[]} labels={model.labels} day={readWord} />
+          <span role="status" className="text-xs font-medium tabular-nums text-foreground" data-chart-day="">
+            {readWord}
+          </span>
         ) : (
           <LwRanges axis={axis} api={api} span={span} cursorDay={cursorDay} centre />
         )}
@@ -3085,27 +3096,20 @@ function RiskPriceChart({
 const OVER_VALUE_H = 92;
 const OVER_VALUE_MIN_H = 60;
 
-/** Over a chart that is read alone: its lines by name, and the day pressed. */
-function ChartNames({
-  sides,
-  labels,
-  day,
-}: {
-  sides: readonly FlowSide[];
-  labels: FlowModel["labels"];
-  day: string | null;
-}) {
+/** Half the widest day's label. */
+const AXIS_DAY_HALF = 32;
+
+/** The day pressed on a chart that is read alone, on its time axis under the
+ *  cursor's line. */
+function DayOnAxis({ day, x, w }: { day: string | null; x: number; w: number }) {
   return (
-    <span className="flex min-w-0 items-center gap-x-3 whitespace-nowrap text-xs text-rb-500" data-chart-names="">
-      {sides.map((s) => (
-        <span key={s} className="inline-flex items-center gap-1.5">
-          <i aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: LINE_HUE[s] }} />
-          {labels[s]}
-        </span>
-      ))}
-      <span role="status" className="font-medium tabular-nums text-foreground" data-chart-day="">
-        {day}
-      </span>
+    <span
+      role="status"
+      className={`pointer-events-none absolute bottom-0 -translate-x-1/2 whitespace-nowrap rounded text-[11px] font-medium leading-4 tabular-nums ${day ? "bg-foreground px-1.5 text-background" : ""}`}
+      style={{ left: Math.max(AXIS_DAY_HALF, Math.min(w - AXIS_DAY_HALF, x)) }}
+      data-chart-day=""
+    >
+      {day}
     </span>
   );
 }

@@ -34,6 +34,7 @@ export function PlaceLine({
   start,
   last = null,
   chartsAt = null,
+  chartsMark = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -46,6 +47,8 @@ export function PlaceLine({
   last?: number | null;
   /** Over the timeline, the day pressed on the event's charts, in words. */
   chartsAt?: string | null;
+  /** The mark on the charts' figures there: an old price, a repricing. */
+  chartsMark?: ReactNode;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -132,10 +135,12 @@ export function PlaceLine({
         createPortal(
           <div className="text-sm tabular-nums" {...hooks}>
             <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
-            {charts && (
-              <p className="truncate text-xs leading-4 text-rb-500" data-strip-note="">
-                {charts}
-              </p>
+            {(charts || chartsMark) && (
+              // Clear of the X above it, it may run past the title's column.
+              <div className="-mx-8 flex h-4 items-center justify-center gap-x-2 whitespace-nowrap text-xs leading-4 text-rb-500">
+                {charts && <span data-strip-note="">{charts}</span>}
+                {chartsMark}
+              </div>
             )}
           </div>,
           seat,

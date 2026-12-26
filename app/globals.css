@@ -3935,6 +3935,15 @@ html.dark [data-event-view-steps] [data-flow-step] {
 [data-event-view] [data-pane-foot] {
   position: static;
 }
+/* The bars are thin here, each with a finger's room over and under it. */
+[data-event-view] [data-flow-track] {
+  height: 1rem;
+}
+[data-event-view] [data-flow-track] [data-flow-seg]::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem 0;
+}
 /* A chart here is read: a press on it goes to the layer that takes a day. */
 [data-event-view] .tv-lightweight-charts {
   pointer-events: none;
