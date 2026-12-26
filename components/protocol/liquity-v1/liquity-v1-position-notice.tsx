@@ -7,7 +7,6 @@
 // waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
 // `position_words`.
 
-import { positionText } from "@/lib/liquity-v1/event-templates";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
@@ -19,7 +18,7 @@ import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
 import { recoveryRatioProv, surplusClaimableProv } from "@/lib/liquity-v1/event-provenance";
-import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
+import { liquityV1Modal, positionText } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";

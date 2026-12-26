@@ -186,7 +186,10 @@ test("$50k of cbBTC at 0.97 (derived): up to half of one debt asset", async () =
 test("$50k of cbBTC at 1.37 (derived): the loan-to-value against the Max LTV", async () => {
   const html = notice(await pageProps(derivedAt(1.37)));
   // 0.82 liquidation threshold / 1.37
-  assert.equal(text(html), "Borrowing stands at 59.9% of the collateral's value; Spark lets it borrow up to 81.0%.");
+  assert.equal(
+    text(html),
+    "Borrowing stands at 59.9% of the collateral's value; SparkLend lets the account borrow up to 81.0%.",
+  );
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 
@@ -206,12 +209,12 @@ test("every supply seized and debt left (derived): no liquidator's terms, and wh
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 
-test("in E-mode the category is named, by its id where it has no label", async () => {
+test("in E-mode the sentence is the same, the category in the tip", async () => {
   const at = (label) => ({ ...derivedAt(1.37), ltv: 0.9, emode: { id: 1, label, ltv: 0.9, lt: 0.93 } });
-  // The category stands in the Max LTV's tip (ui-jobs 1199).
-  assert.match(text(notice(await pageProps(at("BTC")))), /Spark lets it borrow up to 90\.0%\.$/);
-  assert.match(notice(await pageProps(at("BTC"))), /the Max LTV of the BTC E-mode category/);
-  assert.match(notice(await pageProps(at(null))), /the Max LTV of the 1 E-mode category/);
+  // The category stands in the Max LTV's tip, opened on a press (ui-jobs 1199).
+  assert.match(text(notice(await pageProps(at("BTC")))), /SparkLend lets the account borrow up to 90\.0%\.$/);
+  assert.match(notice(await pageProps(at("BTC"))), /90\.0%, the account&#x27;s Max LTV/);
+  assert.match(text(notice(await pageProps(at(null)))), /SparkLend lets the account borrow up to 90\.0%\.$/);
 });
 
 test("past the line the warning leads and the loan-to-value closes it", async () => {
@@ -219,7 +222,7 @@ test("past the line the warning leads and the loan-to-value closes it", async ()
   assert.match(html, /data-spark-past-line=""/);
   assert.match(
     text(html),
-    /^Anyone can now repay.*is paused\.Borrowing stands at 84\.5% of the collateral's value; Spark lets it borrow up to 81\.0%\.$/,
+    /^Anyone can now repay.*is paused\.Borrowing stands at 84\.5% of the collateral's value; SparkLend lets the account borrow up to 81\.0%\.$/,
   );
 });
 

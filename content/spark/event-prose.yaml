@@ -371,23 +371,25 @@ position_words:
   peak_several_since: |-
     Each reserve's largest balance at any event since the account last opened, interest included. Peaks need not coincide.
   ltv: |-
-    Borrowing stands at {ltv} of the collateral's value; Spark lets it borrow up to {max_ltv}.
+    Borrowing stands at {ltv} of the collateral's value; SparkLend lets the account borrow up to {max_ltv}.
   ltv_emode: |-
-    Borrowing stands at {ltv} of the collateral's value; Spark lets it borrow up to {max_ltv}.
+    Borrowing stands at {ltv} of the collateral's value; SparkLend lets the account borrow up to {max_ltv}.
   ltv_zero: |-
-    Borrowing stands at {ltv} of the collateral's value, and nothing more can be borrowed against it.
+    Borrowing stands at {ltv} of the collateral's value, and {no_more}.
+  ltv_zero_more: |-
+    nothing more can be borrowed against it
   ltv_zero_tip: |-
     The Max LTV is 0%.
   ltv_zero_name: |-
-    {ltv}, with a Max LTV of 0%
+    nothing more can be borrowed against it, as the Max LTV is 0%
   max_ltv_tip: |-
-    The Max LTV.
+    The account's Max LTV.
   max_ltv_name: |-
-    {max_ltv}, the Max LTV
+    {max_ltv}, the account's Max LTV
   max_ltv_emode_tip: |-
-    The Max LTV of the {emode} E-mode category.
-  max_ltv_emode_name: |-
-    {max_ltv}, the Max LTV of the {emode} E-mode category
+    The account's Max LTV. The {emode} E-mode category allows {emode_ltv} on the collateral in it.
+  max_ltv_emode_unread_tip: |-
+    The account's Max LTV, in the {emode} E-mode category.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
   # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
   # all of it at 0.95 or below; anyone can act).

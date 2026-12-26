@@ -75,14 +75,10 @@ function borrowLimit(chain: SparkPositionChainResponse): ReactNode {
   // The protocol's term stands in the tip (ui-jobs 1199).
   if (chain.ltv <= 0)
     return positionNodes("ltv_zero", {
-      ltv: (
-        <RevealTip
-          tip={positionText("ltv_zero_tip")}
-          wrap
-          focusable
-          label={positionWords("ltv_zero_name", { ltv: share })}
-        >
-          {ltv}
+      ltv,
+      no_more: (
+        <RevealTip tip={positionText("ltv_zero_tip")} wrap focusable label={positionText("ltv_zero_name")}>
+          {positionText("ltv_zero_more")}
         </RevealTip>
       ),
     });
@@ -90,13 +86,15 @@ function borrowLimit(chain: SparkPositionChainResponse): ReactNode {
   const inEmode = emode != null && emode.id > 0;
   const max = pct(chain.ltv);
   const category = inEmode ? (emode.label ?? String(emode.id)) : "";
+  // The account's Max LTV can differ from its E-mode category's: collateral
+  // outside the category keeps its own.
+  const tip = !inEmode
+    ? positionText("max_ltv_tip")
+    : emode.ltv != null
+      ? positionWords("max_ltv_emode_tip", { emode: category, emode_ltv: pct(emode.ltv) })
+      : positionWords("max_ltv_emode_unread_tip", { emode: category });
   const max_ltv = (
-    <RevealTip
-      tip={positionWords(inEmode ? "max_ltv_emode_tip" : "max_ltv_tip", { emode: category })}
-      wrap
-      focusable
-      label={positionWords(inEmode ? "max_ltv_emode_name" : "max_ltv_name", { max_ltv: max, emode: category })}
-    >
+    <RevealTip tip={tip} wrap focusable label={positionWords("max_ltv_name", { max_ltv: max })}>
       <H>{max}</H>
     </RevealTip>
   );
