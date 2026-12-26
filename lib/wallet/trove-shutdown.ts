@@ -73,7 +73,7 @@ export function unstatedRiskLine(positions: WalletPosition[]): string | null {
   if (troves.length === 0) return null;
   const one = troves.length === 1;
   const family = troves[0].familyName;
-  const branches = [...new Set(troves.map((p) => troveCollateral(p)?.symbol ?? p.market))];
+  const branches = [...new Set(troves.map((p) => troveCollateral(p)?.symbol ?? ""))];
   const who = one ? `the ${family} ${branches[0]} Trove` : `${troves.length} ${family} Troves (${and(branches)})`;
   const shut = one ? "its branch is" : branches.length === 1 ? "their branch is" : "their branches are";
   return `Liquidation risk is not worked out for ${who}: ${shut} shut down, and a liquidation there takes the contract's price, which this page does not read. ${one ? "It" : "They"} can still be liquidated.`;
