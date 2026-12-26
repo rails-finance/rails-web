@@ -14,6 +14,7 @@ import {
 } from "@/components/shared/position-page/lending-position-page";
 import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-event-card";
 import { LlamalendFlowsNote, llamalendFlowsContent } from "@/components/protocol/llamalend/llamalend-flows-note";
+import { useLlamalendReadAfter } from "@/components/protocol/llamalend/read-after";
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import type {
@@ -57,6 +58,7 @@ export function LlamalendPositionPage({
   levels,
   ...page
 }: LlamalendPositionPageProps) {
+  const after = useLlamalendReadAfter(flows.timeline?.unit, user, page.tl.sortedEvents);
   return (
     <LendingPositionPage
       {...page}
@@ -66,6 +68,7 @@ export function LlamalendPositionPage({
           ? {
               ...flows,
               levels,
+              after,
               explanation: (
                 <FlowsText>
                   <LlamalendFlowsNote

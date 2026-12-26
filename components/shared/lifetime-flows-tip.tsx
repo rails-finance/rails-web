@@ -477,6 +477,11 @@ export function SegmentTipBody({
           {capitalised(withoutWords(seg.without))}
         </p>
       )}
+      {seg.leaves && (
+        <p className="text-rb-500" data-flow-seg-without="" data-prov-exempt="">
+          Without {seg.leaves.what}
+        </p>
+      )}
       {seg.fill === "held" && (
         <button
           type="button"

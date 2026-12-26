@@ -34,6 +34,7 @@ export function PlaceLine({
   start,
   last = null,
   after = null,
+  without,
   chartsAt = null,
   chartsMark = null,
   steps,
@@ -48,6 +49,8 @@ export function PlaceLine({
   last?: number | null;
   /** What the Chart tab states of the event itself (`placeWords`). */
   after?: PlaceAfter | null;
+  /** What the day's collateral leaves out on the charts ("without …"). */
+  without?: string;
   /** Over the timeline, the day pressed on the event's charts, in words. */
   chartsAt?: string | null;
   /** The mark on the charts' figures there: an old price, a repricing. */
@@ -73,7 +76,7 @@ export function PlaceLine({
   const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   /** The words under a tab, on one line; `className` its place. */
   const words = (of: PaneTab, className: string) => {
-    const said = placeWords(at, of, day, word, { start, last, after: side ? after : null });
+    const said = placeWords(at, of, day, word, { start, last, after: side ? after : null, without });
     const note = early
       ? EARLY_NOTE[early]
       : noMatch != null
@@ -94,7 +97,7 @@ export function PlaceLine({
           </span>
         )}
         {note && (
-          <span className="min-w-0 truncate text-rb-500" data-strip-note="" title={note}>
+          <span className="min-w-0 truncate text-rb-500" data-strip-note="" title={said.full ?? note}>
             {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>
@@ -122,7 +125,12 @@ export function PlaceLine({
   // The charts over the event's figures may stand on another moment than its own.
   const charts =
     drawnBy === "strip" && !early && noMatch == null
-      ? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay)
+      ? chartsNote(
+          placeWords(at, "chart", day, word, { start, last, after, without }),
+          chartsAt,
+          groupsLastDay,
+          without,
+        )
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
   // event's own moment over its figures, with the steps under them.

@@ -48,8 +48,34 @@ export function placeWords(
     start = null,
     last = null,
     after = null,
-  }: { start?: number | null; last?: number | null; after?: PlaceAfter | null } = {},
-): { word: string; time: number | null; note?: string; without?: string } {
+    without: dayWithout,
+  }: {
+    start?: number | null;
+    last?: number | null;
+    after?: PlaceAfter | null;
+    /** What the day's collateral leaves out, where the Chart tab draws the day. */
+    without?: string;
+  } = {},
+): PlaceSaid {
+  const said = wordsAt(at, tab, day, word, start, last, after);
+  if (tab !== "chart" || !dayWithout || after?.why === null) return said;
+  // The line has room for one reason: the part left out, before why the event's own is not drawn.
+  const [note] = said.note?.split(": ") ?? [];
+  return { ...said, ...(said.note ? { note, full: `${said.note}, ${dayWithout}` } : {}), without: dayWithout };
+}
+
+/** `full`: the whole note, where the line drops a part of it. */
+type PlaceSaid = { word: string; time: number | null; note?: string; without?: string; full?: string };
+
+function wordsAt(
+  at: PlaceAt | null,
+  tab: PaneTab,
+  day: number | null,
+  word: string,
+  start: number | null,
+  last: number | null,
+  after: PlaceAfter | null,
+): PlaceSaid {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
@@ -83,11 +109,15 @@ export function chartsNote(
   { time, note, without }: { time: number | null; note?: string; without?: string },
   pressed: string | null,
   onGroupsLastDay = false,
+  /** What the day's collateral leaves out, where the charts draw a day. */
+  dayWithout?: string,
 ): string | null {
+  const any = note != null || time != null || onGroupsLastDay || dayWithout;
+  // One line of a phone: with a part left out, it says little else.
+  if (pressed) return !any ? null : dayWithout ? `${pressed}, ${dayWithout}` : `charts at ${pressed}`;
+  if (without && without === dayWithout) return `charts ${without}`;
   const said = note ?? (time != null ? "right after this event" : onGroupsLastDay ? "at its last day’s close" : null);
-  if (said == null) return null;
-  if (pressed) return `charts at ${pressed}`;
-  return `charts ${said.replace(/^figures /, "")}${without ? `, ${without}` : ""}`;
+  return said == null ? null : `charts ${said.replace(/^figures /, "")}${without ? `, ${without}` : ""}`;
 }
 
 /** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first

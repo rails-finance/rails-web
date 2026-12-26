@@ -113,6 +113,7 @@ import {
   dayStart,
   formatFlowToken,
   formatFlowUsd,
+  leavesAt,
   oldPriceAt,
   partialAt,
   type FlowModel,
@@ -1295,6 +1296,10 @@ export function CombinedFlows({
       }
     : null;
   const eventsOnlyHelp = lifetimeFlowsStackContent({ events: marks, charts: null });
+  const leaves = useMemo(
+    () => [...model.unsure.keys(), model.liveStop].map((s) => leavesAt(model, s, "collateral")).find((x) => x != null),
+    [model],
+  );
   const stackHelp = lifetimeFlowsStackContent({
     events: marks,
     underBars: joined,
@@ -1304,6 +1309,7 @@ export function CombinedFlows({
       unit: lineUnitWords(model),
       line: valueLineWords(model),
       ...(model.unseenDebt ? { atLeast: model.unseenDebt.why } : {}),
+      ...(leaves ? { leaves } : {}),
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
@@ -1542,6 +1548,7 @@ export function CombinedFlows({
               without: eventAfter.read.sides.collateral.without,
             })
       }
+      without={readHead.collateral.bar[0]?.leaves && `without ${readHead.collateral.bar[0].leaves.what}`}
       chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}

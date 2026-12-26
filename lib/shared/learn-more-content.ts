@@ -85,6 +85,8 @@ export function lifetimeFlowsStackContent(opts: {
     unit?: string;
     line?: string;
     atLeast?: string;
+    /** What the collateral leaves out on some days, and why. */
+    leaves?: { what: string; why: string };
     activity?: string;
   } | null;
 }): LearnMoreContent {
@@ -99,6 +101,11 @@ export function lifetimeFlowsStackContent(opts: {
     details.push({
       bold: "The debt line",
       text: `what the events show was owed at each day's close; the debt was at least this. ${charts.atLeast}`,
+    });
+  if (charts?.value && charts.leaves)
+    details.push({
+      bold: "The collateral line",
+      text: `on some days it is drawn without ${charts.leaves.what}, with an asterisk by the bar. ${charts.leaves.why}`,
     });
   const price = charts?.price;
   if (price)

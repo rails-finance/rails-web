@@ -90,6 +90,12 @@ export function llamalendEventStateUrl(ctx: LlamalendContext, blockNumber?: numb
   return `/api/chain/llamalend/event-state?${q.toString()}`;
 }
 
+/** Whether an event's read is in hand, or it has none to make. */
+export function isLlamalendEventStateHeld(ctx: LlamalendContext, blockNumber?: number, wallet?: string): boolean {
+  const url = llamalendEventStateUrl(ctx, blockNumber, wallet);
+  return url == null || held.has(url);
+}
+
 /** The before/after read for one event; null while loading or after a miss,
  *  and the card then draws what the event states. */
 export function useLlamalendEventState(
