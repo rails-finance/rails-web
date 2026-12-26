@@ -1245,6 +1245,18 @@ export function compoundFocusEvents(rp: CompoundFlowReplay): FocusEvent[] {
 const TX_GROUPS = new WeakMap<CompoundReplayed[], Map<string, CompoundReplayed[]>>();
 const ROW_AT = new WeakMap<CompoundReplayed[], Map<string, number>>();
 
+const UNREAD = new WeakMap<CompoundReplayed[], NonNullable<CompoundReplayed["ev"]["unread"]>[]>();
+
+/** The history's tokens with unread decimals: one list for the page's cards. */
+export function replayedUnread(replayed: CompoundReplayed[]) {
+  let tokens = UNREAD.get(replayed);
+  if (!tokens) {
+    tokens = [...new Map(replayed.flatMap(({ ev: { unread: t } }) => (t ? [[t.address, t] as const] : []))).values()];
+    UNREAD.set(replayed, tokens);
+  }
+  return tokens;
+}
+
 /** Where the replay holds an event, -1 where it does not: one index for the
  *  page's cards. */
 export function replayedIndex(replayed: CompoundReplayed[], eventId: string): number {
