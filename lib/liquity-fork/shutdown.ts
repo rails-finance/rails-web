@@ -119,3 +119,16 @@ export type RedemptionPath = "ordinary" | "urgent";
 export function redemptionPath(at: number, shutdownAt: number | null | undefined): RedemptionPath {
   return shutdownAt != null && at >= shutdownAt ? "urgent" : "ordinary";
 }
+
+/** Whether a Trove on a shut-down branch can still be liquidated: yes, unless
+ *  the record says the admin emptied the pools. liquity/bold d262669e:
+ *  `batchLiquidateTroves` (TroveManager.sol:417) makes no shutdown check, takes
+ *  `priceFeed.fetchPrice()` (:429) and liquidates where `ICR < MCR` (:500); the
+ *  README's "Shutdown logic" lists "Liquidating Troves" among "The following
+ *  operations are still allowed after shut down". Asymmetry's published
+ *  TroveManager (USDaf-v2 c51caef0) is the same file. In a pool the admin
+ *  emptied (Ebisu) a liquidation has no collateral to send: `sendColl` takes it
+ *  from the pool's recorded balance (ActivePool.sol:179), which is 0. */
+export function liquidatesAfterShutdown(s: Pick<BranchShutdownState, "record">): boolean {
+  return s.record?.withdrawal == null;
+}

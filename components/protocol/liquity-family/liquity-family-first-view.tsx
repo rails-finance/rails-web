@@ -89,7 +89,8 @@ export interface LiquityFamilyFirstViewProps {
     limit: string | null;
     limitInfo?: Provenance;
   };
-  /** The branch is shut down: its card states no liquidation price or cost. */
+  /** The branch is shut down: its card states no yearly cost, and no
+   *  liquidation price where the pools were emptied. */
   shutDown?: boolean;
   /** The open Trove's figures, in order. */
   figures: CardFigure[];
@@ -226,7 +227,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   }));
   const figures = cardFigures(card, slots, p.figures, {
     glance: slots.glance?.unavailable,
-    // A shut-down branch's card drops its panel, and a Trove redeemed to no
+    // A shut-down branch's card drops its costs, and a Trove redeemed to no
     // debt has no ratio, cost or liquidation price.
     why: () => (noDebt ? NO_FIGURE_WHY.noDebt : p.shutDown ? NO_FIGURE_WHY.shutDown : undefined),
   });

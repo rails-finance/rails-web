@@ -37,7 +37,7 @@ const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
 );
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
-const { liquityFlowTimeline } = await import("@/lib/shared/liquity-flows");
+const { liquityFlowTimeline, liquityLiqLevel } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
 const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
 const h = React.createElement;
@@ -308,13 +308,15 @@ function dormant(redeemedFirst, owes = true) {
   return { text: text(el), html: markup(el) };
 }
 
-function shutNotice(protocol, symbol, debtSymbol) {
-  const state = branchShutdownState(null, {
+const shutLive = () =>
+  branchShutdownState(null, {
     shutDown: true,
     at: 1797120000,
     raw: "1797120000",
     source: { contract: "TroveManager", address: OTHER, call: "shutdownTime()", block: 1 },
   });
+function shutNotice(protocol, symbol, debtSymbol) {
+  const state = shutLive();
   const said = [h(ShutdownBullet, { key: "s", protocol, state, symbol, debtSymbol, coll: 10, debt: 2500 })];
   const el = h(PositionNoticeBox, { said });
   return { text: text(el), html: markup(el) };
@@ -399,6 +401,32 @@ const v2 = (over = {}, queue = undefined, more = {}) => {
   });
   return { text: text(el), html: markup(el) };
 };
+
+// One borrow, the branch shut down on day 10, read on day 20.
+function shutLevels() {
+  const at = 86400 * 100;
+  const shutdownAt = at + 86400 * 10;
+  const event = {
+    id: "o",
+    tx: "0x1",
+    ts: at,
+    block: 1000,
+    kind: "adjust",
+    price: 2000,
+    rate: 5,
+    fee: 0,
+    collAfter: 10,
+    debtAfter: 10000,
+    collOp: 10,
+    debtOp: 10000,
+  };
+  const level = (endsAtShutdown) => {
+    const l = liquityLiqLevel([event], { collateralType: "WETH", now: at + 86400 * 20, shutdownAt, endsAtShutdown });
+    return { end: l.end, days: l.points.length, last: l.points.at(-1)[1] };
+  };
+  // 110% of the debt with ten days' interest, over 10 WETH.
+  return { on: level(false), emptied: level(true), atShut: (10000 * (1 + (0.05 * 10) / 365) * 1.1) / 10 };
+}
 
 process.stdout.write(
   JSON.stringify({
@@ -495,7 +523,14 @@ process.stdout.write(
     asymmetryDelegateUnread: fork("asymmetry", { collateralType: "tBTC", isBatched: true, delegate: OTHER }, 18),
     asymmetryDelegateUnnamed: fork("asymmetry", { collateralType: "tBTC", isBatched: true }, 18),
     v1TrovesUnread: v1({}, null, null, { ...V1_CHAIN, trovesAhead: null }),
-    v2Shut: v2({ batch: { isMember: true, manager: ARM, managementFee: 0.1 } }, null, { shutDown: true }),
+    v2Shut: v2({ batch: { isMember: true, manager: ARM, managementFee: 0.1 } }, null, {
+      shutDown: true,
+      prices: { wsteth: 3000 },
+    }),
+    v2ShutUnread: v2({}, null, { shutDown: true, prices: {} }),
+    asymmetryShut: fork("asymmetry", { collateralType: "tBTC" }, 18, null, { shutdown: shutLive() }),
+    asymmetryShutNotice: shutNotice("asymmetry", "tBTC", "USDaf"),
+    shutLevels: shutLevels(),
     v2ShutNotice: shutNotice("liquity-v2", "WETH", "BOLD"),
     dormantFirst: dormant(true),
     dormantOther: dormant(false),

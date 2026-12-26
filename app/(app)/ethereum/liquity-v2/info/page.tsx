@@ -293,7 +293,8 @@ export default function InfoPage() {
           Each branch has a <GlossaryLink term="TCR">TCR</GlossaryLink>. Below its Shutdown Collateral Ratio (SCR), or
           when its price feed (the service that reports the collateral&apos;s price) fails, the branch goes into{" "}
           <GlossaryLink term="Shutdown">shutdown</GlossaryLink>: borrowing, adjustments (changes to a Trove&apos;s
-          collateral or debt), rate changes and batch operations stop, while closing and redemptions continue.
+          collateral or debt), rate changes and batch operations stop, while closing, liquidations and redemptions
+          continue.
         </>,
       ]}
       views={views}

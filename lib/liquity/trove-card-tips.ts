@@ -7,24 +7,17 @@
 import { troveWords } from "@/lib/liquity/event-templates";
 import type { LiquityFamilyTerms } from "@/lib/liquity/ltv";
 
-export function troveCardTips(collSymbol: string, debtSymbol: string, terms: LiquityFamilyTerms, shutDown = false) {
+export function troveCardTips(
+  collSymbol: string,
+  debtSymbol: string,
+  terms: LiquityFamilyTerms,
+  /** The branch is shut down, and whether its Troves can be liquidated
+   *  (`liquidatesAfterShutdown`). */
+  shut: { liquidates: boolean } | null = null,
+) {
   // A collateral-ratio deployment (Ebisu) names its docs' terms.
   const { ltv } = terms;
-  // An open Trove on a shut-down branch keeps these four heads (ui-jobs 612);
-  // each tip says what holds in that state.
-  if (shutDown)
-    return {
-      heads: {
-        collateral: troveWords("card_tip_collateral_shutdown", { coll_symbol: collSymbol }),
-        debt: troveWords("card_tip_debt_shutdown", { debt_symbol: debtSymbol }),
-        "collateral-ratio": ltv
-          ? troveWords("card_tip_ltv_shutdown")
-          : troveWords("card_tip_cr_shutdown", { ratio_text: terms.ratioText }),
-        "interest-rate": troveWords("card_tip_rate_shutdown"),
-      } as Record<string, string>,
-      rows: {} as Record<string, string>,
-    };
-  return {
+  const live = {
     heads: {
       collateral: troveWords("card_tip_collateral", { coll_symbol: collSymbol }),
       debt: troveWords("card_tip_debt", { debt_symbol: debtSymbol }),
@@ -50,6 +43,22 @@ export function troveCardTips(collSymbol: string, debtSymbol: string, terms: Liq
             limit_short: terms.limitShort,
           }),
     } as Record<string, string>,
+  };
+  if (!shut) return live;
+  // An open Trove on a shut-down branch keeps these four heads, each tip saying
+  // what holds in that state, and Liquidates at where it can be liquidated.
+  return {
+    heads: {
+      collateral: troveWords("card_tip_collateral_shutdown", { coll_symbol: collSymbol }),
+      debt: troveWords("card_tip_debt_shutdown", { debt_symbol: debtSymbol }),
+      "collateral-ratio": shut.liquidates
+        ? live.heads["collateral-ratio"]
+        : ltv
+          ? troveWords("card_tip_ltv_shutdown")
+          : troveWords("card_tip_cr_shutdown", { ratio_text: terms.ratioText }),
+      "interest-rate": troveWords("card_tip_rate_shutdown"),
+    } as Record<string, string>,
+    rows: (shut.liquidates ? { "liquidates-at": live.rows["liquidates-at"] } : {}) as Record<string, string>,
   };
 }
 

@@ -9,6 +9,7 @@ import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { TroveTail } from "./trove-page-data";
 import type { TroveQueueAnswer } from "../../hooks/useDebtInFront";
+import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
@@ -62,6 +63,8 @@ interface TroveFixtureFile {
   queue?: TroveQueueAnswer;
   /** The branch shutdown read's answer; without one the branch is live. */
   shutdown?: BranchShutdownLive;
+  /** The branch read's answer (/api/chain/liquity-v2/branch-ccr). */
+  branchCcr?: LiquityV2BranchCcrResponse;
 }
 
 async function readFixtureFile(file: string): Promise<TroveFixtureFile> {
@@ -81,7 +84,10 @@ export async function readTroveFixture(
   file: string,
   collateralType: string,
   troveId: string,
-): Promise<(TroveTail & { queue?: TroveQueueAnswer; shutdown?: BranchShutdownLive }) | null> {
+): Promise<
+  | (TroveTail & { queue?: TroveQueueAnswer; shutdown?: BranchShutdownLive; branchCcr?: LiquityV2BranchCcrResponse })
+  | null
+> {
   try {
     const json = await readFixtureFile(file);
     if (json.collateralType !== collateralType || json.troveId !== troveId) return null;
@@ -96,6 +102,7 @@ export async function readTroveFixture(
       missing: false,
       ...(json.queue ? { queue: json.queue } : {}),
       ...(json.shutdown ? { shutdown: json.shutdown } : {}),
+      ...(json.branchCcr ? { branchCcr: json.branchCcr } : {}),
     };
   } catch (err) {
     console.error("trove page fixture unreadable:", err);

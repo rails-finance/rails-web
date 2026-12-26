@@ -34,7 +34,7 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
-  const { carried: _, ...drawn } = got;
+  const { carried: _, shutLevels: _levels, ...drawn } = got;
   // Liquity V2 has a map row.
   for (const [k, s] of Object.entries(drawn))
     if (!k.startsWith("v2")) assert.doesNotMatch(s.html, /data-first-view-map/, k);
@@ -65,7 +65,7 @@ test("each deployment states its ratio its docs' way", () => {
 test("a figure with no value keeps its place and says why", () => {
   // No live read: no costs row in the card's panel.
   has("basedollarUnread", "Costs per year not read");
-  // A shut-down Ebisu branch accrues no interest and liquidates no one.
+  // A shut-down Ebisu branch accrues no interest, and its pools are empty.
   has("ebisuShut", "Liquidation price branch shut down Costs per year branch shut down");
   has("v1Open", "Collateral ratio not read Room to borrow not read Liquidates at not read Debt in front not read");
   // A Trove redeemed to no debt.
@@ -449,14 +449,34 @@ test("a fork's ratio tip holds the room to borrow, and none without a price", ()
   lacks("ebisuShut", "Room to borrow");
 });
 
-test("a Trove on a shut-down V2 branch is told so, with no yearly cost and no liquidation claimed", () => {
+test("a Trove on a shut-down V2 branch is told so, with no yearly cost and its liquidation still stated", () => {
   has("v2ShutNotice", "shut down on");
-  has("v2ShutNotice", "Closing, surplus claims and shutdown redemptions remain, and the shutdown is permanent.");
+  has("v2ShutNotice", "The Trove can still be closed, liquidated or taken by shutdown redemptions");
   const drawn = Object.fromEntries(figuresOf("v2Shut"));
   assert.equal(drawn["Interest per year"], "branch shut down");
-  assert.equal(drawn["Liquidates on a drop of"], "branch shut down");
+  // 12,000 BOLD on 10 wstETH at the branch's 120%: $1,440, against the contract's $3,000.
+  assert.equal(drawn["Liquidates on a drop of"], "52%");
   has("v2Shut", "Interest stopped accruing then.");
   assert.equal(figuresOf("v2Shut").length, 4);
+  // The contract's price unread: no distance is worked from the market's.
+  assert.equal(Object.fromEntries(figuresOf("v2ShutUnread"))["Liquidates on a drop of"], "price unavailable");
+});
+
+test("a shut-down Asymmetry branch keeps its liquidation price; Ebisu's emptied pools state none", () => {
+  const drawn = Object.fromEntries(figuresOf("asymmetryShut"));
+  // 3,201 × 1.2 ÷ 0.05988588, on a BTC branch of 120%.
+  assert.match(drawn["Liquidates at"], /^\$64\.1K$/);
+  assert.equal(drawn["Costs per year"], "branch shut down");
+  has("asymmetryShutNotice", "The Trove can still be closed, liquidated or taken by shutdown redemptions");
+  assert.equal(Object.fromEntries(figuresOf("ebisuShut"))["Liquidation price"], "branch shut down");
+});
+
+test("the liquidation level runs past a shutdown with no interest added, and ends there only on an emptied branch", () => {
+  const { on, emptied, atShut } = got.shutLevels;
+  assert.equal(on.end, "today");
+  assert.equal(emptied.end, "shutdown");
+  assert.ok(Math.abs(on.last - atShut) < 0.01, `${on.last} against ${atShut}`);
+  assert.ok(on.days > emptied.days);
 });
 
 test("the forks' panel, which Basedollar's card draws as it stands, has a room row and no blank value", () => {

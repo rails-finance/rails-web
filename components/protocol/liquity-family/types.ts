@@ -8,6 +8,7 @@
 // trove card carried it. A fork whose lane lacks a datum leaves the optional
 // field unset and the card simply omits that slot — it never fakes a value.
 
+import type { ProvInput } from "@/components/shared/provenance";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import type { CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
@@ -158,6 +159,9 @@ export interface LiquityFaceProvContext {
   /** Percent. */
   rate: number;
   priceUsd: number | null;
+  /** The price's row where another read gave it (Liquity V2's contract price
+   *  on a shut-down branch). */
+  priceRow?: ProvInput;
   collUsd: number | null;
   /** Percent. */
   crPct: number | null;

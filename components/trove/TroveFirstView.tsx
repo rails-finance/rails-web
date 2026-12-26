@@ -43,7 +43,13 @@ import { troveHistory, type TroveHistory } from "@/lib/liquity-v2/trove-history"
 import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine, useAgainstHolding } from "@/components/shared/against-holding-line";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvReceiptsScope,
+  useReceiptRegistry,
+  type Provenance,
+  type ProvInput,
+} from "@/components/shared/provenance";
 import {
   debtUsdProv,
   liquityTroveFaceProv,
@@ -231,8 +237,12 @@ export interface TroveFirstViewProps {
    *  draws no row: a shut-down branch, or a caller with no read of it. */
   queue?: TroveQueue | null;
   /** The branch is shut down: interest and the delegate's fee have stopped, so
-   *  no yearly cost stands, and no liquidation is claimed. */
+   *  no yearly cost stands. The Trove can still be liquidated
+   *  (`liquidatesAfterShutdown`). */
   shutDown?: boolean;
+  /** The price's receipt row where `prices` holds the contract's price, on a
+   *  shut-down branch. */
+  priceRow?: ProvInput;
   /** A closed Trove's prices are its closing row's, at this block. */
   pricesAt?: PricesAt;
   /** The Trove's ⋯ menu, after its ID: its status, copy and save, the
@@ -263,6 +273,7 @@ export function TroveFirstView({
   againstHolding,
   queue = null,
   shutDown = false,
+  priceRow,
   menu,
   readBlock,
   map,
@@ -314,6 +325,7 @@ export function TroveFirstView({
     debt,
     rate,
     priceUsd: price,
+    priceRow,
     collUsd,
     crPct: collUsd != null && debt > 0 ? (collUsd / debt) * 100 : null,
     liqPrice,
@@ -445,12 +457,7 @@ export function TroveFirstView({
                   ltvText
                 ),
             })),
-        tip:
-          open && shutDown
-            ? troveWords("card_tip_ltv_shutdown")
-            : maxLtv
-              ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv })
-              : troveWords("first_view_tip_ltv_unknown"),
+        tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
         label: troveWords("first_view_rate"),
@@ -492,13 +499,13 @@ export function TroveFirstView({
         label: troveWords("first_view_drop"),
         value:
           drop != null && liqPrice != null && price != null ? (
-            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price)}>{drop}</Prov>
+            <Prov info={troveLiquidationDropProv(trove.collateralType, liqPrice, price, priceRow)}>{drop}</Prov>
           ) : liqPrice != null && priceless ? (
             priceless
           ) : (
             "—"
           ),
-        ...(open && shutDown ? stopped : liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
+        ...(liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
         tip:
           liqPrice != null && price != null
             ? troveWords("first_view_tip_drop_priced", {

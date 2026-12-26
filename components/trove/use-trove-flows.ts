@@ -40,8 +40,8 @@ export function useTroveFlows({
   open: boolean;
   price: number | undefined;
   liveState: TroveStateData | undefined;
-  /** Unix seconds the branch shut down (ui-jobs 612): interest and the
-   *  liquidation level stop there. */
+  /** Unix seconds the branch shut down (ui-jobs 612): interest stops
+   *  there. */
   shutdownAt?: number | null;
 }): { flowTimeline: FlowTimeline | null; flowFocus: FlowFocusValue } {
   const flowTimeline = useMemo(

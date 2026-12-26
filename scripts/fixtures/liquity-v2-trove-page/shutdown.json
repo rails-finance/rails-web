@@ -1,6 +1,6 @@
 {
   "base": "sample2",
-  "_made_up": "sample2's Trove in a delegate's batch, as if its branch had shut down on 13 Dec 2026",
+  "_made_up": "sample2's Trove in a delegate's batch, as if its branch had shut down on 13 Dec 2026, its PriceFeed holding a last good price of $1,450",
   "collateralType": "WETH",
   "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
   "shutdown": {
@@ -12,6 +12,29 @@
       "address": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a",
       "call": "shutdownTime()",
       "block": 26635239
+    }
+  },
+  "branchCcr": {
+    "blockNumber": 26635239,
+    "blockTimestamp": 1798200000,
+    "branches": {
+      "WETH": {
+        "branch": "WETH",
+        "troveManager": "0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a",
+        "borrowerOperations": "0x372abd1810eaf23cb9d941bbe7596dfb2c46bc65",
+        "priceFeed": "0xcc5f8102eb670c89a4a3c567c13851260303c24f",
+        "collRaw": "20000000000000000000000",
+        "debtRaw": "14000000000000000000000000",
+        "priceRaw": "1450000000000000000000",
+        "priceCall": "fetchPrice",
+        "ccrRaw": "1500000000000000000",
+        "scrRaw": "1100000000000000000",
+        "mcrRaw": "1100000000000000000",
+        "bcrRaw": "100000000000000000",
+        "shutDown": true
+      },
+      "wstETH": null,
+      "rETH": null
     }
   },
   "troves": {

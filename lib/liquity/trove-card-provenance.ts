@@ -42,7 +42,7 @@ function priceInput(collateralType: string, priceUsd: number): ProvInput {
 }
 
 export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFaceProv {
-  const { v, live, coll, debt, priceUsd } = ctx;
+  const { v, live, coll, debt, priceUsd, priceRow } = ctx;
   // V2 TroveManager per branch — the contract these chain values ultimately
   // come from (the provenance "contract" slot). Whether read live on-chain or
   // via the rails-server index, the origin is this contract's trove state.
@@ -112,7 +112,7 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
     pclass: stateClass,
     contract: tmContract,
   };
-  const priceLeaf: ProvInput[] = priceUsd ? [priceInput(v.collateralType, priceUsd)] : [];
+  const priceLeaf: ProvInput[] = priceUsd ? [priceRow ?? priceInput(v.collateralType, priceUsd)] : [];
   // The USD line's rows rebuild it: the collateral at six decimals, the
   // price to six decimals (six significant figures below $1), their product
   // to the cent (lib/shared/holder-usd-receipt.ts).
@@ -146,7 +146,12 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
 /** How far the collateral's price can fall before the trove reaches its
  *  liquidation price: the liquidation price (the `liq` receipt's figure)
  *  against Liquity's current price. */
-export function troveLiquidationDropProv(collateralType: string, liqPrice: number, priceUsd: number): Provenance {
+export function troveLiquidationDropProv(
+  collateralType: string,
+  liqPrice: number,
+  priceUsd: number,
+  priceRow?: ProvInput,
+): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
@@ -160,7 +165,7 @@ export function troveLiquidationDropProv(collateralType: string, liqPrice: numbe
         step: true,
         note: LTV_LIQUIDATION_PRICE_FORMULA,
       },
-      priceInput(collateralType, priceUsd),
+      priceRow ?? priceInput(collateralType, priceUsd),
     ],
   };
 }

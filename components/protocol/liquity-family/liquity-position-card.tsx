@@ -148,7 +148,7 @@ import type {
   LiquityTroveView,
 } from "./types";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { branchShutdownState, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { branchShutdownState, liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown, shutdownDateProv, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
 import { SAME_TX_CLOSE_WORD, sameTxCloseProv } from "@/lib/liquity-v2/same-tx-close";
 
@@ -1090,35 +1090,31 @@ export function useLiquityCardSlots({
       <span data-liq-none="no-debt">None</span>
     ) : null;
   // Each heading's read-more (decision 0038), in the branch's symbols.
-  const tips = troveCardTips(ct, cfg.debtSymbol, terms, shut != null);
+  const tips = troveCardTips(ct, cfg.debtSymbol, terms, shut && { liquidates: liquidatesAfterShutdown(shut) });
   const HEAD_TIP = tips.heads;
   const ROW_TIP = tips.rows;
   const tipRow = (r: PositionPanelRow): PositionPanelRow =>
     r.tip || !ROW_TIP[r.id] ? r : { ...r, tip: ROW_TIP[r.id] };
-  // A shut-down branch takes no borrowing, rate change, queued redemption or
-  // liquidation, and its interest stopped at the shutdown: the panel's rows go.
+  const liqRows: PositionPanelRow[] = liqValue
+    ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: liqValue }]
+    : priceless && debt > 0 && coll > 0
+      ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: priceless }]
+      : [];
+  // A shut-down branch takes no borrowing, rate change or queued redemption, and
+  // its interest stopped at the shutdown: of the panel's rows, Liquidates at
+  // stays where the Trove can still be liquidated.
   if (shut)
     return {
       ...detailCommon,
       heads: detailCommon.heads.map((h) => (h.labelTip || !HEAD_TIP[h.id] ? h : { ...h, labelTip: HEAD_TIP[h.id] })),
       outcome: undefined,
-      panel: [[], []],
+      panel: [[], liquidatesAfterShutdown(shut) ? liqRows.map(tipRow) : []],
     };
   return {
     ...detailCommon,
     heads: detailCommon.heads.map((h) => (h.labelTip || !HEAD_TIP[h.id] ? h : { ...h, labelTip: HEAD_TIP[h.id] })),
     outcome: undefined,
-    panel: [
-      (panel?.[0] ?? []).map(tipRow),
-      [
-        ...(panel?.[1] ?? []),
-        ...(liqValue
-          ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: liqValue }]
-          : priceless && debt > 0 && coll > 0
-            ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: priceless }]
-            : []),
-      ].map(tipRow),
-    ],
+    panel: [(panel?.[0] ?? []).map(tipRow), [...(panel?.[1] ?? []), ...liqRows].map(tipRow)],
   };
 }
 

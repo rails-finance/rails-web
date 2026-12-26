@@ -123,7 +123,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider
       value={
-        fixture && fixtureName ? { name: fixtureName, troveQueue: fixture.queue, shutdown: fixture.shutdown } : null
+        fixture && fixtureName
+          ? { name: fixtureName, troveQueue: fixture.queue, shutdown: fixture.shutdown, branchCcr: fixture.branchCcr }
+          : null
       }
     >
       <PositionReadProvider

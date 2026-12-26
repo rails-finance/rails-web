@@ -67,6 +67,7 @@ import { surplusWaiting } from "@/components/protocol/liquity-family/surplus-bul
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
+import { contractPriceInput } from "@/lib/liquity-v2/branch-ccr-provenance";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import { normalizeCcrBranch } from "@/lib/liquity-v2/branch-ccr";
 import { liquityV2Redistribution } from "@/lib/liquity-v2/redistribution";
@@ -370,6 +371,19 @@ export default function TroveView({
   const ccrBranch = normalizeCcrBranch(collateralType);
   const noticeSymbol = troveData?.collateralType ?? collateralType;
   const noticePrice = prices?.[noticeSymbol.toLowerCase() as keyof OraclePricesData];
+  // A shut-down branch's contracts can take another price than the market's (the
+  // last good one, where the oracle failed), so the overview and the chart weigh
+  // the Trove at the one the branch read gives; unread, they state no figure
+  // that needs it. `lib/liquity-fork/shutdown.ts`, `liquidatesAfterShutdown`.
+  const contractPrice = shutdown && ccrBranch ? (branchCcr[ccrBranch] ?? null) : null;
+  const heldPrices = useMemo((): OraclePricesData | undefined => {
+    if (!shutdown || !ccrBranch) return prices;
+    const { [ccrBranch.toLowerCase() as keyof OraclePricesData]: _market, ...rest } = prices ?? {};
+    return {
+      ...rest,
+      ...(contractPrice ? { [ccrBranch.toLowerCase()]: contractPrice.price } : {}),
+    } as OraclePricesData;
+  }, [shutdown, ccrBranch, prices, contractPrice]);
   const branchNotice = (
     <>
       {troveData?.status === "open" && shutdown == null && ccrBranch && (
@@ -547,7 +561,7 @@ export default function TroveView({
   useEffect(() => setFlowsNow(Date.now() / 1000), []);
   const flowCollSymbol = troveData?.collateralType ?? collateralType;
   const flowDebtSymbol = liquityEvents[0]?.context.data.assetType || "BOLD";
-  const flowPrice = prices?.[flowCollSymbol.toLowerCase() as keyof OraclePricesData];
+  const flowPrice = heldPrices?.[flowCollSymbol.toLowerCase() as keyof OraclePricesData];
   const flowOpen = troveData?.status === "open";
   const flowSurplusClaimed = surplus?.claimed != null;
   // The branch's daily price for the collateral between the Trove's events;
@@ -825,7 +839,8 @@ export default function TroveView({
     <TroveFirstView
       trove={troveData}
       liveState={liveState}
-      prices={prices}
+      prices={heldPrices}
+      priceRow={contractPrice ? contractPriceInput(contractPrice) : undefined}
       // A closed Trove's strip: its closing row's prices, muted.
       againstHolding={againstHolding}
       queue={shutdown ? null : queue}

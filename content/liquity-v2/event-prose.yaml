@@ -782,8 +782,9 @@ trove_words:
   card_tip_liquidates_at_ltv: |-
     The {coll_symbol} price at which the Trove's LTV reaches the branch's Max LTV: the debt divided by the collateral times the Max LTV.
   # An open Trove on a shut-down branch (ui-jobs 612): the heads that stay,
-  # in the state they are in. Interest stopped at the shutdown; whether the
-  # Trove can be liquidated has not been read.
+  # in the state they are in. Interest stopped at the shutdown. The ratio's
+  # tip here is for a branch whose pools were emptied; elsewhere the Trove
+  # can still be liquidated and the usual tip stands.
   card_tip_collateral_shutdown: |-
     The {coll_symbol} the Trove records against its debt.
   card_tip_debt_shutdown: |-
