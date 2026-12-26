@@ -290,3 +290,11 @@ test("a unit after a number is no operand, and rounding is no operand", () => {
   assert.deepEqual(untraced({ formula: "floor(shares × rate)", inputs: [{ label: "shares" }] }), ["rate"]);
   assert.deepEqual(untraced({ formula: "1 − LTV ÷ 2 × fee", inputs: [{ label: "fee" }] }), ["LTV"]);
 });
+
+test("the places a figure is cut to are no operand, and a decimals operand still is", () => {
+  const cut = "fee gap ÷ trade at the clearing price × 10,000, cut to 3 decimals";
+  const rows = [{ label: "fee gap" }, { label: "trade at the clearing price" }];
+  assert.deepEqual(untraced({ formula: cut, inputs: rows }), []);
+  assert.deepEqual(untraced({ formula: cut, inputs: rows.slice(1) }), ["fee", "gap"]);
+  assert.deepEqual(untraced({ formula: "raw ÷ 10^decimals", inputs: [{ label: "raw" }] }), ["decimals"]);
+});

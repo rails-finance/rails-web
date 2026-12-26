@@ -16,12 +16,15 @@ import { EventMarkdownContext, EventPageContext } from "@/components/shared/even
 import { EventPageTitle } from "@/components/shared/event-page-aside";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { CowFixtureNote } from "@/components/protocol/cow/cow-fixture-note";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { cowExplorer } from "@/lib/cow/explorer";
 import { cowTradeEventPath } from "@/lib/cow/landing";
 import { cowTradeMarkdown } from "@/lib/cow/event-markdown";
 import { COW_TERMS } from "@/lib/cow/terms";
 import type { CowTradeRead } from "@/lib/cow/event-page";
+import type { CowSettlement } from "@/lib/cow/settlement";
+import { CowSettlementFixtureContext } from "@/components/protocol/cow/cow-settlement-panel";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -31,10 +34,13 @@ export default function CowTradeEventView({
   wallet,
   tradeId,
   read,
+  settlement = null,
 }: {
   wallet: string;
   tradeId: string;
   read: Exclude<CowTradeRead, { kind: "missing" }>;
+  /** A fixture page's settlement; null where the card reads it. */
+  settlement?: CowSettlement | null;
 }) {
   const found = read.kind === "found" ? read : null;
   const contract = useMemo(
@@ -55,6 +61,7 @@ export default function CowTradeEventView({
           pricesSubject={COW_TERMS.pricesSubject}
           tools={false}
         />
+        {settlement && <CowFixtureNote />}
         {found && contract ? (
           <EventDateContext.Provider
             value={`${shortDate(found.trade.timestamp)} ${shortDateYear(found.trade.timestamp)}`}
@@ -80,7 +87,9 @@ export default function CowTradeEventView({
                   }}
                 >
                   <div id={`event-${found.trade.id}`} data-event-id={found.trade.id} className="rounded-xl">
-                    <CowTradeCard trade={found.trade} sell={found.sell} buy={found.buy} isLast />
+                    <CowSettlementFixtureContext.Provider value={settlement}>
+                      <CowTradeCard trade={found.trade} sell={found.sell} buy={found.buy} isLast />
+                    </CowSettlementFixtureContext.Provider>
                   </div>
                 </EventPageContext.Provider>
               </EventMarkdownContext.Provider>

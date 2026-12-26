@@ -31,7 +31,7 @@ import {
   type CowAaveFamily,
   type CowAaveSwap,
 } from "@/lib/cow/aave-totals";
-import { cowSwapBpProv, cowSwapUsdProv } from "@/lib/cow/aave-totals-provenance";
+import { cowSwapBpProv, cowSwapTokenProv, cowSwapUsdProv } from "@/lib/cow/aave-totals-provenance";
 
 type Labels = Record<string, { symbol: string | null; decimals: number | null }>;
 
@@ -83,6 +83,18 @@ export function CowAaveSwapCard({
   const feeProv = cowSwapUsdProv(family, s, "fees");
   const bpProv = cowSwapBpProv(s);
   const noneText = t?.unpriced === "no-decimals" ? "Decimals not read" : "No price";
+  const tokenLine = (figure: "surplus" | "fees") => {
+    const info = cowSwapTokenProv(s, figure);
+    if (!t || !info) return null;
+    const raw = figure === "surplus" ? t.surplus : t.feeGap;
+    return (
+      <Prov info={info} value={t.token.decimals == null ? raw : shiftRaw(raw, t.token.decimals)}>
+        <span>
+          {tokenAmountText(raw, t.token.decimals)} {tokenSym}
+        </span>
+      </Prov>
+    );
+  };
   const cells: EventCellSpec[] = t
     ? [
         {
@@ -95,7 +107,7 @@ export function CowAaveSwapCard({
             !t.unpriced && t.surplusUsd != null && surplusProv
               ? { after: { text: usdText(t.surplusUsd), info: surplusProv, value: t.surplusUsd.toFixed(2) } }
               : { none: noneText },
-          sub: [{ content: `${tokenAmountText(t.surplus, t.token.decimals)} ${tokenSym}` }],
+          sub: [{ content: tokenLine("surplus") }],
         },
         {
           kind: "stat",
@@ -110,8 +122,16 @@ export function CowAaveSwapCard({
               : { none: "No fee" },
           sub:
             !t.feeGap.startsWith("-") && bpProv
-              ? [{ content: bpText(t.feeBp) }]
-              : [{ content: `${tokenAmountText(t.feeGap, t.token.decimals)} ${tokenSym}` }],
+              ? [
+                  {
+                    content: (
+                      <Prov info={bpProv} value={String(t.feeBp)}>
+                        <span>{bpText(t.feeBp)}</span>
+                      </Prov>
+                    ),
+                  },
+                ]
+              : [{ content: tokenLine("fees") }],
         },
       ]
     : [];

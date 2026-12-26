@@ -97,8 +97,8 @@ const CALLS = [
   "getUnrealizedManagementFee",
 ] as const;
 
-/** Each chain's lane for `eth_getLogs`, named: a receipt states the variable,
- *  never the URL, which carries a key. Ethereum's is the keyless wide lane. */
+/** Each chain's lane for `eth_getLogs`, by its variable: the URL carries a key.
+ *  Ethereum's is the keyless wide lane. */
 export const IPOR_ROLE_LOG_LANE: Partial<Record<IporFusionChainId, { env: string; chain: Chain }>> = {
   1: { env: "ETHEREUM_LOGS_RPC_URL", chain: mainnet as Chain },
   // Arbitrum and Base have no lane wide enough for a vault's history (no
@@ -150,9 +150,8 @@ export type IporFusionRoles =
       fromBlock: number;
       toBlock: number;
       grants: number;
-      lane: string;
     }
-  | { read: false; reason: string; lane: string };
+  | { read: false; reason: string };
 
 export interface IporFusionVaultResponse {
   chainId: IporFusionChainId;
@@ -489,7 +488,6 @@ export async function loadIporFusionVault(
   const vaultAddress = entry.address.toLowerCase();
   const whitelist = IPOR_FUSE_WHITELIST[chainId];
   const ad = entry.asset.decimals;
-  const lane = IPOR_ROLE_LOG_LANE[chainId]?.env ?? "no logs lane";
 
   const shell = (): IporFusionVaultResponse["vault"] => ({
     address: vaultAddress,
@@ -610,12 +608,12 @@ export async function loadIporFusionVault(
       }) ?? null;
 
     let roles: IporFusionRoles;
-    if (!accessManager) roles = { read: false, reason: ROLES_UNREAD.accessManager, lane };
-    else if (scan && "failure" in scan) roles = { read: false, reason: ROLES_UNREAD[scan.failure], lane };
+    if (!accessManager) roles = { read: false, reason: ROLES_UNREAD.accessManager };
+    else if (scan && "failure" in scan) roles = { read: false, reason: ROLES_UNREAD[scan.failure] };
     else {
       const s = scan as RoleScan;
       const answered = pairs.map((_, i) => ok(second[2 + fuseCount + i]) as readonly [boolean, number] | undefined);
-      if (answered.some((a) => a == null)) roles = { read: false, reason: ROLES_UNREAD.check, lane };
+      if (answered.some((a) => a == null)) roles = { read: false, reason: ROLES_UNREAD.check };
       else
         roles = {
           read: true,
@@ -623,7 +621,6 @@ export async function loadIporFusionVault(
           fromBlock: entry.createdBlock,
           toBlock: s.toBlock,
           grants: s.grants,
-          lane,
         };
     }
 
@@ -679,7 +676,7 @@ export async function loadIporFusionVault(
       vault: shell(),
       whitelist,
       fuses: null,
-      roles: { read: false, reason: ROLES_UNREAD.vault, lane },
+      roles: { read: false, reason: ROLES_UNREAD.vault },
       markets: null,
     };
   }

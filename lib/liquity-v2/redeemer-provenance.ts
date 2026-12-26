@@ -2,7 +2,8 @@
 // its TroveOperation log, and the index's sums over every row of the wallet
 // (rails-server GET /api/liquity-v2/redeemer/:address).
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { formatDate } from "@/lib/date";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LiquityV2RedemptionRow } from "@/lib/sources/api/liquity-v2-redeemer";
 
@@ -63,19 +64,59 @@ const SUM = {
   transactions: () => "Transactions — the transactions this wallet sent that logged a redemption, each counted once.",
 } as const;
 
+/** The rows a sum covers: how many, and their first and last block and time. */
+export interface RedeemerSpan {
+  operations: number;
+  first: { block: string | null; at: number | null };
+  last: { block: string | null; at: number | null };
+}
+
+const n = (v: number) => v.toLocaleString("en-US");
+/** A sum's end as its date, or as its block where the page does not hold the time. */
+const end = (label: string, e: RedeemerSpan["first"]): ProvInput => ({
+  label,
+  value: e.at != null ? formatDate(e.at) : e.block != null ? `block ${n(Number(e.block))}` : "—",
+  kind: "chain",
+  pclass: "indexed",
+  ...(e.at == null && e.block == null ? { note: "The index does not state it." } : {}),
+});
+
+/** How each figure comes from the rows; `result` is the count a count states. */
+const RULE = {
+  bold: "Adds the BOLD of every redemption row.",
+  branchBold: "Adds the BOLD of every redemption row on the branch.",
+  branchColl: "Adds the collateral of every redemption row on the branch.",
+  troves: "Counts each Trove once.",
+  transactions: "Counts each transaction once.",
+} as const;
+
 /** A sum over every row of the wallet, as of the newest block the index holds. */
-export function redeemerSumProv(what: keyof typeof SUM, servedThru: string | null, branch = ""): Provenance {
+export function redeemerSumProv(
+  what: keyof typeof SUM,
+  servedThru: string | null,
+  span: RedeemerSpan,
+  { branch = "", result }: { branch?: string; result?: number } = {},
+): Provenance {
+  const row = (label: string, value: string): ProvInput => ({ label, value, kind: "chain", pclass: "indexed" });
   return {
     kind: "derived",
     pclass: "indexed",
     summary: SUM[what](branch),
     via: `${VIA} · totals`,
-    ...(servedThru
-      ? {
-          inputs: [
-            { label: "Rows through block", value: servedThru, kind: "chain" as const, pclass: "indexed" as const },
-          ],
-        }
-      : {}),
+    rule: RULE[what],
+    inputs: [
+      row(`redemption rows ${result == null ? "added" : "counted"}`, n(span.operations)),
+      ...(result == null
+        ? []
+        : [
+            row(
+              what === "troves" ? "rows of a Trove already counted" : "rows of a transaction already counted",
+              n(span.operations - result),
+            ),
+          ]),
+      end("first", span.first),
+      ...(span.operations > 1 ? [end("last", span.last)] : []),
+      ...(servedThru ? [row("rows through block", n(Number(servedThru)))] : []),
+    ],
   };
 }

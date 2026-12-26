@@ -74,28 +74,44 @@ export function liquityV2RedeemerQuery(params: URLSearchParams | Record<string, 
 }
 
 /** One read: through the proxy from the browser (`baseUrl` absent), or the
- *  box from a server render (`boxHop()`'s base and headers). */
+ *  box from a server render (`boxHop()`'s base and headers). `fixture` here and
+ *  below is the page's `?fixture=`, which the routes answer from a file. */
 export async function readLiquityV2Redeemer(
   address: string,
   params: Record<string, string | undefined>,
-  opts: { baseUrl?: string; headers?: HeadersInit; signal?: AbortSignal } = {},
+  opts: { baseUrl?: string; headers?: HeadersInit; signal?: AbortSignal; fixture?: string } = {},
 ): Promise<LiquityV2RedeemerResponse> {
-  const url = `${opts.baseUrl ?? ""}/api/liquity-v2/redeemer/${address.toLowerCase()}?${liquityV2RedeemerQuery(params)}`;
+  const url = `${opts.baseUrl ?? ""}/api/liquity-v2/redeemer/${address.toLowerCase()}?${liquityV2RedeemerQuery(params)}${opts.fixture ? `&fixture=${opts.fixture}` : ""}`;
   const res = await fetch(url, { cache: "no-store", headers: opts.headers, signal: opts.signal });
   if (!res.ok) throw new Error(`Liquity V2 redeemer read failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as LiquityV2RedeemerResponse;
 }
 
 /** The wallet's redemption days, through the proxy. */
-export async function readLiquityV2RedeemerDays(address: string, signal?: AbortSignal): Promise<RedeemerDaysResponse> {
-  const res = await fetch(`/api/liquity-v2/redeemer/${address.toLowerCase()}/days`, { cache: "no-store", signal });
+export async function readLiquityV2RedeemerDays(
+  address: string,
+  signal?: AbortSignal,
+  fixture?: string,
+): Promise<RedeemerDaysResponse> {
+  const res = await fetch(
+    `/api/liquity-v2/redeemer/${address.toLowerCase()}/days${fixture ? `?fixture=${fixture}` : ""}`,
+    { cache: "no-store", signal },
+  );
   if (!res.ok) throw new Error(`Liquity V2 redeemer days read failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as RedeemerDaysResponse;
 }
 
 /** BOLD's daily market price over [from, to], through the proxy. */
-export async function readBoldDailyPrices(from: number, to: number, signal?: AbortSignal): Promise<BoldDailyResponse> {
-  const res = await fetch(`/api/liquity-v2/bold-prices/daily?from=${from}&to=${to}`, { cache: "no-store", signal });
+export async function readBoldDailyPrices(
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+  fixture?: string,
+): Promise<BoldDailyResponse> {
+  const res = await fetch(
+    `/api/liquity-v2/bold-prices/daily?from=${from}&to=${to}${fixture ? `&fixture=${fixture}` : ""}`,
+    { cache: "no-store", signal },
+  );
   if (!res.ok) throw new Error(`BOLD daily prices read failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as BoldDailyResponse;
 }

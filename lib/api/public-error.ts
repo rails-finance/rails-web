@@ -1,5 +1,6 @@
 // The one way a caught error reaches a response body: every URL is removed
-// (an RPC URL carries its API key in the path or query), and viem's
+// (an RPC URL carries its API key in the path or query), a server variable's
+// name becomes "a server setting", and viem's
 // HttpRequestError is cut to its status and the provider's message.
 // scripts/check-error-bodies.mjs fails any route that writes a caught error's
 // `.message` or `String(e)` into a body without this. Imports nothing, so
@@ -9,11 +10,18 @@ const URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/\S+/gi;
 // A host with a path and no scheme ("eth-mainnet.g.alchemy.com/v2/<key>").
 const BARE_HOST_PATH_RE = /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/\S*/gi;
 const KEY_PARAM_RE = /\b(api[-_]?key|key|token|access[-_]?token|secret|auth)=[^\s&"',]+/gi;
+// A server variable's name ("ALCHEMY_URL not set").
+const VAR_NAME_RE =
+  /\b[A-Z][A-Z0-9_]*_(?:URL|KEY|SECRET|DSN|PASSWORD|(?:BEARER|BOT)_TOKEN)\b(?: environment variable)?/g;
 // viem detail lines that echo the request or point at its docs.
 const DROPPED_LINE_RE = /^\s*(URL|Request body|Request Arguments|Raw Call Arguments|Docs|Version):/i;
 
 function redact(text: string): string {
-  return text.replace(URL_RE, "[url]").replace(BARE_HOST_PATH_RE, "[url]").replace(KEY_PARAM_RE, "$1=[redacted]");
+  return text
+    .replace(URL_RE, "[url]")
+    .replace(BARE_HOST_PATH_RE, "[url]")
+    .replace(KEY_PARAM_RE, "$1=[redacted]")
+    .replace(VAR_NAME_RE, "a server setting");
 }
 
 /** The provider's `message` out of viem's `Details:` line, which is JSON or text. */

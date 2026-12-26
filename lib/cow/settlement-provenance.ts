@@ -6,10 +6,15 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import { soldLessFee } from "@/lib/cow/price";
+import { executedPriceNone, soldLessFee } from "@/lib/cow/price";
 import { COW_TERMS } from "@/lib/cow/terms";
 import { COW_CHAIN_ID, GPV2_SETTLEMENT, shortAddress, tokenText, type CowTokenLabel } from "@/lib/cow/trade";
-import { COW_OWN_PRICE_FEES_FROM, type CowSettlement, type CowSettlementTrade } from "@/lib/cow/settlement";
+import {
+  COW_OWN_PRICE_FEES_FROM,
+  tradeSurplus,
+  type CowSettlement,
+  type CowSettlementTrade,
+} from "@/lib/cow/settlement";
 import { settleCallNote, settleCallVia } from "@/lib/cow/surplus-provenance";
 
 const SETTLEMENT = {
@@ -86,6 +91,9 @@ const txLink = (s: CowSettlement) => ({
   text: "The settlement transaction and its input on Etherscan",
 });
 
+/** A base-unit input's label, with the decimals its price is scaled by. */
+const scaledLabel = (what: string, t: CowTokenLabel) => `${what} (${tokenText(t)}, ${t.decimals ?? "?"} decimals)`;
+
 /** One trade's price on the pair. */
 export function pairTradePriceProv(
   s: CowSettlement,
@@ -95,6 +103,7 @@ export function pairTradePriceProv(
 ): Provenance {
   const fee = t.feeAmount !== "0";
   const perSell = p.base.address === sell.address;
+  const buy = perSell ? p.quote : p.base;
   const soldTerm = fee ? "(sold − fee)" : "sold";
   return {
     kind: "derived",
@@ -102,9 +111,11 @@ export function pairTradePriceProv(
     summary: `Price — what one ${tokenText(p.base)} cost in ${tokenText(p.quote)} in the trade of ${shortAddress(t.owner)}, from its Trade log, each amount scaled by its token's decimals.`,
     formula: perSell ? `bought ÷ ${soldTerm}` : `${soldTerm} ÷ bought`,
     inputs: [
-      { label: "sold", value: t.sellAmount, kind: "chain", pclass: "emitted" },
-      ...(fee ? [{ label: "fee", value: t.feeAmount, kind: "chain" as const, pclass: "emitted" as const }] : []),
-      { label: "bought", value: t.buyAmount, kind: "chain", pclass: "emitted" },
+      { label: scaledLabel("sold", sell), value: t.sellAmount, kind: "chain", pclass: "emitted" },
+      ...(fee
+        ? [{ label: scaledLabel("fee", sell), value: t.feeAmount, kind: "chain" as const, pclass: "emitted" as const }]
+        : []),
+      { label: scaledLabel("bought", buy), value: t.buyAmount, kind: "chain", pclass: "emitted" },
     ],
     contract: SETTLEMENT,
     via: `Trade log · log index ${t.logIndex}`,
@@ -126,6 +137,7 @@ export function clearingPriceProv(
   const u = t.settled!.uniform;
   const own = t.settled!.own;
   const perSell = p.base.address === sell.address;
+  const buy = perSell ? p.quote : p.base;
   const note = [
     `Each token's first clearingPrices entry is CoW's uniform price by convention; the contract priced this trade on entries [${own.sellIndex}, ${own.buyIndex}].`,
     settleCallNote(s.settle.call, s.settle.offset) || null,
@@ -138,18 +150,18 @@ export function clearingPriceProv(
     pclass: "input",
     summary: `Clearing price — ${tokenText(p.base)} in ${tokenText(p.quote)} as the solver's settlement states it: each token's first entry in the settle() call's clearingPrices, scaled by decimals.`,
     formula: perSell
-      ? `clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}] = bought per unit sold`
-      : `clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}] = sold per unit bought`,
+      ? `clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}] × 10^(${sell.decimals} − ${buy.decimals}) = bought token per sold token`
+      : `clearingPrices[${u.buyIndex}] ÷ clearingPrices[${u.sellIndex}] × 10^(${buy.decimals} − ${sell.decimals}) = sold token per bought token`,
     inputs: [
       {
-        label: `clearingPrices[${u.sellIndex}] (sold token)`,
+        label: scaledLabel(`clearingPrices[${u.sellIndex}], sold token`, sell),
         value: u.sellPrice,
         kind: "chain",
         pclass: "input",
         note,
       },
       {
-        label: `clearingPrices[${u.buyIndex}] (bought token)`,
+        label: scaledLabel(`clearingPrices[${u.buyIndex}], bought token`, buy),
         value: u.buyPrice,
         kind: "chain",
         pclass: "input",
@@ -158,6 +170,51 @@ export function clearingPriceProv(
     ],
     contract: SETTLEMENT,
     via: `${settleCallVia(s.settle.call, s.settle.offset)} · tokens and clearingPrices`,
+    source: coords(s),
+    verify: txLink(s),
+  };
+}
+
+/** Why a trade of the panel has no price, for its "—". */
+export function pairPriceNoneProv(
+  s: CowSettlement,
+  t: CowSettlementTrade,
+  self: CowSettlementTrade,
+  sell: CowTokenLabel,
+  buy: CowTokenLabel,
+): Provenance {
+  const unread = [sell, buy].filter((x) => x.decimals == null).map(tokenText);
+  const none = (x: CowSettlementTrade) => executedPriceNone(x, sell.decimals, buy.decimals);
+  const why = unread.length
+    ? `the decimals of ${unread.join(" and ")} are not read, so its amounts cannot be scaled`
+    : none(t)
+      ? `its Trade log shows ${none(t)}`
+      : `this page's trade shows ${none(self) ?? "no amount to divide"}, and the table states every price the way round that trade's is`;
+  return {
+    kind: "chain",
+    pclass: "emitted",
+    summary: `No price — none is stated for the trade of ${shortAddress(t.owner)}, since ${why}.`,
+    contract: SETTLEMENT,
+    via: `Trade log · log index ${t.logIndex}`,
+    source: coords(s),
+    verify: logsLink(s),
+  };
+}
+
+/** Why a trade of the panel states no fee, for its "—" (settlement.ts `cardFee`). */
+export function pairFeeNoneProv(s: CowSettlement, t: CowSettlementTrade): Provenance {
+  const f = tradeSurplus(t);
+  const why = !f
+    ? "its order, or a clearing price it is measured on, is not in the settle() call"
+    : f.feeGap < BigInt(0)
+      ? "it executed above the settlement's clearing price"
+      : `it was priced on clearingPrices entries listed for it alone before block ${COW_OWN_PRICE_FEES_FROM.toLocaleString("en-US")}, when those entries also carried market makers' orders at a price of their own, so its gap to the clearing price is not read as a fee`;
+  return {
+    kind: "chain",
+    pclass: "input",
+    summary: `No fee — none is stated for the trade of ${shortAddress(t.owner)}, since ${why}.`,
+    contract: SETTLEMENT,
+    via: `${settleCallVia(s.settle.call, s.settle.offset)} · clearingPrices`,
     source: coords(s),
     verify: txLink(s),
   };

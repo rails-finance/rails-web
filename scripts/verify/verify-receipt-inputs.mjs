@@ -24,7 +24,7 @@
 //   PAGES=morpho,fluid …      these pages, no others (run-all.mjs runs it in parts)
 //   PRINT=1 …                 print the entries the pages need, as JSON
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { tsImport } from "tsx/esm/api";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
@@ -60,6 +60,14 @@ const fork = (family) => {
   const f = held("liquity-fork-trove-page", `${family}-sample`);
   return `/ethereum/${family}/${f.collateralType}/${f.troveId}?fixture=sample`;
 };
+/** A CoW trade of a saved settlement (lib/cow/page-fixture.ts), by its block and log. */
+const cowTrade = (block, log) => {
+  const dir = new URL("../fixtures/cow-settlement/", import.meta.url);
+  const s = readdirSync(dir)
+    .map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")))
+    .find((x) => x.blockNumber === block);
+  return `/ethereum/cow/${s.trades.find((t) => t.logIndex === log).owner}/event/${block}-0-${log}?fixture=sample`;
+};
 const market = { query: (f) => `&market=${f.market}` };
 
 const PAGES = {
@@ -92,6 +100,16 @@ const PAGES = {
   llamalend: at("llamalend", ["user"], "sample", { path: (f) => `llamalend/${f.controller}` }),
   sky: at("sky-savings", ["holder"]),
   lido: `/ethereum/lido/${held("lido-history", "sample").address}?fixture=sample`,
+  "ipor-vaults": "/ethereum/ipor-fusion/vaults?fixture=sample",
+  "ipor-vault": "/ethereum/ipor-fusion/vaults/0xc825779c89120eeef746c51130b362478e181d39?fixture=sample",
+  "ipor-vault-remainder": "/ethereum/ipor-fusion/vaults/0x0f123fa8ee886ebdb9dcd28daa642e77bd6448c5?fixture=sample",
+  "liquity-v2-redeemer": `/ethereum/liquity-v2/redeemer/${held("liquity-v2-redeemer", "sample").address}?fixture=sample`,
+  "cow-event": cowTrade(13796830, 38),
+  "cow-event-no-fee": cowTrade(16807176, 31),
+  "cow-swaps": "/ethereum/aave-v3/cow-swaps?figure=surplus&fixture=sample",
+  "cow-swaps-fees": "/ethereum/aave-v4/cow-swaps?figure=fees&fixture=sample",
+  "cow-swaps-no-price": "/ethereum/aave-v3/cow-swaps?figure=unpriced&fixture=sample",
+  "lido-event": `/ethereum/lido/${held("lido-history", "sample").address}/event/wsteth-23900000-41-210?fixture=sample`,
 };
 
 /** The receipts drawn now, each read off the figure's React props: a formula and its input rows; a
@@ -240,6 +258,14 @@ for (const name of names) {
     for (const more of (await page.locator("main [aria-expanded=false]").all()).slice(0, 40))
       await more.click({ timeout: 500 }).catch(() => {});
     await read();
+    // A list with no pane holds each card's figures behind the card's tab.
+    if (!ids.length) {
+      for (const card of await page.locator("[data-event-id] [data-row-control][aria-expanded=false]").all())
+        await card.click({ timeout: 1000 }).catch(() => {});
+      for (const tab of await page.locator("[data-event-id] [role=tab]", { hasText: "Figures" }).all())
+        await tab.click({ timeout: 1000 }).catch(() => {});
+      await read();
+    }
   } catch (e) {
     fail(`${name}: ${e.message.split("\n")[0]}`);
   }

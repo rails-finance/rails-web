@@ -8,7 +8,7 @@ import { formatDateLong } from "@/lib/date";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { weiNumber, type LidoHistoryRow, type LidoTransferKind } from "@/lib/lido/history";
-import { lidoTransferBullets } from "@/lib/lido/explainer-clauses";
+import { lidoTransferBullets, short } from "@/lib/lido/explainer-clauses";
 import { STETH, WSTETH } from "@/lib/lido/types";
 import { HISTORY, num } from "@/lib/lido/words";
 
@@ -18,10 +18,12 @@ const WORDS = {
   stake_value: "stETH and wstETH on Ethereum",
   wallet: "Wallet",
   copy_wallet: "Copy the wallet's address",
+  sender: "Sender",
+  copy_sender: "Copy the sender's address",
+  recipient: "Recipient",
+  copy_recipient: "Copy the recipient's address",
   description: (wallet: string, day: string) => `One stETH or wstETH transfer of the Lido wallet ${wallet}, on ${day}.`,
 };
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The wallet's Lido page. */
 export const lidoWalletHref = (wallet: string) => `/ethereum/lido/${wallet.toLowerCase()}`;
@@ -73,6 +75,17 @@ export const lidoExplorer: ExplorerAdapter<LidoEventPageInput> = {
           copy: WORDS.copy_wallet,
           href: lidoWalletHref(wallet),
         },
+        ...(kind === "received" || kind === "sent"
+          ? [
+              {
+                key: "counterparty",
+                label: kind === "sent" ? WORDS.recipient : WORDS.sender,
+                value: row.counterparty.toLowerCase(),
+                mono: true,
+                copy: kind === "sent" ? WORDS.copy_recipient : WORDS.copy_sender,
+              },
+            ]
+          : []),
       ],
       ...slot,
       blockNumber: event.blockNumber,

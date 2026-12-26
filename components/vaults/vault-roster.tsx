@@ -47,7 +47,7 @@ import type { ChainId } from "@/lib/shared/chains";
 import type { BaseListFilters } from "@/lib/shared/list-filter";
 import { notifyUrlChanged, useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { INLINE_LINK, PAGE_LINK } from "@/lib/shared/ui-grammar";
-import { vaultRosterShownProv } from "@/lib/vaults/roster-provenance";
+import { PRESET_NOTE, vaultRosterShownProv } from "@/lib/vaults/roster-provenance";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { vaultDisplayName, type VaultSummary } from "@/lib/vaults/summary";
 import type { VaultYield } from "@/lib/vaults/yield";
@@ -129,7 +129,15 @@ export function VaultRoster({
   receiptsOf: (v: VaultSummary) => VaultRowReceipts;
   hooksOf?: (v: VaultSummary) => Record<string, string>;
   /** The empty count's receipt; absent, the count states none (ui-jobs 538). */
-  emptyCountProv?: (count: number) => Provenance;
+  emptyCountProv?: (
+    count: number,
+    rest: {
+      /** Vaults listed: the roster's, or those in Focus. */
+      listed: number;
+      funded: number;
+      unread: number;
+    },
+  ) => Provenance;
   head: VaultRosterHead;
   /** The query string the page was served with: the preset, the sort and
    *  `?asset=` on first paint, before the roster reads the live URL. */
@@ -342,7 +350,7 @@ export function VaultRoster({
 
   // The criteria the counts line's receipt names.
   const criteria = [
-    ...(presetOn ? [presetParts.join(" or ") + " (the preset; a vault with neither signal is kept)"] : []),
+    ...(presetOn ? [`${presetParts.join(" or ")} ${PRESET_NOTE}`] : []),
     ...all
       .filter((f) => (filters[f.id]?.length ?? 0) > 0)
       .map((f) => `${f.label}: ${filters[f.id].map(f.labelOf).join(", ")}`),
@@ -481,7 +489,11 @@ export function VaultRoster({
             <DisclosureChevron isOpen={emptyOpen} />
             <span data-figure="empty-count">
               {withProv(
-                emptyCountProv?.(emptyRows.length),
+                emptyCountProv?.(emptyRows.length, {
+                  listed: vaults.length,
+                  funded: funded.length,
+                  unread: unread.length,
+                }),
                 emptyRows.length === 1
                   ? `1 vault holds nothing ${atBlock}`
                   : `${n(emptyRows.length)} vaults hold nothing ${atBlock}`,

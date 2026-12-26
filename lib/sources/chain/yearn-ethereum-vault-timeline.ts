@@ -91,6 +91,7 @@
 // this lane answered and a refusal over a strictly smaller answer says nothing
 // about size.
 
+import { laneWords } from "@/lib/shared/logs-lane";
 import { parseAbi, type PublicClient } from "viem";
 import { chainLogsClient, servingLogsRpcEnv } from "./rpc";
 import {
@@ -328,7 +329,7 @@ export async function loadYearnEthereumVaultTimeline(
       logsOut: outLogs.length,
       refetched,
       refetchDiffered,
-      lane,
+      lane: laneWords(lane),
       fromBlock: from,
       toBlock: opts.blockNumber,
     };

@@ -44,10 +44,6 @@ test("an event's converted balance is none at the threshold and stands past it",
   assert.equal(past.convAfter, llamalendConverted(Number(PAST) / 1e18));
 });
 
-test("a balance the read did not state stays unstated", () => {
-  assert.equal(figures(null, REAL).convBefore, null);
-});
-
 test("what a liquidation took is read by the same rule", () => {
   assert.equal(convertedTakenOf({ ...CTX, convertedTaken: "0.000000000001" }), 0);
   assert.equal(convertedTakenOf({ ...CTX, convertedTaken: "-0.0000000000011" }), 0.0000000000011);

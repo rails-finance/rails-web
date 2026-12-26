@@ -44,12 +44,11 @@ export function fmtPrice(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
 }
 
-const n = (raw: string | null | undefined, decimals: number): number | null =>
-  raw == null ? null : Number(raw) / 10 ** decimals;
+const n = <T extends string | null>(raw: T, decimals: number) =>
+  (raw == null ? null : Number(raw) / 10 ** decimals) as T extends string ? number : null;
 
 /** What the AMM held converted: a dust balance is nothing. */
-const sold = (raw: string | null | undefined, decimals: number): number | null =>
-  raw == null ? null : llamalendConverted(n(raw, decimals));
+const sold = (raw: string, decimals: number): number => llamalendConverted(n(raw, decimals));
 
 /** The converted token a liquidation's log states it took, dust as nothing. */
 export const convertedTakenOf = (ctx: LlamalendContext): number =>
@@ -113,12 +112,13 @@ export interface LlamalendEventFigures {
   hadLoan: boolean;
   /** It has one at the event's block. */
   hasLoan: boolean;
-  collBefore: number | null;
-  collAfter: number | null;
-  convBefore: number | null;
-  convAfter: number | null;
-  debtBefore: number | null;
-  debtAfter: number | null;
+  /** The balances: 0 with no loan. */
+  collBefore: number;
+  collAfter: number;
+  convBefore: number;
+  convAfter: number;
+  debtBefore: number;
+  debtAfter: number;
   healthBefore: number | null;
   healthAfter: number | null;
   n1Before: number | null;
@@ -188,7 +188,7 @@ const REL_EPS = 1e-9;
 /** Collateral the AMM sold between the last stated balance and this event's
  *  block − 1 (positive), or null when there is none to state. */
 export function soldSincePrevious(prev: LlamalendPreviousStated | null | undefined, f: LlamalendEventFigures) {
-  if (!prev || f.collBefore == null || !f.hadLoan) return null;
+  if (!prev || !f.hadLoan) return null;
   const gap = prev.collateral - f.collBefore;
   if (gap <= Math.max(prev.collateral * REL_EPS, 1e-12)) return null;
   return gap;
