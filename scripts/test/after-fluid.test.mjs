@@ -94,7 +94,6 @@ test("with no price at the event the day's close stands, and the reason leaves r
   assert.ok(
     got.lineSays.some((s) => s.startsWith("WBTC priced at the vault oracle's price of 15 Nov 2025, the nearest")),
   );
-  assert.deepEqual(got.unread, none("WBTC not loaded"));
 });
 
 test("an emptied position needs no price, and one that never borrowed is in its collateral", () => {

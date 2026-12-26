@@ -11,7 +11,6 @@ import type { Provenance } from "@/components/shared/provenance";
 import { colAfterProv, debtAfterProv, liqSettledProv, type FluidCoords } from "@/lib/fluid/event-provenance";
 import { coordsFor } from "@/lib/fluid/explainer-clauses";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
-import { listWords } from "@/lib/shared/flows-sum";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { priceOperand } from "@/lib/shared/price-operand";
 import { isFluidEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -27,14 +26,14 @@ export interface FluidChartUnit {
 const UNSTATED = "not stated by this event";
 const none = (why: string): AfterRead => ({ status: "none", why });
 
-/** The position right after `event`, in the chart's unit. */
+/** The position right after `event`, in the chart's unit. An amount whose
+ *  decimals were not read leaves the page with no chart, and no unit. */
 export function fluidAfter(event: BaseActivityEvent, { unit, borrower }: FluidChartUnit): AfterRead {
   // A mint or a transfer moves the NFT, and its Figures state no balance.
   if (!isFluidEvent(event) || isNftMove(event.context.data)) return none(UNSTATED);
   const ctx = event.context.data;
   const after = fluidAfterOf(ctx);
   if (after.col == null || after.debt == null) return none(UNSTATED);
-  if (event.decimalsUnread?.length) return none(`${listWords(event.decimalsUnread.map((t) => t.label))} not loaded`);
   const coll = ctx.supplySymbol ?? "DEX shares";
   const debt = ctx.borrowSymbol ?? "DEX shares";
   const coords: FluidCoords = coordsFor(event);

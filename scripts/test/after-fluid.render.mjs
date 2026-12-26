@@ -91,6 +91,5 @@ process.stdout.write(
     lineSays: JSON.stringify(line.days).match(/WBTC (?:priced at|has no figure)[^"]*/g),
     emptiedNoPrice: fluidAfter(withData(gap, { colAfter: "0", debtAfter: "0" }), USDC),
     supplyOnly: beside(supplyOnly.at(-1), { unit: { symbol: "sUSDe", scale: 2 }, borrower: false }),
-    unread: fluidAfter({ ...last, decimalsUnread: [{ address: "0x01", label: "WBTC", noReload: true }] }, USDC),
   }),
 );
