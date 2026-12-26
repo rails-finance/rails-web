@@ -75,6 +75,8 @@ export interface CTokenLedgerData {
   /** Each market's USD price at an event's block, keyed "block:market",
    *  where the page read it for the panel (Compound V2): the price row's. */
   pricesAt?: ReadonlyMap<string, number> | null;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
 }
 export const CTokenLedgerContext = createContext<CTokenLedgerData | null>(null);
 
@@ -399,7 +401,9 @@ export function useCTokenLedgerCells(
         key: side,
         label: SIDE_NAME[side],
         changed: pending,
-        value: pending ? {} : { unread: unreadBalanceTip(model ? "done" : focus.read, focus.unread != null) },
+        value: pending
+          ? {}
+          : { unread: unreadBalanceTip(model ? "done" : focus.read, focus.unread != null, data.unread) },
       })),
       ledgers,
     };

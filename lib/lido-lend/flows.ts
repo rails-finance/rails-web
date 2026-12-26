@@ -46,6 +46,23 @@ export function storedPrice(r: LidoLendTimelineRow, m: LidoLendMarket): number |
   return p != null && p > ZERO ? Number(p) / 10 ** (36 + m.loan.decimals - m.collateral.decimals) : null;
 }
 
+/** The rows that leave another side of the position holding something: each
+ *  states its side alone. */
+export function lidoLendOtherSideHeld(rows: readonly LidoLendFlowRow[]): Set<string> {
+  const holds = new Map<string, boolean>();
+  const out = new Set<string>();
+  for (const { id, row: r } of lidoLendInOrder(rows)) {
+    if (r.side === "market" || r.side === "account") continue;
+    const left = { borrow: [r.coll_after, r.bsh_after, r.debt_after], lend: [r.ssh_after], vault: [r.vsh_after] };
+    holds.set(
+      r.side,
+      left[r.side].some((v) => (big(v) ?? ZERO) > ZERO),
+    );
+    if ([...holds].some(([side, held]) => held && side !== r.side)) out.add(id);
+  }
+  return out;
+}
+
 /** A vault row's shares at the vault's rate at the end of its transaction,
  *  in loan units; null where the row carries no rate. */
 function vaultValue(r: LidoLendTimelineRow, shares: bigint, m: LidoLendMarket): number | null {

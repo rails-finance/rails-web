@@ -49,6 +49,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
 import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
+import { noneWords } from "@/lib/shared/after-totals";
 import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -112,6 +113,7 @@ import {
   dayStart,
   formatFlowToken,
   formatFlowUsd,
+  leavesAt,
   oldPriceAt,
   partialAt,
   type FlowModel,
@@ -1294,6 +1296,10 @@ export function CombinedFlows({
       }
     : null;
   const eventsOnlyHelp = lifetimeFlowsStackContent({ events: marks, charts: null });
+  const leaves = useMemo(
+    () => [...model.unsure.keys(), model.liveStop].map((s) => leavesAt(model, s, "collateral")).find((x) => x != null),
+    [model],
+  );
   const stackHelp = lifetimeFlowsStackContent({
     events: marks,
     underBars: joined,
@@ -1303,6 +1309,7 @@ export function CombinedFlows({
       unit: lineUnitWords(model),
       line: valueLineWords(model),
       ...(model.unseenDebt ? { atLeast: model.unseenDebt.why } : {}),
+      ...(leaves ? { leaves } : {}),
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
@@ -1381,6 +1388,7 @@ export function CombinedFlows({
   );
 
   /** A side's figure at the cursor, a label on the value scale. */
+  const leavesHere = readHead.collateral.bar[0]?.leaves;
   const valueLabel = (side: "collateral" | "debt") => {
     const st = readHead[side];
     const unit = unitOf(model, side);
@@ -1434,6 +1442,17 @@ export function CombinedFlows({
         >
           <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
           At least this much {model.labels.debt.toLowerCase()}
+        </p>
+      )}
+      {/* The same for a part of the collateral left out, on the days that leave one out. */}
+      {leaves && !noBars && (
+        <p
+          className={`flex items-center gap-1.5 text-[10px] font-semibold leading-none text-blue-600 dark:text-blue-400 ${lineReady && leavesHere ? "" : "invisible"}`}
+          data-flow-line-without=""
+          data-anatomy="F4.3"
+        >
+          <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
+          Without {(leavesHere ?? leaves).what}
         </p>
       )}
       <StripSlider
@@ -1534,7 +1553,7 @@ export function CombinedFlows({
       after={
         eventAfter &&
         (eventAfter.read.status === "none"
-          ? { why: eventAfter.read.why }
+          ? { why: noneWords(eventAfter.read, model) }
           : {
               why: null,
               of: eventAfter.read.of,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import type { MorphoChainTimelineResult } from "@/lib/sources/chain/morpho-blue-events";
 import { loadMorphoEventsFromChain } from "@/lib/sources/chain/morpho-blue-events";
 import { loadMorphoEventsFromIndex } from "@/lib/sources/api/morpho-base-timeline";
@@ -29,9 +29,13 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 //
 // Node runtime — the readers are server-only (RPC endpoints live in env).
 
-/** A token whose decimals did not load, named outside the drawn events. */
+/** A token whose decimals failed to load, named outside the drawn events. */
 const unreadElsewhere = (r: MorphoChainTimelineResult) =>
-  r.positions.some((p) => p.loanDecimalsUnread || p.collateralDecimalsUnread);
+  r.positions.some(
+    (p) =>
+      decimalsFailed({ decimalsUnread: p.loanDecimalsUnread, noDecimals: p.loanNoDecimals }) ||
+      decimalsFailed({ decimalsUnread: p.collateralDecimalsUnread, noDecimals: p.collateralNoDecimals }),
+  );
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

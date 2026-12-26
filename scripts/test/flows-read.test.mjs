@@ -46,6 +46,12 @@ test("the tip says why the balance is not known", () => {
   assert.match(unreadBalanceTip("done"), /does not state this balance/);
 });
 
+test("a failed read that got the history names what it did not get", () => {
+  const what = "the decimals of WETH were";
+  assert.match(unreadBalanceTip("failed", false, what), /^The decimals of WETH were not read, so/);
+  assert.match(oneAssetNote("USDC", true, "failed", false, what).tip, /alone\. The decimals of WETH were not read, so/);
+});
+
 test("a reload is offered only where no button reads again", () => {
   assert.match(unreadBalanceTip("failed"), /Reload to try again\.$/);
   assert.doesNotMatch(unreadBalanceTip("failed", true), /Reload/);

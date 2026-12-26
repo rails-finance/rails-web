@@ -364,8 +364,8 @@ for (const name of MODE_NAMES) {
       const G = 10 ** m.unit!.scale;
       assert.ok(f.live, `${name}: a live read`);
       assert.ok(Math.abs(end.debt.now / G - f.live.debt) < 1e-6 * Math.max(1, f.live.debt), `${name}: debt now`);
-      const withConv = isStored(name);
-      const collNow = f.live.coll * f.live.price + (withConv ? (f.live.converted ?? 0) : 0);
+      // Today counts what the live read states the AMM holds, stored at the events or not.
+      const collNow = f.live.coll * f.live.price + (f.live.converted ?? 0);
       assert.ok(Math.abs(end.collateral.now / G - collNow) < 1e-6 * Math.max(1, collNow), `${name}: collateral now`);
     }
   });
@@ -593,10 +593,14 @@ test("a row with no after-image takes the archive's read at its block, which the
   assert.equal(last.ev.kind, "liquidation");
   assert.ok(last.ev.read);
   assert.ok(last.coll < 0.01, `${last.coll} WETH after it`);
-  // Since, the AMM bought back about 0.0001 WETH: under a dollar.
-  assert.ok(
-    (t.live.pending ?? []).every((x) => x.bucket === LL.boughtBack && x.usd! < rp.grain),
-    "dust since",
+  // Since, the AMM bought back about 0.0001 WETH: under a dollar. The 0.69 crvUSD it holds
+  // comes in today from the live read.
+  assert.deepEqual(
+    t.live.pending?.map((x) => [x.bucket, x.usd! < rp.grain]),
+    [
+      [LL.boughtBack, true],
+      [LL.softReceived, true],
+    ],
   );
 });
 

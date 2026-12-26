@@ -6,6 +6,8 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import { priceUnread } from "@/components/shared/sheet-unread";
+import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { ChainId } from "@/lib/shared/chains";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
@@ -230,8 +232,9 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
 }
 
 /** The row, and the outcome's line under it. */
-export function EventPriceRow({ price }: { price: EventCardPrice }) {
+export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
   const todayOf = useTodayBasisPrices();
+  const price = useUnreadTokens() ? priceUnread(stated) : stated;
   if (!hasPriceRow(price)) return null;
   const { gas, prices, outcome } = price;
   const claimable = outcome?.claimable;

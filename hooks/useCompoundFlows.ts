@@ -54,6 +54,7 @@ import { cometCardLines, cometHealthReader, cometHealthSource, cometTodayRead } 
 import { cardLevels } from "@/lib/shared/flows-health";
 import { useFlowsHealth, type HealthReader } from "@/hooks/useFlowsHealth";
 import { useCometFactorChanges } from "@/hooks/useFactorChanges";
+import { decimalsWere } from "@/lib/shared/decimals-unread";
 import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
 import { withChanges } from "@/lib/shared/flows-changes";
 
@@ -98,6 +99,8 @@ const NO_COLLATERAL: ReadonlyMap<string, { asset: string; symbol: string }> = ne
 export function useCompoundFlows(p: CompoundFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
   focus: FlowFocusValue;
   facts: CompoundFlowFacts | null;
   /** The blocks whose prices the page asks for, in words. */
@@ -145,6 +148,11 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   const bare = useMemo(
     () => (source ? compoundFlowEvents(source, market.baseToken, market.baseDecimals) : []),
     [source, market.baseToken, market.baseDecimals],
+  );
+  // Collateral amounts with no scale draw no chart; the base's figures stand.
+  const unscaled = useMemo(
+    () => [...new Map(bare.flatMap((e) => (e.unread ? [[e.unread.address, e.unread] as const] : []))).values()],
+    [bare],
   );
   const { fixturePrices, viewed } = p;
   const viewedBlock = useMemo(
@@ -306,8 +314,11 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [replay, opts],
   );
   const replayed = useMemo(
-    () => (rows && opts && (dailySettled || rows.length === 0) ? compoundFlowTimeline(rows, opts) : null),
-    [rows, opts, dailySettled],
+    () =>
+      rows && opts && unscaled.length === 0 && (dailySettled || rows.length === 0)
+        ? compoundFlowTimeline(rows, opts)
+        : null,
+    [rows, opts, unscaled, dailySettled],
   );
   // The health view (ui-jobs 328, ruling 15): each collateral's liquidate
   // factor at the day's last event, the card's read today.
@@ -363,7 +374,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     () => withChanges(healthTimeline, changes, changesUnavailable),
     [healthTimeline, changes, changesUnavailable],
   );
-  const focusEvents = useMemo(() => (replay ? compoundFocusEvents(replay) : []), [replay]);
+  const focusEvents = useMemo(
+    () => (replay && unscaled.length === 0 ? compoundFocusEvents(replay) : []),
+    [replay, unscaled],
+  );
   const facts = useMemo(
     () => (replay ? compoundFlowFacts(replay, dailyPrices ? "store" : "carried") : null),
     [replay, dailyPrices],
@@ -371,9 +385,11 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : now == null || (source != null && priced == null) || (rows != null && rows.length > 0 && !dailySettled)
-        ? "reading"
-        : "done";
+      : unscaled.length > 0 && rows != null
+        ? "failed"
+        : now == null || (source != null && priced == null) || (rows != null && rows.length > 0 && !dailySettled)
+          ? "reading"
+          : "done";
   const tied = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   // The viewed event has no dollars because its block was not read. Arbitrum
   // has no stored prices and asks twice already.
@@ -393,5 +409,15 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [tied, priceUnread, askViewed],
   );
   const asksFor = cometAsksFor(p.deployment, COMPOUND_PRICE_READS);
-  return { timeline, read, focus, facts, asksFor, replay, over, noReader: reader == null };
+  return {
+    timeline,
+    read,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}),
+    focus,
+    facts,
+    asksFor,
+    replay,
+    over,
+    noReader: reader == null,
+  };
 }

@@ -59,6 +59,8 @@ export interface PositionFlows
   again?: () => void;
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
+  /** A reload would not read it either. */
+  noReload?: boolean;
   /** The same history over these events alone, by event id. This page does not
    *  read it: under a filter the strip takes its days from the list
    *  (lib/shared/match-days.ts). */
@@ -151,6 +153,7 @@ export function PositionPage({
                         read={flows.read}
                         again={flows.ask ?? flows.again}
                         unread={flows.unread}
+                        noReload={flows.noReload}
                         daysOnly={flows.timeline?.daysOnly != null}
                         building={flows.building}
                         explanation={flows.explanation}

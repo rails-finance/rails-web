@@ -48,6 +48,7 @@ import { decodeEventLog, encodeEventTopics, parseAbi } from "viem";
 import { chainBatchClient, chainLogsClient } from "./rpc";
 import { resolveBlockTimestamps, resolveTxSenders } from "./sweep-metadata";
 import { addressTopic, splitCoverage, sweepLogs, type BlockRange, type RawLog } from "./log-sweep";
+import { decimalsUnreadFlag } from "./erc20-meta";
 import { resolveV3Tokens, scaleV3, flowV3, type V3TokenMeta } from "./aave-v3-tokens";
 import { bucketsOf, type BoundaryStateLine, type TimelineCutSummary } from "@/lib/shared/timeline-boundary";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -221,6 +222,8 @@ export interface ChainLifetimeFlows {
   /** Set when the token's `decimals` did not load: every figure on this entry
    *  is scaled by the 18 stand-in and is not stated. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
   /** The highest running PRINCIPAL the replay recorded on each axis — the
    *  closed card's "peak" figures. Principal because the replay
    *  sums emitted amounts; the interest that accrued between events is not
@@ -871,7 +874,8 @@ export function replayAaveV3Rows(p: AaveV3ReplayInput): AaveV3ChainTimelineResul
       lifetime.set(symbol, cur);
     }
     if (address && !cur.address) cur.address = address;
-    if (address && meta(address)?.unresolved) cur.decimalsUnread = true;
+    const m = address ? meta(address) : null;
+    if (m) Object.assign(cur, decimalsUnreadFlag(m));
     return cur;
   };
   // The highest balance on each axis — the principal after every bump, and

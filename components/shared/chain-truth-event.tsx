@@ -939,8 +939,7 @@ export function ChainTruthRow({
     // On a redemption or a liquidation the word alone carries the tone; the
     // leg labels read muted.
     const toneClass = d.tone === "caution" && !adverse ? "text-tone-caution" : "text-rb-500";
-    // A token whose decimals did not load states no amount, at any width:
-    // the spine draws no flank for it either.
+    // A token whose decimals did not load states no amount, at any width.
     const unread = unreadOf(d.address, d.symbol);
     if (unread)
       return (

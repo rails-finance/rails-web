@@ -141,7 +141,7 @@ export function PlaceLine({
             <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
             {(charts || chartsMark) && (
               // Clear of the X above it, it may run past the title's column.
-              <div className="-mx-8 flex h-4 items-center justify-center gap-x-2 whitespace-nowrap text-xs leading-4 text-rb-500">
+              <div className="-mx-8 flex min-h-4 flex-wrap items-center justify-center gap-x-2 whitespace-normal text-center text-xs leading-4 text-rb-500">
                 {charts && <span data-strip-note="">{charts}</span>}
                 {chartsMark}
               </div>

@@ -271,7 +271,8 @@ async function applyOverlay(
 
     const serverHead = serverHeadStampAt(chainId, blockNumber);
     rows.forEach((r, i) => {
-      const shareDecimals = r.shareDecimals ?? 18;
+      const inShares = (raw: bigint) =>
+        r.shareDecimals == null ? { raw: raw.toString(), value: null } : amount(raw, r.shareDecimals);
       const asset = assetOf.get(r.vault) ?? null;
       r.asset = asset ? { address: asset.address, symbol: asset.symbol, decimals: asset.decimals } : null;
       r.firstSeenAt = stamps.get(r.census.firstBlock) ?? null;
@@ -288,9 +289,9 @@ async function applyOverlay(
       const live: VaultPositionLive = {
         blockNumber: Number(blockNumber),
         head: serverHead,
-        shares: amount(b, shareDecimals),
+        shares: inShares(b),
         claim: claim == null || asset == null ? null : amount(claim, asset.decimals),
-        totalSupply: supply == null ? null : amount(supply, shareDecimals),
+        totalSupply: supply == null ? null : inShares(supply),
         live: b > BigInt(0),
       };
       r.live = live;
@@ -442,7 +443,9 @@ export async function GET(request: NextRequest) {
       // The overlay is a head read, so this response is only as cacheable as
       // the block it names — the listing TTL (60s) is roughly five blocks, and
       // the page states the block it read at.
-      { headers: proxyCacheControl(response, LISTING_CACHE_CONTROL) },
+      {
+        headers: proxyCacheControl(response, LISTING_CACHE_CONTROL),
+      },
     );
   } catch (error) {
     console.error("Error fetching vault positions from backend:", error);

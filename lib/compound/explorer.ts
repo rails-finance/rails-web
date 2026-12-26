@@ -68,14 +68,15 @@ export function compoundEventHeading(event: BaseActivityEvent, deployment: Compo
 
 /** The browser title's last words (rails-ops decision 0045, "Ruled since"):
  *  the Explanation's first sentence, which the card's teaser and the page's
- *  h1 state, else the heading. `events`: the timeline's events, for the
+ *  h1 state, else the heading; the heading too where a token's decimals
+ *  were not read, which leaves its amount out. `events`: the timeline's events, for the
  *  absorb-leg seam. Read on the server. */
 export function compoundEventTabWords(
   event: BaseActivityEvent,
   deployment: CompoundDeployment,
   events: readonly BaseActivityEvent[],
 ): string {
-  if (!isCompoundEvent(event)) return compoundEventHeading(event, deployment);
+  if (!isCompoundEvent(event) || event.decimalsUnread?.length) return compoundEventHeading(event, deployment);
   const ctx = event.context.data;
   const self = event as CompoundEvent;
   const siblings = events.filter((e): e is CompoundEvent => e.txHash === event.txHash && isCompoundEvent(e));

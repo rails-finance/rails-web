@@ -6,6 +6,7 @@
 // Pure, so scripts/test/aave-v3-usd-receipt.test.mjs asserts the arithmetic.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { readRowsNote, type ReserveRead } from "@/lib/aave-family/reserve-read";
 import { holderUsdReceipt, shownPrice, priceText } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, aaveV3BlocksNote, AAVE_V3_FACE_NOTE, type AaveV3Face } from "./price-notes";
 import { numberText } from "@/lib/utils/format";
@@ -15,6 +16,8 @@ export interface AaveV3UsdReserve {
   address: string;
   amount: number;
   decimalsUnread?: true;
+  /** Where the amount comes from, where that is not the index. */
+  read?: ReserveRead;
 }
 
 /** What a card hands a receipt: the reserves, the prices and the two blocks. */
@@ -59,20 +62,27 @@ export function aaveV3UsdReceipt(o: {
     legs.push({
       token: r.symbol,
       amount: r.amount,
-      amountNote: o.amountNote(r.symbol),
+      amountNote: r.read?.note ?? o.amountNote(r.symbol),
+      ...(r.read ? { amountKind: { kind: "chain" as const, pclass: "state" as const } } : {}),
       price,
       priceNote: aaveV3PriceNote(o.oracle.name, r.symbol, rows.priceBlock),
       priceContract: o.oracle,
     });
   }
-  const caveat = [o.note, aaveV3BlocksNote(rows.balanceBlock, rows.priceBlock), AAVE_V3_FACE_NOTE[rows.face]]
+  const caveat = [
+    o.note,
+    // The balances' block is the index's.
+    live.every((x) => x.read) ? "" : aaveV3BlocksNote(rows.balanceBlock, rows.priceBlock),
+    readRowsNote(live),
+    AAVE_V3_FACE_NOTE[rows.face],
+  ]
     .filter(Boolean)
     .join(" ");
   const { prov, usd } = holderUsdReceipt({
     what: o.what,
     legs,
     block: rows.priceBlock ?? null,
-    via: o.via,
+    via: live.some((x) => x.read) ? "balance × IAaveOracle getAssetPrice" : o.via,
     caveat: caveat || undefined,
   });
   return { prov: { ...prov, contract: o.oracle }, usd };

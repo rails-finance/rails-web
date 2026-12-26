@@ -31,12 +31,13 @@ import {
   type CompoundPreviousRow,
 } from "@/components/protocol/compound/compound-absorb-breakdown";
 import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } from "@/lib/compound/row-facts";
-import { compoundSideBalances, replayedIndex } from "@/lib/compound/flows";
+import { compoundSideBalances, replayedIndex, replayedUnread } from "@/lib/compound/flows";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { decimalSub } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { decimalsWere } from "@/lib/shared/decimals-unread";
 import { oneAssetNote, unreadBalanceTip } from "@/lib/shared/flows-read";
 import {
   baseAfterProv,
@@ -136,6 +137,10 @@ export function useCompoundCells({
   const focus = useFlowFocus();
   const flowsRead = focus?.model ? "done" : focus?.read;
   const rp = useContext(CompoundFlowReplayContext);
+  const noScale = rp ? replayedUnread(rp.replayed) : [];
+  const unscaled = noScale.length > 0 ? decimalsWere(noScale) : null;
+  // A reload reads nothing more from a contract that states no decimals.
+  const settled = unscaled != null && noScale.every((t) => t.noDecimals);
   const coords: CompoundCoords = {
     comet: m.comet,
     marketLabel: m.label,
@@ -374,7 +379,7 @@ export function useCompoundCells({
       // other collateral the account holds is the replay's to say.
       value:
         side === "collateral" && ledgerState === "absent"
-          ? { unread: unreadBalanceTip(flowsRead) }
+          ? { unread: unreadBalanceTip(flowsRead, settled, unscaled) }
           : { none: side === "debt" && ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "None" },
     };
   }
@@ -386,7 +391,7 @@ export function useCompoundCells({
     // the collateral it moved, or the base it lends.
     const alone =
       side === "collateral" && ledgerState === "absent" ? chainStats.find((st) => st.key === side)?.symbol : undefined;
-    const note = alone && oneAssetNote(alone, ctx.isBase, flowsRead);
+    const note = alone && oneAssetNote(alone, ctx.isBase, flowsRead, settled, unscaled);
     const c = note
       ? {
           ...drawn,

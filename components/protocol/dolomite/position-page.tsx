@@ -58,8 +58,8 @@ export function DolomitePositionPage({
 }: DolomitePositionPageProps) {
   // What each card's ledger and Figures read: the account after each event.
   const ledger = useMemo<CTokenLedgerData>(
-    () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS }),
-    [flows.states],
+    () => ({ states: flows.states, brand: "Dolomite", words: LEDGER_WORDS, unread: flows.unread }),
+    [flows.states, flows.unread],
   );
   const after = useReplayReadAfter(flows.states, flows.focus);
   const around = (list: ReactNode) => (

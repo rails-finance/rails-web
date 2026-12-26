@@ -9,6 +9,8 @@
 // stated in the vault's own debt-token unit, and the preamble says so. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
+import { fluidUnscaled } from "@/lib/fluid/asset-catalog";
+import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import { priceFallText } from "@/lib/shared/price-fall";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
@@ -37,6 +39,8 @@ export interface FluidPositionMarkdownArgs {
   generatedAt: Date;
 }
 
+/** An amount of the index's row. */
+const stored = (v: string): string => (fluidUnscaled(v) ? NOT_LOADED_CELL : amt(Number(v)));
 const pct = (f: number, d = 1) => `${num(f * 100, d)}%`;
 
 export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string {
@@ -70,8 +74,8 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
   lines.push("");
 
   if (view.status !== "open" && !live) {
-    lines.push(`- **Peak collateral:** ${amt(Number(view.peakCol))} ${colSym}`);
-    lines.push(`- **Peak debt:** ${amt(Number(view.peakDebt))} ${debtSym}`);
+    lines.push(`- **Peak collateral:** ${stored(view.peakCol)} ${colSym}`);
+    lines.push(`- **Peak debt:** ${stored(view.peakDebt)} ${debtSym}`);
     lines.push("");
   } else if (live) {
     lines.push(`## Position (settled live at block ${live.blockNumber})`);
@@ -132,8 +136,8 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
       : "the Σ replay (interest-blind between events)";
     lines.push(`## Position (${basis} — the live read didn't land)`);
     lines.push("");
-    lines.push(`- **Collateral:** ${amt(Number(view.settled?.supply ?? view.colNet))} ${colSym}`);
-    lines.push(`- **Debt:** ${amt(Number(view.settled?.borrow ?? view.debtNet))} ${debtSym}`);
+    lines.push(`- **Collateral:** ${stored(view.settled?.supply ?? view.colNet)} ${colSym}`);
+    lines.push(`- **Debt:** ${stored(view.settled?.borrow ?? view.debtNet)} ${debtSym}`);
     lines.push("");
   }
 
@@ -258,9 +262,12 @@ function timelineTable(
     const bears = d.eventType !== "mint" && d.eventType !== "transfer";
     const colAfter = bears ? bal(d.colAfter) : "—";
     const debtAfter = bears ? bal(d.debtAfter) : "—";
+    const colRead = !unreadToken(e, d.supplySymbol);
+    const debtRead = !unreadToken(e, d.borrowSymbol);
+    const cell = (read: boolean, v: string) => (read || v === "—" || v === "0" ? v : NOT_LOADED_CELL);
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${colD} | ${debtD} | ${colAfter} | ${debtAfter} | ` +
-        `${sign(d.colInterestSincePrevious)} | ${sign(d.debtInterestSincePrevious)} |${txTail(e)}`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${cell(colRead, colD)} | ${cell(debtRead, debtD)} | ${cell(colRead, colAfter)} | ${cell(debtRead, debtAfter)} | ` +
+        `${cell(colRead, sign(d.colInterestSincePrevious))} | ${cell(debtRead, sign(d.debtInterestSincePrevious))} |${txTail(e)}`,
     );
   });
   out.push("");

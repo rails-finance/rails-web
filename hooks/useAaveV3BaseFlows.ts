@@ -45,6 +45,7 @@ import {
   type AaveBaseFlowAnswer,
 } from "@/lib/api/fetch-aave-base-flows";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
+import { decimalsWere, unreadTokensIn } from "@/lib/shared/decimals-unread";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { AaveHealthSource } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth } from "@/hooks/useAaveFamilyHealth";
@@ -139,6 +140,8 @@ export interface AaveV3BaseFlowsFacts {
 export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
   /** The server is building the history in the background (rows stored of
    *  rows); the hook asks again until it answers. */
   building: FlowsBuilding | null;
@@ -202,7 +205,10 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
     };
   }, [needRead, fetchAll, family, wallet, elided, routeless, fixture]);
 
-  const source = p.pending ? null : (p.wholeEvents ?? fetched.events);
+  const history = p.pending ? null : (p.wholeEvents ?? fetched.events);
+  // Amounts with no scale draw nothing and add up to nothing.
+  const unscaled = useMemo(() => (history ? unreadTokensIn(history) : []), [history]);
+  const source = unscaled.length > 0 ? null : history;
   const route = p.pending || p.wholeEvents ? null : fetched.route;
 
   // The reserves the history names, and its first day, for the store's read.
@@ -429,14 +435,23 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
   }, [replay, live, dailyPrices, route, routeReady, opts]);
   const state: FlowsRead = p.pending
     ? "reading"
-    : p.wholeEvents == null && fetched.read !== "done"
-      ? fetched.read
-      : now == null ||
-          (source != null && source.length > 0 && !dailySettled) ||
-          (route != null && route.days.length > 0 && !dailySettled)
-        ? "reading"
-        : "done";
-  return { timeline, read: state, building: state === "reading" ? fetched.building : null, focus, facts };
+    : unscaled.length > 0
+      ? "failed"
+      : p.wholeEvents == null && fetched.read !== "done"
+        ? fetched.read
+        : now == null ||
+            (source != null && source.length > 0 && !dailySettled) ||
+            (route != null && route.days.length > 0 && !dailySettled)
+          ? "reading"
+          : "done";
+  return {
+    timeline,
+    read: state,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}),
+    building: state === "reading" ? fetched.building : null,
+    focus,
+    facts,
+  };
 }
 
 /** The page's side of `needFrom`: the oldest event the timeline holds (the

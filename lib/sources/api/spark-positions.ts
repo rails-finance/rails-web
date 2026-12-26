@@ -14,6 +14,7 @@
 // spark_position_chain sweep hasn't covered the wallet); risk is read live on
 // the position page.
 
+import type { ReserveRead } from "@/lib/aave-family/reserve-read";
 import type { StoredValues } from "@/lib/shared/stored-listing";
 import { resolveErc20Meta, scaleRaw, decimalsUnreadFlag, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import {
@@ -42,11 +43,16 @@ export interface SparkReserveAmount {
   /** How `amountRaw` was obtained. `"reduced"` — the index's scaled-balance
    *  reduction (0008/0011): the current rebased balance, interest included, equal
    *  to aToken/variableDebtToken `balanceOf` at the indexed head. `"replayed"` —
-   *  an event-replay figure (only the PEAK lines, which are per-event maxima). */
-  balanceSource: "reduced" | "replayed";
+   *  an event-replay figure (only the PEAK lines, which are per-event maxima).
+   *  `"chain"` — the page's Pool read, for a debt the events do not show. */
+  balanceSource: "reduced" | "replayed" | "chain";
+  /** Where the amount comes from, where that is not the index. */
+  read?: ReserveRead;
   /** The token's `decimals` did not load (the RPC did not answer), so `amount`
    *  is scaled by a stand-in and the card states no amount for this reserve. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
   /** The wallet card holds this reserve as a scaled balance and no index was
    *  read to accrue it (lib/spark/scaled-accrual.ts): `amount` is 0 and the
    *  card draws "Not read" in its place. */

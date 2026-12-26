@@ -15,6 +15,8 @@ import { createContext, useContext, useState, useRef } from "react";
 import { fmtSpine } from "@/lib/shared/spine-format";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import { LinkedValue } from "@/components/shared/linked-value";
+import { UnreadDash } from "@/components/shared/not-loaded";
+import type { UnreadToken } from "@/lib/shared/types/event-shape";
 export { fmtSpine };
 
 // ── Timeline scale ─────────────────────────────────────────────────────
@@ -86,8 +88,11 @@ export function SpineVal({
   text,
   link,
   tight,
+  unread,
 }: {
   value?: string | number;
+  /** The token, where its decimals did not load: the figure reads "—". */
+  unread?: UnreadToken;
   side: "left" | "right";
   /** The pill node's flank (spine-column.tsx): the figure at text-base, 4px
    *  from its notch. */
@@ -117,6 +122,12 @@ export function SpineVal({
       ? "justify-self-end pr-5"
       : "justify-self-start pl-5";
   const sizeClass = tight ? "text-row" : "text-sm";
+  if (unread)
+    return (
+      <span className={`${sizeClass} font-semibold whitespace-nowrap ${sideClass}`}>
+        <UnreadDash token={unread} />
+      </span>
+    );
   if (onChange && typeof value === "number") {
     return (
       <span className={sideClass}>

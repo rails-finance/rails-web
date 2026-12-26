@@ -35,6 +35,7 @@ import { MORPHO_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
 import { withServerHead } from "@/lib/sources/api/lender-position-head";
 import { loadMakerVaultStateFromChain } from "@/lib/sources/chain/makerdao-position";
 import { auctionsSwitchedOff } from "@/lib/makerdao/auction-stop";
+import { fluidUnscaled } from "@/lib/fluid/asset-catalog";
 import { loadFluidPositionFromChain } from "@/lib/sources/chain/fluid-position";
 import { chainClient } from "@/lib/sources/chain/rpc";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -347,8 +348,8 @@ export const fluid: FamilyModule = {
       const col = Number(s.peakCol) || 0;
       const debt = Number(s.peakDebt) || 0;
       const parts = [
-        col > 0 ? amountText(col, s.supplySymbol) : null,
-        debt > 0 ? amountText(debt, s.borrowSymbol) : null,
+        fluidUnscaled(s.peakCol) ? `— ${s.supplySymbol}` : col > 0 ? amountText(col, s.supplySymbol) : null,
+        fluidUnscaled(s.peakDebt) ? `— ${s.borrowSymbol}` : debt > 0 ? amountText(debt, s.borrowSymbol) : null,
       ].filter(Boolean);
       return {
         ...base,

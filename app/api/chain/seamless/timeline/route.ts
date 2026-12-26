@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import type { AaveV3ChainTimelineResult } from "@/lib/sources/chain/aave-v3-events";
 import { loadAaveV3EventsFromChain } from "@/lib/sources/chain/aave-v3-events";
 import { loadAaveV3EventsFromIndex } from "@/lib/sources/api/aave-v3-base-timeline";
@@ -24,8 +24,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // and always carries `coverage` — a timeline drawn over a partial record
 // looks exactly like a complete one, so the page renders the verdict.
 
-/** A token whose decimals did not load, named outside the drawn events. */
-const unreadElsewhere = (r: AaveV3ChainTimelineResult) => r.lifetime.some((f) => f.decimalsUnread);
+/** A token whose decimals failed to load, named outside the drawn events. */
+const unreadElsewhere = (r: AaveV3ChainTimelineResult) => r.lifetime.some((f) => decimalsFailed(f));
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -34,6 +34,8 @@ export interface V3TokenMeta {
    *  such accessor — so `decimals` is the 18 stand-in. A transport failure is
    *  never cached; the next call asks again. */
   unresolved?: true;
+  /** The contract answered, and states no decimals (`Erc20Meta.noDecimals`). */
+  noDecimals?: true;
 }
 
 // Process-lifetime cache: a reserve's symbol/decimals never change, so resolve
@@ -84,7 +86,9 @@ export async function resolveV3Tokens(
       symbol,
       decimals: m && !m.unresolved ? m.decimals : 18,
       lt: (curated ? V3_LT_BY_ADDR[addr] : undefined) ?? null,
-      ...(m && !m.unresolved ? {} : { unresolved: true as const }),
+      ...(m && !m.unresolved
+        ? {}
+        : { unresolved: true as const, ...(m?.noDecimals ? { noDecimals: true as const } : {}) }),
     };
     // Only a read decimals is kept here; resolveErc20Meta's own cache holds
     // what the chain answered without one, so asking again costs no RPC.

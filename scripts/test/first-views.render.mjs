@@ -12,7 +12,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 globalThis.React = React;
 // The strings files (content/<protocol>/*.yaml), parsed as the app's loader
 // parses them (scripts/yaml-loader.cjs).
-const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+const require = createRequire(import.meta.url);
+/** Every element made, for the receipts its props hold. */
+let drawn = [];
+const runtime = require("react/jsx-runtime");
+for (const k of ["jsx", "jsxs"]) {
+  const make = runtime[k];
+  runtime[k] = (...args) => {
+    const el = make(...args);
+    drawn.push(el);
+    return el;
+  };
+}
+const { parseContent } = require("../yaml-loader.cjs");
 Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
@@ -79,6 +91,16 @@ const draw = (el) => {
     .replace(/\s+/g, " ")
     .trim();
   return { text, html };
+};
+
+/** The receipts of the debt's figures that `render` draws. */
+const debtReceipts = (render) => {
+  drawn = [];
+  render();
+  return drawn
+    .flatMap(({ props }) => (props?.info?.summary && !props.labelTip ? [props.info] : []))
+    .filter(({ summary }) => /^(Borrowed|USDC debt|DAI debt)/.test(summary))
+    .map(({ summary, via, source, inputs }) => ({ summary, via, block: source?.block ?? null, inputs }));
 };
 
 const T0 = 1_769_000_000;
@@ -1088,6 +1110,8 @@ const poolReserve = (symbol, address, decimals, debt) => ({
   debtBalanceRaw: String(debt) + "0".repeat(decimals),
 });
 const owedChain = { ...sparkChain, reserves: [poolReserve("USDC", USDC, 6, 12000)] };
+const bothOwedChain = { ...owedChain, totalDebtUsd: 24000 };
+const NO_USDC = { [WETH]: 3000, [DAI]: 1 };
 const v2Owed = {
   ...v2Chain,
   markets: v2Chain.markets.map((m) => (m.market === "dai" ? { ...m, borrowBalanceRaw: "12000" + "0".repeat(18) } : m)),
@@ -1464,6 +1488,14 @@ const oneCollProps = (extra) => ({
 
 process.stdout.write(
   JSON.stringify({
+    debtReceipts: {
+      aaveAlone: debtReceipts(() => aaveOpen({ borrows: [] }, owedChain)),
+      sparkAlone: debtReceipts(() => spark(sparkView({ borrows: [] }), owedChain)),
+      aaveBoth: debtReceipts(() => aaveOpen({}, bothOwedChain)),
+      sparkBoth: debtReceipts(() => spark(sparkView(), bothOwedChain)),
+      aaveUnpriced: debtReceipts(() => aaveOpen({ priceByAddress: NO_USDC }, bothOwedChain)),
+      sparkUnpriced: debtReceipts(() => spark(sparkView({ priceByAddress: NO_USDC }), bothOwedChain)),
+    },
     assetsParts,
     waits,
     liveStates,
@@ -1846,6 +1878,11 @@ process.stdout.write(
       events: [rowOf(24_400_001, { reserve: WETH, supplyAfter: "10" })],
     }),
     sparkUnlisted: spark(sparkView({ borrows: [] }), owedChain),
+    // 12,000 DAI by its events and 12,000 USDC by the read alone, priced and not.
+    aaveUnlistedPriced: aaveOpen({}, bothOwedChain),
+    sparkUnlistedPriced: spark(sparkView(), bothOwedChain),
+    aaveUnlistedUnpriced: aaveOpen({ priceByAddress: NO_USDC }, bothOwedChain),
+    sparkUnlistedUnpriced: spark(sparkView({ priceByAddress: NO_USDC }), bothOwedChain),
     sparkUnlistedClosed: spark(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null }),
       owedChain,

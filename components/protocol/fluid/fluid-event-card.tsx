@@ -198,6 +198,7 @@ export function FluidEventCard({ event, isLast, eventNumber, siblings, openedBy 
     facts: sheetFacts,
     eventId: event.id,
     addresses: { collateral: colRow.address, debt: debtRow.address },
+    unread: event.decimalsUnread,
   });
 
   const slots: EventCardSlots = {

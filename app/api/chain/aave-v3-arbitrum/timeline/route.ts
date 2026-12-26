@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { loadAaveV3ArbitrumTimeline } from "@/lib/sources/api/aave-v3-arbitrum-timeline";
 import { AAVE_V3_ARBITRUM_CHAIN_ID } from "@/lib/aave-v3-arbitrum/asset-catalog";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const data = await loadAaveV3ArbitrumTimeline(wallet, readerIpFromRequest(request));
     if (!data)
       return NextResponse.json({ error: "The history store did not answer", unavailable: true }, { status: 503 });
-    const unread = data.lifetime.some((f) => f.decimalsUnread);
+    const unread = data.lifetime.some((f) => decimalsFailed(f));
     return NextResponse.json(toTimelineWire(data, AAVE_V3_ARBITRUM_CHAIN_ID), {
       headers: timelineCacheHeaders(data.events, { "Cache-Control": CACHE_CONTROL }, unread),
     });

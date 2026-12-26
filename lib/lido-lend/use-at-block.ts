@@ -29,13 +29,18 @@ const urlOf = (marketId: string, block: number) => `/api/chain/lido-lend/at-bloc
 export const loadLidoLendAtBlock = (marketId: string, block: number): Promise<LidoLendAtBlockResponse | null> =>
   reads.load(urlOf(marketId, block));
 
-/** Read once the reader has rested on the event (hooks/usePageRead.ts). */
-export function useLidoLendAtBlock(marketId: string, block: number): LidoLendAtBlock {
+/** Whether the answer is in hand. */
+export const isLidoLendAtBlockHeld = (marketId: string, block: number): boolean =>
+  reads.get(urlOf(marketId, block)) !== undefined;
+
+/** Read once the reader has rested on the event (hooks/usePageRead.ts), or at
+ *  once with `rest` false. `block` null asks for nothing. */
+export function useLidoLendAtBlock(marketId: string, block: number | null, rest = true): LidoLendAtBlock {
   const fixture = useContext(LidoLendPricesContext);
-  const state = usePageRead(reads, fixture ? null : urlOf(marketId, block), true);
+  const state = usePageRead(reads, fixture || block == null ? null : urlOf(marketId, block), rest);
   return useMemo(() => {
     if (!fixture) return state.status === "ok" ? { status: "ok", ...state.value } : state;
-    const held = fixture[block];
+    const held = block == null ? undefined : fixture[block];
     return held ? { status: "ok", ...held } : { status: "miss" };
   }, [fixture, block, state]);
 }

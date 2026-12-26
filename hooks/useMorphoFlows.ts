@@ -37,6 +37,8 @@ import {
   type MorphoLive,
   type MorphoRoles,
 } from "@/lib/morpho/flows";
+import { listWords } from "@/lib/shared/flows-sum";
+import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import { type MorphoDayMiss, morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
 import {
   type MorphoDayPrices,
@@ -180,8 +182,13 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     ? morphoPriceDayBlocks(bare, Infinity).join(",") || (bare.length > 0 ? String(bare[0].block) : "")
     : "";
   const marketKey = `${p.marketId}:${p.chainId}:${seriesKey}`;
-  // Without the loan token nothing is drawn, so nothing is priced.
-  const drawable = p.loanSymbol != null;
+  // Without the loan token, or a borrower's amounts at their scale, nothing is
+  // drawn, so nothing is priced.
+  const unscaled = useMemo(
+    () => (source && (borrower || !p.loanSymbol) ? unreadTokensIn(source) : []),
+    [source, borrower, p.loanSymbol],
+  );
+  const drawable = p.loanSymbol != null && unscaled.length === 0;
   const pricesKey = `${marketKey}:${drawable}:${daysKey}`;
   // The page asks the store once, and the chain once a block: a new event adds
   // its day's read.
@@ -254,7 +261,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   const waits = p.open && p.liveSettled === false && !settledOnce;
   const opts = useMemo(
     () =>
-      !waits && now != null && p.loanSymbol && p.lltv != null
+      !waits && now != null && drawable && p.loanSymbol && p.lltv != null
         ? {
             loanSymbol: p.loanSymbol,
             collSymbol: p.collSymbol ?? "collateral",
@@ -270,6 +277,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
         : null,
     [
       now,
+      drawable,
       p.loanSymbol,
       p.collSymbol,
       p.loanAddress,
@@ -354,7 +362,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : unread
+      : unread || unscaled.length > 0
         ? "failed"
         : now == null || waits || (source != null && priced == null)
           ? "reading"
@@ -374,10 +382,12 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     facts,
     over,
     life,
-    ...(unread
-      ? { unread: "the collateral's prices were", again: retry }
-      : unreadDays > 0 || nowUnread
-        ? { again: readUnread }
-        : {}),
+    ...(unscaled.length > 0
+      ? { unread: `the decimals of ${listWords(unscaled.map((x) => x.label))} were` }
+      : unread
+        ? { unread: "the collateral's prices were", again: retry }
+        : unreadDays > 0 || nowUnread
+          ? { again: readUnread }
+          : {}),
   };
 }

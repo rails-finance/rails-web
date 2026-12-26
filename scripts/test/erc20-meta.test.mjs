@@ -2,7 +2,7 @@
 // first (rails-ops ui-jobs 444): a stored row maps onto the chain path's
 // `named` / `unresolved` flags and is cached; what the api lists as missing, or
 // everything when it does not answer, goes to the chain; a transport failure
-// is never cached. No RPC URL is set here, so every chain read fails as a
+// is held for 30 seconds and no longer. No RPC URL is set here, so every chain read fails as a
 // transport failure. The modules import through `@/`, so this file resolves
 // `@/` and extensionless paths as arbitrum-over-budget.test.mjs does.
 // Run: npm test
@@ -68,6 +68,14 @@ function stubApi(rows, status = 200) {
 
 test.afterEach(() => test.mock.restoreAll());
 
+/** Puts the clock `ms` on. */
+let ahead = 0;
+const clock = Date.now;
+const pass = (ms) => {
+  ahead += ms;
+  Date.now = () => clock() + ahead;
+};
+
 test("a stored row maps to the chain path's flags and is cached; a missing one goes to the chain", async () => {
   const usdc = addr(0x1001);
   const nft = addr(0x1002);
@@ -83,7 +91,14 @@ test("a stored row maps to the chain path's flags and is cached; a missing one g
   assert.equal(asked[0].url, "https://api.example/api/reference/erc20");
   assert.deepEqual(asked[0].addresses, [usdc, nft, bare, gone]);
   assert.deepEqual(out.get(usdc), { address: usdc, symbol: "USDC", decimals: 6, named: true });
-  assert.deepEqual(out.get(nft), { address: nft, symbol: "Some NFT", decimals: 18, named: true, unresolved: true });
+  assert.deepEqual(out.get(nft), {
+    address: nft,
+    symbol: "Some NFT",
+    decimals: 18,
+    named: true,
+    unresolved: true,
+    noDecimals: true,
+  });
   assert.deepEqual(out.get(bare), { address: bare, symbol: "0x0000…1003", decimals: 8, named: false });
   assert.equal(erc20NameOf(usdc, 1), "USD Coin");
   assert.equal(erc20NameOf(bare, 1), undefined);
@@ -96,9 +111,10 @@ test("a stored row maps to the chain path's flags and is cached; a missing one g
     unresolved: true,
   });
 
+  pass(30_001);
   const again = stubApi({});
   const second = await resolveErc20Meta([usdc, nft, bare, gone], 1);
-  // The stored rows came from the cache; the transport failure was not kept.
+  // The stored rows came from the cache; the transport failure was no longer held.
   assert.deepEqual(
     again.map((a) => a.addresses),
     [[gone]],
@@ -106,13 +122,18 @@ test("a stored row maps to the chain path's flags and is cached; a missing one g
   assert.equal(second.get(usdc).symbol, "USDC");
 });
 
-test("an api that does not answer sends every address to the chain and caches nothing", async () => {
+test("an api that does not answer sends every address to the chain, and the failure is held for 30 seconds", async () => {
   const a = addr(0x2001);
   const asked = stubApi({}, 503);
   const out = await resolveErc20Meta([a], 8453);
   assert.equal(asked[0].chain, 8453);
   assert.deepEqual(out.get(a), { address: a, symbol: "0x0000…2001", decimals: 18, named: false, unresolved: true });
   const again = stubApi({ [a]: { symbol: "AERO", decimals: 18, name: "Aerodrome" } });
+  // The page's next requests get the held answer and ask nobody.
+  pass(29_000);
+  for (let i = 0; i < 5; i++) assert.equal((await resolveErc20Meta([a], 8453)).get(a).unresolved, true);
+  assert.equal(again.length, 0);
+  pass(1_001);
   assert.equal((await resolveErc20Meta([a], 8453)).get(a).symbol, "AERO");
   assert.equal(again.length, 1);
 });
@@ -163,12 +184,13 @@ test("callers at once ask the api for a token once between them, each getting al
   assert.equal(asked.length, 4);
 });
 
-test("an ask that failed is not kept: the next caller asks again", async () => {
+test("an ask that failed is held for 30 seconds, and the next caller after that asks again", async () => {
   const a = addr(0x5101);
   const first = stubApi({}, 503);
   const both = await Promise.all([resolveErc20Meta([a], 1), resolveErc20Meta([a], 1)]);
   assert.equal(first.length, 1);
   assert.ok(both.every((m) => m.get(a).unresolved));
+  pass(30_001);
   const again = stubApi({ [a]: { symbol: "AAA", decimals: 6, name: "A" } });
   assert.equal((await resolveErc20Meta([a], 1)).get(a).symbol, "AAA");
   assert.equal(again.length, 1);

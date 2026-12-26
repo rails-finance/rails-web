@@ -83,6 +83,7 @@ import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aa
 import type { AaveV3PositionChainResponse, PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import type { ReserveRead } from "@/lib/aave-family/reserve-read";
 import { aaveV3PriceOf, aaveV3UsdOf, type AaveV3UsdRows } from "@/lib/aave-v3/usd-receipt";
 import type { AaveV3Face } from "@/lib/aave-v3/price-notes";
 import { positionLink } from "@/lib/shared/position-link";
@@ -98,6 +99,10 @@ export interface AaveV3ReserveAmount {
   /** The token's `decimals` was not read, so `amount` has no known scale and
    *  is never shown (see AaveV3ReserveSummary.decimalsUnread). */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
+  /** Where the amount comes from, where that is not the index. */
+  read?: ReserveRead;
 }
 
 export interface AaveV3PositionView {
@@ -352,9 +357,6 @@ interface AaveV3CardSlotBase {
   captions?: AaveV3CardCaptions;
   /** The page's live Pool read: the room to borrow and the eMode category. */
   chain?: AaveV3PositionChainResponse | null;
-  /** Reserves the Pool's read finds owed that `v` does not list
-   *  (lib/aave-family/unlisted-debt.ts): the liquidation counts them. */
-  unlisted?: readonly AaveV3ReserveAmount[];
   /** The page is still waiting on its live Pool read: the health factor holds
    *  its place with a still bar until the read lands. */
   hfPending?: boolean;
@@ -381,7 +383,6 @@ export function useAaveV3CardSlots({
   explanation,
   captions,
   chain,
-  unlisted = [],
   hfPending = false,
   peaks = true,
   pricesPending = false,
@@ -530,7 +531,12 @@ export function useAaveV3CardSlots({
         ...(!unrecorded && reserves.length > 0
           ? assetsHead(
               peakLabel,
-              reserves.map((r) => ({ symbol: r.symbol, address: r.address })),
+              reserves.map((r) => ({
+                symbol: r.symbol,
+                address: r.address,
+                decimalsUnread: r.decimalsUnread,
+                noDecimals: r.noDecimals,
+              })),
               panel(receiptOf),
               figure,
             )
@@ -624,6 +630,7 @@ export function useAaveV3CardSlots({
   const borrowsSplit = splitDust(borrowsRanked, usdOf);
   const othersSplit = splitDust(othersRanked, usdOf);
 
+  const debtProv = (r: AaveV3ReserveAmount) => r.read?.prov ?? dep.debt(r.symbol, v.atBlock, v.readBy);
   const sideTip = (side: "supply" | "debt") =>
     side === "supply" && notCollateral != null ? COLLATERAL_TIP : SIDE_TIP[side];
   const sideHead = (
@@ -647,13 +654,7 @@ export function useAaveV3CardSlots({
         label,
         labelTip: detail ? sideTip(side) : undefined,
         value: (
-          <Prov
-            info={
-              side === "supply"
-                ? dep.supply(one.symbol, v.atBlock, v.readBy)
-                : dep.debt(one.symbol, v.atBlock, v.readBy)
-            }
-          >
+          <Prov info={side === "supply" ? dep.supply(one.symbol, v.atBlock, v.readBy) : debtProv(one)}>
             <AssetAmount
               value={one.amount}
               symbol={one.symbol}
@@ -684,9 +685,7 @@ export function useAaveV3CardSlots({
           // token amounts.
           <ReserveAmounts
             reserves={reserves}
-            receipt={(r) =>
-              side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : dep.debt(r.symbol, v.atBlock, v.readBy)
-            }
+            receipt={(r) => (side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : debtProv(r))}
           />
         ),
       pending: v.figuresHeld === true || (reserves.length > 0 && pending),
@@ -704,7 +703,6 @@ export function useAaveV3CardSlots({
   // gets a dash and the reason in the notice.
   const hfProv = dep.healthFactor;
   const hfRead = !v.chainHfStale && !!hfProv;
-  const owed = [...v.borrows, ...unlisted];
   const noDebtRead = hfRead && v.healthFactor == null && v.borrows.length > 0;
   const hfHead: PositionCardHead | null =
     hfProv && (hfRead || (detail && hfPending))
@@ -768,7 +766,7 @@ export function useAaveV3CardSlots({
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }
-      : hfRead && owed.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
+      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
         ? { word: "Liquidatable", tone: "caution" }
         : null;
 
@@ -803,11 +801,7 @@ export function useAaveV3CardSlots({
           amount: r.decimalsUnread ? (
             <TokenAmountNotLoaded address={r.address} label={r.symbol} />
           ) : (
-            <Prov
-              info={
-                side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : dep.debt(r.symbol, v.atBlock, v.readBy)
-              }
-            >
+            <Prov info={side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : debtProv(r)}>
               <ExactSpan exact={formatUnitsExact(r.amountRaw, r.decimals)} symbol={r.symbol}>
                 {formatCompact(r.amount)}
               </ExactSpan>
@@ -919,7 +913,7 @@ export function useAaveV3CardSlots({
   // oracle prices: one collateral reserve carrying ≥99.5% of the priced
   // collateral (singleCollateral) anchors a liquidation price; otherwise
   // the drop the whole collateral can take.
-  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead({ ...v, borrows: owed }, notCollateral ?? null) : null;
+  const liq = hfRead && !noDebtRead ? aaveV3LiquidationRead(v, notCollateral ?? null) : null;
   const liqRow: PositionPanelRow | null = !liq
     ? null
     : liq.sameAsset
@@ -1070,13 +1064,13 @@ export function useAaveV3CardSlots({
   const readPending = detail && hfPending && v.borrows.length > 0;
   const pricePending = detail && pricesPending && v.borrows.length > 0;
   const heldSplit = notCollateral ?? new Set<string>();
-  const sameAsset = sameAssetOf({ ...v, borrows: owed }, heldSplit) != null;
+  const sameAsset = sameAssetOf(v, heldSplit) != null;
   const anchor = singleCollateral(v, heldSplit);
   const anchored =
     anchor === undefined
       ? v.supplies.filter((r) => r.amount > 0 && !heldSplit.has(r.address.toLowerCase())).length === 1
       : anchor != null;
-  const liqHoldsCell = detail && owed.length > 0 && !noDebtRead;
+  const liqHoldsCell = detail && v.borrows.length > 0 && !noDebtRead;
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)
@@ -1166,6 +1160,7 @@ function splitSides(reserves: AaveV3ReserveSummary[]): {
         amount: scaleRaw(r.supplyBalanceRaw, r.decimals),
         amountRaw: r.supplyBalanceRaw,
         ...(r.decimalsUnread ? { decimalsUnread: true as const } : {}),
+        ...(r.noDecimals ? { noDecimals: true as const } : {}),
         _rank: scaleRaw(r.supplyBalanceRaw, r.decimals),
       });
     if (rawBigInt(r.debtBalanceRaw) > BigInt(0))
@@ -1176,6 +1171,7 @@ function splitSides(reserves: AaveV3ReserveSummary[]): {
         amount: scaleRaw(r.debtBalanceRaw, r.decimals),
         amountRaw: r.debtBalanceRaw,
         ...(r.decimalsUnread ? { decimalsUnread: true as const } : {}),
+        ...(r.noDecimals ? { noDecimals: true as const } : {}),
         _rank: scaleRaw(r.debtBalanceRaw, r.decimals),
       });
   }

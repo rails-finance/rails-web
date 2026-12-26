@@ -26,6 +26,7 @@
 import { inChainOrder } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
+import { unreadToken } from "@/lib/shared/decimals-unread";
 import { actedByOther } from "@/lib/shared/external-actor";
 import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
 import {
@@ -418,6 +419,8 @@ export function focusEventsFromLegs<E extends BaseActivityEvent>(
     legs: legsOf(ev).flatMap((l): FocusEvent["legs"] => {
       const bucket = bucketOf(l);
       if (!bucket || !(l.amount > 0) || !Number.isFinite(l.amount)) return [];
+      const unread = unreadToken(ev, l.address ?? l.symbol);
+      if (unread) return [{ bucket, usd: null, symbol: l.symbol, unread }];
       // With its parts: the price at the leg's block, or none.
       if (priceNote)
         return [

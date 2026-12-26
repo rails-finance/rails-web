@@ -74,6 +74,7 @@ import type {
   FlowIndexes,
   FlowLeg,
   FlowTimeline,
+  FlowReason,
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
@@ -432,7 +433,16 @@ export interface LlamalendReplayed {
    *  it: what it took in for those trades is valued at the row's price, and
    *  the rest of what it held is Withdrawn. */
   convEstimated: boolean;
+  /** The AMM had sold some of the collateral by the row, and what it holds
+   *  from that is neither stored nor counted in `conv`. */
+  convLeftOut: boolean;
 }
+
+/** Acts the Controller takes only while the AMM holds none of the borrowed
+ *  token for the position. */
+const provesUnswapped = ({ kind, collDelta }: LlamalendFlowEvent): boolean =>
+  // An action of no known name is read as a withdrawal: one that moved nothing out proves nothing.
+  kind === "borrow" || kind === "add_collateral" || (kind === "remove_collateral" && collDelta < ZERO);
 
 const human = (v: bigint, decimals: number): number => Number(v) / 10 ** decimals;
 
@@ -458,6 +468,8 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
   let coll = ZERO;
   let debt = ZERO;
   let conv = ZERO;
+  // The AMM has sold collateral since the last row known to hold none swapped.
+  let swapped = false;
   const out: LlamalendReplayed[] = [];
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
@@ -585,6 +597,10 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
       }
     }
 
+    const unstated = ev.read || ev.collAfter == null || ev.debtAfter == null;
+    if (ev.convAfter != null || (debtAfter === ZERO && collAfter === ZERO) || provesUnswapped(ev)) swapped = false;
+    else if (collGap < ZERO || unstated) swapped = true;
+
     out.push({
       ev,
       ...p,
@@ -596,6 +612,7 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
       conv: human(convAfter, dd),
       convUnread,
       convEstimated,
+      convLeftOut: swapped && convAfter === ZERO,
     });
     coll = collAfter;
     debt = debtAfter;
@@ -720,6 +737,14 @@ const collLeg = (r: LlamalendReplayed, l: LlamalendLeg, symbol: string, grain: n
     ? { bucket: l.bucket, usd: l.amount * r.price * grain, symbol }
     : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol };
 
+/** The collateral's figure without what the AMM holds from its sales. */
+const leftOut = (o: LlamalendFlowOptions, how: "is not stored yet" | "was not read") => ({
+  side: "collateral" as const,
+  why: `The ${o.debtSymbol} the AMM holds from its sales of ${o.collSymbol} ${how}.`,
+  leaves: `the ${o.debtSymbol} already swapped`,
+  untilNext: true,
+});
+
 /** The replayed rows as the chart's events, in grains of the borrowed token. */
 function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: boolean): FlowEvent[] {
   const { replayed, grain: G } = rp;
@@ -747,7 +772,12 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
     const unread = `${missing} The next row that states its balances settles both sides.`;
     if (!r.collStated) unsure.push({ side: "collateral", why: unread, untilNext: true });
     if (!r.debtStated) unsure.push({ side: "debt", why: unread, untilNext: true });
-    if (r.convUnread)
+    if (r.convLeftOut) {
+      // A later row of the day settles the day's close.
+      const next = replayed[i + 1];
+      if (!next || Math.floor(next.ev.ts / DAY_S) !== Math.floor(r.ev.ts / DAY_S))
+        unsure.push(leftOut(o, "is not stored yet"));
+    } else if (r.convUnread)
       unsure.push({
         side: "collateral",
         why: `The ${o.debtSymbol} the AMM holds in the bands at this row is not stored yet: it stands as the row before left it until the next stored row.`,
@@ -837,7 +867,10 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
   // grown at the last rate).
   const sinceLast = o.now - last.ev.ts;
   const nowColl = open ? (o.live?.coll ?? last.coll) : 0;
-  const nowConv = open && withConv ? (o.live?.converted ?? last.conv) : 0;
+  const nowConv = open ? (o.live?.converted ?? last.conv) : 0;
+  // Today counts the borrowed token in the bands where the live read has it,
+  // stored at the events or not.
+  const convNow = withConv || nowConv > DUST;
   const nowDebt = open ? (o.live?.debt ?? last.debt * grow(rp.borrowRate[li], sinceLast)) : 0;
   // With no live price, the nearest row's within 7 days of now.
   const past = pastPrices(events);
@@ -857,7 +890,7 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
         usd: pricedNow != null ? Math.abs(gap) * priceNow : null,
       });
   }
-  if (open && withConv && o.live?.converted != null) {
+  if (open && convNow && o.live?.converted != null) {
     const gap = o.live.converted - last.conv;
     if (Math.abs(gap) > tolOf(last.conv, last.ev.debtDecimals))
       pending.push({
@@ -915,6 +948,17 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
     if (nowDebt > DUST) assets.push({ side: "debt", symbol: o.debtSymbol, amount: nowDebt, usd: nowDebt * G });
   }
 
+  const liveUnsure: FlowReason[] = [];
+  if (nearNow && nowColl > DUST)
+    liveUnsure.push({
+      side: "collateral",
+      why: `${o.collSymbol} is valued at the AMM's oracle price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
+    });
+  if (open && o.live?.converted == null && last.convLeftOut) {
+    const { side, why, leaves } = leftOut(o, "was not read");
+    liveUnsure.push({ side, why, leaves });
+  }
+
   return {
     unit: { symbol: o.debtSymbol, scale },
     buckets,
@@ -924,18 +968,9 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       debtUsd: open ? nowDebt * G : 0,
       assets,
       ...(pending.length > 0 ? { pending } : {}),
-      ...(nearNow && nowColl > DUST
-        ? {
-            unsure: [
-              {
-                side: "collateral" as const,
-                why: `${o.collSymbol} is valued at the AMM's oracle price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
-              },
-            ],
-          }
-        : {}),
+      ...(liveUnsure.length > 0 ? { unsure: liveUnsure } : {}),
     },
-    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G, ...(withConv ? { [CONV]: G } : {}) },
+    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G, ...(convNow ? { [CONV]: G } : {}) },
     dailyPrices: {
       [COLL]: [...collObs].sort((a, b) => a[0] - b[0]),
       [DEBT]: unitObs,
@@ -950,7 +985,7 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
     indexes,
     today: open ? today : endDay,
     labels: { collateral: "Collateral", debt: "Debt" },
-    words: llamalendFlowWords(o.collSymbol, o.debtSymbol, withConv),
+    words: llamalendFlowWords(o.collSymbol, o.debtSymbol, withConv, nowConv > DUST && (!withConv || last.convLeftOut)),
   };
 }
 
@@ -959,9 +994,14 @@ export function llamalendFlowWords(
   collSymbol: string,
   debtSymbol: string,
   withConv = false,
+  /** Today's collateral counts what the AMM holds, and the last event's does not. */
+  convToday = false,
 ): NonNullable<FlowTimeline["words"]> {
   return {
     held: "Still in the bands",
+    ...(convToday
+      ? { today: { collateral: `The ${debtSymbol} the AMM holds from its sales is counted from the live read.` } }
+      : {}),
     restBySide: {
       collateral: "Market move since the last event",
       debt: "Interest since the last event",
@@ -975,9 +1015,7 @@ export function llamalendFlowWords(
       debt: `Every figure is in ${debtSymbol}, the market's borrowed token.`,
     },
     heldBasis: {
-      collateral: withConv
-        ? `the ${collSymbol} in the bands after the last event, at the oracle price of the latest event that priced it, in ${debtSymbol}, and the ${debtSymbol} the AMM holds in the bands.`
-        : `the ${collSymbol} in the bands after the last event, at the oracle price of the latest event that priced it, in ${debtSymbol}.`,
+      collateral: `the ${collSymbol} in the bands after the last event, at the oracle price of the latest event that priced it, in ${debtSymbol}${withConv ? `, and the ${debtSymbol} the AMM holds in the bands` : ""}.`,
       debt: `the ${debtSymbol} owed after the last event, grown at the rate the market charged until its next event (after the last, the rate that meets today's debt).`,
     },
     linePrices: `in ${debtSymbol}, with the collateral at the oracle price of its latest priced event and the debt grown at the market's rate since the last event`,
@@ -988,7 +1026,7 @@ export function llamalendFlowWords(
       notes: [
         withConv
           ? `The collateral is the ${collSymbol} in the bands and the ${debtSymbol} the AMM holds there from its sales, as the last event's block left them.`
-          : `The collateral is the ${collSymbol} in the bands. What the AMM sold of it is held as ${debtSymbol} in the bands, which no event records, so it is not counted here.`,
+          : `The collateral is the ${collSymbol} in the bands. What the AMM sold of it is held as ${debtSymbol} in the bands, which no event records, so it is ${convToday ? "counted today alone" : "not counted here"}.`,
       ],
     },
   };
@@ -1104,6 +1142,8 @@ export interface LlamalendFlowFacts {
   /** The server stored the position's state at its rows' blocks: the
    *  borrowed token in the bands is on the bars. */
   withConv: boolean;
+  /** Today's bar counts it, from the live read. */
+  convToday: boolean;
   /** Rows whose converted balance is carried (not stored yet), and closing
    *  repays whose trades since the row before are valued at the row's
    *  price. */
@@ -1136,6 +1176,7 @@ export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeli
     accruedRows: has(LL.accrued),
     convertedTaken,
     withConv: llamalendHasConv(rp.replayed.map((r) => r.ev)),
+    convToday: timeline?.todayPrices?.[CONV] != null,
     convUnreadRows: rp.replayed.filter((r) => r.convUnread).length,
     convEstimatedRows: rp.replayed.filter((r) => r.convEstimated).length,
   };

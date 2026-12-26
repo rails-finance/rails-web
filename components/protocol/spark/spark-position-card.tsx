@@ -15,7 +15,6 @@
 // carries no health factor (rails-ops decision 0018): the position page's
 // Pool.getUserAccountData read is the only health factor the card shows.
 
-import type { PricedLeg } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -50,6 +49,7 @@ import {
   sparkPeakBorrowProv,
   sparkLiqPriceProv,
   sparkLiqDropProv,
+  type SparkPricedLeg,
 } from "@/lib/spark/event-provenance";
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
@@ -172,14 +172,18 @@ function reserveUsd(v: SparkPositionView, address: string, amount: number): numb
 }
 
 /** The balances and prices a dollar figure over `reserves` multiplies. */
-const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmount[]): PricedLeg[] =>
+const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmount[]): SparkPricedLeg[] =>
   reserves
     .filter((r) => !noAmount(r) && r.amount > 0)
     .map((r) => ({
       symbol: r.symbol,
       amount: formatUnitsExact(r.amountRaw, r.decimals),
       price: v.priceByAddress?.[r.address.toLowerCase()] ?? 0,
+      ...(r.read ? { read: r.read } : {}),
     }));
+
+const debtProv = (r: SparkReserveAmount, atBlock?: number): Provenance =>
+  r.read?.prov ?? positionDebtProv(r.symbol, atBlock);
 
 /** Total USD across a set of reserves, null the moment any contributing
  *  reserve is unpriced, so a partial total is never asserted. */
@@ -235,7 +239,7 @@ function ReserveAmountText({
   if (noAmount(r)) return <NoAmount r={r} />;
   const exact = formatUnitsExact(r.amountRaw, r.decimals);
   const amount = (
-    <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : positionDebtProv(r.symbol, atBlock)}>
+    <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
       <ExactSpan exact={exact} symbol={r.symbol}>
         {formatCompact(r.amount)}
       </ExactSpan>
@@ -275,9 +279,7 @@ function TokenStack({
           {noAmount(r) ? (
             <NoAmount r={r} />
           ) : (
-            <Prov
-              info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : positionDebtProv(r.symbol, atBlock)}
-            >
+            <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
               <AssetAmount
                 value={r.amount}
                 symbol={r.symbol}
@@ -375,9 +377,6 @@ export interface SparkPositionCardProps {
   captions?: SparkCardCaptions;
   /** Detail: the live Pool read, for the room left to borrow. */
   chain?: SparkPositionChainResponse | null;
-  /** Reserves the Pool's read finds owed that `v` does not list
-   *  (lib/aave-family/unlisted-debt.ts): the liquidation counts them. */
-  unlisted?: readonly Omit<SparkReserveAmount, "balanceSource">[];
   /** Lowercased reserves the account supplies (or, closed, supplied) that back
    *  no borrowing: the card lists them apart from the collateral. Unset until
    *  the page has read the switches. */
@@ -404,7 +403,6 @@ export function useSparkCardSlots({
   surface,
   captions,
   chain,
-  unlisted = [],
   notCollateral,
   outcomeAt,
   flows,
@@ -514,7 +512,12 @@ export function useSparkCardSlots({
         labelTip: detail ? sparkPeakTip(reserves.length, v.peaksFrom != null) : undefined,
         ...assetsHead(
           side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
-          reserves.map((r) => ({ symbol: r.symbol, address: r.address })),
+          reserves.map((r) => ({
+            symbol: r.symbol,
+            address: r.address,
+            decimalsUnread: r.decimalsUnread,
+            noDecimals: r.noDecimals,
+          })),
           panel,
           figure,
         ),
@@ -559,13 +562,7 @@ export function useSparkCardSlots({
           label,
           labelTip: detail ? tip : undefined,
           value: (
-            <Prov
-              info={
-                id === "collateral"
-                  ? positionSupplyProv(one.symbol, v.atBlock)
-                  : positionDebtProv(one.symbol, v.atBlock)
-              }
-            >
+            <Prov info={id === "collateral" ? positionSupplyProv(one.symbol, v.atBlock) : debtProv(one, v.atBlock)}>
               <AssetAmount
                 value={one.amount}
                 symbol={one.symbol}
@@ -816,8 +813,7 @@ export function useSparkCardSlots({
   // carrying ≥99.5% of the priced collateral anchors a liquidation price
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
-    const owed = [...v.borrows, ...unlisted];
-    const read = sparkLiquidationRead({ ...v, borrows: owed }, notCollateral ?? null);
+    const read = sparkLiquidationRead(v, notCollateral ?? null);
     if (read.sameAsset) {
       right.push({
         id: "liquidation",
@@ -851,7 +847,7 @@ export function useSparkCardSlots({
         value: <Prov info={sparkLiqDropProv(v.healthFactor as number)}>{fallText(read.dropPct / 100)}</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
       });
-    } else if (v.healthFactor != null && owed.length > 0) {
+    } else if (v.healthFactor != null && v.borrows.length > 0) {
       const words = noFigureWords(v.healthFactor, read, notCollateral ?? null, bare);
       right.push({
         id: "liquidation",

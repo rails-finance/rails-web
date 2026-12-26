@@ -4,10 +4,24 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
 import { listWords } from "@/lib/shared/flows-sum";
+import type { FlowModel } from "@/lib/shared/flows-timeline";
 
 /** Why the Chart keeps the day's close. */
 export const UNSEEN_DEBT = "a debt its events do not show";
 export const NO_TOTAL = "its Figures state no total";
+
+/** Why the day's close stands, beside the chart it stands on. A chart that
+ *  values one of the assets on some day has a price for it, only none at the
+ *  event. */
+export function noneWords(
+  read: Extract<AfterRead, { status: "none" }>,
+  { heldAt, liveHeld }: Pick<FlowModel, "heldAt" | "liveHeld">,
+): string {
+  if ("why" in read) return read.why;
+  const drawn = [...heldAt, liveHeld].flat().filter((h) => read.unpriced.includes(h.symbol));
+  const never = drawn.length > 0 && drawn.every((h) => h.unpriced || !(h.usd > 0));
+  return `no price for ${listWords(read.unpriced)}${never ? "" : " at this event"}`;
+}
 
 /** A side as its Figures' total states it: the total of the priced assets
  *  alone where that is what it is, the others listed with no dollars. */
@@ -29,7 +43,7 @@ export function afterTotals(totals: { collateral: TotalledSide; debt?: TotalledS
     const usd = "none" in total ? undefined : (total.cents ?? total.partial?.cents);
     if ("none" in total || usd == null || !total.info) {
       const unpriced = [...new Set(assets.filter((a) => a.usd == null).map((a) => a.symbol))];
-      return { status: "none", why: unpriced.length > 0 ? `no price for ${listWords(unpriced)}` : NO_TOTAL };
+      return unpriced.length > 0 ? { status: "none", unpriced } : { status: "none", why: NO_TOTAL };
     }
     const without = total.partial?.words;
     stated.push({ usd, prov: total.info, ...(without ? { without } : {}), assets });

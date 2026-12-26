@@ -45,7 +45,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { Image as ImageIcon } from "lucide-react";
-import { FLUID_ADDRESSES } from "@/lib/fluid/asset-catalog";
+import { FLUID_ADDRESSES, FLUID_UNNAMED, fluidUnscaled, vaultKindOf } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { fluidLifeOf } from "@/lib/fluid/life";
@@ -91,11 +91,29 @@ function nameFluidLegs(
   let patched = false;
   const out = raw.map((e) => {
     const d = e.context.data;
-    const supplySymbol = d.supplySymbol ?? (supplyName !== "DEX shares" ? supplyName : null);
-    const borrowSymbol = d.borrowSymbol ?? (borrowName !== "DEX shares" ? borrowName : null);
+    const nameOf = (side: "supply" | "borrow", symbol: string | null, name: string) =>
+      symbol != null && symbol !== FLUID_UNNAMED[side] ? symbol : name !== "DEX shares" ? name : symbol;
+    const supplySymbol = nameOf("supply", d.supplySymbol, supplyName);
+    const borrowSymbol = nameOf("borrow", d.borrowSymbol, borrowName);
     if (supplySymbol === d.supplySymbol && borrowSymbol === d.borrowSymbol) return e;
     patched = true;
-    return { ...e, context: { ...e.context, data: { ...d, supplySymbol, borrowSymbol } } };
+    // A row's unread token and its flows go by the same name.
+    const renamed = (was: string) =>
+      (was === d.supplySymbol ? supplySymbol : was === d.borrowSymbol ? borrowSymbol : null) ?? was;
+    return {
+      ...e,
+      ...(e.decimalsUnread
+        ? {
+            decimalsUnread: e.decimalsUnread.map((t) => ({
+              ...t,
+              address: renamed(t.address),
+              label: renamed(t.label),
+            })),
+            flows: e.flows.map((f) => ({ ...f, tokenSymbol: renamed(f.tokenSymbol) })),
+          }
+        : {}),
+      context: { ...e.context, data: { ...d, supplySymbol, borrowSymbol } },
+    };
   });
   return patched ? out : raw;
 }
@@ -210,7 +228,7 @@ export default function FluidPositionView({
   // A smart vault's sides are DEX pool shares with no token price, so its
   // positions draw no flows (lib/fluid/flows.ts).
   const vaultType = fluidEvents[0]?.context.data.vaultType ?? chain?.vaultType ?? null;
-  const poolShares = vaultType != null && vaultType !== 10000;
+  const poolShares = vaultType != null && vaultKindOf(vaultType) !== "t1";
 
   const tl = useTimelineEvents(rows, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
@@ -267,7 +285,7 @@ export default function FluidPositionView({
     open: view?.status === "open",
     live: flowLive,
     liveSettled: chainSettled,
-    enabled: vaultType === 10000,
+    enabled: vaultType != null && !poolShares,
     risk: flowRisk,
     fixture: fixtureReads,
   });
@@ -433,7 +451,7 @@ export default function FluidPositionView({
   const identityText = () => positionTitle("Fluid", named);
   const name = positionName(named).text;
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";
-  const owed = Number(chain?.borrowExact ?? view?.settled?.borrow ?? view?.debtNet ?? 0);
+  const owed = chain?.borrowExact ?? view?.settled?.borrow ?? view?.debtNet;
   return (
     <FluidPositionPage
       nftId={nftId}
@@ -488,7 +506,7 @@ export default function FluidPositionView({
       positionNotice={
         view && (
           <FluidPositionNotice
-            owes={!closed && fluidLegHolds(owed, chain || view.settled ? "chain" : "flows")}
+            owes={!closed && (fluidUnscaled(owed) || fluidLegHolds(owed, chain || view.settled ? "chain" : "flows"))}
             chain={chain}
             settled={chainSettled}
           />

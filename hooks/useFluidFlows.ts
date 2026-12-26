@@ -37,6 +37,7 @@ import {
   fluidHeldRead,
 } from "@/lib/fluid/flows-health";
 import { fluidThresholdChanges, fluidThresholdReads, type FluidThresholdHistory } from "@/lib/fluid/threshold-history";
+import { decimalsWere, unreadTokensIn } from "@/lib/shared/decimals-unread";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 
@@ -111,6 +112,10 @@ export interface FluidFlowsNoteFacts {
 export function useFluidFlows(p: FluidFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
+  /** A reload would not read it either. */
+  noReload?: boolean;
   focus: FlowFocusValue;
   facts: FluidFlowsNoteFacts | null;
   /** The flow history over these events alone, for the strip's marks. */
@@ -144,7 +149,10 @@ export function useFluidFlows(p: FluidFlowsInput): {
     };
   }, [needRead, fetchAll]);
 
-  const source = p.enabled ? (p.wholeEvents ?? fetched.events) : null;
+  const whole = p.enabled ? (p.wholeEvents ?? fetched.events) : null;
+  // Amounts with no scale draw nothing and add up to nothing.
+  const unscaled = useMemo(() => (whole ? unreadTokensIn(whole) : []), [whole]);
+  const source = unscaled.length > 0 ? null : whole;
   const rows = useMemo(() => (source ? fluidFlowEvents(source) : null), [source]);
 
   // The daily store, one read per page from the first row's day. A failed or
@@ -283,11 +291,20 @@ export function useFluidFlows(p: FluidFlowsInput): {
     ? "failed"
     : p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : now == null || !p.liveSettled || !p.collSymbol || !p.debtSymbol || !dailySettled || !thresholdsSettled
-        ? "reading"
-        : rows && rows.length > 0 && timeline == null
-          ? "failed"
-          : "done";
+      : unscaled.length > 0
+        ? "failed"
+        : now == null || !p.liveSettled || !p.collSymbol || !p.debtSymbol || !dailySettled || !thresholdsSettled
+          ? "reading"
+          : rows && rows.length > 0 && timeline == null
+            ? "failed"
+            : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts, over };
+  return {
+    timeline,
+    read,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled), noReload: true } : {}),
+    focus,
+    facts,
+    over,
+  };
 }

@@ -44,7 +44,10 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
             The {debtSymbol} from those sales is on the collateral bar: received, spent, withdrawn or seized
           </ExplainBullet>
         ) : (
-          <ExplainBullet>The {debtSymbol} the AMM holds from those sales is not on the bars</ExplainBullet>
+          <ExplainBullet>
+            The {debtSymbol} the AMM holds from those sales is{" "}
+            {facts?.convToday ? "on today's bar alone" : "not on the bars"}
+          </ExplainBullet>
         )}
         {facts && soft > 0 && (
           <ExplainBullet>
