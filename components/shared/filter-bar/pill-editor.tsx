@@ -21,7 +21,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MutableRef
 import { Check, Minus } from "lucide-react";
 import { PHONE_QUERY } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
-import { OVERLAY_HEADING, OVERLAY_SUBHEADING } from "@/lib/shared/ui-grammar";
+import { INK_TRIAL, OVERLAY_HEADING, OVERLAY_SUBHEADING } from "@/lib/shared/ui-grammar";
 import {
   type FilterDimension,
   type FilterOptionDef,
@@ -179,7 +179,7 @@ export function EditorShell({
       data-pill-editor={title}
       data-anatomy={anatomy}
     >
-      <div className={`${OVERLAY_HEADING} text-rb-500 dark:text-rb-400/75`}>{title}</div>
+      <div className={`${OVERLAY_HEADING} text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.heading}`}>{title}</div>
       <div className="mt-3 max-h-[min(60vh,420px)] overflow-y-auto">{children}</div>
       {footer && (footer.left || footer.primary) && (
         <div className="mt-4 flex items-center justify-between gap-3">
@@ -361,7 +361,7 @@ export function GroupEditor<F>({
         {(() => {
           const note = group.dims.find((d) => d.panelNote != null)?.panelNote;
           return note != null ? (
-            <p className="text-[11px] text-rb-500 dark:text-rb-400/75" data-prov-exempt="">
+            <p className={`text-[11px] text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.secondary}`} data-prov-exempt="">
               {note}
             </p>
           ) : null;
@@ -505,7 +505,11 @@ export function OptionRow({
         {opt.label}
         {opt.suffix && <span className="ml-1.5 inline-flex align-middle">{opt.suffix}</span>}
       </span>
-      {opt.meta && <span className="shrink-0 text-xs tabular-nums text-rb-500 dark:text-rb-400/75">{opt.meta}</span>}
+      {opt.meta && (
+        <span className={`shrink-0 text-xs tabular-nums text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.secondary}`}>
+          {opt.meta}
+        </span>
+      )}
     </button>
   );
 }

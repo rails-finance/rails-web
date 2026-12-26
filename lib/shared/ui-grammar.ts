@@ -434,6 +434,10 @@ export const INK_TRIAL = {
  *  scroll the wallet row leaves with the site header, and protocol and
  *  position dock as one line on the glass (`dock`). */
 export const NEW_HEADING = {
+  /** On a phone the header stands in the page's flow, 70px tall, and the
+   *  column's top padding would leave the wallet row 40px under it: the row
+   *  comes up to sit under the logo row, as it does from md. */
+  lift: "max-md:-mt-9",
   /** The wallet row: the facehash, the address and its kind. */
   who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]",
   face: 24,

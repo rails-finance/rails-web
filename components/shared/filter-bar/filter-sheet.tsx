@@ -68,7 +68,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, ListFilter, Minus } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, FIRST_VIEW, RESET_LINK } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, FIRST_VIEW, INK_TRIAL, RESET_LINK } from "@/lib/shared/ui-grammar";
 import { PILL_ICON_BUTTON, STRIP_BUTTON } from "@/components/shared/filter-bar/filter-pill";
 import { COUNT_DELAY_MS, PRIMARY_BUTTON, usePhone } from "@/components/shared/filter-bar/pill-editor";
 import { activeGroupCount, groupDimensions } from "@/components/shared/filter-bar/pill-model";
@@ -309,7 +309,7 @@ export function FilterSheet<F>({
           }
           openSheet(null);
         }}
-        className={`${PILL_ICON_BUTTON} relative ${label ? `w-auto gap-2.5 px-3 sm:w-auto ${FIRST_VIEW.mapRowHeading}` : ""} ${live ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
+        className={`${PILL_ICON_BUTTON} relative ${label ? `w-auto gap-2.5 px-3 sm:w-auto ${FIRST_VIEW.mapRowHeading} ${INK_TRIAL.heading}` : ""} ${live ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
         aria-haspopup={inline ? undefined : "dialog"}
         aria-controls={open && inline ? regionId : undefined}
         aria-expanded={open}
@@ -780,7 +780,9 @@ function Sheet<F>({
   const inPlace = (dim: FilterDimension<F>, columns = false) => (
     <>
       <div className="flex items-baseline justify-between gap-3 pb-1">
-        <h3 className="text-xs leading-4 font-semibold text-rb-500 dark:text-rb-400/75">{dim.label}</h3>
+        <h3 className={`text-xs leading-4 font-semibold text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.heading}`}>
+          {dim.label}
+        </h3>
         {live && showAll(dim)}
       </div>
       <div className="-mx-4">
@@ -807,7 +809,9 @@ function Sheet<F>({
     if (dim !== section[0]) return [];
     return [
       <li key="section" data-filter-sheet-section="" data-anatomy="N1.8.10">
-        <h3 className="pt-5 pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{SECTION_TITLE}</h3>
+        <h3 className={`pt-5 pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.heading}`}>
+          {SECTION_TITLE}
+        </h3>
         <ul>{section.map(dimRow)}</ul>
       </li>,
     ];
@@ -815,7 +819,10 @@ function Sheet<F>({
 
   const extraSection = extra && (
     <section aria-labelledby="filter-sheet-extra" data-filter-sheet-extra="" data-anatomy={extra.anatomy}>
-      <h3 id="filter-sheet-extra" className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">
+      <h3
+        id="filter-sheet-extra"
+        className={`pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.heading}`}
+      >
         {extra.title}
       </h3>
       {extra.node}
@@ -932,7 +939,11 @@ function Sheet<F>({
     );
   }
   if (inline && slot) {
-    const sectionHead = <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{SECTION_TITLE}</h3>;
+    const sectionHead = (
+      <h3 className={`pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75 ${INK_TRIAL.heading}`}>
+        {SECTION_TITLE}
+      </h3>
+    );
     const columns = section.length === 0 && !wideOptions ? "lg:grid-cols-2" : "lg:grid-cols-3";
     return createPortal(
       <div
@@ -1368,7 +1379,7 @@ function RangeRow<F>({
 function PanelNote({ note, className }: { note: ReactNode; className: string }) {
   if (note == null) return null;
   return (
-    <p className={`${className} text-xs text-rb-500`} data-prov-exempt="">
+    <p className={`${className} text-xs text-rb-500 ${INK_TRIAL.secondary}`} data-prov-exempt="">
       {note}
     </p>
   );
@@ -1557,7 +1568,9 @@ function SheetOption({
         {opt.label}
         {opt.suffix && <span className="ml-1.5 inline-flex align-middle">{opt.suffix}</span>}
       </span>
-      {opt.meta && <span className="shrink-0 text-xs text-rb-500 tabular-nums">{opt.meta}</span>}
+      {opt.meta && (
+        <span className={`shrink-0 text-xs text-rb-500 tabular-nums ${INK_TRIAL.secondary}`}>{opt.meta}</span>
+      )}
     </button>
   );
   if (!onOnly) return row;

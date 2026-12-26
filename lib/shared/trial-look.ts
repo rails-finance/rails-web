@@ -20,11 +20,12 @@ const watch = (fn: () => void) => {
   return () => seen.disconnect();
 };
 
-/** The look in force; the new one on the server. */
+/** The look in force; the new one on the server. Today's where the trial is
+ *  off (no `data-look`, as on production). */
 export function useTrialLook(): TrialLook {
   return useSyncExternalStore(
     watch,
-    () => (document.documentElement.dataset.look === "today" ? "today" : "new"),
+    () => (document.documentElement.dataset.look === "new" ? "new" : "today"),
     () => "new",
   );
 }
@@ -45,6 +46,9 @@ export function setTrial(key: "look" | "ground", value: string) {
   try {
     localStorage.setItem(TRIAL_KEY, JSON.stringify({ look: d.look, ground: d.ground }));
   } catch {}
+  if (key === "ground")
+    for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][media*="dark"]'))
+      m.content = value === "black" ? "#000000" : "#171b24";
   const url = new URL(window.location.href);
   url.searchParams.set(key, value);
   window.history.replaceState(window.history.state, "", url);

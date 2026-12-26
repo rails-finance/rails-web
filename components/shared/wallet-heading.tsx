@@ -429,7 +429,7 @@ function NewPositionHeading({
   );
   return (
     <>
-      <div aria-hidden="true" data-sticky-head="" />
+      <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
       <div className={NEW_HEADING.who} data-heading-who="">
         {face}
         {address}
