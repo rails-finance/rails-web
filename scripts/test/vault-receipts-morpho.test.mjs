@@ -111,9 +111,13 @@ const receipts = (chainId) => {
     ["share of the vault", T.morphoVaultTimelineShareOfVaultProv(row)],
     ["exponent", T.morphoVaultTimelineExponentProv(c, 18, 6, 12)],
     ["exponent, no offset", T.morphoVaultTimelineExponentProv(c, 18, 6, null)],
-    ...["fee", "vault-name", "vault-symbol"].map((k) => [
-      `note ${k}`,
-      T.morphoVaultTimelineNoteProv(row, { kind: k, blockNumber: 22_000_000, txHash: TX }),
+    ...Object.entries({
+      fee: { newFee: "100000000000000000" },
+      "vault-name": { name: "Example USDC" },
+      "vault-symbol": { symbol: "exUSDC" },
+    }).map(([kind, fields]) => [
+      `note ${kind}`,
+      T.morphoVaultTimelineNoteProv(row, { kind, fields, blockNumber: 22_000_000, txHash: TX }),
     ]),
     ["accrual", T.morphoVaultTimelineAccrualProv(row)],
     ["allocation grain", T.morphoVaultAllocationGrainProv(row)],

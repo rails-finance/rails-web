@@ -129,9 +129,13 @@ const receipts = () => [
   ["withdrawn", T.vaultTimelineAssetsProv(row, "withdrawal")],
   ["row share price", T.vaultTimelineSharePriceProv(row, 6)],
   ["cooldown row", T.vaultTimelineCooldownProv(row)],
-  ...["target-rate", "cooldown-config", "unstake-window-config"].map((k) => [
-    `note ${k}`,
-    T.vaultTimelineNoteProv(row, { kind: k, blockNumber: 22_000_000, txHash: row.txHash }),
+  ...Object.entries({
+    "target-rate": { newRate: "450" },
+    "cooldown-config": { oldCooldown: "1728000", newCooldown: "604800" },
+    "unstake-window-config": { oldUnstakeWindow: "172800", newUnstakeWindow: "86400" },
+  }).map(([kind, fields]) => [
+    `note ${kind}`,
+    T.vaultTimelineNoteProv(row, { kind, fields, blockNumber: 22_000_000, txHash: row.txHash }),
   ]),
   ...["sgho", "stata", "umbrella-stake"].map((f) => [`accrual ${f}`, T.vaultTimelineAccrualProv(row, f)]),
   [
@@ -245,4 +249,17 @@ test("The Withdrawn check line counts events, not burns: a burn with no withdraw
     `the Withdrawn summary says "up to" — ${summaries.join(" | ")}`,
   );
   assert.match(withdrawn, /There are at most 2, since a mint or burn the vault emitted no such event for has none/);
+});
+
+test("a wait's receipt states the log's seconds, which the note prints in days", () => {
+  const of = (kind, fields) =>
+    T.vaultTimelineNoteProv(row, { kind, fields, blockNumber: 22_000_000, txHash: row.txHash }).summary;
+  assert.match(
+    of("cooldown-config", { oldCooldown: "1728000", newCooldown: "604800" }),
+    /The log states 604,800 seconds, from 1,728,000\./,
+  );
+  assert.match(
+    of("unstake-window-config", { oldUnstakeWindow: "172800", newUnstakeWindow: "86400" }),
+    /The log states 86,400 seconds, from 172,800\./,
+  );
 });
