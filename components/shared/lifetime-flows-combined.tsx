@@ -1447,6 +1447,7 @@ export function CombinedFlows({
       day={cur.live ? null : curDay}
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
+      chartsAt={read === cur ? null : read.live ? cursorWord : readDate}
       steps={steps}
     />
   ) : null;
@@ -3409,6 +3410,12 @@ function MarksStrip({
   const missing = chosen ? gapAssets(chosen).map((s) => s ?? "a token") : [];
   const left = missing.length > 0 ? `Not in this bar: ${listWords(missing)}, with no price at the event's block` : null;
   const shared = bars.some((b) => b.days.length > 1);
+  // In the panel's date row both are said short.
+  const noteSlot = useEventPaneState((s) => s.slots.dockNote);
+  const short = [
+    ...(missing.length > 0 ? [`no price for ${listWords(missing)}`] : []),
+    ...(chosen && chosen.days.length > 1 ? [`the bar adds up ${chosen.days.length} days`] : []),
+  ].join("; ");
   // The day of the mark a press landed on, which the press then goes to.
   const marked = useRef<number | null>(null);
   const stopOf = (d: number) => {
@@ -3508,6 +3515,15 @@ function MarksStrip({
           </StripSlider>
         </div>
       )}
+      {docked &&
+        noteSlot &&
+        short &&
+        createPortal(
+          <p className="text-balance text-right text-xs leading-4 text-rb-500" data-flow-bar-note="">
+            {short}
+          </p>,
+          noteSlot,
+        )}
       {/* Its line is kept while any bar adds up days, so a press moves nothing. */}
       {shared && !docked && (
         <p className="min-h-4 text-xs leading-4 text-rb-500" data-flow-bar-days={chosen?.days.length ?? ""}>

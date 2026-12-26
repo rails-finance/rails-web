@@ -30,7 +30,15 @@ import {
 } from "react";
 import Link from "next/link";
 import { TryAgain } from "@/components/shared/try-again";
-import { hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab, type PaneWhy } from "@/lib/shared/pane-tabs";
+import {
+  FLOWS_PARTS,
+  hasPaneTab,
+  paneWhy,
+  shownPaneTab,
+  type PaneParts,
+  type PaneTab,
+  type PaneWhy,
+} from "@/lib/shared/pane-tabs";
 import {
   figureTabSearch,
   figureTabsOf,
@@ -61,6 +69,7 @@ export type PaneSlot =
   | "place"
   | "steps"
   | "dockPlace"
+  | "dockNote"
   | "scrubber"
   | "title"
   | "chart"
@@ -92,6 +101,8 @@ interface PaneState {
   place: "side" | "over";
   /** That screen is open. */
   open: boolean;
+  /** The panel at the foot of a narrow screen has been in. */
+  docked: boolean;
   /** The tab that shows, and the one last asked for: null until the reader or
    *  the link asks, and the pane stands on Chart where the position has one. */
   tab: PaneTab;
@@ -195,6 +206,7 @@ function createPane(still = false): EventPane {
   let state: PaneState = {
     place: "side",
     open: false,
+    docked: false,
     // The picture of the page shows the event's figures.
     tab: still ? "figures" : "chart",
     asked: still ? "figures" : null,
@@ -763,7 +775,11 @@ function PaneDock({ pane }: { pane: EventPane }) {
   const shown = useDockIn();
   const today = useEventPaneState((s) => s.card === TODAY_CARD);
   const none = useEventPaneState((s) => s.card == null || s.before !== false);
-  const reading = useEventPaneState((s) => typeof s.parts.chart === "object" && s.parts.chart.again == null);
+  const reading = useEventPaneState((s) => paneWhy("chart", s.parts)?.why === FLOWS_PARTS.reading.chart.why);
+  // The charts' read waits for this (position-page.tsx).
+  useEffect(() => {
+    if (shown) pane.set({ docked: true });
+  }, [pane, shown]);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current;
@@ -785,7 +801,11 @@ function PaneDock({ pane }: { pane: EventPane }) {
       data-event-dock={shown ? "in" : "out"}
       data-anatomy="Z3.3"
     >
-      <Slot name="dockPlace" pane={pane} />
+      {/* What the bar on the date adds up or leaves out, in the date's row. */}
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <Slot name="dockPlace" pane={pane} />
+        <Slot name="dockNote" pane={pane} />
+      </div>
       <Slot name="scrubber" pane={pane} {...(reading ? { "data-scrubber-wait": "" } : {})} />
       <button
         type="button"

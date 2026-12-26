@@ -53,6 +53,11 @@ export function placeWords(
   return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
 }
 
+/** The Chart tab's note where the charts stand with the event's own figures
+ *  under them, so it names them; `pressed` the day read on them. */
+export const chartsNote = (note: string | undefined, pressed: string | null): string | null =>
+  note == null ? null : `charts ${pressed ? `at ${pressed}` : note.replace(/^figures /, "")}`;
+
 /** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first
  *  and last day. */
 export function daySpan(from: number, to: number): string {
