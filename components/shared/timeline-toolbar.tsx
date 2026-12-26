@@ -648,7 +648,7 @@ export function stripCount(line: string, base: number, max: number, filtered: st
 export function CountNote({ end, children }: { end?: "edge" | "button"; children: ReactNode }) {
   return (
     <span
-      className={`absolute whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? `pointer-events-none top-7.5 ${end === "button" ? "right-11" : "right-0"} z-10 [&_button]:pointer-events-auto` : "bottom-0 left-0 rounded-sm bg-background sm:left-auto sm:right-0"}`}
+      className={`absolute whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? `pointer-events-none top-8 sm:top-7.5 ${end === "button" ? "right-11" : "right-0"} z-10 [&_button]:pointer-events-auto` : "bottom-0 left-0 rounded-sm bg-background sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}

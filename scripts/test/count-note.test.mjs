@@ -76,21 +76,15 @@ for (const [width, hasTouch] of WIDTHS)
           // The settings' button stays where it was, its word clear of the line.
           assert.deepEqual((await places())[0], was[0], `the settings' button moved at "${words}"`);
           const word = await box("[data-filter-sheet-open] > span");
-          if (!process.env.SHOT)
-            assert.ok(
-              note.left >= word.right || note.top >= word.bottom - 2,
-              `"${words}" is over the settings' button's word`,
-            );
+          assert.ok(
+            note.left >= word.right || note.top >= word.bottom - 2,
+            `"${words}" is over the settings' button's word: ${JSON.stringify({ note, word })}`,
+          );
           const pill = how.set ? await box("[data-pill-row] button") : null;
           assert.ok(
             !pill || note.bottom <= pill.top || note.left >= pill.right || pill.left >= note.right,
             `"${words}" is over a pill: ${JSON.stringify({ note, pill })}`,
           );
-          if (process.env.SHOT)
-            await page.screenshot({
-              path: `${process.env.SHOT}/cn-${width}-${how.set ? "set" : "rest"}-${words.slice(0, 6)}.png`,
-              clip: { x: 0, y: 0, width, height: 180 },
-            });
         };
         await page.evaluate(() => window.set("failed"));
         await says("were not read");
