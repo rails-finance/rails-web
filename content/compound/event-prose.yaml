@@ -395,9 +395,9 @@ position_words:
   unread: |-
     The account was not read from the Comet. Reload to try again.
   no_price_one: |-
-    {syms} has no price at this read, so its side is stated in tokens with no dollar total.
+    {syms} has no price now, so its side is shown in tokens with no dollar total.
   no_price_many: |-
-    {syms} have no price at this read, so their sides are stated in tokens with no dollar total.
+    {syms} have no price now, so their sides are shown in tokens with no dollar total.
   idle_safe: |-
     Nothing is borrowed, so the account cannot be liquidated.
   idle_capacity: |-

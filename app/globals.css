@@ -3726,6 +3726,24 @@ html:has([data-profile-menu], [data-site-header] :focus) {
 body:has([data-event-dock]) [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);
 }
+/* The first view, a notice under it and the timeline's settings row stand one
+   step apart: 2rem on a phone, 3rem from md. The settings row stands 0.5rem
+   into the strip, so the block over the strip keeps that much less (ui-jobs
+   1199). */
+[data-position-page] {
+  --view-step: 2rem;
+}
+@media (min-width: 48rem) {
+  [data-position-page] {
+    --view-step: 3rem;
+  }
+}
+[data-position-page] > [data-first-view-stack] {
+  margin-bottom: var(--view-step);
+}
+[data-position-page] > :has(+ [data-pane-dock]) {
+  margin-bottom: calc(var(--view-step) - 0.5rem);
+}
 [data-pane-slot="filters"] {
   padding-block: 0.5rem;
 }
