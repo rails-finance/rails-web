@@ -110,7 +110,8 @@ export function fluidLegName(
   const chainSym = chain && chain.found ? (side === "supply" ? chain.supplySymbol : chain.borrowSymbol) : null;
   const pool = chain && chain.found ? (side === "supply" ? chain.supplyPoolPair : chain.borrowPoolPair) : null;
   const rosterPool = side === "supply" ? v.supplyPoolPair : v.borrowPoolPair;
-  return sym ?? chainSym ?? poolShareLabel(pool) ?? poolShareLabel(rosterPool) ?? "DEX shares";
+  const named = sym === FLUID_UNNAMED[side] ? null : sym;
+  return named ?? chainSym ?? sym ?? poolShareLabel(pool) ?? poolShareLabel(rosterPool) ?? "DEX shares";
 }
 
 /** The pair as the detail surfaces say it — pool-named smart legs included. */
@@ -128,6 +129,7 @@ function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: Flui
   const settled = v.settled ? (side === "supply" ? v.settled.supply : v.settled.borrow) : null;
   const live = chain && chain.found && !chain.chainStale ? chain : null;
   const exact = live != null ? (side === "supply" ? live.supplyExact : live.borrowExact) : (settled ?? sigma);
+  if (fluidUnscaled(exact)) return <AmountUnread label={sym} />;
   const amount = Number(exact);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const prov =
@@ -280,7 +282,9 @@ export function fluidCardSlots({
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
         value:
-          Number.isFinite(peakCol) && peakCol > 0 ? (
+          fluidUnscaled(v.peakCol) ? (
+            <AmountUnread label={colName} />
+          ) : Number.isFinite(peakCol) && peakCol > 0 ? (
             <Prov info={peakLegProv("supply", colName, peakCoords, v.peakBasis)}>
               <AssetAmount value={peakCol} symbol={colName} address={fluidLegAddress(colName)} exact={v.peakCol} />
             </Prov>
@@ -290,7 +294,9 @@ export function fluidCardSlots({
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
         value:
-          Number.isFinite(peakDebt) && peakDebt > 0 ? (
+          fluidUnscaled(v.peakDebt) ? (
+            <AmountUnread label={debtName} />
+          ) : Number.isFinite(peakDebt) && peakDebt > 0 ? (
             <Prov info={peakLegProv("borrow", debtName, peakCoords, v.peakBasis)}>
               <AssetAmount value={peakDebt} symbol={debtName} address={fluidLegAddress(debtName)} exact={v.peakDebt} />
             </Prov>

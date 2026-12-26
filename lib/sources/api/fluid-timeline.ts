@@ -21,7 +21,8 @@
 // SERVER-ONLY — imported from the /api/fluid/* route handlers.
 
 import { shiftDecimal } from "@/lib/utils/format";
-import { fluidOraclePriceScale } from "@/lib/fluid/asset-catalog";
+import { fluidLegDecimals, fluidOraclePriceScale, FLUID_UNNAMED } from "@/lib/fluid/asset-catalog";
+import { decimalsUnreadField } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent, AssetFlow, FluidContext, FluidEventType } from "@/lib/shared/types/event-shape";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -210,10 +211,16 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
   const events: BaseActivityEvent[] = rows.map((r, idx) => {
     const tx = r.tx_hash ? (r.tx_hash.startsWith("0x") ? r.tx_hash : `0x${r.tx_hash}`) : "";
     const kind = r.action as FluidEventType;
-    const supplySym = r.supply_symbol ?? "DEX shares";
-    const borrowSym = r.borrow_symbol ?? "DEX shares";
-    const supplyDec = r.supply_decimals ?? SHARES_DECIMALS;
-    const borrowDec = r.borrow_decimals ?? SHARES_DECIMALS;
+    // A token whose decimals the index did not read is named as unread on the
+    // row; its amounts here are at 18 and are never shown.
+    const supplyRead = fluidLegDecimals(r.vault_type, "supply", r.supply_decimals);
+    const borrowRead = fluidLegDecimals(r.vault_type, "borrow", r.borrow_decimals);
+    const supplyName = r.supply_symbol ?? (supplyRead == null ? FLUID_UNNAMED.supply : null);
+    const borrowName = r.borrow_symbol ?? (borrowRead == null ? FLUID_UNNAMED.borrow : null);
+    const supplySym = supplyName ?? "DEX shares";
+    const borrowSym = borrowName ?? "DEX shares";
+    const supplyDec = supplyRead ?? SHARES_DECIMALS;
+    const borrowDec = borrowRead ?? SHARES_DECIMALS;
     const colAmt = bigintOf(r.col_amt);
     const debtAmt = bigintOf(r.debt_amt);
     // The row's balances: the chain read where the index holds it.
@@ -226,6 +233,12 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
     const colGap = chain && bearsBalance && prev ? interestGap(colBefore, prev.col_chain_after) : undefined;
     const debtGap = chain && bearsBalance && prev ? interestGap(debtBefore, prev.debt_chain_after) : undefined;
     if (bearsBalance) prev = r;
+    // An ownership move states no amount.
+    const unread = bearsBalance
+      ? [supplyRead == null ? supplySym : null, borrowRead == null ? borrowSym : null]
+          .filter((s) => s != null)
+          .map((s) => ({ address: s, label: s }))
+      : [];
 
     const base = {
       id: `${r.event_key}`,
@@ -243,8 +256,8 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
       vault: r.vault,
       vaultId: r.vault_id,
       vaultType: r.vault_type,
-      supplySymbol: r.supply_symbol,
-      borrowSymbol: r.borrow_symbol,
+      supplySymbol: supplyName,
+      borrowSymbol: borrowName,
       nftId: r.nft_id,
       isOpen: idx === 0,
       colBefore: scaledStr(colBefore, supplyDec),
@@ -319,7 +332,10 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
       ...base,
       actionType: kind,
       actionLabel: LABELS[kind] ?? kind,
-      flows,
+      flows: flows.map((f) =>
+        unread.some((t) => t.label === f.tokenSymbol) ? { ...f, decimalsUnread: true as const } : f,
+      ),
+      ...decimalsUnreadField(unread),
       context: { protocol: "fluid", data: ctx },
     };
   });

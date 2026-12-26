@@ -3,6 +3,8 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { fluidLegDecimals } from "@/lib/fluid/asset-catalog";
+import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildFluidPositionRows, type RawFluidPositionRow } from "@/lib/sources/api/fluid-positions";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -74,13 +76,19 @@ export async function readFluidPositions(
     return proxyFail(response.status, { error: `Backend error: ${response.statusText}` });
   }
   const json = (await response.json()) as PositionsResponse;
+  const data = buildFluidPositionRows(json.rows ?? []);
+  const unread = data.some(
+    (r) =>
+      fluidLegDecimals(r.vaultType, "supply", r.supplyDecimals) == null ||
+      fluidLegDecimals(r.vaultType, "borrow", r.borrowDecimals) == null,
+  );
   return proxyOk(
     {
       success: true,
-      data: buildFluidPositionRows(json.rows ?? []),
+      data,
       pagination: { total: json.total ?? 0, limit: json.limit ?? 20, offset: json.offset ?? 0 },
     },
-    proxyCacheControl(response, LISTING_CACHE_CONTROL),
+    timelineCacheHeaders([], proxyCacheControl(response, LISTING_CACHE_CONTROL), unread),
   );
 }
 
@@ -109,7 +117,10 @@ export async function readFluidTimeline(sp: URLSearchParams, hop: SsrHop): Promi
   // A windowed fetch is never truncated — it asked for a window and got one —
   // so `withRowCeiling` stays exactly as it was and simply never fires.
   const windowed = { ...withRowCeiling(data, { totalEvents, truncated }), cutoffBlock: cutoffBlock ?? null };
-  return proxyOk(toTimelineWire(windowed, MAINNET_CHAIN_ID), proxyCacheControl(response, LISTING_CACHE_CONTROL));
+  return proxyOk(
+    toTimelineWire(windowed, MAINNET_CHAIN_ID),
+    timelineCacheHeaders(data.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),
+  );
 }
 
 /** Answers `/api/fluid/timeline/summary`. */

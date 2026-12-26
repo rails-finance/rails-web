@@ -6,7 +6,7 @@
 
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { fluidUnscaled, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -47,18 +47,26 @@ export function fluidShareCardModel(position: FluidPositionSummary | null, nftId
     // than a third column on this two-figure card.
     const supply = legAmount(position.settled?.supply, position.colNet);
     if (supply != null) stats.push({ label: CARD_VOCAB.collateral, value: `${formatCompact(supply)} ${supplyName}` });
+    else if (fluidUnscaled(position.settled?.supply ?? position.colNet))
+      stats.push({ label: CARD_VOCAB.collateral, value: `— ${supplyName}` });
     const borrow = legAmount(position.settled?.borrow, position.debtNet);
     if (borrow != null) stats.push({ label: CARD_VOCAB.debt, value: `${formatCompact(borrow)} ${borrowName}` });
+    else if (fluidUnscaled(position.settled?.borrow ?? position.debtNet))
+      stats.push({ label: CARD_VOCAB.debt, value: `— ${borrowName}` });
   } else {
     // Closed: the settled figures went to zero — the headline is each leg's
     // replayed lifetime peak, the same terminal frame the detail card draws.
     const peakCol = Number(position.peakCol);
     if (Number.isFinite(peakCol) && peakCol > 0) {
       stats.push({ label: CARD_VOCAB.peakCollateral, value: `${formatCompact(peakCol)} ${supplyName}` });
+    } else if (fluidUnscaled(position.peakCol)) {
+      stats.push({ label: CARD_VOCAB.peakCollateral, value: `— ${supplyName}` });
     }
     const peakDebt = Number(position.peakDebt);
     if (Number.isFinite(peakDebt) && peakDebt > 0) {
       stats.push({ label: CARD_VOCAB.peakDebt, value: `${formatCompact(peakDebt)} ${borrowName}` });
+    } else if (fluidUnscaled(position.peakDebt)) {
+      stats.push({ label: CARD_VOCAB.peakDebt, value: `— ${borrowName}` });
     }
   }
 

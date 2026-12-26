@@ -26,10 +26,11 @@ export interface DolomiteEventPageInput extends EventPageSlot {
   accountNumber: string;
 }
 
-/** The event's title: T1's word and the market asset moved. Also read on the
- *  server. */
+/** The event's title: T1's word and the market asset moved, left out where its
+ *  decimals were not read. Also read on the server. */
 export function dolomiteEventTitle(event: BaseActivityEvent): EventTitle {
   if (!isDolomiteEvent(event)) return makeEventTitle(event, event.actionLabel, []);
+  if (event.decimalsUnread?.length) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
   return makeEventTitle(event, event.actionLabel, [
     { value: Number(ctx.weiDelta ?? "0") || 0, symbol: ctx.marketSymbol, address: ctx.marketToken ?? undefined },

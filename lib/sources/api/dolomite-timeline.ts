@@ -29,6 +29,7 @@
 //
 // SERVER-ONLY — imported from the /api/dolomite/* route handlers.
 
+import { decimalsUnreadField } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent, AssetFlow, DolomiteContext, DolomiteEventType } from "@/lib/shared/types/event-shape";
 import type { DolomiteMarketStateMap } from "@/lib/sources/chain/dolomite-markets";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -258,9 +259,11 @@ export function buildDolomiteTimeline(
     const tx = r.tx_hash.startsWith("0x") ? r.tx_hash : `0x${r.tx_hash}`;
     const marketId = r.market_id != null ? Number(r.market_id) : null;
     const st = marketId != null ? marketState.get(marketId) : undefined;
-    // No identity → RAW integers (decimals 0), never a guessed scale.
+    // No identity → the row names the market as unread, and its amounts, raw
+    // integers here, are never shown.
     const symbol = st?.symbol ?? (marketId != null ? `market #${marketId}` : "—");
     const decimals = st?.decimals ?? 0;
+    const unread = marketId != null && !st ? [{ address: symbol, label: symbol }] : [];
 
     const deltaWei = bigintOf(r.delta_wei);
     const kind = eventTypeOf(r.action, r.leg, deltaWei);
@@ -410,6 +413,7 @@ export function buildDolomiteTimeline(
         return act ? DOLOMITE_BALANCE_ACTION_LABELS[act] : (LABELS[kind] ?? kind);
       })(),
       flows,
+      ...decimalsUnreadField(unread),
       context: { protocol: "dolomite" as const, data: ctx },
     };
   });
