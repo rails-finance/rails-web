@@ -49,6 +49,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
 import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
+import { noneWords } from "@/lib/shared/after-totals";
 import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -1534,7 +1535,7 @@ export function CombinedFlows({
       after={
         eventAfter &&
         (eventAfter.read.status === "none"
-          ? { why: eventAfter.read.why }
+          ? { why: noneWords(eventAfter.read, model) }
           : {
               why: null,
               of: eventAfter.read.of,

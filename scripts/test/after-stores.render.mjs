@@ -34,8 +34,8 @@ function compare(family, name, event, after, totals) {
   out.events[family] = (out.events[family] ?? 0) + 1;
   const at = `${family} ${name} ${event.id}`;
   if (after.status === "none") {
-    out.none[family] = [...new Set([...(out.none[family] ?? []), after.why])];
-    if (!totals.includes(null)) out.off.push(`${at}: ${after.why}`);
+    out.none[family] = [...new Set([...(out.none[family] ?? []), after.why ?? after.unpriced.join()])];
+    if (!totals.includes(null)) out.off.push(`${at}: ${after.why ?? after.unpriced}`);
     return;
   }
   const sides = [after.sides.collateral, after.sides.debt].filter(Boolean);
@@ -71,7 +71,7 @@ for (const name of ["sample", "closed", "liquidated"]) {
   }
   if (name === "sample") {
     const e = events.find((x) => !x.context.data.priceAtBlock && Number(x.context.data.collAfter) > 0);
-    out.none["liquity-v1"] = [liquityV1After(e, null).why];
+    out.none["liquity-v1"] = liquityV1After(e, null).unpriced;
   }
 }
 

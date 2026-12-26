@@ -75,7 +75,7 @@ export function morphoAfter(
   if (read.status === "loading") return null;
   if (read.status === "miss") return none("position not read");
   const at = morphoHealthMove(ctx, read, event.blockNumber);
-  if (!at) return none(`no price for ${collateralSymbol}`);
+  if (!at) return { status: "none", unpriced: [collateralSymbol] };
   const block = at.priceBlock.toLocaleString("en-US");
   return {
     status: "ready",

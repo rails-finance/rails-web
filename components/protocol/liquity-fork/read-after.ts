@@ -19,7 +19,7 @@ export function forkAfter(event: BaseActivityEvent, debtSymbol: string): AfterRe
   // A batch manager's rows carry no balance of the Trove.
   if (!ctx || isForkBatchRow(ctx)) return { status: "none", why: "not stated by this event" };
   const { collateral, debt } = forkTotals(ctx, debtSymbol, event.blockNumber);
-  if (collateral?.cents == null) return { status: "none", why: "no price for its collateral" };
+  if (collateral?.cents == null) return { status: "none", unpriced: [ctx.collateralSymbol] };
   const held = (symbol: string, amount: number, usd: number) => (amount > 0 ? [{ symbol, amount, usd }] : []);
   return {
     status: "ready",

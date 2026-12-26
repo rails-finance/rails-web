@@ -53,8 +53,8 @@ function compare(family, name, event, after, sheet) {
   if (!sheet) return void out.off.push(`${at}: no sheet`);
   const totals = sheet.sides.map((s) => s.total.cents ?? s.total.partial?.cents ?? null);
   if (after.status === "none") {
-    out.none[family] = [...new Set([...(out.none[family] ?? []), after.why])];
-    if (!totals.includes(null)) out.off.push(`${at}: ${after.why}`);
+    out.none[family] = [...new Set([...(out.none[family] ?? []), after.why ?? after.unpriced.join()])];
+    if (!totals.includes(null)) out.off.push(`${at}: ${after.why ?? after.unpriced}`);
     return;
   }
   const sides = [after.sides.collateral, after.sides.debt];
@@ -199,7 +199,7 @@ for (const name of FORKS) {
       out.off.push(`${name} ${e.id}: ${after.sides.collateral.usd} ${after.sides.debt.usd}`);
   }
   const [e] = events;
-  const as = (data) => forkAfter({ ...e, context: { ...e.context, data: { ...e.context.data, ...data } } }, "USD").why;
+  const as = (data) => forkAfter({ ...e, context: { ...e.context, data: { ...e.context.data, ...data } } }, "USD");
   if (name === "ebisu-sample")
     out.none.forks = [as({ priceAtBlock: undefined }), as({ eventType: "setBatchManagerAnnualInterestRate" })];
 }
@@ -221,7 +221,7 @@ const account = (collateral, debt, moved = []) => {
   };
   const got = replayAfter("e", new Map([["e", state]]), { model, events }, false);
   return got.status === "none"
-    ? got.why
+    ? (got.why ?? got.unpriced)
     : [
         got.sides.collateral.usd,
         got.sides.debt.usd,

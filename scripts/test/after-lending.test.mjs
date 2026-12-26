@@ -24,7 +24,10 @@ test("every event of the page fixtures states its figures' totals, which its ass
 test("an event with no total gives the reason", () => {
   assert.deepEqual(got.none, {
     "aave-v4": ["it moved another account's position"],
-    forks: ["no price for its collateral", "not stated by this event"],
+    forks: [
+      { status: "none", unpriced: ["weETH"] },
+      { status: "none", why: "not stated by this event" },
+    ],
   });
 });
 
@@ -71,8 +74,8 @@ test("collateral with no price is named, a debt with none has no total", () => {
   assert.deepEqual(unpriced.slice(0, 3), [6000, 1500, "without MORPHO"]);
   assert.match(unpriced[3], /leaves out 5 MORPHO/);
   assert.deepEqual(dust.slice(0, 3), [6000, 1500, "without MORPHO"]);
-  assert.equal(movedUnpriced, "no price for MORPHO");
-  assert.equal(noneOfItPriced, "no price for MORPHO");
-  assert.equal(debtUnpriced, "no price for MORPHO");
+  assert.deepEqual(movedUnpriced, ["MORPHO"]);
+  assert.deepEqual(noneOfItPriced, ["MORPHO"]);
+  assert.deepEqual(debtUnpriced, ["MORPHO"]);
   assert.equal(toggle, "its Figures state no total");
 });

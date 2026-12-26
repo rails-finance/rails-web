@@ -20,8 +20,8 @@ test("every event of the page fixtures states its figures' totals, which its ass
   assert.deepEqual(got.off, []);
 });
 
-test("an event with no total gives the reason", () => {
-  assert.deepEqual(got.none["liquity-v1"], ["no price for ETH"]);
+test("an event with no total names what has no price", () => {
+  assert.deepEqual(got.none["liquity-v1"], ["ETH"]);
 });
 
 test("the totals are the amounts at their prices, worked by hand", () => {

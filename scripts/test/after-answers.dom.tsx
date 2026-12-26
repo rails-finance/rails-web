@@ -23,7 +23,7 @@ const Answer = ({ after, event }: { after: ReadAfter; event: BaseActivityEvent }
   const said = !got
     ? "waiting"
     : got.status === "none"
-      ? got.why
+      ? "why" in got && got.why
       : [got.sides.collateral, got.sides.debt].map((s) => s?.usd).join(" ");
   return h("p", null, said);
 };

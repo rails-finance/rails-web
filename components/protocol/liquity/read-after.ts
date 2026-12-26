@@ -74,7 +74,7 @@ export function troveAfter(event: BaseActivityEvent): AfterRead {
   const [sym, debtSym] = [ctx.collateralType, ctx.assetType ?? "BOLD"];
   const [coll, debt] = [exactCollAfter(ctx), exactDebtAfter(ctx)];
   const price = ctx.collateralPrice ?? 0;
-  if (coll > 0 && !(price > 0)) return { status: "none", why: "no price for its collateral" };
+  if (coll > 0 && !(price > 0)) return { status: "none", unpriced: [sym] };
   const collUsd = coll > 0 ? shownUsd(coll, price) : 0;
   const owed = faceParts(debt).cents;
   return {

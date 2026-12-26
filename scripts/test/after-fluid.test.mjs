@@ -83,8 +83,14 @@ test("events in one block each take their row, in the order of their logs", () =
 });
 
 test("with no price at the event the day's close stands, and the reason leaves room for the line's nearby price", () => {
-  assert.deepEqual(got.gap.after, none("no price for WBTC at this event"));
-  assert.deepEqual(got.near.after, none("no price for WBTC at this event"));
+  assert.deepEqual(got.gap.after, { status: "none", unpriced: ["WBTC"] });
+  assert.deepEqual(got.near.after, { status: "none", unpriced: ["WBTC"] });
+  // The last is on a chart where no event has a price.
+  assert.deepEqual(got.said, [
+    "no price for WBTC at this event",
+    "no price for WBTC at this event",
+    "no price for WBTC",
+  ]);
   assert.ok(
     got.lineSays.some((s) => s.startsWith("WBTC priced at the vault oracle's price of 15 Nov 2025, the nearest")),
   );

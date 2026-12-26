@@ -61,7 +61,7 @@ export function fluidAfter(event: BaseActivityEvent, { unit, borrower }: FluidCh
   if (!(held > 0)) return { status: "ready", sides: { collateral: side(coll, 0, 0, heldProv), debt: owed } };
   const price = ctx.oraclePriceAtBlock;
   // The line can take a price from within 7 days there (lib/fluid/flows.ts).
-  if (!price || !(price.debtPerCol > 0)) return none(`no price for ${coll} at this event`);
+  if (!price || !(price.debtPerCol > 0)) return { status: "none", unpriced: [coll] };
   const block = event.blockNumber.toLocaleString("en-US");
   return {
     status: "ready",

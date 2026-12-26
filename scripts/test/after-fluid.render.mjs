@@ -13,6 +13,8 @@ const { fluidAfter } = await import("@/components/protocol/fluid/read-after");
 const { fluidSheet } = await import("@/components/protocol/fluid/fluid-sheet");
 const { coordsFor } = await import("@/lib/fluid/explainer-clauses");
 const { fluidFlowEvents, fluidFlowTimeline } = await import("@/lib/fluid/flows");
+const { noneWords } = await import("@/lib/shared/after-totals");
+const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { inChainOrder } = await import("@/lib/shared/event-order");
 
 const eventsOf = (name) => JSON.parse(readFileSync(`scripts/fixtures/fluid-position-page/${name}.json`, "utf8")).events;
@@ -65,14 +67,18 @@ const unpriced = eventsOf("unpriced");
 // One has no priced event within 7 days, the other one of the day before.
 const gap = unpriced.find((e) => e.blockNumber === 21200314);
 const near = unpriced.find((e) => e.blockNumber === 23813659);
-const line = fluidFlowTimeline(fluidFlowEvents(unpriced), {
-  collSymbol: "WBTC",
-  debtSymbol: "USDC",
-  now: unpriced.at(-1).timestamp + 86_400,
-  open: true,
-  live: null,
-  daily: null,
-});
+const chartOf = (events) =>
+  fluidFlowTimeline(fluidFlowEvents(events), {
+    collSymbol: "WBTC",
+    debtSymbol: "USDC",
+    now: unpriced.at(-1).timestamp + 86_400,
+    open: true,
+    live: null,
+    daily: null,
+  });
+const line = chartOf(unpriced);
+const never = chartOf(unpriced.map((e) => withData(e, { oraclePriceAtBlock: null })));
+const said = (event, chart) => noneWords(fluidAfter(event, USDC), buildFlowModel(chart));
 const supplyOnly = eventsOf("supply-only");
 process.stdout.write(
   JSON.stringify({
@@ -81,6 +87,7 @@ process.stdout.write(
     inBlock: inChainOrder(inBlock.toReversed()).map((e) => beside(e)),
     gap: beside(gap),
     near: beside(near),
+    said: [said(gap, line), said(near, line), said(gap, never)],
     lineSays: JSON.stringify(line.days).match(/WBTC (?:priced at|has no figure)[^"]*/g),
     emptiedNoPrice: fluidAfter(withData(gap, { colAfter: "0", debtAfter: "0" }), USDC),
     supplyOnly: beside(supplyOnly.at(-1), { unit: { symbol: "sUSDe", scale: 2 }, borrower: false }),

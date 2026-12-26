@@ -24,9 +24,13 @@ export interface AfterSides {
   debt?: AfterSide;
 }
 
-/** What the read stated, or in a few words why it states nothing. `of`: what
+/** What the read stated, or why it states nothing: in a few words, or the
+ *  assets with no price at the event (`noneWords`, after-totals.ts). `of`: what
  *  the position is right after, where the event is a part of it. */
-export type AfterRead = { status: "ready"; sides: AfterSides; of?: string } | { status: "none"; why: string };
+export type AfterRead =
+  | { status: "ready"; sides: AfterSides; of?: string }
+  | { status: "none"; why: string }
+  | { status: "none"; unpriced: string[] };
 
 /** The selected event, or the last one of the selected group, once read. */
 export interface AfterEvent {
