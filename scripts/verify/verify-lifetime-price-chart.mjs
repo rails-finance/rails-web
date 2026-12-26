@@ -956,6 +956,20 @@ const PAGES = [
     },
   },
   {
+    // Made up, on Ebisu's weETH branch, which its admin shut down and emptied:
+    // the state of 6774 above from a saved sample, with nothing read live.
+    id: "ebisu weeth emptied sample",
+    path: "/ethereum/ebisu/weETH/50000000000000000000000000000000000000000000000000000000000000000000000000001?fixture=sample",
+    lwOnly: true,
+    panes: "value,price",
+    level: {
+      asset: "weETH",
+      card: "liquidates-at",
+      shutdownDay: 20685,
+      help: ["It ends on 20 Aug 2026, when the branch shut down."],
+    },
+  },
+  {
     // Made up: a WETH Trove as if its branch had shut down on 13 Dec 2026 (day
     // 20800), its pool still holding collateral.
     id: "liquity-v2 weth shutdown sample",
