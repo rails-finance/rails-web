@@ -31,7 +31,7 @@ import {
   type CompoundPreviousRow,
 } from "@/components/protocol/compound/compound-absorb-breakdown";
 import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } from "@/lib/compound/row-facts";
-import { compoundSideBalances, replayedIndex } from "@/lib/compound/flows";
+import { compoundSideBalances, replayedIndex, replayedUnread } from "@/lib/compound/flows";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { decimalSub } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -137,10 +137,10 @@ export function useCompoundCells({
   const focus = useFlowFocus();
   const flowsRead = focus?.model ? "done" : focus?.read;
   const rp = useContext(CompoundFlowReplayContext);
-  const noScale = [...new Map((rp?.replayed ?? []).flatMap(({ ev: { unread: t } }) => (t ? [[t.address, t]] : [])))];
-  const unscaled = noScale.length > 0 ? decimalsWere(noScale.map(([, t]) => t)) : null;
+  const noScale = rp ? replayedUnread(rp.replayed) : [];
+  const unscaled = noScale.length > 0 ? decimalsWere(noScale) : null;
   // A reload reads nothing more from a contract that states no decimals.
-  const settled = unscaled != null && noScale.every(([, t]) => t.noDecimals);
+  const settled = unscaled != null && noScale.every((t) => t.noDecimals);
   const coords: CompoundCoords = {
     comet: m.comet,
     marketLabel: m.label,
