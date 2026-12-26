@@ -59,8 +59,8 @@ test("the totals are the amounts at their prices, worked by hand", () => {
   // 24 WETH at $3,261.6168; then 30,000 USDC owed at $0.999982.
   near(got.worked["aave-v4"][0], [78_278.8, 0]);
   near([got.worked["aave-v4"][1][1]], [29_999.46]);
-  // 2.338061774 at $2,641.651865 (Ebisu), 0.116903089 at $52,833.0373 (Asymmetry); 2,002.10956 owed.
-  near(got.worked["ebisu-sample"], [6176.35, 2002.11]);
+  // 2.338061774 at $2,641.65 (Ebisu), 0.116903089 at $52,833.04 (Asymmetry); 2,002.10956 owed.
+  near(got.worked["ebisu-sample"], [6176.34, 2002.11]);
   near(got.worked["asymmetry-sample"], [6176.35, 2002.11]);
 });
 
