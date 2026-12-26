@@ -3562,6 +3562,13 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   [data-header-band="fixed"].header-glass::before {
     background-color: transparent;
   }
+  [data-header-band="fixed"] {
+    pointer-events: none;
+  }
+  [data-header-band="fixed"] > div > *,
+  [data-header-compact] [data-header-band="fixed"] {
+    pointer-events: auto;
+  }
 }
 [data-site-header-spacer] {
   height: calc(var(--site-bar-h) + 0.5rem);
