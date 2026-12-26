@@ -730,12 +730,6 @@ export function TimelineToolbar({
     if (filterActive) clearDate();
     tl.clearHideIds?.();
   };
-  // data-prov-exempt: the count line is an index row count ("180 events",
-  // "12 of 340 events"), the "event numbers" class, not a chain-state figure.
-  // Stamped here so a timeline nested inside a page-level receipts scope (the
-  // Vaults position page) is not asked for a receipt for how many rows it
-  // has. The data-timeline-* markers are the line's state, for anything
-  // reading this page rather than looking at it (`eventCountState`).
   // In a phone's docked strip the words take two lines of the row at most, and
   // one with a line under them. What two lines cannot hold at 320px is left out
   // whole, from the end, and still read out.
@@ -753,6 +747,12 @@ export function TimelineToolbar({
   const countText = `text-sm tabular-nums ${PILL_MUTED} ${
     oneRow ? `max-sm:text-right max-sm:text-balance ${countNote ? "max-sm:line-clamp-1" : "max-sm:line-clamp-2"}` : ""
   }`;
+  // data-prov-exempt: the count line is an index row count ("180 events",
+  // "12 of 340 events"), the "event numbers" class, not a chain-state figure.
+  // Stamped here so a timeline nested inside a page-level receipts scope (the
+  // Vaults position page) is not asked for a receipt for how many rows it
+  // has. The data-timeline-* markers are the line's state, for anything
+  // reading this page rather than looking at it (`eventCountState`).
   const countNode = (
     <span
       data-prov-exempt=""
