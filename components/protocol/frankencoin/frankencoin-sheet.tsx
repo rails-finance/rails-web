@@ -80,6 +80,33 @@ export interface FrankencoinSheetArgs {
   forcedSettlement: boolean;
 }
 
+/** The balances the sheet states and their receipts: the row's, or the ones it
+ *  held where its log states none. Null where the ledger states no balance. */
+export function frankencoinStated(own: FrankencoinContext, ownCoords: FrankencoinCoords, held?: FrankencoinHeld) {
+  const ctx = held?.ctx ?? own;
+  const coords = held ? { ...ownCoords, txHash: held.txHash, blockNumber: held.blockNumber } : ownCoords;
+  const { collateral, minted } = ctx;
+  if (collateral == null || minted == null || ctx.collateralUnderstated) return null;
+  if (!ctx.firstState && (ctx.collateralBefore == null || ctx.mintedBefore == null)) return null;
+  // A figure an earlier log left says so on its receipt.
+  const left = (p: Provenance): Provenance =>
+    held && !held.sold
+      ? {
+          ...p,
+          summary: `This event moved no balance. The figure is from the position's last MintingUpdate log. ${p.summary}`,
+        }
+      : p;
+  return {
+    ctx,
+    coords,
+    left,
+    collateral: num(collateral),
+    debt: num(minted),
+    collateralInfo: () => left(collateralAfterProv(ctx.collateralSymbol, coords, ctx.raw?.collateral)),
+    debtInfo: () => left(mintedAfterProv(coords, ctx.raw?.minted)),
+  };
+}
+
 /** The sheet for one event, or undefined where the ledger states no balance for
  *  it (the cells stand): a new contract's first rows, and a clone whose log
  *  understates its collateral. */
@@ -92,27 +119,16 @@ export function frankencoinSheet({
   held,
   forcedSettlement,
 }: FrankencoinSheetArgs): EventSheet | undefined {
-  const ctx = held?.ctx ?? own;
-  const coords = held ? { ...ownCoords, txHash: held.txHash, blockNumber: held.blockNumber } : ownCoords;
+  const stated = frankencoinStated(own, ownCoords, held);
+  if (!stated) return undefined;
+  const { ctx, coords, left, collateral: collAfter, debt: debtAfter } = stated;
   const sym = ctx.collateralSymbol;
   const dec = ctx.collateralDecimals;
-  if (ctx.collateral == null || ctx.minted == null || ctx.collateralUnderstated) return undefined;
-  if (!ctx.firstState && (ctx.collateralBefore == null || ctx.mintedBefore == null)) return undefined;
   const collChanged = ctx.collateral !== ctx.collateralBefore;
   const debtChanged = ctx.minted !== ctx.mintedBefore;
-  // A figure an earlier log left says so on its receipt.
-  const left = (p: Provenance): Provenance =>
-    held && !held.sold
-      ? {
-          ...p,
-          summary: `This event moved no balance. The figure is from the position's last MintingUpdate log. ${p.summary}`,
-        }
-      : p;
 
   return sheetOnRead(() => {
-    const collAfter = num(ctx.collateral);
     const collBefore = num(ctx.collateralBefore);
-    const debtAfter = num(ctx.minted);
     const debtBefore = num(ctx.mintedBefore);
     const dColl = collAfter - collBefore;
     const dDebt = debtAfter - debtBefore;
@@ -171,7 +187,7 @@ export function frankencoinSheet({
         text: fmtFcColl(collAfter),
         symbol: sym,
         address: collAddress,
-        info: left(collateralAfterProv(sym, coords, ctx.raw?.collateral)),
+        info: stated.collateralInfo(),
       },
       totalTip: FRANKENCOIN_WORDS.tip_coll_total,
     };
@@ -220,7 +236,7 @@ export function frankencoinSheet({
         text: fmtZchf(debtAfter),
         symbol: "ZCHF",
         address: zchfAddress,
-        info: left(mintedAfterProv(coords, ctx.raw?.minted)),
+        info: stated.debtInfo(),
       },
       totalTip: FRANKENCOIN_WORDS.tip_debt_total,
     };
