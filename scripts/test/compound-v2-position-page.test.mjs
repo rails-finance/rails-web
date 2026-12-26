@@ -250,12 +250,12 @@ test("the notice says which supplies back nothing, and why", () => {
   // In a reader's words (ui-jobs 1199): the zero factor answers the
   // collateral sentence, and none of the protocol's terms stands on the face.
   assert.match(n.disabled, /count as collateral\.|counts as collateral\./);
-  assert.match(n.disabled, /(don|doesn)&#x27;t: Compound has set how much (they|it) can back to zero\./);
+  assert.match(n.disabled, /(don|doesn)&#x27;t: Compound lets nothing be borrowed against (them|it)\./);
   // (The deprecated case's caution keeps the protocol's words in its tip.)
   for (const k of ["idle", "supplyOnly", "unentered", "disabled", "earnsNothing"])
     assert.doesNotMatch(n[k].replace(/<[^>]*>/g, ""), /entered|at this read|backs nothing|collateral factor/, k);
   // A 0% rate alone gives no reason; a deprecated market's reserve factor does.
-  assert.match(n.earnsNothing, /(None of these supplies earns|The supply earns no) interest now\./);
+  assert.match(n.earnsNothing, /(None of the position&#x27;s supplies earns|The supply earns no) interest now\./);
   assert.doesNotMatch(n.earnsNothing, /reserves/);
   assert.match(n.earnsNothingDeprecated, /sends all the borrowers&#x27; interest/);
 });

@@ -1086,9 +1086,12 @@ function ChainTruthTimelineBody({
   const syncTimeline = syncChosen && besidePane;
   // A window widened back beside the pane brings the saved choice back on the
   // event chosen while the list was free, wherever its row now stands.
+  // The last committed place, so a render thrown away or run twice reads the same.
   const wasBeside = useRef(besidePane);
+  useEffect(() => {
+    wasBeside.current = besidePane;
+  }, [besidePane]);
   const widened = besidePane && !wasBeside.current;
-  wasBeside.current = besidePane;
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that

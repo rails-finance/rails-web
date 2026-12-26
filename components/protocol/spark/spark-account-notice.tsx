@@ -15,8 +15,9 @@ import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { aaveV3LiquidationTerms, aaveV3PastLine, SPARKLEND_RULES } from "@/lib/aave-v3/liquidation-terms";
 import { H } from "@/lib/shared/explainer-prose";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
-import { SPARK_WORDS } from "@/lib/spark/event-templates";
+import { positionText, positionWords, SPARK_WORDS } from "@/lib/spark/event-templates";
 import { positionNodes } from "@/lib/spark/position-nodes";
+import { RevealTip } from "@/components/shared/reveal-tip";
 
 /** Oxford-join asset symbols ("wstETH, WBTC and USDC"). */
 function joinSymbols(syms: string[]): string {
@@ -69,13 +70,35 @@ const Line = ({ children, read }: { children: ReactNode; read?: boolean }) => (
  *  its E-mode category where it is in one. */
 function borrowLimit(chain: SparkPositionChainResponse): ReactNode {
   if (!(chain.totalCollateralUsd > 0)) return null;
-  const ltv = <H>{pct(chain.totalDebtUsd / chain.totalCollateralUsd)}</H>;
-  if (chain.ltv <= 0) return positionNodes("ltv_zero", { ltv });
-  const max_ltv = <H>{pct(chain.ltv)}</H>;
+  const share = pct(chain.totalDebtUsd / chain.totalCollateralUsd);
+  const ltv = <H>{share}</H>;
+  // The protocol's term stands in the tip (ui-jobs 1199).
+  if (chain.ltv <= 0)
+    return positionNodes("ltv_zero", {
+      ltv,
+      no_more: (
+        <RevealTip tip={positionText("ltv_zero_tip")} wrap focusable label={positionText("ltv_zero_name")}>
+          {positionText("ltv_zero_more")}
+        </RevealTip>
+      ),
+    });
   const emode = chain.emode;
-  return emode && emode.id > 0
-    ? positionNodes("ltv_emode", { ltv, max_ltv, emode: emode.label ?? String(emode.id) })
-    : positionNodes("ltv", { ltv, max_ltv });
+  const inEmode = emode != null && emode.id > 0;
+  const max = pct(chain.ltv);
+  const category = inEmode ? (emode.label ?? String(emode.id)) : "";
+  // The account's Max LTV can differ from its E-mode category's: collateral
+  // outside the category keeps its own.
+  const tip = !inEmode
+    ? positionText("max_ltv_tip")
+    : emode.ltv != null
+      ? positionWords("max_ltv_emode_tip", { emode: category, emode_ltv: pct(emode.ltv) })
+      : positionWords("max_ltv_emode_unread_tip", { emode: category });
+  const max_ltv = (
+    <RevealTip tip={tip} wrap focusable label={positionWords("max_ltv_name", { max_ltv: max })}>
+      <H>{max}</H>
+    </RevealTip>
+  );
+  return inEmode ? positionNodes("ltv_emode", { ltv, max_ltv }) : positionNodes("ltv", { ltv, max_ltv });
 }
 
 /** The sentences past the line, in order: SparkLend runs the V3.0 close rule

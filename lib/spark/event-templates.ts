@@ -88,6 +88,12 @@ export function positionText(id: string): string {
   return POSITION.text(id);
 }
 
+/** A position_words string with each {name} printed as given (a tip's
+ *  words and its name for screen readers). */
+export function positionWords(id: string, values: Record<string, string> = {}): string {
+  return POSITION.fill(id, values);
+}
+
 /** A "?" modal from the file. */
 export function sparkModal(key: SparkL5Key): LearnMoreContent {
   return PROSE.modal(FILE.L5[key]);

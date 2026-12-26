@@ -135,7 +135,10 @@ export function usePaneScroll<R>({
   const was = useRef(false);
   const left = useRef<LeftAt | null>(null);
   if (on && !was.current) left.current = pane.still ? null : leftAt(keepChosen);
-  was.current = on;
+  // Written once a render commits, so one run twice or thrown away reads the same.
+  useEffect(() => {
+    was.current = on;
+  }, [on]);
 
   useEffect(() => {
     if (!pane || !on) return;

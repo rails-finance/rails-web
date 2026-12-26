@@ -82,6 +82,8 @@ const { renderToStaticMarkup } = await import("react-dom/server");
 const h = React.createElement;
 const text = (el) =>
   renderToStaticMarkup(el)
+    // A tip's name for screen readers is not on the face.
+    .replace(/<span class="sr-only" data-prov-hidden="">[^<]*<\/span>/g, "")
     .replace(/<[^>]+>/g, "")
     .replace(/&#x27;|&rsquo;|’/g, "'")
     .replace(/\s+/g, " ");

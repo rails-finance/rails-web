@@ -236,10 +236,13 @@ test("under 1 and at the line, the words are the health factor's", () => {
   assert.match(card(under), /Liquidatable at this block/);
   const line = cardOf({ coll: { WETH: 10 }, debt: { WETH: 2, USDC: 11999 } });
   assert.match(card(line), /At the liquidation line/);
-  assert.match(pane(line), /a small move in the collateral's price or added interest can take it below 1/);
+  assert.match(
+    pane(line),
+    /a small move in the collateral's price or added interest can take its health factor below 1\./,
+  );
   assert.doesNotMatch(pane(line), /small fall|interest alone/);
   const same = cardOf({ coll: { WETH: 10 }, debt: { WETH: 7.999 } });
-  assert.match(pane(same), /added interest alone can take it below 1/);
+  assert.match(pane(same), /added interest alone can take its health factor below 1/);
 });
 
 test("the chart's level for a borrowed collateral brings the health factor to 1", () => {
