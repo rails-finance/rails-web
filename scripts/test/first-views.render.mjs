@@ -1117,7 +1117,7 @@ const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 const { DolomiteFirstView } = await import("@/components/protocol/dolomite/dolomite-first-view");
 const { dolomiteFlowRows, dolomiteFlowReplay, dolomiteFlowTimeline } = await import("@/lib/dolomite/flows");
 const { dolomiteLifeOf } = await import("@/lib/dolomite/life");
-const { dolomiteLiveView } = await import("@/lib/dolomite/live-view");
+const { dolomiteLiveView, dolomiteUnlistedDebts } = await import("@/lib/dolomite/live-view");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories, withTokenPeaks } = await import("@/lib/dolomite/closed-record");
 const { fromTimelineWire } = await import("@/lib/shared/timeline-wire");
@@ -1199,17 +1199,28 @@ function dlEnded(name, o = {}) {
   });
 }
 const DL_UNREAD = { read: "reading", timeline: null, replay: null };
-const dl = (v, live, flows = DL_UNREAD) =>
+const dl = (v, live, flows = DL_UNREAD, unlisted = undefined) =>
   draw(
     h(DolomiteFirstView, {
       v,
       live,
+      unlisted,
       captions: { borrowRate: { pct: 5.4, avg: false, symbol: "USDT" } },
       flows,
       priceAssets: [],
       menu: null,
     }),
   );
+/** The live read also finds 500 GHO owed at $1, in a market with no event. */
+function dlHidden(status) {
+  const { chain } = dlFixture("crossings");
+  const wei = "500000000000000000000";
+  const gho = { ...chain.balances[0], marketId: 77, symbol: "GHO", decimals: 18, wei: -500, weiRaw: `-${wei}` };
+  const read = { ...chain, balances: [...chain.balances, { ...gho, parRaw: `-${wei}`, priceUsd: 1 }] };
+  const view = dlView("crossings", { status });
+  const unlisted = dolomiteUnlistedDebts(view, read, dlEvents("crossings"));
+  return dl(dolomiteLiveView(view, read, 0, unlisted), read, DL_UNREAD, unlisted);
+}
 /** Two markets on each side, every line changed by `o`. */
 const dlTwo = (o) => ({
   supplies: [dlLine(0, "WETH", 18, 2), dlLine(17, "USDC", 6, 40)].map((l) => ({ ...l, ...o })),
@@ -1553,6 +1564,7 @@ process.stdout.write(
         return [k, dl(dlView("crossings"), { ...chain, balances })];
       }),
     ),
+    dlHidden: dlHidden("open"),
     dlReading: dl(dlView("crossings"), null),
     dlTwoUnread: dl(dlView("crossings", dlTwo({ current: null, currentRaw: null, indexUnread: true })), "failed"),
     dlTwoUnpriced: dl(dlView("crossings", { ...dlTwo({}), priceByMarket: {} }), "failed"),

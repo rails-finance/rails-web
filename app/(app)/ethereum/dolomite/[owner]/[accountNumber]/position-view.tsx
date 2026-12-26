@@ -148,6 +148,10 @@ export default function DolomitePositionView({
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
 
+  const unlisted = useMemo(
+    () => (view ? dolomiteUnlistedDebts(view, chain, dolomiteEvents) : []),
+    [view, chain, dolomiteEvents],
+  );
   // The card's view on the live core read, once it lands: its balances, and
   // open where the index is behind it (lib/dolomite/live-view.ts).
   const liveView = useMemo<DolomitePositionView | null>(
@@ -157,9 +161,10 @@ export default function DolomitePositionView({
             view,
             chain,
             dolomiteEvents.reduce((newest, e) => Math.max(newest, e.blockNumber), 0),
+            unlisted,
           )
         : view,
-    [view, chain, dolomiteEvents],
+    [view, chain, dolomiteEvents, unlisted],
   );
 
   // The tx-sibling seam: each card reaches its same-tx legs so the liquidation
@@ -353,7 +358,7 @@ export default function DolomitePositionView({
       ),
     );
   return (
-    <UnseenDebtProvider debts={view ? dolomiteUnlistedDebts(view, chain, dolomiteEvents) : []}>
+    <UnseenDebtProvider debts={unlisted}>
       <DolomitePositionPage
         owner={owner}
         accountNumber={accountNumber}
@@ -363,6 +368,7 @@ export default function DolomitePositionView({
             <DolomiteFirstView
               v={cardView}
               live={live}
+              unlisted={unlisted}
               captions={captions ?? undefined}
               flows={flows}
               priceAssets={stripAssets}

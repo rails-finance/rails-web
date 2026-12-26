@@ -1071,6 +1071,16 @@ test("Aave V4: with nothing to say whether it is open, the overview says neither
   assert.match(got.v4UnknownReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
 });
 
+test("Dolomite: a debt only the live read finds is counted in the debt and named", () => {
+  // 2,046.887458 USDT at $1 and 500 GHO at $1.
+  has("dlHidden", "$2.5K of debt");
+  has(
+    "dlHidden",
+    "The Dolomite core reads a debt of 500.00 GHO 500 GHO at block 26,100,245 that the events we hold do not show.",
+  );
+  lacks("dlLive", "do not show");
+});
+
 test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
   assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
   // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.
