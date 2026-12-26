@@ -1302,6 +1302,7 @@ export function CombinedFlows({
       price: inRisk || alone ? null : priceBrief,
       unit: lineUnitWords(model),
       line: valueLineWords(model),
+      ...(model.unseenDebt ? { atLeast: model.unseenDebt.why } : {}),
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });

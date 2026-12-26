@@ -29,6 +29,7 @@ const { buildFlowModel, shownNow, stateAt, windowModel, withUnseenDebt } = await
   "../../lib/shared/flows-timeline.ts"
 );
 const { flowOpeningProv, flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
+const { lifetimeFlowsStackContent } = await import("../../lib/shared/learn-more-content.ts");
 const { sideSumRows, spokenHeld } = await import("../../lib/shared/flows-sum.ts");
 
 const D = 20_000;
@@ -123,4 +124,13 @@ test("bars that open later have no figure for what was owed the day before", () 
   const sum = sideSumRows(stateAt(m, m.liveStop).debt);
   assert.equal(sum.lines[0].amount, "—");
   assert.equal(sum.total.amount, "$2,000");
+});
+
+test("the chart's how-to-read says the debt line is a least figure, and why", () => {
+  const parts = (atLeast, value = true) =>
+    lifetimeFlowsStackContent({ events: null, charts: { value, price: null, atLeast } }).details;
+  const line = (d) => d.find((x) => x.bold === "The debt line")?.text;
+  assert.equal(line(parts(WHY)), `at least what was owed on a past day. ${WHY}`);
+  assert.equal(line(parts(undefined)), undefined);
+  assert.equal(line(parts(WHY, false)), undefined);
 });

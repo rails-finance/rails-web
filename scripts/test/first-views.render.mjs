@@ -1211,12 +1211,12 @@ const dl = (v, live, flows = DL_UNREAD, unlisted = undefined) =>
       menu: null,
     }),
   );
-/** The live read also finds 500 GHO owed at $1, in a market with no event. */
-function dlHidden(status) {
+/** The live read also finds 500 GHO owed, in a market with no event. */
+function dlHidden(status, priceUsd = 1) {
   const { chain } = dlFixture("crossings");
   const wei = "500000000000000000000";
   const gho = { ...chain.balances[0], marketId: 77, symbol: "GHO", decimals: 18, wei: -500, weiRaw: `-${wei}` };
-  const read = { ...chain, balances: [...chain.balances, { ...gho, parRaw: `-${wei}`, priceUsd: 1 }] };
+  const read = { ...chain, balances: [...chain.balances, { ...gho, parRaw: `-${wei}`, priceUsd }] };
   const view = dlView("crossings", { status });
   const unlisted = dolomiteUnlistedDebts(view, read, dlEvents("crossings"));
   return dl(dolomiteLiveView(view, read, 0, unlisted), read, DL_UNREAD, unlisted);
@@ -1565,6 +1565,7 @@ process.stdout.write(
       }),
     ),
     dlHidden: dlHidden("open"),
+    dlHiddenUnpriced: dlHidden("open", null),
     dlReading: dl(dlView("crossings"), null),
     dlTwoUnread: dl(dlView("crossings", dlTwo({ current: null, currentRaw: null, indexUnread: true })), "failed"),
     dlTwoUnpriced: dl(dlView("crossings", { ...dlTwo({}), priceByMarket: {} }), "failed"),

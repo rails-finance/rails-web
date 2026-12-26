@@ -9,6 +9,7 @@
 
 import type { SparkContext } from "@/lib/shared/types/event-shape";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
@@ -120,7 +121,17 @@ export function SparkEventExplainer({
 }: SparkEventExplainerProps) {
   const coords: SparkCoords = { txHash, blockNumber };
   const read = useSparkEventState({ ctx, wallet: owner, market, blockNumber, txHash, reserveAddress, previous });
-  const prose = sparkEventProse({ ctx, owner, siblings, state: read.state });
+  const unseen = useUnseenDebt();
+  // A read of the chain at the block has every debt.
+  const atBlock = read.raw?.sources.balances === "chain-read-at-block";
+  const prose = sparkEventProse({
+    ctx,
+    owner,
+    siblings,
+    state: read.state,
+    reserveAddress,
+    unlisted: atBlock ? null : unseen,
+  });
   const echo = (key: SparkEchoKey) => echoFor(key, ctx, coords, siblings);
   const items = sparkExplanationRuns(prose).flatMap((run) =>
     run.sentences.map((s) => {

@@ -1081,6 +1081,16 @@ test("Dolomite: a debt only the live read finds is counted in the debt and named
   lacks("dlLive", "do not show");
 });
 
+test("Dolomite: such a debt with no price leaves the debt with no dollar total", () => {
+  has("dlHiddenUnpriced", "Debt 2.0K 2,046.887458 USDT 500.00 500 GHO");
+  has("dlHiddenUnpriced", "2.0K USDT and 500.00 GHO of debt");
+  has("dlHiddenUnpriced", "price unavailable");
+  // Neither the listed debt's dollars alone nor a sum.
+  lacks("dlHiddenUnpriced", "$2,046");
+  lacks("dlHiddenUnpriced", "$2.0K");
+  lacks("dlHiddenUnpriced", "$2.5K");
+});
+
 test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
   assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
   // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.

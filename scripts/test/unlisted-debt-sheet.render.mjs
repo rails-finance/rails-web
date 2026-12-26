@@ -373,6 +373,25 @@ const morphoSays = (ctx) =>
       }),
     unseenIn("USDC", "position"),
   );
+const { sparkEventProse } = await import("@/lib/spark/event-prose");
+/** SparkLend's event on 100 USDC, the account read around it by its health factors. */
+const sparkSays = (ctx, hf, symbol = "DAI") =>
+  both(
+    (unlisted) =>
+      sparkEventProse({
+        ctx: { reserveSymbol: "USDC", side: "debt", assetsDelta: "-100", ...ctx },
+        reserveAddress: "0xa0b",
+        state: hf && {
+          before: { hf: hf[0] },
+          after: { hf: hf[1] },
+          emptyAfter: hf[2] ?? false,
+          emodeBefore: { id: 0 },
+          emodeAfter: { id: 0 },
+        },
+        unlisted,
+      }),
+    unseenIn(symbol),
+  );
 const { compoundV2EventProse } = await import("@/lib/compound-v2/event-prose");
 const v2Says = (ctx, missing) =>
   both((unlisted) => {
@@ -392,6 +411,21 @@ const says = {
     { eventType: "liquidation", debtToCover: "50", liquidatedCollateralAmount: "1", collateralSymbol: "WETH" },
     { hfBefore: 0.98, hfAfter: 1.3 },
   ),
+  sparkCleared: sparkSays({ eventType: "repay", debtAfter: "0" }, [2, null]),
+  sparkSameAsset: sparkSays({ eventType: "repay", debtAfter: "0" }, undefined, "USDC"),
+  sparkSafer: sparkSays({ eventType: "repay", debtAfter: "9" }, [1.25, 2]),
+  sparkClosed: sparkSays({ eventType: "withdraw", side: "supply", supplyAfter: "0" }, [2, null, true]),
+  sparkLiquidation: sparkSays(
+    {
+      eventType: "liquidation",
+      debtToCover: "50",
+      liquidatedCollateralAmount: "1",
+      collateralSymbol: "WETH",
+      liquidator: "0x9",
+    },
+    [0.98, 1.3],
+  ),
+  sparkUnread: sparkSays({ eventType: "repay", debtAfter: "9" }),
   morphoRepaid: morphoSays({
     eventType: "repay",
     assetsDelta: "-10",
