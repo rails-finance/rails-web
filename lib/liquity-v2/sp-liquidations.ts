@@ -27,6 +27,20 @@ const end = (e: {
   kind: "sp_op",
 });
 
+/** Where the page's read of the liquidations stands: "asking" after the
+ *  reader's "Try again", "failed" where asking again can answer, "refused"
+ *  where it cannot. */
+export type SpLiquidationsRead = "reading" | "asking" | "failed" | "refused" | "done";
+
+/** What a read that gave no liquidations comes to. The api refuses with a
+ *  `reason` where the branch's captured rows do not replay, and a 404 names no
+ *  such deposit or route: the same question gets the same answer. Any other
+ *  failure can pass. */
+export function spLiquidationsMiss(error: unknown): "failed" | "refused" {
+  const e = error as { status?: number; reason?: string | null } | null;
+  return e?.status === 404 || e?.reason != null ? "refused" : "failed";
+}
+
 /** The branch's replay check, as counts; null where the route states none. */
 export function spBranchCheck(read: LiquityV2DepositLiquidationsResponse<string>): SpLiquidationsNote["branchCheck"] {
   const c = read.branch_check;
