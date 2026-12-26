@@ -613,6 +613,16 @@ export function dateRangeLabel(range: [number, number]): string {
     : `${formatDayMonth(range[0])} – ${formatDayMonth(range[1])}`;
 }
 
+/** The count line in two parts, `max` characters of it at most in the first: cut
+ *  after the count (`base` characters, a family's words following), at a "·", or
+ *  before "of", so that no figure or date is split. */
+export function stripCount(line: string, base: number, max: number): [string, string] {
+  if (line.length <= max) return [line, ""];
+  const cuts = [base < line.length ? base : -1, line.lastIndexOf(" · "), line.indexOf(" of ")].filter((at) => at > 0);
+  const at = cuts.find((c) => c <= max) ?? line.length;
+  return [line.slice(0, at), line.slice(at)];
+}
+
 /** A line under the count, at the foot of the count's row, which keeps its height
  *  and raises the count to make the room: the line comes, goes and changes its
  *  words over nothing below the row and without moving the strip or the list.
@@ -726,6 +736,23 @@ export function TimelineToolbar({
   // Vaults position page) is not asked for a receipt for how many rows it
   // has. The data-timeline-* markers are the line's state, for anything
   // reading this page rather than looking at it (`eventCountState`).
+  // In a phone's docked strip the words take two lines of the row at most, and
+  // one with a line under them. What two lines cannot hold at 320px is left out
+  // whole, from the end, and still read out.
+  const [said, more] = oneRow
+    ? stripCount(countLine, baseCountLine.length, setCount > 0 ? 24 : tl.datesAxis ? 34 : 44)
+    : [countLine, ""];
+  const countWords = more ? (
+    <>
+      {said}
+      <span className="max-sm:sr-only">{more}</span>
+    </>
+  ) : (
+    countLine
+  );
+  const countText = `text-sm tabular-nums ${PILL_MUTED} ${
+    oneRow ? `max-sm:text-right max-sm:text-balance ${countNote ? "max-sm:line-clamp-1" : "max-sm:line-clamp-2"}` : ""
+  }`;
   const countNode = (
     <span
       data-prov-exempt=""
@@ -736,11 +763,11 @@ export function TimelineToolbar({
       className={`inline-flex items-center gap-2 sm:whitespace-nowrap ${still ? CARD_INSET_START : ""}`}
     >
       {countTooltip ? (
-        <RevealTip tip={countTooltip} className={`text-sm tabular-nums ${PILL_MUTED}`}>
-          {countLine}
+        <RevealTip tip={countTooltip} className={countText}>
+          {countWords}
         </RevealTip>
       ) : (
-        <span className={`text-sm tabular-nums ${PILL_MUTED}`}>{countLine}</span>
+        <span className={countText}>{countWords}</span>
       )}
     </span>
   );
@@ -855,14 +882,17 @@ export function TimelineToolbar({
         // scroll sideways behind the Filters button, and Reset and the count
         // take the line under them, at its left as the listings set it.
         <div
-          className="group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1"
+          className={`group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1 ${oneRow ? "max-sm:flex-nowrap" : ""}`}
           data-filters-open={panelOpen ? "" : undefined}
         >
           {oneRow && displayControls}
           <div
-            className={`relative max-sm:min-w-0 sm:contents ${
-              // Docked, the row keeps to one line on a phone too.
-              oneRow ? "max-sm:-ml-3 max-sm:flex-1" : "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+            className={`relative sm:contents ${
+              // Docked, the row keeps to one line on a phone too, and the count
+              // gives way to the buttons, or to the edge of the first pill set.
+              oneRow
+                ? `max-sm:-ml-3 max-sm:flex-1 ${setCount > 0 ? "max-sm:min-w-22" : tl.datesAxis ? "max-sm:min-w-27" : "max-sm:min-w-14"}`
+                : "max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)]"
             }`}
           >
             <div
@@ -942,7 +972,7 @@ export function TimelineToolbar({
             )}
           </div>
           <div
-            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "sm:flex-1" : "flex-1"} ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
@@ -959,7 +989,13 @@ export function TimelineToolbar({
                 <span className="max-sm:hidden">Clear all</span>
               </button>
             )}
-            <span className={countHidden ? "sr-only" : "min-w-0 sm:ml-auto"}>{countNode}</span>
+            <span
+              className={
+                countHidden ? "sr-only" : `min-w-0 sm:ml-auto ${oneRow ? "max-sm:flex max-sm:justify-end" : ""}`
+              }
+            >
+              {countNode}
+            </span>
             {countNote && <CountNote end={oneRow}>{countNote}</CountNote>}
           </div>
           {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}

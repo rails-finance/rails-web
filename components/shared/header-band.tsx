@@ -126,6 +126,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     const row = b.closest<HTMLElement>(ROOT);
     // The run ends where the strip stands before it docks.
     let ends = NaN;
+    // Measured off the spacer: a notice over the page moves it down.
     let travel: number = HEADER_SCROLL.travel;
     const end = () => {
       const r = run.current;
@@ -149,7 +150,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       end();
       const r = s.getBoundingClientRect();
       const left = r.left - b.getBoundingClientRect().left;
-      if (!wide) travel = r.top + window.scrollY - stuckTop;
+      if (moving) travel = r.top + window.scrollY - stuckTop;
       if (moving) {
         // The spacer holds the full layout, so the page never moves with
         // the docking.
