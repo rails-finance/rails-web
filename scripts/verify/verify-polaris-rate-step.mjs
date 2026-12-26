@@ -253,7 +253,7 @@ async function openNotesAndDerivations(page) {
     await row.scrollIntoViewIfNeeded();
     await row.getByRole("button", { expanded: false }).first().click();
     await page.waitForTimeout(150);
-    const derivationTrigger = row.getByRole("button", { name: /how this note was derived/i });
+    const derivationTrigger = row.getByRole("button", { name: /what this note says/i });
     if (await derivationTrigger.count()) {
       await derivationTrigger.click();
     }
@@ -438,7 +438,7 @@ for (const f of FIXTURES) {
 // rate, down from 5.96%"). A newcomer read "↓ 0.00%" on a rate that fell to
 // zero as a move of nothing. The later rate still leads, once.
 // 2026-10-20 (ui-jobs 399): the note is a T1 row. The head names the kind in
-// words ("Primary rate decreased") and the later rate stands in the pink pill
+// words ("Primary rate fell") and the later rate stands in the pink pill
 // on the spine's flank, which comes first in the row's text; the earlier rate
 // is not on the row at rest.
 
@@ -476,9 +476,9 @@ const restA = await rowText(page27, want27[0].id);
 const restB = await rowText(page27, want27[1].id);
 /** A rate note's row at rest: the flank's later rate, then the head's words. */
 const atRestWords = (to, from) =>
-  `${to} Primary rate ${Number(to.replace("%", "")) < Number(from.replace("%", "")) ? "decreased" : "increased"}`;
+  `${to} Primary rate ${Number(to.replace("%", "")) < Number(from.replace("%", "")) ? "fell" : "rose"}`;
 check(
-  "2. at rest, each usdp/27 row states the LATER rate on the flank and the kind in words (0.00% decreased, then 9.39% increased)",
+  "2. at rest, each usdp/27 row states the LATER rate on the flank and the kind in words (0.00% fell, then 9.39% rose)",
   squash(restA) === squash(atRestWords(ratePct(want27[0].rateB), ratePct(want27[0].rateA))) &&
     squash(restB) === squash(atRestWords(ratePct(want27[1].rateB), ratePct(want27[1].rateA))),
   `first "${restA}", second "${restB}"`,
@@ -509,16 +509,12 @@ const openedAll = await openNotesAndDerivations(page27);
 check("3. every note on usdp/27 opens, and stays open across the poll", openedAll);
 const openNoteA = await rowText(page27, want27[0].id);
 check(
-  "3a. the opened first note's stat grid states the rate before/after and the blocks",
-  openNoteA != null &&
-    openNoteA.includes(ratePct(want27[0].rateA)) &&
-    openNoteA.includes(ratePct(want27[0].rateB)) &&
-    openNoteA.includes(blk(want27[0].fromBlock)) &&
-    openNoteA.includes(blk(want27[0].toBlock)),
+  "3a. the opened first note's stat grid states the rate before/after",
+  openNoteA != null && openNoteA.includes(ratePct(want27[0].rateA)) && openNoteA.includes(ratePct(want27[0].rateB)),
   openNoteA ? openNoteA.slice(0, 200) : "note not found once opened",
 );
 check(
-  "3b. the derivation prose names the pinned PrimaryRateSet block (11,512,518)",
+  '3b. the note\'s "Read at" line names the pinned PrimaryRateSet block (11,512,518)',
   openNoteA != null && openNoteA.includes(blk(want27[0].observedFrom.block)),
   openNoteA ? `wanted "${blk(want27[0].observedFrom.block)}"` : "",
 );
@@ -669,18 +665,18 @@ for (const key of ["usdp/296"]) {
     const row = page.locator(`[data-market-note="${allIds[0]}"]`);
     await openNote(page, row);
     // The blocks sit in the (i) since 2026-09-27.
-    const trigger = row.getByRole("button", { name: /how this note was derived/i });
+    const trigger = row.getByRole("button", { name: /what this note says/i });
     if (await trigger.count()) await trigger.first().click();
     await page.waitForTimeout(200);
     opened = await rowText(page, allIds[0]);
   }
   check(
-    `6b. opened, it states both rates, the move (${pointsSigned(CLOSED_FIXTURE.deltaPoints)}) and both blocks, and claims no merged touches`,
+    `6b. opened, it states both rates, the move (${pointsSigned(CLOSED_FIXTURE.deltaPoints)}) and the blocks it was read at, and claims no merged touches`,
     opened.includes(`${CLOSED_FIXTURE.fromPct.toFixed(2)}%`) &&
       opened.includes(`${CLOSED_FIXTURE.toPct.toFixed(2)}%`) &&
       opened.includes(pointsSigned(CLOSED_FIXTURE.deltaPoints)) &&
-      opened.includes(blk(11_634_933)) &&
-      opened.includes(blk(11_662_377)) &&
+      opened.includes(blk(CLOSED_FIXTURE.observedFromBlock)) &&
+      opened.includes(blk(CLOSED_FIXTURE.observedToBlock)) &&
       !opened.includes("of the position's touches"),
     opened.slice(0, 220),
   );

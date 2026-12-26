@@ -150,6 +150,29 @@ export function EventView({
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // A phone's browser draws its bar over the page's foot, and the view, fixed to
+  // the page, can run on under it: the steps stand above what is covered.
+  useEffect(() => {
+    const el = box.current;
+    const seen = window.visualViewport;
+    if (!open || !el || !seen) return;
+    const fit = () => {
+      // Pinched in, less of the page is seen and nothing covers it.
+      if (Math.abs(seen.scale - 1) > 0.01) return;
+      const under = Math.round(el.offsetHeight - seen.offsetTop - seen.height);
+      el.style.setProperty("--view-under", `${Math.max(0, under)}px`);
+    };
+    fit();
+    seen.addEventListener("resize", fit);
+    seen.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      seen.removeEventListener("resize", fit);
+      seen.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+    };
+  }, [open]);
+
   // The next event's figures may be read first, and are short until then: the
   // scroll the reader left comes back as they grow.
   const held = useRef(0);

@@ -886,7 +886,7 @@ export function TimelineToolbar({
   const pillsDrawn = setCount > 0 || cutPill != null;
   // A line under the count that would reach the pill beside the button sends the
   // pill to its own line, and one the list is too narrow for wraps, with room made
-  // under it. Both stay while a filter is set, so the line can go without a move.
+  // under it. The pill stays there while a filter is set, whatever the line says next.
   const rowRef = useRef<HTMLDivElement>(null);
   const [pillsUnder, setPillsUnder] = useState(false);
   const [noteExtra, setNoteExtra] = useState(0);
@@ -903,7 +903,7 @@ export function TimelineToolbar({
       setNoteExtra(Math.max(0, Math.round(note.offsetHeight / NOTE_LINE) - 1) * NOTE_LINE);
       if (!pills) return;
       const pillsEnd = button.getBoundingClientRect().right + pills.scrollWidth + 2 * PILL_GAP;
-      setPillsUnder(pillsEnd > note.getBoundingClientRect().left);
+      setPillsUnder((under) => under || pillsEnd > note.getBoundingClientRect().left);
     };
     fit();
     const seen = new ResizeObserver(fit);

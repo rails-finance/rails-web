@@ -148,7 +148,8 @@ export function settleTrove(
   let queueLen: number | null = null;
   // A dormant Trove is redeemed only as the branch's lastZombieTroveId; every other one is out of
   // every redemption (liquity/bold TroveManager.redeemCollateral).
-  const redeemedFirst = statusNum === 4 && r.lastZombieId === troveId && data.entireDebt > ZERO;
+  const redeemedFirst =
+    statusNum !== 4 || data.entireDebt <= ZERO ? false : r.lastZombieId == null ? null : r.lastZombieId === troveId;
   if (priceRaw != null && priceRaw > ZERO) {
     if (data.entireDebt > ZERO && r.icrRaw != null) {
       // The contract returns max-uint for debtless troves; guard on scale.

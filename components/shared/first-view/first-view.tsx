@@ -395,6 +395,11 @@ export function Figure({ figure: f, topline }: { figure: FirstViewFigure; toplin
       ) : (
         <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
       )}
+      {f.under && !f.pending && (
+        <div className={`mt-0.5 text-xs ${INK.secondary}`} data-first-view-under="">
+          {f.under}
+        </div>
+      )}
     </div>
   );
 }

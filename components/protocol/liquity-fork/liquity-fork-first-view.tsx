@@ -23,7 +23,10 @@ import type {
 } from "@/components/protocol/liquity-family/types";
 import { NOT_READ } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
-import type { PositionPanelColumns } from "@/components/shared/position-card";
+import type { CardFigure } from "@/components/shared/first-view/card-extras";
+import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
+import { troveWords } from "@/lib/liquity/event-templates";
+import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import { familyLife } from "@/lib/liquity/family-life";
@@ -33,15 +36,27 @@ import { branchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
+import type { FirstViewTipFigure } from "@/components/shared/first-view/slots";
+import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
+import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate";
 
 // check:prov reads this.
 const PROV_EXEMPT =
   "an entry to the family's overview (LiquityFamilyFirstView), which holds the receipts scope its card's figures draw in";
 
-/** The panel while its read is out: the one row of it the overview draws. */
-const COSTS_PENDING: PositionPanelColumns = [
-  [],
-  [{ id: "costs", label: "Costs per year", value: null, pending: true }],
+/** The panel's right column while its read is out: the one row of it the
+ *  overview draws. */
+const COSTS_PENDING: PositionPanelRow[] = [{ id: "costs", label: "Costs per year", value: null, pending: true }];
+
+/** The Trove's place in the redemption queue, the figures' third row. */
+const QUEUE: readonly (CardFigure & { id: string })[] = [
+  { id: "debt-in-front", label: troveWords("first_view_debt_in_front"), tipSays: true },
+  { id: "troves-in-front", label: troveWords("first_view_troves_in_front"), tipSays: true },
+];
+/** A dormant Trove is outside the queue: how a redemption treats it. */
+const DORMANT: readonly (CardFigure & { id: string })[] = [
+  { id: "redemption", label: troveWords("first_view_redemption"), tipSays: true },
 ];
 
 export interface LiquityForkFirstViewProps {
@@ -65,6 +80,11 @@ export interface LiquityForkFirstViewProps {
    *  (`useLiquityForkFlows`'s `events`, once its read is done); null until
    *  it is read. */
   flowEvents: readonly LiquityFlowEvent[] | null;
+  /** The delegate's yearly fee (`forkDelegateFee`); null where the page's
+   *  events do not state it. */
+  delegateFee?: DelegateFee | null;
+  /** What the Trove could still borrow (`forkRoomToBorrow`). */
+  room?: FirstViewTipFigure | null;
 }
 
 export function LiquityForkFirstView({
@@ -81,7 +101,40 @@ export function LiquityForkFirstView({
   readBlock,
   menu,
   flowEvents,
+  delegateFee = null,
+  room = null,
 }: LiquityForkFirstViewProps) {
+  const terms = liquityFamilyTerms(protocol);
+  const cfg = LIQUITY_FORK_CARD_CONFIGS[protocol];
+  // The glance's sides as the card states them: the live read where it
+  // landed, else the listing's figures; the debt at its $1 face.
+  const lv = live && v.status === "open" ? live : null;
+  const coll = lv?.entireColl ?? v.collateral;
+  const debt = lv?.entireDebt ?? v.debt;
+  const shutDown =
+    (shutdown !== undefined ? shutdown : branchShutdownState(recordedShutdown(protocol, v.collateralType), null)) !=
+    null;
+  // A shut-down branch has no queue. The listing's debt can lag a borrow, so
+  // no debt there does not make the Trove dormant.
+  const dormant = lv ? lv.status === "zombie" : v.isZombie;
+  const queue = v.status !== "open" || shutDown ? [] : dormant ? DORMANT : QUEUE;
+  // The rows the live read did not give: a bar while it is out, then why.
+  const [left, right] = panel ?? [[], livePending ? COSTS_PENDING : []];
+  const queueTips: Record<string, string> = {
+    ...troveCardTips(v.collateralType, cfg.debtSymbol, terms).rows,
+    redemption: troveWords("first_view_tip_redemption"),
+  };
+  const read = left
+    .filter((r) => r.value != null)
+    .map((r) => (r.id === "redemption" ? { ...r, tip: r.tip ?? queueTips[r.id] } : r));
+  const unread = queue
+    .filter((f) => !read.some((r) => r.id === f.id))
+    .map(
+      ({ id, label }): PositionPanelRow =>
+        livePending
+          ? { id, label, value: null, pending: true }
+          : { id, label, value: null, tip: `${queueTips[id]} ${troveWords("first_view_queue_unread")}` },
+    );
   // The card's menu is the overview's ⋯; its exports stay on the menu.
   const unpriced = v.status === "open" && (live ? live.priceUsd : v.priceUsd) == null;
   const card = useLiquityCardSlots({
@@ -94,18 +147,11 @@ export function LiquityForkFirstView({
     surface: "detail",
     live,
     surplus,
-    panel: panel ?? (livePending ? COSTS_PENDING : undefined),
+    panel: [[...read, ...unread], right],
     shutdown,
     exports: null,
   });
-  const cfg = LIQUITY_FORK_CARD_CONFIGS[protocol];
-  const terms = liquityFamilyTerms(protocol);
   const branch = liquityFamilyBranch(protocol, v.collateralType);
-  // The glance's sides as the card states them: the live read where it
-  // landed, else the listing's figures; the debt at its $1 face.
-  const lv = live && v.status === "open" ? live : null;
-  const coll = lv?.entireColl ?? v.collateral;
-  const debt = lv?.entireDebt ?? v.debt;
   const price = lv ? lv.priceUsd : (v.priceUsd ?? null);
   const collUsd = price != null ? coll * price : lv ? null : (v.collateralUsd ?? null);
   const mcrPct = branch.mcrPct;
@@ -135,15 +181,26 @@ export function LiquityForkFirstView({
         limit: mcrPct == null ? null : terms.ltv ? fmtLtv(10000 / mcrPct, 2) : `${mcrPct}%`,
         limitInfo: branchMcrProvOf(protocol, v.collateralType) ?? undefined,
       }}
-      shutDown={
-        (shutdown !== undefined ? shutdown : branchShutdownState(recordedShutdown(protocol, v.collateralType), null)) !=
-        null
-      }
+      shutDown={shutDown}
+      tipFigures={room && v.status === "open" && !shutDown ? { "collateral-ratio": [room] } : undefined}
       figures={[
         { id: "collateral-ratio", label: terms.ltv ? LTV_LABEL : terms.ratio },
-        { id: "interest-rate", label: "Interest rate" },
+        {
+          id: "interest-rate",
+          label: "Interest rate",
+          under:
+            v.status === "open" && v.isBatched ? (
+              <RateDelegate
+                name={getForkBatchManagerName(v.delegate) ?? null}
+                address={v.delegate ?? null}
+                fee={shutDown ? undefined : delegateFee}
+              />
+            ) : undefined,
+          underTip: shutDown ? undefined : troveWords("first_view_tip_delegate_fee"),
+        },
         { id: "liquidates-at", label: terms.liquidationPrice },
         { id: "costs", label: "Costs per year", unpriced: true },
+        ...queue,
       ]}
       ending={v.status === "open" ? null : v.status}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}

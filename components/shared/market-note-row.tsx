@@ -29,15 +29,15 @@
 // move, and the one headline figure. A rate step states the LATER RATE,
 // because "what does this position pay now" is what a reader asks of a rate
 // (Miles, 2026-09-10); a vault's terms state the new figure. No words: what
-// moved is named in the panel's stat label and the (i). The row has
+// moved is named in the panel's stat label and its explanation. The row has
 // its own ground (`bg-note`, #1d212b dark / #f0f0f0 light) rather than the
 // cards' `bg-raised`, so a note reads as a different KIND of row from an
 // event before the node does — not a card waiting for a hover it never
 // gets. Clicking the header opens the same kind of panel an
 // event card opens: a stat grid with the figures each carrying their receipt,
-// the (i) holding the prose a receipt cannot (which two logs were read, whose
-// they were, how to confirm each without trusting Rails), and the "?" behind
-// which the evergreen explanation of this KIND of note lives
+// the (i) holding what happened in at most three short sentences and the blocks
+// it was read at (lib/shared/market-note-words.ts; how each was read is the
+// receipts'), and the "?" behind which the evergreen explanation of this KIND of note lives
 // (lib/shared/learn-more-content.ts). Layer 0, 1, 2 — the card grammar.
 //
 // The geometry, the disclosure control and the row's own <ProvReceiptsScope>
@@ -49,7 +49,7 @@
 //
 // ONE SWITCH ON `kind`, and it is at the top of MarketNoteRow. What differs
 // between a rate step and a vault's terms is the label,
-// the headline figure, the stat cards, the derivation prose, the "?" content
+// the headline figure, the stat cards, the explanation, the "?" content
 // and how a value on the mark is written — nothing else. Each kind hands back
 // exactly those and the shell draws them: same geometry, same node on the
 // spine, same mark, same panel. A third kind is a third arm of that switch
@@ -57,7 +57,6 @@
 
 import { useContext, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/date";
-import { usePathname } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import { InfoDisclosure } from "@/components/shared/info-disclosure";
@@ -69,7 +68,6 @@ import { useTimelineScale } from "@/components/shared/activity-timeline";
 import { ExpandChevron } from "@/components/shared/expand-chevron";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { SpineColumn, type SpineNoteGlyph } from "@/components/shared/spine-column";
-import { H } from "@/lib/shared/explainer-prose";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   StatCard,
@@ -80,7 +78,7 @@ import {
 import { EventDateContext, EventTime } from "@/components/shared/event-time";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useChainId } from "@/lib/shared/chain-context";
-import { chainMeta, explorerUrl } from "@/lib/shared/chains";
+import { explorerUrl } from "@/lib/shared/chains";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 import { marketNoteRateStepContent, marketNoteVaultTermsContent } from "@/lib/shared/learn-more-content";
 import { polarisModal } from "@/lib/polaris/event-templates";
@@ -119,6 +117,7 @@ import {
   type RateStepNote,
   type VaultTermsNote,
 } from "@/lib/shared/market-note";
+import { rateStepWords } from "@/lib/shared/market-note-words";
 import { CountChip } from "@/components/shared/count-chip";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
@@ -170,10 +169,10 @@ interface NoteBody {
   stats: NoteStat[];
   /** The line above the cells: what the stretch is, and how long it ran. */
   intro?: { lead: string; elapsed?: NoteFigure; tail?: "ago" | "apart" };
-  /** The two blocks the stretch runs between, stated in the (i) beneath. */
-  blocks?: { before: NoteFigure; after: NoteFigure };
-  /** The (i) beneath the cells: a paragraph. */
-  derivation: ReactNode;
+  /** What happened, in at most three short sentences (lib/shared/market-note-words.ts). */
+  says: string;
+  /** The blocks the note's values were read at, each with where to see it. */
+  readAt?: ReadAt[];
   /** False on a kind that observed ONE value rather than a move: the header
    *  then draws no direction glyph. A configuration event states its new
    *  terms and, often, no earlier ones — an arrow over it would be a
@@ -183,22 +182,11 @@ interface NoteBody {
   learnMore: LearnMoreContent;
 }
 
-/** The two links one observation can be read at, built once from the page's
- *  own path so neither kind reimplements them. */
-interface NoteLinks {
-  /** The observation's own page on Rails, or null where there is none. */
-  rails: (p: MarketNotePoint) => string | null;
-  /** The transaction's logs on the chain's own explorer. */
-  explorer: (p: MarketNotePoint) => string;
-  /** That explorer's name, which the link's words say ("on Etherscan"). */
-  explorerName: string;
+/** A block one of the note's values was read at. */
+interface ReadAt {
+  block: number;
+  href: string;
 }
-
-/** A 0x address as a path segment — the position pages this row renders on key
- *  the wallet in the last segment of the path (`/base/moonwell/0x…`), which is
- *  what lets the receipt link an observation made by ANOTHER wallet to that
- *  wallet's own page here. Anything else and the link is simply omitted. */
-const ADDRESS_SEGMENT = /^0x[0-9a-fA-F]{40}$/;
 
 export function MarketNoteRow({
   note,
@@ -471,46 +459,26 @@ function noteRunDates(members: MarketNote[]): string {
 
 const changesWord = (n: number) => `${n.toLocaleString("en-US")} ${RATE_NOTE_T1.changes}`;
 
+type LinkBlock = (p: { block: number; txHash: string }) => ReadAt;
+
 /** What one note hands the row: its label, headline, cells and (i). The one
  *  switch on `kind` is here, shared by the lone row and a live group's line. */
 function useNoteBody(note: MarketNote): NoteBody {
   const chainId = useChainId();
-  const pathname = usePathname() ?? "";
-  // The position's own path, on the position page and on a pinned event page
-  // alike — the same strip ChainTruthTimeline does for its share hrefs.
-  const positionPath = pathname.replace(/\/event\/[^/]+$/, "");
+  const readAt: LinkBlock = (p) => ({
+    block: p.block,
+    // The latest block is a read of the contract, with no transaction to open.
+    href: p.txHash ? explorerUrl(chainId, "tx-logs", p.txHash) : explorerUrl(chainId, "block", p.block),
+  });
 
-  /** Where one observation can be read in full: its own Rails event page when
-   *  it is this position's event, that wallet's page when the path names a
-   *  wallet, and the chain's explorer either way. */
-  const links: NoteLinks = {
-    rails: (p) => {
-      const id = p.eventId ?? `${p.txHash}-${p.logIndex}`;
-      if (p.eventId) return `${positionPath}/event/${encodeURIComponent(id)}`;
-      // An observation with no wallet of its own has no wallet page to link
-      // to: the Aave-family notes read the reserve's OWN ReserveDataUpdated,
-      // which the Pool emits inside somebody's transaction without naming a
-      // party the note could stand behind, so its `wallet` is empty. Without
-      // this the link would resolve to an empty path segment.
-      if (!ADDRESS_SEGMENT.test(p.wallet)) return null;
-      const cut = positionPath.lastIndexOf("/");
-      const owner = positionPath.slice(cut + 1);
-      if (cut < 0 || !ADDRESS_SEGMENT.test(owner)) return null;
-      if (owner.toLowerCase() === p.wallet) return null;
-      return `${positionPath.slice(0, cut)}/${p.wallet}/event/${encodeURIComponent(id)}`;
-    },
-    explorer: (p) => explorerUrl(chainId, "tx-logs", p.txHash),
-    explorerName: chainMeta(chainId).explorerName,
-  };
-
-  // The one switch. Everything below it is the same row whatever was observed.
+  // The one switch: the row is the same whatever was observed.
   return note.kind === "rate-step"
-    ? rateStepBody(note, links)
+    ? rateStepBody(note, readAt)
     : note.kind === "psm-gap"
       ? psmGapBody(note)
       : note.kind === "sp-liquidations"
         ? spLiquidationsBody(note)
-        : vaultTermsBody(note, links);
+        : vaultTermsBody(note, readAt);
 }
 
 /** The header's figures: the marks, the direction, the headline and its
@@ -531,7 +499,7 @@ function NoteHeadline({ note, body }: { note: MarketNote; body: NoteBody }) {
   );
 }
 
-/** The opened note: the lead line, the cells and the (i). */
+/** The opened note: the lead line, the cells and the explanation. */
 function NoteBodyPanel({ body }: { body: NoteBody }) {
   const pane = useContext(NoteSeatContext) != null;
   if (pane)
@@ -590,59 +558,47 @@ function NoteBodyPanel({ body }: { body: NoteBody }) {
       )}
       <div className="px-4 pb-3 pt-1">
         <InfoDisclosure
-          label="how this note was derived"
+          label="what this note says"
           rowExtra={
             <span className="ml-auto">
               <LearnMore inline content={body.learnMore} />
             </span>
           }
         >
-          <p className="text-xs leading-relaxed text-rb-500">
-            <NoteDerivation body={body} />
-          </p>
+          <div className="text-xs">
+            <NoteExplanation body={body} />
+          </div>
         </InfoDisclosure>
       </div>
     </>
   );
 }
 
-/** The (i)'s prose: how the note was read, and the blocks it runs between. */
-function NoteDerivation({ body }: { body: NoteBody }) {
+/** The note's explanation: its sentences, then the blocks it was read at. */
+function NoteExplanation({ body }: { body: NoteBody }) {
   return (
-    <>
-      {body.derivation}
-      {body.blocks && (
-        <>
-          {" "}
-          The stretch runs from block <Figure figure={{ ...body.blocks.before, muted: true }} className="" /> to block{" "}
-          <Figure figure={{ ...body.blocks.after, muted: true }} className="" />.
-        </>
-      )}
-    </>
+    <div className="space-y-2 leading-relaxed text-ink-body" data-note-explanation="" data-prov-exempt="">
+      <p>{body.says}</p>
+      {body.readAt && <ReadAtLine at={body.readAt} />}
+    </div>
   );
 }
 
-/** The note's explanation in the pane: what the stretch is, then the (i)'s. */
-function NoteExplanation({ body }: { body: NoteBody }) {
+/** "Read at blocks 22,763,608 and 22,794,812", each number the link. */
+function ReadAtLine({ at }: { at: ReadAt[] }) {
+  const blocks = at.filter((b, i) => at.findIndex((x) => x.block === b.block) === i);
   return (
-    <div className="space-y-2 leading-relaxed text-rb-500" data-note-explanation="">
-      {body.intro && (
-        <p>
-          {body.intro.lead}
-          {body.intro.elapsed && (
-            <>
-              {", "}
-              <Figure figure={{ ...body.intro.elapsed, muted: true }} className="" />
-              {body.intro.tail === "apart" ? " apart" : " ago"}
-            </>
-          )}
-          .
-        </p>
-      )}
-      <p>
-        <NoteDerivation body={body} />
-      </p>
-    </div>
+    <p className="text-xs text-rb-500" data-note-read-at="">
+      Read at {blocks.length > 1 ? "blocks" : "block"}{" "}
+      {blocks.map((b, i) => (
+        <span key={b.block}>
+          {i > 0 && " and "}
+          <a href={b.href} target="_blank" rel="noopener" className="link-external">
+            {b.block.toLocaleString("en-US")}
+          </a>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -869,29 +825,6 @@ function Figure({ figure, className }: { figure: NoteFigure; className: string }
   );
 }
 
-/** One end of an observation, in the disclosure prose: whose log it was and the
- *  two places it can be read. */
-function observationLinks(p: MarketNotePoint, links: NoteLinks) {
-  const href = links.rails(p);
-  return (
-    <>
-      {" ("}
-      {href && (
-        <>
-          <a href={href} className="underline decoration-dotted underline-offset-2 hover:text-foreground">
-            on Rails
-          </a>
-          {", "}
-        </>
-      )}
-      <a href={links.explorer(p)} target="_blank" rel="noopener" className="link-external">
-        log {p.logIndex} on {links.explorerName}
-      </a>
-      {")"}
-    </>
-  );
-}
-
 // ── An ERC-4626 vault's own terms, changed for every holder at once ─────────
 // The one kind whose words and receipt arrive WITH the note rather than being
 // composed here — see `VaultTermsNote`. What a vault's configuration event
@@ -917,7 +850,7 @@ function psmGapBody(note: PsmGapNote): NoteBody {
     direction: false,
     stats: [],
     learnMore: polarisModal("market"),
-    derivation: <>{psmGapSentence(note)}.</>,
+    says: `${psmGapSentence(note)}.`,
   };
 }
 
@@ -942,11 +875,11 @@ function spLiquidationsBody(note: SpLiquidationsNote): NoteBody {
     direction: false,
     stats: [],
     learnMore: liquityV2DepositFlowsContent(note.branch),
-    derivation: <>{spLiquidationsSentence(note)}.</>,
+    says: `${spLiquidationsSentence(note)}.`,
   };
 }
 
-function vaultTermsBody(note: VaultTermsNote, links: NoteLinks): NoteBody {
+function vaultTermsBody(note: VaultTermsNote, readAt: LinkBlock): NoteBody {
   const figure: NoteFigure = { text: note.headline, prov: note.prov };
   return {
     label: `${note.marketSymbol}, ${note.quantity}`,
@@ -954,30 +887,10 @@ function vaultTermsBody(note: VaultTermsNote, links: NoteLinks): NoteBody {
     headline: figure,
     quantity: note.quantity,
     direction: false,
-    stats: [
-      { label: note.quantity, figure },
-      {
-        label: "Block",
-        figure: {
-          text: note.to.block.toLocaleString("en-US"),
-          prov: note.prov,
-          exact: String(note.to.block),
-        },
-      },
-    ],
+    stats: [{ label: note.quantity, figure }],
     learnMore: marketNoteVaultTermsContent(),
-    derivation: (
-      <>
-        {note.statement}, read from the vault&rsquo;s own <code>{note.termsKind}</code> configuration log at block{" "}
-        {note.to.block.toLocaleString("en-US")} (
-        <a href={links.explorer(note.to)} target="_blank" rel="noopener" className="link-external">
-          on {links.explorerName}
-        </a>
-        ). It is not this address&rsquo;s event: it moved every holder&rsquo;s terms at once, which is why it sits among
-        the rows and this page&rsquo;s event counts leave it out. The values are the log&rsquo;s words, raw. What the
-        vault&rsquo;s terms are NOW is the reading in the sections above, at the page&rsquo;s block.
-      </>
-    ),
+    says: note.says,
+    readAt: [readAt(note.to)],
   };
 }
 
@@ -987,55 +900,20 @@ function vaultTermsBody(note: VaultTermsNote, links: NoteLinks): NoteBody {
 // row (context.data.primaryRate), read at the market's last PrimaryRateSet at
 // or before each touch.
 
-function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
-  if (note.protocol === "makerdao") return makerRateStepBody(note, links);
+/** The two blocks a rate note's rates were read at: the log each came from, or
+ *  the position's event where the page does not hold that log. */
+const rateReadAt = (note: RateStepNote, readAt: LinkBlock): ReadAt[] => [
+  readAt(note.observed.from ?? note.from),
+  readAt((!note.live && note.observed.to) || note.to),
+];
+
+function rateStepBody(note: RateStepNote, readAt: LinkBlock): NoteBody {
+  if (note.protocol === "makerdao") return makerRateStepBody(note, readAt);
   // The Aave family is a different POSITION shape, not a different kind: one
   // account holds several reserves at once and each reserve carries two rates,
   // so a note is per (reserve, side) and the header word has to say which side.
-  if (note.protocol === "aave-v3" || note.protocol === "spark") return aaveFamilyRateStepBody(note, links);
+  if (note.protocol === "aave-v3" || note.protocol === "spark") return aaveFamilyRateStepBody(note, readAt);
   const f = rateStepFigures(note);
-
-  /** One end of the step: the CDP's own touch, and — when the backend's
-   *  per-row join has it — the market's PrimaryRateSet the rate was read
-   *  from. The PSM user who fired that log is a wallet unrelated to this
-   *  CDP, so its Rails link resolves to nothing (no eventId, no owner match)
-   *  and only the explorer link is offered — the row never implies that
-   *  wallet did anything here. */
-  const observation = (which: "from" | "to") => {
-    const p = which === "from" ? note.from : note.to;
-    if (which === "to" && note.live) {
-      return (
-        <>
-          now: the cdpManager&rsquo;s primary rate, read live at block {p.block.toLocaleString("en-US")}, not a touch of
-          this position&rsquo;s
-        </>
-      );
-    }
-    const o = which === "from" ? note.observed.from : note.observed.to;
-    if (!o) {
-      return (
-        <>
-          {polarisEndLabel(p)}: this position&rsquo;s touch at block {p.block.toLocaleString("en-US")}
-          {observationLinks(p, links)}
-        </>
-      );
-    }
-    const setPoint: MarketNotePoint = {
-      block: o.block,
-      timestamp: o.timestamp,
-      value: p.value,
-      txHash: o.txHash,
-      logIndex: o.logIndex,
-      wallet: o.txFrom,
-      kind: "PrimaryRateSet",
-    };
-    return (
-      <>
-        {polarisEndLabel(p)}: the market&rsquo;s PrimaryRateSet at block {o.block.toLocaleString("en-US")}, fired by a
-        PSM user unrelated to this position{observationLinks(setPoint, links)}
-      </>
-    );
-  };
 
   const stats: NoteStat[] = [
     {
@@ -1053,16 +931,6 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
         figure: { text: f.delta, prov: rateStepProv(note, "delta"), exact: String(note.deltaPp) },
       },
     },
-    {
-      label: "Blocks",
-      transition: {
-        before: { text: f.fromBlock, prov: rateStepProv(note, "blocks"), exact: String(note.from.block) },
-        after: { text: f.toBlock, prov: rateStepProv(note, "blocks"), exact: String(note.to.block) },
-      },
-      ...(f.elapsed
-        ? { sub: { text: "elapsed", figure: elapsedFigure(note, f.elapsed, rateStepProv(note, "elapsed")) } }
-        : {}),
-    },
   ];
   if (f.steps && note.steps != null) {
     stats.push({
@@ -1076,14 +944,14 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
   }
   if (f.sets && note.setsBetween != null) {
     stats.push({
-      label: "Rate re-sets in between, one per PSM mint or redemption",
+      label: "Times the market set it in between",
       figure: { text: f.sets, prov: rateStepProv(note, "sets"), exact: String(note.setsBetween) },
     });
   }
   if (note.interest && f.debt && f.before && f.after) {
     const interest = note.interest;
     stats.push({
-      label: `Yearly interest on the debt at block ${f.fromBlock}`,
+      label: `Yearly interest on the debt on ${formatDate(note.from.timestamp)}`,
       transition: {
         before: {
           text: f.before,
@@ -1119,62 +987,11 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
     // nothing on a rate that fell to zero.
     quantity: `primary rate, ${note.to.value >= note.from.value ? "up" : "down"} from ${f.fromRate}`,
     direction: false,
-    ...liftTimeCells(stats),
+    stats,
+    intro: lead(note, rateStepProv(note, "elapsed")),
     learnMore: polarisModal("rate_step"),
-    derivation: note.live ? (
-      <>
-        This is a LIVE note: the primary rate is the market&rsquo;s Base Rate, algorithmic, set on the market&rsquo;s
-        PSM mints and redemptions. The earlier value is the rate in force at this position&rsquo;s own last touch; the
-        later is the cdpManager&rsquo;s rate read now, {observation("from")}, {observation("to")}. Shown whenever this
-        position is open, whatever the move: nothing having moved is the fact this note states.
-        {note.setsBetween != null && (
-          <>
-            {" "}
-            The market has re-set the rate {f.sets} times since this position&rsquo;s last touch: the primary rate is
-            re-set at every PSM mint or redemption in the market.
-          </>
-        )}
-        {note.interest && (
-          <>
-            {" "}
-            The interest figures hold this position&rsquo;s debt at that touch fixed and move only the rate; the
-            secondary rate, which rises with the market&rsquo;s debt-to-reserve ratio, is added on top by the protocol
-            and is not on this log.
-          </>
-        )}
-      </>
-    ) : (
-      <>
-        The primary rate is the market&rsquo;s Base Rate (algorithmic, set on the market&rsquo;s PSM mints and
-        redemptions). The two values are the rate in force at the two touches this note runs between:{" "}
-        {observation("from")}, {observation("to")}.{" "}
-        {note.steps != null && (
-          <>
-            Those two ends are {f.steps} of this position&rsquo;s touches apart: the rate moved the same way at every
-            step in between, and a run of steps one after another in one direction is one thing happening to this
-            position, so it is stated as one stretch, and the receipt lists each step it took in. A step the other way
-            ends the run and begins the next note.{" "}
-          </>
-        )}
-        {note.setsBetween != null && (
-          <>
-            The market re-set the rate {f.sets} times in between: the primary rate is re-set at every PSM mint or
-            redemption in the market, and {f.sets} of them fell between these two touches. Nothing between the two
-            touches is drawn, because nothing between them was observed on this position.{" "}
-          </>
-        )}
-        A stretch is stated only where the primary rate moved at least one percentage point, and consecutive stretches
-        that moved it the same way are stated as one.
-        {note.interest && (
-          <>
-            {" "}
-            The interest figures hold this position&rsquo;s debt at the earlier touch fixed and move only the rate; the
-            secondary rate, which rises with the market&rsquo;s debt-to-reserve ratio, is added on top by the protocol
-            and is not on this log.
-          </>
-        )}
-      </>
-    ),
+    says: rateStepWords(note),
+    readAt: rateReadAt(note, readAt),
   };
 }
 
@@ -1187,14 +1004,13 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
 // accumulator moving. So the fee in force at a touch is the ilk's last RATE SET
 // at or before it — the first Jug.drip that compounded at a new duty — derived
 // from that drip's own delta and then CONFIRMED by reading the Jug at the
-// drip's block. The receipts say so; the derivation prose names the drip, never
-// a spell.
+// drip's block. The receipts say so.
 //
 // The chip is the ilk's COLLATERAL (wstETH) and the debt is the Vat's own unit
 // (DAI/USDS), so the interest stat carries its own symbol rather than the
 // market's — see `note.interest.symbol`.
 
-function makerRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
+function makerRateStepBody(note: RateStepNote, readAt: LinkBlock): NoteBody {
   const f = rateStepFigures(note);
   const ilk = note.marketName ?? note.marketSymbol;
   const debtSymbol = note.interest?.symbol ?? note.marketSymbol;
@@ -1210,13 +1026,6 @@ function makerRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
         text: "moved",
         changed: true,
         figure: { text: f.delta, prov: makerRateStepProv(note, "delta"), exact: String(note.deltaPp) },
-      },
-    },
-    {
-      label: "Blocks",
-      transition: {
-        before: { text: f.fromBlock, prov: makerRateStepProv(note, "blocks"), exact: String(note.from.block) },
-        after: { text: f.toBlock, prov: makerRateStepProv(note, "blocks"), exact: String(note.to.block) },
       },
     },
   ];
@@ -1279,87 +1088,22 @@ function makerRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
       },
     });
   }
-  if (f.elapsed) {
-    stats.push({ label: "Elapsed", figure: elapsedFigure(note, f.elapsed, makerRateStepProv(note, "elapsed")) });
-  }
-
-  const lifted = liftTimeCells(stats);
+  const intro = lead(note, makerRateStepProv(note, "elapsed"));
   return {
     label: `${ilk} stability fee`,
     measure: { kind: "protocol", id: "makerdao" },
     headline: { text: f.toRate, prov: makerRateStepProv(note, "rate"), exact: String(note.to.value) },
     quantity: "stability fee",
-    ...lifted,
+    stats,
     intro: {
-      ...lifted.intro,
+      ...intro,
       // A merged or grouped-page note names its earlier end by date: "previous
       // event" would name a row inside a folder.
       lead: `Governance ${note.setsBetween != null && note.setsBetween > 1 ? `changed ${ilk}'s fee ${f.sets} times` : `changed ${ilk}'s fee`} since ${note.steps != null || note.grouped ? `the vault's event on ${formatDate(note.from.timestamp)}` : `the vault's ${note.live ? "last event" : "previous event"}`}`,
     },
     learnMore: makerModal("rate_step"),
-    // T3 in plain words. How the fee at each touch is found (the Jug.drip
-    // derivation) is the receipts' job: makerRateStepProv.
-    derivation: (
-      <>
-        {ilk}&rsquo;s stability fee {note.deltaPp >= 0 ? "rose" : "fell"} from <H>{f.fromRate}</H> at this vault&rsquo;s{" "}
-        {makerRateEndLabel(note.from).toLowerCase()} on {formatDate(note.from.timestamp)} to <H>{f.toRate}</H>{" "}
-        {note.live ? (
-          "today"
-        ) : (
-          <>
-            by its {makerRateEndLabel(note.to).toLowerCase()} on {formatDate(note.to.timestamp)}
-          </>
-        )}
-        {note.setsBetween != null && note.setsBetween > 0 ? (
-          <>; governance changed it {note.setsBetween === 1 ? "once" : `${f.sets} times`} in between</>
-        ) : null}
-        .{" "}
-        {note.interest && f.before && f.after && f.debt ? (
-          <>
-            On the <H>{f.debt}</H> this vault{" "}
-            {note.live && note.interest.atBlock === note.to.block ? (
-              <>owes now</>
-            ) : (
-              <>owed on {formatDate(note.from.timestamp)}</>
-            )}
-            , that is about <H>{f.after}</H> a year, against <H>{f.before}</H> at the earlier fee. The fee is added to
-            the debt continuously; nothing is billed.{" "}
-          </>
-        ) : null}
-        {note.owedNothing ? <>The vault owed nothing across this stretch, so the change cost it nothing. </> : null}
-        {note.path && (note.setsBetween == null || note.setsBetween > 1 || note.steps != null) ? (
-          <>
-            Across the stretch the fee ranged from {formatRatePercent(note.path.min)} to{" "}
-            {formatRatePercent(note.path.max)} and averaged about <H>{formatRatePercent(note.path.average)}</H> a year,
-            weighted by how long each rate was in force.{" "}
-            {note.lastPath ? (
-              <>
-                Since the vault&rsquo;s previous event, on {formatDate(note.lastPath.from)}, it ranged from{" "}
-                {formatRatePercent(note.lastPath.min)} to {formatRatePercent(note.lastPath.max)} and averaged about{" "}
-                <H>{formatRatePercent(note.lastPath.average)}</H> a year.{" "}
-              </>
-            ) : null}
-          </>
-        ) : null}
-        {note.steps != null && (
-          <>
-            The fee moved the same way over {f.steps} stretches between the vault&rsquo;s events, so they make one
-            note.{" "}
-          </>
-        )}
-        {note.grouped && (
-          <>
-            {note.grouped.events.toLocaleString("en-US")} of the vault&rsquo;s events sit inside this stretch, held in{" "}
-            {note.grouped.folders === 1 ? "one folder" : `${note.grouped.folders.toLocaleString("en-US")} folders`} on
-            this page, so the note runs between the two events drawn as rows. The flat view (
-            <code className="text-xs">?folders=0</code>) cuts the stretch at those events.{" "}
-          </>
-        )}
-        {note.live
-          ? "Governance sets this fee for every vault of the type; the vault's owner did nothing to change it."
-          : "A note appears wherever governance changed the fee between two of the vault's events."}
-      </>
-    ),
+    says: rateStepWords(note),
+    readAt: rateReadAt(note, readAt),
   };
 }
 
@@ -1378,60 +1122,12 @@ function makerRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
 // The rate is not on the row here, unlike Polaris. Both ends are the reserve's
 // own ReserveDataUpdated, found by two DIFFERENT as-of rules — at or before
 // the earlier touch, and strictly before the later one but never from inside
-// its own transaction — and the derivation prose below says so in words,
-// because that difference is what separates the market's move from the
-// position's own doing.
+// its own transaction. The receipts say so (lib/aave-v3/market-note-provenance.ts).
 
-function aaveFamilyRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
+function aaveFamilyRateStepBody(note: RateStepNote, readAt: LinkBlock): NoteBody {
   const f = rateStepFigures(note);
   const rateNoun = aaveFamilyRateNoun(note);
-  const marketName = note.marketName ?? note.marketSymbol;
   const isSupply = note.side === "supply";
-
-  /** One end of the step: the position's own touch, and the reserve's own
-   *  ReserveDataUpdated the rate was read from. That log is the Pool's, fired
-   *  inside somebody's transaction in this reserve — often not this
-   *  position's — so it is offered as an explorer link and never implied to
-   *  be an action of this account's. */
-  const observation = (which: "from" | "to") => {
-    const p = which === "from" ? note.from : note.to;
-    if (which === "to" && note.live) {
-      return (
-        <>
-          now: the Pool&rsquo;s getReserveData for the {note.marketSymbol} reserve, read live at block{" "}
-          {p.block.toLocaleString("en-US")}, a slot read at the head, not a log
-        </>
-      );
-    }
-    const o = which === "from" ? note.observed.from : note.observed.to;
-    if (!o) {
-      return (
-        <>
-          {aaveFamilyEndLabel(p)}: this position&rsquo;s touch at block {p.block.toLocaleString("en-US")}
-          {observationLinks(p, links)}
-        </>
-      );
-    }
-    const logPoint: MarketNotePoint = {
-      block: o.block,
-      timestamp: o.timestamp,
-      value: p.value,
-      txHash: o.txHash,
-      logIndex: o.logIndex,
-      wallet: "",
-      kind: "ReserveDataUpdated",
-    };
-    return (
-      <>
-        {aaveFamilyEndLabel(p)}:{" "}
-        {which === "from"
-          ? "the reserve's last ReserveDataUpdated at or before this position's action"
-          : "the reserve's last ReserveDataUpdated at its next touch, read before the position's transaction"}
-        , block {o.block.toLocaleString("en-US")}
-        {observationLinks(logPoint, links)}
-      </>
-    );
-  };
 
   const stats: NoteStat[] = [
     {
@@ -1447,13 +1143,6 @@ function aaveFamilyRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody 
         text: "moved",
         changed: true,
         figure: { text: f.delta, prov: aaveFamilyRateStepProv(note, "delta"), exact: String(note.deltaPp) },
-      },
-    },
-    {
-      label: "Blocks",
-      transition: {
-        before: { text: f.fromBlock, prov: aaveFamilyRateStepProv(note, "blocks"), exact: String(note.from.block) },
-        after: { text: f.toBlock, prov: aaveFamilyRateStepProv(note, "blocks"), exact: String(note.to.block) },
       },
     },
   ];
@@ -1486,70 +1175,26 @@ function aaveFamilyRateStepBody(note: RateStepNote, links: NoteLinks): NoteBody 
       },
     });
   }
-  if (f.elapsed) {
-    stats.push({ label: "Elapsed", figure: elapsedFigure(note, f.elapsed, aaveFamilyRateStepProv(note, "elapsed")) });
-  }
 
   return {
     label: `${note.marketSymbol} ${rateNoun}`,
     measure: { kind: "protocol", id: note.protocol === "spark" ? "spark" : "aave-v3" },
     headline: { text: f.toRate, prov: aaveFamilyRateStepProv(note, "rate"), exact: String(note.to.value) },
     quantity: rateNoun,
-    ...liftTimeCells(stats),
+    stats,
+    intro: lead(note, aaveFamilyRateStepProv(note, "elapsed")),
     learnMore: marketNoteRateStepContent(note.protocol === "spark" ? "spark" : "aave-v3"),
-    derivation: note.live ? (
-      <>
-        This is a LIVE note: the {note.marketSymbol} {rateNoun} on {marketName} is the reserve&rsquo;s own, not this
-        position&rsquo;s: utilisation across every account in the reserve makes it, and nobody chooses it. The earlier
-        value is the rate this position&rsquo;s last touch left in force; the later is the Pool&rsquo;s getReserveData
-        read now, at the chain head, {observation("from")}, {observation("to")}. Shown whenever this position still
-        holds this reserve on this side, whatever the move: nothing having moved is the fact this note states. A side
-        whose rate is nothing at both ends is not drawn at all: a reserve nobody borrows pays no supply rate, and
-        &ldquo;0.00% → 0.00%&rdquo; is an absence rather than a reading.
-        {note.interest && (
-          <>
-            {" "}
-            The interest figures hold this position&rsquo;s own {note.marketSymbol} {isSupply ? "supply" : "debt"} at
-            that touch fixed and move only the rate; what it has {isSupply ? "earned" : "cost"} since is whatever the
-            reserve&rsquo;s index has done to the balance, which the position&rsquo;s next row will record.
-          </>
-        )}
-      </>
-    ) : (
-      <>
-        The {note.marketSymbol} {rateNoun} on {marketName} is not on either of this position&rsquo;s rows: the Pool
-        emits a ReserveDataUpdated on every action that touches the reserve, whoever made it, and the rate is the field
-        on that log. The two ends here are that log, found two ways. The earlier is the last one AT OR BEFORE this
-        position&rsquo;s {aaveFamilyEndLabel(note.from)}: the Pool emits it inside that transaction, before the
-        position&rsquo;s event, so it is the rate that action left in force. The later is the last one before the
-        position&rsquo;s next touch and NOT inside that touch&rsquo;s transaction, so a move the position itself caused
-        there (a large borrow lifting utilisation) is never stated as the market&rsquo;s. {observation("from")},{" "}
-        {observation("to")}. Nothing between them is drawn, because this position transacted nothing between them. A
-        stretch is stated only where the rate moved at least one percentage point.
-        {note.interest && (
-          <>
-            {" "}
-            The interest figures hold this position&rsquo;s own {note.marketSymbol} {isSupply ? "supply" : "debt"} at
-            the earlier touch fixed and move only the rate; what it {isSupply ? "earned" : "cost"} across the stretch is
-            whatever the reserve&rsquo;s index did to the balance, which the position&rsquo;s next row records.
-          </>
-        )}
-      </>
-    ),
+    says: rateStepWords(note),
+    readAt: rateReadAt(note, readAt),
   };
 }
 
-/** The rate-step kinds build their cells with the stretch's blocks and elapsed
- *  time among them. The opened note states the elapsed time in its lead line
- *  and the blocks in the (i), so they come out of the grid here, receipts and
- *  all. */
-function liftTimeCells(stats: NoteStat[]): Pick<NoteBody, "stats" | "intro" | "blocks"> {
-  const blocksCell = stats.find((c) => c.label === "Blocks" && c.transition);
-  const elapsedCell = stats.find((c) => c.label === "Elapsed" && c.figure);
-  const elapsed = elapsedCell?.figure ?? (blocksCell?.sub?.text === "elapsed" ? blocksCell.sub.figure : undefined);
+/** The line over a rate note's cells where it opens in its row: how long the
+ *  stretch ran. */
+function lead(note: RateStepNote, prov: Provenance): NonNullable<NoteBody["intro"]> {
+  const { elapsed } = rateStepFigures(note);
   return {
-    stats: stats.filter((c) => c !== blocksCell && c !== elapsedCell),
-    intro: { lead: "Rate change since the last event", ...(elapsed ? { elapsed } : {}) },
-    ...(blocksCell?.transition ? { blocks: blocksCell.transition } : {}),
+    lead: "Rate change since the last event",
+    ...(elapsed ? { elapsed: elapsedFigure(note, elapsed, prov) } : {}),
   };
 }

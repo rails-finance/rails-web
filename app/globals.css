@@ -3918,7 +3918,11 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   inset: 0;
   z-index: 60;
   height: auto;
+  /* Above a phone browser's bar where the window runs on under it, with the
+     view's ground beneath. */
+  max-height: 100dvh;
   background-color: var(--background);
+  box-shadow: 0 8rem 0 var(--background);
   outline: none;
   overscroll-behavior: none;
   touch-action: pan-y;
@@ -3964,7 +3968,7 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   display: flex;
   flex-shrink: 0;
   justify-content: center;
-  padding: 0.625rem 0 max(0.75rem, calc(env(safe-area-inset-bottom, 0px) + 0.25rem));
+  padding: 0.625rem 0 calc(max(0.75rem, env(safe-area-inset-bottom, 0px) + 0.25rem) + var(--view-under, 0px));
 }
 [data-event-view-steps]::before {
   content: "";

@@ -57,6 +57,7 @@
       ],
       "gas": {
         "gasUsed": 887938,
+        "gasPriceWei": "1407675637",
         "gasCostEth": 0.001249928689766506,
         "gasCostUsd": 0
       },
@@ -76,7 +77,8 @@
           "isOpen": true,
           "priceAtBlock": {
             "usd": 2641.651865286483,
-            "source": "pricefeed-lastgoodprice"
+            "source": "pricefeed-lastgoodprice",
+            "exact": "2641.6518652864827144"
           },
           "operation": {
             "debtFromOperation": "2000",
@@ -120,6 +122,7 @@
       "flows": [],
       "gas": {
         "gasUsed": 459733,
+        "gasPriceWei": "1014438080",
         "gasCostEth": 0.00046637066183264,
         "gasCostUsd": 0
       },
@@ -140,7 +143,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 2689.2900792654987,
-            "source": "pricefeed-lastgoodprice"
+            "source": "pricefeed-lastgoodprice",
+            "exact": "2689.2900792654986547"
           },
           "operation": {
             "debtFromOperation": "0",
@@ -208,6 +212,7 @@
       ],
       "gas": {
         "gasUsed": 510395,
+        "gasPriceWei": "1024367620",
         "gasCostEth": 0.0005228321114099,
         "gasCostUsd": 0
       },
@@ -228,7 +233,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 2689.2900792654987,
-            "source": "pricefeed-lastgoodprice"
+            "source": "pricefeed-lastgoodprice",
+            "exact": "2689.2900792654986547"
           },
           "operation": {
             "debtFromOperation": "1000",
@@ -303,6 +309,7 @@
       ],
       "gas": {
         "gasUsed": 2030230,
+        "gasPriceWei": "113527932",
         "gasCostEth": 0.00023048781338436,
         "gasCostUsd": 0
       },
@@ -323,7 +330,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4315.966008842047,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4315.966008842047158747"
           },
           "operation": {
             "debtFromOperation": "-67.838324128043681259",
@@ -405,6 +413,7 @@
       ],
       "gas": {
         "gasUsed": 2035653,
+        "gasPriceWei": "146852020",
         "gasCostEth": 0.00029893975506906,
         "gasCostUsd": 0
       },
@@ -425,7 +434,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4248.295675874478,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4248.295675874477582653"
           },
           "operation": {
             "debtFromOperation": "-56.257738570617209781",
@@ -507,6 +517,7 @@
       ],
       "gas": {
         "gasUsed": 2035507,
+        "gasPriceWei": "120768290",
         "gasCostEth": 0.00024582469967303,
         "gasCostUsd": 0
       },
@@ -527,7 +538,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4200.643363238166,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4200.643363238165638201"
           },
           "operation": {
             "debtFromOperation": "-93.496667717828666875",
@@ -609,6 +621,7 @@
       ],
       "gas": {
         "gasUsed": 2015935,
+        "gasPriceWei": "104605285",
         "gasCostEth": 0.000210877455216475,
         "gasCostUsd": 0
       },
@@ -629,7 +642,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4200.643363238166,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4200.643363238165638201"
           },
           "operation": {
             "debtFromOperation": "-74.860575522921133979",
@@ -710,6 +724,7 @@
       ],
       "gas": {
         "gasUsed": 2042633,
+        "gasPriceWei": "119823304",
         "gasCostEth": 0.000244755034919432,
         "gasCostUsd": 0
       },
@@ -730,7 +745,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4178.974265461168,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4178.974265461168113103"
           },
           "operation": {
             "debtFromOperation": "-93.323438948836348372",
@@ -811,6 +827,7 @@
       ],
       "gas": {
         "gasUsed": 2031017,
+        "gasPriceWei": "139505328",
         "gasCostEth": 0.000283337692758576,
         "gasCostUsd": 0
       },
@@ -831,7 +848,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4178.974265461168,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4178.974265461168113103"
           },
           "operation": {
             "debtFromOperation": "-74.636005217339588548",
@@ -912,6 +930,7 @@
       ],
       "gas": {
         "gasUsed": 2215805,
+        "gasPriceWei": "140412041",
         "gasCostEth": 0.000311125702508005,
         "gasCostUsd": 0
       },
@@ -932,7 +951,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4321.642596025436,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4321.642596025436030065"
           },
           "operation": {
             "debtFromOperation": "-117.470756490001648415",
@@ -1014,6 +1034,7 @@
       ],
       "gas": {
         "gasUsed": 2193280,
+        "gasPriceWei": "98986993",
         "gasCostEth": 0.00021710619200704,
         "gasCostUsd": 0
       },
@@ -1034,7 +1055,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4171.253865841186,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4171.253865841185862254"
           },
           "operation": {
             "debtFromOperation": "-158.145942291807496415",
@@ -1116,6 +1138,7 @@
       ],
       "gas": {
         "gasUsed": 2052901,
+        "gasPriceWei": "112952346",
         "gasCostEth": 0.000231879984055746,
         "gasCostUsd": 0
       },
@@ -1136,7 +1159,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4148.48650082616,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4148.486500826160147125"
           },
           "operation": {
             "debtFromOperation": "-82.611338518923437318",
@@ -1218,6 +1242,7 @@
       ],
       "gas": {
         "gasUsed": 2201034,
+        "gasPriceWei": "100857382",
         "gasCostEth": 0.000221990526932988,
         "gasCostUsd": 0
       },
@@ -1238,7 +1263,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4169.392089693354,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4169.392089693354058235"
           },
           "operation": {
             "debtFromOperation": "-107.764469275720397409",
@@ -1319,6 +1345,7 @@
       ],
       "gas": {
         "gasUsed": 2027935,
+        "gasPriceWei": "111442327",
         "gasCostEth": 0.000225997795404745,
         "gasCostUsd": 0
       },
@@ -1339,7 +1366,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4133.254977874417,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4133.254977874417214985"
           },
           "operation": {
             "debtFromOperation": "-81.3455769704577846",
@@ -1421,6 +1449,7 @@
       ],
       "gas": {
         "gasUsed": 2061920,
+        "gasPriceWei": "172049791",
         "gasCostEth": 0.00035475290505872,
         "gasCostUsd": 0
       },
@@ -1441,7 +1470,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4146.364874810474,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4146.36487481047402822"
           },
           "operation": {
             "debtFromOperation": "-102.115469562015566543",
@@ -1523,6 +1553,7 @@
       ],
       "gas": {
         "gasUsed": 1420976,
+        "gasPriceWei": "2340643208",
         "gasCostEth": 0.003325997823131008,
         "gasCostUsd": 0
       },
@@ -1543,7 +1574,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4142.566252801023,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4142.56625280102323005"
           },
           "operation": {
             "debtFromOperation": "-195.760453850837984713",
@@ -1625,6 +1657,7 @@
       ],
       "gas": {
         "gasUsed": 2085907,
+        "gasPriceWei": "206726860",
         "gasCostEth": 0.00043121300436202,
         "gasCostUsd": 0
       },
@@ -1645,7 +1678,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4094.2198287673673,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4094.21982876736751489"
           },
           "operation": {
             "debtFromOperation": "-100.727463439287152925",
@@ -1726,6 +1760,7 @@
       ],
       "gas": {
         "gasUsed": 2187185,
+        "gasPriceWei": "127704784",
         "gasCostEth": 0.00027931398799304,
         "gasCostUsd": 0
       },
@@ -1746,7 +1781,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4072.007914705435,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4072.007914705434587694"
           },
           "operation": {
             "debtFromOperation": "-152.397893553347515379",
@@ -1827,6 +1863,7 @@
       ],
       "gas": {
         "gasUsed": 2025699,
+        "gasPriceWei": "100629901",
         "gasCostEth": 0.000203845889825799,
         "gasCostUsd": 0
       },
@@ -1847,7 +1884,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4108.063860717552,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4108.063860717552022922"
           },
           "operation": {
             "debtFromOperation": "-80.748359245729246103",
@@ -1929,6 +1967,7 @@
       ],
       "gas": {
         "gasUsed": 2189026,
+        "gasPriceWei": "107379551",
         "gasCostEth": 0.000235056629007326,
         "gasCostUsd": 0
       },
@@ -1949,7 +1988,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4120.963927758355,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4120.963927758354409412"
           },
           "operation": {
             "debtFromOperation": "-140.000126690564117956",
@@ -2031,6 +2071,7 @@
       ],
       "gas": {
         "gasUsed": 2040901,
+        "gasPriceWei": "79438929",
         "gasCostEth": 0.000162126989635029,
         "gasCostUsd": 0
       },
@@ -2051,7 +2092,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4147.36078145,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4147.360781450000533254"
           },
           "operation": {
             "debtFromOperation": "-81.35716427917701772",
@@ -2132,6 +2174,7 @@
       ],
       "gas": {
         "gasUsed": 2203491,
+        "gasPriceWei": "89289503",
         "gasCostEth": 0.000196748616254973,
         "gasCostUsd": 0
       },
@@ -2152,7 +2195,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4187.000500027151,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4187.000500027151205112"
           },
           "operation": {
             "debtFromOperation": "-119.422763340390222002",
@@ -2233,6 +2277,7 @@
       ],
       "gas": {
         "gasUsed": 2026086,
+        "gasPriceWei": "227086161",
         "gasCostEth": 0.000460096091595846,
         "gasCostUsd": 0
       },
@@ -2253,7 +2298,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4147.875715849234,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4147.875715849234750522"
           },
           "operation": {
             "debtFromOperation": "-107.942412464299789921",
@@ -2335,6 +2381,7 @@
       ],
       "gas": {
         "gasUsed": 2016387,
+        "gasPriceWei": "183798901",
         "gasCostEth": 0.000370609714590687,
         "gasCostUsd": 0
       },
@@ -2355,7 +2402,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4152.350897828575,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4152.350897828575652062"
           },
           "operation": {
             "debtFromOperation": "-146.125777877249779034",
@@ -2436,6 +2484,7 @@
       ],
       "gas": {
         "gasUsed": 2020179,
+        "gasPriceWei": "206860898",
         "gasCostEth": 0.000417896042060742,
         "gasCostUsd": 0
       },
@@ -2456,7 +2505,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4172.261422336466,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4172.261422336466169246"
           },
           "operation": {
             "debtFromOperation": "-109.08617698033659669",
@@ -2537,6 +2587,7 @@
       ],
       "gas": {
         "gasUsed": 2187765,
+        "gasPriceWei": "128448583",
         "gasCostEth": 0.000281015314186995,
         "gasCostUsd": 0
       },
@@ -2557,7 +2608,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4178.574320462856,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4178.574320462855767566"
           },
           "operation": {
             "debtFromOperation": "-142.106690079348270933",
@@ -2638,6 +2690,7 @@
       ],
       "gas": {
         "gasUsed": 2028259,
+        "gasPriceWei": "112484460",
         "gasCostEth": 0.00022814761835514,
         "gasCostUsd": 0
       },
@@ -2658,7 +2711,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4136.291835608486,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4136.2918356084860151"
           },
           "operation": {
             "debtFromOperation": "-86.42512837771781452",
@@ -2739,6 +2793,7 @@
       ],
       "gas": {
         "gasUsed": 2014846,
+        "gasPriceWei": "101726821",
         "gasCostEth": 0.000204963878384566,
         "gasCostUsd": 0
       },
@@ -2759,7 +2814,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4157.302077096392,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4157.302077096392080881"
           },
           "operation": {
             "debtFromOperation": "-87.028878300896803256",
@@ -2840,6 +2896,7 @@
       ],
       "gas": {
         "gasUsed": 2016580,
+        "gasPriceWei": "98171400",
         "gasCostEth": 0.000197970481812,
         "gasCostUsd": 0
       },
@@ -2860,7 +2917,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4180.791555583329,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4180.791555583328409749"
           },
           "operation": {
             "debtFromOperation": "-125.230042722283789209",
@@ -2941,6 +2999,7 @@
       ],
       "gas": {
         "gasUsed": 2005820,
+        "gasPriceWei": "102922519",
         "gasCostEth": 0.00020644404706058,
         "gasCostUsd": 0
       },
@@ -2961,7 +3020,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4180.791555583329,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4180.791555583328409749"
           },
           "operation": {
             "debtFromOperation": "-151.82235780065046515",
@@ -3042,6 +3102,7 @@
       ],
       "gas": {
         "gasUsed": 2020503,
+        "gasPriceWei": "100573035",
         "gasCostEth": 0.000203208118936605,
         "gasCostUsd": 0
       },
@@ -3062,7 +3123,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4194.82386220411,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4194.823862204109580237"
           },
           "operation": {
             "debtFromOperation": "-84.074187080936479461",
@@ -3143,6 +3205,7 @@
       ],
       "gas": {
         "gasUsed": 2281315,
+        "gasPriceWei": "144230444",
         "gasCostEth": 0.00032903507535386,
         "gasCostUsd": 0
       },
@@ -3163,7 +3226,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 4251.233483821355,
-            "source": "redemption-event-price"
+            "source": "redemption-event-price",
+            "exact": "4251.23348382135475362"
           },
           "operation": {
             "debtFromOperation": "-7.898994332714795771",
@@ -3244,6 +3308,7 @@
       ],
       "gas": {
         "gasUsed": 568482,
+        "gasPriceWei": "1769596205",
         "gasCostEth": 0.00100598358981081,
         "gasCostUsd": 0
       },
@@ -3264,7 +3329,8 @@
           "isOpen": false,
           "priceAtBlock": {
             "usd": 3415.493145456479,
-            "source": "pricefeed-lastgoodprice"
+            "source": "pricefeed-lastgoodprice",
+            "exact": "3415.4931454564787861"
           },
           "operation": {
             "debtFromOperation": "-212.039705293006628672",

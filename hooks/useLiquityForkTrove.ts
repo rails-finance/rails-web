@@ -25,6 +25,7 @@ import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate
 import { startLiveRead } from "@/lib/shared/live-read";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { useReportPositionRead } from "@/components/shared/position-read";
+import { liquidatesAfterShutdown } from "@/lib/liquity-fork/shutdown";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useLiquityForkFlows } from "@/hooks/useLiquityForkFlows";
@@ -273,6 +274,7 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
     fork: branch?.level ?? null,
     pace,
     shutdownAt: shutdown?.at ?? null,
+    levelEndsAtShutdown: shutdown != null && !liquidatesAfterShutdown(shutdown),
   });
 
   return {

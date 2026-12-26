@@ -70,15 +70,12 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
 
 /**
  * The step itself: the two rates, the percentage-point move between them, the
- * two blocks, the elapsed time, or how many times the market reset the rate
+ * elapsed time, or how many times the market reset the rate
  * in between. One builder, five faces, because the sentence states one fact
  * in several places and a reader who opens any of them should land on the
  * same two logs.
  */
-export const rateStepProv = (
-  note: RateStepNote,
-  part: "rate" | "delta" | "blocks" | "elapsed" | "sets" | "steps",
-): Provenance => {
+export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elapsed" | "sets" | "steps"): Provenance => {
   if (part === "elapsed") return elapsedProv(note);
   if (part === "sets") return setsProv(note);
   if (part === "steps") return stepsProv(note);
@@ -89,28 +86,20 @@ export const rateStepProv = (
         `own last touch, the same as-of figure already on that touch's row; the later one is the cdpManager's own ` +
         `rate read live, at the chain head. Algorithmic: the market sets it on the PSM's mints and redemptions, ` +
         `never chosen by the holder. Nothing between the two is drawn, because this position has transacted nothing ` +
-        `since its own last touch.`
-      : part === "delta"
-        ? `How far the ${pair} has moved since this position's own last touch — its own as-of figure against the ` +
-          `cdpManager's rate read live just now. It is the move in the rate alone: nothing about this position's own ` +
-          `debt or collateral enters it.`
-        : `The block the stretch runs from, and the chain head it runs TO — this position's own last touch, and the ` +
-          `block the live read answered at. The later block is not one the position transacted in; it is simply the ` +
-          `latest one Rails could read the rate against.`
+        `since its own last touch. A live note is left out where the rate moved under 0.005 percentage points.`
+      : `How far the ${pair} has moved since this position's own last touch — its own as-of figure against the ` +
+        `cdpManager's rate read live just now. It is the move in the rate alone: nothing about this position's own ` +
+        `debt or collateral enters it.`
     : part === "rate"
       ? `The ${pair} at each end of the stretch — its last PrimaryRateSet at or before this position's own two touches, ` +
         `the same as-of figure already on each touch's own row. Algorithmic: the market sets it on the PSM's mints ` +
         `and redemptions, never chosen by the holder — the wallet that fired either log did nothing to this position. ` +
         `The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log. Nothing between the two ` +
-        `touches is drawn, because this position transacted nothing between them.`
-      : part === "delta"
-        ? `How far the ${pair} moved across the stretch — the later reading against the earlier one, both the ` +
-          `as-of figure already on this position's own two touches. It is the move in the rate alone: nothing about ` +
-          `this position's own debt or collateral enters it.`
-        : `The two blocks the stretch runs between — this position's own ${polarisEndLabel(note.from)} and ` +
-          `${polarisEndLabel(note.to)}. The stretch is bounded by the position's own activity: the ` +
-          `rate is known at these two blocks because the position was touched at each, and Rails states nothing about ` +
-          `the rate's path in between.`;
+        `touches is drawn, because this position transacted nothing between them. A stretch is stated ` +
+        `where the rate moved at least one percentage point.`
+      : `How far the ${pair} moved across the stretch — the later reading against the earlier one, both the ` +
+        `as-of figure already on this position's own two touches. It is the move in the rate alone: nothing about ` +
+        `this position's own debt or collateral enters it.`;
   // A merged note's every face says so: the two ends are two touches with more
   // of this CDP's own touches between them, and the receipt names each stretch
   // rather than leaving the reader to take the run on trust.
@@ -121,12 +110,6 @@ export const rateStepProv = (
         `${memberStretches(note)}.`
       : "";
   const summary = `${summaryBase}${merged}`;
-  const value =
-    part === "rate"
-      ? `${pct(note.from.value)} → ${pct(note.to.value)}`
-      : part === "delta"
-        ? String(note.deltaPp)
-        : `${note.from.block} → ${note.to.block}`;
   return {
     kind: "chain",
     pclass: "emitted",
@@ -149,7 +132,7 @@ export const rateStepProv = (
       rateLeaf(note, "later"),
       {
         label: "blocks",
-        value,
+        value: `${note.from.block} → ${note.to.block}`,
         kind: "chain",
         pclass: "emitted",
         note: note.live

@@ -32,9 +32,7 @@ const SAMPLE = process.env.SAMPLE === "1";
 const SAMPLE_URL = `${BASE}/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=notes-groups`;
 const VAULT_A = "28699";
 const URL_A = SAMPLE ? SAMPLE_URL : `${BASE}/ethereum/makerdao/${VAULT_A}`;
-const KIND = SAMPLE
-  ? "[A-Za-z0-9-]+ (borrow|supply) rate (increased|decreased|adjusted)"
-  : "Stability fee (increased|decreased|adjusted)";
+const KIND = SAMPLE ? "[A-Za-z0-9-]+ (borrow|supply) rate (rose|fell|changed)" : "Stability fee (rose|fell|changed)";
 /** The /api requests a sample page made, each refused. */
 const asked = [];
 
@@ -307,7 +305,7 @@ for (const width of [1280, 390]) {
   const said = (await how.count()) === 1 ? (await how.innerText()).trim() : "";
   check(
     `9b. (${width}) the open line says how its note was derived, with no (i) to press`,
-    said.length > 40 && (await first.getByRole("button", { name: /how this note was derived/i }).count()) === 0,
+    said.length > 40 && (await first.getByRole("button", { name: /what this note says/i }).count()) === 0,
     said.slice(0, 120),
   );
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);

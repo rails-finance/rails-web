@@ -292,13 +292,13 @@ export function spLiqProvFor(dep: SpDeployment) {
           { label: `${S} burned`, value: lost, kind: "derived", pclass: "indexed" },
         ],
       }),
-    /** A stretch's sum of one column. */
     /** A column's sum over the period: between the two touches, or since the
-     *  last touch for the open period. `column` is plural, `one` singular. */
-    sum: (b: string, head: string, column: string, one: string, count: number, open = false) =>
+     *  last touch for the open period. `column` is plural, `one` singular;
+     *  `wrote`, the closing touch's block where that touch wrote the same amount. */
+    sum: (b: string, head: string, column: string, one: string, count: number, open = false, wrote?: string) =>
       replay(
         b,
-        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last touch" : "between the two touches"}.`,
+        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last touch" : "between the two touches"}.${wrote ? ` The touch at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
         null,
         { formula: `Σ ${one}` },
       ),

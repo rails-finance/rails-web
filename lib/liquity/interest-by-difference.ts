@@ -1,4 +1,4 @@
-// A Trove's interest and delegate fees by the difference method. Import-free,
+// A Trove's interest and management fees by the difference method. Import-free,
 // so the unit tests load it.
 
 /** The lifetime debt figures the difference reads (`calculateEconomicsFromEvents`). */

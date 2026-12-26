@@ -10,7 +10,7 @@
 
 import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
-import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
@@ -184,13 +184,14 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         lines.push(
           `- **${coll} price:** ${usd(live.priceUsd)}, the branch's PriceFeed${live.priceStale ? " (lastGoodPrice; the live fetch failed on this read; it lags between user operations)" : " (fetchPrice simulated at head)"}`,
         );
-      if (live.icr != null && !shut)
+      const canLiquidate = !shut || liquidatesAfterShutdown(shut);
+      if (live.icr != null && canLiquidate)
         lines.push(
           t.ltv
             ? `- **LTV:** ${num(100 / live.icr, 1)}% (1 ÷ the TroveManager's getCurrentICR) vs the branch's Max LTV ${fmtLtv(100 / live.mcr, 2)} (1 ÷ its ${pct(live.mcr, 0)} MCR)`
             : `- **${t.ratio}:** ${pct(live.icr)} (the TroveManager's getCurrentICR) vs the branch's ${t.limitText} ${pct(live.mcr, 0)}`,
         );
-      if (live.liqPriceUsd != null && !shut)
+      if (live.liqPriceUsd != null && canLiquidate)
         lines.push(
           `- **Liquidation price:** ${usd(live.liqPriceUsd)} per ${coll} (${t.ltv ? "entire debt ÷ (entire collateral × Max LTV)" : "entire debt × MCR ÷ entire collateral"})` +
             (live.priceUsd != null && live.priceUsd > live.liqPriceUsd
@@ -203,9 +204,11 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         lines.push(
           live.redeemedFirst
             ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: a partial redemption left the Trove below the minimum debt; it is the branch's lastZombieTroveId, which the next redemption on this branch takes first`
-            : live.entireDebt > 0
-              ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt and not the branch's lastZombieTroveId, so no redemption reaches it`
-              : `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: redemption cancelled all of its debt; it sits outside the queue with nothing left to redeem, and closing it returns its ${coll} to the owner`,
+            : live.entireDebt > 0 && live.redeemedFirst == null
+              ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt, so outside the queue; the branch's lastZombieTroveId was not read, so whether the next redemption takes it is not known`
+              : live.entireDebt > 0
+                ? `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: below the minimum debt and not the branch's lastZombieTroveId, so no redemption reaches it`
+                : `- **Redemption queue:** ${t.dormant === "Zombie" ? "Zombie" : `${t.dormant} (Zombie in the contracts)`}: redemption cancelled all of its debt; it sits outside the queue with nothing left to redeem, and closing it returns its ${coll} to the owner`,
         );
       } else if (live.debtInFront != null) {
         lines.push(

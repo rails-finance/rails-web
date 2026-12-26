@@ -36,6 +36,7 @@ export function useTroveAgainstHolding({
   liveState,
   surplusClaimed,
   batched,
+  shutDown = false,
 }: {
   holding: { ownerChanged: boolean; bold: BoldPriceState | null } | null | undefined;
   /** The page holds the Trove's whole history. */
@@ -48,6 +49,9 @@ export function useTroveAgainstHolding({
   liveState: TroveStateData | undefined;
   surplusClaimed: boolean;
   batched: boolean;
+  /** The branch is shut down: the overview weighs the Trove at its contract's
+   *  price, so the receipt says these are the market's. */
+  shutDown?: boolean;
 }) {
   return useMemo(() => {
     if (!holding || !flowsDone) return null;
@@ -59,7 +63,9 @@ export function useTroveAgainstHolding({
     const weth = prices?.weth;
     // The collateral route names no block or time: read with this page.
     const priced = (usd: number | undefined, note: string) =>
-      usd != null && usd > 0 ? { usd, note: liquityNoBlockNote(note) } : null;
+      usd != null && usd > 0
+        ? { usd, note: liquityNoBlockNote(shutDown ? `the market's price, ${note}` : note) }
+        : null;
     // The live read's figures are the chain's raws: one that does not parse
     // gives no line.
     try {
@@ -91,5 +97,17 @@ export function useTroveAgainstHolding({
     } catch {
       return null;
     }
-  }, [holding, flowsDone, prices, collSymbol, debtSymbol, flowEvents, closed, liveState, surplusClaimed, batched]);
+  }, [
+    holding,
+    flowsDone,
+    prices,
+    collSymbol,
+    debtSymbol,
+    flowEvents,
+    closed,
+    liveState,
+    surplusClaimed,
+    batched,
+    shutDown,
+  ]);
 }

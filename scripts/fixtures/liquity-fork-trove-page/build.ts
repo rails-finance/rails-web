@@ -5,7 +5,8 @@
 // history; `sample` is part of it, still open; Asymmetry's are the same rows
 // as a tBTC Trove, at a twentieth of the collateral and twenty times the
 // price; `dormant` is a later part, below the minimum debt, on a branch under
-// its critical ratio at a price that did not refresh. Reads nothing live.
+// its critical ratio at a price that did not refresh; `delegate` is `sample`
+// in a made-up batch, whose delegate has set the rate once. Reads nothing live.
 //
 //   npx tsx scripts/fixtures/liquity-fork-trove-page/build.ts
 
@@ -36,6 +37,47 @@ interface Spec {
   /** The collateral's divisor, and the price's multiple. */
   scale?: number;
   live?: Partial<LiquityForkTroveChainResponse>;
+  /** The Trove is in this delegate's batch, the last row its rate change. */
+  delegate?: string;
+}
+
+const DELEGATE_FEE = "2500000000000000";
+/** The delegate's rate change a day after `last`: the Trove holds half of the
+ *  batch, and neither balance moves. */
+function batchRow(last: MvRow, manager: string): MvRow {
+  const r = last as unknown as Record<string, string>;
+  const doubled = (BigInt(r.debt_after) * BigInt(2)).toString();
+  const zero = [
+    "debt_change_from_operation",
+    "coll_change_from_operation",
+    "debt_increase_from_upfront_fee",
+    "debt_increase_from_redist",
+    "coll_increase_from_redist",
+  ];
+  return {
+    ...Object.fromEntries(Object.keys(r).map((k) => [k, /^(redemption|liq)_/.test(k) ? null : r[k]])),
+    ...Object.fromEntries(zero.map((k) => [k, "0"])),
+    block_timestamp: String(Number(r.block_timestamp) + DAY),
+    block_number: String(Number(r.block_number) + DAY / 12),
+    tx_hash: `0x${"d1".repeat(32)}`,
+    tx_from: manager,
+    action: "setBatchManagerAnnualInterestRate",
+    is_batched: true,
+    was_batched: true,
+    batch_manager: manager,
+    coll_before: r.coll_after,
+    debt_before: r.debt_after,
+    rate_before: r.annual_interest_rate,
+    batch_rate_before: r.annual_interest_rate,
+    batch_management_fee: DELEGATE_FEE,
+    batch_management_fee_before: DELEGATE_FEE,
+    batch_debt: doubled,
+    batch_total_shares: doubled,
+    batch_upfront_fee: "0",
+    trove_batch_shares: r.debt_after,
+    trove_batch_debt: r.debt_after,
+    trove_batch_fee: "0",
+  } as unknown as MvRow;
 }
 
 function rowsOf(s: Spec): MvRow[] {
@@ -57,7 +99,8 @@ function rowsOf(s: Spec): MvRow[] {
 }
 
 function make(s: Spec) {
-  const rows = rowsOf(s);
+  const taken = rowsOf(s);
+  const rows = s.delegate ? [...taken, batchRow(taken[taken.length - 1], s.delegate)] : taken;
   const last = rows[rows.length - 1] as unknown as Record<string, string>;
   const build = s.fork === "ebisu" ? buildEbisuTimeline : buildAsymmetryTimeline;
   const { events } = build(rows as never, s.symbol, s.troveId);
@@ -67,7 +110,7 @@ function make(s: Spec) {
   const price = Number(last.price_usd);
   const rate = Number(last.annual_interest_rate) / 1e16;
   const n = (k: string) => rows.map((r) => units((r as unknown as Record<string, string>)[k]));
-  const own = rows.filter((r) => (r as unknown as Record<string, string>).action !== "redeemCollateral").length;
+  const own = taken.filter((r) => (r as unknown as Record<string, string>).action !== "redeemCollateral").length;
   const trove = {
     id: s.troveId,
     status: open ? "open" : "closed",
@@ -80,11 +123,12 @@ function make(s: Spec) {
     peakCollateral: Math.max(...n("coll_after")),
     peakDebt: Math.max(...n("debt_after")),
     interestRate: rate,
-    isBatched: false,
+    isBatched: s.delegate != null,
+    ...(s.delegate ? { delegate: s.delegate } : {}),
     lastActivityAt: Number(last.block_timestamp),
     txCount: own,
     liquidationCount: 0,
-    redemptionCount: rows.length - own,
+    redemptionCount: taken.length - own,
     priceUsd: price,
     priceStale: false,
     collateralUsd: coll * price,
@@ -161,3 +205,4 @@ make({
   },
 });
 make({ ...tbtc, file: "asymmetry-sample", troveId: MADE_UP(3), take: 13 });
+make({ ...tbtc, file: "asymmetry-delegate", troveId: MADE_UP(5), take: 13, delegate: `0x${"b1".repeat(20)}` });

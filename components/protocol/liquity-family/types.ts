@@ -8,6 +8,7 @@
 // trove card carried it. A fork whose lane lacks a datum leaves the optional
 // field unset and the card simply omits that slot — it never fakes a value.
 
+import type { ProvInput } from "@/components/shared/provenance";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import type { CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
@@ -49,6 +50,8 @@ export interface LiquityTroveView {
   /** Delegate detail when the lane carries it (V2). `isBatched` alone still
    *  draws the delegate glyph. */
   batch?: LiquityTroveBatch | null;
+  /** The delegate's address on a fork, whose listing serves no more of it. */
+  delegate?: string | null;
   /** Unix seconds of the most recent event. */
   lastActivityAt: number;
   /** The trove's OWN transactions (redemptions + liquidations excluded). */
@@ -156,6 +159,9 @@ export interface LiquityFaceProvContext {
   /** Percent. */
   rate: number;
   priceUsd: number | null;
+  /** The price's row where another read gave it (Liquity V2's contract price
+   *  on a shut-down branch). */
+  priceRow?: ProvInput;
   collUsd: number | null;
   /** Percent. */
   crPct: number | null;

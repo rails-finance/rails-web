@@ -126,7 +126,7 @@ export interface TowerSideData {
    *  `lifetimeInflow`. Unset: one "(all time)" row. */
   inflowLines?: TowerLine[];
   /** DEBT SIDE ONLY: further accrual breakdown rows sitting beside `interest`
-   *  (Liquity V2's upfront + delegate fees) — the FEE_SOLID swatch, indented
+   *  (Liquity V2's upfront + management fees) — the FEE_SOLID swatch, indented
    *  under Accrued interest, so a reader sees the full cost-of-carry
    *  decomposition. Not stacked into the bar (their value is already inside
    *  `current`/`interest`, same non-double-counting rule as `received`).

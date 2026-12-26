@@ -17,12 +17,14 @@ import { PositionNoticeBox } from "@/components/protocol/liquity-family/position
 import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
-import { recoveryRatioProv, surplusClaimableProv } from "@/lib/liquity-v1/event-provenance";
+import { recoveryRatioProv, surplusClaimableProv, surplusUsdProv } from "@/lib/liquity-v1/event-provenance";
 import { liquityV1Modal, positionText } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { H } from "@/lib/shared/explainer-prose";
+import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { formatUsdValue } from "@/lib/utils/format";
 import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 
@@ -108,22 +110,37 @@ function riskStatements(chain: Chain): ReactNode[] {
 export function LiquityV1PositionNotice({
   chain,
   surplus,
+  priceUsd,
 }: {
   /** The live read, on an open life. */
   chain: Chain | null;
   /** What the life's ending left in the surplus pool. */
   surplus: LiquityV1Surplus | null;
+  /** The PriceFeed price now, for the surplus's dollar value. */
+  priceUsd: number | null;
 }) {
   const said =
     surplus != null && surplus.claimable > 0
       ? [
           positionNodes("surplus_waiting", {
             surplus: (
-              <Prov info={surplusClaimableProv(surplus)}>
-                <H>
-                  <AmountText value={surplus.claimable} />
-                </H>
-              </Prov>
+              <>
+                <Prov info={surplusClaimableProv(surplus)}>
+                  <H>
+                    <AmountText value={surplus.claimable} /> ETH
+                  </H>
+                </Prov>
+                {priceUsd != null && priceUsd > 0 && (
+                  <>
+                    {" "}
+                    (
+                    <Prov info={surplusUsdProv(surplus.claimable, priceUsd, chain?.priceStale ?? false)}>
+                      {formatUsdValue(shownUsd(surplus.claimable, priceUsd))}
+                    </Prov>
+                    )
+                  </>
+                )}
+              </>
             ),
             // The contract's call stands in the tip (ui-jobs 1199).
             claim_it: (

@@ -113,6 +113,48 @@ test("a Trove's level keeps the Trove's words and its day, on Liquity V2 and a f
   }
 });
 
+test("the how-to-read gives the day interest stopped on a shut-down branch, and where an emptied one's level ends", () => {
+  const ts = 1_796_000_000;
+  const events = [
+    {
+      id: "a",
+      tx: "0x1",
+      ts,
+      block: 1,
+      kind: "adjust",
+      price: 2000,
+      rate: 5,
+      fee: 0,
+      collAfter: 10,
+      debtAfter: 5000,
+      collOp: 10,
+      debtOp: 5000,
+    },
+  ];
+  const fork = { name: "Asymmetry", mcr: 1.2, stepsRead: true };
+  const help = (priceView, extra) =>
+    Object.values(
+      liquityFlowTimeline(events, {
+        collSymbol: "WETH",
+        debtSymbol: "BOLD",
+        surplusClaimed: false,
+        now: ts + 86_400 * 20,
+        live: { coll: 10, debt: 5_010 },
+        priceView,
+        ...extra,
+      }).priceMarks ?? {},
+    )[0]?.help ?? "";
+  const shutdownAt = 1_797_120_000;
+  for (const view of [{ collateralType: "WETH" }, { collateralType: "WETH", fork }]) {
+    assert.match(help(view, { shutdownAt }), / Interest stopped on 13 Dec 2026, when the branch shut down\.$/);
+    assert.match(
+      help(view, { shutdownAt, levelEndsAtShutdown: true }),
+      / It ends on 13 Dec 2026, when the branch shut down\.$/,
+    );
+    assert.doesNotMatch(help(view, {}), /shut down/);
+  }
+});
+
 test("a chart ratio's receipt lists every number its formula names", () => {
   const sources = {
     comet: cometHealthSource(1),

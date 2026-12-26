@@ -167,7 +167,7 @@ function openHeadlines(args: TroveMarkdownArgs): string[] {
   if (displayAccruedInterest !== undefined) {
     let debtLine = `- **Debt:** ${bold(displayDebt)} — ${bold(displayRecordedDebt)} carried + ${bold(displayAccruedInterest)} accrued interest`;
     if (trove.batch.isMember && displayManagementFee !== undefined && displayManagementFee > 0) {
-      debtLine += ` + ${bold(displayManagementFee)} delegate fees`;
+      debtLine += ` + ${bold(displayManagementFee)} management fees`;
     }
     out.push(debtLine);
   } else {

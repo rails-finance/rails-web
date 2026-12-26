@@ -421,7 +421,7 @@ position_words:
     {surplus} ETH was left over, and the owner claimed it.
   # ── A life whose ending left ETH for its owner ──
   surplus_waiting: |-
-    {surplus} ETH is left over; the wallet that held the Trove can {claim_it}.
+    {surplus} is left over; the wallet that held the Trove can {claim_it}.
   surplus_claim: |-
     claim it
   surplus_claim_tip: |-

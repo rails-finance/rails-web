@@ -169,6 +169,8 @@ export interface VaultTermsNote extends MarketNoteBase {
   /** The whole sentence, as the family states it: what the event says, in the
    *  contract's own units. */
   statement: string;
+  /** What a reader is told under the figure, which it does not repeat. */
+  says: string;
   /** The family's receipt for that sentence, built beside the mechanic. */
   prov: Provenance;
   /** The protocol whose mark sits under the vault's in the header pair. */
@@ -193,7 +195,7 @@ export interface VaultTermsRate {
   t1: RateNoteWords;
 }
 
-/** A rate note's T1 head, one phrase per direction: "Savings rate increased",
+/** A rate note's T1 head, one phrase per direction: "Savings rate rose",
  *  "… decreased", and "… adjusted" for a group whose members went both ways. */
 export type RateNoteWords = Record<RateMove, string>;
 
@@ -340,9 +342,9 @@ export type RateMove = "increased" | "decreased" | "adjusted";
 /** The shared kinds' words (rate steps). A family's vault rate brings its
  *  own (`VaultTermsRate.t1`). */
 export const RATE_NOTE_T1 = {
-  increased: "increased",
-  decreased: "decreased",
-  adjusted: "adjusted",
+  increased: "rose",
+  decreased: "fell",
+  adjusted: "changed",
   makerdao: "Stability fee",
   polaris: "Primary rate",
   supply: "supply rate",
@@ -355,7 +357,7 @@ export const RATE_NOTE_T1 = {
   /** After the count in a group's spoken name: "9 changes". */
   changes: "changes",
   /** The row's spoken name opens with what it is (ui-jobs 403): "Market note,
-   *  Savings rate increased, 3.80%". */
+   *  Savings rate rose, 3.80%". */
   name: "Market note",
 } as const;
 
@@ -528,6 +530,7 @@ export function vaultTermsNotes<N extends VaultTermsSource>(
     headline: string;
     quantity: string;
     statement: string;
+    says: string;
     prov: Provenance;
     title?: string;
     tip?: string;
@@ -563,6 +566,7 @@ export function vaultTermsNotes<N extends VaultTermsSource>(
       ...(words.title ? { title: words.title } : {}),
       ...(words.tip ? { tip: words.tip } : {}),
       statement: words.statement,
+      says: words.says,
       prov: words.prov,
       measureProtocolId: vault.protocolId,
       fields: note.fields,

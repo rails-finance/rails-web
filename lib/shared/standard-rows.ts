@@ -129,7 +129,7 @@ export const STANDARD_ROWS = {
   S125: "Explanation: teaser and grouped bullets",
   S126: "Redeemer linked in the Explanation",
   S127: "Figures: balance sheet with Collateral and Debt sides",
-  S128: "Figures: Risk panel (LTV, Liquidates at) and Limits panel (Interest rate, delegate fee, Max LTV, critical ratio)",
+  S128: "Figures: Risk panel (LTV, Liquidates at) and Limits panel (Interest rate, management fee, Max LTV, critical ratio)",
   S129: "Cell ledgers",
   S130: "Price row: gas paid, collateral price, BOLD price chip, redemption outcome",
   S131: "Redeemer note under the grid",

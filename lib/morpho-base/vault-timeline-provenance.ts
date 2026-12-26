@@ -249,7 +249,7 @@ export const morphoVaultTimelineNoteProv = (c: VaultTimelineCoords, note: Morpho
     kind: "recompute",
     text: `To check: ask any ${chainWord(c)} archive node for the vault's ${EVENT[note.kind]} logs from its creation block and open the one at block ${note.blockNumber}.`,
   },
-  summary: `A change to the vault's terms — ${NOTE_CLAUSE[note.kind]}, read at block ${note.blockNumber.toLocaleString("en-US")}. It is not this address's event: it moved every holder's terms at once, which is why it sits beside the rows and this page's event counts leave it out. The values are the log's, raw. What the vault's terms are now is in the sections above, read at the page's block.`,
+  summary: `A change to the vault's terms — ${NOTE_CLAUSE[note.kind]}, read at block ${note.blockNumber.toLocaleString("en-US")}. It is not this address's event: it moved every holder's terms at once, which is why it sits beside the rows and this page's event counts leave it out. ${note.kind === "fee" ? `The log's value is ${note.fields.newFee}.` : "The values are the log's, raw."} What the vault's terms are now is in the sections above, read at the page's block.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · ${EVENT[note.kind]} log on the vault`,
 });

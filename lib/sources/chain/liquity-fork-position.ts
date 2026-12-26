@@ -145,8 +145,9 @@ export interface LiquityForkTroveChainResponse {
    *  Trove is outside the list (inSortedList false): redeemed first when it is the pointer
    *  (debtInFront 0), out of every redemption otherwise (debtInFront null). */
   inSortedList: boolean;
-  /** This Trove is the branch's lastZombieTroveId, with debt: the next redemption takes it first. */
-  redeemedFirst: boolean;
+  /** This Trove is the branch's lastZombieTroveId, with debt: the next redemption takes it first. Null on
+   *  a dormant Trove with debt where the pointer was not read. */
+  redeemedFirst: boolean | null;
   debtInFront: number | null;
   trovesAhead: number | null;
   /** True when the chain RPC read failed and we returned an empty stub. */

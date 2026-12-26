@@ -41,8 +41,10 @@ function priceInput(collateralType: string, priceUsd: number): ProvInput {
   };
 }
 
+const shutPriceWords = (sym: string) => `the price the shut-down ${sym} branch's contracts take`;
+
 export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFaceProv {
-  const { v, live, coll, debt, priceUsd } = ctx;
+  const { v, live, coll, debt, priceUsd, priceRow } = ctx;
   // V2 TroveManager per branch — the contract these chain values ultimately
   // come from (the provenance "contract" slot). Whether read live on-chain or
   // via the rails-server index, the origin is this contract's trove state.
@@ -112,14 +114,16 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
     pclass: stateClass,
     contract: tmContract,
   };
-  const priceLeaf: ProvInput[] = priceUsd ? [priceInput(v.collateralType, priceUsd)] : [];
+  const priceLeaf: ProvInput[] = priceUsd ? [priceRow ?? priceInput(v.collateralType, priceUsd)] : [];
   // The USD line's rows rebuild it: the collateral at six decimals, the
   // price to six decimals (six significant figures below $1), their product
   // to the cent (lib/shared/holder-usd-receipt.ts).
+  // A shut-down branch's contracts can take another price than the market's.
+  const atPrice = priceRow ? shutPriceWords(sym) : `Liquity's current price for ${sym}`;
   const collUsdProv: Provenance = {
     kind: "chain-derived",
     pclass: "oracle",
-    summary: `Collateral value in USD — the collateral times Liquity's price for ${sym}, as the rows show them, to the cent.`,
+    summary: `Collateral value in USD — the collateral times ${priceRow ? atPrice : `Liquity's price for ${sym}`}, as the rows show them, to the cent.`,
     formula: "collateral × price",
     inputs: [
       { ...collLeaf, value: `${amountText(coll)} ${sym}` },
@@ -130,7 +134,7 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
   // (decision 0065): the `cr` slot carries the LTV's receipt.
   const crProv: Provenance = {
     kind: "chain-derived",
-    summary: `LTV — the debt divided by the collateral's dollar value, at Liquity's current price for ${sym}.`,
+    summary: `LTV — the debt divided by the collateral's dollar value, at ${atPrice}.`,
     formula: "debt ÷ (collateral × price) × 100",
     inputs: [debtLeaf, collLeaf, ...priceLeaf],
   };
@@ -146,11 +150,16 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
 /** How far the collateral's price can fall before the trove reaches its
  *  liquidation price: the liquidation price (the `liq` receipt's figure)
  *  against Liquity's current price. */
-export function troveLiquidationDropProv(collateralType: string, liqPrice: number, priceUsd: number): Provenance {
+export function troveLiquidationDropProv(
+  collateralType: string,
+  liqPrice: number,
+  priceUsd: number,
+  priceRow?: ProvInput,
+): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
-    summary: `Liquidates on a drop of — how far ${collateralType} can fall from Liquity's current price before it reaches the trove's liquidation price.`,
+    summary: `Liquidates on a drop of — how far ${collateralType} can fall from ${priceRow ? shutPriceWords(collateralType) : "Liquity's current price"} before it reaches the trove's liquidation price.`,
     formula: "(1 − liquidation price ÷ price) × 100",
     inputs: [
       {
@@ -160,7 +169,7 @@ export function troveLiquidationDropProv(collateralType: string, liqPrice: numbe
         step: true,
         note: LTV_LIQUIDATION_PRICE_FORMULA,
       },
-      priceInput(collateralType, priceUsd),
+      priceRow ?? priceInput(collateralType, priceUsd),
     ],
   };
 }
@@ -183,23 +192,23 @@ export function debtUsdProv(symbol: string, debt: number, debtRead: Provenance):
 }
 
 /** The first view's yearly interest: the debt the trove owes now times its
- *  annual rate and, in a delegate's batch, the delegate's fee rate. */
+ *  annual rate and, in a delegate's batch, the management fee rate. */
 export function troveYearlyCostProv(debt: number, ratePct: number, feePct: number, live: boolean): Provenance {
   const legNote = live ? "TroveManager.getLatestTroveData()" : "as of the trove's last change";
   return {
     kind: "derived",
     summary:
       feePct > 0
-        ? "Yearly interest — the trove's debt times its annual interest rate plus the delegate's fee rate. It is a year's cost at today's rates; the rates can change."
+        ? "Yearly interest — the trove's debt times its annual interest rate plus the delegate's management fee rate. It is a year's cost at today's rates; the rates can change."
         : "Yearly interest — the trove's debt times its annual interest rate. It is a year's interest at today's rate; the rate can change.",
-    formula: feePct > 0 ? "debt × (rate + delegate fee) ÷ 100" : "debt × rate ÷ 100",
+    formula: feePct > 0 ? "debt × (rate + management fee) ÷ 100" : "debt × rate ÷ 100",
     inputs: [
       { label: "debt", value: `${formatExact(debt)} BOLD`, kind: "chain", note: legNote },
       { label: "rate", value: `${formatExact(ratePct)}%`, kind: "chain", note: legNote },
       ...(feePct > 0
         ? [
             {
-              label: "delegate fee",
+              label: "management fee",
               value: `${formatExact(feePct)}%`,
               kind: "chain" as const,
               note: "the batch's most recent BatchUpdated log",

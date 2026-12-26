@@ -16,7 +16,9 @@ import { usePageFixture } from "@/components/shared/page-fixture";
 export function useLiquityV2BranchCcr(enabled = true): Partial<Record<LiquityV2CcrBranch, LiquityV2BranchCcr>> {
   const [res, setRes] = useState<LiquityV2BranchCcrResponse | null>(null);
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
-  const fixture = usePageFixture() != null;
+  const page = usePageFixture();
+  const fixture = page != null;
+  const answer = fixture ? (page.branchCcr ?? null) : res;
   useEffect(() => {
     if (fixture || !enabled) return;
     let cancelled = false;
@@ -30,5 +32,5 @@ export function useLiquityV2BranchCcr(enabled = true): Partial<Record<LiquityV2C
       cancelled = true;
     };
   }, [enabled, fixture]);
-  return useMemo(() => settleAllBranchCcr(res), [res]);
+  return useMemo(() => settleAllBranchCcr(answer), [answer]);
 }

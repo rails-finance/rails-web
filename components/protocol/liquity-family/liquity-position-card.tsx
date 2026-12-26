@@ -148,7 +148,7 @@ import type {
   LiquityTroveView,
 } from "./types";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { branchShutdownState, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { branchShutdownState, liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { recordedShutdown, shutdownDateProv, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
 import { SAME_TX_CLOSE_WORD, sameTxCloseProv } from "@/lib/liquity-v2/same-tx-close";
 
@@ -511,6 +511,7 @@ export interface LiquityForkTroveSummaryLike {
   peakDebt: number;
   interestRate: number;
   isBatched: boolean;
+  delegate?: string | null;
   lastActivityAt: number;
   txCount: number;
   liquidationCount: number;
@@ -540,6 +541,7 @@ export function viewFromForkSummary(protocol: ForkProtocol, s: LiquityForkTroveS
     interestRate: s.interestRate,
     isBatched: s.isBatched,
     batch: null,
+    delegate: s.delegate ?? null,
     lastActivityAt: s.lastActivityAt,
     txCount: s.txCount,
     liquidationCount: s.liquidationCount,
@@ -734,9 +736,11 @@ export function useLiquityCardSlots({
   // The pool's collateral below the Trove's own (ui-jobs 607's comparison).
   const poolColl = shut && lv?.branchColl != null && lv.branchColl < coll ? lv.branchColl : null;
   // A listing card handed the branch's state (the wallet page, ui-jobs 802):
-  // no ratio on a shut-down branch, and the record's emptied pool under the
-  // collateral, with the withdrawal's receipt.
+  // the record's emptied pool under the collateral, with the withdrawal's
+  // receipt, and a ratio by the wallet's risk rule (`shutDownTrove`): none on an
+  // emptied pool, nor on Liquity V2, whose price there is the market's.
   const handedShut = !detail && shutdown !== undefined && shut != null;
+  const noRatio = handedShut && (protocol === "liquity-v2" || !liquidatesAfterShutdown(shut));
   const recordPool =
     handedShut && shut.record?.withdrawal && lv?.branchColl == null
       ? withdrawalDateProv(protocol, ct, shut.record)
@@ -959,7 +963,7 @@ export function useLiquityCardSlots({
         ? {
             id: "collateral-ratio",
             label: LTV_LABEL,
-            value: handedShut ? null : ltvPct(crPct) != null ? (
+            value: noRatio ? null : ltvPct(crPct) != null ? (
               <Prov info={fp.cr}>
                 <HighlightableValue
                   type="collRatio"
@@ -973,14 +977,14 @@ export function useLiquityCardSlots({
             ) : debt <= 0 ? (
               <span data-ltv-none="no-debt">—</span>
             ) : null,
-            pending: !handedShut && ltvPct(crPct) == null && pending && debt > 0,
-            unavailable: !handedShut && ltvPct(crPct) == null && debt > 0 ? priceless : undefined,
+            pending: !noRatio && ltvPct(crPct) == null && pending && debt > 0,
+            unavailable: !noRatio && ltvPct(crPct) == null && debt > 0 ? priceless : undefined,
           }
         : {
             id: "collateral-ratio",
             label: terms.ratio,
             value:
-              !handedShut && crPct != null && crPct > 0 ? (
+              !noRatio && crPct != null && crPct > 0 ? (
                 <Prov info={fp.cr}>
                   <HighlightableValue
                     type="collRatio"
@@ -992,8 +996,8 @@ export function useLiquityCardSlots({
                   </HighlightableValue>
                 </Prov>
               ) : null,
-            pending: !handedShut && !(crPct != null && crPct > 0) && pending && debt > 0,
-            unavailable: !handedShut && !(crPct != null && crPct > 0) && debt > 0 ? priceless : undefined,
+            pending: !noRatio && !(crPct != null && crPct > 0) && pending && debt > 0,
+            unavailable: !noRatio && !(crPct != null && crPct > 0) && debt > 0 ? priceless : undefined,
           },
       {
         id: "interest-rate",
@@ -1088,35 +1092,31 @@ export function useLiquityCardSlots({
       <span data-liq-none="no-debt">None</span>
     ) : null;
   // Each heading's read-more (decision 0038), in the branch's symbols.
-  const tips = troveCardTips(ct, cfg.debtSymbol, terms, shut != null);
+  const tips = troveCardTips(ct, cfg.debtSymbol, terms, shut && { liquidates: liquidatesAfterShutdown(shut) });
   const HEAD_TIP = tips.heads;
   const ROW_TIP = tips.rows;
   const tipRow = (r: PositionPanelRow): PositionPanelRow =>
     r.tip || !ROW_TIP[r.id] ? r : { ...r, tip: ROW_TIP[r.id] };
-  // A shut-down branch takes no borrowing, rate change, queued redemption or
-  // liquidation, and its interest stopped at the shutdown: the panel's rows go.
+  const liqRows: PositionPanelRow[] = liqValue
+    ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: liqValue }]
+    : priceless && debt > 0 && coll > 0
+      ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: priceless }]
+      : [];
+  // A shut-down branch takes no borrowing, rate change or queued redemption, and
+  // its interest stopped at the shutdown: of the panel's rows, Liquidates at
+  // stays where the Trove can still be liquidated.
   if (shut)
     return {
       ...detailCommon,
       heads: detailCommon.heads.map((h) => (h.labelTip || !HEAD_TIP[h.id] ? h : { ...h, labelTip: HEAD_TIP[h.id] })),
       outcome: undefined,
-      panel: [[], []],
+      panel: [[], liquidatesAfterShutdown(shut) ? liqRows.map(tipRow) : []],
     };
   return {
     ...detailCommon,
     heads: detailCommon.heads.map((h) => (h.labelTip || !HEAD_TIP[h.id] ? h : { ...h, labelTip: HEAD_TIP[h.id] })),
     outcome: undefined,
-    panel: [
-      (panel?.[0] ?? []).map(tipRow),
-      [
-        ...(panel?.[1] ?? []),
-        ...(liqValue
-          ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: liqValue }]
-          : priceless && debt > 0 && coll > 0
-            ? [{ id: "liquidates-at", label: terms.liquidationPrice, value: null, unavailable: priceless }]
-            : []),
-      ].map(tipRow),
-    ],
+    panel: [(panel?.[0] ?? []).map(tipRow), [...(panel?.[1] ?? []), ...liqRows].map(tipRow)],
   };
 }
 

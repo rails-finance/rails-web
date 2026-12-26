@@ -4,17 +4,19 @@
 // The state is the branch's catalog record (lib/shared/liquity-family-shutdown.ts)
 // with the wallet read's live read (lib/liquity-fork/shutdown.ts), per branch, so
 // a Liquity V2 or fork branch takes it the day its read answers. On a shut-down
-// branch the Trove states no collateral ratio and no buffer, so no risk sort,
-// "Closest to liquidation" or AT RISK is built from it, and no borrow rate: its
-// interest stopped at the shutdown. Where the record holds the admin's
-// withdrawal of the pool's collateral, the Trove's collateral is what it
-// records while the pool holds 0: it states no dollars, and the section's band
+// branch the Trove states no borrow rate: its interest stopped at the shutdown.
+// Its risk follows `liquidatesAfterShutdown`: on an emptied pool there is
+// nothing to liquidate, so it has none; else a fork's Trove keeps its buffer, at
+// its branch PriceFeed's price, and a Liquity V2 Trove, whose price here is the
+// market's, is named as not worked out (`unstatedRiskLine`). Where the
+// record holds the admin's withdrawal of the pool's collateral, the Trove's
+// collateral is what it records while the pool holds 0: it states no dollars, and the section's band
 // carries it as "Recorded collateral" in its token, as the removed fork holder
 // strip did (ui-jobs 738).
 
 import type { HolderLeg } from "@/components/shared/holder-strip";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { branchShutdownState, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { branchShutdownState, liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import {
   recordedShutdown,
   shutdownDateProv,
@@ -24,20 +26,22 @@ import {
 import { formatNumber } from "@/lib/utils/format";
 import type { WalletPosition } from "@/lib/wallet/types";
 
-/** The position with its branch's state: on a shut-down branch, no ratio,
- *  buffer, liquidation verdict or rate, and on an emptied pool no collateral
- *  dollars. A null state (a live branch) sets `shutdown: null` and changes
- *  nothing else; an undefined one (no read) hands the position back. */
+/** The position with its branch's state: on a shut-down branch no rate, and a
+ *  risk only where it can still be liquidated and this page has the price the
+ *  contract takes; on an emptied pool no collateral dollars. A null state (a
+ *  live branch) sets `shutdown: null` and changes nothing else; an undefined one
+ *  (no read) hands the position back. */
 export function shutDownTrove(p: WalletPosition, state: BranchShutdownState | null | undefined): WalletPosition {
   if (state === undefined) return p;
   if (state === null) return { ...p, shutdown: null };
+  const liquidates = liquidatesAfterShutdown(state);
+  const marketPriced = p.card.kind === "liquity-v2";
   const shut: WalletPosition = {
     ...p,
     shutdown: state,
-    buffer: undefined,
-    riskFigure: undefined,
-    liquidatable: undefined,
     debtRate: undefined,
+    ...(liquidates && !marketPriced ? {} : { buffer: undefined, riskFigure: undefined, liquidatable: undefined }),
+    ...(liquidates && marketPriced && p.debtUsd !== 0 ? { riskUnstated: true as const } : {}),
   };
   // The debt is the stablecoin at its face, so it still stands.
   return state.record?.withdrawal ? { ...shut, collateralUsd: undefined, usdOwnOracle: true } : shut;
@@ -60,6 +64,20 @@ export function walletBranchState(
  *  (a deposit on such a branch is not one: it carries the state for its card). */
 export const onEmptiedBranch = (p: WalletPosition): boolean =>
   p.status === "open" && p.shutdown?.record?.withdrawal != null && troveCollateral(p) != null;
+
+/** The open Troves whose risk isn't worked out, named with the reason: one
+ *  line under the wallet's tiles and one under the section. Null where there
+ *  are none. */
+export function unstatedRiskLine(positions: WalletPosition[]): string | null {
+  const troves = positions.filter((p) => p.status === "open" && p.riskUnstated);
+  if (troves.length === 0) return null;
+  const one = troves.length === 1;
+  const family = troves[0].familyName;
+  const branches = [...new Set(troves.map((p) => troveCollateral(p)?.symbol ?? ""))];
+  const who = one ? `the ${family} ${branches[0]} Trove` : `${troves.length} ${family} Troves (${and(branches)})`;
+  const shut = one ? "its branch is" : branches.length === 1 ? "their branch is" : "their branches are";
+  return `Liquidation risk is not worked out for ${who}: ${shut} shut down, and a liquidation there takes the contract's price, which this page does not read. ${one ? "It" : "They"} can still be liquidated.`;
+}
 
 /** The Trove's recorded collateral and its branch, from its listing row. */
 export function troveCollateral(p: WalletPosition): { symbol: string; amount: number } | null {

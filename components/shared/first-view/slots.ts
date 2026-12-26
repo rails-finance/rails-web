@@ -20,6 +20,9 @@ import type { Provenance } from "@/components/shared/provenance";
  *  family with no glance still draws two. */
 export const FIRST_VIEW_MAX_HEADLINES = 2;
 export const FIRST_VIEW_MAX_FIGURES = 4;
+/** Where the family names its figures: a third row (a Trove's place in the
+ *  redemption queue). */
+export const FIRST_VIEW_MAX_NAMED_FIGURES = 6;
 
 /** The families' units that are names, capitalised in a sentence. */
 export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove"]);
@@ -198,6 +201,8 @@ export interface FirstViewFigure {
   /** Words, or the card's tip as the card draws it (a figure with its receipt in it). */
   tip?: ReactNode;
   tipFigures?: FirstViewTipFigure[];
+  /** A quiet line under the value: who sets it. */
+  under?: ReactNode;
   value: ReactNode;
   /** The value as the summary says it (an echo of its receipt); absent,
    *  `value`. */
@@ -275,7 +280,7 @@ export interface FirstViewSlots {
   /** The position's history, told in the summary's place before its
    *  close; absent, `summary` or the shared one. */
   history?: FirstViewHistory;
-  /** Up to four. */
+  /** Two a row: up to four, or six where the family names them. */
   figures: FirstViewFigure[];
   /** A line under the summary (the Trove's "Against holding"). */
   note?: ReactNode;
@@ -416,7 +421,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       ...waits(h),
       ...partOf(card, h, besides?.[h.id] ?? []),
     })),
-    figures: figures.slice(0, FIRST_VIEW_MAX_FIGURES),
+    figures: figures.slice(0, figureIds ? FIRST_VIEW_MAX_NAMED_FIGURES : FIRST_VIEW_MAX_FIGURES),
     foot: { ...foot, counters: card.counters ? counters : null },
   };
 }

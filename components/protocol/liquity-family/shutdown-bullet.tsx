@@ -3,8 +3,9 @@
 // The explanation bullet for a Trove on a shut-down branch (rails-ops
 // TO-DO-ui-jobs 608, 612). From the catalog's record: who shut the branch down,
 // when, the withdrawal of the pool's collateral and what reverts since. From a
-// live read alone: the date, and Liquity V2's documented consequences on its own
-// branches (reference/official-docs/liquity-v2.md, Terms row 26). Each date
+// live read alone: the date, and what remains on Liquity V2 and Asymmetry, whose
+// published contracts are the same (reference/official-docs/liquity-v2.md, Terms
+// row 26; `liquidatesAfterShutdown`). Each date
 // carries its receipt. A live read that answers "live" against the record is
 // stated after it.
 
@@ -78,9 +79,14 @@ export function ShutdownBullet({
       ) : (
         <>
           The {terms.branch} shut down on {day}.
-          {protocol === "liquity-v2" ? (
-            <> Closing, surplus claims and shutdown redemptions remain, and the shutdown is permanent.</>
+          {protocol === "liquity-v2" || protocol === "asymmetry" ? (
+            <>
+              {" "}
+              The Trove can still be closed, liquidated or taken by shutdown redemptions, and a surplus can still be
+              claimed. The shutdown is permanent.
+            </>
           ) : null}
+          {protocol === "liquity-v2" ? <> The contract&rsquo;s price can differ from the market&rsquo;s.</> : null}
         </>
       )}
     </span>
