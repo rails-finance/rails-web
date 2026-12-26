@@ -38,10 +38,16 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { openFigureTab, paneShowsFigures, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import {
+  openFigureTab,
+  paneShowsFigures,
+  useEventPane,
+  useEventPaneState,
+  type PaneNote,
+} from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
-import { Activity, ChevronDown, Link2 } from "lucide-react";
+import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -3256,19 +3262,22 @@ const MARK_LINE_H = 22;
  *  account's act. */
 const isMark = (t: FlowModel["ticks"][number]) => tickRank(t.tick) > 1 || t.byOther === true;
 
-type LineMark = { day: number; tick?: FlowModel["ticks"][number]; change?: ChangeDay };
+type LineMark = { day: number; tick?: FlowModel["ticks"][number]; change?: ChangeDay; note?: PaneNote };
 
-/** A mark's shape, a little larger than on the strip. */
-function MarkShape({ tick, opacity }: { tick: FlowTick | null; opacity: number }) {
+/** A mark's shape, a little larger than on the strip; a market note's is its
+ *  row's. */
+function MarkShape({ tick, note, opacity }: { tick: FlowTick | null; note: boolean; opacity: number }) {
   const warns = tick === "liquidation" || tick === "redemption" || tick === "caution";
   return (
-    <span className="relative flex" style={{ opacity }} data-flow-mark={tick ?? "change"}>
+    <span className="relative flex" style={{ opacity }} data-flow-mark={tick ?? (note ? "note" : "change")}>
       {warns ? (
         <svg width={11} height={11} viewBox="1.5 2.5 21 19" aria-hidden>
           <path d={WARNING_TRIANGLE_PATH} fill={FLOW_TICK[tick]} />
         </svg>
       ) : tick === "rate-owner" ? (
         <i className="size-[9px] rounded-full border-2" style={{ borderColor: FLOW_TICK[tick] }} />
+      ) : note ? (
+        <ChartLine size={12} strokeWidth={2} className="text-rb-500" aria-hidden />
       ) : (
         <ExternalDiamond size={10} />
       )}
@@ -3276,8 +3285,8 @@ function MarkShape({ tick, opacity }: { tick: FlowTick | null; opacity: number }
   );
 }
 
-/** The marks under the bars, on the bars' days: the account's and the
- *  protocol's changes. Where they would overlap the strongest are drawn, a day
+/** The marks under the bars, on the bars' days: the account's, the protocol's
+ *  changes and the market notes the list shows. Where they would overlap the strongest are drawn, a day
  *  the filters leave before one they do not. Hover, focus or a press names each
  *  kind a mark stands for, how many and their days; a press goes to the mark's
  *  day. */
@@ -3285,6 +3294,7 @@ function MarkLine({
   ticks,
   match,
   changeDays,
+  notes,
   startDay,
   x,
   w,
@@ -3295,23 +3305,30 @@ function MarkLine({
   ticks: FlowModel["ticks"];
   match: ReadonlySet<number> | null;
   changeDays: ChangeDay[];
+  notes: readonly PaneNote[];
   startDay: number;
   x: (day: number) => number;
   w: number;
   top: number;
   day: number | null;
-  /** A mark's day, and whether the scrubber takes the press and goes there. */
-  onDay: (day: number, held: boolean) => void;
+  /** A mark's day, its note, and whether the scrubber takes the press and goes
+   *  there. */
+  onDay: (day: number, note: PaneNote | undefined, held: boolean) => void;
 }) {
   const marks: LineMark[] = [
     ...ticks.map((t) => ({ day: startDay + t.day, tick: t })),
-    ...changeDays.map((c) => ({ day: c.day, change: c })),
+    ...changeDays.map((c) => ({
+      day: c.day,
+      change: c,
+      note: notes.find((n) => n.change && n.from <= c.day && c.day <= n.day),
+    })),
+    ...notes.filter((n) => !n.change).map((n) => ({ day: n.day, note: n })),
   ];
   const on = (m: LineMark) => !match || !m.tick || match.has(m.tick.day);
   const groups = markGroups(
     marks,
     (d) => pipX(x(d), w),
-    (m) => (m.tick ? tickRank(m.tick.tick) + (match && on(m) ? 100 : 0) : 0),
+    (m) => (m.tick ? tickRank(m.tick.tick) + (match && on(m) ? 100 : 0) : m.change ? 0 : -1),
   );
   return (
     <div className="absolute inset-x-0" style={{ top, height: MARK_LINE_H }} data-flow-mark-line="">
@@ -3325,12 +3342,16 @@ function MarkLine({
             icon={
               <MarkShape
                 tick={as.tick?.tick ?? null}
+                note={as.note != null && !as.change}
                 opacity={!all.some(on) ? FADED : day != null && all[0].day > day ? 0.45 : 1}
               />
             }
-            lead={markWords(all.flatMap((m) => (m.tick ? [{ day: m.day, kinds: m.tick.marks ?? [] }] : [])))}
-            onHold={() => onDay(as.day, true)}
-            onDay={() => onDay(as.day, false)}
+            lead={[
+              ...markWords(all.flatMap((m) => (m.tick ? [{ day: m.day, kinds: m.tick.marks ?? [] }] : []))),
+              ...all.flatMap((m) => (m.note && !m.change ? [`${m.note.words}, ${dayStamp(m.day * 86_400)}`] : [])),
+            ]}
+            onHold={() => onDay(as.day, as.note, true)}
+            onDay={() => onDay(as.day, as.note, false)}
           />
         </span>
       ))}
@@ -3398,7 +3419,8 @@ function MarksStrip({
   const x = (d: number) => (axis ? axis.xClose(d) : whole(Math.min(d, today)));
   const inside = (d: number) => x(d) >= -0.5 && x(d) <= w + 0.5;
   const seen = axis ? ticks.filter((t) => inside(startDay + t.day)) : ticks;
-  const lined = changeDays.length > 0 || ticks.some(isMark);
+  const notes = useEventPaneState((s) => s.notes);
+  const lined = changeDays.length > 0 || notes.some((n) => !n.change) || ticks.some(isMark);
   const two = rows.length > 1;
   const size = docked ? (two ? ROW_DOCK_TWO : ROW_DOCK) : two ? ROW_TWO : low ? ROW_LOW : ROW_ONE;
   const barsH = rows.length * (size.h + size.head);
@@ -3420,17 +3442,23 @@ function MarksStrip({
     ...(missing.length > 0 ? [`no price for ${listWords(missing)}`] : []),
     ...(chosen && chosen.days.length > 1 ? [`the bar adds up ${chosen.days.length} days`] : []),
   ].join("; ");
-  // The day of the mark a press landed on, which the press then goes to.
-  const marked = useRef<number | null>(null);
+  // The mark a press landed on, which the press goes to until it drags.
+  const marked = useRef<{ day: number; note?: PaneNote; px?: number } | null>(null);
+  // The market note the last answer stands for.
+  const onNote = useRef<PaneNote | undefined>(undefined);
   const stopOf = (d: number) => {
     const stop = d - startDay;
     return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
   };
   const nearestAt = (px: number): number | null => {
-    if (marked.current != null) {
-      const to = stopOf(marked.current);
+    const m = marked.current;
+    if (m) {
+      m.px ??= px;
+      if (Math.abs(px - m.px) < 5) {
+        onNote.current = m.note;
+        return stopOf(m.day);
+      }
       marked.current = null;
-      return to;
     }
     let best: number | null = null;
     let near = Infinity;
@@ -3439,8 +3467,15 @@ function MarksStrip({
       const d = Math.abs(x(s.live ? today : startDay + s.stop) - px);
       if (d < near) [best, near] = [i, d];
     });
+    onNote.current = undefined;
+    for (const n of notes) {
+      const d = Math.abs(x(n.day) - px);
+      if (d < near) [best, near, onNote.current] = [stopOf(n.day), d, n];
+    }
     return best;
   };
+  const pick = (i: number, note = onNote.current) =>
+    note && pane ? pane.seek(note.day, "drag", note.card) : onPick(i);
   // The loupe runs with the list and the chart's line, a frame at a time.
   const loupe = useRef<HTMLSpanElement>(null);
   const draw = () => {
@@ -3461,6 +3496,7 @@ function MarksStrip({
       ref={ref}
       role="group"
       aria-label={`What moved each day. ${words}.`}
+      onPointerDownCapture={() => (marked.current = null)}
       data-flow-marks-strip=""
       data-prov-exempt=""
     >
@@ -3471,7 +3507,7 @@ function MarksStrip({
             at={stopAt}
             valueText={valueText}
             ariaLabel="Date, by day"
-            onPick={onPick}
+            onPick={(i) => pick(i)}
             hand={docked ? "scrub" : undefined}
             onDrop={() => (marked.current = null)}
             freeze={null}
@@ -3504,14 +3540,15 @@ function MarksStrip({
                   ticks={seen.filter(isMark)}
                   match={match}
                   changeDays={axis ? changeDays.filter((d) => inside(d.day)) : changeDays}
+                  notes={axis ? notes.filter((n) => inside(n.day)) : notes}
                   startDay={startDay}
                   x={x}
                   w={w}
                   top={barsH}
                   day={day}
-                  onDay={(d, held) => {
-                    if (held) marked.current = d;
-                    else onPick(stopOf(d));
+                  onDay={(d, note, held) => {
+                    if (held) marked.current = { day: d, note };
+                    else pick(stopOf(d), note);
                   }}
                 />
               )}

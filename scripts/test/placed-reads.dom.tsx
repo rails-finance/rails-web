@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { usePlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { useTimelineEvents, type TimelineEventsState } from "@/hooks/useTimelineEvents";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 
 const T0 = 1_700_000_000;
@@ -13,6 +14,7 @@ const row = (id: string, n: number) => ({
   timestamp: T0 + n * 60,
   blockNumber: n * 10,
   txHash: `0x${id}`,
+  actionType: "supply",
   flows: [],
 });
 const wire = (from: number, to: number) =>
@@ -28,6 +30,8 @@ const mode = { events: [row("mode:1", 40)] };
 
 type Held = NonNullable<ReturnType<typeof usePlacedTimeline>>;
 let list: Held;
+let tl: TimelineEventsState;
+let hide: (ids: ReadonlySet<string> | null) => void;
 let retries = 0;
 let settle: (to: "failed" | "done") => void;
 function Page() {
@@ -50,6 +54,14 @@ function Page() {
   const [seed] = useState(() => wire(81, 100));
   const [params] = useState({ wallet: "0x1" });
   list = usePlacedTimeline({ seed, path: "/api/place", params, extra } as never)!;
+  const [hidden, setHidden] = useState<ReadonlySet<string> | null>(null);
+  hide = setHidden;
+  tl = useTimelineEvents(list.events, {
+    protocolKey: "spark",
+    servedRows: list.rows,
+    hideIds: hidden,
+    placed: { ...list.placed, record: { events: list.events, rows: list.rows } },
+  } as never);
   return null;
 }
 let asked: string | null = null;
@@ -65,4 +77,14 @@ let asked: string | null = null;
   retries: () => retries,
   before: (n: number) => list.placed.readBefore(n).done,
   tooLong: () => list.placed.tooLong,
+  /** Sets the dates and reads their matches, as the timeline does. */
+  dates: async (from: number, to: number) => {
+    flushSync(() => tl.setDateRange([from, to]));
+    await list.placed.narrow(tl.placeFilter, [to]);
+  },
+  hide: (id: string | null) => flushSync(() => hide(id == null ? null : new Set([id]))),
+  days: () => {
+    const { daysOfMatches: days, matchesWhole, reach } = tl;
+    return { days: days && [...days].sort((a, b) => a - b), matchesWhole, reach };
+  },
 };

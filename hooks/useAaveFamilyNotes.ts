@@ -20,6 +20,7 @@ import {
   type AaveFamilyNoteRows,
 } from "@/lib/aave-v3/market-notes";
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
+import { fixtureRates, type AaveFixtureReads } from "@/lib/aave-v3/fixture-reads";
 import type { ChainId } from "@/lib/shared/chains";
 import type { MarketNote } from "@/lib/shared/market-note";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -28,7 +29,13 @@ type LiveRead = Parameters<typeof liveAaveFamilyRateStepNotes>[2];
 
 /** The reserve rates at some rows' touches, with the rows they were read for:
  *  the notes stand while those of other rows are read. */
-function useNoteRates(rows: AaveFamilyNoteRows | null, route: string, market: string | undefined, fixture: boolean) {
+function useNoteRates(
+  rows: AaveFamilyNoteRows | null,
+  route: string,
+  market: string | undefined,
+  fixture: boolean,
+  sample?: AaveFixtureReads,
+) {
   const [rated, setRated] = useState<{ of: AaveFamilyNoteRows; rates: ReserveRateLookup } | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -40,6 +47,10 @@ function useNoteRates(rows: AaveFamilyNoteRows | null, route: string, market: st
       : [];
     if (fixture || !rows || requests.length === 0) {
       setPending(false);
+      if (sample && rows) {
+        const times = new Map(rows.events.map((e) => [e.blockNumber, e.timestamp]));
+        setRated({ of: rows, rates: fixtureRates(sample.rates, requests, (b) => times.get(b) ?? 0) });
+      }
       return;
     }
     setPending(true);
@@ -52,7 +63,7 @@ function useNoteRates(rows: AaveFamilyNoteRows | null, route: string, market: st
       setPending(false);
     });
     return () => ac.abort();
-  }, [rows, route, market, fixture]);
+  }, [rows, route, market, fixture, sample]);
   return { rated, pending };
 }
 
@@ -67,6 +78,7 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   chainSettled,
   open,
   fixture,
+  fixtureReads,
 }: {
   read: Pick<
     AaveFamilyHistory<E>,
@@ -91,6 +103,8 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   /** The account is open. */
   open: boolean;
   fixture: boolean;
+  /** What a fixture page answers for the rates. */
+  fixtureReads?: AaveFixtureReads;
 }) {
   // The notes are computed over the rows the page opened on and what the
   // account held before them; without that, the history is read first. The
@@ -104,8 +118,8 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   const newestEvents = split ? split.newest?.events : events;
   const newest = useMemo(() => (newestEvents ? { events: newestEvents, earlier } : null), [newestEvents, earlier]);
   const older = split?.older ?? null;
-  const { rated, pending: ratesPending } = useNoteRates(newest, route, market, fixture);
-  const { rated: ratedOlder } = useNoteRates(older, route, market, fixture);
+  const { rated, pending: ratesPending } = useNoteRates(newest, route, market, fixture, fixtureReads);
+  const { rated: ratedOlder } = useNoteRates(older, route, market, fixture, fixtureReads);
   const [head, setHead] = useState<{ blockNumber: number; blockTimestamp: number } | null>(null);
 
   // The time a live note runs to: the live read's block's, where the answer

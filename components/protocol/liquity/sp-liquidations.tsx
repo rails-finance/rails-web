@@ -422,6 +422,8 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
           <span className="text-xs text-foreground">{range}</span>
         </span>
       }
+      title={WORDS.head}
+      when={{ ts: note.to.timestamp, from: note.from.timestamp, since: note.from.timestamp }}
     >
       <div className="px-5 pb-3 pt-2" data-sp-liquidations-row="">
         {n > 0 ? (

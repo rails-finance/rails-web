@@ -93,6 +93,18 @@ export interface PanePlace {
   to: number;
 }
 
+/** A market note's row in the list: a stop of the scrubber, which is no event. */
+export interface PaneNote {
+  /** Its card. */
+  card: string;
+  /** The absolute UTC day it stands on, and a run's first. */
+  day: number;
+  from: number;
+  words: string;
+  /** A protocol change, whose marks the scrubber has from the flows. */
+  change: boolean;
+}
+
 /** The value column a sheet draws in the pane (event-sheet.tsx). */
 export type SheetCol = "tokens" | "usd";
 
@@ -136,6 +148,8 @@ interface PaneState {
   /** The UTC days that hold a match, under a filter; "unread" while one may be
    *  missing, and null with no filter. */
   matches: ReadonlySet<number> | "unread" | null;
+  /** The market notes the list shows. */
+  notes: readonly PaneNote[];
   /** What draws the place line: the strip where the page has one, else the
    *  list (pane-place-line.tsx). */
   placeBy: "strip" | "list" | null;
@@ -183,8 +197,9 @@ export interface EventPane {
   setGlide: (day: number | null, by: PaneGlide["by"]) => void;
   onGlide: (fn: () => void) => () => void;
   /** Puts the list on a day (null: today), at once under a drag, or by a
-   *  scroll the reader sees. The timeline sets it (pane-scroll.tsx). */
-  seek: (day: number | null, how: "drag" | "scroll") => void;
+   *  scroll the reader sees; `card` names the row of that day, where it is a
+   *  market note's. The timeline sets it (pane-scroll.tsx). */
+  seek: (day: number | null, how: "drag" | "scroll", card?: string) => void;
   /** Scrolls a card to the line. */
   seekCard: (id: string) => void;
   /** Scrolls the next older (-1) or newer (1) row to the line, or the
@@ -222,6 +237,7 @@ function createPane(still = false): EventPane {
     newest: true,
     noMatch: null,
     matches: null,
+    notes: [],
     placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },

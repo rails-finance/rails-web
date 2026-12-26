@@ -108,7 +108,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
+import { marketNoteCount, openedNote, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { createPublicClient, http, parseAbi, stringToHex } from "viem";
 import { mainnet } from "viem/chains";
@@ -610,30 +610,17 @@ async function showAllRows(page) {
 }
 
 const NOTE_SELECTOR = '[data-market-note^="rate-step:makerdao-"]';
-const noteTexts = async (page) =>
-  (await page.locator(NOTE_SELECTOR).allTextContents()).map((t) => t.replace(/\s+/g, " "));
-
-/** Open every Maker rate-step note's header, then its derivation disclosure.
- *  Re-asserts the open state after the poll — a pre-hydration click vanishes
- *  rather than replaying. */
-async function openNotesAndDerivations(page) {
+/** Every Maker rate-step note's words, opened one after another. Beside a pane
+ *  one is chosen at a time, so `open` counts those that opened. */
+async function openNotes(page) {
   const rows = page.locator(NOTE_SELECTOR);
-  const n = await rows.count();
-  for (let i = 0; i < n; i += 1) {
-    const row = rows.nth(i);
-    await row.scrollIntoViewIfNeeded();
-    await row
-      .getByRole("button", { expanded: false })
-      .first()
-      .click()
-      .catch(() => {});
-    await page.waitForTimeout(120);
-    const trigger = row.getByRole("button", { name: /how this note was derived/i });
-    if (await trigger.count()) await trigger.click().catch(() => {});
+  const texts = [];
+  let open = 0;
+  for (let i = 0; i < (await rows.count()); i += 1) {
+    texts.push(await openedNote(rows.nth(i)));
+    if ((await rows.nth(i).getAttribute("data-market-note-open")) != null) open += 1;
   }
-  await page.waitForTimeout(400);
-  const open = await page.locator(`${NOTE_SELECTOR}[data-market-note-open]`).count();
-  return { total: n, open };
+  return { total: texts.length, open, texts };
 }
 
 console.log("MakerDAO stability-fee rate-step market note — on the page\n");
@@ -952,24 +939,23 @@ check(
   flatLive ? headFlat === "" : headFlat !== "",
   `head row "${headFlat.slice(0, 120)}"; route stabilityFeeApr ${live28699.stabilityFeeApr}`,
 );
-const opened = await openNotesAndDerivations(page);
+const opened = await openNotes(page);
 check(
-  "3e. every Maker note on 28699 opens and stays open across the poll",
+  "3e. every Maker note on 28699 opens",
   opened.total === notes28699 && opened.open === opened.total,
   `${opened.open}/${opened.total} open`,
 );
-const openTexts = await noteTexts(page);
+const openTexts = opened.texts;
 
 // The head row's own block, read off its opened Blocks stat — the one place
 // the page states it. It must be the block the vault route answered at (both
 // are the chain head, read seconds apart), and the row must carry an Elapsed
 // figure, which is only possible because the overlay now returns the head
 // block's own timestamp.
-const openHeadLocator = page.locator(`[data-market-note$="-head"]`).first();
-const openHead = ((await openHeadLocator.count()) ? ((await openHeadLocator.textContent()) ?? "") : "").replace(
-  /\s+/g,
-  " ",
+const headAt = (await page.locator(NOTE_SELECTOR).evaluateAll((els) => els.map((e) => e.dataset.marketNote))).findIndex(
+  (id) => id?.endsWith("-head"),
 );
+const openHead = openTexts[headAt] ?? "";
 // The row's Blocks stat states BOTH ends — the vault's own last touch and the
 // head. The head is the LATER of the two, so take the max rather than the
 // first match (which is the from-block and would fail this check for the
@@ -1207,8 +1193,7 @@ check(
     (run16745?.members ?? []).some((m) => m.fromBlock === last16745.fromBlock && m.toBlock === last16745.toBlock),
   newest16745 ?? `not found in: ${hist16745.join(", ")}`,
 );
-await openNotesAndDerivations(page16745);
-const texts16745 = await noteTexts(page16745);
+const { texts: texts16745 } = await openNotes(page16745);
 const newestText = run16745
   ? texts16745.find((t) => t.includes(blk(run16745.fromBlock)) && t.includes(blk(run16745.toBlock)))
   : null;

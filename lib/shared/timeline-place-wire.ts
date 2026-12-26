@@ -10,8 +10,8 @@ import { SHAPE_RUNS_PARAM, type ServedFolder } from "@/lib/shared/timeline-folde
 import type { UpstreamFolder, UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
 
 const PLACE_ANCHORS = ["at", "event", "ordinal"] as const;
-/** What a place read leaves out, and the counts it can carry. */
-const PLACE_FILTERS = ["hideActions", "from", "to", "counts"] as const;
+/** What a place read leaves out, and the counts and matching days it can carry. */
+const PLACE_FILTERS = ["hideActions", "from", "to", "counts", "days"] as const;
 
 /** One place read as rails-server answers it. */
 export interface UpstreamPlace<R> {
@@ -32,7 +32,7 @@ export interface UpstreamPlace<R> {
   before: { events: number; firstAt: number | null };
   after: { events: number; lastAt: number | null };
   /** Absent without a filter, and from a backend that knows none. */
-  matching?: { events: number; rows: number };
+  matching?: { events: number; rows: number; days?: number[] };
   counts?: { action: string; assets: string[]; count: number; inSpan: number }[];
 }
 
@@ -100,7 +100,15 @@ export function placeBody<R, T extends object>(
             ...(r.membersCut ? { membersCut: true } : {}),
           },
     ),
-    ...(upstream.matching ? { matching: { events: upstream.matching.events, before: upstream.before.events } } : {}),
+    ...(upstream.matching
+      ? {
+          matching: {
+            events: upstream.matching.events,
+            before: upstream.before.events,
+            ...(upstream.matching.days ? { days: upstream.matching.days } : {}),
+          },
+        }
+      : {}),
     ...(upstream.counts
       ? { counts: upstream.counts.map((c) => ({ ...c, assets: [...new Set(c.assets.map(names.asset))] })) }
       : {}),

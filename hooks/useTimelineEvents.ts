@@ -312,6 +312,10 @@ export interface TimelineEventsState {
   /** The rows held are every one the filters leave of the whole history. Its
    *  groups can still hold matches whose days are not read. */
   matchesWhole: boolean;
+  /** The UTC days of every match over the whole history, as the backend states
+   *  them; null where it states none, or the page narrows by something the
+   *  backend does not. */
+  daysOfMatches: ReadonlySet<number> | null;
   /** Something the page alone narrows by is on: a read by place takes the
    *  types, the assets and the dates. */
   pageNarrows: boolean;
@@ -571,6 +575,7 @@ export function useTimelineEvents(
       held: number;
       gapped: boolean;
       filterKey: string | null;
+      days: ReadonlySet<number> | null;
       failedKey: string | null;
       unfiltered: boolean;
       numbers: ReadonlyMap<string, number>;
@@ -1399,6 +1404,7 @@ export function useTimelineEvents(
       : // A list read by place with no gap left is the whole history, whatever cut it opened on.
         placed != null || (win.state === "whole" && olderCount === 0 && !olderCountIsFloor),
     pageNarrows,
+    daysOfMatches: gapped && overLife && !pageNarrows ? placed!.days : null,
     folderAxes,
     placeFilter,
     filterKey: JSON.stringify([

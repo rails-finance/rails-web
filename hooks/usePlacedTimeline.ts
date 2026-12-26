@@ -67,6 +67,9 @@ export interface PlacedTimeline {
   /** The filter the rows were read under; null for the unfiltered rows. */
   filterKey: string | null;
   filter: PlaceFilter | null;
+  /** The UTC days of every event the list stands for under a filter, the page's
+   *  added rows among them; null where the backend states none. */
+  days: ReadonlySet<number> | null;
   /** The filter whose read failed. */
   failedKey: string | null;
   /** The backend knows no filter, or refuses the history: the browser narrows
@@ -434,15 +437,10 @@ export function usePlacedTimeline({
     const filter = view?.filter;
     const hidden = new Set(filter?.hideActions);
     const [from, to] = filter?.dates ?? [-Infinity, Infinity];
-    const added = amongRows(
-      held,
-      extra
-        ? extra.among(
-            held.rows.map(served),
-            extra.events.filter((e) => !actionHidden(e, hidden) && e.timestamp >= from && e.timestamp <= to),
-          )
-        : held.rows.map(served),
+    const extras = (extra?.events ?? []).filter(
+      (e) => !actionHidden(e, hidden) && e.timestamp >= from && e.timestamp <= to,
     );
+    const added = amongRows(held, extra ? extra.among(held.rows.map(served), extras) : held.rows.map(served));
     const events = added.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
     return {
       placed: {
@@ -456,6 +454,7 @@ export function usePlacedTimeline({
         held: heldEvents(held),
         filterKey: view?.key ?? null,
         filter: view?.filter ?? null,
+        days: view && held.days ? new Set([...held.days, ...extras.map((e) => Math.floor(e.timestamp / DAY))]) : null,
         failedKey,
         unfiltered,
         tooLong,
