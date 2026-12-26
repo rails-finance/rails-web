@@ -110,7 +110,7 @@ export function PlaceLine({
       )
     );
   // Over the timeline: the scrubber's day at the foot of the screen, and the
-  // event's own moment, with the steps, over its figures.
+  // event's own moment over its figures, with the steps under them.
   return (
     <>
       {dock &&
@@ -122,7 +122,7 @@ export function PlaceLine({
         )}
       {seat &&
         createPortal(
-          <div className="flex h-5 items-center overflow-hidden text-xs tabular-nums" {...hooks}>
+          <div className="flex h-6 items-center justify-center overflow-hidden text-sm tabular-nums" {...hooks}>
             {words("figures", "")}
           </div>,
           seat,

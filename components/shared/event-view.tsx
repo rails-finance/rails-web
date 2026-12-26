@@ -272,22 +272,24 @@ export function EventView({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="focus-ring -ml-1 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground"
+          className="focus-ring relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rb-200 text-foreground after:absolute after:-inset-1 after:content-[''] dark:bg-black"
           data-event-view-close=""
         >
           <X size={20} aria-hidden />
         </button>
-        <div className="min-w-0 flex-1">{title}</div>
-        {/* A press on a step holds the scroll as a swipe does. */}
-        <div className="shrink-0" onClickCapture={() => (held.current = scroll.current?.scrollTop ?? 0)}>
-          {steps}
-        </div>
+        <div className="min-w-0 text-center">{title}</div>
       </div>
       <div ref={scroll} data-event-view-scroll="">
-        {children.fixed}
-        <div ref={figures} data-event-view-figures="">
-          {children.figures}
+        <div data-event-view-card="">
+          {children.fixed}
+          <div ref={figures} data-event-view-figures="">
+            {children.figures}
+          </div>
         </div>
+      </div>
+      {/* A press on a step holds the scroll as a swipe does. */}
+      <div data-event-view-steps="" onClickCapture={() => (held.current = scroll.current?.scrollTop ?? 0)}>
+        {steps}
       </div>
     </div>
   );

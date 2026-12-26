@@ -722,9 +722,45 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   );
 }
 
+/** How far back from the page's end the panel stays. */
+const END_SLACK = 32;
+
+/** Whether the panel at the foot of the screen is in: from where the strip
+ *  docks at the window's top, and at the page's end, which a short list reaches
+ *  first. */
+function useDockIn(): boolean {
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const judge = () => {
+      frame = 0;
+      const seat = document.querySelector("[data-pane-dock]")?.getBoundingClientRect();
+      const left = document.body.getBoundingClientRect().bottom - window.innerHeight;
+      setShown((was) => (seat != null && seat.top <= 1) || left <= (was ? END_SLACK : 2));
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(judge);
+    };
+    judge();
+    const ro = new ResizeObserver(soon);
+    ro.observe(document.body);
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      window.removeEventListener("scroll", soon);
+      window.removeEventListener("resize", soon);
+    };
+  }, []);
+  return shown;
+}
+
 /** At the foot of the screen where the pane has no room beside the timeline:
- *  the date, the scrubber, and the button that opens the event they stand on. */
+ *  the date, the scrubber, and the button that opens the event they stand on.
+ *  The page keeps its room at the end whether it is in or not. */
 function PaneDock({ pane }: { pane: EventPane }) {
+  const shown = useDockIn();
   const today = useEventPaneState((s) => s.card === TODAY_CARD);
   const none = useEventPaneState((s) => s.card == null || s.before !== false);
   const reading = useEventPaneState((s) => typeof s.parts.chart === "object" && s.parts.chart.again == null);
@@ -741,7 +777,14 @@ function PaneDock({ pane }: { pane: EventPane }) {
     };
   }, []);
   return (
-    <div ref={box} role="region" aria-label="Date and events" data-event-dock="" data-anatomy="Z3.3">
+    <div
+      ref={box}
+      role="region"
+      aria-label="Date and events"
+      inert={!shown}
+      data-event-dock={shown ? "in" : "out"}
+      data-anatomy="Z3.3"
+    >
       <Slot name="dockPlace" pane={pane} />
       <Slot name="scrubber" pane={pane} {...(reading ? { "data-scrubber-wait": "" } : {})} />
       <button
@@ -801,7 +844,7 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
       title={
         <>
           <h2
-            className="truncate text-base font-semibold leading-6 text-foreground"
+            className="line-clamp-2 text-balance text-2xl font-medium leading-7 text-foreground"
             data-pane-heading=""
             data-anatomy="Z3.5"
             data-prov-exempt=""
@@ -822,7 +865,7 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
             {why("chart")}
             {strip && (
               <CardTabStrip
-                className="py-3"
+                className="pb-2 pt-3"
                 pills="chips"
                 idBase="event-figures"
                 label="Figures"

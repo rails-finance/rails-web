@@ -2981,7 +2981,9 @@ function RiskPriceChart({
     const b = day > lo ? valuesAt(lo + 1) : a;
     const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
     // The window follows the day, and stays where the reader left it otherwise.
-    if (drawnDay.current !== day) api.current.reveal(Math.round(day));
+    // Read alone, the chart keeps the whole life: a window read while it is
+    // first laid out is a part of it.
+    if (!over && drawnDay.current !== day) api.current.reveal(Math.round(day));
     drawnDay.current = day;
     api.current.glide(day, g != null, {
       collateral: 0,

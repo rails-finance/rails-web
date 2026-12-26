@@ -3837,6 +3837,17 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   border-radius: 1rem 1rem 0 0;
   background-color: var(--background);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
+  transition:
+    transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s;
+}
+/* Out until the strip docks (event-pane.tsx). */
+[data-event-dock="out"] {
+  transform: translateY(calc(100% + 24px));
+  visibility: hidden;
+  transition:
+    transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 260ms;
 }
 /* Its room is kept while the history is read. */
 [data-event-dock] [data-scrubber-wait] {
@@ -3851,7 +3862,6 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   inset: 0;
   z-index: 60;
   height: auto;
-  --pane-ground: var(--background);
   background-color: var(--background);
   outline: none;
   overscroll-behavior: none;
@@ -3867,20 +3877,58 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
     transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 0s 260ms;
 }
+/* The title is centred on the screen, clear of the X. */
 [data-event-view-head] {
-  display: flex;
+  display: grid;
   flex-shrink: 0;
-  align-items: center;
-  gap: 0.25rem;
-  padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1rem 0.25rem 0.5rem;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  align-items: start;
+  gap: 0.5rem;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.875rem 0.75rem;
+}
+[data-event-view-head] [data-pane-heading] {
+  padding-top: 0.375rem;
 }
 [data-event-view-scroll] {
   flex: 1 1 0;
   min-height: 0;
-  padding: 0 1rem env(safe-area-inset-bottom, 0px);
+  padding-inline: 0.875rem;
   overflow: hidden auto;
   overscroll-behavior: none;
   scrollbar-width: thin;
+}
+[data-event-view-card] {
+  padding: 1rem var(--pane-pad) 0.25rem;
+  border-radius: var(--pane-radius);
+  background-color: var(--pane-ground);
+}
+/* Back and next, at the thumb: the card scrolls clear of them. */
+[data-event-view-steps] {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 0.625rem 0 max(0.75rem, calc(env(safe-area-inset-bottom, 0px) + 0.25rem));
+}
+[data-event-view-steps]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1rem;
+  background: linear-gradient(to top, var(--background), transparent);
+  pointer-events: none;
+}
+[data-event-view-steps] [data-flow-step] {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+html.dark [data-event-view-steps] [data-flow-step] {
+  background-color: #000;
+}
+@media (max-width: 359.98px) {
+  [data-event-view] {
+    --pane-pad: 1rem;
+  }
 }
 [data-event-view] [data-pane-foot] {
   position: static;
@@ -3890,7 +3938,11 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   pointer-events: none;
 }
 [data-event-pane][data-event-view] [data-under-topline]:not(:empty) {
-  margin-inline: 0;
+  margin: 0.5rem 0 0;
+}
+[data-event-view] [data-event-explanation] {
+  margin-top: 0.75rem;
+  padding-top: 1rem;
 }
 [data-event-pane][data-event-view] [data-under-topline] [data-price-row] {
   padding-inline: 0;
@@ -3904,10 +3956,14 @@ html.dark {
 body:has([data-event-dock]) {
   padding-bottom: var(--pane-peek);
 }
-body:has([data-event-dock]):not(:has([data-page-wait])) [data-feedback-button] {
+body:has([data-event-dock="out"]):not(:has([data-page-wait])) [data-feedback-button] {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-button] {
   bottom: calc(var(--pane-peek) + 0.75rem);
 }
 @media (prefers-reduced-motion: reduce) {
+  [data-event-dock],
   [data-event-pane][data-event-view] {
     transition: none;
   }
