@@ -37,6 +37,7 @@ const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
 );
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
+const { recordedShutdown, shutdownDateProv } = await import("@/lib/shared/liquity-family-shutdown");
 const { liquityForkTroveToMarkdown } = await import("@/lib/shared/liquity-fork-position-markdown");
 const { liquityFlowTimeline, liquityLiqLevel } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
@@ -548,6 +549,8 @@ process.stdout.write(
     asymmetryShutNotice: shutNotice("asymmetry", "tBTC", "USDaf"),
     shutLevels: shutLevels(),
     shutExport: {
+      ebisuReceipt: shutdownDateProv("ebisu", "sUSDe", branchShutdownState(recordedShutdown("ebisu", "sUSDe"), null))
+        .summary,
       live: shutMarkdown("asymmetry", "Asymmetry", "USDaf", shutLive()),
       emptied: shutMarkdown("asymmetry", "Asymmetry", "USDaf", {
         ...shutLive(),

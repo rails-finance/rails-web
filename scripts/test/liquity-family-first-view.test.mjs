@@ -469,6 +469,10 @@ test("a shut-down Asymmetry branch keeps its liquidation price; Ebisu's emptied 
   assert.equal(drawn["Costs per year"], "branch shut down");
   has("asymmetryShutNotice", "The Trove can still be closed, liquidated or taken by shutdown redemptions");
   assert.equal(Object.fromEntries(figuresOf("ebisuShut"))["Liquidation price"], "branch shut down");
+  assert.match(
+    got.shutExport.ebisuReceipt,
+    /pools have held no collateral since the admin's withdrawal at block 26,238,016\. No liquidation price is shown\.$/,
+  );
 });
 
 test("the liquidation level runs past a shutdown with no interest added, and ends there only on an emptied branch", () => {
@@ -478,7 +482,7 @@ test("the liquidation level runs past a shutdown with no interest added, and end
   assert.ok(Math.abs(on.last - atShut) < 0.01, `${on.last} against ${atShut}`);
   assert.ok(on.days > emptied.days);
   // The export states the LTV and the liquidation price by the same rule.
-  assert.deepEqual(got.shutExport, { live: 2, emptied: 0 });
+  assert.deepEqual([got.shutExport.live, got.shutExport.emptied], [2, 0]);
 });
 
 test("the forks' panel, which Basedollar's card draws as it stands, has a room row and no blank value", () => {

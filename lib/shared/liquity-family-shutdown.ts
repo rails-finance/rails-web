@@ -93,11 +93,11 @@ export function shutdownDateProv(
   } else {
     summary = `Shutdown date — ${call} on the ${symbol} branch returns ${live?.raw} (${utc(s.at)}) at block ${blockOf(live?.source.block ?? 0)}. A branch's shutdown is permanent.`;
   }
-  // An emptied branch states no liquidation price; the receipt says why.
+  // An emptied branch states no liquidation price; the receipt gives the withdrawal.
   if (opts.trove !== false)
     summary += liquidatesAfterShutdown(s)
       ? ` A Trove on the ${symbol} branch can still be liquidated: the contracts' liquidation call does not check for a shutdown.`
-      : ` The ${symbol} branch's pools hold no collateral for a liquidation to pay out, so no liquidation price is shown.`;
+      : ` The ${symbol} branch's pools have held no collateral since the admin's withdrawal${s.record?.withdrawal ? ` at block ${blockOf(s.record.withdrawal.block)}` : ""}. No liquidation price is shown.`;
   return {
     kind: "chain",
     pclass: live?.shutDown ? "state" : "emitted",
