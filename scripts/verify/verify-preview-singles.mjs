@@ -259,10 +259,12 @@ if (CASES.has("1") || CASES.has("2")) {
               )
               .map((s) => s.trim()),
           )
-          .catch(() => []);
-        for (const s of [...new Set(said)].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
-        const notAsked = said.some((s) => /did not ask for/i.test(s));
+          .catch(() => null);
+        for (const s of [...new Set(said ?? [])].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
+        const notAsked = (said ?? []).some((s) => /did not ask for/i.test(s));
         if (!settled || w.stopped) skip("2b. what the page did not ask for", "the block reads were not checked");
+        else if (said == null)
+          skip("2b. what the page did not ask for", "INCOMPLETE — the Explanation could not be read");
         else if (names.size < 36)
           check(
             "2b. under 36 blocks asked for, the page says of no event that it did not ask",
