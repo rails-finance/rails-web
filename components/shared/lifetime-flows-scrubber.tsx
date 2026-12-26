@@ -77,6 +77,7 @@ import {
   spokenUsd,
   holdsAtEnd,
   stateAt,
+  withUnseenDebt,
   unitOf,
   type FlowAssetHeld,
   type FlowModel,
