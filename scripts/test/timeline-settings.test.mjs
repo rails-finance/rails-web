@@ -1,6 +1,7 @@
 // "Timeline settings" by keyboard (components/shared/filter-bar/filter-sheet.tsx):
 // Tab goes from the button along its row into the panel, and Escape closes the
 // panel from the button, the row or the panel, with focus back on the button.
+// On a history read in parts, one line says what its lists cover.
 // Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -68,6 +69,36 @@ for (const set of [false, true])
       assert.equal(await at(), "row");
       await page.keyboard.press("Escape");
       await closed("row");
+    }
+    await ctx.close();
+  });
+
+for (const [width, lists] of [
+  [1280, ["type", "asset"]],
+  [390, ["type"]],
+])
+  test(`${width}px: the lists of a history read in parts share one line`, opts, async () => {
+    const { ctx, page } = await openPage(browser, {
+      html: shell(css),
+      js: `window.how = { read: true };\n${js}`,
+      viewport: { width, height: 800 },
+    });
+    await page.getByRole("button", { name: /^Timeline settings/ }).click();
+    const panel = page.locator("[data-filter-sheet]");
+    await panel.waitFor();
+    const drawn = await panel
+      .locator("[data-filter-sheet-view]")
+      .evaluateAll((all) => all.map((v) => v.dataset.filterSheetView));
+    assert.deepEqual(drawn, lists);
+    const line = panel.getByText("This list covers the events loaded so far.");
+    assert.equal(await line.count(), 1);
+    if (width < 640) {
+      await panel.locator('[data-filter-sheet-row="asset"]').click();
+      await panel.getByRole("heading", { name: "Asset" }).waitFor();
+      assert.equal(await line.count(), 1);
+      await panel.getByRole("button", { name: "Back to filters" }).click();
+      await panel.getByRole("button", { name: "Close timeline settings" }).click();
+      await panel.waitFor({ state: "detached" });
     }
     await ctx.close();
   });

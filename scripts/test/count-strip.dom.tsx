@@ -10,7 +10,15 @@ import { Case, createFlowFocusStore } from "./lifetime-flows-panel.cases";
 
 const how = (
   window as unknown as {
-    how: { count?: number; chart?: boolean; detail?: string; set?: boolean; loaded?: boolean; part?: boolean };
+    how: {
+      count?: number;
+      chart?: boolean;
+      detail?: string;
+      set?: boolean;
+      loaded?: boolean;
+      part?: boolean;
+      read?: boolean;
+    };
   }
 ).how;
 const store = createFlowFocusStore();
@@ -23,6 +31,7 @@ const EVENTS = Array.from({ length: how.count ?? 1200 }, (_, i) => ({
   actionType: i % 2 ? "borrow" : "supply",
   actionLabel: i % 2 ? "Borrow" : "Supply",
   flows: [],
+  ...(how.read ? { context: { protocol: "spark", data: { reserveSymbol: i % 2 ? "USDC" : "WETH" } } } : {}),
 }));
 
 const OPENING = {
@@ -51,7 +60,9 @@ function Page() {
     // The page holds the newest events and the opening balance the 2,200 before.
     ...(how.part ? { window: { state: "ready", cutoffBlock: 1, opening: OPENING } } : {}),
   };
-  const tl = useTimelineEvents(EVENTS as never, opts as never);
+  const all = useTimelineEvents(EVENTS as never, opts as never);
+  // A history read in parts: its menus cover the events held.
+  const tl = how.read ? { ...all, optionsHeldOnly: true } : all;
   const { setDateRange, setTimelineDates } = tl;
   useEffect(() => {
     if (how.chart) setTimelineDates("chart");

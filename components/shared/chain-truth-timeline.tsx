@@ -85,7 +85,7 @@ import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
 import { ListPlaceLine } from "@/components/shared/pane-place-line";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
-import { useFilterRead, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { readRoundLanding, useFilterRead, type PlacedLanding, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { NearRows, PRINTED, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
@@ -1350,7 +1350,7 @@ function ChainTruthTimelineBody({
   // newer `landAt` is dropped. Without `landAt` it stays unset.
   const landSeqRef = useRef<number | undefined>(undefined);
   /** The event a list read by place was asked for. */
-  const placedLanding = useRef<{ id: string; read: boolean; at: number | null } | null>(null);
+  const placedLanding = useRef<PlacedLanding | null>(null);
   useEffect(() => {
     if (pinnedId || landSeq == null || !landId) return;
     landSeqRef.current = landSeq;
@@ -1386,7 +1386,7 @@ function ChainTruthTimelineBody({
     }
     // A list read by place reads the rows round the event first, once.
     if (placed && placedLanding.current?.id !== landingWantedId) {
-      const landing: NonNullable<typeof placedLanding.current> = { id: landingWantedId, read: false, at: null };
+      const landing: PlacedLanding = { id: landingWantedId, read: false, at: null };
       placedLanding.current = landing;
       void placed.readEvent(landing.id).then((found) => {
         if (found === "failed") {
@@ -2236,12 +2236,7 @@ function ChainTruthTimelineBody({
       const chosen = pane?.glide().day != null ? pane.get().at : null;
       const first = nearHandle.current?.first() ?? 0;
       const shown = first > 0 && rows[first] ? rowSpan(rows[first]).top : today;
-      const landing = placedLanding.current;
-      if (landing?.at != null && !landing.read)
-        return void narrow(placeFilter, [landing.at], true).then(() => {
-          landing.read = true;
-          setLandingTries((n) => n + 1);
-        });
+      if (readRoundLanding(narrow, placeFilter, placedLanding.current, () => setLandingTries((n) => n + 1))) return;
       void narrow(placeFilter, chosen ? [chosen.to, shown] : [shown]);
     },
     landingTries,

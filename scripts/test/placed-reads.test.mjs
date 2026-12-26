@@ -168,3 +168,24 @@ test("a filter's read that failed keeps the list held, says so and is asked for 
   await page.waitForFunction(() => window.t.shows().reach === "life");
   await page.context().close();
 });
+
+test("a link's event is read round again where a newer choice stopped its read", opts, async () => {
+  const { page, asked, wire, hides, type, shows } = await filtering();
+  const AT = 1_700_000_000 + 40 * 60;
+  const ats = () => asked.map((r) => new URL(r.request().url()).searchParams.get("at"));
+  await page.evaluate((at) => window.t.land(at), AT);
+  await type("a");
+  await page.waitForTimeout(100);
+  assert.deepEqual(ats(), [String(AT)]);
+  await page.evaluate(() => window.t.panel(true));
+  await type("b");
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => window.t.landed()), false, "a stopped read has not landed");
+  await page.waitForTimeout(800);
+  assert.deepEqual(hides(), ["a", "a,b"]);
+  assert.deepEqual(ats(), [String(AT), String(AT)]);
+  await asked[1].fulfill({ json: wire });
+  await page.waitForFunction(() => window.t.shows().reach === "life");
+  assert.equal(await page.evaluate(() => window.t.landed()), true);
+  await page.context().close();
+});

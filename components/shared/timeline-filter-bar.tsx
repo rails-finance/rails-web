@@ -139,7 +139,6 @@ export function TimelineFilterSheet({
   countFor,
   slot,
   onPanelOpenChange,
-  inStrip,
   yields,
   live,
   extra,
@@ -147,9 +146,7 @@ export function TimelineFilterSheet({
   openRef,
   onOpenChange,
 }: Pick<FilterSheetProps<TimelineFilters>, "live" | "extra" | "label" | "openRef" | "onOpenChange"> & {
-  /** The slot is a part of the docked strip, and another part has opened
-   *  (FilterSheet). */
-  inStrip?: boolean;
+  /** Another part of the docked strip has opened (FilterSheet). */
   yields?: boolean;
   onPanelOpenChange?: (open: boolean) => void;
   model: TimelineFilterModel;
@@ -168,7 +165,6 @@ export function TimelineFilterSheet({
       countFor={countFor}
       slot={slot}
       onPanelOpenChange={onPanelOpenChange}
-      inStrip={inStrip}
       yields={yields}
       live={live}
       extra={extra}

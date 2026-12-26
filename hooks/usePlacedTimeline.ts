@@ -80,8 +80,8 @@ export interface PlacedTimeline {
   tooLong: boolean;
   /** Reads the list a filter leaves, round the moments the page stands at;
    *  null puts the unfiltered rows back, with the ones round them read first.
-   *  `again` reads a filter that stands. */
-  narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<void>;
+   *  `again` reads a filter that stands. False where a newer filter stopped it. */
+  narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<boolean>;
   /** Another filter is to be read soon: a read not yet answered is stopped. */
   awaitFilter: (filter: PlaceFilter | null) => void;
   /** Asks again for the filter whose read failed. */
@@ -198,6 +198,31 @@ export function useFilterRead(
     const t = window.setTimeout(() => latest.current(), FILTER_READ_WAIT_MS);
     return () => window.clearTimeout(t);
   }, [wait, key, open, tries]);
+}
+
+/** An event a link lands on: when it was, known once its own rows are read, and
+ *  whether the list the filters leave has been read round it. */
+export interface PlacedLanding {
+  id: string;
+  read: boolean;
+  at: number | null;
+}
+
+/** Reads that list, true where the landing has a read to make. One a newer filter
+ *  stopped leaves the landing unread, so the newer one goes round the event too. */
+export function readRoundLanding(
+  narrow: PlacedTimeline["narrow"],
+  filter: PlaceFilter | null,
+  landing: PlacedLanding | null,
+  landed: () => void,
+): boolean {
+  if (landing?.at == null || landing.read) return false;
+  void narrow(filter, [landing.at], true).then((answered) => {
+    if (!answered) return;
+    landing.read = true;
+    landed();
+  });
+  return true;
 }
 
 /** Answers in place of the path, for a made-up history. Memoized. */
@@ -338,9 +363,9 @@ export function usePlacedTimeline({
     };
   }, []);
   const narrow = useCallback(
-    async (filter: PlaceFilter | null, near: readonly number[], again = false) => {
+    async (filter: PlaceFilter | null, near: readonly number[], again = false): Promise<boolean> => {
       const key = filterKeyOf(filter);
-      if (key === wanted.current.key && !again) return;
+      if (key === wanted.current.key && !again) return true;
       const n = wanted.current.n + 1;
       wanted.current = { key, filter, near, n };
       stop.current?.abort();
@@ -358,26 +383,28 @@ export function usePlacedTimeline({
         return held;
       };
       if (!filter) {
-        if (!now.current.view) return;
+        if (!now.current.view) return true;
         const got = await round(now.current.base).catch(() => null);
-        if (wanted.current.n !== n) return;
+        if (wanted.current.n !== n) return false;
         if (got) setBase(got);
-        return swap(null);
+        swap(null);
+        return true;
       }
       try {
         const got = await round(null);
-        if (wanted.current.n !== n || !got) return;
+        if (wanted.current.n !== n) return false;
+        if (!got) return true;
         if (got.matching == null) {
           setUnfiltered(true);
-          return swap(null);
-        }
-        swap({ key: key!, filter, held: got });
+          swap(null);
+        } else swap({ key: key!, filter, held: got });
       } catch (err) {
-        if (wanted.current.n !== n) return;
+        if (wanted.current.n !== n) return false;
         console.warn("Filtered timeline rows not read:", err);
-        if (!(err instanceof HistoryTooLong)) return setFailedKey(key);
-        refused();
+        if (err instanceof HistoryTooLong) refused();
+        else setFailedKey(key);
       }
+      return true;
     },
     [ask, swap, refused],
   );

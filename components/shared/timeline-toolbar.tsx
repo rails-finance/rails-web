@@ -389,9 +389,9 @@ export interface TimelineToolbarProps {
   displayItems: TimelineDisplayItem[];
   /** Optional left-side eyebrow (e.g. "replayed from chain"). */
   leading?: React.ReactNode;
-  /** The timeline's heading, for a docked bar (event-pane.tsx): the filters'
-   *  card and the dates open as a part of the bar, one at a time
-   *  (strip-part.tsx). */
+  /** The timeline's row in a docked bar (event-pane.tsx), led by "Timeline
+   *  settings": its panel and the dates open as a part of the bar, one at a
+   *  time (strip-part.tsx). */
   oneRow?: boolean;
   /** A control beside Display, before it (the "Sync to chart" button). */
   beforeDisplay?: React.ReactNode;
@@ -882,7 +882,6 @@ export function TimelineToolbar({
               <TimelineFilterSheet
                 model={model}
                 slot={sheetSlot}
-                inStrip
                 live
                 label="Timeline settings"
                 openRef={openFilters}
