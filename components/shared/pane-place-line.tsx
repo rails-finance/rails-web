@@ -68,19 +68,25 @@ export function PlaceLine({
   const stepsSeat = useEventPaneState((s) => s.slots.steps);
   const dock = useEventPaneState((s) => s.slots.dockPlace);
   const tab = useEventPaneState((s) => s.tab);
+  // With no chart drawn, the line that stands in its place gives the reason.
+  const drawn = useEventPaneState((s) => s.parts.chart === "drawn");
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
   const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   /** The words under a tab, on one line; `className` its place. */
   const words = (of: PaneTab, className: string) => {
-    const said = placeWords(at, of, day, word, { start, last, after: side ? after : null });
+    const said = placeWords(at, side && !drawn ? "figures" : of, day, word, {
+      start,
+      last,
+      after: side ? after : null,
+    });
     const note = early
       ? EARLY_NOTE[early]
       : noMatch != null
         ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
         : of === "chart" && !side
           ? null
-          : said.note;
+          : [said.note, said.without].filter(Boolean).join(", ");
     const time = said.time != null ? formatTimestamp(said.time) : null;
     return (
       <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>
@@ -121,7 +127,7 @@ export function PlaceLine({
   const groupsLastDay = at != null && at.ts == null && Math.floor(at.to / 86_400) === day;
   // The charts over the event's figures may stand on another moment than its own.
   const charts =
-    drawnBy === "strip" && !early && noMatch == null
+    drawnBy === "strip" && drawn && !early && noMatch == null
       ? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay)
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
@@ -141,7 +147,7 @@ export function PlaceLine({
             <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
             {(charts || chartsMark) && (
               // Clear of the X above it, it may run past the title's column.
-              <div className="-mx-8 flex h-4 items-center justify-center gap-x-2 whitespace-nowrap text-xs leading-4 text-rb-500">
+              <div className="-mx-8 flex min-h-4 flex-wrap items-center justify-center gap-x-2 whitespace-normal text-center text-xs leading-4 text-rb-500">
                 {charts && <span data-strip-note="">{charts}</span>}
                 {chartsMark}
               </div>

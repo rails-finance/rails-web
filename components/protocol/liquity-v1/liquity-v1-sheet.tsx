@@ -95,6 +95,25 @@ export interface LiquityV1SheetArgs {
   active: boolean;
 }
 
+/** Each side's dollars after the event, as the sheet totals them: the ETH at
+ *  `price`, null where it is not known, the LUSD at face. */
+export function liquityV1Totals(ctx: LiquityV1Context, price: number | null, coords: LiquityV1Coords) {
+  const { collAfter, debtAfter } = sidesOf(ctx);
+  return {
+    collateral:
+      collAfter <= EPS
+        ? { text: "$0", cents: 0, info: collAfterProv(coords), value: "0" }
+        : price != null
+          ? liquityV1EthUsdCell("after", collAfter, price, coords.blockNumber ?? null)
+          : { none: V1_WORDS.sheet_no_price },
+    debt:
+      debtAfter > EPS
+        ? { ...faceParts(debtAfter), info: faceUsdProv(DEBT_SYMBOL, debtAfter, "after") }
+        : // An emptied Trove's "$0" states the amount's zero under the amount's receipt.
+          { text: "$0", cents: 0, info: debtAfterProv(coords), value: "0" },
+  };
+}
+
 /** The card's sheet: null while the price it values the collateral at is on
  *  its way, a sheet once it stands. */
 export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: LiquityV1SheetArgs): EventSheet | null {
@@ -108,7 +127,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   if (!active || (price == null && pending)) return null;
 
   const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: liquityV1EventPriceExact(ctx, read) };
-  const ethUsd = (what: "move" | "before" | "after", amount: number) =>
+  const ethUsd = (what: "move" | "before", amount: number) =>
     liquityV1EthUsdCell(what, amount, price ?? null, blockNumber ?? null);
   const s = sidesOf(ctx);
   const isOpen = ctx.eventType === "openTrove";
@@ -206,7 +225,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   }
 
   const collBeforeUsd = price != null ? s.collBefore * price : null;
-  const collAfterUsd = price != null ? s.collAfter * price : null;
+  const totals = liquityV1Totals(ctx, price, coords);
   const collSide: SheetSide = {
     side: "collateral",
     icons: [COLLATERAL_SYMBOL],
@@ -228,12 +247,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
           }
         : undefined,
     rows: collRows,
-    total:
-      s.collAfter <= EPS
-        ? { text: "$0", info: collAfterProv(coords), value: "0" }
-        : price != null && collAfterUsd != null
-          ? ethUsd("after", s.collAfter)
-          : { none: V1_WORDS.sheet_no_price },
+    total: totals.collateral,
     totalAmount: {
       text: fmtEth(s.collAfter <= EPS ? 0 : s.collAfter),
       symbol: COLLATERAL_SYMBOL,
@@ -360,13 +374,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
           }
         : undefined,
     rows: debtRows,
-    total: {
-      text: s.debtAfter > EPS ? faceParts(s.debtAfter).text : "$0",
-      cents: s.debtAfter > EPS ? faceParts(s.debtAfter).cents : 0,
-      info: s.debtAfter > EPS ? faceUsdProv(DEBT_SYMBOL, s.debtAfter, "after") : debtAfterProv(coords),
-      // An emptied Trove's "$0" states the amount's zero under the amount's receipt.
-      ...(s.debtAfter > EPS ? {} : { value: "0" }),
-    },
+    total: totals.debt,
     totalAmount: {
       text: fmtLusd(s.debtAfter > EPS ? s.debtAfter : 0),
       symbol: DEBT_SYMBOL,

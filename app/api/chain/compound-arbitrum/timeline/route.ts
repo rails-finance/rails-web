@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { loadCompoundArbitrumTimeline } from "@/lib/sources/api/compound-arbitrum-timeline";
 import { COMPOUND_ARBITRUM_CHAIN_ID } from "@/lib/compound-arbitrum/asset-catalog";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
@@ -37,9 +37,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "The history store did not answer", unavailable: true }, { status: 503 });
     const unread = data.markets.some(
       (m) =>
-        m.collateral.some((c) => c.decimalsUnread) ||
-        m.peak.collateral.some((c) => c.decimalsUnread) ||
-        Object.values(m.lifetime.collateral).some((c) => c.decimalsUnread),
+        m.collateral.some((c) => decimalsFailed(c)) ||
+        m.peak.collateral.some((c) => decimalsFailed(c)) ||
+        Object.values(m.lifetime.collateral).some((c) => decimalsFailed(c)),
     );
     return NextResponse.json(toTimelineWire(data, COMPOUND_ARBITRUM_CHAIN_ID), {
       headers: timelineCacheHeaders(

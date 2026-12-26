@@ -1,10 +1,11 @@
-// Polaris — the timeline's display menu and the collateral ratio at the event.
+// Polaris — the timeline's display choices and the collateral ratio at the event.
 // ---------------------------------------------------------------------------
 // Scaffold of verify-polaris-equity.mjs. Checks (rails-ops
 // TO-DO-polaris-v2-parity §1.4 and §1.5):
 //
-//   (a) usdp/8's display menu offers the row's three stamps, Figures first,
-//       the pETH account links and the market-note items, no "Collateral Ratio" (Miles, 18 Oct 2026: the ratio is the
+//   (a) usdp/8's Display section, in the "Timeline settings" panel, offers Sync
+//       timeline, Group like events, the pETH account links and Market notes in
+//       that order, no "Collateral Ratio" (Miles, 18 Oct 2026: the ratio is the
 //       sheet's, never a row chip).
 //   (c) No row carries a ratio chip: none on usdp/8, none on usdp/175's
 //       liquidation or open row; the liquidation's metric and forensics
@@ -21,7 +22,7 @@
 //       figure; the price-less document gives "—".
 //   (g) A stored preference from before the switch left: localStorage
 //       `timeline-display-v3` planted with showCollateralRatio: true, reload,
-//       the menu still opens without the item and no chip is drawn. The
+//       Display still opens without the item and no chip is drawn. The
 //       planted key is removed at the end.
 //
 // EVERY EXPECTED FIGURE IS RESTATED from the route's own rows at run time
@@ -42,6 +43,7 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -107,9 +109,10 @@ const pct1 = (pct) => {
   return `${fx(pct, d)}%`;
 };
 const pct2 = (pct) => `${pct.toFixed(2)}%`;
-// The row's stamps (ROW_STAMP_OPTIONS, timeline-toolbar.tsx), then the page's
-// switches (POLARIS_POSITION_DISPLAY_ITEMS, the CDP's position-view.tsx).
-const MENU_LABELS = ["Event number", "Date and time", "Transaction hash", "Figures first", "Mark pETH account links"];
+// The two switches of every timeline beside a pane (TimelineDisplaySwitches,
+// timeline-toolbar.tsx), then the page's (POLARIS_POSITION_DISPLAY_ITEMS, the
+// CDP's position-view.tsx).
+const MENU_LABELS = ["Sync timeline", "Group like events", "Mark pETH account links"];
 
 // ── the routes, read at run time ────────────────────────────────────────────
 const byTime = (a, b) => a.blockNumber - b.blockNumber || a.timestamp - b.timestamp;
@@ -160,37 +163,13 @@ async function showAll(page) {
   }
 }
 
-/** The Display menu's trigger: the FilterDropdown whose label is "Display"
- *  (components/shared/timeline-toolbar.tsx, anatomy L1.9). Its accessible
- *  name is the label, the hook the dropdown keeps for verifiers. */
-function menuTrigger(page) {
-  return { trigger: page.locator('[data-anatomy~="L1.9"] > button[aria-label="Display"]:visible').first() };
-}
-
-/** Open the eye menu and return the labels it offers (then close it). */
-async function readDisplayMenu(page) {
-  const { trigger } = menuTrigger(page);
-  await trigger.waitFor({ state: "visible", timeout: 30000 });
-  // The dropdown title-cases its labels, so every comparison in this file is
-  // case-insensitive.
-  const anyItem = page.getByRole("radio", { name: /^Transaction hash$/i });
-  let opened = false;
-  for (let attempt = 0; attempt < 6 && !opened; attempt += 1) {
-    await trigger.click();
-    opened = await anyItem
-      .waitFor({ state: "visible", timeout: 2500 })
-      .then(() => true)
-      .catch(() => false);
-    if (!opened) await page.waitForTimeout(700);
-  }
-  if (!opened) throw new Error(`Display menu never opened on ${page.url()}`);
-  // The panel: in the toolbar's strip it is drawn in the strip's slot as the
-  // group named Display; elsewhere it opens inside the dropdown's wrapper.
-  const group = page.locator('[role="group"][aria-label="Display"]:visible').first();
-  const panel = (await group.count()) > 0 ? group : page.locator('[data-anatomy~="L1.9"]:visible').first();
-  const labels = await panel.locator("button, [role='radio'], [role='checkbox']").allInnerTexts();
-  const items = [...new Set(labels.map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s && s !== "Display"))];
-  await trigger.click();
+/** The timeline's display choices, in order (then the panel closes). */
+async function readDisplay(page) {
+  await page.locator("[data-filters-keep]").first().waitFor({ state: "visible", timeout: 30000 });
+  const display = await openTimelineDisplay(page);
+  if (!display) throw new Error(`Display never opened on ${page.url()}`);
+  const items = await display.labels();
+  await display.close();
   return items;
 }
 
@@ -264,7 +243,7 @@ const priceLessRewrite = {
 
 // ── the browser ─────────────────────────────────────────────────────────────
 
-console.log("Polaris — the timeline's display menu and the collateral ratio at the event\n");
+console.log("Polaris — the timeline's display choices and the collateral ratio at the event\n");
 console.log(`BASE ${BASE}\n`);
 
 const browser = await chromium.launch();
@@ -276,12 +255,12 @@ const context = await browser.newContext({
 try {
   // ── (a) the menu ──────────────────────────────────────────────────────────
   const page8 = await open(context, polarisUrl("usdp", "8"));
-  const menu = (await readDisplayMenu(page8)).map((s) => s.toLowerCase());
-  // usdp/8 has market notes, so the menu closes on their item under a rule
+  const menu = (await readDisplay(page8)).map((s) => s.toLowerCase());
+  // usdp/8 has market notes, so Display ends on their switch
   // (ui-jobs 118; "Open all market notes" went with 14499408, ui-jobs 399).
   const NOTE_LABELS = ["market notes"];
   check(
-    "a. usdp/8's display menu offers the three row stamps, Figures first and the pETH account links, then Market notes and no Collateral Ratio",
+    "a. usdp/8's Display offers Sync timeline, Group like events and the pETH account links, then Market notes and no Collateral Ratio",
     menu.length === MENU_LABELS.length + NOTE_LABELS.length &&
       MENU_LABELS.every((l, i) => menu[i] === l.toLowerCase()) &&
       NOTE_LABELS.every((l, i) => menu[MENU_LABELS.length + i] === l) &&
@@ -367,9 +346,9 @@ try {
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
   await page8.waitForTimeout(800);
-  const menuAfter = (await readDisplayMenu(page8)).map((s) => s.toLowerCase());
+  const menuAfter = (await readDisplay(page8)).map((s) => s.toLowerCase());
   check(
-    "g. a stored showCollateralRatio: true draws no chip and the menu still opens without the item",
+    "g. a stored showCollateralRatio: true draws no chip and Display still opens without the item",
     (await page8.locator("[data-ratio-chip]").count()) === 0 && !menuAfter.includes("collateral ratio"),
     JSON.stringify({ menuAfter, chips: await page8.locator("[data-ratio-chip]").count() }),
   );

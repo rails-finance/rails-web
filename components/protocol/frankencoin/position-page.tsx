@@ -16,6 +16,7 @@ import {
   FrankencoinFlowsNote,
   frankencoinFlowsContent,
 } from "@/components/protocol/frankencoin/frankencoin-flows-note";
+import { useFrankencoinReadAfter } from "@/components/protocol/frankencoin/read-after";
 import type { FrankencoinPositionView } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { frankencoinExplorer } from "@/lib/frankencoin/explorer";
@@ -48,6 +49,7 @@ export function FrankencoinPositionPage({
   ...page
 }: FrankencoinPositionPageProps) {
   const focus = flows.read !== "failed" ? flows.focus : null;
+  const after = useFrankencoinReadAfter(flows.timeline?.sideUnits, facts.held, facts.opening);
   const around = (list: ReactNode) => <FrankencoinPageFactsProvider value={facts}>{list}</FrankencoinPageFactsProvider>;
   return (
     <LendingPositionPage
@@ -55,6 +57,7 @@ export function FrankencoinPositionPage({
       focus={focus}
       flows={{
         ...flows,
+        after,
         explanation: (
           <FlowsText>
             <FrankencoinFlowsNote facts={flows.facts} collSymbol={view.collateralSymbol} clone={clone} chain={chain} />

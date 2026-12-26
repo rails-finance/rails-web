@@ -35,6 +35,33 @@ export function vaultKindOf(vaultType: number): FluidVaultKind {
   }
 }
 
+/** Whether a side is shares in a DEX pool, which have 18 decimals and which the
+ *  index states none for. A vault type not listed here has none. */
+const sharesSide = (vaultType: number, side: "supply" | "borrow"): boolean => {
+  const kind = vaultKindOf(vaultType);
+  return kind === "smart" || kind === (side === "supply" ? "smart-col" : "smart-debt");
+};
+
+/** A side's decimals from the index's row: a pool share's 18 where the vault
+ *  type says it is one, else the token's; null where a token's were not read. */
+export const fluidLegDecimals = (
+  vaultType: number,
+  side: "supply" | "borrow",
+  decimals: number | null,
+): number | null => decimals ?? (sharesSide(Number(vaultType), side) ? SHARES_DECIMALS : null);
+const SHARES_DECIMALS = 18;
+
+/** What a token is called where the index read neither its symbol nor its
+ *  decimals. */
+export const FLUID_UNNAMED = { supply: "collateral token", borrow: "debt token" } as const;
+
+/** Stands in a position's row for an amount above or below 0 whose decimals
+ *  were not read. It is not a number, so no figure can be worked out from it. */
+export const FLUID_UNSCALED = "unread";
+/** The token as its "—" names it (`AmountUnread`). */
+export const fluidUnread = (symbol: string) => [{ symbol, noReload: true as const }];
+export const fluidUnscaled = (amount: string | null | undefined): boolean => amount === FLUID_UNSCALED;
+
 export function vaultKindLabel(vaultType: number): string {
   switch (vaultKindOf(vaultType)) {
     case "smart-col":

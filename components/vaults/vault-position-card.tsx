@@ -21,7 +21,7 @@ import { Prov } from "@/components/shared/provenance";
 import { PositionCard, type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { NotLoaded } from "@/components/shared/not-loaded";
+import { AmountUnread, NotLoaded } from "@/components/shared/not-loaded";
 import { BlockRef } from "@/components/shared/block-ref";
 import { pctText, shortAddress } from "@/components/protocol/morpho-base/vault-exposure-parts";
 import { AAVE_FAMILY_SINGULAR } from "@/components/vaults/aave-vault-format";
@@ -106,11 +106,16 @@ export interface VaultPositionCardProps {
 const censusFraction = (row: VaultPositionRow): number | null =>
   row.census.sharePpm == null ? null : Number(row.census.sharePpm) / 1e6;
 
+/** Why a balance reads "—": the census reads the share token's decimals, so a
+ *  reload answers the same. */
+const sharesUnread = (symbol: string): string =>
+  `Not stated: the holder census did not read the decimals of ${symbol}.`;
+
 /** The vault card's slots for the shared position card. */
 function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlots {
   const status = vaultPositionStatus(row);
   const chainId = chainOf(row);
-  const shareDecimals = row.shareDecimals ?? 18;
+  const { shareDecimals } = row;
   const shareSymbol = row.symbol ?? shortAddress(row.vault);
   const fraction = lane === "census" ? censusFraction(row) : vaultPositionFraction(row);
   const dust = lane === "census" ? fraction != null && fraction > 0 && fraction < 0.000001 : vaultPositionIsDust(row);
@@ -174,7 +179,6 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
   const usd = vaultPositionUsd(row);
   const priced = row.value.usdE8 != null && usd != null;
   const pricedBlock = row.value.pricedBlock ?? row.census.block;
-  const censusShares = Number(row.census.balance) / 10 ** shareDecimals;
   const worth =
     "Beneath it, what the holding was worth at the census block, through the vault's convertToAssets and the chain's Aave V3 oracle.";
   const balanceHead: PositionCardHead = {
@@ -188,26 +192,29 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
           : row.live
             ? `The ${shareSymbol} this address holds: the vault's balanceOf() for it, read at the page's block. ${worth}`
             : `The ${shareSymbol} this address held at the census block: the live read did not answer, so the census's balance stands in. ${worth}`,
-    value: (
-      <Figure>
-        <Prov
-          info={
-            row.live
-              ? aaveVaultHolderSharesProv(coords)
-              : lane === "stored"
-                ? aaveVaultStoredBalanceProv(coords, row.census.lastBlock)
-                : aaveVaultCensusBalanceProv(coords, lane === "census" ? "wallet" : "unread")
-          }
-        >
-          <AssetAmount
-            value={row.live ? row.live.shares.value : censusShares}
-            symbol={shareSymbol}
-            address={row.vault}
-            exact={formatUnitsExact(row.live ? row.live.shares.raw : row.census.balance, shareDecimals)}
-          />
-        </Prov>
-      </Figure>
-    ),
+    value:
+      shareDecimals == null ? (
+        <AmountUnread tokens={[{ symbol: shareSymbol }]} why={sharesUnread(shareSymbol)} />
+      ) : (
+        <Figure>
+          <Prov
+            info={
+              row.live
+                ? aaveVaultHolderSharesProv(coords)
+                : lane === "stored"
+                  ? aaveVaultStoredBalanceProv(coords, row.census.lastBlock)
+                  : aaveVaultCensusBalanceProv(coords, lane === "census" ? "wallet" : "unread")
+            }
+          >
+            <AssetAmount
+              value={row.live?.shares.value ?? Number(row.census.balance) / 10 ** shareDecimals}
+              symbol={shareSymbol}
+              address={row.vault}
+              exact={formatUnitsExact(row.live ? row.live.shares.raw : row.census.balance, shareDecimals)}
+            />
+          </Prov>
+        </Figure>
+      ),
     usd:
       lane === "stored" ? (
         <Figure>
@@ -215,6 +222,9 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
             <Unread what="not read" />
           </span>
         </Figure>
+      ) : shareDecimals == null ? (
+        // The value was worked out from the balance.
+        <span data-prov-exempt="">—</span>
       ) : priced ? (
         <Figure tip={`${usdText(row.value.usdE8!)} at census block ${n(pricedBlock)}, via the chain's Aave V3 oracle`}>
           <Prov info={aaveVaultValueUsdProv(coords, row.value, shareDecimals)}>
@@ -232,12 +242,14 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
       <>
         {lane === "stored"
           ? "the census was not read on this visit"
-          : priced
-            ? `Aave V3 oracle at census block ${n(pricedBlock)}`
-            : row.value.pricedBlock == null
-              ? "the census has not priced this vault yet"
-              : `the oracle declined ${row.value.assetSymbol ?? "the asset"}`}
-        {lane !== "stored" && (priced || !row.live) && (
+          : shareDecimals == null
+            ? null
+            : priced
+              ? `Aave V3 oracle at census block ${n(pricedBlock)}`
+              : row.value.pricedBlock == null
+                ? "the census has not priced this vault yet"
+                : `the oracle declined ${row.value.assetSymbol ?? "the asset"}`}
+        {lane !== "stored" && shareDecimals != null && (priced || !row.live) && (
           <CensusAsOf at={row.census.loadedAt} lead="· " className="ml-1 whitespace-nowrap" />
         )}
       </>

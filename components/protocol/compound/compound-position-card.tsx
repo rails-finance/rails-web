@@ -525,7 +525,12 @@ export function useCompoundCardSlots({
               plan.label === "supplied" ? CARD_VOCAB.peakSupply : CARD_VOCAB.peakCollateral,
               plan.label === "supplied"
                 ? [baseMark]
-                : v.peak.collateral.map((c) => ({ symbol: c.symbol, address: c.address })),
+                : v.peak.collateral.map((c) => ({
+                    symbol: c.symbol,
+                    address: c.address,
+                    decimalsUnread: c.decimalsUnread,
+                    noDecimals: c.noDecimals,
+                  })),
               <div className="flex flex-col gap-1 text-sm font-semibold tabular-nums text-foreground">
                 {supplyLinesOf(16)}
               </div>,

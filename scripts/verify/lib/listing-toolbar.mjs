@@ -16,10 +16,27 @@
 // sub-view `[data-filter-sheet-view="<id>"]` with `[data-filter-sheet-option]`
 // rows, and `[data-filter-sheet-show]`. Edits are staged until Show.
 //
+// The timeline's panel beside a pane (ui-jobs 1187) acts at once and has no Show.
+// Every option is ticked at rest, the last one ticked stays, and several
+// dimensions can stand open together, so the option helpers read the one
+// `openSheetRow` opened last.
+//
 //   import { openFilterSheet, setFilterViaSheet } from "./lib/listing-toolbar.mjs";
 //   await setFilterViaSheet(page, "market", ["WETH"]);
 
 export const SHEET = "[data-filter-sheet]";
+
+/** The dimension opened last in each page's sheet. */
+const opened = new WeakMap();
+/** Names the open view for the option helpers, where something else opened it. */
+export const sheetViewOpened = (page, id) => opened.set(page, id);
+/** The view the option helpers read. */
+export const openSheetView = (page) => {
+  const id = opened.get(page);
+  return filterSheet(page)
+    .locator(id ? `[data-filter-sheet-view="${id}"]` : "[data-filter-sheet-view]")
+    .first();
+};
 
 /** The listing's search field, opened from its icon where it rests closed. */
 export async function openListingSearch(page, scope = page) {
@@ -59,9 +76,12 @@ export async function closeFilterSheet(page) {
   await sheetGone(page);
 }
 
-/** Press Show: the staged draft reaches the URL and the list. */
+/** Press Show: the staged draft reaches the URL and the list. A panel that acts
+ *  at once has no Show, and closes. */
 export async function applyFilterSheet(page) {
-  await filterSheet(page).locator("[data-filter-sheet-show]").first().click();
+  const show = filterSheet(page).locator("[data-filter-sheet-show]").first();
+  if ((await show.count()) === 0) return closeFilterSheet(page);
+  await show.click();
   await sheetGone(page);
 }
 
@@ -69,6 +89,7 @@ export async function applyFilterSheet(page) {
  *  the list in place of its one row; false where it has neither. */
 export async function openSheetRow(page, id) {
   const sheet = filterSheet(page);
+  sheetViewOpened(page, id);
   if ((await sheet.locator(`[data-filter-sheet-in-place][data-filter-sheet-view="${id}"]`).count()) > 0) return true;
   const row = sheet.locator(`button[data-filter-sheet-row="${id}"]:not([role="switch"])`).first();
   if ((await row.count()) === 0) return false;
@@ -80,17 +101,18 @@ export async function openSheetRow(page, id) {
 /** Back from a sub-view to the list of rows, keeping the draft. */
 export async function leaveSheetRow(page) {
   const sheet = filterSheet(page);
-  if ((await sheet.locator("[data-filter-sheet-view]:not([data-filter-sheet-in-place])").count()) === 0) return;
+  const view = sheet.locator("[data-filter-sheet-view]:not([data-filter-sheet-in-place])").first();
+  if ((await view.count()) === 0) return;
   await sheet.locator("[data-filter-sheet-back]").first().click();
-  await sheet.locator("[data-filter-sheet-view]").first().waitFor({ state: "detached", timeout: 5000 });
+  await view.waitFor({ state: "detached", timeout: 5000 });
 }
 
 /** Every option row of the open sub-view, as `axisRows` reads a pill editor:
  *  key, label, count, ticked, `parent` (the umbrella a leg sits under) and
  *  `umbrella` (the umbrella's row). */
 export async function sheetOptionRows(page) {
-  return filterSheet(page)
-    .locator("[data-filter-sheet-view] [data-filter-sheet-option]")
+  return openSheetView(page)
+    .locator("[data-filter-sheet-option]")
     .evaluateAll((els) =>
       els.map((el) => {
         const spans = el.querySelectorAll("span");
@@ -109,10 +131,11 @@ export async function sheetOptionRows(page) {
 
 /** In the open multi sub-view, tick `keys` and no other (umbrella rows left alone). */
 export async function tickSheetOptions(page, keys) {
-  const view = filterSheet(page).locator("[data-filter-sheet-view]").first();
-  for (const o of (await sheetOptionRows(page)).filter((r) => !r.umbrella)) {
-    if (keys.includes(o.key) !== o.checked) await view.locator(`[data-filter-sheet-option="${o.key}"]`).first().click();
-  }
+  const view = openSheetView(page);
+  const wrong = (await sheetOptionRows(page)).filter((r) => !r.umbrella && keys.includes(r.key) !== r.checked);
+  // Ticks before unticks: a panel that acts at once keeps its last ticked option.
+  for (const o of [...wrong.filter((r) => !r.checked), ...wrong.filter((r) => r.checked)])
+    await view.locator(`[data-filter-sheet-option="${o.key}"]`).first().click();
 }
 
 /**

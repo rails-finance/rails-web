@@ -21,14 +21,15 @@ import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
-import { aaveFamilyUnlistedDebts, poolDebtProv } from "@/lib/aave-family/unlisted-debt";
+import { aaveFamilyUnlistedDebts, poolDebtProv, unlistedRows } from "@/lib/aave-family/unlisted-debt";
 import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import { accountDataProv } from "@/lib/spark/position-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { LoadedHistory } from "@/lib/shared/unlisted-debt";
+
+const READ = "GET /api/chain/spark/position";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -68,12 +69,14 @@ export function SparkFirstView({
   ended,
   priceAssets,
   menu,
-  ...card
+  ...listed
 }: SparkFirstViewProps) {
   const read = chain && !chain.chainStale ? chain : null;
-  const unlisted = aaveFamilyUnlistedDebts(read, card.v.borrows, history, card.v.priceByAddress);
-  const debts = card.v.borrows.length + unlisted.length;
-  const slots = useSparkCardSlots({ ...card, chain, unlisted, surface: "detail" });
+  const unlisted = aaveFamilyUnlistedDebts(read, listed.v.borrows, history, listed.v.priceByAddress);
+  const added = unlistedRows(listed.v.status, unlisted, read, READ);
+  const card = { ...listed, v: { ...listed.v, borrows: [...listed.v.borrows, ...added] } };
+  const debts = card.v.borrows.length;
+  const slots = useSparkCardSlots({ ...card, chain, surface: "detail" });
   // Supplies that back no borrowing stand in neither head.
   const apart = slots.surface === "detail" ? slots.panel?.flat().find((row) => row.id === "not-collateral") : undefined;
   return (
@@ -89,7 +92,7 @@ export function SparkFirstView({
       debts={debts}
       unlisted={unlisted.map((debt) => ({
         debt,
-        info: poolDebtProv(debt.symbol, "GET /api/chain/spark/position", serverReadOf(read)),
+        info: poolDebtProv(debt.symbol, READ, read!),
       }))}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       limitInfo={accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", card.v.readBy)}

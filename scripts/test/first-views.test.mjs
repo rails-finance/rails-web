@@ -1071,6 +1071,26 @@ test("Aave V4: with nothing to say whether it is open, the overview says neither
   assert.match(got.v4UnknownReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
 });
 
+test("Dolomite: a debt only the live read finds is counted in the debt and named", () => {
+  // 2,046.887458 USDT at $1 and 500 GHO at $1.
+  has("dlHidden", "$2.5K of debt");
+  has(
+    "dlHidden",
+    "The Dolomite core reads a debt of 500.00 GHO 500 GHO at block 26,100,245 that the events we hold do not show.",
+  );
+  lacks("dlLive", "do not show");
+});
+
+test("Dolomite: such a debt with no price leaves the debt with no dollar total", () => {
+  has("dlHiddenUnpriced", "Debt 2.0K 2,046.887458 USDT 500.00 500 GHO");
+  has("dlHiddenUnpriced", "2.0K USDT and 500.00 GHO of debt");
+  has("dlHiddenUnpriced", "price unavailable");
+  // Neither the listed debt's dollars alone nor a sum.
+  lacks("dlHiddenUnpriced", "$2,046");
+  lacks("dlHiddenUnpriced", "$2.0K");
+  lacks("dlHiddenUnpriced", "$2.5K");
+});
+
 test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
   assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
   // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.
@@ -1418,6 +1438,75 @@ test("with a debt only the read finds, the figures resting on the debt are the r
     assert.ok(got[name].html.includes('data-first-view-headline="debt"'), name);
   // An average the page has no price for says so.
   assert.match(got.aaveUnlistedSecond.text, /Average borrow rate [^$]*price unavailable|Borrow rate price unavailable/);
+});
+
+test("Aave V3, SparkLend: a debt only the read finds is counted in the headline and the summary, and named", () => {
+  // 12,000 DAI the events show and 12,000 USDC they do not, each at $1.
+  for (const name of ["aaveUnlistedPriced", "sparkUnlistedPriced"]) {
+    has(name, "$24.0K The Pool reads a debt of 12.0K USDC");
+    has(name, "of collateral and $24.0K of debt.");
+    lacks(name, "$12,000");
+  }
+  // The debt alone: its amount and its dollars.
+  for (const name of ["aaveUnlisted", "sparkUnlisted"]) {
+    has(name, "12.0K 12,000 USDC $12,000.00 The Pool reads");
+    has(name, "of collateral and 12.0K 12,000 USDC of debt.");
+  }
+  // With no price for it, both debts in their tokens and no dollars; the Pool's health factor counts both.
+  for (const name of ["aaveUnlistedUnpriced", "sparkUnlistedUnpriced"]) {
+    has(name, "12.0K 12,000 DAI 12.0K 12,000 USDC The Pool reads a debt of 12.0K USDC");
+    has(name, "price unavailable");
+    has(name, "Its health factor is 2.06");
+    lacks(name, "$24.0K");
+    lacks(name, "$12,000");
+  }
+});
+
+test("Aave V3, SparkLend: a debt only the read finds carries that read's receipt, and the total's names both", () => {
+  const READ_AT = "variableDebtToken.balanceOf at block 24,400,000";
+  const amounts = (r) =>
+    (r.inputs ?? []).filter((i) => /(amount|balance)$/.test(i.label)).map((i) => [i.label, i.note]);
+  for (const [family, route, mine, word] of [
+    [
+      "aave",
+      "aave-v3",
+      "the index's DAI debt, interest accrued to the index's latest read, which names no block",
+      "amount",
+    ],
+    ["spark", "spark", "the position's balance", "balance"],
+  ]) {
+    const { [`${family}Alone`]: alone, [`${family}Both`]: both, [`${family}Unpriced`]: unpriced } = got.debtReceipts;
+    // No figure of the debt the index misses says the index read it.
+    for (const r of [...alone, ...both, ...unpriced])
+      assert.doesNotMatch(r.summary, /^Borrowed USDC the position owes/);
+    for (const [name, rs] of Object.entries({ alone, both, unpriced })) {
+      const usdc = rs.filter((r) => r.summary.startsWith("USDC debt."));
+      assert.ok(usdc.length > 0, `${family} ${name}`);
+      for (const r of usdc) {
+        assert.equal(r.block, 24_400_000);
+        assert.match(r.summary, /at block 24,400,000/);
+        assert.ok(r.via.startsWith(`GET /api/chain/${route}/position`), r.via);
+      }
+    }
+    // The debt alone, in dollars.
+    const one = alone.find((r) => r.inputs);
+    assert.deepEqual(
+      amounts(one).map(([, note]) => note),
+      [READ_AT],
+    );
+    assert.doesNotMatch(one.via, /indexed/);
+    assert.match(one.summary, /The amount is the live read's at block 24,400,000/);
+    // The side's total: the index's DAI and the read's USDC.
+    const total = both.find((r) => amounts(r).length === 2);
+    assert.deepEqual(amounts(total), [
+      [`DAI ${word}`, mine],
+      [`USDC ${word}`, READ_AT],
+    ]);
+    assert.match(total.summary, /The USDC debt is the live read's at block 24,400,000/);
+    assert.doesNotMatch(total.via, /indexed/);
+    // A debt the index holds keeps its receipt.
+    assert.ok(unpriced.some((r) => r.summary.startsWith("Borrowed DAI the position owes")));
+  }
 });
 
 /** The summary's words; the parts read only by a screen reader left out. */

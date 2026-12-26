@@ -17,6 +17,7 @@
 
 import { rayRateToApy } from "@/lib/aave-family/apy";
 import type { SparkContext } from "@/lib/shared/types/event-shape";
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import { externalActor } from "@/lib/shared/external-actor";
 import type { SparkEmodeRead, SparkEventState } from "@/lib/spark/event-state";
@@ -41,7 +42,23 @@ export interface SparkProseInput {
   siblings?: SparkTimelineEvent[];
   /** The account read around this transaction. */
   state?: SparkEventState;
+  /** The event's reserve, by which `unlisted` knows it. */
+  reserveAddress?: string;
+  /** The debts the live read finds that the account's events do not show;
+   *  unset where the state was read from the chain at the block. */
+  unlisted?: UnseenDebt | null;
 }
+
+/** The sentences that rest on the account's whole debt. */
+const WHOLE_DEBT = [
+  "hf.safer",
+  "hf.less_safe",
+  "hf.first",
+  "hf.none",
+  "hf.closed",
+  "liq.after_ok",
+  "liq.after_low",
+] as const;
 
 /** A balance at or below this reads as cleared: the interest-blind residual a
  *  full repay or a full seizure can leave. */
@@ -137,12 +154,17 @@ const emodeName = (e: SparkEmodeRead): string =>
 
 /** One event's explanation and modal. */
 export function sparkEventProse(input: SparkProseInput): SparkEventProse {
-  const { ctx, owner, siblings, state } = input;
+  const { ctx, owner, siblings, state, reserveAddress, unlisted } = input;
   const sel = pick(ctx, siblings);
   const variant = sel.variant;
   const run = PROSE.start(PROSE.template(sel.id), null);
   const { t, values, sp } = run;
   const v = values;
+  // The events' balance reads 0 where the live read finds a debt in this asset.
+  if (unlisted) {
+    const here = unlisted.has({ key: reserveAddress, symbol: ctx.reserveSymbol });
+    sp.withhold(new Set<string>(here ? [...WHOLE_DEBT, "repay.cleared"] : WHOLE_DEBT), unlisted.why);
+  }
 
   v.symbol = ctx.reserveSymbol;
   v.amount = Math.abs(Number(ctx.assetsDelta));
@@ -297,7 +319,7 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
 
       // Why the account was liquidatable: the oracle move since the previous
       // event, else the health factor at the call.
-      const hfCall = state ? (state.liqHfAtCall ?? state.before.hf) : null;
+      const hfCall = state && !unlisted ? (state.liqHfAtCall ?? state.before.hf) : null;
       if (state && hfCall != null) {
         v.hf_call = hfCall;
         const move = state.priceMove;

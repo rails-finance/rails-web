@@ -99,6 +99,7 @@ import {
   selectRow,
   showSheetColumn,
 } from "./lib/event-pane.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 import {
   exhaustPaging,
   waitForCountSettled,
@@ -2309,8 +2310,8 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
   {
-    // The timeline: the event's hash is always at the pane's foot, and the
-    // Display menu has no switch for it.
+    // The timeline: the event's hash is always at the pane's foot, and
+    // Display has no switch for it.
     const { ctx, page, errors } = await open(1280, `${BASE}${positionPath}?at=${encodeURIComponent(decodedId)}`);
     check(`${name} timeline: the event is selected in the pane`, await selectRow(page, decodedId, { timeout: 120000 }));
     await page.waitForTimeout(1500);
@@ -2323,22 +2324,14 @@ async function verifyLiquityMarkdown(subject) {
       !!footTx && (!TX_ID || footTx.toLowerCase() === TX_ID),
       `${footTx} for ${decodedId}`,
     );
-    const trigger = page.locator('button[aria-label="Display"][title="Choose what the timeline shows"]').first();
-    await trigger.click().catch(() => {});
-    const item = page.locator("button.overlay-item", { hasText: /^Transaction hash$/i });
-    const menuOpen = await page
-      .locator("button.overlay-item")
-      .first()
-      .waitFor({ state: "visible", timeout: 5000 })
-      .then(() => true)
-      .catch(() => false);
-    const offered = await item.count();
+    const display = await openTimelineDisplay(page);
+    const offered = display ? await display.item("Transaction hash").count() : 0;
     check(
-      `${name} timeline: the Display menu has no Transaction hash switch`,
-      menuOpen && offered === 0,
+      `${name} timeline: Display has no Transaction hash switch`,
+      display != null && (await display.labels()).length > 0 && offered === 0,
       `${offered} found`,
     );
-    await trigger.click().catch(() => {});
+    await display?.close();
     await openPaneTab(page, "explanation");
     const explanation = paneBody(page, "explanation", decodedId);
     await explanation.waitFor({ timeout: 10000 }).catch(() => {});

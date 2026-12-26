@@ -19,6 +19,7 @@
 // Aave V3 on Ethereum and Base, Seamless's switch rows and SparkLend share it:
 // SparkLend runs Aave V3's account arithmetic.
 
+import { decimalsWhy } from "@/lib/shared/decimals-unread";
 import { aaveFamilyTermsOfPool } from "@/lib/aave-family/terms";
 import { useMemo, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -867,6 +868,18 @@ function SideLedger({
     );
   const at = atWords(eventTs);
   const ev = focusEventOf(focus.events, eventId);
+  const buckets = new Set(model.buckets.filter((b) => b.side === side).map((b) => b.key));
+  const unread = new Map(
+    focus.events
+      .slice(0, ev ? focus.events.indexOf(ev) + 1 : undefined)
+      .flatMap((e) => e.legs.flatMap((l) => (l.unread && buckets.has(l.bucket) ? [[l.unread.address, l.unread]] : []))),
+  );
+  if (unread.size > 0)
+    return (
+      <p className="text-sm text-rb-500" data-ledger-missing={side}>
+        {decimalsWhy([...unread.values()])}
+      </p>
+    );
   const balances = sideBalances(state, side);
   // Where the family books interest as separate lines (Aave V3 on Base and
   // Seamless, lib/aave-v3-base/flows.ts), the balancing line holds only the

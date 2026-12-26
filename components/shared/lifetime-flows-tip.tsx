@@ -54,7 +54,7 @@ import {
   withoutWords,
 } from "@/lib/shared/flows-sum";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import type { AfterSide } from "@/lib/shared/after-event";
+import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
@@ -448,7 +448,7 @@ export function SegmentTipBody({
   const unit = useFlowUnit(side);
   const after = useContext(FlowsAfterContext);
   const share = withShare ? barShare(st, seg) : null;
-  if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} {...after} />;
+  if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} unit={unit} {...after} />;
   const pct =
     share == null ? null : share > 0 && share < 1 ? "under 1%" : `${Math.round(share).toLocaleString("en-US")}%`;
   return (
@@ -475,6 +475,11 @@ export function SegmentTipBody({
       {seg.without && seg.without.length > 0 && !listed && (
         <p className="text-rb-500" data-flow-seg-without="" data-prov-exempt="">
           {capitalised(withoutWords(seg.without))}
+        </p>
+      )}
+      {seg.leaves && (
+        <p className="text-rb-500" data-flow-seg-leaves="" data-prov-exempt="">
+          Without {seg.leaves.what}
         </p>
       )}
       {seg.fill === "held" && (
@@ -508,13 +513,15 @@ export function SegmentTipBody({
 /** The position right after the selected event, which the bars then draw as
  *  held (chart-after.tsx), and its moment in words. */
 export interface FlowsAfter {
-  sides: Record<FlowSide, AfterSide>;
+  sides: AfterSides;
   at: string;
 }
 export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
 
-function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; label: string }) {
-  const { usd, prov, assets } = sides[side];
+function AfterTip({ side, label, unit, sides, at }: FlowsAfter & { side: FlowSide; label: string; unit?: FlowUnit }) {
+  const after = sides[side];
+  if (!after) return null;
+  const { usd, prov, without, assets } = after;
   return (
     <div className="flex flex-col gap-1" data-flow-seg-tip={side} data-flow-seg-after="">
       <p className="pr-7 text-rb-500 tabular-nums" data-flow-panel-date="">
@@ -523,9 +530,14 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
       <div className="flex items-center gap-2 pr-6 text-sm font-semibold">
         <span>{label}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={prov}>{wholeUsd(usd)}</Prov>
+          <Prov info={prov}>{wholeUsd(usd, unit)}</Prov>
         </span>
       </div>
+      {without && (
+        <p className="text-right text-rb-500" data-anatomy="T2.5" data-total-without="">
+          {without}
+        </p>
+      )}
       {/* data-prov-exempt: the receipt above names each. */}
       <ul className="tabular-nums text-rb-500" data-prov-exempt="">
         {assets.map((a) => (
@@ -533,7 +545,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
             <span>
               {fmtPositionAmount(String(a.amount))} {a.symbol}
             </span>
-            <span>{a.usd == null ? `${NO_FIGURE} price unavailable` : wholeUsd(a.usd)}</span>
+            <span>{a.usd == null ? `${NO_FIGURE} price unavailable` : wholeUsd(a.usd, unit)}</span>
           </li>
         ))}
       </ul>

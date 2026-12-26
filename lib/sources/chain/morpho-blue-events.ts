@@ -188,6 +188,9 @@ export interface MorphoSweptPosition {
    *  scaled by the 18 stand-in and must not be stated. */
   loanDecimalsUnread?: true;
   collateralDecimalsUnread?: true;
+  /** Beside the flag above: that token's contract states no decimals. */
+  loanNoDecimals?: true;
+  collateralNoDecimals?: true;
   isIdle: boolean;
   /** Liquidation LTV as a 0..1 fraction — the market's one line. */
   lltv: number;
@@ -1177,6 +1180,8 @@ export async function replayMorphoRows(p: MorphoReplayInput): Promise<MorphoChai
       collateralDecimals: collDec,
       ...(m?.loan.unresolved ? { loanDecimalsUnread: true as const } : {}),
       ...(m?.collateral?.unresolved ? { collateralDecimalsUnread: true as const } : {}),
+      ...(m?.loan.noDecimals ? { loanNoDecimals: true as const } : {}),
+      ...(m?.collateral?.noDecimals ? { collateralNoDecimals: true as const } : {}),
       isIdle: m?.isIdle ?? collSym == null,
       lltv: m?.lltv ?? 0,
       collateral: scaleRaw(r.coll, collDec),

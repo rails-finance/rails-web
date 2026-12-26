@@ -66,18 +66,20 @@ export async function vaultShareCardModel(opts: {
   if (!row) return null;
 
   const status = vaultPositionStatus(row);
-  const shareDecimals = row.shareDecimals ?? 18;
+  const { shareDecimals } = row;
   const symbol = row.symbol ?? shortAddr(row.vault);
   // The census's own balance at the census block, printed by the section's one
   // print rule (lib/shared/vault-amount-text.ts) — the same rule the card
   // beside it prints by, so a shared link and the page it opens agree.
-  const censusShares = {
-    raw: row.census.balance,
-    value: Number(row.census.balance) / 10 ** shareDecimals,
-  };
+  // The amount's scale is the share token's decimals; "—" where the census did
+  // not read them.
+  const censusShares =
+    shareDecimals == null
+      ? "—"
+      : shareText({ raw: row.census.balance, value: Number(row.census.balance) / 10 ** shareDecimals }, shareDecimals);
 
   const stats: PositionCardModel["stats"] = [
-    { label: `Shares · ${symbol}`, value: shareText(censusShares, shareDecimals) },
+    { label: `Shares · ${symbol}`, value: censusShares },
     { label: "Transfers", value: n(row.census.transferCount) },
     {
       label: "First seen",

@@ -21,13 +21,13 @@ const END = (DAY + 1) * 86_400;
 const RHO = END - 5_000;
 const result = ((jugRpow(BigInt(SSR), 5_000n, RAY) * BigInt(CHI)) / RAY).toString();
 const ssr = [
-  { blockNumber: 90, ssr: "1000000001000000000000000000" },
-  { blockNumber: 100, ssr: SSR },
-  { blockNumber: 101, ssr: "1000000002000000000000000000" },
+  { blockNumber: 90, ssr: "1000000001000000000000000000", previousAnnualRate: "0.000000" },
+  { blockNumber: 100, ssr: SSR, previousAnnualRate: "0.032000" },
+  { blockNumber: 101, ssr: "1000000002000000000000000000", previousAnnualRate: "0.042500" },
 ];
-const line = (chiAtDayEnd, events, changes = ssr) =>
+const line = (chiAtDayEnd, events, changes = ssr, served = {}) =>
   skyShareLine(
-    { chiDaily: [{ day: DAY, date: "", lastDripBlock: 100, chiAtDayEnd }], ssr: changes },
+    { chiDaily: [{ day: DAY, date: "", lastDripBlock: 100, chiAtDayEnd, ...served }], ssr: changes },
     DAY,
     { block: 200, chi: CHI },
     DAY + 1,
@@ -46,6 +46,26 @@ test("with an event in the last Drip's block, the rows give the printed price", 
   assert.equal(worked.toString(), result);
   assert.equal(Number(worked) / 1e27, s.points[0][1]);
   assert.doesNotMatch(row(rows, "the result").note, /different|cannot/);
+});
+
+test("the Drip's chi and time from rails-server give the printed price with no event there", () => {
+  const s = line(result, [], ssr, { chi: CHI, rho: RHO });
+  const rows = s.inputs(DAY);
+  assert.deepEqual(untracedInputs(s.here.formula, rows), []);
+  assert.equal(row(rows, "chi").value, CHI);
+  assert.equal(row(rows, "rho").value, String(RHO));
+  assert.match(row(rows, "chi").note, /^the Drip log at block 100/);
+  assert.doesNotMatch(row(rows, "the result").note, /different|cannot/);
+});
+
+test("before the first rate change, ssr is its starting value", () => {
+  const later = ssr.map((r) => ({ ...r, blockNumber: r.blockNumber + 50 }));
+  const rows = line(CHI, [], later, { chi: CHI, rho: RHO }).inputs(DAY);
+  assert.equal(row(rows, "ssr").value, RAY.toString());
+  assert.doesNotMatch(row(rows, "the result").note, /different|cannot/);
+  // A list that starts part-way does not say what came before it.
+  const cut = later.slice(1);
+  assert.equal(row(line(CHI, [], cut, { chi: CHI, rho: RHO }).inputs(DAY), "ssr").value, "—");
 });
 
 test("rows that give another figure say so", () => {
@@ -68,21 +88,17 @@ test("today's point is the card's share price, whose receipt is there", () => {
   assert.equal(line(result, event).inputs(DAY + 1), null);
 });
 
-test("the sample page's days each list the day end and the result", () => {
+test("the sample page's days each rebuild their price from the rows", () => {
   const f = JSON.parse(
     readFileSync(new URL("../fixtures/sky-savings-position-page/sample.json", import.meta.url), "utf8"),
   );
   const { chiDaily } = f.rates.data;
-  const s = skyShareLine(
-    f.rates.data,
-    chiDaily[0].day,
-    f.position.asOf,
-    chiDaily.at(-1).day + 1,
-    f.timeline.data.events,
-  );
+  const s = skyShareLine(f.rates.data, chiDaily[0].day, f.position.asOf, chiDaily.at(-1).day + 1);
+  assert.equal(s.points.length, chiDaily.length + 1);
   for (const [day, value] of s.points.slice(0, -1)) {
-    const rows = s.inputs(day);
-    assert.equal(row(rows, "day end").value, String((day + 1) * 86_400));
-    assert.equal(Number(row(rows, "the result").value) / 1e27, value);
+    const v = (label) => BigInt(row(s.inputs(day), label).value);
+    const worked = (v("chi") * jugRpow(v("ssr"), v("day end") - v("rho"), RAY)) / RAY;
+    assert.equal(Number(worked) / 1e27, value);
+    assert.doesNotMatch(row(s.inputs(day), "the result").note, /different|cannot/);
   }
 });

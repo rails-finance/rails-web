@@ -136,7 +136,9 @@ function positionPages(
   key: string | string[],
   extra?: (j: Record<string, unknown>) => string,
 ): FixturePage[] {
-  const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name}.json`), "utf8"));
+  const j = JSON.parse(
+    readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name.replace(/^sample-read$/, "sample")}.json`), "utf8"),
+  );
   const href = `${prefix}/${[key]
     .flat()
     .map((k) => String(j[k]).toLowerCase())

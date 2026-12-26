@@ -5,6 +5,7 @@
 // the page has read; and one event of it at the event's address. Base's page
 // keeps its card (app/(app)/base/moonwell/[wallet]/moonwell-base-view.tsx).
 
+import { useReplayReadAfter } from "@/components/shared/replay-read-after";
 import { useMemo, type ReactNode } from "react";
 import type { useMoonwellFlows } from "@/hooks/useMoonwellFlows";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
@@ -34,6 +35,7 @@ export interface MoonwellPositionPageProps extends LendingPageServed {
 export function MoonwellPositionPage({ wallet, read, flows, levels, ...page }: MoonwellPositionPageProps) {
   // What each card's ledger and Figures read: the account after each event.
   const ledger = useMemo(() => ({ states: flows.states, brand: "Moonwell", receipt: "mToken" }), [flows.states]);
+  const after = useReplayReadAfter(flows.states, flows.focus);
   const around = (list: ReactNode) => (
     <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
   );
@@ -45,6 +47,7 @@ export function MoonwellPositionPage({ wallet, read, flows, levels, ...page }: M
         read
           ? {
               ...flows,
+              after,
               levels,
               explanation: (
                 <FlowsText>

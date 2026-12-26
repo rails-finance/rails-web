@@ -61,7 +61,8 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { dolomiteLiquidationStories, withTokenPeaks } from "@/lib/dolomite/closed-record";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
-import { dolomiteLiveView } from "@/lib/dolomite/live-view";
+import { dolomiteLiveView, dolomiteUnlistedDebts } from "@/lib/dolomite/live-view";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
@@ -147,6 +148,10 @@ export default function DolomitePositionView({
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
 
+  const unlisted = useMemo(
+    () => (view ? dolomiteUnlistedDebts(view, chain, dolomiteEvents) : []),
+    [view, chain, dolomiteEvents],
+  );
   // The card's view on the live core read, once it lands: its balances, and
   // open where the index is behind it (lib/dolomite/live-view.ts).
   const liveView = useMemo<DolomitePositionView | null>(
@@ -156,9 +161,10 @@ export default function DolomitePositionView({
             view,
             chain,
             dolomiteEvents.reduce((newest, e) => Math.max(newest, e.blockNumber), 0),
+            unlisted,
           )
         : view,
-    [view, chain, dolomiteEvents],
+    [view, chain, dolomiteEvents, unlisted],
   );
 
   // The tx-sibling seam: each card reaches its same-tx legs so the liquidation
@@ -352,53 +358,56 @@ export default function DolomitePositionView({
       ),
     );
   return (
-    <DolomitePositionPage
-      owner={owner}
-      accountNumber={accountNumber}
-      heading={topRow}
-      overview={
-        cardView ? (
-          <DolomiteFirstView
-            v={cardView}
-            live={live}
-            captions={captions ?? undefined}
-            flows={flows}
-            priceAssets={stripAssets}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <DolomiteHeadingMenuRows
-                      v={cardView}
-                      flows={flows}
-                      noun={noun}
-                      wallet={owner}
-                      pagePath={`/ethereum/dolomite/${owner}/${accountNumber}`}
-                      identityText={identityText}
-                      name={name}
-                    />
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
-        )
-      }
-      positionNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
-      onEventPage={onEventPage}
-      siblings={siblingsByTx}
-      read={liveView != null}
-      flows={flows}
-      levels={levels}
-      tl={tl}
-      closed={closed}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
-    />
+    <UnseenDebtProvider debts={unlisted}>
+      <DolomitePositionPage
+        owner={owner}
+        accountNumber={accountNumber}
+        heading={topRow}
+        overview={
+          cardView ? (
+            <DolomiteFirstView
+              v={cardView}
+              live={live}
+              unlisted={unlisted}
+              captions={captions ?? undefined}
+              flows={flows}
+              priceAssets={stripAssets}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <DolomiteHeadingMenuRows
+                        v={cardView}
+                        flows={flows}
+                        noun={noun}
+                        wallet={owner}
+                        pagePath={`/ethereum/dolomite/${owner}/${accountNumber}`}
+                        identityText={identityText}
+                        name={name}
+                      />
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+          )
+        }
+        positionNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
+        onEventPage={onEventPage}
+        siblings={siblingsByTx}
+        read={liveView != null}
+        flows={flows}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      />
+    </UnseenDebtProvider>
   );
 }

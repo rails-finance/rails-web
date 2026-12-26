@@ -26,6 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
@@ -111,6 +112,8 @@ export interface FlowLeg {
   /** The market's name, where the position has held the asset in several. */
   market?: string;
   amount?: number;
+  /** The token's decimals were not read: the leg has no amount and no dollars. */
+  unread?: UnreadToken;
   /** USD per token as shown (`shownPrice`); null where the leg has none. */
   price?: number | null;
   /** The block the price stands at, where the read names one. */
@@ -262,7 +265,16 @@ export interface FlowUnsure {
   /** The held figure rests on it until the next day with events (a balance
    *  the row did not state, which the next row settles). */
   untilNext?: boolean;
+  /** What the side's figure leaves out, in words that open after "without":
+   *  the bar and the place line name it, and the receipt gives `why`. */
+  leaves?: string;
 }
+
+/** What a side's figure leaves out on a day, and why. */
+export type FlowLeaves = { what: string; why: string };
+
+/** Why a side's figure is not complete, on a day the model holds. */
+export type FlowReason = Pick<FlowUnsure, "side" | "why" | "symbol" | "leaves">;
 
 export interface FlowLive {
   /** What the position holds and owes now, valued as the Lifetime flows
@@ -286,7 +298,7 @@ export interface FlowLive {
    *  today's, they have none. */
   old?: string[];
   /** On a model in a token's units: why a figure of today's is not complete. */
-  unsure?: { side: FlowSide; why: string; symbol?: string }[];
+  unsure?: FlowReason[];
 }
 
 /** One asset held or owed at a stop. */
@@ -640,6 +652,8 @@ export interface FlowWords {
   /** How a side's held or owed figure is valued between events, for its
    *  receipt ("each Trove's …"). */
   heldBasis?: Partial<Record<FlowSide, string>>;
+  /** What a side's figure of today counts that the days before it do not. */
+  today?: Partial<Record<FlowSide, string>>;
   /** A served series' line receipts: the day rows are summed by the server
    *  and name no legs (`FlowModel.hasLegs` false). */
   served?: string;
@@ -657,6 +671,9 @@ export interface FlowWords {
   throughputFormula?: string;
   /** The timeline's card for a moment between events (lib/shared/flow-moment.ts). */
   moment?: FlowMomentWords;
+  /** Why the dot after an event can sit off the line beside more having
+   *  happened that day, where it is not the day's price against the event's. */
+  dotOffLine?: string;
   /** What the value line draws, for the how-to-read, where the position has
    *  no collateral and debt ("the claim's value in GHO"). */
   valueLine?: string;
@@ -785,6 +802,9 @@ export interface FlowModel {
   /** The timeline's `chartAlone`: no position, so no state between events. */
   chartAlone?: true;
   live: FlowLive;
+  /** The live read finds debts the events do not show: what is owed on a past
+   *  day has no figure, nor today's where `live` leaves one out. `why`, a sentence. */
+  unseenDebt?: UnseenDebtDays;
   /** Held and owed, valued, at the end of each stop before the live one. */
   valued: { collateral: number; debt: number }[];
   /** The most the collateral was worth during each stop before the live one:
@@ -797,11 +817,11 @@ export interface FlowModel {
   stale: Map<number, StalePrice[]>;
   /** Per stop, the held and owed figures that rest on a price or a read the
    *  page does not have, and why (only stops that have any). */
-  unsure: Map<number, { side: FlowSide; why: string; symbol?: string }[]>;
+  unsure: Map<number, FlowReason[]>;
   /** The flows that rest on one: each reason's first stop. */
   unsureFlows: { stop: number; side: FlowSide; why: string; symbol?: string }[];
   /** The live figures that rest on a read naming no block (ui-jobs 743). */
-  liveUnsure: { side: FlowSide; why: string; symbol?: string }[];
+  liveUnsure: FlowReason[];
   /** The sides whose live figure is its rows' shown products (ui-jobs 743). */
   liveStated: FlowSide[];
   /** Whether held assets are valued at a daily price series. */
@@ -883,8 +903,15 @@ export interface FlowSegment {
   notRead?: true;
   /** On the held segment, those of `unpriced` whose balance today was not read. */
   unread?: string[];
+  /** On what is owed, then or at the opening, why it has no figure: a debt the
+   *  events do not show, which `unpriced` names (`FlowModel.unseenDebt`). */
+  unseen?: string;
   /** On the held and opening collateral, what the figure stands without. */
   without?: SmallHeld[];
+  /** On the held segment, a part of the side the page has no amount for. */
+  leaves?: FlowLeaves;
+  /** On today's held segment, what it counts that the days before do not. */
+  today?: string;
   /** On a line whose legs carry no parts: how many events it adds, and the
    *  first and last of them (not enumerable). */
   adds?: (symbol?: string) => LineSpan;
@@ -1327,8 +1354,13 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const inDollars = !t.unit && !t.sideUnits;
   const faceSides = new Set(t.words?.moment?.face ?? []);
   const stale: FlowModel["stale"] = new Map();
-  type Reason = { side: FlowSide; why: string; symbol?: string };
-  const reason = (u: Reason): Reason => ({ side: u.side, why: u.why, ...(u.symbol ? { symbol: u.symbol } : {}) });
+  type Reason = FlowReason;
+  const reason = (u: Reason): Reason => ({
+    side: u.side,
+    why: u.why,
+    ...(u.symbol ? { symbol: u.symbol } : {}),
+    ...(u.leaves ? { leaves: u.leaves } : {}),
+  });
   /** Reasons by what they say, in the order first given. */
   const keyOf = (r: Reason) => `${r.side}|${r.symbol ?? ""}|${r.why}`;
   const unsure: FlowModel["unsure"] = new Map();
@@ -1788,10 +1820,10 @@ function liveFromRows(
   rows: FlowAssetHeld[];
   without: SmallHeld[];
   stated: FlowSide[];
-  unsure: { side: FlowSide; why: string; symbol?: string }[];
+  unsure: FlowReason[];
 } {
   if (!inDollars) return { live, rows, without: [], stated: [], unsure: live.unsure ?? [] };
-  const unsure: { side: FlowSide; why: string; symbol?: string }[] = [];
+  const unsure: FlowReason[] = [];
   const held = (r: FlowAssetHeld) => r.unread || (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
   // A held asset with no price row has no figure: its side draws "—", never
   // the family's total in its place.
@@ -2140,7 +2172,15 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[]; notRead?: true; without?: SmallHeld[] },
+  held?: {
+    rows: FlowAssetHeld[];
+    unpriced: string[];
+    unread?: string[];
+    notRead?: true;
+    without?: SmallHeld[];
+    unseen?: string;
+  },
+  said?: Pick<FlowSegment, "leaves" | "today">,
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -2168,6 +2208,8 @@ function sideState(
       ...(held?.notRead ? { notRead: true as const } : {}),
       ...(held?.unread?.length ? { unread: held.unread } : {}),
       ...(held?.without?.length ? { without: held.without } : {}),
+      ...(held?.unseen ? { unseen: held.unseen } : {}),
+      ...said,
     },
     ...outs.map((b) => {
       const v = Math.max(0, cum[b.key] ?? 0);
@@ -2196,7 +2238,9 @@ function sideState(
       ...partsOf(parts, b.key, served),
     };
   });
-  const openUnpriced = m.opening?.unpriced?.[side] ?? [];
+  // The opening stands on the same events as the days after it.
+  const lost = side === "debt" ? m.unseenDebt : undefined;
+  const openUnpriced = [...(m.opening?.unpriced?.[side] ?? []), ...(lost?.symbols ?? [])];
   const openUnread = (m.opening?.held ?? []).filter((h) => h.side === side && h.unread).map((h) => h.symbol);
   if (m.opening) {
     const v = side === "collateral" ? m.opening.collateral : m.opening.debt;
@@ -2208,6 +2252,7 @@ function sideState(
       width: openUnpriced.length ? 0 : v,
       value: v,
       ...(openUnpriced.length ? { unpriced: openUnpriced } : {}),
+      ...(lost ? { unseen: lost.why } : {}),
       ...(openUnread.length ? { unread: openUnread } : {}),
       ...(side === "collateral" && m.opening.without ? { without: m.opening.without } : {}),
     });
@@ -2323,8 +2368,20 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       without: side === "debt" ? [] : isLive ? m.liveWithout : (m.heldWithout.get(vi) ?? []),
     };
   };
+  const owedOn = () => {
+    const of = heldOn("debt");
+    const lost = m.unseenDebt;
+    if (!lost || (isLive && !lost.live)) return of;
+    const and = (xs: readonly string[] = []) => [...new Set([...xs, ...lost.symbols])];
+    return { rows: [], ...of, unpriced: and(of?.unpriced), unread: and(of?.unread), unseen: lost.why };
+  };
   const unitRows = (side: FlowSide) =>
     unitOf(m, side) ? (isLive ? m.liveHeld : (m.heldAt[vi] ?? [])).filter((h) => h.side === side) : undefined;
+  const saidOf = (side: FlowSide) => {
+    const leaves = leavesAt(m, stop, side);
+    const today = isLive ? m.words.today?.[side] : undefined;
+    return { ...(leaves ? { leaves } : {}), ...(today ? { today } : {}) };
+  };
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);
   const debtNow = isLive ? m.live.debtUsd : (v?.debt ?? 0);
   return {
@@ -2341,12 +2398,18 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
         isLive ? (m.live.collateralInterestUsd ?? null) : null,
         parts,
         heldOn("collateral"),
+        saidOf("collateral"),
       ),
       m,
       i,
       unitRows("collateral"),
     ),
-    debt: withOperands(sideState(m, "debt", cum, debtNow, null, parts, heldOn("debt")), m, i, unitRows("debt")),
+    debt: withOperands(
+      sideState(m, "debt", cum, debtNow, null, parts, owedOn(), saidOf("debt")),
+      m,
+      i,
+      unitRows("debt"),
+    ),
     stale: isLive ? [] : (m.stale.get(stop) ?? []),
   };
 }
@@ -2383,6 +2446,13 @@ export function oldPriceAt(m: FlowModel, stop: number): OldPriceNote | null {
   const lines = repriced.map((r) => `${r.symbol} repriced on this day, last priced ${dayStampOf(r.from)}.`);
   if (stale.length > 0) lines.push(oldPriceLine(stale, m.daily));
   return { word: stale.length > 0 ? "Old price" : "Repriced", lines };
+}
+
+/** The part of a side the page has no amount for at a stop. */
+export function leavesAt(m: FlowModel, stop: number, side: FlowSide): FlowLeaves | undefined {
+  const at = stop >= m.liveStop ? m.liveUnsure : m.unsure.get(stop);
+  const u = at?.find((x) => x.side === side && x.leaves);
+  return u && { what: u.leaves!, why: u.why };
 }
 
 /** What a side's figures at a stop rest on that the page could not read:
@@ -2435,6 +2505,24 @@ export const partialAt = (m: FlowModel, stop: number, side: FlowSide): string[] 
 export function longDay(tsSec: number): string {
   const d = new Date(tsSec * 1000);
   return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** What the debts the events miss leave without a figure. */
+export interface UnseenDebtDays {
+  why: string;
+  symbols: readonly string[];
+  /** Today's figure leaves one out as well. */
+  live: boolean;
+}
+
+/** The model where the live read finds a debt its events do not show. Today's
+ *  figure stands where it counts each of them. */
+export function withUnseenDebt(m: FlowModel, unseen: Omit<UnseenDebtDays, "live"> | null): FlowModel {
+  if (!unseen || !m.buckets.some((b) => b.side === "debt")) return m;
+  const owed = new Set(m.liveHeld.filter((h) => h.side === "debt" && !h.unread).map((h) => h.symbol));
+  const live = unseen.symbols.some((s) => !owed.has(s));
+  const out = { ...m, unseenDebt: { why: unseen.why, symbols: unseen.symbols, live } };
+  return live ? { ...out, today: { ...m.today, debt: stateAt(out, m.liveStop).debt.total } } : out;
 }
 
 /** The model cut to the stops from `from` (a stop index) to the live one:

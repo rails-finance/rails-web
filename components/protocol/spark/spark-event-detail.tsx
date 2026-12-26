@@ -56,6 +56,7 @@ import {
   type AtBlockPricePill,
 } from "@/components/shared/liquidation-forensics";
 import { exactNumber, formatNumber } from "@/lib/utils/format";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { sparkRiskCells } from "./spark-account-state";
@@ -64,6 +65,7 @@ import {
   aaveFamilySheet,
   aaveGroupLanes,
   aaveRowSheet,
+  rowSheetUnseen,
   ROW_SHEET_WORDS,
   type AaveRowLane,
 } from "@/components/protocol/aave-v3/aave-family-sheet";
@@ -191,6 +193,7 @@ export function useSparkEventBody({
   active = true,
 }: SparkEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
+  const unlisted = useUnseenDebt();
   const coords: SparkCoords = { txHash, blockNumber };
   const read = useSparkEventState({
     ctx,
@@ -573,6 +576,7 @@ export function useSparkEventBody({
       focus,
       eventId,
       own,
+      unlisted,
     });
   } else if (rowOnly) {
     // The event's reserves with their change, then every other reserve the
@@ -591,7 +595,7 @@ export function useSparkEventBody({
             after: { value: it.amount, prov },
           };
         });
-    sheet = aaveRowSheet({
+    const row = aaveRowSheet({
       balances: [
         ...own.map((l) => ({
           side: l.side === "supply" ? ("collateral" as const) : ("debt" as const),
@@ -610,6 +614,7 @@ export function useSparkEventBody({
       eventType: fee ? undefined : ctx.eventType,
       noTotal: fee ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread,
     });
+    sheet = unlisted ? rowSheetUnseen(row, unlisted) : row;
   }
 
   const rowInterest = !rowOnly

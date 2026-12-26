@@ -5,6 +5,7 @@
 // the page has read; and one event of it at the event's address. Base's
 // position page is aave-v4-base-spoke-view.tsx.
 
+import { AAVE_V4_READ_AFTER } from "@/components/protocol/aave-v4/read-after";
 import { useCallback, type ReactNode } from "react";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -72,6 +73,7 @@ export function AaveV4PositionPage({
               read: flows.read,
               timeline: flows.timeline,
               over,
+              after: AAVE_V4_READ_AFTER,
               series: { path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } },
               levels,
               explanation: (

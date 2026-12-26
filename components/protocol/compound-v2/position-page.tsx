@@ -26,6 +26,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { CompoundV2EventCard } from "@/components/protocol/compound-v2/compound-v2-event-card";
 import { compoundV2RowWords } from "@/components/protocol/compound-v2/compound-v2-event-header";
 import { CompoundV2FlowsNote, compoundV2FlowsContent } from "@/components/protocol/compound-v2/compound-v2-flows-note";
+import { useCompoundV2ReadAfter } from "@/components/protocol/compound-v2/read-after";
 import { compoundV2Explorer } from "@/lib/compound-v2/explorer";
 import { COMPOUND_V2_FOLDER_REGISTER, COMPOUND_V2_LIQUIDATION_RUNS } from "@/lib/compound-v2/timeline-runs";
 
@@ -129,6 +130,7 @@ export function CompoundV2PositionPage({
     () => (unread ? { ...shared, unread: { why: UNREAD, again: askHistory } } : shared),
     [unread, shared, askHistory],
   );
+  const after = useCompoundV2ReadAfter(flows.states, focus, stretches);
   const around = (list: ReactNode) => (
     <CompoundV2StretchesProvider value={stretches}>
       <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
@@ -143,6 +145,7 @@ export function CompoundV2PositionPage({
           ? {
               ...flows,
               timeline: flows.timeline ?? flows.days,
+              after,
               levels,
               standing: byDays
                 ? { read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read, ask: told.ask }

@@ -28,20 +28,30 @@ const reads = pageRead<MorphoMarketAtBlockResponse>(async (url) => {
   return parsed(url);
 });
 
-/** Read once the reader has rested on the event (hooks/usePageRead.ts). */
+// `v=3`: the answer gained each block's time (v2 the market totals); a new
+// key keeps a cached older answer (max-age a day) from standing in for it.
+const urlOf = (marketId: string, block: number, chainId: number): string =>
+  `/api/chain/morpho/at-block?market=${marketId}&block=${block}&chain=${chainId}&v=3`;
+
+/** The read of the market around `block` is in hand. */
+export const isMorphoAtBlockHeld = (marketId: string, block: number, chainId: number): boolean =>
+  reads.get(urlOf(marketId, block, chainId)) !== undefined;
+
+/** Read once the reader has rested on the event (hooks/usePageRead.ts), or at
+ *  once without `rest`. */
 export function useMorphoAtBlock(
   marketId: string | undefined,
   block: number | undefined,
   chainId: number,
+  rest = true,
 ): MorphoAtBlock {
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
-  const fixture = usePageFixture() != null;
-  // `v=3`: the answer gained each block's time (v2 the market totals); a new
-  // key keeps a cached older answer (max-age a day) from standing in for it.
-  const url =
-    !marketId || block == null || fixture
-      ? null
-      : `/api/chain/morpho/at-block?market=${marketId}&block=${block}&chain=${chainId}&v=3`;
-  const state = usePageRead(reads, url, true);
-  return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
+  const fixture = usePageFixture();
+  const url = !marketId || block == null || fixture ? null : urlOf(marketId, block, chainId);
+  const state = usePageRead(reads, url, rest);
+  const saved = block == null ? undefined : fixture?.morphoBlocks?.[block];
+  return useMemo(
+    () => (saved ? { status: "ok", ...saved } : state.status === "ok" ? { status: "ok", ...state.value } : state),
+    [state, saved],
+  );
 }

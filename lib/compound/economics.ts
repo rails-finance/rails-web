@@ -76,6 +76,8 @@ export interface CompoundCollateralFlows {
   /** Set when the asset's `decimals` did not load: the sums are scaled by the
    *  18 stand-in, and the tower leaves the asset out. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
 }
 
 /** Base flows decomposed at the running balance's zero crossings, plus per-asset

@@ -54,7 +54,8 @@ import {
 import { vaultConfigProv } from "@/lib/fluid/live-provenance";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import type { AssetFlow } from "@/lib/shared/types/event-shape";
+import { decimalsWhy } from "@/lib/shared/decimals-unread";
+import type { AssetFlow, UnreadToken } from "@/lib/shared/types/event-shape";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { settledTransition } from "./fluid-cells";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
@@ -96,11 +97,11 @@ export function FluidSheetProvider({ value, children }: { value: FluidSheetFacts
 export const useFluidSheetFacts = () => useContext(FluidSheetContext);
 
 const isLiq = (c: FluidContext) => c.eventType === "liquidated" || c.eventType === "absorbed";
-const isNftMove = (c: FluidContext) => c.eventType === "mint" || c.eventType === "transfer";
+export const isNftMove = (c: FluidContext) => c.eventType === "mint" || c.eventType === "transfer";
 
 /** A row's legs after it: the settled reads on a liquidation, else the
  *  operate's after figures. */
-const afterOf = (c: FluidContext) =>
+export const fluidAfterOf = (c: FluidContext) =>
   isLiq(c) ? { col: c.liqSupplyAfter, debt: c.liqBorrowAfter } : { col: c.colAfter, debt: c.debtAfter };
 
 /** Each row's previous balance-bearing row, in the chain's order. */
@@ -111,7 +112,7 @@ export function previousRows(events: (PlacedEvent & { context: { data: FluidCont
     const c = e.context.data;
     if (isNftMove(c)) continue;
     if (last) out.set(e.id, last);
-    const a = afterOf(c);
+    const a = fluidAfterOf(c);
     if (a.col != null || a.debt != null) last = { ctx: c, txHash: e.txHash, blockNumber: e.blockNumber };
   }
   return out;
@@ -338,7 +339,7 @@ function sheetSide(args: {
     };
     const pc = prev.ctx;
     const pChain = pc.balanceBasis === "chain";
-    const pStr = side === "collateral" ? afterOf(pc).col : afterOf(pc).debt;
+    const pStr = side === "collateral" ? fluidAfterOf(pc).col : fluidAfterOf(pc).debt;
     const p = num(pStr);
     if (p != null && p > 0)
       carry.push({
@@ -423,6 +424,7 @@ export function fluidSheet({
   facts,
   eventId,
   addresses,
+  unread = [],
 }: {
   ctx: FluidContext;
   coords: FluidCoords;
@@ -430,6 +432,9 @@ export function fluidSheet({
   facts: FluidSheetFacts | null;
   eventId: string;
   addresses: { collateral?: string; debt?: string };
+  /** The sides whose decimals were not read: the oracle's price has no scale
+   *  without them. */
+  unread?: UnreadToken[];
 }): EventSheet | undefined {
   if (isNftMove(ctx) || num(afterOn(ctx, "collateral")) == null || num(afterOn(ctx, "debt")) == null) return undefined;
   return sheetOnRead(() => {
@@ -461,12 +466,12 @@ export function fluidSheet({
     // Risk and Limits, at the vault oracle's price at this block and the
     // vault's terms from the page's live read.
     const terms = facts?.terms ?? null;
-    const a = afterOf(ctx);
+    const a = fluidAfterOf(ctx);
     const colAfter = num(a.col);
     const debtAfter = num(a.debt);
     const price = ctx.oraclePriceAtBlock?.debtPerCol ?? null;
     const ratio = ratioOf(colAfter, debtAfter, price);
-    const pa = prev ? afterOf(prev.ctx) : null;
+    const pa = prev ? fluidAfterOf(prev.ctx) : null;
     const prevPrice = prev?.ctx.oraclePriceAtBlock?.debtPerCol ?? null;
     const prevRatio = pa ? ratioOf(num(pa.col), num(pa.debt), prevPrice) : null;
     const noDebt = debtAfter != null && debtAfter <= 0;
@@ -475,6 +480,7 @@ export function fluidSheet({
       return terms ? { ...p, source: { block: terms.block } } : p;
     };
 
+    const noPrice = unread.length > 0 ? { none: "—", why: decimalsWhy(unread) } : { none: WORDS.no_price };
     const ratioStat: SheetStat = {
       key: "position-ratio",
       label: WORDS.ratio,
@@ -486,7 +492,11 @@ export function fluidSheet({
               info: ratioProv(colSym, debtSym, coords, { col: a.col!, debt: a.debt!, price }),
               value: pct2(ratio),
             }
-          : { none: noDebt ? WORDS.no_debt : price == null ? WORDS.no_price : WORDS.unread },
+          : noDebt
+            ? { none: WORDS.no_debt }
+            : price == null
+              ? noPrice
+              : { none: WORDS.unread },
       change:
         ratio != null && prevRatio != null
           ? {
@@ -536,15 +546,13 @@ export function fluidSheet({
       value:
         fall != null && fallProv
           ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
-          : {
-              none: noDebt
-                ? WORDS.no_debt
-                : ratio != null && lt != null
-                  ? WORDS.liquidatable
-                  : price == null
-                    ? WORDS.no_price
-                    : WORDS.unread,
-            },
+          : noDebt
+            ? { none: WORDS.no_debt }
+            : ratio != null && lt != null
+              ? { none: WORDS.liquidatable }
+              : price == null
+                ? noPrice
+                : { none: WORDS.unread },
       change:
         fall != null && fallPrev != null
           ? {
@@ -605,7 +613,9 @@ export function fluidSheet({
                   ],
                 },
               }
-            : { none: price == null ? WORDS.no_price : WORDS.unread },
+            : price == null
+              ? noPrice
+              : { none: WORDS.unread },
       change:
         room != null && roomPrev != null
           ? {

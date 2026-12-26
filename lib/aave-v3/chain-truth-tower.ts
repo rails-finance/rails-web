@@ -162,6 +162,8 @@ export interface ReserveFlows {
   /** Set when the token's `decimals` did not load (a swept lane's sums): the
    *  tower leaves the token out. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
 }
 
 /** Every leg a reserve's lifetime flows carry. */
@@ -830,10 +832,11 @@ function aaveV3NotLoaded(
   precomputed?: ReserveFlows[],
 ): UnreadToken[] {
   const out = new Map<string, UnreadToken>();
+  const none = (t: { noDecimals?: true }) => (t.noDecimals ? { noDecimals: true as const } : {});
   for (const f of precomputed ?? [])
-    if (f.decimalsUnread) out.set(f.symbol, { address: (f.address ?? "").toLowerCase(), label: f.symbol });
+    if (f.decimalsUnread) out.set(f.symbol, { address: (f.address ?? "").toLowerCase(), label: f.symbol, ...none(f) });
   for (const r of [...view.supplies, ...view.borrows])
-    if (r.decimalsUnread) out.set(r.symbol, { address: r.address.toLowerCase(), label: r.symbol });
+    if (r.decimalsUnread) out.set(r.symbol, { address: r.address.toLowerCase(), label: r.symbol, ...none(r) });
   for (const t of unreadTokensIn(events)) if (!out.has(t.label)) out.set(t.label, t);
   return [...out.values()];
 }

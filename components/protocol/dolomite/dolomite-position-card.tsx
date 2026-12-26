@@ -366,7 +366,7 @@ export function useDolomiteCardSlots({
         : undefined;
       return assetsHead(
         side === "supply" ? CARD_VOCAB.peakCollateral : CARD_VOCAB.peakDebt,
-        lines.map((r) => ({ symbol: r.symbol, address: r.token ?? null })),
+        lines.map((r) => ({ symbol: r.symbol, address: r.token ?? null, decimalsUnread: r.decimalsUnread })),
         <span className="text-sm font-semibold tabular-nums text-foreground">
           <PeakLines lines={lines} side={side} />
         </span>,

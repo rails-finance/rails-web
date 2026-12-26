@@ -8,6 +8,8 @@
 // hooks/useAaveV4SpokeFlows.ts; Base's page is
 // components/protocol/aave-v4/aave-v4-base-spoke-view.tsx.
 
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { aaveV4UnlistedDebts } from "@/lib/aave-v4/unlisted-debt";
 import { type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -160,63 +162,65 @@ export default function AaveV4PositionView({
       })
     : null;
   return (
-    <AaveV4PositionPage
-      wallet={wallet}
-      spokeName={spokeName}
-      heading={topRow}
-      overview={
-        activeCard && (
-          <>
-            {/* The overview draws from the events: a positions read that
+    <UnseenDebtProvider debts={aaveV4UnlistedDebts(p.positionEvents, chainPosition)} noun="position">
+      <AaveV4PositionPage
+        wallet={wallet}
+        spokeName={spokeName}
+        heading={topRow}
+        overview={
+          activeCard && (
+            <>
+              {/* The overview draws from the events: a positions read that
                 failed takes the spoke's figures alone. */}
-            {positionsLeg === "failed" && <PositionsLegSlot status={positionsLeg} onRetry={p.retry} />}
-            <AaveV4FirstView
-              spoke={activeCard}
-              live={live}
-              events={p.positionEvents}
-              historyComplete={historyComplete}
-              txCount={historyComplete ? undefined : (flows.timeline?.totalTxs ?? null)}
-              riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
-              owner={wallet}
-              priceAssets={stripAssets}
-              menu={
-                <DetailMenu
-                  pill={{ noun }}
-                  menu={{
-                    leading: () => (
-                      <AaveV4HeadingMenuRows
-                        spoke={activeCard}
-                        noun={noun}
-                        wallet={wallet}
-                        pagePath={`/ethereum/aave-v4/spoke/${spokeSlug}/${wallet}`}
-                        identityText={identityText}
-                        name={name}
-                      />
-                    ),
-                    exports: exports ?? undefined,
-                  }}
-                  identityText={identityText}
-                  name={name}
-                />
-              }
-            />
-          </>
-        )
-      }
-      positionNotice={
-        <AaveV4PositionNotice
-          spokeName={spokeName}
-          spoke={activeCard}
-          live={live}
-          externalActivity={p.externalActivity}
-        />
-      }
-      onEventPage={onEventPage}
-      position={p}
-      flows={flows}
-      levels={levels}
-      focus={focus}
-      emptyLabel={p.timelineState === "failed" ? <IndexNotice className="" onRetry={p.retry} /> : undefined}
-    />
+              {positionsLeg === "failed" && <PositionsLegSlot status={positionsLeg} onRetry={p.retry} />}
+              <AaveV4FirstView
+                spoke={activeCard}
+                live={live}
+                events={p.positionEvents}
+                historyComplete={historyComplete}
+                txCount={historyComplete ? undefined : (flows.timeline?.totalTxs ?? null)}
+                riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
+                owner={wallet}
+                priceAssets={stripAssets}
+                menu={
+                  <DetailMenu
+                    pill={{ noun }}
+                    menu={{
+                      leading: () => (
+                        <AaveV4HeadingMenuRows
+                          spoke={activeCard}
+                          noun={noun}
+                          wallet={wallet}
+                          pagePath={`/ethereum/aave-v4/spoke/${spokeSlug}/${wallet}`}
+                          identityText={identityText}
+                          name={name}
+                        />
+                      ),
+                      exports: exports ?? undefined,
+                    }}
+                    identityText={identityText}
+                    name={name}
+                  />
+                }
+              />
+            </>
+          )
+        }
+        positionNotice={
+          <AaveV4PositionNotice
+            spokeName={spokeName}
+            spoke={activeCard}
+            live={live}
+            externalActivity={p.externalActivity}
+          />
+        }
+        onEventPage={onEventPage}
+        position={p}
+        flows={flows}
+        levels={levels}
+        focus={focus}
+        emptyLabel={p.timelineState === "failed" ? <IndexNotice className="" onRetry={p.retry} /> : undefined}
+      />
+    </UnseenDebtProvider>
   );
 }

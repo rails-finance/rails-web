@@ -84,6 +84,8 @@ export interface LifetimeFlowsPanelProps {
   /** What a failed read did not get, where it is not the history: "the
    *  collateral's prices were". */
   unread?: string;
+  /** A reload would not read it either. */
+  noReload?: boolean;
   /** The scrubber is drawn from the life's days while `read` is out
    *  (`FlowTimeline.daysOnly`): the charts say where it stands. */
   daysOnly?: boolean;
@@ -220,6 +222,7 @@ export function LifetimeFlowsPanel({
   read,
   again,
   unread: unreadWhat,
+  noReload = false,
   daysOnly = false,
   building,
   explanation,
@@ -269,10 +272,11 @@ export function LifetimeFlowsPanel({
   const standing = useEventPaneState((s) => s.slots.standing);
   // The end of the overview's summary, where the Explanation's "More" stands.
   const moreAt = useEventPaneState((s) => s.slots.more);
-  const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat) : null), [unreadWhat]);
+  const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat, noReload) : null), [unreadWhat, noReload]);
   const unreadLine = unreadWhat
     ? `${unreadWhat.charAt(0).toUpperCase()}${unreadWhat.slice(1)} not read.`
     : "The flow history was not read.";
+  const reload = noReload ? "" : " Reload to try again.";
   const stands =
     scrubber == null
       ? (read === "failed" && unreadParts) || READ_PARTS[read]
@@ -373,7 +377,7 @@ export function LifetimeFlowsPanel({
           {(scrubber == null || daysOnly) && (
             <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
-                ? `${unreadLine}${again ? "" : " Reload to try again."}`
+                ? `${unreadLine}${again ? "" : reload}`
                 : building
                   ? flowsBuildingLine(building)
                   : flowsWaitingLine(lifeCount)}
@@ -450,7 +454,7 @@ export function LifetimeFlowsPanel({
                 className="mt-2 flex h-24 items-center justify-center rounded-md bg-sunken px-3 text-center text-xs text-rb-500"
                 data-flows-read={read}
               >
-                {`${unreadLine} Reload to try again.`}
+                {`${unreadLine}${reload}`}
               </p>
             ) : (
               <div className="relative" data-flows-read={read}>

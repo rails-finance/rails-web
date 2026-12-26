@@ -149,3 +149,11 @@ test("the Place axis is a pill when a link hides places, and its × shows every 
   m.onChange({ ...m.filters, place: [] });
   assert.deepEqual(log, [["reset", "place"]]);
 });
+
+test("a menu made from the rows held alone says so, and one of the whole history does not", () => {
+  const { tl } = state({ types: ["supply", "borrow"], assets: ["eth", "usdc"] });
+  const notes = (m) => m.dimensions.map((d) => d.panelNote);
+  assert.deepEqual(notes(timelineFilterModel(tl)), [undefined, undefined]);
+  const line = "This list covers the events loaded so far.";
+  assert.deepEqual(notes(timelineFilterModel({ ...tl, optionsHeldOnly: true })), [line, line]);
+});

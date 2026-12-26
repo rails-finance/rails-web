@@ -59,6 +59,8 @@ import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-t
 import { heldParts } from "@/lib/shared/figure-tabs";
 import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
 import { balanceUnseen, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
+import { sheetUnread } from "@/components/shared/sheet-unread";
+import { useUnreadTokenOf, useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import { tipWithout, WithoutLine } from "@/components/shared/partial-total";
 import { exactNumber } from "@/lib/utils/format";
 import { signedCents, type PartialTotal } from "@/lib/shared/sheet-usd-rows";
@@ -823,7 +825,7 @@ export const SheetSwitchSlotContext = createContext<HTMLElement | null | undefin
  *  overview does, and a part's tab that part, the footnotes under Collateral.
  *  `data` marks the sheet (the state of the read its figures come from). */
 export function EventSheetView({
-  sheet,
+  sheet: stated,
   breakdown,
   data,
 }: {
@@ -831,6 +833,9 @@ export function EventSheetView({
   breakdown: boolean;
   data?: Record<string, string>;
 }) {
+  const tokens = useUnreadTokens();
+  const unreadOf = useUnreadTokenOf();
+  const sheet = tokens ? sheetUnread(stated, tokens, unreadOf) : stated;
   const pane = useEventPane();
   const [ownCol, setOwnCol] = useState<SheetCol>("usd");
   const heldCol = useEventPaneState((s) => s.sheetCol);

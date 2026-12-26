@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildDolomitePositionRows, type RawDolomiteAccountRow } from "@/lib/sources/api/dolomite-positions";
@@ -122,7 +123,7 @@ export async function readDolomiteTimeline(sp: URLSearchParams, hop: SsrHop): Pr
   // Market identity is NOT on the rows (the roster grows by governance and
   // nothing hardcodes it) — resolve it from the core's own roster at head,
   // concurrently with the first backend page. Rows whose market can't be
-  // resolved degrade to raw integers rather than a mis-scaled figure.
+  // resolved state no amount, and the answer is not cached.
   const marketStatePromise = resolveDolomiteMarketState();
 
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -154,7 +155,9 @@ export async function readDolomiteTimeline(sp: URLSearchParams, hop: SsrHop): Pr
   };
   return proxyOk(
     toTimelineWire(data, MAINNET_CHAIN_ID),
-    lastResponse ? proxyCacheControl(lastResponse, LISTING_CACHE_CONTROL) : undefined,
+    lastResponse
+      ? timelineCacheHeaders(data.events, proxyCacheControl(lastResponse, LISTING_CACHE_CONTROL))
+      : undefined,
   );
 }
 
@@ -186,5 +189,6 @@ export async function readDolomiteOpeningBalance(sp: URLSearchParams, hop: SsrHo
     (key) => marketOf(key)?.symbol,
     (key) => marketOf(key)?.decimals,
   );
-  return proxyOk(opening, proxyCacheControl(response, LISTING_CACHE_CONTROL));
+  const unread = opening.flows?.some((f) => f.decimals == null) ?? false;
+  return proxyOk(opening, timelineCacheHeaders([], proxyCacheControl(response, LISTING_CACHE_CONTROL), unread));
 }

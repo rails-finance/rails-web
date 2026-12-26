@@ -29,6 +29,7 @@
 // app's interaction blue on links.
 
 import Link from "next/link";
+import { AmountUnread } from "@/components/shared/not-loaded";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { VitalsBand } from "@/components/shared/vitals-band";
 import {
@@ -244,21 +245,27 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                     <Prov info={bookCreditCountProv(t.symbol)}>{t.loans}</Prov>
                   </DataTableCell>
                   <DataTableCell label="Advanced (lifetime)" align="right" className={NUM}>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Prov
-                        {...readReceipt(
-                          bookPrincipalProv(t.symbol, "advanced"),
-                          t.principalAdvanced,
-                          t.exact?.principalAdvanced,
-                        )}
-                      >
-                        <AmountText value={t.principalAdvanced} format="compact" />
-                      </Prov>
-                      {unit}
-                    </span>
+                    {t.decimalsUnread ? (
+                      <AmountUnread tokens={[t]} />
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Prov
+                          {...readReceipt(
+                            bookPrincipalProv(t.symbol, "advanced"),
+                            t.principalAdvanced,
+                            t.exact?.principalAdvanced,
+                          )}
+                        >
+                          <AmountText value={t.principalAdvanced} format="compact" />
+                        </Prov>
+                        {unit}
+                      </span>
+                    )}
                   </DataTableCell>
                   <DataTableCell label="Outstanding" align="right" className={NUM}>
-                    {t.open > 0 ? (
+                    {t.decimalsUnread && t.open > 0 ? (
+                      <AmountUnread tokens={[t]} />
+                    ) : t.open > 0 ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov
                           {...readReceipt(
@@ -276,7 +283,9 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                     )}
                   </DataTableCell>
                   <DataTableCell label="Owed at deadline" align="right" className={NUM}>
-                    {t.repayOwed != null ? (
+                    {t.decimalsUnread && t.open > 0 ? (
+                      <AmountUnread tokens={[t]} />
+                    ) : t.repayOwed != null ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov {...figureReceipt(bookRepayOwedProv(t.symbol), t.repayOwed)}>
                           <AmountText value={t.repayOwed} format="compact" />
@@ -298,7 +307,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
         principal of the loans not yet settled, running or defaulted and unclaimed; &ldquo;owed at deadline&rdquo; adds
         their interest: a v1.1 loan&rsquo;s fixed interest, or what a v1.2/v1.3 loan&rsquo;s rate accrues to its
         deadline. A defaulted loan can no longer be repaid, so its figure is what went unpaid. A dash means no unsettled
-        loan in the token.
+        loan in the token, or a token whose decimals were not read.
       </p>
     </section>
   );

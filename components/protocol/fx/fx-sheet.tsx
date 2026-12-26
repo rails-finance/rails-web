@@ -55,7 +55,7 @@ import {
   fxPoolContract,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, FXUSD_META, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { fxBeforeAfter, useFxEventStateRead } from "@/lib/fx/use-event-state";
+import { fxBeforeAfter, useFxEventStateRead, type FxSide } from "@/lib/fx/use-event-state";
 import {
   decimalSub,
   formatExact,
@@ -211,6 +211,46 @@ export interface FxSheetArgs {
   before?: FxBefore | "reading";
 }
 
+/** What the sheet states after the event, from the read or else the row: each
+ *  balance and its value, the collateral's with no `usd` where no price
+ *  stands. Null where neither holds a balance. */
+export function fxStated(ctx: FxContext, after: FxSide | null, coords: FxCoords) {
+  const num = (s?: string): number | null => (s != null ? Number(s) : null);
+  const coll = after?.colls ?? num(ctx.collAfter);
+  const debt = after?.debts ?? num(ctx.debtAfter);
+  if (coll == null || debt == null) return null;
+  const collExact = after?.collsExact ?? ctx.collAfter ?? "";
+  const debtExact = after?.debtsExact ?? ctx.debtAfter ?? "";
+  // The anchor leg where this block's read stores it (rebalance and
+  // liquidation rows read the prices); else the min leg, the only one stored.
+  const anchorAt = after?.anchorPrice ?? null;
+  const leg: SheetLeg = anchorAt != null ? "anchor" : "min-only";
+  const price = anchorAt ?? (ctx.oraclePrice != null ? Number(ctx.oraclePrice) : (after?.minPrice ?? null));
+  const pool = isFxPoolKey(ctx.pool) ? ctx.pool : undefined;
+  return {
+    coll,
+    debt,
+    collExact,
+    debtExact,
+    price,
+    leg,
+    collUsd: collUsdAt(pool, "Collateral after this event, in USD", coll, price, coords.blockNumber, leg),
+    debtUsd: {
+      usd: faceParts(debt).cents,
+      prov: faceProv("The debt after this event", coords, formatExactFromString(debtExact, debt)),
+    },
+  };
+}
+
+/** The coordinates a row's receipts name. */
+export const fxCoordsOf = (ctx: FxContext, txHash?: string, blockNumber?: number): FxCoords => ({
+  txHash,
+  blockNumber,
+  pool: isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool].address : undefined,
+  poolLabel: ctx.poolSymbol,
+  positionId: ctx.positionId,
+});
+
 /** The card's sheet: null while the position's read is on its way, undefined
  *  where the row states no balance (an ownership transfer, or a read that
  *  missed), a sheet once it stands. */
@@ -240,34 +280,23 @@ export function useFxSheet({
   const { before, after } = fxBeforeAfter(state, blockNumber);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const pool = meta?.key;
-  const coords: FxCoords = {
-    txHash,
-    blockNumber,
-    pool: meta?.address,
-    poolLabel: ctx.poolSymbol,
-    positionId: ctx.positionId,
-  };
+  const coords = fxCoordsOf(ctx, txHash, blockNumber);
   const num = (s?: string): number | null => (s != null ? Number(s) : null);
-  const collAfter = after?.colls ?? num(ctx.collAfter);
-  const debtAfter = after?.debts ?? num(ctx.debtAfter);
+  const stated = fxStated(ctx, after, coords);
   const collBefore = opened ? 0 : (before?.colls ?? num(ctx.collBefore));
   const debtBefore = opened ? 0 : (before?.debts ?? num(ctx.debtBefore));
-  if (collAfter == null || debtAfter == null || collBefore == null || debtBefore == null) return undefined;
+  if (!stated || collBefore == null || debtBefore == null) return undefined;
+  const { coll: collAfter, debt: debtAfter, price, leg } = stated;
   // The same balances in every digit the read or the row holds, for the receipts.
   const exact = {
-    collAfter: after?.collsExact ?? ctx.collAfter ?? "",
-    debtAfter: after?.debtsExact ?? ctx.debtAfter ?? "",
+    collAfter: stated.collExact,
+    debtAfter: stated.debtExact,
     collBefore: opened ? "0" : (before?.collsExact ?? ctx.collBefore ?? ""),
     debtBefore: opened ? "0" : (before?.debtsExact ?? ctx.debtBefore ?? ""),
   };
   const collReads = { before: exact.collBefore, after: exact.collAfter };
   const debtReads = { before: exact.debtBefore, after: exact.debtAfter };
   const read = after != null && (opened || before != null);
-  // The anchor leg where this block's read stores it (rebalance and
-  // liquidation rows read the prices); else the min leg, the only one stored.
-  const anchorAt = after?.anchorPrice ?? null;
-  const leg: SheetLeg = anchorAt != null ? "anchor" : "min-only";
-  const price = anchorAt ?? (ctx.oraclePrice != null ? Number(ctx.oraclePrice) : (after?.minPrice ?? null));
   // The event before: its balances, what the pool moved since, and the leg its
   // price stands on, this block's where that one holds it too.
   const prevColl = from?.coll ?? null;
@@ -365,7 +394,7 @@ export function useFxSheet({
       usd: usdCell(collUsdAt(pool, "Collateral this event moved, in USD", collMove, price, blockNumber, leg), collMove),
       tip: collTip,
     });
-  const collAfterR = collUsdAt(pool, "Collateral after this event, in USD", collAfter, price, blockNumber, leg);
+  const collAfterR = stated.collUsd;
   const collAfterUsd = collAfterR?.usd ?? null;
   // The carry layer from the previous event's position and price.
   const collCarry: SheetSide["carry"] = [];
@@ -675,8 +704,8 @@ export function useFxSheet({
     rows: debtRows,
     total: {
       text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-      cents: faceParts(debtAfter).cents,
-      info: faceProv("The debt after this event", coords, formatExactFromString(exact.debtAfter, debtAfter)),
+      cents: stated.debtUsd.usd,
+      info: stated.debtUsd.prov,
     },
     totalAmount: {
       text: formatNumber(debtAfter),

@@ -14,6 +14,7 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import { legUnread } from "@/lib/dolomite/leg-unread";
 import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
@@ -231,10 +232,14 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
   rows.forEach((e, i) => {
     if (!isDolomiteEvent(e)) return;
     const d = e.context.data;
-    const amount = d.weiDelta != null ? `${amt(Math.abs(parseFloat(d.weiDelta)))} ${d.marketSymbol}` : "—";
-    const parAfter = d.parAfter != null ? amt(parseFloat(d.parAfter)) : "—";
-    const balanceAfter = d.balanceAfter != null ? amt(parseFloat(d.balanceAfter)) : "—";
-    const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
+    const unread = unreadToken(e, d.marketSymbol) != null;
+    const cell = (v: string | null | undefined, none = "—") =>
+      v == null ? none : unread ? NOT_LOADED_CELL : amt(parseFloat(v));
+    const amount =
+      d.weiDelta != null && !unread ? `${amt(Math.abs(parseFloat(d.weiDelta)))} ${d.marketSymbol}` : cell(d.weiDelta);
+    const parAfter = cell(d.parAfter);
+    const balanceAfter = cell(d.balanceAfter);
+    const interest = cell(d.interestSincePrevious, "");
     out.push(
       `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${d.marketSymbol} | ${amount} | ${balanceAfter} | ${interest} | ${parAfter} |${txTail(e)}`,
     );

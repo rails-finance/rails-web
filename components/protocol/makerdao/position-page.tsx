@@ -16,6 +16,7 @@ import type { PositionFlows } from "@/components/shared/position-page/position-p
 import { ActorMark } from "@/components/shared/spine-column";
 import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event-card";
 import { MakerFlowsNote, makerdaoFlowsContent } from "@/components/protocol/makerdao/makerdao-flows-note";
+import { useMakerReadAfter } from "@/components/protocol/makerdao/read-after";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
 import type { MakerFlowsFacts } from "@/hooks/useMakerFlows";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
@@ -60,6 +61,7 @@ export function MakerdaoPositionPage({
       <MakerVaultHistoryProvider value={history}>{list}</MakerVaultHistoryProvider>
     </MakerFlowPricesContext.Provider>
   );
+  const after = useMakerReadAfter(history.ilkAt);
   const debtSymbol = view ? ilkDebtSymbol(view.ilk) : null;
   return (
     <LendingPositionPage
@@ -69,6 +71,7 @@ export function MakerdaoPositionPage({
         view && debtSymbol
           ? {
               ...flows,
+              after,
               explanation: (
                 <FlowsText>
                   <MakerFlowsNote

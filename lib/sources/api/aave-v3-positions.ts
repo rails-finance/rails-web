@@ -15,6 +15,7 @@
 // BalanceTransfers, × the reserve's current index — the current rebased
 // balance, interest included, `balanceOf` at the indexed head.
 
+import { decimalsUnreadFlag } from "@/lib/sources/chain/erc20-meta";
 import { resolveV3Tokens, scaleV3 } from "@/lib/sources/chain/aave-v3-tokens";
 import {
   resolveAaveOraclePrices,
@@ -230,7 +231,7 @@ export async function buildAaveV3PositionRows(
         // A Base lender's balance is a balanceOf at the row's chainBlock, not
         // the index's reduction — the row says which.
         balanceSource: w.chainBlock != null ? "chain" : "reduced",
-        ...(meta == null || meta.unresolved ? { decimalsUnread: true as const } : {}),
+        ...decimalsUnreadFlag(meta),
         _scaled: scaleV3(supplyRaw + debtRaw, decimals),
       });
       if (hasSupply) supplies.push({ sym: symbol, addr, scaled: scaleV3(supplyRaw, decimals), price });
@@ -271,7 +272,7 @@ export async function buildAaveV3PositionRows(
         balanceSource: "replayed",
         lt: meta?.lt ?? null,
         usdPrice: null,
-        ...(meta == null || meta.unresolved ? { decimalsUnread: true as const } : {}),
+        ...decimalsUnreadFlag(meta),
         _scaled: scaleV3(supplyRaw > debtRaw ? supplyRaw : debtRaw, decimals),
       });
     }

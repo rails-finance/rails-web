@@ -1,5 +1,6 @@
 "use client";
 
+import { UnreadDash } from "@/components/shared/not-loaded";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
 import { createContext, useContext, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -683,12 +684,12 @@ function SwapLegs({ legs, tight }: { legs: SpineSwapLeg[]; tight?: boolean }) {
       data-swap-legs=""
     >
       {legs.map((leg, i) => {
-        // A leg whose decimals did not load keeps its token and states no figure.
-        const txt = unreadOf(leg.address, leg.symbol) ? "" : fmtSpine(leg.value);
+        const unread = unreadOf(leg.address, leg.symbol);
+        const txt = fmtSpine(leg.value);
         return (
           <span key={i} className="inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap">
             <TokenChipIcon symbol={leg.symbol} address={leg.address} size={20} />
-            {txt}
+            {txt && unread ? <UnreadDash token={unread} /> : txt}
           </span>
         );
       })}
@@ -1040,6 +1041,14 @@ function spokenWarningLegs(legs: SpineWarningLeg[], unreadOf: ReturnType<typeof 
   return said.length ? said.join(", ") : null;
 }
 
+/** A warning leg's magnitude: "—" for a token whose decimals did not load, null
+ *  where the event moved none. */
+function warningFigure(leg: SpineWarningLeg, unreadOf: ReturnType<typeof useUnreadTokenOf>): ReactNode {
+  if (!isFinite(leg.value) || leg.value === 0) return null;
+  const unread = unreadOf(leg.address, leg.symbol);
+  return unread ? <UnreadDash token={unread} /> : fmtHeaderMagnitude(Math.abs(leg.value), leg.symbol);
+}
+
 /** A taken leg's ring: its stroke and the ground left between it and the token. */
 /** A warning leg's ring around its token icon, and the gap inside it. */
 export const RING_WIDTH = 2;
@@ -1075,11 +1084,7 @@ function WarningLegNodes({
   return (
     <div className="flex flex-col gap-y-1 items-center" data-spine-legs={legs.length}>
       {[...legs].reverse().map((leg, i) => {
-        // A token whose decimals did not load keeps its node and states no figure.
-        const txt =
-          isFinite(leg.value) && leg.value !== 0 && !unreadOf(leg.address, leg.symbol)
-            ? fmtHeaderMagnitude(Math.abs(leg.value), leg.symbol)
-            : "";
+        const txt = warningFigure(leg, unreadOf);
         const left = leg.direction === "left";
         const figure = txt ? (
           <span
@@ -1596,7 +1601,8 @@ export function SpineColumn({
       const amount = row.direction ? (
         <SpineVal
           tight
-          value={!unreadOf(row.address, row.symbol) ? row.value : undefined}
+          value={row.value}
+          unread={unreadOf(row.address, row.symbol)}
           side={side}
           onChange={row.onValueChange}
           decimals={row.valueDecimals}
@@ -1624,10 +1630,7 @@ export function SpineColumn({
     if (effectiveIcon === "warning")
       (adverseLegs ?? []).forEach((leg, i) => {
         const side = leg.direction === "left" ? "left" : "right";
-        const txt =
-          isFinite(leg.value) && leg.value !== 0 && !unreadOf(leg.address, leg.symbol)
-            ? fmtHeaderMagnitude(Math.abs(leg.value), leg.symbol)
-            : "";
+        const txt = warningFigure(leg, unreadOf);
         const ring = 2;
         const icon = (
           <span
@@ -1901,7 +1904,8 @@ export function SpineColumn({
         left={
           <>
             <SpineVal
-              value={row.direction === "left" && !unreadOf(row.address, row.symbol) ? row.value : undefined}
+              value={row.direction === "left" ? row.value : undefined}
+              unread={unreadOf(row.address, row.symbol)}
               side="left"
               onChange={row.direction === "left" ? row.onValueChange : undefined}
               decimals={row.valueDecimals}
@@ -1941,7 +1945,8 @@ export function SpineColumn({
           <>
             {row.direction === "right" ? <ArrowFromDot direction="right" size={scale.arrowSize} /> : <span />}
             <SpineVal
-              value={row.direction === "right" && !unreadOf(row.address, row.symbol) ? row.value : undefined}
+              value={row.direction === "right" ? row.value : undefined}
+              unread={unreadOf(row.address, row.symbol)}
               side="right"
               onChange={row.direction === "right" ? row.onValueChange : undefined}
               decimals={row.valueDecimals}

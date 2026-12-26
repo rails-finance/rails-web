@@ -2,8 +2,9 @@
 // show (lib/shared/unlisted-debt.ts), with the receipt of each.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
-import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import type { ReserveRead } from "@/lib/aave-family/reserve-read";
+import { scaleV3ChainBalance, type PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import {
   aaveFamilyStatedDebts,
   unlistedDebts,
@@ -14,6 +15,7 @@ import {
 interface PoolRead {
   blockNumber: number;
   totalDebtUsd: number;
+  head?: PositionHeadStamp;
   reserves: readonly { address: string; symbol: string; decimals: number; debtBalanceRaw: string }[];
 }
 
@@ -49,15 +51,54 @@ export function aaveFamilyUnlistedDebts(
   );
 }
 
-/** `route`: the page's position read ("GET /api/chain/spark/position"). */
-export const poolDebtProv = (sym: string, route: string, readBy?: ServerRead | null): Provenance =>
+/** Such a debt as a row of the account's borrows, with its receipt. */
+interface UnlistedRow {
+  symbol: string;
+  address: string;
+  decimals: number;
+  amount: number;
+  amountRaw: string;
+  balanceSource: "chain";
+  read: ReserveRead;
+}
+
+/** The rows those debts add to what the account owes, so that its headline,
+ *  summary and totals count them. One with no price leaves the side with no
+ *  total. A closed account's view stands. `route`: the page's position read
+ *  ("GET /api/chain/spark/position"). */
+export function unlistedRows(
+  status: string,
+  unlisted: readonly UnlistedReserve[],
+  chain: PoolRead | null,
+  route: string,
+): UnlistedRow[] {
+  if (!chain || status === "closed" || status === "liquidated") return [];
+  const block = chain.blockNumber;
+  return unlisted.map(({ symbol, address, decimals, amount, amountRaw }) => ({
+    symbol,
+    address,
+    decimals,
+    amount,
+    amountRaw,
+    balanceSource: "chain",
+    read: {
+      prov: poolDebtProv(symbol, route, chain),
+      note: `variableDebtToken.balanceOf at block ${block.toLocaleString("en-US")}`,
+      block,
+    },
+  }));
+}
+
+/** `route`: the page's position read. */
+export const poolDebtProv = (sym: string, route: string, chain: PoolRead): Provenance =>
   stampServerRead(
     {
       kind: "chain",
       pclass: "state",
       verify: { kind: "recompute", text: "To check: call balanceOf on the reserve's variable debt token on any node." },
-      summary: `${sym} debt. What this wallet owes, as the reserve's variable debt token gives it at the latest block, interest included.`,
+      summary: `${sym} debt. What this wallet owes, as the reserve's variable debt token gives it at block ${chain.blockNumber.toLocaleString("en-US")}, interest included.`,
       via: `${route} · variableDebtToken.balanceOf @ head`,
+      source: { block: chain.blockNumber },
     },
-    readBy,
+    serverReadOf(chain),
   );

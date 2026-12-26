@@ -4,21 +4,33 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import type { FlowSide, FlowSideState } from "@/lib/shared/flows-timeline";
+import type { FlowSideState } from "@/lib/shared/flows-timeline";
 
-/** One side, right after the event's transaction, in USD. */
+/** One side, right after the event's transaction, in the chart's unit: USD, or
+ *  grains of its token (`FlowUnit`). */
 export interface AfterSide {
   usd: number;
   prov: Provenance;
+  /** What `usd` leaves out for want of a price, in its Figures' words
+   *  ("without MORPHO"); the receipt says it too. */
+  without?: string;
   /** `usd` null where the asset has no price. */
   assets: { symbol: string; amount: number; usd: number | null }[];
 }
 
-/** What the read stated, or in a few words why it states nothing. `of`: what
+/** Both sides, or the one a position without debt has. */
+export interface AfterSides {
+  collateral: AfterSide;
+  debt?: AfterSide;
+}
+
+/** What the read stated, or why it states nothing: in a few words, or the
+ *  assets with no price at the event (`noneWords`, after-totals.ts). `of`: what
  *  the position is right after, where the event is a part of it. */
 export type AfterRead =
-  | { status: "ready"; sides: Record<FlowSide, AfterSide>; of?: string }
-  | { status: "none"; why: string };
+  | { status: "ready"; sides: AfterSides; of?: string }
+  | { status: "none"; why: string }
+  | { status: "none"; unpriced: string[] };
 
 /** The selected event, or the last one of the selected group, once read. */
 export interface AfterEvent {

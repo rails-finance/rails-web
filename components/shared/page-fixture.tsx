@@ -15,6 +15,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
+import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-position";
 
 export interface PageFixture {
   /** The fixture's name: its file's, or the made-up address's. */
@@ -22,6 +23,9 @@ export interface PageFixture {
   /** What an Aave V3 event's read answers (useAaveV3PositionState), by
    *  transaction; one left out fails. Unset, the cards read nothing. */
   positionStates?: Record<string, AaveV3PositionState>;
+  /** What a Morpho event's market read answers (useMorphoAtBlock), by block;
+   *  one left out fails. */
+  morphoBlocks?: Record<number, MorphoMarketAtBlockResponse>;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);

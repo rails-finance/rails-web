@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { decimalsWere, unreadTokensIn } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
@@ -126,6 +127,8 @@ export function dolomiteLive(chain: DolomiteChainResponse | null): Record<string
 export function useDolomiteFlows(p: DolomiteFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
   focus: FlowFocusValue;
   facts: DolomiteFlowsFacts | null;
   states: Map<string, DolomiteEventState> | null;
@@ -164,7 +167,10 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
     };
   }, [needRead, fetchAll]);
 
-  const source = p.pending ? null : (p.wholeEvents ?? fetched.events);
+  const history = p.pending ? null : (p.wholeEvents ?? fetched.events);
+  // Amounts with no scale draw nothing and add up to nothing.
+  const unscaled = useMemo(() => (history ? unreadTokensIn(history) : []), [history]);
+  const source = unscaled.length > 0 ? null : history;
   const { owner } = p;
   // Null where a row carries no index: the panel states a failed read.
   const rows = useMemo(() => (source ? dolomiteFlowRows(source, owner) : undefined), [source, owner]);
@@ -321,11 +327,21 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : rows === null
+      : rows === null || unscaled.length > 0
         ? "failed"
         : now == null || (rows != null && rows.length > 0 && !dailySettled)
           ? "reading"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states, replay, over, noReader: fixturePrices != null };
+  return {
+    timeline,
+    read: state,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}),
+    focus,
+    facts,
+    states,
+    replay,
+    over,
+    noReader: fixturePrices != null,
+  };
 }

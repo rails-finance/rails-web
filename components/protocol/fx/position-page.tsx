@@ -15,6 +15,7 @@ import {
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
 import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { FxFlowsNote, fxFlowsContent } from "@/components/protocol/fx/fx-flows-note";
+import { useFxReadAfter } from "@/components/protocol/fx/read-after";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import type { FxBefore } from "@/lib/fx/event-before";
@@ -55,6 +56,7 @@ export function FxPositionPage({
   focus,
   ...page
 }: FxPositionPageProps) {
+  const after = useFxReadAfter(flows.timeline?.unit, socialized.reads, page.tl.sortedEvents);
   const around = (list: ReactNode) => (
     <FxSocializedReadsContext.Provider value={socialized}>{list}</FxSocializedReadsContext.Provider>
   );
@@ -67,6 +69,7 @@ export function FxPositionPage({
         view
           ? {
               ...flows,
+              after,
               explanation: (
                 <FlowsText>
                   <FxFlowsNote

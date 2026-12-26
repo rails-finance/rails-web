@@ -22,6 +22,7 @@ import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-
 import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-event-card";
 import { liquityV1EventPriceExact } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
+import { LIQUITY_V1_READ_AFTER } from "@/components/protocol/liquity-v1/read-after";
 import { liquityV1Exports } from "@/components/protocol/liquity-v1/liquity-v1-export-menu";
 import { LiquityV1FirstView } from "@/components/protocol/liquity-v1/liquity-v1-first-view";
 import { LiquityV1TroveLinkRow } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
@@ -218,6 +219,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
               read: flows.read,
               timeline: flows.timeline,
               over: flows.over,
+              after: LIQUITY_V1_READ_AFTER,
               explanation: (
                 <div className="space-y-2 text-sm text-rb-500">
                   <LiquityV1FlowsNote

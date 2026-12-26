@@ -36,9 +36,11 @@ export interface FluidEventPageInput extends EventPageSlot {
 
 /** The event's title: T1's word and the amounts its head states (a
  *  liquidation's seized collateral and cleared debt, else the collateral and
- *  debt moved; an ownership move states none). Also read on the server. */
+ *  debt moved; an ownership move, and a row with a
+ *  token whose decimals were not read, state none). Also read on the server. */
 export function fluidEventTitle(event: BaseActivityEvent): EventTitle {
   if (!isFluidEvent(event)) return makeEventTitle(event, event.actionLabel, []);
+  if (event.decimalsUnread?.length) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
   const supply = ctx.supplySymbol ?? "DEX shares";
   const borrow = ctx.borrowSymbol ?? "DEX shares";

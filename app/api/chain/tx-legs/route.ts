@@ -42,8 +42,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(legs, {
       headers: {
         "x-rails-rpc-calls": String(legs.rpcCalls),
-        // A mined transaction's receipt never changes.
-        "cache-control": "public, max-age=86400, s-maxage=86400, immutable",
+        // A mined transaction's receipt never changes; a token's decimals that
+        // were not read are asked for again.
+        "cache-control": legs.decimalsUnread ? "no-store" : "public, max-age=86400, s-maxage=86400, immutable",
       },
     });
   } catch (error) {

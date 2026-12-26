@@ -55,6 +55,7 @@
 
 import { hostFetch } from "./lib/host.mjs";
 import { axisRows, keepOnly, openAxis, optionsOf } from "./lib/timeline-pills.mjs";
+import { openSheetView } from "./lib/listing-toolbar.mjs";
 import { chromium } from "./lib/browser.mjs";
 import { COUNT_LINE_SEL, countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 
@@ -226,8 +227,11 @@ async function toggle(heading, key) {
  *  first; a leg nested under an umbrella type is left out, its umbrella's row
  *  counting it. */
 async function menuRows() {
-  const sel = "[data-pill-option]:not([data-pill-nested]), [data-filter-sheet-option]:not([data-pill-nested])";
-  const rows = (await page.locator(sel).allTextContents()).map((r) => r.trim()).filter(Boolean);
+  const inSheet = (await page.locator("[data-filter-sheet]").count()) > 0;
+  const options = inSheet
+    ? openSheetView(page).locator("[data-filter-sheet-option]:not([data-pill-nested])")
+    : page.locator("[data-pill-option]:not([data-pill-nested])");
+  const rows = (await options.allTextContents()).map((r) => r.trim()).filter(Boolean);
   return rows.map((r) => {
     const m = r.match(/^(.+?)([\d,]+)$/);
     return m ? { key: m[1], count: +m[2].replace(/,/g, "") } : { key: r, count: NaN };

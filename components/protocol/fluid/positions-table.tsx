@@ -4,17 +4,17 @@
 
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
-import { fluidLegAddress, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, fluidUnscaled, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
 const held = (symbol: string | null, pool: [string, string] | null, exact: string): HeldAsset[] =>
-  Number(exact) > 0
+  fluidUnscaled(exact) || Number(exact) > 0
     ? [
         {
           symbol: symbol ?? poolShareLabel(pool) ?? "DEX shares",
           address: fluidLegAddress(symbol) ?? null,
-          amount: Number(exact),
+          amount: fluidUnscaled(exact) ? null : Number(exact),
         },
       ]
     : [];

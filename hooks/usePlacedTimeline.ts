@@ -80,8 +80,10 @@ export interface PlacedTimeline {
   tooLong: boolean;
   /** Reads the list a filter leaves, round the moments the page stands at;
    *  null puts the unfiltered rows back, with the ones round them read first.
-   *  `again` reads a filter that stands. */
-  narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<void>;
+   *  `again` reads a filter that stands. False where a newer filter stopped it. */
+  narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<boolean>;
+  /** Another filter is to be read soon: a read not yet answered is stopped. */
+  awaitFilter: (filter: PlaceFilter | null) => void;
   /** Asks again for the filter whose read failed. */
   retryFilter: () => void;
   /** The whole history's events by type and assets; null where the backend has
@@ -169,12 +171,75 @@ export interface ExtraRows {
   retry: () => void;
 }
 
+/** How long a run of filter choices may pause before the list is read again. */
+const FILTER_READ_WAIT_MS = 700;
+
+/** Has the timeline `read` its list as the filter changes, or on a new `tries`.
+ *  The filters act at once, but each choice is a read here: with their panel
+ *  open it waits for a run of them to end, or for the panel to close. The rows
+ *  and the place `read` takes are the ones then. */
+export function useFilterRead(
+  placed: Pick<PlacedTimeline, "awaitFilter"> | null | undefined,
+  filter: PlaceFilter | null,
+  open: boolean,
+  read: () => void,
+  tries = 0,
+) {
+  const latest = useRef(read);
+  useLayoutEffect(() => {
+    latest.current = read;
+  });
+  const wait = placed?.awaitFilter;
+  const key = filterKeyOf(filter);
+  useEffect(() => {
+    if (!wait) return;
+    if (!key || !open) return latest.current();
+    wait(JSON.parse(key) as PlaceFilter);
+    const t = window.setTimeout(() => latest.current(), FILTER_READ_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [wait, key, open, tries]);
+}
+
+/** An event a link lands on: when it was, known once its own rows are read, and
+ *  whether the list the filters leave has been read round it. */
+export interface PlacedLanding {
+  id: string;
+  read: boolean;
+  at: number | null;
+}
+
+/** Reads that list, true where the landing has a read to make. One a newer filter
+ *  stopped leaves the landing unread, so the newer one goes round the event too. */
+export function readRoundLanding(
+  narrow: PlacedTimeline["narrow"],
+  filter: PlaceFilter | null,
+  landing: PlacedLanding | null,
+  landed: () => void,
+): boolean {
+  if (landing?.at == null || landing.read) return false;
+  void narrow(filter, [landing.at], true).then((answered) => {
+    if (!answered) return;
+    landing.read = true;
+    landed();
+  });
+  return true;
+}
+
+/** Answers in place of the path, for a made-up history. Memoized. */
+export interface PlaceReader {
+  place: typeof fetchTimelinePlace;
+  counts: typeof fetchPlaceCounts;
+}
+const SERVED: PlaceReader = { place: fetchTimelinePlace, counts: fetchPlaceCounts };
+
 export function usePlacedTimeline({
   seed,
   path,
   params,
   extra = null,
+  reader = SERVED,
 }: {
+  reader?: PlaceReader;
   /** The newest rows, as the server read them; null on a page read whole. */
   seed: TimelinePlaceResult | null;
   path: string;
@@ -209,6 +274,8 @@ export function usePlacedTimeline({
     near: [],
     n: 0,
   });
+  /** Stops that filter's read. */
+  const stop = useRef<AbortController | null>(null);
   // What each gap's read is at. A gap is named by its ends, so one that a read
   // narrowed is a new gap, and idle.
   const reads = useRef(new Map<string, { status: GapStatus; ask: PlaceAsk }>());
@@ -231,8 +298,8 @@ export function usePlacedTimeline({
   }, []);
   const ask = useCallback(
     (near: PlaceAsk, filter: PlaceFilter | null, signal?: AbortSignal) =>
-      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, signal),
-    [path, paramsKey],
+      reader.place(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, signal),
+    [reader, path, paramsKey],
   );
   /** Puts an answer among the rows of the list it was read for. */
   const land = useCallback((key: string | null, got: HeldRows<BaseActivityEvent>) => {
@@ -283,12 +350,26 @@ export function usePlacedTimeline({
     [ask, land, say, refused],
   );
 
+  const awaitFilter = useCallback((filter: PlaceFilter | null) => {
+    if (filterKeyOf(filter) === wanted.current.key) return;
+    stop.current?.abort();
+    // The list that stands is the one last asked for.
+    const { view } = now.current;
+    wanted.current = {
+      ...wanted.current,
+      key: view?.key ?? null,
+      filter: view?.filter ?? null,
+      n: wanted.current.n + 1,
+    };
+  }, []);
   const narrow = useCallback(
-    async (filter: PlaceFilter | null, near: readonly number[], again = false) => {
+    async (filter: PlaceFilter | null, near: readonly number[], again = false): Promise<boolean> => {
       const key = filterKeyOf(filter);
-      if (key === wanted.current.key && !again) return;
+      if (key === wanted.current.key && !again) return true;
       const n = wanted.current.n + 1;
       wanted.current = { key, filter, near, n };
+      stop.current?.abort();
+      const { signal } = (stop.current = new AbortController());
       setFailedKey(null);
       /** The rows round each moment not among the ones `from` has. */
       const round = async (from: HeldRows<BaseActivityEvent> | null) => {
@@ -296,32 +377,34 @@ export function usePlacedTimeline({
         for (const at of near) {
           const to = Math.min(at, held?.lastAt ?? at);
           if (held && gapAt(gapsIn(held), listTotal(held), to) == null) continue;
-          const got = await ask({ at, older: ROWS, newer: ROWS }, filter);
+          const got = await ask({ at, older: ROWS, newer: ROWS }, filter, signal);
           if (got) held = held ? withAnswer(held, got) : got;
         }
         return held;
       };
       if (!filter) {
-        if (!now.current.view) return;
+        if (!now.current.view) return true;
         const got = await round(now.current.base).catch(() => null);
-        if (wanted.current.n !== n) return;
+        if (wanted.current.n !== n) return false;
         if (got) setBase(got);
-        return swap(null);
+        swap(null);
+        return true;
       }
       try {
         const got = await round(null);
-        if (wanted.current.n !== n || !got) return;
+        if (wanted.current.n !== n) return false;
+        if (!got) return true;
         if (got.matching == null) {
           setUnfiltered(true);
-          return swap(null);
-        }
-        swap({ key: key!, filter, held: got });
+          swap(null);
+        } else swap({ key: key!, filter, held: got });
       } catch (err) {
+        if (wanted.current.n !== n) return false;
         console.warn("Filtered timeline rows not read:", err);
-        if (wanted.current.n !== n) return;
-        if (!(err instanceof HistoryTooLong)) return setFailedKey(key);
-        refused();
+        if (err instanceof HistoryTooLong) refused();
+        else setFailedKey(key);
       }
+      return true;
     },
     [ask, swap, refused],
   );
@@ -411,6 +494,7 @@ export function usePlacedTimeline({
       },
       adds: (id: string) => added.current.extra?.owns(id) ?? false,
       narrow,
+      awaitFilter,
       retryFilter: () => {
         const { filter, near } = wanted.current;
         void narrow(filter, near, true);
@@ -419,14 +503,14 @@ export function usePlacedTimeline({
         const name = `${tip} ${dates?.join("-") ?? ""}`;
         const had = counted.current.get(name);
         if (had) return had;
-        const got = fetchPlaceCounts(path, JSON.parse(paramsKey) as Record<string, string>, dates);
+        const got = reader.counts(path, JSON.parse(paramsKey) as Record<string, string>, dates);
         counted.current.set(name, got);
         got.catch(() => counted.current.delete(name));
         return got;
       },
       beforeRows,
     }),
-    [read, ask, land, narrow, refused, path, paramsKey, tip],
+    [read, ask, land, narrow, awaitFilter, refused, reader, path, paramsKey, tip],
   );
 
   return useMemo(() => {

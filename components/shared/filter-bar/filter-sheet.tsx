@@ -45,6 +45,14 @@
  * left behind, and Show writes the draft only once they are gone. A sub-view
  * also returns to the list on a swipe to the right. The panel in the page
  * pushes no history entry.
+ *
+ * `live` is the timeline's sheet beside a pane (ui-jobs 1187): every edit acts
+ * at once, so nothing is staged and no button applies. A multi dimension there
+ * names what the list shows: every option is ticked at rest, a press unticks
+ * and hides one, "Only" keeps one alone, and the last one shown stays. Its first
+ * such dimension stands open, and `extra` is a section under the filters. From
+ * sm the panel stands on the docked header's ground, as wide as the page, which
+ * grows over the results and does not dim them.
  */
 
 import {
@@ -60,7 +68,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, ListFilter, Minus } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, RESET_LINK } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, FIRST_VIEW, RESET_LINK } from "@/lib/shared/ui-grammar";
 import { PILL_ICON_BUTTON, STRIP_BUTTON } from "@/components/shared/filter-bar/filter-pill";
 import { COUNT_DELAY_MS, PRIMARY_BUTTON, usePhone } from "@/components/shared/filter-bar/pill-editor";
 import { activeGroupCount, groupDimensions } from "@/components/shared/filter-bar/pill-model";
@@ -101,12 +109,25 @@ export interface FilterSheetProps<F> {
   /** Told when the panel in the page opens and closes, so the toolbar can
    *  set its other controls back while the filters hold the focus. */
   onPanelOpenChange?: (open: boolean) => void;
-  /** The slot is a part of a docked strip (strip-part.tsx): the filters open in
-   *  it at every width, on the strip's ground. */
-  inStrip?: boolean;
-  /** Another part of the strip has opened: the filters close, and leave the
+  /** The same, for the phone's sheet too. */
+  onOpenChange?: (open: boolean) => void;
+  /** Another part of the docked strip (strip-part.tsx) has opened: the filters close, and leave the
    *  focus where it is. */
   yields?: boolean;
+  /** Every edit acts at once (the header). */
+  live?: boolean;
+  /** A section after the filters, in a live sheet. */
+  extra?: SheetSection;
+  /** The button's word beside its mark, and the panel's name. */
+  label?: string;
+  /** Opens a live sheet from elsewhere, on a dimension (a set pill). */
+  openRef?: MutableRefObject<((id: string) => void) | null>;
+}
+
+export interface SheetSection {
+  title: string;
+  anatomy: string;
+  node: ReactNode;
 }
 
 /** The `history.state` key the sheet's entries carry: "list" or "view". */
@@ -148,6 +169,15 @@ const opensView = <F,>(dim: FilterDimension<F>, f: F) =>
 
 /** Option rows a column of the panel shows without scrolling. */
 const COLUMN_ROWS = 6;
+/** The rows a live panel's column holds, beside its amounts. */
+const LIVE_COLUMN_ROWS = 8;
+
+/** The dimension a live sheet draws open in its list: the first whose options
+ *  need no search. */
+const standsBeside = <F,>(d: FilterDimension<F>, f: F) =>
+  d.cardinality === "multi" && opensView(d, f) && optionRows(d) <= LIVE_COLUMN_ROWS;
+const standsOpen = <F,>(dims: FilterDimension<F>[], f: F) =>
+  dims.find((d) => d.cardinality === "multi" && opensView(d, f) && !isOptionSearchable(d.options.length)) ?? null;
 
 /** The rows a dimension's options take, an umbrella's row included. */
 const optionRows = <F,>(dim: FilterDimension<F>) =>
@@ -167,7 +197,11 @@ function columnBreak(options: FilterOptionDef[]): number {
 }
 
 /** The row's right-hand text: the current choice in the option words. */
-function currentChoice<F>(dim: FilterDimension<F>, f: F): string {
+function currentChoice<F>(dim: FilterDimension<F>, f: F, live = false): string {
+  if (live && dim.cardinality === "multi") {
+    const said = isDimensionActive(dim, f) ? dim.chipLabel?.(dim.get(f), dim.options) : "All";
+    if (said) return said.replace(`${dim.label}: `, "");
+  }
   if (!isDimensionActive(dim, f)) {
     const def = dim.defaultChip?.(f);
     if (!def) return "Any";
@@ -191,13 +225,17 @@ export function FilterSheet<F>({
   nounFor,
   slot,
   onPanelOpenChange,
-  inStrip = false,
+  onOpenChange,
   yields = false,
+  live = false,
+  extra,
+  label,
+  openRef,
 }: FilterSheetProps<F>) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
-  const inline = slot != null && (inStrip || phone === false);
+  const inline = slot != null && phone === false;
   // The open sheet's close, so a second press on the button leaves through
   // the sheet's history entries.
   const requestClose = useRef<(() => void) | null>(null);
@@ -217,6 +255,7 @@ export function FilterSheet<F>({
   useEffect(() => {
     onPanelOpenChangeRef.current?.(panelOpen);
   }, [panelOpen]);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   // While the panel is open in the page, the results it narrows stand back
   // as the row does: the nearest `[data-filters-results]` the surface draws
   // (one stable wrapper around its rows, so what loads into it later stands
@@ -235,7 +274,7 @@ export function FilterSheet<F>({
     const held = found.map((el) => ({ el, inert: el.inert }));
     for (const { el } of held) {
       el.inert = true;
-      el.setAttribute("data-filters-dimmed", "");
+      if (!live) el.setAttribute("data-filters-dimmed", "");
     }
     return () => {
       for (const { el, inert } of held) {
@@ -243,9 +282,20 @@ export function FilterSheet<F>({
         el.removeAttribute("data-filters-dimmed");
       }
     };
-  }, [panelOpen, slot]);
+  }, [panelOpen, slot, live]);
   // The badge counts what the pills show set: groups off their default.
   const active = activeGroupCount(groupDimensions(dimensions, filters), filters);
+  const name = label ?? "Filters";
+  const [startAt, setStartAt] = useState<string | null>(null);
+  const openSheet = (at: string | null) => {
+    // Below sm the sheet's history entry, at the same URL (no query
+    // change, so Copy link and the listing do not see it).
+    openedInline.current = inline;
+    if (!inline) window.history.pushState({ [SHEET_STATE]: "list" }, "");
+    setStartAt(at);
+    setOpen(true);
+  };
+  if (openRef) openRef.current = (id) => (open ? undefined : openSheet(id));
 
   return (
     <>
@@ -257,22 +307,19 @@ export function FilterSheet<F>({
             requestClose.current?.();
             return;
           }
-          // Below sm the sheet's history entry, at the same URL (no query
-          // change, so Copy link and the listing do not see it).
-          openedInline.current = inline;
-          if (!inline) window.history.pushState({ [SHEET_STATE]: "list" }, "");
-          setOpen(true);
+          openSheet(null);
         }}
-        className={`${PILL_ICON_BUTTON} relative ${inStrip ? STRIP_BUTTON : ""} ${open && inline ? "border-teal-600! dark:border-teal-400!" : ""}`}
+        className={`${PILL_ICON_BUTTON} relative ${label ? `w-auto gap-2.5 px-3 sm:w-auto ${FIRST_VIEW.mapRowHeading}` : ""} ${live ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
         aria-haspopup={inline ? undefined : "dialog"}
         aria-controls={open && inline ? regionId : undefined}
         aria-expanded={open}
-        aria-label={active > 0 ? `Filters, ${active} active` : "Filters"}
-        title="Filters"
+        aria-label={active > 0 ? `${name}, ${active} active` : name}
+        title={label ? undefined : name}
         data-filter-sheet-open=""
         data-anatomy="N1.8.1"
       >
-        <ListFilter className="w-[18px] h-[18px]" aria-hidden="true" />
+        <ListFilter className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+        {label && <span className="whitespace-nowrap">{label}</span>}
         {/* Below sm the set pills can scroll out of sight, so the button
             counts them; from sm the pills beside it say it. */}
         {active > 0 && (
@@ -296,11 +343,14 @@ export function FilterSheet<F>({
           countFor={countFor}
           nounFor={nounFor}
           inline={openedInline.current}
-          inStrip={inStrip}
           slot={slot}
           regionId={regionId}
           buttonRef={buttonRef}
           requestCloseRef={requestClose}
+          live={live}
+          extra={extra}
+          name={name}
+          startAt={startAt}
           onClose={() => {
             setOpen(false);
             buttonRef.current?.focus();
@@ -320,16 +370,22 @@ function Sheet<F>({
   countFor,
   nounFor,
   inline,
-  inStrip,
   slot,
   regionId,
   buttonRef,
   requestCloseRef,
+  live,
+  extra,
+  name,
+  startAt,
   onClose,
 }: {
+  live: boolean;
+  extra?: SheetSection;
+  name: string;
+  startAt: string | null;
   /** Opened as the panel in the page; fixed for the sheet's life. */
   inline: boolean;
-  inStrip: boolean;
   slot?: HTMLElement | null;
   regionId: string;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
@@ -360,6 +416,7 @@ function Sheet<F>({
   // A control hands back the whole filter object: every dimension it moved
   // becomes an edit (one dimension's `set` may move another).
   const onChange = (next: F) => {
+    if (live) return applyRef.current(next);
     const cur = currentDraft();
     const e = new Map(editsRef.current);
     for (const d of dimensionsRef.current) {
@@ -369,8 +426,8 @@ function Sheet<F>({
     editsRef.current = e;
     setEdits(e);
   };
-  // A dimension the listing moved while the sheet is open (a type hidden from
-  // a row's ⋮) takes the listing's value: its edit goes.
+  // A dimension the listing moved while the sheet is open takes the listing's
+  // value: its edit goes.
   const seenApplied = useRef(applied);
   useLayoutEffect(() => {
     const was = seenApplied.current;
@@ -430,7 +487,12 @@ function Sheet<F>({
   }, [draftKey, dirty]);
 
   // The dimension whose options are open, or null for the list.
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => {
+    const at = inline && live ? dimensions.find((d) => d.id === startAt) : undefined;
+    return at && at !== standsOpen(dimensions, applied) && opensView(at, applied) && !standsBeside(at, applied)
+      ? at.id
+      : null;
+  });
   // The row a sub-view was opened from, given focus again on the way back.
   const returnTo = useRef<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -458,6 +520,18 @@ function Sheet<F>({
     closeRef.current();
     if (p) applyRef.current(p.draft);
   };
+  // A live edit writes the view into the address while the sheet's entries
+  // stand, and the listing's own entry takes it as they go.
+  const address = useRef("");
+  useEffect(() => {
+    if (!live || !modal) return;
+    const t = window.setTimeout(() => (address.current = window.location.href));
+    return () => window.clearTimeout(t);
+  }, [live, modal, applied]);
+  const keepAddress = () => {
+    if (live && address.current && address.current !== window.location.href)
+      window.history.replaceState(window.history.state, "", address.current);
+  };
   /** Close, writing `draft` when given; the sheet's entries go first. */
   const closeSheet = (draft?: F) => {
     if (closing.current) return;
@@ -478,6 +552,16 @@ function Sheet<F>({
     }
     setOpenId(id);
   };
+  // A pill's press on a phone goes on to its dimension's options.
+  const wentTo = useRef(false);
+  useEffect(() => {
+    if (wentTo.current || !live || !modal || !startAt) return;
+    wentTo.current = true;
+    const at = dimensions.find((d) => d.id === startAt);
+    if (at && at !== standsOpen(dimensions, applied) && opensView(at, applied)) openSub(at.id);
+    // Once, as the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** Back to the list, keeping the draft: through history when the sub-view
    *  has its entry, so popstate does the rest. */
   const leaveSub = () => {
@@ -491,6 +575,7 @@ function Sheet<F>({
   useEffect(() => {
     const onPop = () => {
       if (!modal) return;
+      keepAddress();
       const st = sheetState();
       if (st === "list") {
         depth.current = 1;
@@ -533,13 +618,19 @@ function Sheet<F>({
   // Escape closes; in the dialog Tab cycles inside it and the page does not
   // scroll. In the page (from sm, in the toolbar's slot) the filters are no
   // modal: the page scrolls, Tab moves on through it, and Escape is the
-  // panel's only while focus is in it, on its button or nowhere.
+  // panel's only while focus is in it, on its button (or a live panel's row) or
+  // nowhere.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         const at = document.activeElement;
         const ours =
-          modal || at == null || at === document.body || at === buttonRef.current || panelRef.current?.contains(at);
+          modal ||
+          at == null ||
+          at === document.body ||
+          at === buttonRef.current ||
+          panelRef.current?.contains(at) ||
+          (live && at.closest("[data-filters-keep]") != null);
         if (!ours) return;
         e.preventDefault();
         closeSheetRef.current();
@@ -563,7 +654,9 @@ function Sheet<F>({
     // drops the edits, as Escape does (a press on the dimmed, inert results
     // lands on an ancestor of theirs).
     const onDown = (e: PointerEvent) => {
-      const t = e.target as Node | null;
+      const t = e.target as Element | null;
+      // The row over a live panel stays in use while it is open.
+      if (live && t?.closest?.("[data-filters-keep]")) return;
       if (modal || !t || panelRef.current?.contains(t) || buttonRef.current?.contains(t)) return;
       closeSheetRef.current();
     };
@@ -598,6 +691,7 @@ function Sheet<F>({
       : "Apply";
   const apply = () => {
     flushRanges();
+    if (live) return closeSheet();
     closeSheet(isDirty(appliedRef.current, editsRef.current) ? currentDraft() : undefined);
   };
 
@@ -640,7 +734,7 @@ function Sheet<F>({
           <span
             className={`ml-auto truncate text-sm ${isDimensionActive(dim, filters) ? "text-foreground font-medium" : "text-rb-500"}`}
           >
-            {currentChoice(dim, filters)}
+            {currentChoice(dim, filters, live)}
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 text-rb-500" aria-hidden="true" />
         </button>
@@ -663,19 +757,45 @@ function Sheet<F>({
   // has no filters of its own.
   const only = plain.length === 1 && opensView(plain[0], filters) ? plain[0] : null;
   const rowsOfOnly = only ? optionRows(only) : 0;
-  const shownDim =
-    only && !isOptionSearchable(only.options.length) && rowsOfOnly <= COLUMN_ROWS * (sectionB.length === 0 ? 2 : 1)
+  const shownDim = live
+    ? standsOpen(plain, filters)
+    : only && !isOptionSearchable(only.options.length) && rowsOfOnly <= COLUMN_ROWS * (sectionB.length === 0 ? 2 : 1)
       ? only
       : null;
-  const wideOptions = shownDim != null && inline && rowsOfOnly > COLUMN_ROWS;
-  const optionsInPlace = shownDim && (
+  const wideOptions = !live && shownDim != null && inline && rowsOfOnly > COLUMN_ROWS;
+  /** The way back to every option of a live dimension, always there. */
+  const showAll = (dim: FilterDimension<F>) => (
+    <button
+      type="button"
+      disabled={!isDimensionActive(dim, filters)}
+      onClick={() => onChange(resetDim(dim, filters))}
+      className={`${RESET_LINK} shrink-0 leading-4 disabled:cursor-default disabled:opacity-40`}
+      data-filter-sheet-all={dim.id}
+    >
+      Show all
+    </button>
+  );
+  /** A live panel's long list runs in two of its columns. */
+  const wideType = live && inline === true && shownDim != null && optionRows(shownDim) > LIVE_COLUMN_ROWS;
+  const inPlace = (dim: FilterDimension<F>, columns = false) => (
     <>
-      <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{shownDim.label}</h3>
+      <div className="flex items-baseline justify-between gap-3 pb-1">
+        <h3 className="text-xs leading-4 font-semibold text-rb-500 dark:text-rb-400/75">{dim.label}</h3>
+        {live && showAll(dim)}
+      </div>
       <div className="-mx-4">
-        <DimensionView dim={shownDim} filters={filters} onChange={onChange} twoColumns={wideOptions} />
+        <DimensionView
+          dim={dim}
+          filters={filters}
+          onChange={onChange}
+          twoColumns={columns}
+          live={live}
+          noteless={live && inline}
+        />
       </div>
     </>
   );
+  const optionsInPlace = shownDim && inPlace(shownDim, wideOptions || wideType);
   const listItems = dims.flatMap((dim) => {
     if (dim === shownDim)
       return [
@@ -693,15 +813,34 @@ function Sheet<F>({
     ];
   });
 
-  const title = openDim ? openDim.label : "Filters";
+  const extraSection = extra && (
+    <section aria-labelledby="filter-sheet-extra" data-filter-sheet-extra="" data-anatomy={extra.anatomy}>
+      <h3 id="filter-sheet-extra" className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">
+        {extra.title}
+      </h3>
+      {extra.node}
+    </section>
+  );
+
+  const title = openDim ? openDim.label : name;
 
   if (typeof document === "undefined") return null;
 
-  const resetOpenDim = openDim && isDimensionActive(openDim, filters) && (
-    <button type="button" onClick={() => onChange(resetDim(openDim, filters))} className={`${RESET_LINK} px-3 py-2`}>
-      Reset
-    </button>
-  );
+  const resetOpenDim =
+    openDim && live && openDim.cardinality === "multi" ? (
+      <span className="px-3">{showAll(openDim)}</span>
+    ) : (
+      openDim &&
+      isDimensionActive(openDim, filters) && (
+        <button
+          type="button"
+          onClick={() => onChange(resetDim(openDim, filters))}
+          className={`${RESET_LINK} px-3 py-2`}
+        >
+          Reset
+        </button>
+      )
+    );
   const showButton = (cls: string) => (
     <button
       type="button"
@@ -718,6 +857,80 @@ function Sheet<F>({
 
   // The panel's slot can go while it closes (a timeline row unmounting).
   if (inline && !slot) return null;
+  // The live panel: the open dimension, the others and the extra section side by
+  // side, in fewer columns as the panel narrows.
+  if (inline && slot && live) {
+    const beside = plain.filter((d) => d !== shownDim && standsBeside(d, filters));
+    const others = plain.filter((d) => d !== shownDim && !beside.includes(d));
+    const rest = openDim ? (
+      <div>
+        <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
+          <button
+            type="button"
+            onClick={leaveSub}
+            className={`${CTRL_GHOST} ${CTRL_OFF} -ml-2 size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
+            aria-label="Back to filters"
+            data-filter-sheet-back=""
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <h3 className="flex-1 truncate text-sm font-semibold">{openDim.label}</h3>
+          {resetOpenDim}
+        </div>
+        <div className="-mx-4 max-h-80 overflow-y-auto overscroll-contain">
+          <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} live noteless />
+        </div>
+      </div>
+    ) : (
+      beside.length + others.length + section.length > 0 && (
+        <div className="flex flex-col gap-5">
+          {/* The first row's name in line with the headings beside it. */}
+          {others.length + section.length > 0 && <ul className="-mt-3.5">{[...others, ...section].map(dimRow)}</ul>}
+          {beside.map((d) => (
+            <div key={d.id}>{inPlace(d)}</div>
+          ))}
+        </div>
+      )
+    );
+    const notes = new Set([shownDim, ...(openDim ? [openDim] : beside)].flatMap((d) => d?.panelNote ?? []));
+    const count = (shownDim ? (wideType ? 2 : 1) : 0) + (rest ? 1 : 0) + (extra ? 1 : 0);
+    const columns = ["", "", "@lg:grid-cols-2", "@lg:grid-cols-2 @3xl:grid-cols-3", "@lg:grid-cols-2 @3xl:grid-cols-4"][
+      count
+    ];
+    return createPortal(
+      <div
+        ref={panelRef}
+        id={regionId}
+        role="region"
+        aria-labelledby="filter-sheet-title"
+        className="@container [&_[data-display-switch]]:min-h-10 [&_[data-display-switch]]:py-2 [&_[data-filter-sheet-option]]:min-h-10 pt-4 pb-6 [--off-mark:var(--color-rb-500)] text-foreground"
+        data-filter-sheet="inline"
+        data-anatomy="N1.8"
+      >
+        <h2 id="filter-sheet-title" className="sr-only" data-anatomy="N1.8.2">
+          {name}
+        </h2>
+        <div className={`grid gap-x-10 gap-y-5 ${columns}`}>
+          {shownDim && <div className={`min-w-0 ${wideType ? "@3xl:col-span-2" : ""}`}>{optionsInPlace}</div>}
+          {shownDim ? (
+            <div className="flex min-w-0 flex-col gap-5 @3xl:contents">
+              {rest && <div className="min-w-0">{rest}</div>}
+              {extraSection}
+            </div>
+          ) : (
+            <>
+              {rest}
+              {extraSection}
+            </>
+          )}
+        </div>
+        {[...notes].map((note, i) => (
+          <PanelNote key={i} note={note} className="pt-5" />
+        ))}
+      </div>,
+      slot,
+    );
+  }
   if (inline && slot) {
     const sectionHead = <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{SECTION_TITLE}</h3>;
     const columns = section.length === 0 && !wideOptions ? "lg:grid-cols-2" : "lg:grid-cols-3";
@@ -727,19 +940,11 @@ function Sheet<F>({
         id={regionId}
         role="region"
         aria-labelledby="filter-sheet-title"
-        className={
-          inStrip
-            ? "pt-1 pb-4 text-foreground"
-            : "mt-3 rounded-2xl bg-raised p-6 text-foreground dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!"
-        }
+        className="mt-3 rounded-2xl bg-raised p-6 text-foreground dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!"
         data-filter-sheet="inline"
         data-anatomy="N1.8"
       >
-        <h2
-          id="filter-sheet-title"
-          className={inStrip ? "sr-only" : "pb-4 text-base font-semibold"}
-          data-anatomy="N1.8.2"
-        >
+        <h2 id="filter-sheet-title" className="pb-4 text-base font-semibold" data-anatomy="N1.8.2">
           Filters
         </h2>
         <div className={`grid gap-y-4 ${columns} lg:divide-x lg:divide-rb-200 dark:lg:divide-rb-800`}>
@@ -789,14 +994,7 @@ function Sheet<F>({
                 <ul className={LAST_ROW_OPEN}>{sectionB.map(dimRow)}</ul>
               </>
             )}
-            <div
-              className={`mt-auto flex items-center justify-end gap-4 ${
-                inStrip
-                  ? "pt-4 max-lg:sticky max-lg:z-10 max-lg:bottom-0 max-lg:-mb-4 max-lg:bg-(--glass-color) max-lg:py-3"
-                  : "pt-6"
-              }`}
-              data-anatomy="N1.8.8"
-            >
+            <div className="mt-auto flex items-center justify-end gap-4 pt-6" data-anatomy="N1.8.8">
               {anyActive && (
                 <button
                   type="button"
@@ -825,7 +1023,7 @@ function Sheet<F>({
         role="dialog"
         aria-modal="true"
         aria-labelledby="filter-sheet-title"
-        className="relative flex max-h-[88vh] flex-col rounded-t-2xl bg-raised text-foreground shadow-xl dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!"
+        className={`${live ? "[--off-mark:var(--color-rb-500)]" : ""} relative flex max-h-[88vh] flex-col rounded-t-2xl bg-raised text-foreground shadow-xl dark:bg-rb-900 [&_.overlay-search]:bg-raised! dark:[&_.overlay-search]:bg-rb-900!`}
         data-filter-sheet=""
         data-anatomy="N1.8"
       >
@@ -843,7 +1041,7 @@ function Sheet<F>({
               else closeSheet();
             }}
             className={`${CTRL_GHOST} ${CTRL_OFF} size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
-            aria-label={openDim ? "Back to filters" : "Close filters"}
+            aria-label={openDim ? "Back to filters" : `Close ${name.toLowerCase()}`}
             data-filter-sheet-back=""
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
@@ -857,10 +1055,13 @@ function Sheet<F>({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {openDim ? (
             <SwipeBack key={openDim.id} onBack={leaveSub}>
-              <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} />
+              <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} live={live} />
             </SwipeBack>
           ) : (
-            <ul className="px-4">{listItems}</ul>
+            <>
+              <ul className="px-4">{listItems}</ul>
+              {extraSection && <div className="px-4 pt-5 pb-3">{extraSection}</div>}
+            </>
           )}
         </div>
 
@@ -869,16 +1070,24 @@ function Sheet<F>({
           data-anatomy="N1.8.8"
           style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
         >
-          <button
-            type="button"
-            onClick={clearAll}
-            disabled={!anyActive}
-            className="flex-1 h-12 rounded-lg border border-rb-300 dark:border-rb-600 text-sm font-semibold text-foreground transition-colors hover:bg-rb-100 dark:hover:bg-rb-800 disabled:cursor-default disabled:text-rb-400 disabled:hover:bg-transparent dark:disabled:text-rb-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            data-filter-sheet-clear=""
-          >
-            Reset
-          </button>
-          {showButton("flex-1 h-12")}
+          {dimensions.length > 0 && (
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={!anyActive}
+              className="flex-1 h-12 rounded-lg border border-rb-300 dark:border-rb-600 text-sm font-semibold text-foreground transition-colors hover:bg-rb-100 dark:hover:bg-rb-800 disabled:cursor-default disabled:text-rb-400 disabled:hover:bg-transparent dark:disabled:text-rb-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              data-filter-sheet-clear=""
+            >
+              Reset
+            </button>
+          )}
+          {live ? (
+            <button type="button" onClick={apply} className={`flex-1 h-12 text-sm ${PRIMARY_BUTTON}`}>
+              Done
+            </button>
+          ) : (
+            showButton("flex-1 h-12")
+          )}
         </div>
       </div>
     </div>,
@@ -899,19 +1108,36 @@ function ToggleRow<F>({
   const opt = dim.options[0];
   const on = dim.get(filters).includes(opt.value);
   return (
+    <SwitchRow
+      label={dim.label}
+      on={on}
+      onPress={() => onChange(on ? resetDim(dim, filters) : dim.set(filters, [opt.value]))}
+      data-filter-sheet-row={dim.id}
+      data-anatomy="N1.8.5"
+    />
+  );
+}
+
+/** A name and its switch, across a row. */
+export function SwitchRow({
+  label,
+  on,
+  onPress,
+  ...hooks
+}: { label: string; on: boolean; onPress: () => void } & Record<`data-${string}`, string>) {
+  return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
-      onClick={() => onChange(on ? resetDim(dim, filters) : dim.set(filters, [opt.value]))}
+      onClick={onPress}
       className="flex w-full min-h-14 items-center gap-3 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-      data-filter-sheet-row={dim.id}
-      data-anatomy="N1.8.5"
+      {...hooks}
     >
-      <span className="text-sm">{dim.label}</span>
+      <span className="text-sm">{label}</span>
       <span
         className={`ml-auto inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-          on ? "bg-teal-700 dark:bg-teal-400" : "bg-rb-300 dark:bg-rb-600"
+          on ? "bg-teal-700 dark:bg-teal-400" : "bg-rb-300 dark:bg-(--off-mark,var(--color-rb-600))"
         }`}
         aria-hidden="true"
       >
@@ -1133,12 +1359,18 @@ function RangeRow<F>({
       <div className="-mx-4">
         <RangeControl dim={dim} filters={filters} onChange={onChange} wide flushRef={flushRef} />
       </div>
-      {dim.panelNote != null && (
-        <p className="pb-2 text-xs text-rb-500" data-prov-exempt="">
-          {dim.panelNote}
-        </p>
-      )}
+      <PanelNote note={dim.panelNote} className="pb-2" />
     </div>
+  );
+}
+
+/** A dimension's one line (`panelNote`), where it has one. */
+function PanelNote({ note, className }: { note: ReactNode; className: string }) {
+  if (note == null) return null;
+  return (
+    <p className={`${className} text-xs text-rb-500`} data-prov-exempt="">
+      {note}
+    </p>
   );
 }
 
@@ -1150,6 +1382,8 @@ function DimensionView<F>({
   onChange,
   onPicked,
   twoColumns = false,
+  live = false,
+  noteless = false,
 }: {
   dim: FilterDimension<F>;
   filters: F;
@@ -1157,16 +1391,31 @@ function DimensionView<F>({
   /** Unset where the options stand in the list, which a pick leaves as it is. */
   onPicked?: () => void;
   twoColumns?: boolean;
+  /** The options are what the list shows (the header's `live`). */
+  live?: boolean;
+  /** The panel draws the note, once for all its lists. */
+  noteless?: boolean;
 }) {
   const [query, setQuery] = useState("");
 
   const multi = dim.cardinality === "multi";
-  const selected = new Set(dim.get(filters));
+  const shows = live && multi;
+  const every = dim.options.map((o) => o.value);
+  const picked = dim.get(filters);
+  const selected = new Set(shows && picked.length === 0 ? every : picked);
+  /** Shows these alone; never none, which would empty the list. */
+  const show = (keeps: (v: string) => boolean) => {
+    const next = every.filter(keeps);
+    if (next.length > 0) onChange(dim.set(filters, next));
+  };
+  /** These are all that is shown: a press unticks nothing. */
+  const last = (values: string[]) => shows && every.every((v) => selected.has(v) === values.includes(v));
   const searchable = isOptionSearchable(dim.options.length);
   const narrowed = searchable ? narrowOptions(dim.options, query, (o) => selected.has(o.value)) : null;
   const rows = narrowed ? [...narrowed.matched, ...narrowed.alsoSelected] : dim.options;
 
   const pick = (value: string) => {
+    if (shows) return show((v) => (v === value ? !selected.has(v) : selected.has(v)));
     const cur = dim.get(filters);
     if (multi) {
       onChange(dim.set(filters, cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]));
@@ -1186,6 +1435,8 @@ function DimensionView<F>({
         checked={selected.has(opt.value)}
         onClick={() => pick(opt.value)}
         nested={multi && opt.parent != null}
+        onOnly={shows ? () => show((v) => v === opt.value) : undefined}
+        last={last([opt.value])}
       />
     );
     // An umbrella type's row above its first leg, as in the pill editor.
@@ -1201,7 +1452,10 @@ function DimensionView<F>({
           multi
           checked={on === legs.length}
           mixed={on > 0 && on < legs.length}
+          onOnly={shows ? () => show((v) => legs.includes(v)) : undefined}
+          last={last(legs)}
           onClick={() => {
+            if (shows) return show((v) => (legs.includes(v) ? on < legs.length : selected.has(v)));
             const cur = dim.get(filters).filter((v) => !legs.includes(v));
             onChange(dim.set(filters, on === legs.length ? cur : [...cur, ...legs]));
           }}
@@ -1223,7 +1477,7 @@ function DimensionView<F>({
       <div
         role="group"
         aria-label={dim.label}
-        className={`px-4 ${twoColumns ? "sm:grid sm:grid-cols-2 sm:gap-x-8" : ""}`}
+        className={`px-4 ${!twoColumns ? "" : live ? "@3xl:grid @3xl:grid-cols-2 @3xl:gap-x-10" : "sm:grid sm:grid-cols-2 sm:gap-x-8"}`}
       >
         {twoColumns ? (
           <>
@@ -1235,6 +1489,7 @@ function DimensionView<F>({
         )}
       </div>
       {narrowed && rows.length === 0 && <OptionSearchNote>No options match.</OptionSearchNote>}
+      {!noteless && <PanelNote note={dim.panelNote} className="px-4 pt-2" />}
       {narrowed && narrowed.hiddenMatches > 0 && (
         <OptionSearchNote>{optionCapNote(narrowed.matched.length, narrowed.matchCount)}</OptionSearchNote>
       )}
@@ -1250,7 +1505,13 @@ function SheetOption({
   mixed = false,
   nested = false,
   parentRow = false,
+  onOnly,
+  last = false,
 }: {
+  /** Keeps this option alone; the row then draws "Only". */
+  onOnly?: () => void;
+  /** The one option shown, which a press does not untick. */
+  last?: boolean;
   opt: FilterOptionDef;
   multi: boolean;
   checked: boolean;
@@ -1259,13 +1520,14 @@ function SheetOption({
   nested?: boolean;
   parentRow?: boolean;
 }): ReactNode {
-  return (
+  const row = (
     <button
       type="button"
       role={multi ? "checkbox" : "radio"}
       aria-checked={mixed ? "mixed" : checked}
+      aria-disabled={last || undefined}
       onClick={onClick}
-      className={`flex w-full min-h-12 items-center gap-3 border-b border-rb-200 dark:border-rb-800 py-2 ${nested ? "pl-7" : ""} text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+      className={`flex w-full min-h-12 items-center gap-3 border-b border-rb-200 dark:border-rb-800 py-2 ${nested ? "pl-7" : ""} ${last ? "cursor-default" : ""} text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
       data-filter-sheet-option={opt.value}
       data-pill-parent={parentRow ? "" : undefined}
       data-pill-nested={nested ? (opt.parent?.value ?? "") : undefined}
@@ -1273,7 +1535,7 @@ function SheetOption({
       {multi ? (
         <span
           className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors ${
-            checked || mixed ? "bg-rb-500" : "border-2 border-rb-400 dark:border-rb-600"
+            checked || mixed ? "bg-rb-500" : "border-2 border-rb-400 dark:border-(--off-mark,var(--color-rb-600))"
           }`}
           aria-hidden="true"
         >
@@ -1283,7 +1545,7 @@ function SheetOption({
       ) : (
         <span
           className={`inline-flex items-center justify-center w-5 h-5 rounded-full border-2 shrink-0 transition-colors ${
-            checked ? "border-rb-500" : "border-rb-400 dark:border-rb-600"
+            checked ? "border-rb-500" : "border-rb-400 dark:border-(--off-mark,var(--color-rb-600))"
           }`}
           aria-hidden="true"
         >
@@ -1291,11 +1553,29 @@ function SheetOption({
         </span>
       )}
       {opt.icon && <span className="shrink-0 flex items-center">{opt.icon}</span>}
-      <span className="flex-1 truncate">
+      <span className={`flex-1 truncate ${onOnly ? "pr-16" : ""}`}>
         {opt.label}
         {opt.suffix && <span className="ml-1.5 inline-flex align-middle">{opt.suffix}</span>}
       </span>
       {opt.meta && <span className="shrink-0 text-xs text-rb-500 tabular-nums">{opt.meta}</span>}
     </button>
+  );
+  if (!onOnly) return row;
+  return (
+    <div className="group/only relative">
+      {row}
+      {!last && (
+        // Quiet until the row is hovered or focused; always there on touch.
+        <button
+          type="button"
+          onClick={onOnly}
+          aria-label={`Only ${opt.label}`}
+          className="absolute inset-y-0 right-11 rounded px-2 text-xs font-medium text-rb-500 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 group-focus-within/only:opacity-100 group-hover/only:opacity-100 [@media(hover:hover)]:opacity-0"
+          data-filter-sheet-only={opt.value}
+        >
+          Only
+        </button>
+      )}
+    </div>
   );
 }

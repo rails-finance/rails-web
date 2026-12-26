@@ -786,6 +786,7 @@ export function AaveV3PoolPositionView({
                     }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                     read={timelineState === "failed" || timelineState === "unavailable" ? "failed" : flows.read}
+                    unread={flows.unread}
                     building={flows.building}
                     explanation={
                       <div className="space-y-2 text-sm text-rb-500">

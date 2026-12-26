@@ -79,7 +79,16 @@ const listWords = (xs: string[]) =>
 export function lifetimeFlowsStackContent(opts: {
   events: FlowEventsHelp | null;
   underBars?: boolean;
-  charts: { value: boolean; price: FlowPriceHelp | null; unit?: string; line?: string; activity?: string } | null;
+  charts: {
+    value: boolean;
+    price: FlowPriceHelp | null;
+    unit?: string;
+    line?: string;
+    atLeast?: string;
+    /** What the collateral leaves out on some days, and why. */
+    leaves?: { what: string; why: string };
+    activity?: string;
+  } | null;
 }): LearnMoreContent {
   const { events, charts, underBars } = opts;
   const details: { bold: string; text: string }[] = [];
@@ -87,6 +96,16 @@ export function lifetimeFlowsStackContent(opts: {
     details.push({
       bold: "The value line",
       text: `${charts.line ?? `collateral and debt in ${charts.unit ?? "USD"}`} at each day's close.`,
+    });
+  if (charts?.value && charts.atLeast)
+    details.push({
+      bold: "The debt line",
+      text: `what the events show was owed at each day's close; the debt was at least this. ${charts.atLeast}`,
+    });
+  if (charts?.value && charts.leaves)
+    details.push({
+      bold: "The collateral line",
+      text: `on some days it is drawn without ${charts.leaves.what}, with an asterisk by the bar. ${charts.leaves.why}`,
     });
   const price = charts?.price;
   if (price)

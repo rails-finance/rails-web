@@ -10,6 +10,7 @@
 // the panel to the timeline (components/shared/flow-focus-context.tsx).
 
 import { useEffect, useMemo, useState } from "react";
+import { decimalsWere } from "@/lib/shared/decimals-unread";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -65,6 +66,8 @@ export function pwnFlowLoan(v: PwnPositionView | null): PwnFlowLoan | null {
 export function usePwnFlows(p: PwnFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
   focus: FlowFocusValue;
   facts: PwnFlowFacts | null;
   replay: PwnFlowReplay | null;
@@ -118,12 +121,18 @@ export function usePwnFlows(p: PwnFlowsInput): {
   const timeline = useMemo(() => (replay && now != null ? pwnFlowTimeline(replay, { now }) : null), [replay, now]);
   const focusEvents = useMemo(() => (replay && timeline ? pwnFocusEvents(replay) : []), [replay, timeline]);
   const facts = useMemo(() => (replay && now != null ? pwnFlowFacts(replay, now) : null), [replay, now]);
+  // An amount with no scale draws nothing.
+  const unscaled = [p.view?.collateral, p.view?.credit].flatMap((a) =>
+    a?.decimalsUnread ? [{ label: a.symbol }] : [],
+  );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : now == null || p.view == null
-        ? "reading"
-        : "done";
+      : unscaled.length > 0
+        ? "failed"
+        : now == null || p.view == null
+          ? "reading"
+          : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts, replay };
+  return { timeline, read, ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}), focus, facts, replay };
 }

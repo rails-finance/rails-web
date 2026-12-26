@@ -18,7 +18,7 @@ export const loadSkyPosition = cache(async (holder: string) => {
   const [timeline, days, rates, asOf] = await Promise.all([
     readSkyTimeline(holder, { limit: TIMELINE_ROWS }, readerIp),
     readSkyFlowsDaily(holder, readerIp),
-    readSkyRates(readerIp).catch(() => null),
+    readSkyRates(readerIp, { inputs: true }).catch(() => null),
     withSkyDrip(position.asOf),
   ]);
   // A history longer than the drawn window: the first event's time, for the
@@ -27,5 +27,8 @@ export const loadSkyPosition = cache(async (holder: string) => {
     timeline.total > timeline.events.length && position.data.activity.firstTimestamp == null
       ? await readSkyTimeline(holder, { limit: 1, order: "asc" }, readerIp).catch(() => null)
       : null;
+  // The chart starts the day before the first event, so the page carries no earlier day.
+  const from = days?.[0]?.day;
+  if (rates && from != null) rates.chiDaily = rates.chiDaily.filter((c) => c.day >= from - 1);
   return { position, timeline, days, rates, asOf, firstAt: first?.events[0]?.timestamp ?? null };
 });

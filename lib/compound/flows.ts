@@ -56,7 +56,8 @@ import type { CometFactor } from "@/lib/compound/at-block-prices";
 import { formatDate } from "@/lib/date";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
-import type { BaseActivityEvent, CompoundEventType } from "@/lib/shared/types/event-shape";
+import { unreadToken } from "@/lib/shared/decimals-unread";
+import type { BaseActivityEvent, CompoundEventType, UnreadToken } from "@/lib/shared/types/event-shape";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
 
 const DAY_S = 86_400;
@@ -109,6 +110,8 @@ export interface CompoundFlowEvent {
   /** The token the row moved (lowercased address), and its symbol. */
   token: string;
   symbol: string;
+  /** The collateral's decimals were not read: the row's amounts have no scale. */
+  unread?: UnreadToken;
   /** The row's signed amount, in the token. */
   delta: number;
   /** `delta` in every digit, as the row states it. */
@@ -177,6 +180,7 @@ export function compoundFlowEvents(
     const c = e.context.data;
     const flow = e.flows?.find((f) => f.tokenSymbol === c.assetSymbol) ?? e.flows?.[0];
     const token = c.isBase ? base : (flow?.token ?? `symbol:${c.assetSymbol}`).toLowerCase();
+    const unread = c.isBase ? undefined : (unreadToken(e, token) ?? unreadToken(e, c.assetSymbol));
     return {
       id: e.id,
       ts: e.timestamp,
@@ -186,6 +190,7 @@ export function compoundFlowEvents(
       isBase: c.isBase,
       token,
       symbol: c.assetSymbol,
+      ...(unread ? { unread } : {}),
       delta: num(c.assetsDelta) ?? 0,
       deltaExact: c.assetsDelta,
       baseAfter: num(c.baseAfter),
@@ -1149,7 +1154,7 @@ export function compoundFlowWords(
 
 /** Each side's assets once a transaction had run, in tokens, with the
  *  prices at its last row, and their dollars. */
-function sideAt(rp: CompoundFlowReplay, r: CompoundReplayed | null, side: FlowSide): SideAsset[] {
+export function sideAt(rp: CompoundFlowReplay, r: CompoundReplayed | null, side: FlowSide): SideAsset[] {
   if (!r) return [];
   const out: SideAsset[] = [];
   // A token the reads never priced has no price: never $0 (ui-jobs 743).
@@ -1239,6 +1244,18 @@ export function compoundFocusEvents(rp: CompoundFlowReplay): FocusEvent[] {
 
 const TX_GROUPS = new WeakMap<CompoundReplayed[], Map<string, CompoundReplayed[]>>();
 const ROW_AT = new WeakMap<CompoundReplayed[], Map<string, number>>();
+
+const UNREAD = new WeakMap<CompoundReplayed[], NonNullable<CompoundReplayed["ev"]["unread"]>[]>();
+
+/** The history's tokens with unread decimals: one list for the page's cards. */
+export function replayedUnread(replayed: CompoundReplayed[]) {
+  let tokens = UNREAD.get(replayed);
+  if (!tokens) {
+    tokens = [...new Map(replayed.flatMap(({ ev: { unread: t } }) => (t ? [[t.address, t] as const] : []))).values()];
+    UNREAD.set(replayed, tokens);
+  }
+  return tokens;
+}
 
 /** Where the replay holds an event, -1 where it does not: one index for the
  *  page's cards. */

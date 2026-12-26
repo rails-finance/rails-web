@@ -33,6 +33,8 @@ export interface AaveV3ReserveSummary {
    *  answer). `decimals` then holds a placeholder, so the raw balance has no
    *  known scale and the card states no amount for this reserve. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
 }
 
 export interface AaveV3PositionRow {

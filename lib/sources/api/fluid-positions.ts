@@ -10,6 +10,8 @@
 // No frontend RPC here — the overlay is maintained server-side by the
 // fluid-backfill worker; this transform only shapes rows.
 
+import { fluidLegDecimals, FLUID_UNNAMED, FLUID_UNSCALED } from "@/lib/fluid/asset-catalog";
+
 export type FluidPositionStatus = "open" | "closed";
 
 export interface FluidPositionSummary {
@@ -34,7 +36,9 @@ export interface FluidPositionSummary {
    *  serve the latest life's answers for every life. */
   lastLifeLiquidated: boolean;
   fullyLiquidated: boolean;
-  /** Σ replay lane (impacts included), human-readable token units. */
+  /** Σ replay lane (impacts included), human-readable token units. This and
+   *  each amount below read `FLUID_UNSCALED` where the side's decimals were
+   *  not read. */
   colNet: string;
   debtNet: string;
   /** Settled overlay at head (vault resolver truth) — null when absent
@@ -111,9 +115,9 @@ export interface RawFluidPositionRow {
 }
 
 const ZERO = BigInt(0);
-const SHARES_DECIMALS = 18;
 
-function fmtUnits(rawStr: string | null, decimals: number): string {
+/** `FLUID_UNSCALED` where the amount is not 0 and its decimals were not read. */
+function fmtUnits(rawStr: string | null, decimals: number | null): string {
   if (rawStr == null || rawStr === "") return "0";
   let raw: bigint;
   try {
@@ -121,6 +125,8 @@ function fmtUnits(rawStr: string | null, decimals: number): string {
   } catch {
     return "0";
   }
+  if (raw === ZERO) return "0";
+  if (decimals == null) return FLUID_UNSCALED;
   const neg = raw < ZERO;
   const a = neg ? -raw : raw;
   if (decimals <= 0) return `${neg ? "-" : ""}${a.toString()}`;
@@ -134,15 +140,15 @@ const tsOrNull = (v: string | null): number | null => (v != null ? Number(v) : n
 
 export function buildFluidPositionRows(rows: RawFluidPositionRow[]): FluidPositionSummary[] {
   return rows.map((r) => {
-    const supplyDec = r.supply_decimals ?? SHARES_DECIMALS;
-    const borrowDec = r.borrow_decimals ?? SHARES_DECIMALS;
+    const supplyDec = fluidLegDecimals(r.vault_type, "supply", r.supply_decimals);
+    const borrowDec = fluidLegDecimals(r.vault_type, "borrow", r.borrow_decimals);
     return {
       nftId: r.nft_id,
       vault: r.vault,
       vaultId: r.vault_id,
       vaultType: r.vault_type,
-      supplySymbol: r.supply_symbol,
-      borrowSymbol: r.borrow_symbol,
+      supplySymbol: r.supply_symbol ?? (supplyDec == null ? FLUID_UNNAMED.supply : null),
+      borrowSymbol: r.borrow_symbol ?? (borrowDec == null ? FLUID_UNNAMED.borrow : null),
       supplyPoolPair:
         r.supply_pool_token0_symbol != null && r.supply_pool_token1_symbol != null
           ? [r.supply_pool_token0_symbol, r.supply_pool_token1_symbol]

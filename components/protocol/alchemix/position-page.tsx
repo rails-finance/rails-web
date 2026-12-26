@@ -5,7 +5,7 @@
 // the page has read; and one event of it at the event's address.
 
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   FlowsText,
   type LendingPageServed,
@@ -13,6 +13,7 @@ import {
 } from "@/components/shared/position-page/lending-position-page";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
 import { AlchemixFlowsNote } from "@/components/protocol/alchemix/alchemix-flows-note";
+import { blockTxs, useAlchemixReadAfter } from "@/components/protocol/alchemix/read-after";
 import { AlchemixTerms } from "@/components/protocol/alchemix/alchemix-terms";
 import { AlchemixV2EventCard, type AlchemixV2Event } from "@/components/protocol/alchemix/v2-event-card";
 import type { AlchemistPositionState } from "@/hooks/useAlchemistPosition";
@@ -59,6 +60,15 @@ export function AlchemixPositionPage({
   // An ended position's rows stop at its end while the market's redemptions go
   // on. An open one's run to the last block indexed, so it states nothing.
   const over = ended ? state.endedWindow : null;
+  const before = state.beforeByBlock;
+  const unit = flows.timeline?.unit;
+  const decimals = state.flowUnder?.decimals ?? 0;
+  const after = useAlchemixReadAfter(
+    useMemo(
+      () => (unit ? { unit, decimals, before, txsAt: blockTxs(alchemistEvents), mytSymbol, coords } : null),
+      [unit, decimals, before, alchemistEvents, mytSymbol, coords],
+    ),
+  );
   const around = (list: ReactNode) => (
     <AlchemixReadingsBeforeContext.Provider value={state.beforeByBlock}>
       <AlchemixReadingsInOrderContext.Provider value={state.readingList}>
@@ -78,6 +88,7 @@ export function AlchemixPositionPage({
         read: flows.read,
         timeline: flows.timeline,
         over: flows.over,
+        after,
         levels,
         explanation: (
           <FlowsText>

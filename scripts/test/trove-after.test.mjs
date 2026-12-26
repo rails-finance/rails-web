@@ -25,7 +25,7 @@ test("two events of one transaction each state their debt", () => {
 
 test("no price at the block, or a row with no balances, gives the reason", () => {
   assert.deepEqual(got.none, [
-    { status: "none", why: "no price for its collateral" },
+    { status: "none", unpriced: ["WETH"] },
     { status: "none", why: "not stated by this event" },
   ]);
 });

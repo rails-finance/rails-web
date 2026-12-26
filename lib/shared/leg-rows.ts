@@ -43,6 +43,8 @@ export interface PricedLeg {
   amount: number | string;
   /** USD per token. */
   price: number;
+  /** Where this balance comes from, where that is not where the rest do. */
+  read?: { note: string };
 }
 
 /** "balance × oracle price", over one asset or the sum of several. */
@@ -62,7 +64,7 @@ export function pricedLegs(
           value: `${typeof l.amount === "string" ? formatExactDecimal(l.amount) : allDigits(l.amount)} ${l.symbol}`,
           kind: "chain",
           ...(note.amountClass ? { pclass: note.amountClass } : {}),
-          note: note.amount,
+          note: l.read?.note ?? note.amount,
           ...dust,
         },
         {

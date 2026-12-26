@@ -122,7 +122,7 @@ const dateButton = (page) => page.locator("[data-date-control]").first();
  *  button's rest label, so the checks below read as they did). */
 const dateLabel = async (page) => {
   const pill = page.locator('[data-filter-pill="Date"]').first();
-  if ((await pill.getAttribute("data-pill-state")) === "unset") return "Dates";
+  if ((await pill.count()) === 0 || (await pill.getAttribute("data-pill-state")) === "unset") return "Dates";
   return (await pill.locator("span.font-semibold").first().innerText()).trim();
 };
 

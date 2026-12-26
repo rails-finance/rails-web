@@ -139,6 +139,25 @@ test("the Explanation says nothing of the whole debt, and gives the reason once"
   assert.deepEqual(now("aaveLiquidation").slice(1), ["The health factor had fallen below 1.", why]);
   // The debt it is said to clear is the one the live read finds.
   assert.deepEqual(now("aaveSameAsset"), ["Repaid 100 USDC of the account's debt.", whyIn("USDC")]);
+  assert.deepEqual(was("sparkCleared").slice(1), [
+    "The account's USDC debt is cleared in full.",
+    "With no debt left, the account has no health factor and cannot be liquidated.",
+  ]);
+  // The USDC the events state is repaid; the account still owes the other debt.
+  assert.deepEqual(now("sparkCleared"), [...was("sparkCleared").slice(0, 2), why]);
+  assert.deepEqual(now("sparkSameAsset"), ["Repaid 100 USDC of the account's debt.", whyIn("USDC")]);
+  assert.equal(
+    was("sparkSafer")[1],
+    "Collateral value could now fall 50% against the debt before liquidation, up from 20%.",
+  );
+  assert.deepEqual(now("sparkSafer"), [was("sparkSafer")[0], why]);
+  assert.equal(was("sparkClosed")[1], "This closed the position: the account holds nothing and owes nothing.");
+  assert.deepEqual(now("sparkClosed"), [was("sparkClosed")[0], why]);
+  assert.match(was("sparkLiquidation").join(" "), /health factor was 0\.98.*back to 1\.30/);
+  assert.deepEqual(now("sparkLiquidation").slice(1), [
+    "The account's health factor had fallen below 1, so anyone could liquidate it.",
+    why,
+  ]);
   const loan = whyIn("USDC", "position");
   assert.deepEqual(now("morphoRepaid"), ["Repaid 10 USDC of the position's debt.", loan]);
   assert.deepEqual(now("morphoClosed"), ["Withdrew 1 WETH of collateral from the position.", loan]);
@@ -148,7 +167,8 @@ test("the Explanation says nothing of the whole debt, and gives the reason once"
   assert.deepEqual(now("v2First"), [was("v2First")[0], whyIn("USDC")]);
   // An event that said nothing of the whole debt reads as it did, and so does
   // one whose log states the debt.
-  for (const k of ["aaveSafe", "morphoSupply", "v2Other", "v2Cleared"]) assert.deepEqual(now(k), was(k), k);
+  for (const k of ["aaveSafe", "morphoSupply", "v2Other", "v2Cleared", "sparkUnread"])
+    assert.deepEqual(now(k), was(k), k);
 });
 
 test("a group's Explanation gives the reason in place of what the debt went from and to", () => {

@@ -48,6 +48,7 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { readerOfEvents } from "@/lib/shared/place-of-events";
 import { groupedOf, usePlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import {
@@ -128,6 +129,8 @@ interface CompoundV2PositionViewProps {
   fixtureChain?: CompoundV2ChainResponse | null;
   /** The same fixture's oracle prices. */
   fixturePrices?: CompoundV2FixturePrices;
+  /** Every event of a fixture the page opens by place, ascending. */
+  fixtureLife?: BaseActivityEvent[];
 }
 
 export default function CompoundV2PositionView({
@@ -145,6 +148,7 @@ export default function CompoundV2PositionView({
   initialPositionsFailed = false,
   fixtureChain,
   fixturePrices,
+  fixtureLife,
 }: CompoundV2PositionViewProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
@@ -168,7 +172,13 @@ export default function CompoundV2PositionView({
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
   const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace, onEventPage) : null));
-  const list = usePlacedTimeline({ seed: initialPlace, path: "/api/compound-v2/timeline/place", params: { wallet } });
+  const [reader] = useState(() => fixtureLife && readerOfEvents(fixtureLife));
+  const list = usePlacedTimeline({
+    seed: initialPlace,
+    path: "/api/compound-v2/timeline/place",
+    params: { wallet },
+    reader,
+  });
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "compound-v2",
     position: wallet || null,
@@ -268,6 +278,7 @@ export default function CompoundV2PositionView({
   // fetches the whole history at click time rather than handing over the
   // window under a whole-history filename.
   const fetchAllHistory = useCallback(async () => {
+    if (fixtureLife) return { events: fixtureLife.filter(isCompoundV2Event), missing: 0 };
     const res = await fetchCompoundV2Timeline(wallet);
     const served = (res.events ?? []).filter(isCompoundV2Event);
     // The proxy's page cap, passed through rather than absorbed: a download

@@ -16,6 +16,7 @@
 
 import { allDigits, pricedLegs, type PricedLeg } from "@/lib/shared/leg-rows";
 import { laneBalanceRows, laneInterestRows, transferRows, type LaneRow } from "@/lib/aave-family/lane-rows";
+import { readRowsNote, type ReserveRead } from "@/lib/aave-family/reserve-read";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { SPARK_ADDRESSES } from "./asset-catalog";
@@ -341,15 +342,17 @@ export const sparkPeakBorrowProv = (sym: string): Provenance => ({
 /** SparkLend IAaveOracle — the same oracle the Pool reads to price collateral. */
 const SPARK_ORACLE = { name: "SparkLend IAaveOracle", address: SPARK_ADDRESSES.ORACLE };
 
+export type SparkPricedLeg = PricedLeg & { read?: ReserveRead };
+
 /** On-chain-oracle USD for a card/tower total. Both legs are on-chain — the
  *  chain-state token balance and SparkLend's own oracle price (getAssetPrice) — so
  *  the product is chain-derived and stays in the chain-state view (unlike a
  *  DefiLlama market cache). Mirrors Compound's `compoundUsdProvOnchain`. */
-export const sparkUsdProvOnchain = (what: string, legs: readonly PricedLeg[]): Provenance => ({
+export const sparkUsdProvOnchain = (what: string, legs: readonly SparkPricedLeg[]): Provenance => ({
   kind: "chain-derived",
   // Both legs on-chain; the oracle price is the furthest class, so it leads.
   pclass: "oracle",
-  summary: `${what} valued in USD from SparkLend's own on-chain oracle — the chain-state token balance multiplied by the same IAaveOracle price the Pool reads to price collateral (\`getAssetPrice\`, 8-dec USD).`,
+  summary: `${what} valued in USD from SparkLend's own on-chain oracle — the chain-state token balance multiplied by the same IAaveOracle price the Pool reads to price collateral (\`getAssetPrice\`, 8-dec USD).${legs.some((l) => l.read) ? ` ${readRowsNote(legs)}` : ""}`,
   contract: SPARK_ORACLE,
   via: "chain balance × on-chain oracle price",
   ...pricedLegs(legs, { amount: "the position's balance", price: "IAaveOracle getAssetPrice" }),
