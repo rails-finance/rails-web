@@ -1091,9 +1091,9 @@ trove_words:
   first_view_history_redeemed: |-
     It was redeemed {times}, clearing {debt_cleared} of its debt
   first_view_history_interest_open: |-
-    It has been charged {interest} of interest
+    It has been charged {interest} of interest and fees
   first_view_history_interest_closed: |-
-    It paid {interest} of interest
+    It paid {interest} of interest and fees
   first_view_history_rate_changes: |-
     It changed its interest rate {times}
   first_view_history_rate_changes_joined: |-

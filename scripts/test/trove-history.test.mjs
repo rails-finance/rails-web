@@ -245,13 +245,13 @@ const PEAK = "Its collateral peaked at 193.63 WETH and its debt at 190.1K BOLD."
 test("an open Trove's history ends on today's values; a peak that prints as today's is left out", () => {
   assert.equal(
     summaryOf("sample").text,
-    `${OPENED} ${PEAK} It has been charged 7.6K BOLD of interest and changed its interest rate 5 times. ` +
+    `${OPENED} ${PEAK} It has been charged 7.6K BOLD of interest and fees and changed its interest rate 5 times. ` +
       "Today it holds 133.13 WETH of collateral and 97.0K BOLD of debt; its LTV is 49.6% and its interest rate is 5.2%.",
   );
   assert.equal(
     summaryOf("sample2").text,
     "This Trove on Liquity V2 (WETH branch) opened on 19 Nov 2026 with 20.38 WETH of collateral and 26.8K BOLD of debt. " +
-      "It has been charged 164.41 BOLD of interest and changed its interest rate 4 times. " +
+      "It has been charged 164.41 BOLD of interest and fees and changed its interest rate 4 times. " +
       "Today it holds 25.76 WETH of collateral and 26.9K BOLD of debt; its LTV is 70.7% and its interest rate is 0.5%.",
   );
 });
@@ -259,11 +259,11 @@ test("an open Trove's history ends on today's values; a peak that prints as toda
 test("a closed Trove's history ends on how and when it ended", () => {
   assert.equal(
     summaryOf("closed").text,
-    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and changed its interest rate 5 times. It closed on 16 Dec 2026.`,
+    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. It closed on 16 Dec 2026.`,
   );
   assert.equal(
     summaryOf("liquidated").text,
-    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and changed its interest rate 5 times. ` +
+    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. ` +
       "It was liquidated on 16 Dec 2026, which cleared 97.0K BOLD of debt and seized 128.91 WETH of collateral, " +
       "leaving 4.22 WETH for the owner to claim.",
   );
@@ -320,7 +320,7 @@ test("a redemption and a delegate join render on the redeemed fixture", () => {
   assert.equal(
     summaryOf("redeemed").text,
     `${OPENED} ${PEAK} It was redeemed once, clearing 20.0K BOLD of its debt. ` +
-      "It has been charged 7.6K BOLD of interest, changed its interest rate 5 times and joined a delegate's batch once. " +
+      "It has been charged 7.6K BOLD of interest and fees, changed its interest rate 5 times and joined a delegate's batch once. " +
       "Today it holds 119.60 WETH of collateral and 77.0K BOLD of debt; its LTV is 43.8% and its interest rate is 4.5%.",
   );
 });
