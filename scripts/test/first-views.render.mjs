@@ -1088,6 +1088,8 @@ const poolReserve = (symbol, address, decimals, debt) => ({
   debtBalanceRaw: String(debt) + "0".repeat(decimals),
 });
 const owedChain = { ...sparkChain, reserves: [poolReserve("USDC", USDC, 6, 12000)] };
+const bothOwedChain = { ...owedChain, totalDebtUsd: 24000 };
+const NO_USDC = { [WETH]: 3000, [DAI]: 1 };
 const v2Owed = {
   ...v2Chain,
   markets: v2Chain.markets.map((m) => (m.market === "dai" ? { ...m, borrowBalanceRaw: "12000" + "0".repeat(18) } : m)),
@@ -1846,6 +1848,11 @@ process.stdout.write(
       events: [rowOf(24_400_001, { reserve: WETH, supplyAfter: "10" })],
     }),
     sparkUnlisted: spark(sparkView({ borrows: [] }), owedChain),
+    // 12,000 DAI by its events and 12,000 USDC by the read alone, priced and not.
+    aaveUnlistedPriced: aaveOpen({}, bothOwedChain),
+    sparkUnlistedPriced: spark(sparkView(), bothOwedChain),
+    aaveUnlistedUnpriced: aaveOpen({ priceByAddress: NO_USDC }, bothOwedChain),
+    sparkUnlistedUnpriced: spark(sparkView({ priceByAddress: NO_USDC }), bothOwedChain),
     sparkUnlistedClosed: spark(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null }),
       owedChain,

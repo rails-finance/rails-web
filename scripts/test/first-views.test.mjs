@@ -1440,6 +1440,28 @@ test("with a debt only the read finds, the figures resting on the debt are the r
   assert.match(got.aaveUnlistedSecond.text, /Average borrow rate [^$]*price unavailable|Borrow rate price unavailable/);
 });
 
+test("Aave V3, SparkLend: a debt only the read finds is counted in the headline and the summary, and named", () => {
+  // 12,000 DAI the events show and 12,000 USDC they do not, each at $1.
+  for (const name of ["aaveUnlistedPriced", "sparkUnlistedPriced"]) {
+    has(name, "$24.0K The Pool reads a debt of 12.0K USDC");
+    has(name, "of collateral and $24.0K of debt.");
+    lacks(name, "$12,000");
+  }
+  // The debt alone: its amount and its dollars.
+  for (const name of ["aaveUnlisted", "sparkUnlisted"]) {
+    has(name, "12.0K 12,000 USDC $12,000.00 The Pool reads");
+    has(name, "of collateral and 12.0K 12,000 USDC of debt.");
+  }
+  // With no price for it, both debts in their tokens and no dollars; the Pool's health factor counts both.
+  for (const name of ["aaveUnlistedUnpriced", "sparkUnlistedUnpriced"]) {
+    has(name, "12.0K 12,000 DAI 12.0K 12,000 USDC The Pool reads a debt of 12.0K USDC");
+    has(name, "price unavailable");
+    has(name, "Its health factor is 2.06");
+    lacks(name, "$24.0K");
+    lacks(name, "$12,000");
+  }
+});
+
 /** The summary's words; the parts read only by a screen reader left out. */
 const summaryOf = (html) =>
   (html.match(/data-first-view-summary=""[^>]*>(.*?)<\/p>/s)?.[1] ?? "")
