@@ -150,7 +150,7 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       chargedTip: (fees) =>
         n.interestFree
           ? `The borrowing fees added to the debt when the Trove borrowed. ${n.protocol} charges no interest.`
-          : "The interest and delegate fees the debt built between the Trove's events, as its Lifetime flows replay them." +
+          : "The interest and management fees the debt built between the Trove's events, as its Lifetime flows replay them." +
             (fees ? ` It also paid ${fees} ${n.debtSymbol} of upfront fees when it borrowed.` : ""),
       unsplit: "Not shown: an event's debt moved with no operation row to separate the interest from it.",
       feesUnread: "Not shown: the borrowing fee of one of the Trove's draws was not read.",

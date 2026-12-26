@@ -239,7 +239,7 @@ export function LiquityFlowsExplanation({
           {costs.totalUpfrontFees > 0 && (
             <ExplainBullet>Upfront Borrowing Fees {tok(costs.totalUpfrontFees, debt)}</ExplainBullet>
           )}
-          {f.delegateFees > 0 && <ExplainBullet>Delegate fees {tok(f.delegateFees, debt)}</ExplainBullet>}
+          {f.delegateFees > 0 && <ExplainBullet>Management fees {tok(f.delegateFees, debt)}</ExplainBullet>}
         </ExplainGroup>
       )}
       {redemption && redemption.totalDebtCleared > 0 && (

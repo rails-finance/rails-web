@@ -3,7 +3,7 @@
 // interest and fees, the rate changes and delegate joins, the last rate and
 // the event that emptied it. Read from the Lifetime flows replay
 // (`replayLiquity`), so the page states one interest figure: the interest
-// and delegate fees the replay finds between the Trove's recorded events.
+// and management fees the replay finds between the Trove's recorded events.
 // A Liquity V1 wallet can open again after a close; the life is the last.
 
 import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
@@ -23,7 +23,7 @@ export interface FamilyLife {
   /** Null where the Trove was not liquidated; `debtCleared` null where the
    *  liquidation carries no operation row. */
   liquidated: { event: LiquityFlowEvent; debtCleared: number | null; collSeized: number; surplus: number } | null;
-  /** The interest and delegate fees the debt built between the life's
+  /** The interest and management fees the debt built between the life's
    *  events; null where an event's debt moved with no operation row to split
    *  the act from the interest. */
   interest: number | null;

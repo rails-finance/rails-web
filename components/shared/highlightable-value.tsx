@@ -21,7 +21,7 @@ const CARD_MIRRORED_TYPES: ReadonlySet<ValueType> = new Set<ValueType>([
   "debt",
   "interestRate",
   // The trove card's costs line now surfaces the annual base-interest cost
-  // ("Costs: ~595.18 year") and the delegate fee rate ("+0.3%"), so both lift
+  // ("Costs: ~595.18 year") and the management fee rate ("+0.3%"), so both lift
   // to the mirrored bold+foreground style. The per-day and BOLD/yr fee figures
   // the card omits stay muted body tone.
   "annualInterest",

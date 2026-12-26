@@ -982,11 +982,14 @@ function liquityPriceMarks(
     ...(o.family === "v1" ? { interest: false } : {}),
     ...(fork ? { mcrAt: (ts: number) => forkMcrAt(fork, { timestamp: ts }) } : {}),
   });
-  // The how-to-read says where a level cut short by the shutdown ends.
+  // The how-to-read says where a level cut short by the shutdown ends, or that
+  // a level running on past it takes no more interest.
   const shutWords =
     level?.end === "shutdown" && o.shutdownAt != null
       ? ` It ends on ${formatDate(o.shutdownAt)}, when the branch shut down.`
-      : "";
+      : level?.end === "today" && o.shutdownAt != null
+        ? ` Interest stopped on ${formatDate(o.shutdownAt)}, when the branch shut down.`
+        : "";
   const mcrPct = getLiquidationThreshold(collateralType);
   const v1 = o.family === "v1";
   const firstDay = Math.floor(replayed[0].ev.ts / DAY_S);

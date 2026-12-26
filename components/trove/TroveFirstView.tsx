@@ -341,6 +341,9 @@ export function TroveFirstView({
   const deprecation = open ? getBatchManagerDeprecation(trove.batch.manager) : null;
   const rateText = open ? pct(rate) : "—";
 
+  const contractPriced =
+    shutDown && price != null ? ` ${troveWords("first_view_tip_contract_price", { coll_symbol: collSymbol })}` : "";
+
   const slots: FirstViewSlots = {
     hook: "trove-first-view",
     noun: POSITION_NOUN["liquity-v2"],
@@ -457,7 +460,7 @@ export function TroveFirstView({
                   ltvText
                 ),
             })),
-        tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
+        tip: `${maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown")}${contractPriced}`,
       },
       {
         label: troveWords("first_view_rate"),
@@ -508,11 +511,11 @@ export function TroveFirstView({
         ...(liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
         tip:
           liqPrice != null && price != null
-            ? troveWords("first_view_tip_drop_priced", {
+            ? `${troveWords("first_view_tip_drop_priced", {
                 coll_symbol: collSymbol,
                 liq_price: usd(liqPrice),
                 price_now: usd(price),
-              })
+              })}${contractPriced}`
             : troveWords("first_view_tip_drop", { coll_symbol: collSymbol }),
       },
       {

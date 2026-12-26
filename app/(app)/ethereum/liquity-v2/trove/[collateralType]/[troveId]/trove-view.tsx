@@ -619,6 +619,7 @@ export default function TroveView({
     liveState: liveState ?? fixtureState ?? undefined,
     surplusClaimed: surplusState?.claimed != null,
     batched: troveData?.batch?.isMember === true,
+    shutDown: shutdown != null,
   });
 
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - liquityEvents.length) : 0;

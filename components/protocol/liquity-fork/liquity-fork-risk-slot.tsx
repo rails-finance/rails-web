@@ -102,9 +102,9 @@ export function liquityForkPanelColumns(
       kind: "derived",
       summary:
         feePct > 0
-          ? "Estimated cost per year. The recorded debt times the annual interest rate plus the delegate's fee rate. It is a year's cost at today's rates; the rates can change."
+          ? "Estimated cost per year. The recorded debt times the annual interest rate plus the delegate's management fee rate. It is a year's cost at today's rates; the rates can change."
           : "Estimated interest cost per year. The recorded debt times the annual interest rate, both read live. It is a year's interest at today's rate; the rate can change.",
-      formula: feePct > 0 ? "recorded debt × (rate + delegate fee) ÷ 100" : "recorded debt × rate ÷ 100",
+      formula: feePct > 0 ? "recorded debt × (rate + management fee) ÷ 100" : "recorded debt × rate ÷ 100",
       inputs: [
         {
           label: "recorded debt",
@@ -123,7 +123,7 @@ export function liquityForkPanelColumns(
         ...(feePct > 0
           ? [
               {
-                label: "delegate fee",
+                label: "management fee",
                 value: `${formatExact(feePct)}%`,
                 kind: "chain" as const,
                 note: "the batch's most recent BatchUpdated log",

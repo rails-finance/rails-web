@@ -86,6 +86,7 @@ export function ShutdownBullet({
               claimed. The shutdown is permanent.
             </>
           ) : null}
+          {protocol === "liquity-v2" ? <> The contract&rsquo;s price can differ from the market&rsquo;s.</> : null}
         </>
       )}
     </span>

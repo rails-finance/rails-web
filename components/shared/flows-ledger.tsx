@@ -725,7 +725,7 @@ function buildSide(
   });
   gainLines.forEach((l) => rows.push(eventlessRow(l, "+", { swatchClass: opts.gainSolid })));
   lossLines.forEach((l) => rows.push(eventlessRow(l, "−", { swatchStyle: flowPattern(l, LIQUIDATION_PATTERN) })));
-  // Cost rows (Liquity V2: upfront + delegate fees) — further accrual sitting
+  // Cost rows (Liquity V2: upfront + management fees) — further accrual sitting
   // beside Accrued interest, same FEE_SOLID swatch and indent, each its own
   // legend row. Historical-only (like the other flow rows): their value is
   // already inside `current`/`interest`, so they never touch the bar or the

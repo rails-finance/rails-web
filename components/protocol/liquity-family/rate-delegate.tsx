@@ -1,7 +1,7 @@
 "use client";
 
 // The line under a Trove's interest rate where a delegate sets it: who, and
-// the fee they charge on the debt, which the rate's tip calls yearly. A press on the name gives the
+// the management fee they charge on the debt, which the rate's tip calls yearly. A press on the name gives the
 // address; a fee the page has not read is "—", a press giving the reason.
 
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -11,7 +11,7 @@ import { INK } from "@/lib/shared/ui-grammar";
 import { formatExact } from "@/lib/utils/format";
 import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
 
-const FEE_UNREAD = "The events on this page do not state the delegate's yearly fee, so it is not shown.";
+const FEE_UNREAD = "The events on this page do not state the delegate's management fee, so it is not shown.";
 
 // Taller than its words, so a thumb can press it; the margin gives it back.
 const PRESS = "focus-ring rounded-sm py-1.5 -my-1.5";
@@ -21,7 +21,7 @@ const PRESS = "focus-ring rounded-sm py-1.5 -my-1.5";
 const feeProv = (fee: DelegateFee): Provenance => ({
   kind: "chain",
   summary:
-    "Delegate's yearly fee. The share of the debt the delegate charges each year, on top of the interest. It is the batch's fee, the same for every Trove in it.",
+    "Management fee. The share of the debt the delegate charges each year, on top of the interest. It is the batch's fee, the same for every Trove in it.",
   ...(fee.at
     ? { via: "the batch's most recent BatchUpdated log: _annualManagementFee" }
     : {
@@ -66,11 +66,12 @@ export function RateDelegate({
               </Prov>
             </span>
           ) : (
-            <RevealTip tip={FEE_UNREAD} label={`Yearly fee. ${FEE_UNREAD}`} focusable wrap className={PRESS}>
+            <RevealTip tip={FEE_UNREAD} label={`Management fee. ${FEE_UNREAD}`} focusable wrap className={PRESS}>
               —
             </RevealTip>
           )}{" "}
-          fee
+          {/* A phone's cell has room for the one word; the tip names the fee. */}
+          <span className="max-sm:hidden">management </span>fee
         </span>
       )}
     </span>

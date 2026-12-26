@@ -383,22 +383,22 @@ test("a closed Trove, a shut-down branch and a caller with no read of the queue 
     assert.equal(figuresOf(state).length, 4, state);
 });
 
-test("where a delegate sets the rate, a line under it names them with their yearly fee", () => {
+test("where a delegate sets the rate, a line under it names them with their management fee", () => {
   const under = (state) =>
     (got[state].html.split('data-first-view-under="">')[1] ?? "").split('data-first-view-figure="')[0];
   const words = (state) =>
     under(state)
       .replace(/<svg.*?<\/svg>/g, "")
       .replace(/<[^>]+>/g, "");
-  assert.match(words("v2Delegate"), /· 0\.1% fee/);
+  assert.match(words("v2Delegate"), /· 0\.1% management fee/);
   has("v2Delegate", "The yearly rate the Trove's delegate set");
   for (const state of ["v2Delegate", "asymmetryDelegate"])
-    has(state, "The delegate's fee is a yearly share of the debt, charged on top.");
+    has(state, "The delegate charges the management fee, a yearly share of the debt, on top.");
   // A fee of 0 is stated; an unknown name is the address, shortened.
-  assert.match(words("v2DelegateFree"), /^0x0000…00d1.*· 0% fee/);
-  assert.match(words("asymmetryDelegate"), /0x0000…00d1.*· 0\.25% fee/);
+  assert.match(words("v2DelegateFree"), /^0x0000…00d1.*· 0% management fee/);
+  assert.match(words("asymmetryDelegate"), /0x0000…00d1.*· 0\.25% management fee/);
   assert.match(words("asymmetryDelegateUnread"), /· —.* fee/);
-  has("asymmetryDelegateUnread", "do not state the delegate's yearly fee");
+  has("asymmetryDelegateUnread", "do not state the delegate's management fee");
   assert.match(words("asymmetryDelegateUnnamed"), /^Delegate· —/);
   // The name opens the address by a press or a key.
   assert.match(under("v2DelegateFree"), /role="button"[^>]*tabindex="0"|tabindex="0"[^>]*role="button"/);
@@ -430,15 +430,15 @@ test("collateral left to claim has its dollar value where a price is read", () =
   has("noticeSurplusUnpriced", "0.004 LBTC is left over");
 });
 
-test("a fork's yearly cost holds the delegate's fee, or says it does not", () => {
+test("a fork's yearly cost holds the management fee, or says it does not", () => {
   const cost = (state) => figuresOf(state).find(([label]) => label === "Costs per year")[1];
   // 3,200 at 5% is 160; the 0.25% fee adds 8.
   assert.match(cost("asymmetryLive"), /^~160/);
   assert.match(cost("asymmetryDelegate"), /^~168/);
-  has("asymmetryDelegate", "A year's interest and delegate's fee at today's rates");
+  has("asymmetryDelegate", "A year's interest and management fee at today's rates");
   assert.match(cost("asymmetryDelegateUnread"), /^~160/);
-  has("asymmetryDelegateUnread", "The delegate's yearly fee isn't in it");
-  lacks("asymmetryLive", "The delegate's yearly fee isn't in it");
+  has("asymmetryDelegateUnread", "The delegate's management fee isn't in it");
+  lacks("asymmetryLive", "The delegate's management fee isn't in it");
 });
 
 test("a fork's ratio tip holds the room to borrow, and none without a price", () => {
@@ -457,6 +457,10 @@ test("a Trove on a shut-down V2 branch is told so, with no yearly cost and its l
   // 12,000 BOLD on 10 wstETH at the branch's 120%: $1,440, against the contract's $3,000.
   assert.equal(drawn["Liquidates on a drop of"], "52%");
   has("v2Shut", "Interest stopped accruing then.");
+  // Which price the figures use, and that it can differ.
+  has("v2ShutNotice", "The contract’s price can differ from the market’s.");
+  has("v2Shut", "It uses the price the wstETH branch's contracts take, which can differ from the market's.");
+  lacks("asymmetryShutNotice", "can differ from the market");
   assert.equal(figuresOf("v2Shut").length, 4);
   // The contract's price unread: no distance is worked from the market's.
   assert.equal(Object.fromEntries(figuresOf("v2ShutUnread"))["Liquidates on a drop of"], "price unavailable");
