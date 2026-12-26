@@ -3738,7 +3738,13 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
     --view-step: 3rem;
   }
 }
+/* Elsewhere (Aave V3's wallet position view, a Trove with no timeline) the
+   first view keeps its 4rem under it. */
+[data-first-view-stack] {
+  padding-bottom: 4rem;
+}
 [data-position-page] > [data-first-view-stack] {
+  padding-bottom: 0;
   margin-bottom: var(--view-step);
 }
 [data-position-page] > :has(+ [data-pane-dock]) {

@@ -134,8 +134,9 @@ function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
       node: positionNodes(unentered.length === 1 ? "unentered_one" : "unentered", { unentered_syms: syms(unentered) }),
     });
   if (supplyUnread) return out;
+  // "Up to" is the highest rate only where every rate was read.
   const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
-  if (top > 0)
+  if (top > 0 && supplied.every((m) => m.supplyApr != null))
     out.push({
       id: "earns",
       node: positionNodes(supplied.length === 1 ? "earns_rate_one" : "earns_rate", {

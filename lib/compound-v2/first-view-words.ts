@@ -18,7 +18,7 @@ export const COMPOUND_V2_FIRST_VIEW = {
       : GLANCE,
   /** The figure under the tip where one entered market backs the account. */
   glanceLimit: "Collateral factor",
-  suppliedOnly: "This account on Compound V2 supplies {supplied}, none of it entered as collateral.",
+  suppliedOnly: "This account on Compound V2 supplies {supplied}, none of it switched on as collateral.",
   outcome: "Outcome",
   ended: {
     closed: "This account on Compound V2 was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.",

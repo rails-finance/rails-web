@@ -74,7 +74,9 @@ interface LeftAt {
   /** Its group's lowest event number, where it is in one. */
   group: number | null;
 }
-function leftAt(): LeftAt | null {
+/** `keepChosen`: the chosen row stays though it is out of view (a window
+ *  widened back beside the pane). */
+function leftAt(keepChosen = false): LeftAt | null {
   const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect();
   const dock = document.querySelector("[data-pane-dock]")?.getBoundingClientRect();
   if (!strip || !dock) return null;
@@ -83,7 +85,7 @@ function leftAt(): LeftAt | null {
     return r.top >= strip.bottom - 1 && r.top < window.innerHeight;
   };
   const chosen = document.querySelector<HTMLElement>("[data-pane-list] [data-pane-at]");
-  let el = chosen && inView(chosen) ? chosen : null;
+  let el = chosen && (keepChosen || inView(chosen)) ? chosen : null;
   // Over the docked strip the list is at today.
   if (!el && dock.top < strip.top - 1)
     el = [...document.querySelectorAll<HTMLElement>("[data-pane-list] [data-pane-card]")].find(inView) ?? null;
@@ -105,6 +107,7 @@ export function usePaneScroll<R>({
   placed,
   gapPast,
   filterKey = null,
+  keepChosen = false,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -116,6 +119,8 @@ export function usePaneScroll<R>({
   gapPast?: (i: number, dir: -1 | 1) => PlaceGap | null;
   /** Names the filters in force. */
   filterKey?: string | null;
+  /** Where the list turns synced, the chosen row stays though out of view. */
+  keepChosen?: boolean;
 }) {
   const pane = useEventPane();
   const live = useRef({ rows, rowAnchor, drawn, draw, placed, gapPast });
@@ -129,7 +134,7 @@ export function usePaneScroll<R>({
   // the list draws the new way.
   const was = useRef(false);
   const left = useRef<LeftAt | null>(null);
-  if (on && !was.current) left.current = pane.still ? null : leftAt();
+  if (on && !was.current) left.current = pane.still ? null : leftAt(keepChosen);
   was.current = on;
 
   useEffect(() => {

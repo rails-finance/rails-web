@@ -1084,6 +1084,11 @@ function ChainTruthTimelineBody({
   // waits for a wider window (ui-jobs 1199).
   const besidePane = useEventPaneState((s) => s.place === "side");
   const syncTimeline = syncChosen && besidePane;
+  // A window widened back beside the pane brings the saved choice back on the
+  // event chosen while the list was free, wherever its row now stands.
+  const wasBeside = useRef(besidePane);
+  const widened = besidePane && !wasBeside.current;
+  wasBeside.current = besidePane;
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -2334,7 +2339,7 @@ function ChainTruthTimelineBody({
     },
   };
   useRowsAhead(near ? 0 : paneRows.rows.length, windowSize, setWindowSize);
-  usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
+  usePaneScroll(byScroll ? { ...paneRows, keepChosen: widened } : { ...paneRows, rows: NO_ROWS });
   usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
   usePaneEmpty(rows.length === 0);
 

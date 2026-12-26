@@ -352,7 +352,7 @@ position_words:
   idle_room: |-
     At current prices, the collateral gives a credit limit of {liquidity_usd}.
   supply_only: |-
-    This account only supplies; none of it is turned on as collateral, so it backs no borrowing.
+    This account only supplies; none of it is switched on as collateral, so it backs no borrowing.
   entered: |-
     The {syms} count as collateral toward the credit limit.
   entered_one: |-
@@ -366,9 +366,9 @@ position_words:
   no_factor_after_one: |-
     The {syms} doesn't: Moonwell has set how much it can back to zero.
   unentered_notice: |-
-    The {syms} aren't turned on as collateral, so they back no borrowing.
+    The {syms} aren't switched on as collateral, so they back no borrowing.
   unentered_notice_one: |-
-    The {syms} isn't turned on as collateral, so it backs no borrowing.
+    The {syms} isn't switched on as collateral, so it backs no borrowing.
   earns_rate: |-
     The supplies earn interest, up to {supply_apy} a year.
   earns_rate_one: |-

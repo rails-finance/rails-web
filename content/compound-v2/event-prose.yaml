@@ -317,15 +317,15 @@ position_words:
   idle_room: |-
     At current prices, the collateral could back up to {liquidity} of borrowing.
   supply_only: |-
-    This position only supplies; none of it is turned on as collateral, so it backs no borrowing.
+    This position only supplies; none of it is switched on as collateral, so it backs no borrowing.
   entered: |-
     The {entered_syms} count as collateral.
   entered_one: |-
     The {entered_syms} counts as collateral.
   unentered: |-
-    The {unentered_syms} aren't turned on as collateral, so they back no borrowing.
+    The {unentered_syms} aren't switched on as collateral, so they back no borrowing.
   unentered_one: |-
-    The {unentered_syms} isn't turned on as collateral, so it backs no borrowing.
+    The {unentered_syms} isn't switched on as collateral, so it backs no borrowing.
   disabled: |-
     The {disabled_syms} don't count as collateral: Compound has set how much they can back to zero.
   disabled_one: |-
