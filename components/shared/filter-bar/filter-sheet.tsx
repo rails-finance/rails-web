@@ -68,7 +68,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, ListFilter, Minus } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, RESET_LINK } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, FIRST_VIEW, RESET_LINK } from "@/lib/shared/ui-grammar";
 import { PILL_ICON_BUTTON, STRIP_BUTTON } from "@/components/shared/filter-bar/filter-pill";
 import { COUNT_DELAY_MS, PRIMARY_BUTTON, usePhone } from "@/components/shared/filter-bar/pill-editor";
 import { activeGroupCount, groupDimensions } from "@/components/shared/filter-bar/pill-model";
@@ -121,6 +121,10 @@ export interface FilterSheetProps<F> {
   live?: boolean;
   /** A section after the filters, in a live sheet. */
   extra?: SheetSection;
+  /** The button's word beside its mark, and the panel's name. */
+  label?: string;
+  /** The word shows from sm alone. */
+  labelFromSm?: boolean;
   /** Opens a live sheet from elsewhere, on a dimension (a set pill). */
   openRef?: MutableRefObject<((id: string) => void) | null>;
 }
@@ -231,6 +235,8 @@ export function FilterSheet<F>({
   yields = false,
   live = false,
   extra,
+  label,
+  labelFromSm = false,
   openRef,
 }: FilterSheetProps<F>) {
   const [open, setOpen] = useState(false);
@@ -286,7 +292,7 @@ export function FilterSheet<F>({
   }, [panelOpen, slot, live]);
   // The badge counts what the pills show set: groups off their default.
   const active = activeGroupCount(groupDimensions(dimensions, filters), filters);
-  const name = extra ? `Filters and ${extra.title.toLowerCase()}` : "Filters";
+  const name = label ?? "Filters";
   const [startAt, setStartAt] = useState<string | null>(null);
   const openSheet = (at: string | null) => {
     // Below sm the sheet's history entry, at the same URL (no query
@@ -310,16 +316,17 @@ export function FilterSheet<F>({
           }
           openSheet(null);
         }}
-        className={`${PILL_ICON_BUTTON} relative ${inStrip ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
+        className={`${PILL_ICON_BUTTON} relative ${label ? `${labelFromSm ? "sm:w-auto sm:gap-2.5 sm:px-3" : "w-auto gap-2.5 px-3 sm:w-auto"} ${FIRST_VIEW.mapRowHeading}` : ""} ${inStrip ? STRIP_BUTTON : ""} ${open && inline && !live ? "border-teal-600! dark:border-teal-400!" : ""}`}
         aria-haspopup={inline ? undefined : "dialog"}
         aria-controls={open && inline ? regionId : undefined}
         aria-expanded={open}
         aria-label={active > 0 ? `${name}, ${active} active` : name}
-        title={name}
+        title={label && !labelFromSm ? undefined : name}
         data-filter-sheet-open=""
         data-anatomy="N1.8.1"
       >
-        <ListFilter className="w-[18px] h-[18px]" aria-hidden="true" />
+        <ListFilter className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+        {label && <span className={`whitespace-nowrap ${labelFromSm ? "max-sm:hidden" : ""}`}>{label}</span>}
         {/* Below sm the set pills can scroll out of sight, so the button
             counts them; from sm the pills beside it say it. */}
         {active > 0 && (

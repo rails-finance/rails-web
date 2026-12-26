@@ -143,9 +143,11 @@ export function TimelineFilterSheet({
   yields,
   live,
   extra,
+  label,
+  labelFromSm,
   openRef,
   onOpenChange,
-}: Pick<FilterSheetProps<TimelineFilters>, "live" | "extra" | "openRef" | "onOpenChange"> & {
+}: Pick<FilterSheetProps<TimelineFilters>, "live" | "extra" | "label" | "labelFromSm" | "openRef" | "onOpenChange"> & {
   /** The slot is a part of the docked strip, and another part has opened
    *  (FilterSheet). */
   inStrip?: boolean;
@@ -171,6 +173,8 @@ export function TimelineFilterSheet({
       yields={yields}
       live={live}
       extra={extra}
+      label={label}
+      labelFromSm={labelFromSm}
       openRef={openRef}
       onOpenChange={onOpenChange}
     />

@@ -20,7 +20,7 @@
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StripPart } from "@/components/shared/strip-part";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -642,12 +642,12 @@ export function stripCount(line: string, base: number, max: number, filtered: st
 /** A line under the count, at the foot of the count's row, which keeps its height
  *  and raises the count to make the room: the line comes, goes and changes its
  *  words over nothing below the row and without moving the strip or the list.
- *  One short line, which a 320px page holds. `end`: beside a pane it stands
- *  under the heading, or under the count in a wide list, clear of the buttons. */
+ *  One short line, which a 320px page holds. `end`: beside a pane it stands under
+ *  the count, over the foot of the settings' button, which takes the presses. */
 export function CountNote({ end, children }: { end: boolean; children: ReactNode }) {
   return (
     <span
-      className={`absolute whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "top-7 left-0 z-10 @lg:right-11 @lg:left-auto" : "bottom-0 left-0 sm:left-auto sm:right-0"}`}
+      className={`absolute whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "pointer-events-none top-7 right-[var(--row-end)] z-10 [&_button]:pointer-events-auto" : "bottom-0 left-0 sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}
@@ -862,20 +862,61 @@ export function TimelineToolbar({
     </div>
   );
 
+  // Trial: `?settings=right` puts the settings' button at the page's right end,
+  // with the heading back at the left.
+  const atRight = hydrated && new URLSearchParams(window.location.search).get("settings") === "right";
+  const settings = (
+    <TimelineFilterSheet
+      model={model}
+      slot={sheetSlot}
+      inStrip
+      live
+      label="Timeline settings"
+      labelFromSm={atRight}
+      openRef={openFilters}
+      extra={{
+        title: "Display",
+        anatomy: "L1.9",
+        node: <TimelineDisplaySwitches items={displayItems} />,
+      }}
+      yields={dropdownOpen}
+      onOpenChange={onFiltersOpen}
+      onPanelOpenChange={(o) => {
+        setPanelOpen(o);
+        if (o && tl.heatmapOpen) tl.toggleHeatmap();
+      }}
+    />
+  );
+  // Room at the row's right for the marks there, which the pills' line takes back.
+  const marks = (tl.datesAxis ? 1 : 0) + (atRight ? 1 : 0);
+  const ends = [
+    ["", "basis-full"],
+    ["pr-11", "-mr-11 basis-[calc(100%+2.75rem)]"],
+    ["pr-22", "-mr-22 basis-[calc(100%+5.5rem)]"],
+  ][marks];
   if (oneRow && !still)
     return (
       <div ref={stripRef} className="relative" data-anatomy="L1" {...ctrlWaking(hydrated)}>
-        {/* The heading's row, as wide as the list under it. The buttons keep its
-            right end, the count beside them. One set pill stands after the
-            heading in a wide list; otherwise the pills take the line under it. */}
-        <div className={`@container relative ${LIST_WIDTH}`} data-filters-keep="">
-          <div className={`flex flex-wrap items-center gap-x-2 ${tl.datesAxis ? "pr-22" : "pr-11"}`}>
+        {/* The row over the list, as wide as it: the settings' button at its left
+            end in the heading's place, the count at its right. One set pill
+            stands after the button in a wide list; otherwise the pills take the
+            line under it. */}
+        <div
+          className={`@container relative ${LIST_WIDTH}`}
+          style={{ "--row-end": `${marks * 2.75}rem` } as CSSProperties}
+          data-filters-keep=""
+        >
+          <div className={`flex flex-wrap items-center gap-x-2 ${ends[0]}`}>
             <h2
-              className={`${FIRST_VIEW.mapRowHeading} flex h-11 shrink-0 items-center pr-2 sm:h-10`}
+              className={
+                atRight ? `${FIRST_VIEW.mapRowHeading} flex h-11 shrink-0 items-center pr-2 sm:h-10` : "sr-only"
+              }
               data-anatomy="L1.1"
             >
               Timeline
             </h2>
+            {/* Its mark stands on the list's edge. */}
+            {!atRight && <div className="-ml-3 shrink-0">{settings}</div>}
             <span
               className={
                 countHidden
@@ -888,7 +929,7 @@ export function TimelineToolbar({
             </span>
             {(setCount > 0 || cutPill != null) && (
               <div
-                className={`flex min-w-0 items-center gap-2 ${tl.datesAxis ? "-mr-22 basis-[calc(100%+5.5rem)]" : "-mr-11 basis-[calc(100%+2.75rem)]"} ${setCount > 1 ? "" : "@lg:mr-0 @lg:basis-auto"}`}
+                className={`flex min-w-0 items-center gap-2 ${ends[1]} ${setCount > 1 ? "" : "@lg:mr-0 @lg:basis-auto"}`}
               >
                 <div
                   className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] @lg:flex-wrap [&::-webkit-scrollbar]:hidden"
@@ -929,7 +970,7 @@ export function TimelineToolbar({
             )}
           </div>
           {/* The marks end on the list's edge. */}
-          <div className="absolute top-0 -right-3 flex items-center">
+          <div className={`absolute top-0 flex items-center ${atRight ? "right-8 md:-right-3" : "-right-3"}`}>
             {tl.datesAxis && !filterActive && (
               <button
                 type="button"
@@ -946,26 +987,13 @@ export function TimelineToolbar({
                 <CalendarDays className="w-[18px] h-[18px]" aria-hidden="true" />
               </button>
             )}
-            <TimelineFilterSheet
-              model={model}
-              slot={sheetSlot}
-              inStrip
-              live
-              openRef={openFilters}
-              extra={{
-                title: "Display",
-                anatomy: "L1.9",
-                node: <TimelineDisplaySwitches items={displayItems} />,
-              }}
-              yields={dropdownOpen}
-              onOpenChange={onFiltersOpen}
-              onPanelOpenChange={(o) => {
-                setPanelOpen(o);
-                if (o && tl.heatmapOpen) tl.toggleHeatmap();
-              }}
-            />
           </div>
         </div>
+        {atRight && (
+          <div className="absolute top-0 -right-3" data-filters-keep="">
+            {settings}
+          </div>
+        )}
         <StripPart open={panelOpen ? "filters" : dropdownOpen ? "dates" : null}>
           <div ref={setSheetSlot} data-filter-sheet-slot="" />
           {tl.datesAxis && dropdownOpen && (
