@@ -401,6 +401,8 @@ export interface TimelineToolbarProps {
   /** The count an unapplied view would give (ChainTruthTimeline's
    *  `countDraft`); the editors read "Apply" without it. */
   countDraft?: (view: TimelineAxesView) => DraftCount | Promise<DraftCount>;
+  /** The filters' panel or sheet opened, or closed. */
+  onFiltersOpen?: (open: boolean) => void;
   /** A title on the count line, for a family whose count is a true but
    *  surprising number (see ChainTruthTimelineProps.countTooltip). Unset
    *  renders identically to today. */
@@ -664,6 +666,7 @@ export function TimelineToolbar({
   beforeDisplay,
   projection,
   countDraft,
+  onFiltersOpen,
   countTooltip,
   countDetail,
   countNote,
@@ -955,6 +958,7 @@ export function TimelineToolbar({
                 node: <TimelineDisplaySwitches items={displayItems} />,
               }}
               yields={dropdownOpen}
+              onOpenChange={onFiltersOpen}
               onPanelOpenChange={(o) => {
                 setPanelOpen(o);
                 if (o && tl.heatmapOpen) tl.toggleHeatmap();

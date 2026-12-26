@@ -89,3 +89,82 @@ test("a filter's matching days are known from its first answer, unless the page 
   await older.waitForFunction(() => window.t.days().reach === "life");
   assert.deepEqual(await older.evaluate(() => window.t.days()), { days: null, matchesWhole: false, reach: "life" });
 });
+
+/** The page with a filter's reads counted, and each answered by hand. */
+const filtering = async () => {
+  const asked = [];
+  const page = await open((r) => asked.push(r));
+  const wire = await page.evaluate(() => ({ ...window.t.wire(30, 50), matching: { events: 21, before: 0 } }));
+  const hides = () => asked.map((r) => new URL(r.request().url()).searchParams.get("hideActions"));
+  const type = (key) => page.evaluate((k) => window.t.type(k), key);
+  const shows = () => page.evaluate(() => window.t.shows());
+  return { page, asked, wire, hides, type, shows };
+};
+
+test("three quick ticks in the open panel make one read, of the last of them", opts, async () => {
+  const { page, asked, wire, hides, type, shows } = await filtering();
+  await page.evaluate(() => window.t.panel(true));
+  const was = await shows();
+  for (const key of ["a", "b", "c"]) {
+    await type(key);
+    await page.waitForTimeout(150);
+  }
+  assert.deepEqual(hides(), []);
+  assert.deepEqual(await shows(), { ...was, reach: "reading" });
+  await page.waitForTimeout(900);
+  assert.deepEqual(hides(), ["a,b,c"]);
+  await asked[0].fulfill({ json: wire });
+  await page.waitForFunction(() => window.t.shows().reach === "life");
+  await page.evaluate(() => window.t.panel(false));
+  await page.waitForTimeout(900);
+  assert.equal(asked.length, 1);
+  await page.context().close();
+});
+
+test("closing the panel reads at once, and a choice outside it does too", opts, async () => {
+  const { page, hides, type } = await filtering();
+  await page.evaluate(() => window.t.panel(true));
+  await type("a");
+  await page.evaluate(() => window.t.panel(false));
+  await page.waitForTimeout(100);
+  assert.deepEqual(hides(), ["a"]);
+  await type("b");
+  await page.waitForTimeout(100);
+  assert.deepEqual(hides(), ["a", "a,b"]);
+  await page.context().close();
+});
+
+test("a newer choice stops a read not yet answered, and the first choice back needs none", opts, async () => {
+  const { page, hides, type, shows } = await filtering();
+  const stopped = [];
+  page.on("requestfailed", (r) => stopped.push(new URL(r.url()).searchParams.get("hideActions")));
+  await page.evaluate(() => window.t.panel(true));
+  await type("a");
+  await page.waitForTimeout(900);
+  assert.deepEqual(hides(), ["a"]);
+  await type("b");
+  await page.waitForTimeout(100);
+  assert.deepEqual(stopped, ["a"]);
+  await type("b");
+  await type("a");
+  await page.waitForTimeout(900);
+  assert.deepEqual(hides(), ["a"]);
+  assert.equal((await shows()).reach, null);
+  await page.context().close();
+});
+
+test("a filter's read that failed keeps the list held, says so and is asked for again", opts, async () => {
+  const { page, asked, wire, type, shows } = await filtering();
+  const was = await shows();
+  await type("a");
+  await page.waitForTimeout(100);
+  // The read itself asks more than once before it gives up.
+  await page.route("**/api/place?**", (r) => r.fulfill({ status: 400, json: { error: "no" } }));
+  await asked[0].fulfill({ status: 400, json: { error: "no" } });
+  await page.waitForFunction(() => window.t.shows().reach === "failed", null, { timeout: 20_000 });
+  assert.equal((await shows()).first, was.first);
+  await page.route("**/api/place?**", (r) => r.fulfill({ json: wire }));
+  await page.evaluate(() => window.t.retryFilter());
+  await page.waitForFunction(() => window.t.shows().reach === "life");
+  await page.context().close();
+});

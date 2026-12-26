@@ -108,6 +108,8 @@ export interface FilterSheetProps<F> {
   /** Told when the panel in the page opens and closes, so the toolbar can
    *  set its other controls back while the filters hold the focus. */
   onPanelOpenChange?: (open: boolean) => void;
+  /** The same, for the phone's sheet too. */
+  onOpenChange?: (open: boolean) => void;
   /** The slot is a part of a docked strip (strip-part.tsx): the filters open in
    *  it at every width, on the strip's ground. */
   inStrip?: boolean;
@@ -219,6 +221,7 @@ export function FilterSheet<F>({
   nounFor,
   slot,
   onPanelOpenChange,
+  onOpenChange,
   inStrip = false,
   yields = false,
   live = false,
@@ -248,6 +251,7 @@ export function FilterSheet<F>({
   useEffect(() => {
     onPanelOpenChangeRef.current?.(panelOpen);
   }, [panelOpen]);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   // While the panel is open in the page, the results it narrows stand back
   // as the row does: the nearest `[data-filters-results]` the surface draws
   // (one stable wrapper around its rows, so what loads into it later stands

@@ -105,6 +105,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           initialPositionsFailed={tail.positionsFailed}
           fixtureChain={fixture ? fixture.chain : undefined}
           fixturePrices={fixture?.prices}
+          fixtureLife={fixture?.life}
         />
       </PositionReadProvider>
     </PageFixtureProvider>
