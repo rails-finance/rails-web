@@ -105,7 +105,7 @@ export function CompoundOneMapPage({
     gap != null || fixture ? (
       <div className="space-y-1">
         {gap != null && (
-          <p className="max-w-xs leading-relaxed text-ink-body" data-compound-v3-map-gap={gap}>
+          <p className="max-w-xs leading-relaxed text-rb-500" data-compound-v3-map-gap={gap}>
             {railGapLine(gap)}
           </p>
         )}

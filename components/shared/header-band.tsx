@@ -273,7 +273,8 @@ export function DockLine({
 }: {
   watch: RefObject<HTMLElement | null>;
   height: number;
-  /** Told when the line docks and when it leaves. */
+  /** Told when the line is about to dock or leave, before either side's
+   *  controls change hands. */
   onDock?: (docked: boolean) => void;
   children: ReactNode;
 }) {
@@ -281,7 +282,11 @@ export function DockLine({
   const run = useRef<HTMLDivElement>(null);
   const [docked, setDocked] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
-  useEffect(() => onDock?.(docked), [docked, onDock]);
+  const tell = useRef(onDock);
+  useEffect(() => {
+    tell.current = onDock;
+  }, [onDock]);
+  const was = useRef(false);
 
   useLayoutEffect(() => {
     const el = watch.current;
@@ -310,7 +315,12 @@ export function DockLine({
       end();
       const r = el.getBoundingClientRect();
       setBox((was) => (was && was.left === r.left && was.width === r.width ? was : { left: r.left, width: r.width }));
-      setDocked(r.bottom <= height);
+      const next = r.bottom <= height;
+      if (next !== was.current) {
+        was.current = next;
+        tell.current?.(next);
+        setDocked(next);
+      }
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(place);

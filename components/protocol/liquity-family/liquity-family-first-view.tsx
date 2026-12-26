@@ -177,8 +177,9 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       ? words.history.notReadClosed
       : words.history.notRead;
   if (ended) {
-    // A closed Trove's peaks stand in the muted ink, four lifetime figures
-    // take the open figures' places, and the summary says how it ended.
+    // A closed Trove's peaks stand near-black like any figure, their labels
+    // naming them; four lifetime figures take the open figures' places, and
+    // the summary says how it ended.
     const at = card.outcome?.dates?.[0]?.at;
     const base = {
       ...slots,

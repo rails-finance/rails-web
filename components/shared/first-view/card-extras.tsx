@@ -240,7 +240,7 @@ const isBorrowRate = (f: CardFigure) => [f.id].flat().some((id) => id === "borro
 /** A family's overview from its card: the amounts lead, the figures follow
  *  in order, one with no value saying why; a position with no debt drops the debt
  *  side, the glance and the debt's figures; a closed one shows its outcome
- *  in the glance's place, its peaks muted, its lifetime figures and how it
+ *  in the glance's place, its peaks (near-black, their labels naming them), its lifetime figures and how it
  *  ended. The map is the page's Map tab. */
 export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | null {
   const { card } = spec;

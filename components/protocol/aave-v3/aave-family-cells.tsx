@@ -862,7 +862,7 @@ function SideLedger({
   const facts = sideFacts(state, side);
   if (facts.held == null)
     return (
-      <p className="text-sm text-ink-body" data-ledger-missing={side}>
+      <p className="text-sm text-rb-500" data-ledger-missing={side}>
         A supplied reserve has no price at this block, so the ledger is left out.
       </p>
     );
@@ -876,7 +876,7 @@ function SideLedger({
   );
   if (unread.size > 0)
     return (
-      <p className="text-sm text-ink-body" data-ledger-missing={side}>
+      <p className="text-sm text-rb-500" data-ledger-missing={side}>
         {decimalsWhy([...unread.values()])}
       </p>
     );
