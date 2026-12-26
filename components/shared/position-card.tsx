@@ -66,7 +66,6 @@ import { positionBasis } from "@/lib/shared/position-read";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
-import { listWords } from "@/lib/shared/flows-sum";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import { withoutFirst, type AssetMark } from "@/lib/shared/asset-mark";
 import { PeakLine, type PeakHeadFigure } from "@/components/shared/closed-peak";
@@ -216,7 +215,7 @@ export interface PositionCardHead {
  *  left out once (`withoutFirst`). */
 export function assetsHead(
   label: string,
-  assets: (AssetMark & { decimalsUnread?: true })[],
+  assets: (AssetMark & { decimalsUnread?: true; noDecimals?: true })[],
   panel: ReactNode,
   figure?: { figure: ReactNode; main: AssetMark; state?: string; also?: string },
 ): Pick<PositionCardHead, "value" | "list" | "below" | "state"> {
@@ -225,11 +224,7 @@ export function assetsHead(
     // No token here had its decimals read: the face says so with a "—".
     const unread = assets.length > 0 && assets.every((a) => a.decimalsUnread);
     return {
-      value: unread ? (
-        <AmountUnread label={listWords(assets.map((a) => a.symbol))} />
-      ) : (
-        <InlineAssetCluster assets={assets} />
-      ),
+      value: unread ? <AmountUnread tokens={assets} /> : <InlineAssetCluster assets={assets} />,
       list,
     };
   }

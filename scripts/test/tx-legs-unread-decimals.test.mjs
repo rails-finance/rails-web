@@ -65,6 +65,15 @@ const log = (address, from, to, value, i) => ({
   transactionIndex: "0x0",
 });
 
+/** The token paid back, and the calls each request makes of the chain. */
+let paid = PAID;
+let calls = 0;
+/** Puts the clock past the hold on a failed read. */
+const clock = Date.now;
+const passHold = () => {
+  const at = Date.now() + 30_001 - clock();
+  Date.now = () => clock() + at;
+};
 /** The chain: 2,500 of a six-decimal token paid back for one sold. `answers`:
  *  whether it answers a call at all. */
 let answers = false;
@@ -85,7 +94,7 @@ globalThis.fetch = async (url, init) => {
         effectiveGasPrice: "0x0",
         from: WALLET,
         gasUsed: "0x0",
-        logs: [log(SOLD, WALLET, ROUTER, 5, 1), log(PAID, ROUTER, WALLET, 2_500_000_000, 2)],
+        logs: [log(SOLD, WALLET, ROUTER, 5, 1), log(paid, ROUTER, WALLET, 2_500_000_000, 2)],
         logsBloom: "0x" + "0".repeat(512),
         status: "0x1",
         to: ROUTER,
@@ -93,6 +102,7 @@ globalThis.fetch = async (url, init) => {
         transactionIndex: "0x0",
         type: "0x2",
       });
+    if (body.method === "eth_call") calls++;
     if (body.method === "eth_call" && !answers)
       return { jsonrpc: "2.0", id: body.id, error: { code: -32000, message: "upstream unavailable" } };
     if (body.method === "eth_call") {
@@ -116,22 +126,28 @@ globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
   return new Response(JSON.stringify(Array.isArray(body) ? body.map(one) : one(body)), { status: 200 });
 };
-const ask = async () => {
+const ask = async (hash = HASH) => {
   const r = await GET(
-    new NextRequest(`https://x.example/api/chain/tx-legs?chain=1&hash=${HASH}&wallet=${WALLET}&via=${ROUTER}`),
+    new NextRequest(`https://x.example/api/chain/tx-legs?chain=1&hash=${hash}&wallet=${WALLET}&via=${ROUTER}`),
   );
   return { status: r.status, cache: r.headers.get("cache-control"), legs: await r.json() };
 };
 
-test("a token the chain did not answer for: no scale, no cache, no sale, and the next request reads it", async () => {
+test("a token the chain did not answer for: no scale, no cache, no sale, and a request after the hold reads it", async () => {
   const unread = await ask();
   assert.equal(unread.status, 200);
   assert.equal(unread.cache, "no-store");
   assert.equal(unread.legs.decimalsUnread, true);
   assert.equal(unread.legs.back[0].decimals, null);
   assert.deepEqual(saleReading(unread.legs, ROUTER), { sold: false, why: "decimals-unread" });
+  // The chain is down, so the contract is not asked for its name as well; the
+  // next request finds the failure held and asks nothing.
+  const down = calls;
+  assert.equal((await ask()).legs.decimalsUnread, true);
+  assert.equal(calls, down);
 
   answers = true;
+  passHold();
   const read = await ask();
   assert.equal(read.legs.cached, false);
   assert.match(read.cache, /immutable/);
@@ -175,10 +191,23 @@ test("a contract that states no decimals is told apart from a chain that did not
   assert.equal(out.meta.noDecimals, undefined);
   assert.equal(out.why, "Not stated: the decimals of 0x6666…6666 were not read. Reload to try again.");
   answers = true;
+  passHold();
   const refused = await words();
   assert.deepEqual([refused.meta.unresolved, refused.meta.noDecimals], [true, true]);
   assert.equal(refused.why, "Not stated: the contract of USDX states no decimals.");
   // The refusal is an answer, so it is kept: no further call.
   answers = false;
   assert.equal((await words()).meta.noDecimals, true);
+});
+
+test("a sale into a token whose contract states no decimals is kept, with no scale", async () => {
+  answers = true;
+  paid = NONE;
+  const hash = "0x" + "8".padStart(64, "0");
+  const first = await ask(hash);
+  assert.deepEqual([first.legs.back[0].decimals, first.legs.back[0].noDecimals], [null, true]);
+  assert.equal("decimalsUnread" in first.legs, false);
+  assert.match(first.cache, /immutable/);
+  assert.deepEqual(saleReading(first.legs, ROUTER), { sold: false, why: "decimals-unread" });
+  assert.equal((await ask(hash)).legs.cached, true);
 });

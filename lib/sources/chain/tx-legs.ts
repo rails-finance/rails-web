@@ -167,6 +167,7 @@ async function read(chainId: ChainId, hash: string, wallet: string): Promise<{ a
       token: r.token,
       symbol: m?.symbol ?? r.token,
       decimals: m && !m.unresolved ? m.decimals : null,
+      ...(m?.noDecimals ? { noDecimals: true as const } : {}),
       raw: r.value.toString(),
       counterparty,
       source: "log",
@@ -199,7 +200,7 @@ async function read(chainId: ChainId, hash: string, wallet: string): Promise<{ a
       if (usd != null) l.usd = usd;
     }
   }
-  const unread = back.some((l) => l.decimals == null) ? { decimalsUnread: true as const } : {};
+  const unread = back.some((l) => l.decimals == null && !l.noDecimals) ? { decimalsUnread: true as const } : {};
   return { answer: { chainId, hash, wallet, blockNumber, to, sent, back, ...unread }, rpcCalls };
 }
 

@@ -53,6 +53,12 @@ test("an event's chart leg carries no amount, and its side's ledger says why it 
   assert.deepEqual([leg.usd, "amount" in leg, leg.unread.label], [null, false, got.legs.token]);
   assert.equal(got.ledger, `Not stated: the decimals of ${got.legs.token} were not read. Reload to try again.`);
 });
+test("only an amount a reload can read says to reload", () => {
+  assert.deepEqual(got.tips, [
+    "Not stated: the decimals of WETH were not read. Reload to try again.",
+    "Not stated: the contract of WETH states no decimals.",
+  ]);
+});
 test("an event's browser title is its name alone", () => {
   for (const [family, { read, unread }] of Object.entries(got.titles)) {
     assert.match(read, /\d/, family);

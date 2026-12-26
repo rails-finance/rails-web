@@ -99,6 +99,8 @@ export interface AaveV3ReserveAmount {
   /** The token's `decimals` was not read, so `amount` has no known scale and
    *  is never shown (see AaveV3ReserveSummary.decimalsUnread). */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
   /** Where the amount comes from, where that is not the index. */
   read?: ReserveRead;
 }
@@ -529,7 +531,12 @@ export function useAaveV3CardSlots({
         ...(!unrecorded && reserves.length > 0
           ? assetsHead(
               peakLabel,
-              reserves.map((r) => ({ symbol: r.symbol, address: r.address, decimalsUnread: r.decimalsUnread })),
+              reserves.map((r) => ({
+                symbol: r.symbol,
+                address: r.address,
+                decimalsUnread: r.decimalsUnread,
+                noDecimals: r.noDecimals,
+              })),
               panel(receiptOf),
               figure,
             )
@@ -1153,6 +1160,7 @@ function splitSides(reserves: AaveV3ReserveSummary[]): {
         amount: scaleRaw(r.supplyBalanceRaw, r.decimals),
         amountRaw: r.supplyBalanceRaw,
         ...(r.decimalsUnread ? { decimalsUnread: true as const } : {}),
+        ...(r.noDecimals ? { noDecimals: true as const } : {}),
         _rank: scaleRaw(r.supplyBalanceRaw, r.decimals),
       });
     if (rawBigInt(r.debtBalanceRaw) > BigInt(0))
@@ -1163,6 +1171,7 @@ function splitSides(reserves: AaveV3ReserveSummary[]): {
         amount: scaleRaw(r.debtBalanceRaw, r.decimals),
         amountRaw: r.debtBalanceRaw,
         ...(r.decimalsUnread ? { decimalsUnread: true as const } : {}),
+        ...(r.noDecimals ? { noDecimals: true as const } : {}),
         _rank: scaleRaw(r.debtBalanceRaw, r.decimals),
       });
   }

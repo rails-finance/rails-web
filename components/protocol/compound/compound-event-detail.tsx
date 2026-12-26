@@ -139,6 +139,8 @@ export function useCompoundCells({
   const rp = useContext(CompoundFlowReplayContext);
   const noScale = [...new Map((rp?.replayed ?? []).flatMap(({ ev: { unread: t } }) => (t ? [[t.address, t]] : [])))];
   const unscaled = noScale.length > 0 ? decimalsWere(noScale.map(([, t]) => t)) : null;
+  // A reload reads nothing more from a contract that states no decimals.
+  const settled = unscaled != null && noScale.every(([, t]) => t.noDecimals);
   const coords: CompoundCoords = {
     comet: m.comet,
     marketLabel: m.label,
@@ -377,7 +379,7 @@ export function useCompoundCells({
       // other collateral the account holds is the replay's to say.
       value:
         side === "collateral" && ledgerState === "absent"
-          ? { unread: unreadBalanceTip(flowsRead, false, unscaled) }
+          ? { unread: unreadBalanceTip(flowsRead, settled, unscaled) }
           : { none: side === "debt" && ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "None" },
     };
   }
@@ -389,7 +391,7 @@ export function useCompoundCells({
     // the collateral it moved, or the base it lends.
     const alone =
       side === "collateral" && ledgerState === "absent" ? chainStats.find((st) => st.key === side)?.symbol : undefined;
-    const note = alone && oneAssetNote(alone, ctx.isBase, flowsRead, false, unscaled);
+    const note = alone && oneAssetNote(alone, ctx.isBase, flowsRead, settled, unscaled);
     const c = note
       ? {
           ...drawn,

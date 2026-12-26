@@ -103,7 +103,7 @@ export function CompoundClosedPositionExplanation({
         peak_coll: joinItems(held, (r) => (
           <H>
             {r.decimalsUnread ? (
-              <AmountUnread label={r.symbol} />
+              <AmountUnread tokens={[r]} />
             ) : (
               <>
                 <AmountText value={r.amount} /> {r.symbol}

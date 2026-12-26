@@ -51,6 +51,8 @@ export interface SparkReserveAmount {
   /** The token's `decimals` did not load (the RPC did not answer), so `amount`
    *  is scaled by a stand-in and the card states no amount for this reserve. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
   /** The wallet card holds this reserve as a scaled balance and no index was
    *  read to accrue it (lib/spark/scaled-accrual.ts): `amount` is 0 and the
    *  card draws "Not read" in its place. */

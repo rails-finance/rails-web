@@ -23,6 +23,8 @@ const text = (el) =>
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ")
     .trim();
+const { AmountUnread } = await import("@/components/shared/not-loaded");
+const { decimalsUnreadFlag } = await import("@/lib/sources/chain/erc20-meta");
 const unread = (label) => ({ decimalsUnread: [{ address: "0x1", label }] });
 
 // ── Aave V3 ──
@@ -224,6 +226,9 @@ process.stdout.write(
     legs: { token: reserveOf.label, read: legsOf(v3), unread: legsOf(ones) },
     ledger: ledger(ones),
     aave: { read: aave(), unread: aave({ decimalsUnread: true }) },
+    tips: [{ unresolved: true }, { unresolved: true, noDecimals: true }].map(
+      (meta) => AmountUnread({ tokens: [{ symbol: "WETH", ...decimalsUnreadFlag(meta) }] }).props.children[0].props.tip,
+    ),
     compound: {
       read: text(h(CompoundClosedPositionExplanation, { v: closed() })),
       unread: text(h(CompoundClosedPositionExplanation, { v: closed({ decimalsUnread: true }) })),
