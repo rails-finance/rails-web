@@ -474,19 +474,20 @@ position_words:
   next_not_borrower_to_target_unnamed: |-
     Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
   pause_unread: |-
-    Rails does not read whether this position's reserves or spoke are paused.
+    Rails does not read whether Aave has paused any part of this position.
   pause_spoke_inactive: |-
     The {spoke} spoke is inactive, which stops every liquidation on it.
   at_line: |-
-    At the liquidation line: a small fall in {liq_symbol}'s price or added interest takes it below 1.
+    At the liquidation line: a small fall in {liq_symbol}'s price or added interest takes its health factor below 1.
   at_line_against: |-
-    At the liquidation line: a small fall in {liq_symbol} against {against_symbol} or added interest takes it below 1.
+    At the liquidation line: a small fall in {liq_symbol} against {against_symbol} or added interest takes its health factor below 1.
   at_line_basket: |-
-    At the liquidation line: a small fall in the collateral's value or added interest takes it below 1.
+    At the liquidation line: a small fall in the collateral's value or added interest takes its health factor below 1.
   at_line_same: |-
-    At the liquidation line: added interest alone can take it below 1.
+    At the liquidation line: added interest alone can take its health factor below 1.
+  # prose-limit: words 21 (the move and what it takes below 1, one concept)
   at_line_borrowed: |-
-    At the liquidation line: a small move in the collateral's price or added interest can take it below 1.
+    At the liquidation line: a small move in the collateral's price or added interest can take its health factor below 1.
   liq_single: |-
     If {liq_symbol} falls {drop} to {liq_price}, the position can be liquidated.
   liq_against: |-

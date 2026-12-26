@@ -251,7 +251,7 @@ export function DolomiteAccountNotice({
       ? [
           {
             id: "no-price",
-            node: `${listWords(unpriced)} ${unpriced.length === 1 ? "has" : "have"} no price at this read, so ${unpriced.length === 1 ? "its side is" : "their sides are"} stated in tokens with no dollar total.`,
+            node: `${listWords(unpriced)} ${unpriced.length === 1 ? "has" : "have"} no price now, so ${unpriced.length === 1 ? "its side is" : "their sides are"} shown in tokens with no dollar total.`,
           },
         ]
       : []),

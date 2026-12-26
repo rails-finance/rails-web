@@ -7,6 +7,8 @@
 // waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
 // `position_words`.
 
+import { positionText } from "@/lib/liquity-v1/event-templates";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { LearnMore } from "@/components/shared/learn-more-modal";
@@ -123,6 +125,17 @@ export function LiquityV1PositionNotice({
                   <AmountText value={surplus.claimable} />
                 </H>
               </Prov>
+            ),
+            // The contract's call stands in the tip (ui-jobs 1199).
+            claim_it: (
+              <RevealTip
+                tip={positionText("surplus_claim_tip")}
+                wrap
+                focusable
+                label={positionText("surplus_claim_name")}
+              >
+                {positionText("surplus_claim")}
+              </RevealTip>
             ),
           }),
         ]

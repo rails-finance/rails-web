@@ -421,7 +421,13 @@ position_words:
     {surplus} ETH was left over, and the owner claimed it.
   # ── A life whose ending left ETH for its owner ──
   surplus_waiting: |-
-    {surplus} ETH is left over, claimable with claimCollateral() by the wallet that held the Trove.
+    {surplus} ETH is left over; the wallet that held the Trove can {claim_it}.
+  surplus_claim: |-
+    claim it
+  surplus_claim_tip: |-
+    With claimCollateral() on Liquity's BorrowerOperations.
+  surplus_claim_name: |-
+    claim it, with claimCollateral() on Liquity's BorrowerOperations
 
 # ── Sentences more than one template says ──
 shared_sentences:

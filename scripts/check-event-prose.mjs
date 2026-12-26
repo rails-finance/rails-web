@@ -151,7 +151,7 @@ const FAMILIES = {
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
+      calls: ["positionWords", "positionNodes", "positionText"],
       readers: [
         "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
         "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
