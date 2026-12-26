@@ -68,7 +68,7 @@ const DAY_S = 86_400;
 /** The position at the end of one block: its balances (base units), null
  *  where the read failed, and the price. */
 interface StateAt {
-  state: LlamalendStateRead | null;
+  state: LlamalendStateRead;
   /** AMM.price_oracle at the block's end, borrowed per collateral. */
   price: number | null;
 }
@@ -78,9 +78,7 @@ function stateAtOf(a: LlamalendStateAt | null | undefined): StateAt | null {
   if (!a) return null;
   const state = !a.hasLoan
     ? { coll: BigInt(0), debt: BigInt(0) }
-    : a.collateralRaw == null || a.debtRaw == null
-      ? null
-      : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
+    : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
   const raw = typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
   return { state, price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
 }
@@ -226,7 +224,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       const states = new Map<number, LlamalendStateRead>();
       for (const [b, v] of at) {
         if (v.price != null) prices.set(b, v.price);
-        if (v.state) states.set(b, v.state);
+        states.set(b, v.state);
       }
       setReads({ key: blocksKey, prices, states });
     });

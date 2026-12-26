@@ -41,14 +41,17 @@ const AMM_ABI = parseAbi([
 
 /** The position at one block. Raw integers as strings; health and the
  *  discount are 1e18-scaled, prices 1e18 in the borrowed token. */
-export interface LlamalendStateAt {
+export type LlamalendStateAt = LlamalendTermsAt &
+  /** debt > 0 at this block, with its three balances from one user_state
+   *  call. False: the position had no loan (every field but the two prices is
+   *  null). */
+  (| { hasLoan: true; collateralRaw: string; convertedRaw: string; debtRaw: string }
+    | { hasLoan: false; collateralRaw: null; convertedRaw: null; debtRaw: null }
+  );
+
+/** What the position's other calls state, each null where it did not answer. */
+interface LlamalendTermsAt {
   block: number;
-  /** debt > 0 at this block. False: the position had no loan (every field
-   *  below but the price is null). */
-  hasLoan: boolean;
-  collateralRaw: string | null;
-  convertedRaw: string | null;
-  debtRaw: string | null;
   n1: string | null;
   n2: string | null;
   healthRaw: string | null;
@@ -95,6 +98,16 @@ function storedStart(v: unknown, block: number): LlamalendStartOfBlock | null {
   return { block, timestamp: r.timestamp as number, healthRaw: h, priceOracleRaw: p };
 }
 
+const BALANCES = ["collateralRaw", "convertedRaw", "debtRaw"] as const;
+
+/** A block's answer. A loan with a balance missing is a failed read: a side
+ *  left out would make a total smaller than it is. */
+function storedState(v: LlamalendStateAt): LlamalendStateAt {
+  if (v.hasLoan && BALANCES.some((k) => typeof v[k] !== "string" || !UINT.test(v[k])))
+    throw new Error(`the at-block store left out a balance at block ${v.block}`);
+  return v;
+}
+
 /** Both blocks from the server's store, and with `withStart` the start of
  *  the block (null where the server's read failed); an unlisted controller is
  *  its 404. */
@@ -115,7 +128,11 @@ async function storedStates(
   if (res.status === 404) throw new UnknownLlamalendMarketError(controller);
   if (!res.ok) throw new Error(`the at-block store answered ${res.status}`);
   const body = (await res.json()) as { before: LlamalendStateAt; after: LlamalendStateAt; start?: unknown };
-  return { before: body.before, after: body.after, start: withStart ? storedStart(body.start, block) : null };
+  return {
+    before: storedState(body.before),
+    after: storedState(body.after),
+    start: withStart ? storedStart(body.start, block) : null,
+  };
 }
 
 const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;

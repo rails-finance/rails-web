@@ -61,6 +61,7 @@ const side = (block) => ({
   block,
   hasLoan: true,
   collateralRaw: String(block),
+  convertedRaw: "0",
   debtRaw: "5",
   priceOracleRaw: "1",
   healthRaw: "2",
@@ -546,6 +547,27 @@ test("a refused day is counted in the note, as one that can’t be read", async 
   const note = { days: daysOf(missed), of: daysOf(picks) };
   assert.equal(missedWords({ ...note, final: final.size === missed.length }), "1 of 3 days can’t be read.");
   assert.equal(missedWords({ ...note, final: false }), "1 of 3 days not read.");
+});
+
+test("a LlamaLend loan with a balance left out is a failed read, alone and in a group", async () => {
+  const [one, two] = [30_000_001, 30_000_002];
+  const url = `/api/chain/llamalend/event-state?controller=${CONTROLLER}&user=${WALLET}`;
+  for (const at of ["before", "after"])
+    for (const part of ["collateralRaw", "convertedRaw", "debtRaw"])
+      for (const left of [null, undefined]) {
+        const body = { before: side(one - 1), after: side(one) };
+        body[at][part] = left;
+        server.instead.set(one, { status: 200, body });
+        const res = await route(`${url}&block=${one}`);
+        assert.equal(res.status, 502, `${part} ${at}`);
+        assert.doesNotMatch(res.headers.get("cache-control") ?? "", /s-maxage/);
+      }
+  const group = await (await route(`${url}&blocks=${one},${two}`)).json();
+  assert.equal(group.reads[one], null);
+  assert.equal(group.reads[two].after.debtRaw, "5");
+  const none = { hasLoan: false, collateralRaw: null, convertedRaw: null, debtRaw: null };
+  server.instead.set(one, { status: 200, body: { before: side(one - 1), after: { ...side(one), ...none } } });
+  assert.equal((await route(`${url}&block=${one}`)).status, 200, "a closed loan has no balances to state");
 });
 
 test("an Aave V3 state still incomplete goes out, and its group is not cached", async () => {
