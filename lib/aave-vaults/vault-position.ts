@@ -185,6 +185,10 @@ export interface VaultPositionValue {
   underlyingDecimals: number | null;
 }
 
+/** A count of shares; `value` is null where the share token's decimals were
+ *  not read. */
+export type ShareAmount = Omit<RawAmount, "value"> & { value: number | null };
+
 /** The overlay the proxy reads for the cards on ONE page, at ONE block. */
 export interface VaultPositionLive {
   /** The block every figure in this object was read at. */
@@ -192,12 +196,12 @@ export interface VaultPositionLive {
   /** rails-server's read of `blockNumber`, when it answered every read. */
   head?: PositionHeadStamp;
   /** `balanceOf(holder)` now, in raw share units. */
-  shares: RawAmount;
+  shares: ShareAmount;
   /** `convertToAssets(shares)` — the vault's own answer, in the asset's units.
    *  Null = the call did not answer, which is stated rather than divided out. */
   claim: RawAmount | null;
   /** `totalSupply()` of the share token at the same block. Null = unread. */
-  totalSupply: RawAmount | null;
+  totalSupply: ShareAmount | null;
   /** `shares > 0` at THIS block — the live/closed reading now, which may differ
    *  from the census's reading at the census block. */
   live: boolean;

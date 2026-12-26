@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { loadMorphoArbitrumTimeline } from "@/lib/sources/api/morpho-arbitrum-timeline";
 import { MORPHO_ARBITRUM_CHAIN_ID } from "@/lib/morpho-arbitrum/asset-catalog";
 import { toGroupedTimelineWire } from "@/lib/shared/timeline-wire";
@@ -35,7 +35,11 @@ export async function GET(request: NextRequest) {
     const data = await loadMorphoArbitrumTimeline(wallet, readerIpFromRequest(request));
     if (!data)
       return NextResponse.json({ error: "The history store did not answer", unavailable: true }, { status: 503 });
-    const unread = data.positions.some((p) => p.loanDecimalsUnread || p.collateralDecimalsUnread);
+    const unread = data.positions.some(
+      (p) =>
+        decimalsFailed({ decimalsUnread: p.loanDecimalsUnread, noDecimals: p.loanNoDecimals }) ||
+        decimalsFailed({ decimalsUnread: p.collateralDecimalsUnread, noDecimals: p.collateralNoDecimals }),
+    );
     return NextResponse.json(toGroupedTimelineWire(data, MORPHO_ARBITRUM_CHAIN_ID), {
       headers: timelineCacheHeaders(
         data.positions.flatMap((p) => p.events),

@@ -55,11 +55,18 @@ export function TokenAmountNotLoaded({ address, label }: { address?: string; lab
 
 /** "— WETH": the amount of each of `tokens` inside a sentence or a figure,
  *  their decimals not read, with why on hover. */
-export function AmountUnread({ tokens }: { tokens: { symbol: string; noDecimals?: true }[] }) {
+export function AmountUnread({
+  tokens,
+  why,
+}: {
+  tokens: { symbol: string; noDecimals?: true }[];
+  /** The reason, where the decimals are not the page's read. */
+  why?: string;
+}) {
   const named = tokens.map((t) => ({ label: t.symbol, noDecimals: t.noDecimals }));
   return (
     <span data-anatomy="C10.1" data-decimals-unread="">
-      <RevealTip tip={decimalsWhy(named)}>—</RevealTip> {listWords(named.map((t) => t.label))}
+      <RevealTip tip={why ?? decimalsWhy(named)}>—</RevealTip> {listWords(named.map((t) => t.label))}
     </span>
   );
 }

@@ -45,7 +45,15 @@ import {
 import { fluidRoom } from "@/lib/fluid/room";
 import { pct } from "@/components/shared/ratio-bar";
 import { fluidPositionContent } from "@/lib/fluid/position-content";
-import { fluidLegAddress, pairLabel, poolShareLabel, vaultKindLabel } from "@/lib/fluid/asset-catalog";
+import { AmountUnread } from "@/components/shared/not-loaded";
+import {
+  fluidLegAddress,
+  fluidUnscaled,
+  FLUID_UNNAMED,
+  pairLabel,
+  poolShareLabel,
+  vaultKindLabel,
+} from "@/lib/fluid/asset-catalog";
 import { formatNumber, formatExact } from "@/lib/utils/format";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
@@ -129,7 +137,7 @@ function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: Flui
   const settled = v.settled ? (side === "supply" ? v.settled.supply : v.settled.borrow) : null;
   const live = chain && chain.found && !chain.chainStale ? chain : null;
   const exact = live != null ? (side === "supply" ? live.supplyExact : live.borrowExact) : (settled ?? sigma);
-  if (fluidUnscaled(exact)) return <AmountUnread label={sym} />;
+  if (fluidUnscaled(exact)) return <AmountUnread tokens={[{ symbol: sym }]} />;
   const amount = Number(exact);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const prov =
@@ -164,6 +172,12 @@ function sigmaRow(
   if (!v.settled && !live) return null;
   const sym = fluidLegName(v, side, chain);
   const sigma = side === "supply" ? v.colNet : v.debtNet;
+  const row = {
+    id: `events-${side === "supply" ? "collateral" : "debt"}`,
+    label: side === "supply" ? "Collateral from events" : "Debt from events",
+    tip: SIGMA_TIP,
+  };
+  if (fluidUnscaled(sigma)) return { ...row, value: <AmountUnread tokens={[{ symbol: sym }]} /> };
   const n = Number(sigma);
   if (!Number.isFinite(n) || n <= 0) return null;
   const held =
@@ -192,9 +206,7 @@ function sigmaRow(
     </TokenFigure>
   );
   return {
-    id: `events-${side === "supply" ? "collateral" : "debt"}`,
-    label: side === "supply" ? "Collateral from events" : "Debt from events",
-    tip: SIGMA_TIP,
+    ...row,
     value: showGap ? (
       <>
         {sigmaFig} +{" "}
@@ -281,26 +293,24 @@ export function fluidCardSlots({
       {
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
-        value:
-          fluidUnscaled(v.peakCol) ? (
-            <AmountUnread label={colName} />
-          ) : Number.isFinite(peakCol) && peakCol > 0 ? (
-            <Prov info={peakLegProv("supply", colName, peakCoords, v.peakBasis)}>
-              <AssetAmount value={peakCol} symbol={colName} address={fluidLegAddress(colName)} exact={v.peakCol} />
-            </Prov>
-          ) : null,
+        value: fluidUnscaled(v.peakCol) ? (
+          <AmountUnread tokens={[{ symbol: colName }]} />
+        ) : Number.isFinite(peakCol) && peakCol > 0 ? (
+          <Prov info={peakLegProv("supply", colName, peakCoords, v.peakBasis)}>
+            <AssetAmount value={peakCol} symbol={colName} address={fluidLegAddress(colName)} exact={v.peakCol} />
+          </Prov>
+        ) : null,
       },
       {
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
-        value:
-          fluidUnscaled(v.peakDebt) ? (
-            <AmountUnread label={debtName} />
-          ) : Number.isFinite(peakDebt) && peakDebt > 0 ? (
-            <Prov info={peakLegProv("borrow", debtName, peakCoords, v.peakBasis)}>
-              <AssetAmount value={peakDebt} symbol={debtName} address={fluidLegAddress(debtName)} exact={v.peakDebt} />
-            </Prov>
-          ) : null,
+        value: fluidUnscaled(v.peakDebt) ? (
+          <AmountUnread tokens={[{ symbol: debtName }]} />
+        ) : Number.isFinite(peakDebt) && peakDebt > 0 ? (
+          <Prov info={peakLegProv("borrow", debtName, peakCoords, v.peakBasis)}>
+            <AssetAmount value={peakDebt} symbol={debtName} address={fluidLegAddress(debtName)} exact={v.peakDebt} />
+          </Prov>
+        ) : null,
       },
     ];
     const outcome = {
@@ -334,7 +344,8 @@ export function fluidCardSlots({
   const hasDebt =
     live != null
       ? fluidLegHolds(live.borrow, "chain")
-      : fluidLegHolds(v.settled?.borrow ?? v.debtNet, v.settled ? "chain" : "flows");
+      : fluidUnscaled(v.settled?.borrow ?? v.debtNet) ||
+        fluidLegHolds(v.settled?.borrow ?? v.debtNet, v.settled ? "chain" : "flows");
 
   // Position ratio: debt ÷ (collateral × the vault oracle's liquidate price),
   // the engine's own figure. Only with live debt against live collateral.

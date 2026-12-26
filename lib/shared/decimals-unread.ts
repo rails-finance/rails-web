@@ -10,8 +10,8 @@
 //   - a row states "Not loaded" with the token in place of the amount;
 //   - a total (Lifetime flows, economics, USD) leaves the token out and says so;
 //   - an export writes "not loaded" in the cell;
-//   - a timeline route answers `no-store` (timelineCacheHeaders), so the next
-//     request reads the token again.
+//   - a timeline route answers `no-store` where a read failed
+//     (timelineCacheHeaders), so the next request reads the token again.
 //
 // Client-safe: no server imports.
 
@@ -55,11 +55,6 @@ export function unreadToken(
   if (!key || !e.decimalsUnread?.length) return undefined;
   if (/^0x[0-9a-fA-F]{40}$/.test(key)) return e.decimalsUnread.find((t) => t.address === key.toLowerCase());
   return e.decimalsUnread.find((t) => t.label === key);
-}
-
-/** Whether any of these events names a token whose decimals did not load. */
-export function timelineHasUnread(events: readonly Pick<BaseActivityEvent, "decimalsUnread">[]): boolean {
-  return events.some((e) => (e.decimalsUnread?.length ?? 0) > 0);
 }
 
 /** Every unread token across these events, once each. */
@@ -106,15 +101,23 @@ export function decimalsWhy(tokens: readonly Named[]): string {
 /** The words that stand in for an amount in an export cell. */
 export const NOT_LOADED_CELL = "not loaded";
 
-/** Cache-Control for a timeline response: `no-store` when any event names an
- *  unread token (or `alsoUnread` says the response does elsewhere), so neither the edge nor a browser keeps a response the next
- *  read would correct; otherwise `cacheable` unchanged. */
+/** Whether a later read may still answer for this token's decimals: the read
+ *  failed, and the contract did not state that it has none. */
+export const decimalsFailed = (t: { decimalsUnread?: boolean; noDecimals?: boolean }): boolean =>
+  t.decimalsUnread === true && !t.noDecimals;
+
+/** Cache-Control for a timeline response: `no-store` when an event names a
+ *  token whose decimals failed to load (or `alsoUnread` says the response does
+ *  elsewhere), so neither the edge nor a browser keeps a response the next
+ *  read would correct; otherwise `cacheable` unchanged. A token whose contract
+ *  states no decimals (`noDecimals`) keeps `cacheable`. */
 export function timelineCacheHeaders(
   events: readonly Pick<BaseActivityEvent, "decimalsUnread">[],
   cacheable: Record<string, string>,
-  /** Set when the response names an unread token outside its drawn events (a
-   *  swept lane's lifetime sums or end state). */
+  /** Set when a token's decimals failed to load outside the drawn events (a
+   *  swept lane's lifetime sums or end state; `decimalsFailed`). */
   alsoUnread = false,
 ): Record<string, string> {
-  return alsoUnread || timelineHasUnread(events) ? { "Cache-Control": "no-store" } : cacheable;
+  const failed = alsoUnread || events.some((e) => e.decimalsUnread?.some((t) => !t.noDecimals));
+  return failed ? { "Cache-Control": "no-store" } : cacheable;
 }

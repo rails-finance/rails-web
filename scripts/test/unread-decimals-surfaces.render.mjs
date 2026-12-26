@@ -17,8 +17,9 @@ Module._extensions[".yaml"] = (m, filename) => {
 const load = Module._load;
 Module._load = (id, ...rest) => (id === "server-only" ? {} : load(id, ...rest));
 const json = (p) => JSON.parse(readFileSync(p, "utf8"));
+const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
 const text = (el) =>
-  renderToStaticMarkup(el)
+  renderToStaticMarkup(h(AppRouterContext.Provider, { value: {} }, el))
     .replace(/<[^>]*>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ")
@@ -161,6 +162,219 @@ const bookOf = async (address, decimals) => {
   return creditRow(await loadPwnLoanBook());
 };
 
+// ── Fluid: the builders over the api's rows, and what the page draws of them ──
+const { buildFluidPositionRows } = await import("@/lib/sources/api/fluid-positions");
+const { buildFluidTimeline } = await import("@/lib/sources/api/fluid-timeline");
+const { fluidLifeOf } = await import("@/lib/fluid/life");
+const { FluidFirstView } = await import("@/components/protocol/fluid/fluid-first-view");
+const { FluidPositionCard } = await import("@/components/protocol/fluid/fluid-position-card");
+const { fluidShareCardModel } = await import("@/lib/fluid/share-card");
+const { fluidPositionToMarkdown } = await import("@/lib/fluid/position-to-markdown");
+const { fluidEventHeading } = await import("@/lib/fluid/explorer");
+const { vaultKindLabel } = await import("@/lib/fluid/asset-catalog");
+const NFT = {
+  nft_id: "7",
+  vault: "0x" + "a".repeat(40),
+  vault_id: "3",
+  vault_type: 10000,
+  supply_symbol: "WBTC",
+  borrow_symbol: "USDC",
+  supply_decimals: 8,
+  borrow_decimals: 6,
+};
+const fluidRow = (o) => ({
+  ...NFT,
+  owner: "0x" + "b".repeat(40),
+  col_net: "250000000",
+  debt_net: "91234000000",
+  status: "open",
+  was_liquidated: false,
+  fully_liquidated: false,
+  event_count: 2,
+  liq_count: 0,
+  last_liq_ts: null,
+  first_block: "1",
+  first_ts: "1700000000",
+  last_block: "2",
+  last_ts: "1700086400",
+  last_tx_hash: null,
+  peak_col: "350000000",
+  peak_debt: "91234000000",
+  peak_basis: "chain",
+  chain: { nft_id: "7", supply: "250000000", borrow: "91234000000", owner: null, updated_block: "2" },
+  ...o,
+});
+const moves = (o, last) =>
+  buildFluidTimeline(
+    [
+      {
+        action: "deposit_borrow",
+        col_amt: "350000000",
+        debt_amt: "91234000000",
+        c: ["0", "350000000"],
+        d: ["0", "91234000000"],
+      },
+      last === "closed"
+        ? {
+            action: "withdraw_payback",
+            col_amt: "-350000000",
+            debt_amt: "-91234000000",
+            c: ["350000000", "0"],
+            d: ["91234000000", "0"],
+          }
+        : {
+            action: "withdraw",
+            col_amt: "-100000000",
+            debt_amt: "0",
+            c: ["350000000", "250000000"],
+            d: ["91234000000", "91234000000"],
+          },
+    ].map(({ c, d, ...r }, i) => ({
+      ...NFT,
+      event_key: `e${i}`,
+      block_number: String(i + 1),
+      block_timestamp: String(1_700_000_000 + i * 86_400),
+      tx_hash: "0x" + String(i + 1).padStart(64, "0"),
+      log_index: 0,
+      col_before: c[0],
+      col_after: c[1],
+      debt_before: d[0],
+      debt_after: d[1],
+      col_chain_before: c[0],
+      col_chain_after: c[1],
+      debt_chain_before: d[0],
+      debt_chain_after: d[1],
+      owner_at: "0x" + "b".repeat(40),
+      ...r,
+      ...o,
+    })),
+    "7",
+  ).events;
+const viewOf = (s) => ({ ...s, pair: "WBTC / USDC", vaultKindLabel: vaultKindLabel(s.vaultType) });
+const fluid = (o, status = "open") => {
+  const [s] = buildFluidPositionRows([fluidRow({ ...o, ...(status === "closed" ? CLOSED : {}) })]);
+  const rows = moves(o, status);
+  const v = viewOf(s);
+  return {
+    amounts: [s.settled.supply, s.settled.borrow, s.peakCol, s.peakDebt],
+    named: rows.map((e) => (e.decimalsUnread ?? []).map((t) => t.label)),
+    flagged: rows.map((e) => e.flows.map((f) => f.decimalsUnread === true)),
+    life: (({ peakCollateral, peakDebt, unread }) => ({ peakCollateral, peakDebt, unread }))(
+      fluidLifeOf(rows, true, status === "open").life,
+    ),
+    card: text(h(FluidPositionCard, { v, surface: "listing" })),
+    first: text(
+      h(FluidFirstView, {
+        v,
+        chain: null,
+        chainPending: false,
+        events: rows,
+        historyComplete: true,
+        priceAssets: [],
+        menu: null,
+      }),
+    ),
+    share: JSON.stringify(fluidShareCardModel(s, "7").stats),
+    markdown: fluidPositionToMarkdown({ view: v, chain: null, events: rows, generatedAt: new Date(0) }),
+    title: fluidEventHeading(rows[0]),
+  };
+};
+const CLOSED = {
+  status: "closed",
+  col_net: "0",
+  debt_net: "0",
+  chain: { nft_id: "7", supply: "0", borrow: "0", owner: null, updated_block: "2" },
+};
+const noSupply = { supply_decimals: null };
+const E18 = "2500000000000000000";
+const poolRow = { vault_type: 20000, supply_symbol: null, supply_decimals: null };
+
+// A position its liquidations emptied, its debt token's decimals not read.
+const swept = json("scripts/verify/fixtures/fluid-flows.json").fixtures.find(
+  (x) => x.status === "closed" && x.events.some((e) => e.context.data.eventType === "liquidated"),
+);
+const sweptView = {
+  ...viewOf(buildFluidPositionRows([fluidRow(CLOSED)])[0]),
+  supplySymbol: swept.collSymbol,
+  borrowSymbol: swept.debtSymbol,
+  wasLiquidated: true,
+  lastLifeLiquidated: true,
+};
+const debtOf = [{ address: swept.debtSymbol, label: swept.debtSymbol }];
+const sweptText = (events) =>
+  text(
+    h(FluidFirstView, {
+      v: sweptView,
+      chain: null,
+      chainPending: false,
+      events,
+      historyComplete: true,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+
+// ── Dolomite: a market the core's roster does not hold ──
+const { buildDolomiteTimeline } = await import("@/lib/sources/api/dolomite-timeline");
+const { dolomiteEventHeading } = await import("@/lib/dolomite/explorer");
+const dolomiteRow = {
+  block_timestamp: "1700000000",
+  block_number: "5",
+  tx_index: 0,
+  log_index: 1,
+  tx_hash: "0x" + "5".repeat(64),
+  tx_from: null,
+  tx_gas_used: null,
+  tx_gas_price: null,
+  action: "deposit",
+  leg: "self",
+  leg_seq: 0,
+  owner: "0x" + "b".repeat(40),
+  account_number: "0",
+  market_id: "9",
+  delta_wei: "7250000000000000000",
+  new_par: "7250000000000000000",
+  par_before: null,
+};
+const dolomite = (roster) => {
+  const [e] = buildDolomiteTimeline([dolomiteRow], dolomiteRow.owner, "0", roster).events;
+  return { title: dolomiteEventHeading(e), named: (e.decimalsUnread ?? []).length };
+};
+
+// ── A vault holding ──
+const { VaultPositionCard } = await import("@/components/vaults/vault-position-card");
+const holding = (shareDecimals) =>
+  text(
+    h(VaultPositionCard, {
+      row: {
+        chainId: 1,
+        vault: "0x" + "c".repeat(40),
+        holder: "0x" + "d".repeat(40),
+        family: "morpho",
+        symbol: "stkGHO",
+        shareDecimals,
+        census: {
+          block: 100,
+          live: true,
+          balance: "7250000000000000000",
+          sharePpm: "500000",
+          transferCount: 2,
+          firstBlock: 1,
+          lastBlock: 90,
+          shape: null,
+          shapeDetail: null,
+          loadedAt: "2026-12-01T00:00:00Z",
+        },
+        live: null,
+        asset: null,
+        firstSeenAt: null,
+        lastActivityAt: null,
+        value: { usdE8: "731000000", pricedBlock: 100, assetSymbol: "GHO" },
+      },
+      lane: "census",
+    }),
+  );
+
 // ── Browser titles ──
 const { compoundEventTabWords } = await import("@/lib/compound/explorer");
 const { morphoEventPageTitle } = await import("@/lib/morpho/explorer");
@@ -226,6 +440,35 @@ process.stdout.write(
     legs: { token: reserveOf.label, read: legsOf(v3), unread: legsOf(ones) },
     ledger: ledger(ones),
     aave: { read: aave(), unread: aave({ decimalsUnread: true }) },
+    fluid: {
+      read: fluid({}),
+      supply: fluid(noSupply),
+      closed: { read: fluid({}, "closed"), unread: fluid(noSupply, "closed") },
+      swept: {
+        debt: swept.debtSymbol,
+        read: sweptText(swept.events),
+        unread: sweptText(swept.events.map((e) => ({ ...e, decimalsUnread: debtOf }))),
+      },
+      share: buildFluidPositionRows([
+        fluidRow({
+          ...poolRow,
+          chain: { nft_id: "7", supply: E18, borrow: "1000000", owner: null, updated_block: "2" },
+        }),
+      ])[0].settled,
+      shareEvents: moves(poolRow).map((e) => e.decimalsUnread ?? null),
+      unknownType: buildFluidPositionRows([
+        fluidRow({
+          ...poolRow,
+          vault_type: 50000,
+          chain: { nft_id: "7", supply: E18, borrow: "0", owner: null, updated_block: "2" },
+        }),
+      ])[0].settled,
+    },
+    dolomite: {
+      read: dolomite(new Map([[9, { symbol: "WETH", decimals: 18 }]])),
+      unread: dolomite(new Map()),
+    },
+    vault: { read: holding(18), unread: holding(null) },
     tips: [{ unresolved: true }, { unresolved: true, noDecimals: true }].map(
       (meta) => AmountUnread({ tokens: [{ symbol: "WETH", ...decimalsUnreadFlag(meta) }] }).props.children[0].props.tip,
     ),

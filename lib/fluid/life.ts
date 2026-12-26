@@ -12,6 +12,7 @@ import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import { fluidLegHolds, type FluidEvent } from "@/lib/fluid/explainer-clauses";
+import { unreadToken } from "@/lib/shared/decimals-unread";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 import type { FluidContext } from "@/lib/shared/types/event-shape";
 
@@ -26,18 +27,21 @@ export interface FluidLife {
    *  units; null where a row's are not read. */
   peakCollateral: number | null;
   peakDebt: number | null;
+  /** The sides whose token's decimals were not read: each figure of theirs is
+   *  null, but for one that is 0. */
+  unread: { supply: boolean; borrow: boolean };
   /** Interest the debt grew by, in the debt leg's unit; null where a row's
    *  balances are not read. */
   interest: number | null;
   liquidations: number;
   liquidatedAt: number | null;
   /** What they took and cleared. */
-  seized: number;
-  cleared: number;
+  seized: number | null;
+  cleared: number | null;
   /** The row that emptied it was a liquidation, or an absorption. */
   endedBy: "owner" | "liquidated" | "absorbed" | null;
   /** Borrowed and not repaid by the owner. */
-  kept: number;
+  kept: number | null;
   /** The same figures in every digit the rows hold. */
   digits: Partial<Record<"interest" | "seized" | "cleared", DecimalSum>>;
   /** When the events each sum adds ran, for its receipt. */
@@ -66,9 +70,12 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
     ? events.filter((e) => e.context.data.eventType !== "mint" && e.context.data.eventType !== "transfer")
     : [];
   const last = latestLife(
-    rows.map(({ timestamp, context: { data: d } }) => ({
+    rows.map(({ timestamp, decimalsUnread, context: { data: d } }) => ({
       timestamp,
-      holds: [d.colAfter, d.debtAfter].some((n) => fluidLegHolds(n, settled(d) ? "chain" : "flows")),
+      // With no scale, an amount is known only as 0 or not.
+      holds: [d.colAfter, d.debtAfter].some((n) =>
+        fluidLegHolds(n, settled(d) || decimalsUnread?.length ? "chain" : "flows"),
+      ),
       liquidated: isLiquidation(d),
     })),
     open,
@@ -81,6 +88,11 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
   const top = (of: (d: Data) => (string | undefined)[]) => (read ? Math.max(...ds.flatMap(of).map(num)) : null);
   const sum = (of: (d: Data) => number) => ds.reduce((t, d) => t + of(d), 0);
   const taken = mine.filter((e) => isLiquidation(e.context.data));
+  const unread = {
+    supply: mine.some((e) => unreadToken(e, e.context.data.supplySymbol) != null),
+    borrow: mine.some((e) => unreadToken(e, e.context.data.borrowSymbol) != null),
+  };
+  const scaled = (side: keyof typeof unread, n: number | null) => (unread[side] && n !== 0 ? null : n);
   const end = last.to != null ? ds[ds.length - 1].eventType : null;
   // The first row's gap runs from the life before it.
   const interest = ds.slice(1).reduce((t, d) => t + Math.max(0, num(d.debtInterestSincePrevious)), 0);
@@ -94,15 +106,25 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
       from: last.from,
       to: last.to,
       reopened: last.first > 0,
-      peakCollateral: top((d) => [d.colBefore, d.colAfter]),
-      peakDebt: top((d) => [d.debtBefore, d.debtAfter]),
-      interest: read ? interest : null,
+      unread,
+      peakCollateral: scaled(
+        "supply",
+        top((d) => [d.colBefore, d.colAfter]),
+      ),
+      peakDebt: scaled(
+        "borrow",
+        top((d) => [d.debtBefore, d.debtAfter]),
+      ),
+      interest: read ? scaled("borrow", interest) : null,
       liquidations: taken.length,
       liquidatedAt: taken.at(-1)?.timestamp || null,
-      seized,
-      cleared,
+      seized: scaled("supply", seized),
+      cleared: scaled("borrow", cleared),
       endedBy: end == null ? null : end === "liquidated" || end === "absorbed" ? end : "owner",
-      kept: sum((d) => (isLiquidation(d) ? 0 : num(d.debtDelta))),
+      kept: scaled(
+        "borrow",
+        sum((d) => (isLiquidation(d) ? 0 : num(d.debtDelta))),
+      ),
       digits: {
         interest: digitsOf(interest, digitsSum(built)),
         seized: digitsOf(

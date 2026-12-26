@@ -66,7 +66,7 @@ import { decodeEventLog, encodeEventTopics, parseAbi } from "viem";
 import { chainBatchClient, chainLogsClient } from "./rpc";
 import { addressTopic, splitCoverage, sweepLogs, type BlockRange, type RawLog } from "./log-sweep";
 import { inPacedGroups, resolveBlockTimestamps, resolveTxSenders } from "./sweep-metadata";
-import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "./erc20-meta";
+import { decimalsUnreadFlag, resolveErc20Meta, scaleRaw, type Erc20Meta } from "./erc20-meta";
 import { cometEthUsdAtBlocks } from "./compound-prices";
 import { bucketsOf, type BoundaryStateLine, type TimelineCutSummary } from "@/lib/shared/timeline-boundary";
 import { COMPOUND_EVENT_LABELS, fmtUnits } from "@/lib/sources/api/compound-timeline";
@@ -1268,7 +1268,7 @@ export function replayCometRows(p: CometReplayInput): CometChainTimelineResult {
       decimals: meta.decimals,
       amount: scaleRaw(raw, meta.decimals),
       amountRaw: raw.toString(),
-      ...(meta.unresolved ? { decimalsUnread: true as const } : {}),
+      ...decimalsUnreadFlag(meta),
     };
   };
   const markets: CometMarketReplay[] = p.deployment.markets
@@ -1339,7 +1339,8 @@ export function replayCometRows(p: CometReplayInput): CometChainTimelineResult {
           // A seed carries no absorb prices, so a seeded market's absorbs
           // are not all priced: it states none rather than a part.
           const scaled = scaleCompoundLifetime(s.seed ? { ...s.lifetime, absorbUsd8: undefined } : s.lifetime);
-          for (const [addr, c] of Object.entries(scaled.collateral)) if (collUnread(addr)) c.decimalsUnread = true;
+          for (const [addr, c] of Object.entries(scaled.collateral))
+            Object.assign(c, decimalsUnreadFlag(metas.get(addr) ?? fallback(addr)));
           return scaled;
         })(),
         lifetimeRaw: compoundLifetimeRawToWire(s.lifetime),

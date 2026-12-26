@@ -66,3 +66,56 @@ test("an event's browser title is its name alone", () => {
     assert.ok(unread.length > 0, family);
   }
 });
+
+test("Fluid: an ordinary token with no decimals read has no amount on the card, the overview or the exports", () => {
+  const { read, supply, closed } = got.fluid;
+  assert.deepEqual(read.amounts, ["2.5", "91234", "3.5", "91234"]);
+  assert.deepEqual(supply.amounts, ["unread", "91234", "unread", "91234"]);
+  assert.deepEqual(
+    [read.named, supply.named],
+    [
+      [[], []],
+      [["WBTC"], ["WBTC"]],
+    ],
+  );
+  assert.deepEqual(supply.flagged, [[true, false], [true]]);
+  assert.deepEqual([read.life.peakCollateral, supply.life.peakCollateral, supply.life.peakDebt], [3.5, null, 91234]);
+  swaps({ read: read.card, unread: supply.card }, "2.5", "— WBTC");
+  swaps({ read: read.first, unread: supply.first }, "2.5", "— WBTC");
+  swaps({ read: closed.read.first, unread: closed.unread.first }, "3.5", "— WBTC");
+  swaps({ read: read.share, unread: supply.share }, "2.5", "— WBTC");
+  swaps({ read: read.markdown, unread: supply.markdown }, "2.5", "not loaded");
+  assert.match(closed.unread.markdown, /\| not loaded \| −91,234 \| 0 \| 0 \|/);
+  assert.match(read.title, /\d/);
+  assert.doesNotMatch(supply.title, /\d/);
+  // The side that was read keeps its figures, and none is the raw amount.
+  for (const said of [supply.card, supply.first, supply.markdown]) {
+    assert.match(said, /91[,.]2/);
+    assert.doesNotMatch(said, /0\.0{5,}\d|NaN|unread/);
+  }
+});
+test("Fluid: a pool-share side is at 18 decimals, a type the page does not know is unread, and a real 0 stands", () => {
+  assert.deepEqual([got.fluid.share.supply, got.fluid.share.borrow], ["2.5", "1"]);
+  assert.deepEqual(got.fluid.shareEvents, [null, null]);
+  assert.deepEqual([got.fluid.unknownType.supply, got.fluid.unknownType.borrow], ["unread", "0"]);
+  assert.deepEqual(got.fluid.closed.unread.amounts.slice(0, 2), ["0", "0"]);
+});
+test("Dolomite: a market the roster does not hold is named as unread, and its title states no amount", () => {
+  assert.deepEqual([got.dolomite.read.named, got.dolomite.unread.named], [0, 1]);
+  assert.match(got.dolomite.read.title, /7\.25/);
+  assert.doesNotMatch(got.dolomite.unread.title, /7/);
+});
+test("a vault holding with no share decimals states no shares and no value, and keeps its share of the vault", () => {
+  swaps(got.vault, "7.25", "— stkGHO");
+  assert.match(got.vault.read, /\$7\.31/);
+  assert.doesNotMatch(got.vault.unread, /\$/);
+  assert.match(got.vault.unread, /50(\.0+)?%/);
+});
+
+test("Fluid: a liquidated position dashes the interest, the debt cleared and the peak of a debt token with no scale", () => {
+  const { debt, read, unread } = got.fluid.swept;
+  assert.match(read, new RegExp(`[\\d.K]+ ${debt}`));
+  assert.doesNotMatch(unread, new RegExp(`\\d[.\\dK]* ${debt}`));
+  assert.equal(unread.match(new RegExp(`— ${debt}`, "g")).length, 4);
+  assert.match(unread, /2\.56 ETH/);
+});

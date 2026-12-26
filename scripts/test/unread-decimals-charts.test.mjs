@@ -1,5 +1,5 @@
 // The chart of an account that moved a token whose decimals were not read (Aave
-// on Base, Compound V3, PWN): none is drawn, the panel names the token, and
+// on Base, Compound V3, PWN, Dolomite, Fluid): none is drawn, the panel names the token, and
 // Compound's base figures stay. Offline: every request is answered 404.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -14,6 +14,8 @@ for (const [family, token] of [
   ["aave", "WETH"],
   ["compound", null],
   ["pwn", "USDC"],
+  ["dolomite", "WETH"],
+  ["fluid", "WBTC"],
 ])
   test(`${family}: a chart with every token read, and none with one unread`, opts, async () => {
     const shown = async (unread) => {

@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { useAaveV3BaseFlows } from "@/hooks/useAaveV3BaseFlows";
 import { useCompoundFlows } from "@/hooks/useCompoundFlows";
+import { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
+import { useFluidFlows } from "@/hooks/useFluidFlows";
 import { usePwnFlows } from "@/hooks/usePwnFlows";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { marketOf } from "@/lib/compound/asset-catalog";
@@ -13,6 +15,8 @@ import type { PwnPositionSummary } from "@/lib/sources/api/pwn-positions";
 import type { BaseActivityEvent, CompoundContext } from "@/lib/shared/types/event-shape";
 import base from "../verify/fixtures/aave-v3-base-flows.json";
 import comet from "../fixtures/compound-v3-position-page/sample.json";
+import dolomite from "../fixtures/dolomite-position-page/sample.json";
+import fluid from "../fixtures/fluid-position-page/sample.json";
 import pwn from "../verify/fixtures/pwn-flows.json";
 
 type Case = { unread: boolean };
@@ -79,6 +83,50 @@ function Pwn({ unread }: Case) {
   return <Panel {...flows} />;
 }
 
+const named = (events: BaseActivityEvent[], label: string): BaseActivityEvent[] =>
+  events.map((e) =>
+    e.flows?.some((f) => f.tokenSymbol === label) ? { ...e, decimalsUnread: [{ address: label, label }] } : e,
+  );
+const accountRead = dolomite.timeline.events as unknown as BaseActivityEvent[];
+const accountUnread = named(accountRead, "WETH");
+const accountPrices = dolomite.prices as never;
+const nothing = async () => ({ events: [], missing: 0 });
+function Dolomite({ unread }: Case) {
+  const flows = useDolomiteFlows({
+    owner: dolomite.owner,
+    accountNumber: dolomite.accountNumber,
+    pending: false,
+    wholeEvents: unread ? accountUnread : accountRead,
+    fetchAll: nothing,
+    chain: dolomite.chain as never,
+    chartsShown: true,
+    fixturePrices: accountPrices,
+  });
+  state = flows;
+  return <Panel {...flows} />;
+}
+
+const nftRead = fluid.events as unknown as BaseActivityEvent[];
+const nftUnread = named(nftRead, "WBTC");
+const nftReads = { daily: null, thresholds: null };
+function Fluid({ unread }: Case) {
+  const flows = useFluidFlows({
+    vault: fluid.position.vault,
+    wholeEvents: unread ? nftUnread : nftRead,
+    fetchAll: nothing,
+    collSymbol: "WBTC",
+    debtSymbol: "USDC",
+    open: true,
+    live: null,
+    liveSettled: true,
+    enabled: true,
+    risk: null,
+    fixture: nftReads,
+  });
+  state = flows;
+  return <Panel {...flows} />;
+}
+
 const Panel = (f: { timeline: unknown; read: FlowsRead; unread?: string }) => (
   <LifetimeFlowsPanel
     againstHolding={{ off: "not drawn here", standard: "S86" }}
@@ -88,7 +136,7 @@ const Panel = (f: { timeline: unknown; read: FlowsRead; unread?: string }) => (
   />
 );
 
-const FAMILIES = { aave: Aave, compound: Comet, pwn: Pwn };
+const FAMILIES = { aave: Aave, compound: Comet, pwn: Pwn, dolomite: Dolomite, fluid: Fluid };
 let asked = 0;
 window.fetch = async () => (asked++, new Response("{}", { status: 404 }));
 (window as unknown as { t: unknown }).t = {

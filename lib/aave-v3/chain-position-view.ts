@@ -52,6 +52,7 @@ function peaksFrom(timeline: ChainTimelineResponse, side: "supply" | "debt"): Aa
       amount,
       amountRaw: raw,
       ...(f.decimalsUnread ? { decimalsUnread: true as const } : {}),
+      ...(f.noDecimals ? { noDecimals: true as const } : {}),
     });
   }
   out.sort((a, b) => b.amount - a.amount);

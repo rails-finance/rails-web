@@ -17,6 +17,7 @@ import {
   type FluidPositionView,
 } from "@/components/protocol/fluid/fluid-position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
+import { AmountUnread } from "@/components/shared/not-loaded";
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
@@ -41,7 +42,7 @@ import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { formatDate } from "@/lib/date";
 import { actedByOther } from "@/lib/shared/external-actor";
-import { fluidLegAddress } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, fluidUnscaled } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
@@ -85,6 +86,10 @@ const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) =
     {said(n, sym)}
   </Prov>
 );
+
+/** An amount of a side whose decimals may not have been read (null). */
+const orUnread = (n: number | null, sym: string, info: Provenance, digits?: DecimalSum) =>
+  n == null ? <AmountUnread tokens={[{ symbol: sym }]} /> : amount(n, sym, info, digits);
 
 /** The live read of a position with a debt against collateral, where the
  *  vault's oracle priced it. */
@@ -140,6 +145,10 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
   ];
 }
 
+/** A peak inside the summary's sentence. */
+const peakSaid = (n: number | null, sym: string, unread: boolean): ReactNode =>
+  n != null ? said(n, sym) : unread ? <AmountUnread tokens={[{ symbol: sym }]} /> : W.unstated;
+
 /** The card as the overview reads it: a closed position's heads are its latest
  *  life's peaks. */
 function overviewCard(
@@ -150,11 +159,22 @@ function overviewCard(
 ): PositionCardSlots {
   if (card.surface !== "detail") return card;
   if (card.outcome) {
-    const peak = (id: string, label: string, n: number | null | undefined, sym: string, info: Provenance) => ({
+    const peak = (
+      id: string,
+      label: string,
+      n: number | null | undefined,
+      sym: string,
+      info: Provenance,
+      unread: boolean | undefined,
+    ) => ({
       id,
       label,
       value:
-        n == null ? null : (
+        n == null ? (
+          unread ? (
+            <AmountUnread tokens={[{ symbol: sym }]} />
+          ) : null
+        ) : (
           <Prov info={info}>
             <AssetAmount value={n} symbol={sym} address={fluidLegAddress(sym)} />
           </Prov>
@@ -165,8 +185,15 @@ function overviewCard(
     return {
       ...card,
       heads: [
-        peak("peak-collateral", CARD_VOCAB.peakCollateral, life?.peakCollateral, coll, P.peakCollateral),
-        peak("peak-debt", CARD_VOCAB.peakDebt, life?.peakDebt, debt, P.peakDebt),
+        peak(
+          "peak-collateral",
+          CARD_VOCAB.peakCollateral,
+          life?.peakCollateral,
+          coll,
+          P.peakCollateral,
+          life?.unread.supply,
+        ),
+        peak("peak-debt", CARD_VOCAB.peakDebt, life?.peakDebt, debt, P.peakDebt, life?.unread.borrow),
       ],
     };
   }
@@ -242,24 +269,26 @@ function closedFigures(
     ...(life.peakDebt === 0 || (life.interest === 0 && v.borrowSymbol == null)
       ? []
       : [
-          life.interest == null
-            ? dash(W.interest, W.balancesUnread)
-            : {
-                label: W.interest,
-                value: amount(life.interest, debt, P.interest(life.times.interest), life.digits.interest),
-                tip: W.interestTip,
-              },
+          life.interest == null && life.unread.borrow
+            ? { label: W.interest, value: <AmountUnread tokens={[{ symbol: debt }]} />, tip: W.interestTip }
+            : life.interest == null
+              ? dash(W.interest, W.balancesUnread)
+              : {
+                  label: W.interest,
+                  value: amount(life.interest, debt, P.interest(life.times.interest), life.digits.interest),
+                  tip: W.interestTip,
+                },
         ]),
     ...(life.liquidations > 0
       ? [
           {
             label: W.seized,
-            value: amount(life.seized, coll, P.seized(life.times.liquidated), life.digits.seized),
+            value: orUnread(life.seized, coll, P.seized(life.times.liquidated), life.digits.seized),
             tip: W.seizedTip,
           },
           {
             label: W.cleared,
-            value: amount(life.cleared, debt, P.cleared(life.times.liquidated), life.digits.cleared),
+            value: orUnread(life.cleared, debt, P.cleared(life.times.liquidated), life.digits.cleared),
             tip: W.clearedTip,
           },
         ]
@@ -312,8 +341,13 @@ export function FluidFirstView({
   const market = fluidPairText(v, chain);
   const risk = open ? riskOf(chain) : null;
   const basis = chain || v.settled ? "chain" : "flows";
-  const held = Number(chain?.supplyExact ?? v.settled?.supply ?? v.colNet);
-  const owed = Number(chain?.borrowExact ?? v.settled?.borrow ?? v.debtNet);
+  const heldText = chain?.supplyExact ?? v.settled?.supply ?? v.colNet;
+  const owedText = chain?.borrowExact ?? v.settled?.borrow ?? v.debtNet;
+  const held = Number(heldText);
+  const owed = Number(owedText);
+  /** A side as the summary says it now. */
+  const sideSaid = (text: string, n: number, sym: string): ReactNode =>
+    fluidUnscaled(text) ? <AmountUnread tokens={[{ symbol: sym }]} /> : n > 0 ? said(n, sym) : undefined;
   // An amount that does not parse is not known: it is neither held nor 0.
   const noDebt = Number.isFinite(owed) && !fluidLegHolds(owed, basis);
   const waiting = open && chainPending && !chain;
@@ -368,8 +402,8 @@ export function FluidFirstView({
           ended: told.to ? formatDate(told.to) : "—",
           liquidated: told.liquidatedAt ? formatDate(told.liquidatedAt) : "—",
           opened: formatDate(told.from),
-          coll: told.peakCollateral != null ? said(told.peakCollateral, coll) : W.unstated,
-          debt: told.peakDebt != null ? said(told.peakDebt, debt) : W.unstated,
+          coll: peakSaid(told.peakCollateral, coll, told.unread.supply),
+          debt: peakSaid(told.peakDebt, debt, told.unread.borrow),
         },
         NAME,
       );
@@ -409,7 +443,8 @@ export function FluidFirstView({
   if (shares) notes.push(["shares", shares]);
   const kept = told?.endedBy === "liquidated" || told?.endedBy === "absorbed" ? told.kept : 0;
   // A debt in pool shares was paid out as the pool's tokens.
-  if (kept > 0 && v.borrowSymbol != null) notes.push(["kept", W.owner.replace("{kept}", said(kept, debt))]);
+  if ((kept == null || kept > 0) && v.borrowSymbol != null)
+    notes.push(["kept", W.owner.replace("{kept}", kept == null ? `— ${debt}` : said(kept, debt))]);
   const note =
     notes.length > 0 ? (
       <p className="text-sm text-rb-500">
@@ -440,7 +475,7 @@ export function FluidFirstView({
           ...(h.hook === "collateral" && earns
             ? { tip: [h.tip, W.supplyRateTip(earns)].filter(Boolean).join(" ") }
             : {}),
-          said: h.hook === "debt" ? (owed > 0 ? said(owed, debt) : undefined) : held > 0 ? said(held, coll) : undefined,
+          said: h.hook === "debt" ? sideSaid(owedText, owed, debt) : sideSaid(heldText, held, coll),
         })),
       }
     : {

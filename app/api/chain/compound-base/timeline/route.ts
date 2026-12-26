@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
+import { decimalsFailed, timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import type { CometChainTimelineResult } from "@/lib/sources/chain/compound-v3-events";
 import { loadCometEventsFromChain } from "@/lib/sources/chain/compound-v3-events";
 import { loadCometEventsFromIndex } from "@/lib/sources/api/compound-base-timeline";
@@ -30,13 +30,13 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // configured, or an RPC that refused everything) — deliberately distinct from
 // an empty history, which is a 200 with no events.
 
-/** A token whose decimals did not load, named outside the drawn events. */
+/** A token whose decimals failed to load, named outside the drawn events. */
 const unreadElsewhere = (r: CometChainTimelineResult) =>
   r.markets.some(
     (m) =>
-      m.collateral.some((c) => c.decimalsUnread) ||
-      m.peak.collateral.some((c) => c.decimalsUnread) ||
-      Object.values(m.lifetime.collateral).some((c) => c.decimalsUnread),
+      m.collateral.some((c) => decimalsFailed(c)) ||
+      m.peak.collateral.some((c) => decimalsFailed(c)) ||
+      Object.values(m.lifetime.collateral).some((c) => decimalsFailed(c)),
   );
 
 export const runtime = "nodejs";

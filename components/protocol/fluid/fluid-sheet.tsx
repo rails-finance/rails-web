@@ -54,7 +54,8 @@ import {
 import { vaultConfigProv } from "@/lib/fluid/live-provenance";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import type { AssetFlow } from "@/lib/shared/types/event-shape";
+import { decimalsWhy } from "@/lib/shared/decimals-unread";
+import type { AssetFlow, UnreadToken } from "@/lib/shared/types/event-shape";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { settledTransition } from "./fluid-cells";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
@@ -423,6 +424,7 @@ export function fluidSheet({
   facts,
   eventId,
   addresses,
+  unread = [],
 }: {
   ctx: FluidContext;
   coords: FluidCoords;
@@ -430,6 +432,9 @@ export function fluidSheet({
   facts: FluidSheetFacts | null;
   eventId: string;
   addresses: { collateral?: string; debt?: string };
+  /** The sides whose decimals were not read: the oracle's price has no scale
+   *  without them. */
+  unread?: UnreadToken[];
 }): EventSheet | undefined {
   if (isNftMove(ctx) || num(afterOn(ctx, "collateral")) == null || num(afterOn(ctx, "debt")) == null) return undefined;
   return sheetOnRead(() => {
@@ -475,6 +480,7 @@ export function fluidSheet({
       return terms ? { ...p, source: { block: terms.block } } : p;
     };
 
+    const noPrice = unread.length > 0 ? { none: "—", why: decimalsWhy(unread) } : { none: WORDS.no_price };
     const ratioStat: SheetStat = {
       key: "position-ratio",
       label: WORDS.ratio,
@@ -486,7 +492,11 @@ export function fluidSheet({
               info: ratioProv(colSym, debtSym, coords, { col: a.col!, debt: a.debt!, price }),
               value: pct2(ratio),
             }
-          : { none: noDebt ? WORDS.no_debt : price == null ? WORDS.no_price : WORDS.unread },
+          : noDebt
+            ? { none: WORDS.no_debt }
+            : price == null
+              ? noPrice
+              : { none: WORDS.unread },
       change:
         ratio != null && prevRatio != null
           ? {
@@ -536,15 +546,13 @@ export function fluidSheet({
       value:
         fall != null && fallProv
           ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
-          : {
-              none: noDebt
-                ? WORDS.no_debt
-                : ratio != null && lt != null
-                  ? WORDS.liquidatable
-                  : price == null
-                    ? WORDS.no_price
-                    : WORDS.unread,
-            },
+          : noDebt
+            ? { none: WORDS.no_debt }
+            : ratio != null && lt != null
+              ? { none: WORDS.liquidatable }
+              : price == null
+                ? noPrice
+                : { none: WORDS.unread },
       change:
         fall != null && fallPrev != null
           ? {
@@ -605,7 +613,9 @@ export function fluidSheet({
                   ],
                 },
               }
-            : { none: price == null ? WORDS.no_price : WORDS.unread },
+            : price == null
+              ? noPrice
+              : { none: WORDS.unread },
       change:
         room != null && roomPrev != null
           ? {
