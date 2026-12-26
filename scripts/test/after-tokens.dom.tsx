@@ -32,7 +32,7 @@ const liquidated = lidoLendPageParts(
   lido.positionId.split("-")[1],
   lido.positions as never,
   lido.timeline as never,
-).timeline!.events.find((e) => e.context.data.src === "liquidation")!;
+).timeline!.events.find((e) => e.actionType === "liquidation")!;
 const AROUND = {
   decimals: 6,
   before: new Map(),
