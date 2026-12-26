@@ -475,7 +475,12 @@ export function InfoTabsDisclosure({
         // visible. Hidden content still registers its <Prov> values.
         // data-prov-exempt: the pane is editorial (explanations, footer) or
         // receipts chrome — never a stat surface the coverage tripwire owns.
-        <div id={paneId} className={open ? pane : "hidden"} data-prov-exempt="" data-anatomy={anatomy}>
+        <div
+          id={moreAt ? paneId : undefined}
+          className={open ? pane : "hidden"}
+          data-prov-exempt=""
+          data-anatomy={anatomy}
+        >
           {tabs.map((t) => (
             <div key={t.key} className={open?.key === t.key ? paneBody : "hidden"}>
               {t.content}
