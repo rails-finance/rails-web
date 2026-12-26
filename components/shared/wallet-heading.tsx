@@ -425,13 +425,16 @@ function NewPositionHeading({
   // Docked, the line's ⋯ is the one reached; the position line's, scrolled
   // away, leaves the Tab order and the screen reader's reach.
   const [isDocked, setDocked] = useState(false);
-  // Focus on one ⋯ when its line goes moves to the other's, not to the page.
+  // Focus on one ⋯, or in the menu it holds open, moves to the other ⋯ when
+  // its line goes.
   const lineMenu = useRef<HTMLDivElement>(null);
   const dockMenu = useRef<HTMLSpanElement>(null);
   const carry = useRef(false);
   const onDock = useCallback((on: boolean) => {
     const from = on ? lineMenu.current : dockMenu.current;
-    carry.current = !!from?.contains(document.activeElement);
+    // A menu draws in a portal: its open trigger (`aria-expanded`) stands
+    // for the focus inside it.
+    carry.current = !!from && (from.contains(document.activeElement) || !!from.querySelector('[aria-expanded="true"]'));
     setDocked(on);
   }, []);
   useLayoutEffect(() => {
