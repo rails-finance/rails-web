@@ -35,7 +35,7 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { OPENING_READ_MS, placeLoader } = await import(ROOT + "lib/shared/timeline-place-load.ts");
-const { folderRefusal } = await import(ROOT + "lib/shared/timeline-place-wire.ts");
+const { folderRefusal, placeBody, readUpstreamPlace } = await import(ROOT + "lib/shared/timeline-place-wire.ts");
 const { respondZipped } = await import(ROOT + "lib/shared/zipped-answer.ts");
 const { fetchCompoundV2Values } = await import(ROOT + "lib/api/fetch-compound-v2-daily.ts");
 const { fetchPatiently } = await import(ROOT + "lib/api/fetch-patiently.ts");
@@ -132,4 +132,25 @@ test("a refused cursor keeps its code, and the reader is not shown the server's 
   const stated = { code: "NO_EVENTS", message: "This account has no events." };
   t.mock.method(globalThis, "fetch", async () => Response.json(stated, { status: 404 }));
   await assert.rejects(fetchTimelineFolderMembers({ path: "/x", params: {}, event: "e" }), FolderRefusal);
+});
+
+test("a place read's matching days are asked for and passed on, and left out where the backend has none", async (t) => {
+  const upstream = (days) => ({
+    tip: "t",
+    totalEvents: 3,
+    rows: [],
+    before: { events: 1, firstAt: null },
+    after: { events: 0, lastAt: null },
+    matching: { events: 2, rows: 1, ...days },
+  });
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(new URL(url));
+    return Response.json(upstream({ days: [5, 9] }));
+  });
+  const got = await readUpstreamPlace("/p", new URLSearchParams("wallet=0xaa&at=1&days=1"), HOP, (x) => x);
+  assert.equal(urls[0].searchParams.get("days"), "1");
+  const names = { folder: (f) => f, asset: (a) => a };
+  assert.deepEqual(placeBody(got.upstream, {}, names).matching, { events: 2, before: 1, days: [5, 9] });
+  assert.deepEqual(placeBody(upstream({}), {}, names).matching, { events: 2, before: 1 });
 });
