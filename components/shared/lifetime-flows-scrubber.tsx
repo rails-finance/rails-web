@@ -77,6 +77,7 @@ import {
   spokenUsd,
   holdsAtEnd,
   stateAt,
+  withUnseenDebt,
   unitOf,
   type FlowAssetHeld,
   type FlowModel,
@@ -117,6 +118,7 @@ import {
 import { fetchFlowBinSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { flowPriceSeries } from "@/lib/shared/flows-price";
 import { flowsLife, type FlowsLife } from "@/lib/shared/flows-combined";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** Days the slider advances per tick while playing, and the tick. */
@@ -619,7 +621,11 @@ export function LifetimeFlowsScrubber({
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
   // the line bins the timeline's day rows, as it does with no series route.
   const series = usePageFixture() != null ? undefined : seriesSource;
-  const model = useMemo(() => flowModelOf(timeline), [timeline]);
+  const unseen = useUnseenDebt();
+  const model = useMemo(() => {
+    const m = flowModelOf(timeline);
+    return m && withUnseenDebt(m, unseen);
+  }, [timeline, unseen]);
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);
   const busy = bars ? isBusy(bars) : false;
@@ -876,7 +882,10 @@ function PlainBars({
   const motion = reduced ? "" : "transition-all duration-200 ease-out";
   const after = useContext(FlowsAfterContext);
   const s = stateAt(model, stop);
-  if (after) for (const sd of ["collateral", "debt"] as const) s[sd] = sideAfter(s[sd], after.sides[sd].usd);
+  for (const sd of ["collateral", "debt"] as const) {
+    const held = after?.sides[sd];
+    if (held) s[sd] = sideAfter(s[sd], held.usd);
+  }
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const keyItems = useMemo(() => keyHatches(keyOf), [keyOf]);

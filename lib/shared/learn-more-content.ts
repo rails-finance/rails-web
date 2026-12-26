@@ -79,7 +79,14 @@ const listWords = (xs: string[]) =>
 export function lifetimeFlowsStackContent(opts: {
   events: FlowEventsHelp | null;
   underBars?: boolean;
-  charts: { value: boolean; price: FlowPriceHelp | null; unit?: string; line?: string; activity?: string } | null;
+  charts: {
+    value: boolean;
+    price: FlowPriceHelp | null;
+    unit?: string;
+    line?: string;
+    atLeast?: string;
+    activity?: string;
+  } | null;
 }): LearnMoreContent {
   const { events, charts, underBars } = opts;
   const details: { bold: string; text: string }[] = [];
@@ -87,6 +94,11 @@ export function lifetimeFlowsStackContent(opts: {
     details.push({
       bold: "The value line",
       text: `${charts.line ?? `collateral and debt in ${charts.unit ?? "USD"}`} at each day's close.`,
+    });
+  if (charts?.value && charts.atLeast)
+    details.push({
+      bold: "The debt line",
+      text: `what the events show was owed at each day's close; the debt was at least this. ${charts.atLeast}`,
     });
   const price = charts?.price;
   if (price)

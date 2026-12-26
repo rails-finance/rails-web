@@ -1149,7 +1149,7 @@ export function compoundFlowWords(
 
 /** Each side's assets once a transaction had run, in tokens, with the
  *  prices at its last row, and their dollars. */
-function sideAt(rp: CompoundFlowReplay, r: CompoundReplayed | null, side: FlowSide): SideAsset[] {
+export function sideAt(rp: CompoundFlowReplay, r: CompoundReplayed | null, side: FlowSide): SideAsset[] {
   if (!r) return [];
   const out: SideAsset[] = [];
   // A token the reads never priced has no price: never $0 (ui-jobs 743).

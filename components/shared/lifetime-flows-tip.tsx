@@ -54,7 +54,7 @@ import {
   withoutWords,
 } from "@/lib/shared/flows-sum";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import type { AfterSide } from "@/lib/shared/after-event";
+import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
@@ -508,13 +508,15 @@ export function SegmentTipBody({
 /** The position right after the selected event, which the bars then draw as
  *  held (chart-after.tsx), and its moment in words. */
 export interface FlowsAfter {
-  sides: Record<FlowSide, AfterSide>;
+  sides: AfterSides;
   at: string;
 }
 export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
 
 function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; label: string }) {
-  const { usd, prov, assets } = sides[side];
+  const after = sides[side];
+  if (!after) return null;
+  const { usd, prov, without, assets } = after;
   return (
     <div className="flex flex-col gap-1" data-flow-seg-tip={side} data-flow-seg-after="">
       <p className="pr-7 text-rb-500 tabular-nums" data-flow-panel-date="">
@@ -526,6 +528,11 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
           <Prov info={prov}>{wholeUsd(usd)}</Prov>
         </span>
       </div>
+      {without && (
+        <p className="text-right text-rb-500" data-anatomy="T2.5" data-total-without="">
+          {without}
+        </p>
+      )}
       {/* data-prov-exempt: the receipt above names each. */}
       <ul className="tabular-nums text-rb-500" data-prov-exempt="">
         {assets.map((a) => (

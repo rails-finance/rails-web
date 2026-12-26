@@ -32,6 +32,7 @@ import type { LiquityTroveView } from "@/components/protocol/liquity-family/type
 import { liquityForkExports } from "@/components/protocol/liquity-fork/liquity-fork-export-menu";
 import { LiquityForkFirstView } from "@/components/protocol/liquity-fork/liquity-fork-first-view";
 import { LiquityForkPositionNotice } from "@/components/protocol/liquity-fork/liquity-fork-position-notice";
+import { useForkReadAfter } from "@/components/protocol/liquity-fork/read-after";
 import { liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
 import { liquityForkExplorer } from "@/lib/liquity-fork/explorer";
 import { forkLastHolderProv } from "@/lib/liquity-fork/holder-provenance";
@@ -88,6 +89,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   const { collateralType, troveId } = seed;
   const { name, debtSymbol, trovePath, positionDocsLinks } = LIQUITY_FORK_CARD_CONFIGS[protocol];
   const t = useLiquityForkTrove(fork, seed);
+  const after = useForkReadAfter(debtSymbol);
   const { view, chain, shutdown, surplus, flows, events, folders, opening, historyWindow } = t;
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
 
@@ -298,6 +300,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
               read: flows.read,
               timeline: flows.timeline,
               over: flows.over,
+              after,
               explanation: (
                 <div className="space-y-2 text-sm text-rb-500">
                   {liquityForkEconomicsExplanation(economics, said)}

@@ -65,6 +65,8 @@ import {
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { viewFromSummary, type SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import { SparkPositionPage } from "@/components/protocol/spark/position-page";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { SparkFirstView } from "@/components/protocol/spark/spark-first-view";
 import { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";
 import { AaveFamilyHeadingMenuRows } from "@/components/protocol/aave-family/aave-family-first-view";
@@ -571,102 +573,114 @@ export default function SparkPositionDetail({
         <PositionLoading />
       </div>
     );
+  // The overview's rule for a debt the pool reads and the history does not show.
+  const unlisted =
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          { events: sparkEvents, folders: servedFolders },
+          cardView.priceByAddress,
+        );
   return (
-    <SparkPositionPage
-      wallet={wallet}
-      heading={topRow}
-      overview={
-        cardView ? (
-          <SparkFirstView
-            v={cardView}
-            captions={captions ?? undefined}
-            chain={chain}
-            notCollateral={notCollateral}
-            outcomeAt={liquidations.at(-1)?.at}
-            flows={{ ...peakFlows, from: cardView.peaksFrom }}
-            life={life}
-            history={{ events: sparkEvents, folders: servedFolders }}
-            liquidations={liquidations}
-            openedAt={openedAt}
-            ended={ended}
-            priceAssets={stripAssets}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <AaveFamilyHeadingMenuRows
-                      noun={noun}
-                      wallet={wallet}
-                      status={cardView.status}
-                      pagePath={`/ethereum/spark/${wallet}`}
-                      identityText={identityText}
-                      name={name}
-                    />
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />
-        )
-      }
-      positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
-      onEventPage={onEventPage}
-      events={read.lived}
-      listed={read.known ?? sparkEvents}
-      history={partial ? history : null}
-      counted={read.countedIds}
-      noted={read.seedIds}
-      readBefore={read.readBefore}
-      wholeHistory={wholeHistory}
-      neighbours={read.neighbours}
-      sharedBlocks={read.sharedBlocks}
-      tower={towerData}
-      heldDebts={(view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol)}
-      flowTimeline={flowTimeline}
-      flowSeries={flowSeriesSource}
-      flowFocus={flowFocus}
-      flowsRead={peakFlows.read}
-      levels={levels}
-      tl={tl}
-      closed={closed}
-      notes={notes}
-      liveNotes={liveNotes}
-      liveNotesPending={liveNotesPending}
-      segments={segments}
-      placed={list?.placed}
-      tooLong={seed.tooLong}
-      readFolderMembers={readMembers}
-      emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
-      notice={
-        lineFilter.clear && boxFilter ? (
-          <RailRouteFilterNotice
-            shown={lineFilter.shown}
-            total={lineFilter.total}
-            route={boxFilter.route}
-            onWords={boxFilter.onWords}
-            mapName={boxFilter.mapName}
-            anatomy="L13·aave-family"
-            onClear={lineFilter.clear}
-          />
-        ) : partial && historyRead === "failed" ? (
-          <p className="text-sm text-rb-500" data-history-unread="">
-            <TryAgain ask={readHistory}>
-              The older events were not read, so some rate notes and figures are left out.
-            </TryAgain>
-          </p>
-        ) : undefined
-      }
-      countNote={
-        read.switchesFailed && (
-          <EmodeReadLine read={read.switchesRead} rows={allEmodeRows.length} ask={read.retrySwitches} />
-        )
-      }
-    />
+    <UnseenDebtProvider debts={unlisted}>
+      <SparkPositionPage
+        wallet={wallet}
+        heading={topRow}
+        overview={
+          cardView ? (
+            <SparkFirstView
+              v={cardView}
+              captions={captions ?? undefined}
+              chain={chain}
+              notCollateral={notCollateral}
+              outcomeAt={liquidations.at(-1)?.at}
+              flows={{ ...peakFlows, from: cardView.peaksFrom }}
+              life={life}
+              history={{ events: sparkEvents, folders: servedFolders }}
+              liquidations={liquidations}
+              openedAt={openedAt}
+              ended={ended}
+              priceAssets={stripAssets}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <AaveFamilyHeadingMenuRows
+                        noun={noun}
+                        wallet={wallet}
+                        status={cardView.status}
+                        pagePath={`/ethereum/spark/${wallet}`}
+                        identityText={identityText}
+                        name={name}
+                      />
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />
+          )
+        }
+        positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
+        onEventPage={onEventPage}
+        events={read.lived}
+        listed={read.known ?? sparkEvents}
+        history={partial ? history : null}
+        counted={read.countedIds}
+        noted={read.seedIds}
+        readBefore={read.readBefore}
+        wholeHistory={wholeHistory}
+        neighbours={read.neighbours}
+        sharedBlocks={read.sharedBlocks}
+        tower={towerData}
+        heldDebts={(view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol)}
+        flowTimeline={flowTimeline}
+        flowSeries={flowSeriesSource}
+        flowFocus={flowFocus}
+        flowsRead={peakFlows.read}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        notes={notes}
+        liveNotes={liveNotes}
+        liveNotesPending={liveNotesPending}
+        segments={segments}
+        placed={list?.placed}
+        tooLong={seed.tooLong}
+        readFolderMembers={readMembers}
+        emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
+        notice={
+          lineFilter.clear && boxFilter ? (
+            <RailRouteFilterNotice
+              shown={lineFilter.shown}
+              total={lineFilter.total}
+              route={boxFilter.route}
+              onWords={boxFilter.onWords}
+              mapName={boxFilter.mapName}
+              anatomy="L13·aave-family"
+              onClear={lineFilter.clear}
+            />
+          ) : partial && historyRead === "failed" ? (
+            <p className="text-sm text-rb-500" data-history-unread="">
+              <TryAgain ask={readHistory}>
+                The older events were not read, so some rate notes and figures are left out.
+              </TryAgain>
+            </p>
+          ) : undefined
+        }
+        countNote={
+          read.switchesFailed && (
+            <EmodeReadLine read={read.switchesRead} rows={allEmodeRows.length} ask={read.retrySwitches} />
+          )
+        }
+      />
+    </UnseenDebtProvider>
   );
 }

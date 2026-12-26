@@ -83,6 +83,10 @@ const eventReadUrl = (txHash?: string | null, wallet?: string | null): string | 
 export const loadLiquityV1EventRead = (txHash: string, wallet: string): Promise<LiquityV1EventRead | null> =>
   load(eventReadUrl(txHash, wallet) as string, isEventRead);
 
+/** Whether one transaction's event read is in. */
+export const isLiquityV1EventReadHeld = (txHash?: string | null, wallet?: string | null): boolean =>
+  held.has(eventReadUrl(txHash, wallet) ?? "");
+
 const hold = (url: string, read: LiquityV1EventRead): void => {
   held.set(url, read);
   cache.set(url, Promise.resolve(read));

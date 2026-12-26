@@ -27,6 +27,10 @@ import {
 const MAX_BLOCKS = 60;
 
 const ilkAtCache = new Map<string, Promise<MakerIlkAt | null>>();
+/** The blocks of an ilk whose read is in. */
+const ilkAtHeld = new Set<string>();
+
+export const isMakerIlkAtHeld = (ilk: string, block: number): boolean => ilkAtHeld.has(`${ilk}:${block}`);
 const auctionCache = new Map<string, Promise<MakerAuctionRead | null>>();
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -64,6 +68,7 @@ function loadIlkAt(ilk: string, blocks: number[]): Map<number, Promise<MakerIlkA
       const p = req.then((d) => d?.reads[String(b)] ?? null);
       p.then((v) => {
         if (v == null) ilkAtCache.delete(key);
+        else ilkAtHeld.add(key);
       });
       ilkAtCache.set(key, p);
     }

@@ -23,14 +23,22 @@ import type { Provenance } from "@/components/shared/provenance";
 import { leftOutRows } from "@/components/shared/partial-total";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
-import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetSide } from "@/components/shared/event-sheet";
+import {
+  debtUnseen,
+  SHEET_WORDS,
+  type EventSheet,
+  type SheetRow,
+  type SheetSide,
+} from "@/components/shared/event-sheet";
 import { useContext } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, movedBalances, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
+import { REPLAY_VIA as VIA, replayNotes, replayTotals } from "@/lib/shared/replay-totals";
+import { moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
 import {
@@ -39,11 +47,10 @@ import {
   grownNote,
   grownProv,
   marketMoveUsd,
-  sideTotals,
   oldPriceOf,
   type PricedAmount,
 } from "@/lib/shared/sheet-usd-rows";
-import { balanceAt, grownSince, movedAt, pricesText, type BalancePick } from "@/lib/shared/market-balances";
+import { balanceAt, grownSince, movedAt, pricesText } from "@/lib/shared/market-balances";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
 import { MOONWELL_WORDS, PROSE } from "@/lib/moonwell/event-templates";
 import {
@@ -56,7 +63,6 @@ import { decimalSub, DIFFERENCE_NOTE, differenceValue } from "@/lib/utils/format
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
-const VIA = "the page's replay of the account's rows · each market's amount × its price at its block";
 const INTEREST_NOTE = "the balance just before this transaction less the balance once the previous one had run";
 
 const DUST = 1e-9;
@@ -183,23 +189,9 @@ function sheetSide(
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
-  const moved = movedBalances(state, side);
   const addr = (sym: string) => addresses?.[sym];
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
-  const amounts = (bs: readonly AssetBalance[], pick: BalancePick) => bs.map((b) => balanceAt(b, pick));
-  const notes = (at: string) => ({
-    amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
-    grownNote: grownNote(side),
-    via: VIA,
-  });
-
-  const acted = actedOn(balances, moved, moves);
-  const { before: beforeCell, after: heldCell } = sideTotals(
-    side,
-    { before: amounts(balances, (b) => b.before), after: amounts(balances, (b) => b.amount) },
-    acted.map((b) => b.symbol),
-    notes,
-  );
+  const { acted, before: beforeCell, after: heldCell } = replayTotals(side, state, moves);
   const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
   // A market the transaction moved both ways draws each line under its word
   // and sign; the balances before and after stay the transaction's.
@@ -266,8 +258,8 @@ function sheetSide(
   if (prev && (heldThen || heldBeforeAny)) {
     const lastCell = amountsUsd(
       `${sideWord} at the last event, in USD`,
-      amounts(prev.balances[side], (b) => b.amount),
-      notes("at the last event"),
+      prev.balances[side],
+      replayNotes(side)("at the last event"),
     );
     carry.push({
       key: "last",
@@ -414,6 +406,7 @@ export function useMoonwellSheet({
   const focus = useFlowFocus();
   const data = useContext(CTokenLedgerContext);
   const pending = useFlowModelPending();
+  const unseen = useUnseenDebt();
   if (!focus || !data) return undefined;
   const model = focus.model;
   const { states } = data;
@@ -436,8 +429,10 @@ export function useMoonwellSheet({
     }
 
     const addresses = model.addresses;
-    const sides = (["collateral", "debt"] as const).map((side) =>
-      sheetSide(
+    // A borrow's, repay's or liquidation's log states the debt after it in its market.
+    const stated = (symbol: string) => ctx.debtAfter != null && symbol === ctx.marketSymbol;
+    const sides = (["collateral", "debt"] as const).map((side) => {
+      const drawn = sheetSide(
         side,
         state,
         prev,
@@ -448,8 +443,9 @@ export function useMoonwellSheet({
         side === "debt" ? repaid : undefined,
         txMoves(model.buckets, tx?.events ?? [], side),
         eventId,
-      ),
-    );
+      );
+      return side === "debt" && unseen ? debtUnseen(drawn, unseen, stated) : drawn;
+    });
 
     // Risk and Limits need the Comptroller at the event's block, which the page
     // does not read: the sheet states the two sides alone.

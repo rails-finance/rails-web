@@ -48,7 +48,8 @@ import {
   type MakerPriceCap,
 } from "@/lib/makerdao/usd-receipt";
 import { priceText } from "@/lib/shared/shown-usd";
-import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
+import type { MakerIlkAt } from "@/lib/makerdao/chain-history-types";
+import type { BaseActivityEvent, MakerDAOContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
@@ -120,6 +121,47 @@ function changeProv(what: string, after: string, before: string): Provenance {
   };
 }
 
+/** What an event's receipts name. */
+export const makerCoords = (event: BaseActivityEvent, ctx: MakerDAOContext): MakerCoords => ({
+  txHash: event.txHash,
+  blockNumber: event.blockNumber,
+  urn: ctx.urn,
+  ilk: ctx.ilk,
+  priceExact: ctx.priceAtBlock?.exact,
+});
+
+/** Whether the event's row states the vault's balances. */
+export const statesVault = (ctx: MakerDAOContext): boolean =>
+  STATED.has(ctx.eventType) && ctx.inkAfter != null && ctx.debtAfter != null;
+
+/** The OSM price at the event's block: a liquidation's captured one, else the
+ *  ilk read's. */
+export function makerPriceAt(ctx: MakerDAOContext, held: MakerIlkAt | undefined, coords: MakerCoords) {
+  const captured = ctx.eventType === "grab" ? (ctx.priceAtBlock?.usd ?? null) : null;
+  return {
+    price: captured ?? held?.priceUsd ?? null,
+    coords: { ...coords, priceExact: captured != null ? coords.priceExact : held?.priceExact },
+  };
+}
+
+/** Each side's dollars after the event, as the sheet totals them. */
+export function makerTotals(
+  ctx: MakerDAOContext,
+  { price, coords }: ReturnType<typeof makerPriceAt>,
+  cap: MakerPriceCap | null,
+) {
+  const [ink, debt] = [Number(ctx.inkAfter), Number(ctx.debtAfter)];
+  const coll =
+    price != null ? collUsd(ctx.collateralSymbol, "Collateral after this event", ink, price, coords, cap) : null;
+  const owed = faceUsd(ilkDebtSymbol(ctx.ilk), "Debt after this event", debt);
+  return {
+    collateral: coll
+      ? { text: ink > 0 ? sheetUsd(coll.usd) : "$0", cents: coll.usd, info: coll.prov }
+      : { none: "No price read at this block" },
+    debt: { text: debt > 0 ? sheetUsd(owed.usd) : "$0", cents: owed.usd, info: owed.prov },
+  };
+}
+
 /** The sheet; undefined where the cells stand: an auction marker, or a row whose
  *  running figures did not load, or the ilk read at its block is not on hand.
  *  The page reads the ilk for each row of a short history. A row of a longer
@@ -142,10 +184,9 @@ export function useMakerSheet(
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
   const held = heldPage ?? (block != null ? own?.reads.get(block) : undefined);
   const isGrab = ctx.eventType === "grab";
-  if (!STATED.has(ctx.eventType) || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
-  const price = isGrab ? (ctx.priceAtBlock?.usd ?? held?.priceUsd ?? null) : (held?.priceUsd ?? null);
-  const captured = isGrab && ctx.priceAtBlock?.usd != null;
-  const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : held?.priceExact };
+  if (!statesVault(ctx)) return undefined;
+  const priced = makerPriceAt(ctx, held, rowCoords);
+  const { price, coords } = priced;
   if (!held && !(isGrab && price != null)) return reads && block != null && own == null ? null : undefined;
   return sheetOnRead(() => {
     const mat = held?.mat ?? null;
@@ -216,10 +257,10 @@ export function useMakerSheet(
     const debtAfterInfo = given ? debtAtGiveProv(debtSym, coords, ctx) : debtAfterProv(debtSym, coords, ctx);
 
     // ── Collateral ──
-    const collAfterUsd = price != null ? collUsdAt("Collateral after this event", inkAfter, price, coords) : null;
+    const totals = makerTotals(ctx, priced, held?.priceCap ?? null);
+    const collAfterUsd = "none" in totals.collateral ? null : totals.collateral.cents;
     const collBeforeUsd =
       price != null ? collUsdAt("Collateral just before this event", inkBefore, price, coords) : null;
-    const debtAfterUsd = faceUsd(debtSym, "Debt after this event", debtAfter);
     const collRows: SheetRow[] = [];
     if (Math.abs(dink) >= DUST_COLL)
       collRows.push({
@@ -262,10 +303,7 @@ export function useMakerSheet(
             }
           : undefined,
       rows: collRows,
-      total:
-        price != null && collAfterUsd
-          ? { text: inkAfter > 0 ? sheetUsd(collAfterUsd.usd) : "$0", cents: collAfterUsd.usd, info: collAfterUsd.prov }
-          : { none: "No price read at this block" },
+      total: totals.collateral,
       totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo },
       totalTip: TIP.collTotal,
     };
@@ -337,11 +375,7 @@ export function useMakerSheet(
             }
           : undefined,
       rows: debtRows,
-      total: {
-        text: debtAfter > 0 ? sheetUsd(debtAfterUsd.usd) : "$0",
-        cents: debtAfterUsd.usd,
-        info: debtAfterUsd.prov,
-      },
+      total: totals.debt,
       totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo },
       totalTip: TIP.debtTotal,
     };
@@ -350,9 +384,9 @@ export function useMakerSheet(
     const owes = debtAfter > 1e-9;
     const owedBefore = debtBefore > 1e-9;
     // The collateral's dollars as the Collateral cells draw them (ui-jobs 743).
-    const ratioAfter = collAfterUsd != null && owes ? collAfterUsd.usd / debtAfter : null;
+    const ratioAfter = collAfterUsd != null && owes ? collAfterUsd / debtAfter : null;
     const ratioBefore = collBeforeUsd != null && owedBefore ? collBeforeUsd.usd / debtBefore : null;
-    const collUsdAfter = collAfterUsd?.usd ?? 0;
+    const collUsdAfter = collAfterUsd ?? 0;
     const collUsdBefore = collBeforeUsd?.usd ?? 0;
     const ratioInputs = (side: "before" | "after") =>
       side === "after"

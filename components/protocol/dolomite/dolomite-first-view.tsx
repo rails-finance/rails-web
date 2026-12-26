@@ -50,6 +50,9 @@ import { DOLOMITE_LIFE_PROV, dolomiteLifeOf, type DolomiteLifeFlows } from "@/li
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { dolomiteLastPeaks } from "@/lib/dolomite/closed-record";
+import { serverReadOf } from "@/lib/shared/server-head-read";
+import type { UnlistedDebt } from "@/lib/shared/unlisted-debt";
+import { positionCurrentProv } from "@/lib/dolomite/event-provenance";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -69,6 +72,8 @@ export interface DolomiteFirstViewProps {
   /** The live core read: null while it is out, "failed" where it ended with
    *  no answer. */
   live: DolomiteLiveRead;
+  /** The debts the read finds that the events do not show; `v` counts them. */
+  unlisted?: readonly UnlistedDebt[];
   /** The card's borrow rate (`computeDolomiteCardCaptions`). */
   captions?: DolomiteCardCaptions;
   /** The page's Lifetime flows (`useDolomiteFlows`'s result). */
@@ -123,6 +128,7 @@ export function DolomiteHeadingMenuRows({
 export function DolomiteFirstView({
   v: served,
   live,
+  unlisted = [],
   captions,
   flows: loaded,
   priceAssets,
@@ -194,6 +200,16 @@ export function DolomiteFirstView({
                 owed: chain.balances.some((b) => b.wei < 0 && b.priceUsd == null),
               }
             : undefined,
+          ...(chain && unlisted.length > 0
+            ? {
+                reader: "The Dolomite core",
+                debts: v.borrows.length,
+                unlisted: unlisted.map((debt) => ({
+                  debt,
+                  info: positionCurrentProv(debt.symbol, "debt", serverReadOf(chain)),
+                })),
+              }
+            : {}),
           figures: FIGURES,
           why: (id) =>
             id === "liquidates-on-drop" && chain && dolomitePastLine(chain) ? NO_FIGURE_WHY.pastLine : undefined,

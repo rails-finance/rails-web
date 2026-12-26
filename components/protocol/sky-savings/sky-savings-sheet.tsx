@@ -82,6 +82,16 @@ export interface SkySheetArgs {
   sinceRaw: bigint | null;
 }
 
+/** The sUSDS held after an event in dollars, as the sheet totals it. */
+export function skyTotalAfter(c: SkySavingsContext) {
+  const { valueAfter } = skyTransition(c);
+  return {
+    ...faceParts(units(valueAfter)),
+    info: dollarProv("The worth of the sUSDS held after this event", exact(valueAfter)),
+    value: exact(valueAfter),
+  };
+}
+
 /** The sheet for a deposit, withdrawal or transfer. */
 export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs): EventSheet | undefined {
   const t = skyTransition(c);
@@ -236,10 +246,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs)
         before,
         rows,
         assets: [held],
-        total: {
-          ...dollars(t.valueAfter, WORDS.total),
-          info: dollarProv("The worth of the sUSDS held after this event", exact(t.valueAfter)),
-        },
+        total: skyTotalAfter(c),
         totalAmount: {
           text: formatCompact(units(t.valueAfter)),
           symbol: USDS.symbol,

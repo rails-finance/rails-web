@@ -159,6 +159,42 @@ function sinceProv(what: string, formula: string): Provenance {
   };
 }
 
+/** The collateral's amount at the branch's price, named at the event's block
+ *  (ui-jobs 743). */
+const collPriced = (symbol: string, amount: number, price?: number, block?: number): PricedAmount => ({
+  symbol,
+  amount,
+  price: price ?? null,
+  block: block ?? null,
+  priceNote: `the branch's price feed for ${symbol}${block != null ? ` at block ${block.toLocaleString("en-US")}` : " at this event's block"}`,
+});
+const FORK_O = { amountNote: "as the event's row states it", via: "the branch price feed at the event's block" };
+
+/** Each side's dollars after the event, with its receipt; the collateral's is
+ *  null where the block has no price for what the Trove holds. */
+export function forkTotals(ctx: LiquityForkEventContext, debtSym: string, block?: number) {
+  const [collSym, coll, debt] = [ctx.collateralSymbol, num(ctx.collAfter), num(ctx.debtAfter)];
+  const { price } = liquityForkStateFigures(ctx);
+  const none: Provenance = {
+    kind: "derived",
+    summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
+    inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
+  };
+  return {
+    collateral:
+      coll === 0
+        ? { text: "$0", cents: 0, info: none }
+        : price != null
+          ? priceCell("Collateral after this event, in USD", collPriced(collSym, coll, price, block), FORK_O)
+          : null,
+    debt: {
+      text: debt > 0 ? faceParts(debt).text : "$0",
+      cents: faceParts(debt).cents,
+      info: faceUsdProv(debtSym, debt, "after"),
+    },
+  };
+}
+
 /** The fork's sheet, or undefined for the rows it cannot state. */
 export function liquityForkSheet({
   ctx,
@@ -178,17 +214,8 @@ export function liquityForkSheet({
     const debtSym = debtSymbol;
     const f = liquityForkStateFigures(ctx);
     const price = f.price;
-    // The collateral's dollars: the amount × the branch's price as shown, named
-    // at the event's block (ui-jobs 743).
-    const forkBlock = coords.blockNumber ?? null;
-    const collAt = (amount: number): PricedAmount => ({
-      symbol: collSym,
-      amount,
-      price: price ?? null,
-      block: forkBlock,
-      priceNote: `the branch's price feed for ${collSym}${forkBlock != null ? ` at block ${forkBlock.toLocaleString("en-US")}` : " at this event's block"}`,
-    });
-    const FORK_O = { amountNote: "as the event's row states it", via: "the branch price feed at the event's block" };
+    const collAt = (amount: number) => collPriced(collSym, amount, price, coords.blockNumber);
+    const totals = forkTotals(ctx, debtSym, coords.blockNumber);
     const op = ctx.operation;
     const isClose = ctx.eventType === "closeTrove";
     const collAddr = soleFlowAddress(flows, collSym) ?? branch?.collateralAddr;
@@ -288,7 +315,6 @@ export function liquityForkSheet({
         },
         tip: TIP.collLast,
       });
-    const collAfterUsd = price != null ? collAfter * price : null;
     const collSide: SheetSide = {
       side: "collateral",
       icons: [collSym],
@@ -313,20 +339,7 @@ export function liquityForkSheet({
             }
           : undefined,
       rows: collRows,
-      total:
-        collAfter === 0
-          ? {
-              text: "$0",
-              cents: 0,
-              info: {
-                kind: "derived",
-                summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
-                inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
-              },
-            }
-          : collAfterUsd != null && price != null
-            ? priceCell("Collateral after this event, in USD", collAt(collAfter), FORK_O)
-            : { none: WORDS.unread },
+      total: totals.collateral ?? { none: WORDS.unread },
       totalAmount: {
         text: forkCollAmount(collAfter),
         symbol: collSym,
@@ -487,11 +500,7 @@ export function liquityForkSheet({
             }
           : undefined,
       rows: debtRows,
-      total: {
-        text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-        cents: faceParts(debtAfter).cents,
-        info: faceUsdProv(debtSym, debtAfter, "after"),
-      },
+      total: totals.debt,
       totalAmount: {
         text: forkAmount(debtAfter),
         symbol: debtSym,

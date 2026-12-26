@@ -124,7 +124,7 @@ export function MoonwellHeadingMenuRows({
 
 /** The debts the live read finds in markets the account's events show none in,
  *  as the account's rows have them. */
-function unlistedOf(v: MoonwellPositionView, live: MoonwellLiveRead, history: LoadedHistory | undefined) {
+export function unlistedOf(v: MoonwellPositionView, live: MoonwellLiveRead, history: LoadedHistory | undefined) {
   const chain = moonwellLiveAnswer(live);
   if (!chain) return [];
   return unlistedDebts(

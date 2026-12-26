@@ -5,6 +5,7 @@
 // the page has read; and one event of it at the event's address. Ethereum's
 // page alone: Base and Arbitrum draw compound-wallet-page.tsx.
 
+import { useCompoundReadAfter } from "@/components/protocol/compound/read-after";
 import type { ReactNode } from "react";
 import type { useCompoundFlows } from "@/hooks/useCompoundFlows";
 import type { CompoundEvent } from "@/lib/compound/event-prose";
@@ -56,6 +57,7 @@ export function CompoundV3PositionPage({
   levels,
   ...page
 }: CompoundV3PositionPageProps) {
+  const after = useCompoundReadAfter(flows.replay, flows.read);
   const around = (list: ReactNode) => (
     <CompoundFlowReplayContext.Provider value={flows.replay}>{list}</CompoundFlowReplayContext.Provider>
   );
@@ -67,6 +69,7 @@ export function CompoundV3PositionPage({
         read
           ? {
               ...flows,
+              after,
               levels,
               explanation: (
                 <FlowsText>

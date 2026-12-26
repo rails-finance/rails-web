@@ -1,5 +1,6 @@
 "use client";
 
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import Link from "next/link";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { v4Apy } from "@/lib/aave-v4/rates";
@@ -283,6 +284,7 @@ export function useAaveV4Cells({
   // Until then the read stands as loading, so the opened grid holds its place.
   const positionOwner = aaveV4PositionOwner(ctx, wallet);
   const deployment = useAaveV4Deployment();
+  const unseen = useUnseenDebt();
   const hfRead = useHealthFactorAround(
     !isToggle && active,
     ctx.spokeAddress,
@@ -705,6 +707,7 @@ export function useAaveV4Cells({
     hf: hfAround,
     repaid,
     note: otherNote,
+    unseen,
   });
   return { cells, prices: chips, sheet };
 }
