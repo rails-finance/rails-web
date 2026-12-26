@@ -39,9 +39,10 @@ function isClosed(layer: Element): boolean {
 
 /** Whether a modal, dialog, menu or listbox stands open on the page: the
  *  layer test above, for another Escape owner (the new-focus row on
- *  /saved-views, `NewFocusRow` in bookmark-list.tsx). */
-export function otherLayerOpen(): boolean {
-  for (const layer of document.querySelectorAll(LAYER)) if (!isClosed(layer)) return true;
+ *  /saved-views, `NewFocusRow` in bookmark-list.tsx). `but`: the owner, where it
+ *  is such a layer. */
+export function otherLayerOpen(but?: Element): boolean {
+  for (const layer of document.querySelectorAll(LAYER)) if (layer !== but && !isClosed(layer)) return true;
   return false;
 }
 

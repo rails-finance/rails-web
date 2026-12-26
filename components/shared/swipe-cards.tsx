@@ -24,7 +24,6 @@ export function SwipeCards({
   onAt,
   onSeen,
   idBase,
-  inert,
   top,
 }: {
   cards: readonly SwipeCard[];
@@ -35,7 +34,6 @@ export function SwipeCards({
   onSeen: (keys: readonly string[]) => void;
   /** Each card is the panel of the tab `${idBase}-tab-${key}`. */
   idBase: string;
-  inert?: boolean;
   /** The open card goes back to its top when this changes. */
   top: string;
 }) {
@@ -125,7 +123,7 @@ export function SwipeCards({
   }, [top]);
 
   return (
-    <div ref={track} data-swipe-cards="" inert={inert}>
+    <div ref={track} data-swipe-cards="">
       {cards.map((c) => (
         <div
           key={c.key}
