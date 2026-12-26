@@ -20,7 +20,7 @@
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StripPart } from "@/components/shared/strip-part";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -642,19 +642,24 @@ export function stripCount(line: string, base: number, max: number, filtered: st
 /** A line under the count, at the foot of the count's row, which keeps its height
  *  and raises the count to make the room: the line comes, goes and changes its
  *  words over nothing below the row and without moving the strip or the list.
- *  One short line, which a 320px page holds. `end`: beside a pane it ends with the
+ *  `end`: beside a pane it wraps where the list is too narrow, and ends with the
  *  count, on the list's edge or before the date's button, and the settings'
  *  button takes the presses where they meet. The pills' line keeps clear of it. */
 export function CountNote({ end, children }: { end?: "edge" | "button"; children: ReactNode }) {
   return (
     <span
-      className={`absolute whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? `pointer-events-none top-8 sm:top-7.5 ${end === "button" ? "right-11" : "right-0"} z-10 [&_button]:pointer-events-auto` : "bottom-0 left-0 rounded-sm bg-background sm:left-auto sm:right-0"}`}
+      className={`absolute text-xs leading-4 text-rb-500 ${end ? `pointer-events-none top-8 w-max text-right sm:top-7.5 ${end === "button" ? "right-11 max-w-[calc(100%-2rem)]" : "right-0 max-w-full"} z-10 [&_button]:pointer-events-auto` : "bottom-0 left-0 whitespace-nowrap rounded-sm bg-background sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}
     </span>
   );
 }
+
+/** The space between a pill and what stands beside it (gap-2). */
+const PILL_GAP = 8;
+/** One line of the note under the count (leading-4). */
+const NOTE_LINE = 16;
 
 /** The list's width beside its pane (`PaneSplit`'s two columns, event-pane.tsx). */
 const LIST_WIDTH = "md:w-[calc(50%-0.75rem)] lg:w-[calc(50%-1.25rem)]";
@@ -762,15 +767,33 @@ export function TimelineToolbar({
         tl.isFiltered && countLine.includes(" of ") ? listed : null,
       )
     : null;
-  const countWords = short ? (
-    <>
-      {/* Drawn from an attribute, so the line's text is the whole line. */}
-      <span className="before:content-[attr(data-short)] sm:hidden" data-short={short} aria-hidden="true" />
-      <span className="max-sm:sr-only">{countLine}</span>
-    </>
-  ) : (
-    countLine
-  );
+  // On the narrowest phone a line under the count and the date's button leave the
+  // count room for the matches alone.
+  const least =
+    oneRow && countNote && tl.datesAxis && !filterActive && tl.isFiltered
+      ? `${tl.filteredCount.toLocaleString("en-US")}${tl.filteredCountIsFloor ? "+" : ""} ${tl.filteredCount === 1 ? "event" : "events"}`
+      : null;
+  const countWords =
+    short || least ? (
+      <>
+        {/* Drawn from an attribute, so the line's text is the whole line. */}
+        <span
+          className={`before:content-[attr(data-short)] sm:hidden ${least ? "@max-xs:hidden" : ""}`}
+          data-short={short ?? countLine}
+          aria-hidden="true"
+        />
+        {least && (
+          <span
+            className="text-xs before:content-[attr(data-short)] @xs:hidden"
+            data-short={least}
+            aria-hidden="true"
+          />
+        )}
+        <span className="max-sm:sr-only">{countLine}</span>
+      </>
+    ) : (
+      countLine
+    );
   const countText = `text-sm tabular-nums ${PILL_MUTED} ${
     oneRow ? `max-sm:text-right max-sm:text-balance ${countNote ? "max-sm:line-clamp-1" : "max-sm:line-clamp-2"}` : ""
   }`;
@@ -855,6 +878,34 @@ export function TimelineToolbar({
   const countHidden = !countNote && !tl.isFiltered && tl.historyWindow.state === "whole" && countLine.length > 0;
   /** The date's mark at the row's right end, until a date is set and its pill stands. */
   const dateMark = tl.datesAxis && !filterActive;
+  const pillsDrawn = setCount > 0 || cutPill != null;
+  // A line under the count that would reach the pill beside the button sends the
+  // pill to its own line, and one the list is too narrow for wraps, with room made
+  // under it. Both stay while a filter is set, so the line can go without a move.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [pillsUnder, setPillsUnder] = useState(false);
+  const [noteExtra, setNoteExtra] = useState(0);
+  const hasNote = Boolean(countNote);
+  useLayoutEffect(() => {
+    if (!pillsDrawn) setPillsUnder(false);
+    if (!pillsDrawn && !hasNote) setNoteExtra(0);
+    const [button, note, pills] = ["filter-sheet-open", "count-note", "pill-row"].map((hook) =>
+      rowRef.current?.querySelector<HTMLElement>(`[data-${hook}]`),
+    );
+    if (!hasNote || !button || !note) return;
+    const fit = () => {
+      // By whole lines: a line whose words are still to come stands a little taller.
+      setNoteExtra(Math.max(0, Math.round(note.offsetHeight / NOTE_LINE) - 1) * NOTE_LINE);
+      if (!pills) return;
+      const pillsEnd = button.getBoundingClientRect().right + pills.scrollWidth + 2 * PILL_GAP;
+      setPillsUnder(pillsEnd > note.getBoundingClientRect().left);
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    for (const el of [rowRef.current!, note, ...(pills ? [pills] : [])]) seen.observe(el);
+    return () => seen.disconnect();
+  }, [pillsDrawn, hasNote]);
+  const beside = setCount <= 1 && !pillsUnder;
   const displayControls = !still && (beforeDisplay != null || projection != null || displayItems.length > 0) && (
     <div className="ml-auto flex shrink-0 items-center gap-2">
       {beforeDisplay}
@@ -870,10 +921,13 @@ export function TimelineToolbar({
       <div ref={stripRef} className="relative" data-anatomy="L1" {...ctrlWaking(hydrated)}>
         {/* The row over the list, as wide as it: the settings' button at its left
             end in the heading's place, the count at its right. One set pill
-            stands after the button in a wide list; otherwise the pills take the
-            line under it. */}
-        <div className={`@container relative ${LIST_WIDTH}`} data-filters-keep="">
-          <div className={`flex flex-wrap items-center gap-x-2 ${dateMark ? "pr-11" : ""}`}>
+            stands after the button in a wide list, where the line under the count
+            leaves it room; otherwise the pills take the line under it. */}
+        <div ref={rowRef} className={`@container relative ${LIST_WIDTH}`} data-filters-keep="">
+          <div
+            className={`flex flex-wrap items-center gap-x-2 ${dateMark ? "pr-11" : ""}`}
+            style={{ paddingBottom: pillsDrawn ? 0 : noteExtra }}
+          >
             <h2 className="sr-only" data-anatomy="L1.1">
               Timeline
             </h2>
@@ -902,15 +956,16 @@ export function TimelineToolbar({
               className={
                 countHidden
                   ? "sr-only"
-                  : `ml-auto flex min-h-11 min-w-0 flex-1 items-center justify-end sm:min-h-10 ${setCount > 1 ? "" : "@lg:order-last"} ${countNote ? "pb-4" : ""}`
+                  : `ml-auto flex min-h-11 min-w-0 flex-1 items-center justify-end sm:min-h-10 ${beside ? "@lg:order-last" : ""} ${countNote ? "pb-4" : ""}`
               }
             >
               {countNode}
               {countNote && <CountNote end={dateMark ? "button" : "edge"}>{countNote}</CountNote>}
             </span>
-            {(setCount > 0 || cutPill != null) && (
+            {pillsDrawn && (
               <div
-                className={`flex min-w-0 items-center gap-2 pt-1.5 ${dateMark ? "-mr-11 basis-[calc(100%+2.75rem)]" : "basis-full"} ${setCount > 1 ? "" : "@lg:mr-0 @lg:basis-auto @lg:pt-0"}`}
+                className={`flex min-w-0 items-center gap-2 pt-1.5 ${dateMark ? "-mr-11 basis-[calc(100%+2.75rem)]" : "basis-full"} ${beside ? "@lg:mr-0 @lg:basis-auto @lg:pt-0" : ""}`}
+                style={{ marginTop: beside ? 0 : noteExtra }}
               >
                 <div
                   className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] @lg:flex-wrap [&::-webkit-scrollbar]:hidden"
