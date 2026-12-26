@@ -4,9 +4,9 @@
 // right end (ui-jobs 295), the same on every family. On a timeline: View in
 // timeline where the row's event lives on another position's page, View on
 // chart where the page ties its timeline to a chart, Open event page, Copy
-// transaction hash, inside a group Group {n} events, and Hide the row's type
-// of event, the Type filter's untick; a closed group's row holds View on
-// chart and Show {n} grouped events. On the event page it stands at the
+// transaction hash, and inside a group Group {n} events; a closed group's row
+// holds View on chart and Show {n} grouped events. Hiding a type of event is
+// the Type filter's alone (ui-jobs 1184). On the event page it stands at the
 // card's top right: View in timeline (`timelineHref`), Copy transaction hash,
 // then the page's rows (`pageRows`: copy link, the explorer, the Markdown and
 // Copy for LLM; `components/shared/event-page-aside.tsx`, which reuses
@@ -15,9 +15,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useEventPane } from "@/components/shared/event-pane";
-import { RevealTip } from "@/components/shared/reveal-tip";
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, EyeOff } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { LifetimeFlowsIcon } from "@/components/shared/lifetime-flows-icon";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
@@ -31,7 +29,6 @@ const WORDS = {
   on_chart_hint: (day: string) => `Moves the chart to ${day}`,
   view_page: "Open event page",
   view_page_hint: "Open this event's page",
-  hide_type_hint: "Tick it in the Type filter to bring them back",
 };
 
 /** The clipboard write for a text that arrives later (a fetch): a
@@ -72,61 +69,6 @@ export function eventMarkdownHref(shareHref: string): string {
  *  ("Group 48 events"). The same handler as the group's pill. */
 export const GroupHideContext = createContext<{ title: string; subtitle: string; hide: () => void } | null>(null);
 
-/** A timeline row's type, for its ⋮ ("Hide “Redeemed” events"): the same
- *  as unticking the type in the Type filter (the timeline
- *  provides it per row; a group's row takes its members' type). */
-export const EventTypeHideContext = createContext<{
-  title: ReactNode;
-  subtitle: string;
-  hide: () => void;
-} | null>(null);
-
-/** Beside a pane a row's one control, in the ⋮'s seat: it hides the row's
- *  type of event, which the Type filter brings back. The page keeps its row,
- *  or goes to the nearest one left. */
-export function HideTypeButton() {
-  const pane = useEventPane();
-  const hideType = useContext(EventTypeHideContext);
-  const [tip, setTip] = useState(false);
-  if (!hideType) return null;
-  return (
-    // The tip answers a hover and the keyboard's focus; a press hides.
-    <RevealTip tip={hideType.title} align="end" side="below" open={tip} onOpenChange={(open) => !open && setTip(false)}>
-      <button
-        type="button"
-        onClick={() => {
-          pane?.keepRow();
-          hideType.hide();
-        }}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setTip(true)}
-        onPointerLeave={() => setTip(false)}
-        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setTip(true)}
-        onBlur={() => setTip(false)}
-        className="focus-ring relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-rb-500 transition-colors after:absolute after:-inset-2 after:content-[''] hover:text-foreground"
-        data-hide-type=""
-        data-anatomy="Z4.1"
-      >
-        <EyeOff size={16} aria-hidden />
-        <span className="sr-only">{hideType.title}</span>
-      </button>
-    </RevealTip>
-  );
-}
-
-/** The type row's words: the filter's own label for the type, and its mark
- *  where the filter draws one (Liquity V2's delegate-set "Interest rate"). */
-export function hideTypeWords(label: string, suffix?: ReactNode): { title: ReactNode; subtitle: string } {
-  return {
-    title: (
-      <>
-        Hide “{label}
-        {suffix && <span className="ml-1 inline-flex align-middle">{suffix}</span>}” events
-      </>
-    ),
-    subtitle: WORDS.hide_type_hint,
-  };
-}
-
 type EventCardMenuProps = {
   /** The event's day on the page's chart, and the move there. */
   chart?: { day: string; view: () => void };
@@ -166,7 +108,6 @@ export function EventCardMenuRows({
 }: EventCardMenuProps & { close: () => void; closeToTrigger: () => void }) {
   const pathname = usePathname();
   const group = useContext(GroupHideContext);
-  const hideType = useContext(EventTypeHideContext);
   const pagePath = shareHref?.split("?")[0] ?? null;
   const onEventPage = pagePath != null && pathname === pagePath;
   // A row whose event lives on another position's page (the Liquity V2
@@ -174,20 +115,6 @@ export function EventCardMenuRows({
   const elsewhere = pagePath != null && !onEventPage && pagePath.replace(/\/event\/[^/]+$/, "") !== pathname;
   const timeline = timelineHref ?? (elsewhere && shareHref ? timelineHrefOf(shareHref) : undefined);
   const [copied, copy] = useMenuCopied();
-  const hideTypeRow = (close: () => void) =>
-    hideType && (
-      <ToolsMenuItem
-        item="hide-type"
-        icon={<EyeOff size={16} />}
-        title={hideType.title}
-        subtitle={hideType.subtitle}
-        onClick={() => {
-          close();
-          hideType.hide();
-        }}
-      />
-    );
-
   const chartRow = chart && (
     <ToolsMenuItem
       item="view-chart"
@@ -215,7 +142,6 @@ export function EventCardMenuRows({
           groupShow.show();
         }}
       />
-      {hideTypeRow(close)}
     </>
   ) : (
     <>
@@ -265,7 +191,6 @@ export function EventCardMenuRows({
           }}
         />
       )}
-      {hideTypeRow(close)}
       {pageRows?.(close)}
     </>
   );

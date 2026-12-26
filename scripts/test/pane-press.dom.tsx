@@ -78,11 +78,10 @@ function Page() {
   step: (dir: -1 | 1 | "oldest") => pane?.step(dir),
   land: (id: string) => pane?.land(id),
   seek: (id: string) => pane?.seek(utcDay(anchor(id).top), "drag"),
-  // A group's row closed from its own control (event-card-menu.tsx): `into`
+  // A group closed from its pill (group-frame.tsx): `into`
   // takes the events of `gone`.
   close: (into: string, gone: string[]) =>
     flushSync(() => {
-      pane?.keepRow();
       groups = { [into]: gone };
       setRows(ALL.filter((id) => !gone.includes(id)));
     }),

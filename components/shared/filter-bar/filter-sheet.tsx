@@ -25,8 +25,7 @@
  *
  * Edits are staged: the sheet holds the edits made in it, by dimension, and
  * the draft is the listing's applied filters with those edits over them, so a
- * change made outside the sheet while it is open (a search, a type hidden
- * from a row's ⋮) stands. Only the primary button writes the draft, through
+ * change made outside the sheet while it is open (a search) stands. Only the primary button writes the draft, through
  * the same `onChange` the pill editors use (so the URL, Save listing and Copy
  * link follow), and with no edit it writes nothing. Its count is the
  * listing's until an edit is made, then `countFor(draft)`, which runs the

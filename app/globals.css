@@ -4078,6 +4078,11 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   [data-pane-list] {
     --row-tools-w: 2.5rem;
   }
+  /* Only a group's row holds a control at its right end; any other row's
+     word runs to the row's end. */
+  .pane-row:not(:has([data-row-tools])) {
+    --row-tools-w: 0rem;
+  }
   .pane-row [data-row-tools] {
     top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
   }
