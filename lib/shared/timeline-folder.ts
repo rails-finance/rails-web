@@ -51,6 +51,7 @@ import type { ReactNode } from "react";
 import type { RunAggregate } from "@/components/shared/timeline-run-card";
 import type { SpineIcon } from "@/components/shared/spine-column";
 import { scaleBaseUnits, type OpeningBucket, type OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
+import { bothWaysOf } from "@/lib/shared/run-legs";
 import type { Tone } from "@/lib/shared/tone";
 import { shiftDecimal } from "@/lib/utils/format";
 
@@ -419,11 +420,20 @@ export type ServedFolderRegister = (folder: ServedFolder) => FolderRegisterEntry
  * stated as nothing. The count rides the pair (`RunAggregate.count`), which is
  * the same mini-pill a client-grouped folder already wears.
  */
-export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregate | null {
+export function legAsAggregate(
+  leg: ServedFolderLeg,
+  note?: string,
+  flows: OpeningFlowBucket[] | null = null,
+): RunAggregate | null {
   const shown = leg.displaySymbol ?? leg.symbol;
   if (!shown) return null;
   const value = scaleBaseUnits(leg.amount, leg.decimals);
   if (value == null) return null;
+  const ways = bothWaysOf(leg, flows);
+  const scaled = (w: { verb: string; amount: string }) => ({
+    verb: w.verb,
+    value: scaleBaseUnits(w.amount, leg.decimals) ?? 0,
+  });
   return {
     verb: leg.verb,
     value,
@@ -433,6 +443,7 @@ export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregat
     provWhat: leg.provWhat,
     ...(note ? { provNote: note } : {}),
     count: leg.count,
+    ...(ways ? { bothWays: { in: scaled(ways.in), out: scaled(ways.out) } } : {}),
   };
 }
 
@@ -446,7 +457,7 @@ export function folderAggregates(
 ): RunAggregate[] {
   const out: RunAggregate[] = [];
   for (const leg of folder.legs) {
-    const agg = legAsAggregate(leg, legNote?.(leg));
+    const agg = legAsAggregate(leg, legNote?.(leg), folder.flows);
     if (agg) out.push(legOverRows?.(leg) ? { ...agg, overRows: true } : agg);
   }
   return out;
