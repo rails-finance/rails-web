@@ -8,7 +8,7 @@
 // cached multicall over the page's asset universe) and scales the amounts. Chain-
 // direct economics only — no HF, no USD (those are layers; the route ships neither).
 
-import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
+import { decimalsUnreadFlag, resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { pwnAssetSymbolOverride } from "@/lib/pwn/asset-catalog";
 import type { PwnTokenCategory } from "@/lib/shared/types/event-shape";
 
@@ -34,6 +34,8 @@ export interface PwnAsset {
   /** An ERC20 whose `decimals` did not load (the RPC did not answer): `amount`
    *  is scaled by a stand-in and the card states no amount for it. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
 }
 
 export interface PwnPositionSummary {
@@ -165,7 +167,7 @@ export async function buildPwnPositionRows(raw: RawPwnPositionRow[]): Promise<Pw
       amount: scaleRaw(bigintOf(rawStr), decimals),
       amountRaw: rawStr,
       decimals,
-      ...(cat === "ERC20" && (meta.unresolved || !metas.has(a)) ? { decimalsUnread: true as const } : {}),
+      ...(cat === "ERC20" ? decimalsUnreadFlag(metas.get(a)) : {}),
     };
   };
 

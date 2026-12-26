@@ -201,7 +201,7 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
                     <Fragment key={s.token}>
                       {i > 0 && ", "}
                       {s.unread ? (
-                        <AmountUnread label={s.symbol} />
+                        <AmountUnread tokens={[{ symbol: s.symbol, noDecimals: s.unread.noDecimals }]} />
                       ) : (
                         amount(s.amount, s.symbol, seizedProv(s.times), s.digits)
                       )}

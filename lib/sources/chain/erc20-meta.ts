@@ -49,7 +49,7 @@ export interface Erc20Meta {
   named?: boolean;
   /** Set when `decimals()` was not read — the RPC failed or the token has no
    *  such accessor — so `decimals` is the 18 stand-in. A transport failure is
-   *  never cached; the next call asks again. */
+   *  held for seconds only (`FAILURE_HELD_MS`). */
   unresolved?: true;
   /** Beside `unresolved`: the contract answered, and states no decimals, so
    *  asking again changes nothing. */
@@ -57,10 +57,15 @@ export interface Erc20Meta {
 }
 
 /** `{ decimalsUnread: true }` for a token whose `decimals` did not load (no
- *  metadata at all, or `unresolved`), else `{}` — spread into a row so a card
+ *  metadata at all, or `unresolved`), with `noDecimals` where its contract
+ *  states none, else `{}` — spread into a row so a card
  *  states "Not loaded" rather than an amount scaled by the 18 stand-in. */
-export function decimalsUnreadFlag(meta: { unresolved?: true } | null | undefined): { decimalsUnread?: true } {
-  return meta == null || meta.unresolved ? { decimalsUnread: true } : {};
+export function decimalsUnreadFlag(meta: { unresolved?: true; noDecimals?: true } | null | undefined): {
+  decimalsUnread?: true;
+  noDecimals?: true;
+} {
+  if (meta != null && !meta.unresolved) return {};
+  return { decimalsUnread: true, ...(meta?.noDecimals ? { noDecimals: true } : {}) };
 }
 
 /** Throws when any of `addresses` has no loaded `decimals`. For a live chain
@@ -244,7 +249,8 @@ export async function resolveErc20Meta(
     if (!a) continue;
     const addr = a.toLowerCase();
     const hit = cache.get(cacheKey(chainId, addr));
-    if (hit) out.set(addr, hit);
+    const failed = hit ?? recentFailure(cacheKey(chainId, addr));
+    if (failed) out.set(addr, failed);
     else want.add(addr);
   }
   if (want.size === 0) return out;
@@ -300,6 +306,19 @@ export async function resolveErc20Meta(
   return out;
 }
 
+/** Tokens neither the api nor the chain answered for, held briefly so a page
+ *  whose requests follow one another asks once between them. A reload after
+ *  the hold asks again. */
+const FAILURE_HELD_MS = 30_000;
+const failures = new Map<string, { at: number; meta: Erc20Meta }>();
+function recentFailure(key: string): Erc20Meta | undefined {
+  const f = failures.get(key);
+  if (!f) return undefined;
+  if (Date.now() - f.at < FAILURE_HELD_MS) return f.meta;
+  failures.delete(key);
+  return undefined;
+}
+
 /** Api asks in flight, per token: the promise of the ask that holds it. */
 const asking = new Map<string, Promise<Map<string, Erc20Meta>>>();
 
@@ -316,7 +335,8 @@ const answered = (r: CallResult): boolean =>
   (r.status === "success" || (r.error as { functionName?: string } | undefined)?.functionName !== "aggregate3");
 
 /** The chain path: `symbol()` + `decimals()` in one multicall, `name()` over the
- *  symbol-less ones. Caches what the RPC answered, never a transport failure. */
+ *  symbol-less ones. Caches what the RPC answered; a transport failure only
+ *  for `FAILURE_HELD_MS`. */
 async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, Erc20Meta>> {
   const out = new Map<string, Erc20Meta>();
   let results: CallResult[] = [];
@@ -335,6 +355,7 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
 
   const symbols = new Map<string, string>();
   const decimalsOf = new Map<string, number>();
+  // Only a contract that answered is asked for its name.
   const noSymbol: string[] = [];
   todo.forEach((addr, i) => {
     const symRes = results[i * 2];
@@ -342,13 +363,13 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
     const onChainSym =
       symRes?.status === "success" && typeof symRes.result === "string" ? (symRes.result as string) : undefined;
     if (onChainSym) symbols.set(addr, onChainSym);
-    else noSymbol.push(addr);
+    else if (answered(symRes)) noSymbol.push(addr);
     if (decRes?.status === "success" && decRes.result != null)
       decimalsOf.set(addr, Number(decRes.result as number | bigint));
   });
 
   // Second, smaller multicall: name() over only the symbol-less contracts.
-  if (noSymbol.length > 0 && results.length > 0) {
+  if (noSymbol.length > 0) {
     try {
       const client = chainClient(chainId);
       const nameResults = (await client.multicall({
@@ -381,8 +402,9 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
         : { unresolved: true as const, ...(answered(results[i * 2 + 1]) ? { noDecimals: true as const } : {}) }),
     };
     // An RPC that did not answer says nothing about the token: only an answer
-    // is kept.
+    // is kept for good.
     if (answered(results[i * 2]) && answered(results[i * 2 + 1])) cache.set(cacheKey(chainId, addr), meta);
+    else if (meta.unresolved) failures.set(cacheKey(chainId, addr), { at: Date.now(), meta });
     out.set(addr, meta);
   }
 

@@ -43,6 +43,8 @@ export interface CompoundAssetAmount {
   /** The token's `decimals` did not load (the RPC did not answer), so `amount`
    *  is scaled by a stand-in and the card states no amount for this asset. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
 }
 
 /** The signed base position for a market. */

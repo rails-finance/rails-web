@@ -8,6 +8,7 @@
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { decimalsWhy } from "@/lib/shared/decimals-unread";
+import { listWords } from "@/lib/shared/flows-sum";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 
 /** A figure the chain did not answer for. `title` is the hover line; the
@@ -52,12 +53,13 @@ export function TokenAmountNotLoaded({ address, label }: { address?: string; lab
   );
 }
 
-/** "— WETH": a token amount inside a sentence or a figure, its decimals not
- *  read, with why on hover. */
-export function AmountUnread({ label }: { label: string }) {
+/** "— WETH": the amount of each of `tokens` inside a sentence or a figure,
+ *  their decimals not read, with why on hover. */
+export function AmountUnread({ tokens }: { tokens: { symbol: string; noDecimals?: true }[] }) {
+  const named = tokens.map((t) => ({ label: t.symbol, noDecimals: t.noDecimals }));
   return (
-    <span data-decimals-unread="">
-      <RevealTip tip={decimalsWhy([{ label }])}>—</RevealTip> {label}
+    <span data-anatomy="C10.1" data-decimals-unread="">
+      <RevealTip tip={decimalsWhy(named)}>—</RevealTip> {listWords(named.map((t) => t.label))}
     </span>
   );
 }

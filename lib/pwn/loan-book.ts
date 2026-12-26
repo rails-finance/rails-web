@@ -45,6 +45,8 @@ export interface PwnBookCreditLine {
   exact?: ReadDigits;
   /** The token's decimals were not read: the three sums have no scale. */
   decimalsUnread?: true;
+  /** Beside `decimalsUnread`: the contract states no decimals. */
+  noDecimals?: true;
   /** Σ principal over every loan in this token (lifetime). */
   principalAdvanced: number;
   /** Σ principal over the unsettled loans. */
@@ -215,6 +217,7 @@ export async function loadPwnLoanBook(): Promise<PwnLoanBook> {
         openMissingRepay: false,
         repaySum: 0,
         ...(l.credit.decimalsUnread ? { decimalsUnread: true as const } : {}),
+        ...(l.credit.noDecimals ? { noDecimals: true as const } : {}),
         decimals: l.credit.decimalsUnread ? undefined : l.credit.decimals,
         advancedRaw: ZERO,
         outstandingRaw: ZERO,

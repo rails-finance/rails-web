@@ -44,7 +44,7 @@ function assetText(a: PwnAsset | null): React.ReactNode {
   if (!a) return "the collateral";
   const isNft = a.category === "ERC721" || a.category === "ERC1155";
   if (isNft && a.tokenId != null) return `${a.symbol} #${shortTokenId(a.tokenId)}`;
-  if (a.decimalsUnread) return <AmountUnread label={a.symbol} />;
+  if (a.decimalsUnread) return <AmountUnread tokens={[a]} />;
   return `${formatNumber(a.amount)} ${a.symbol}`;
 }
 

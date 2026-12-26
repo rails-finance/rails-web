@@ -22,8 +22,11 @@ export interface TxLeg {
    *  address (the row names that token). */
   symbol: string;
   /** Null where not read: on a leg the wallet sent, and on a leg paid back
-   *  whose token the chain did not answer for (`TxLegs.decimalsUnread`). */
+   *  whose token the chain did not answer for (`TxLegs.decimalsUnread`) or
+   *  states none. */
   decimals: number | null;
+  /** The token's contract answered, and states no decimals. */
+  noDecimals?: true;
   /** The untouched integer the log or the asset transfer carried. */
   raw: string;
   /** The other side of the movement, lowercase. */
@@ -90,8 +93,9 @@ export interface TxLegs {
    *  balance moves (Aave's aToken does this on every transfer), and no
    *  payment. */
   back: TxLeg[];
-  /** A leg paid back has no decimals read: the answer is not kept, so the next
-   *  request reads the token again. */
+  /** A token paid back did not answer for its decimals: the answer is not kept,
+   *  so a later request reads the token again. A token whose contract states
+   *  none (`TxLeg.noDecimals`) does not set it. */
   decimalsUnread?: true;
   /** Upstream chain calls this web process spent for the request (the
    *  at-block store's own reads are not counted): 0 on a cache hit. */

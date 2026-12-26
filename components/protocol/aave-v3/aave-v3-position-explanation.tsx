@@ -361,7 +361,7 @@ function peakPhrase(reserves: AaveV3ReserveAmount[]): ReactNode {
           {i > 0 && (i === named.length - 1 && more === 0 ? ` ${V3_WORDS.and} ` : ", ")}
           <H>
             {r.decimalsUnread ? (
-              <AmountUnread label={r.symbol} />
+              <AmountUnread tokens={[r]} />
             ) : (
               <>
                 <AmountText value={r.amount} /> {r.symbol}

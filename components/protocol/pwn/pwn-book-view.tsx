@@ -246,7 +246,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                   </DataTableCell>
                   <DataTableCell label="Advanced (lifetime)" align="right" className={NUM}>
                     {t.decimalsUnread ? (
-                      <AmountUnread label={t.symbol} />
+                      <AmountUnread tokens={[t]} />
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov
@@ -264,7 +264,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                   </DataTableCell>
                   <DataTableCell label="Outstanding" align="right" className={NUM}>
                     {t.decimalsUnread && t.open > 0 ? (
-                      <AmountUnread label={t.symbol} />
+                      <AmountUnread tokens={[t]} />
                     ) : t.open > 0 ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov
@@ -284,7 +284,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                   </DataTableCell>
                   <DataTableCell label="Owed at deadline" align="right" className={NUM}>
                     {t.decimalsUnread && t.open > 0 ? (
-                      <AmountUnread label={t.symbol} />
+                      <AmountUnread tokens={[t]} />
                     ) : t.repayOwed != null ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov {...figureReceipt(bookRepayOwedProv(t.symbol), t.repayOwed)}>
