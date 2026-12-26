@@ -32,11 +32,7 @@ export function afterTotals(totals: { collateral: TotalledSide; debt?: TotalledS
       return { status: "none", why: unpriced.length > 0 ? `no price for ${listWords(unpriced)}` : NO_TOTAL };
     }
     const without = total.partial?.words;
-    stated.push(
-      without
-        ? { usd, prov: { ...total.info, summary: `${total.info.summary} The figure is ${without}.` }, without, assets }
-        : { usd, prov: total.info, assets },
-    );
+    stated.push({ usd, prov: total.info, ...(without ? { without } : {}), assets });
   }
   const [collateral, debt] = stated;
   return { status: "ready", sides: { collateral, ...(debt ? { debt } : {}) } };
