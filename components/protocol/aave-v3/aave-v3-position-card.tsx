@@ -83,6 +83,7 @@ import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aa
 import type { AaveV3PositionChainResponse, PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import type { ReserveRead } from "@/lib/aave-family/reserve-read";
 import { aaveV3PriceOf, aaveV3UsdOf, type AaveV3UsdRows } from "@/lib/aave-v3/usd-receipt";
 import type { AaveV3Face } from "@/lib/aave-v3/price-notes";
 import { positionLink } from "@/lib/shared/position-link";
@@ -98,6 +99,8 @@ export interface AaveV3ReserveAmount {
   /** The token's `decimals` was not read, so `amount` has no known scale and
    *  is never shown (see AaveV3ReserveSummary.decimalsUnread). */
   decimalsUnread?: true;
+  /** Where the amount comes from, where that is not the index. */
+  read?: ReserveRead;
 }
 
 export interface AaveV3PositionView {
@@ -620,6 +623,7 @@ export function useAaveV3CardSlots({
   const borrowsSplit = splitDust(borrowsRanked, usdOf);
   const othersSplit = splitDust(othersRanked, usdOf);
 
+  const debtProv = (r: AaveV3ReserveAmount) => r.read?.prov ?? dep.debt(r.symbol, v.atBlock, v.readBy);
   const sideTip = (side: "supply" | "debt") =>
     side === "supply" && notCollateral != null ? COLLATERAL_TIP : SIDE_TIP[side];
   const sideHead = (
@@ -643,13 +647,7 @@ export function useAaveV3CardSlots({
         label,
         labelTip: detail ? sideTip(side) : undefined,
         value: (
-          <Prov
-            info={
-              side === "supply"
-                ? dep.supply(one.symbol, v.atBlock, v.readBy)
-                : dep.debt(one.symbol, v.atBlock, v.readBy)
-            }
-          >
+          <Prov info={side === "supply" ? dep.supply(one.symbol, v.atBlock, v.readBy) : debtProv(one)}>
             <AssetAmount
               value={one.amount}
               symbol={one.symbol}
@@ -680,9 +678,7 @@ export function useAaveV3CardSlots({
           // token amounts.
           <ReserveAmounts
             reserves={reserves}
-            receipt={(r) =>
-              side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : dep.debt(r.symbol, v.atBlock, v.readBy)
-            }
+            receipt={(r) => (side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : debtProv(r))}
           />
         ),
       pending: v.figuresHeld === true || (reserves.length > 0 && pending),
@@ -798,11 +794,7 @@ export function useAaveV3CardSlots({
           amount: r.decimalsUnread ? (
             <TokenAmountNotLoaded address={r.address} label={r.symbol} />
           ) : (
-            <Prov
-              info={
-                side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : dep.debt(r.symbol, v.atBlock, v.readBy)
-              }
-            >
+            <Prov info={side === "supply" ? dep.supply(r.symbol, v.atBlock, v.readBy) : debtProv(r)}>
               <ExactSpan exact={formatUnitsExact(r.amountRaw, r.decimals)} symbol={r.symbol}>
                 {formatCompact(r.amount)}
               </ExactSpan>

@@ -12,7 +12,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 globalThis.React = React;
 // The strings files (content/<protocol>/*.yaml), parsed as the app's loader
 // parses them (scripts/yaml-loader.cjs).
-const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+const require = createRequire(import.meta.url);
+/** Every element made, for the receipts its props hold. */
+let drawn = [];
+const runtime = require("react/jsx-runtime");
+for (const k of ["jsx", "jsxs"]) {
+  const make = runtime[k];
+  runtime[k] = (...args) => {
+    const el = make(...args);
+    drawn.push(el);
+    return el;
+  };
+}
+const { parseContent } = require("../yaml-loader.cjs");
 Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
@@ -79,6 +91,16 @@ const draw = (el) => {
     .replace(/\s+/g, " ")
     .trim();
   return { text, html };
+};
+
+/** The receipts of the debt's figures that `render` draws. */
+const debtReceipts = (render) => {
+  drawn = [];
+  render();
+  return drawn
+    .flatMap(({ props }) => (props?.info?.summary && !props.labelTip ? [props.info] : []))
+    .filter(({ summary }) => /^(Borrowed|USDC debt|DAI debt)/.test(summary))
+    .map(({ summary, via, source, inputs }) => ({ summary, via, block: source?.block ?? null, inputs }));
 };
 
 const T0 = 1_769_000_000;
@@ -1466,6 +1488,14 @@ const oneCollProps = (extra) => ({
 
 process.stdout.write(
   JSON.stringify({
+    debtReceipts: {
+      aaveAlone: debtReceipts(() => aaveOpen({ borrows: [] }, owedChain)),
+      sparkAlone: debtReceipts(() => spark(sparkView({ borrows: [] }), owedChain)),
+      aaveBoth: debtReceipts(() => aaveOpen({}, bothOwedChain)),
+      sparkBoth: debtReceipts(() => spark(sparkView(), bothOwedChain)),
+      aaveUnpriced: debtReceipts(() => aaveOpen({ priceByAddress: NO_USDC }, bothOwedChain)),
+      sparkUnpriced: debtReceipts(() => spark(sparkView({ priceByAddress: NO_USDC }), bothOwedChain)),
+    },
     assetsParts,
     waits,
     liveStates,

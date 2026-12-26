@@ -14,7 +14,7 @@ import {
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
-import { aaveFamilyUnlistedDebts, poolDebtProv, withUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
+import { aaveFamilyUnlistedDebts, poolDebtProv, unlistedRows } from "@/lib/aave-family/unlisted-debt";
 import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -22,8 +22,9 @@ import { accountDataProv } from "@/lib/aave-v3/position-provenance";
 import { positionWords } from "@/lib/aave-v3/event-templates";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { LoadedHistory } from "@/lib/shared/unlisted-debt";
+
+const READ = "GET /api/chain/aave-v3/position";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -73,7 +74,8 @@ export function AaveV3FirstView({
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
   const unlisted = aaveFamilyUnlistedDebts(chain, listed.v.borrows, history, listed.v.priceByAddress);
-  const card = { ...listed, v: withUnlistedDebts(listed.v, unlisted) };
+  const added = unlistedRows(listed.v.status, unlisted, chain, READ);
+  const card = { ...listed, v: { ...listed.v, borrows: [...listed.v.borrows, ...added] } };
   const debts = card.v.borrows.length;
   const slots = useAaveV3CardSlots(card);
   // The Pool the read hit, as the card's room-to-borrow receipt names it.
@@ -96,7 +98,7 @@ export function AaveV3FirstView({
       debts={debts}
       unlisted={unlisted.map((debt) => ({
         debt,
-        info: poolDebtProv(debt.symbol, "GET /api/chain/aave-v3/position", serverReadOf(chain)),
+        info: poolDebtProv(debt.symbol, READ, chain!),
       }))}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       {...(pool

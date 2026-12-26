@@ -1462,6 +1462,53 @@ test("Aave V3, SparkLend: a debt only the read finds is counted in the headline 
   }
 });
 
+test("Aave V3, SparkLend: a debt only the read finds carries that read's receipt, and the total's names both", () => {
+  const READ_AT = "variableDebtToken.balanceOf at block 24,400,000";
+  const amounts = (r) =>
+    (r.inputs ?? []).filter((i) => /(amount|balance)$/.test(i.label)).map((i) => [i.label, i.note]);
+  for (const [family, route, mine, word] of [
+    [
+      "aave",
+      "aave-v3",
+      "the index's DAI debt, interest accrued to the index's latest read, which names no block",
+      "amount",
+    ],
+    ["spark", "spark", "the position's balance", "balance"],
+  ]) {
+    const { [`${family}Alone`]: alone, [`${family}Both`]: both, [`${family}Unpriced`]: unpriced } = got.debtReceipts;
+    // No figure of the debt the index misses says the index read it.
+    for (const r of [...alone, ...both, ...unpriced])
+      assert.doesNotMatch(r.summary, /^Borrowed USDC the position owes/);
+    for (const [name, rs] of Object.entries({ alone, both, unpriced })) {
+      const usdc = rs.filter((r) => r.summary.startsWith("USDC debt."));
+      assert.ok(usdc.length > 0, `${family} ${name}`);
+      for (const r of usdc) {
+        assert.equal(r.block, 24_400_000);
+        assert.match(r.summary, /at block 24,400,000/);
+        assert.ok(r.via.startsWith(`GET /api/chain/${route}/position`), r.via);
+      }
+    }
+    // The debt alone, in dollars.
+    const one = alone.find((r) => r.inputs);
+    assert.deepEqual(
+      amounts(one).map(([, note]) => note),
+      [READ_AT],
+    );
+    assert.doesNotMatch(one.via, /indexed/);
+    assert.match(one.summary, /The amount is the live read's at block 24,400,000/);
+    // The side's total: the index's DAI and the read's USDC.
+    const total = both.find((r) => amounts(r).length === 2);
+    assert.deepEqual(amounts(total), [
+      [`DAI ${word}`, mine],
+      [`USDC ${word}`, READ_AT],
+    ]);
+    assert.match(total.summary, /The USDC debt is the live read's at block 24,400,000/);
+    assert.doesNotMatch(total.via, /indexed/);
+    // A debt the index holds keeps its receipt.
+    assert.ok(unpriced.some((r) => r.summary.startsWith("Borrowed DAI the position owes")));
+  }
+});
+
 /** The summary's words; the parts read only by a screen reader left out. */
 const summaryOf = (html) =>
   (html.match(/data-first-view-summary=""[^>]*>(.*?)<\/p>/s)?.[1] ?? "")

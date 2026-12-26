@@ -15,7 +15,6 @@
 // carries no health factor (rails-ops decision 0018): the position page's
 // Pool.getUserAccountData read is the only health factor the card shows.
 
-import type { PricedLeg } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -50,6 +49,7 @@ import {
   sparkPeakBorrowProv,
   sparkLiqPriceProv,
   sparkLiqDropProv,
+  type SparkPricedLeg,
 } from "@/lib/spark/event-provenance";
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
@@ -172,14 +172,18 @@ function reserveUsd(v: SparkPositionView, address: string, amount: number): numb
 }
 
 /** The balances and prices a dollar figure over `reserves` multiplies. */
-const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmount[]): PricedLeg[] =>
+const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmount[]): SparkPricedLeg[] =>
   reserves
     .filter((r) => !noAmount(r) && r.amount > 0)
     .map((r) => ({
       symbol: r.symbol,
       amount: formatUnitsExact(r.amountRaw, r.decimals),
       price: v.priceByAddress?.[r.address.toLowerCase()] ?? 0,
+      ...(r.read ? { read: r.read } : {}),
     }));
+
+const debtProv = (r: SparkReserveAmount, atBlock?: number): Provenance =>
+  r.read?.prov ?? positionDebtProv(r.symbol, atBlock);
 
 /** Total USD across a set of reserves, null the moment any contributing
  *  reserve is unpriced, so a partial total is never asserted. */
@@ -235,7 +239,7 @@ function ReserveAmountText({
   if (noAmount(r)) return <NoAmount r={r} />;
   const exact = formatUnitsExact(r.amountRaw, r.decimals);
   const amount = (
-    <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : positionDebtProv(r.symbol, atBlock)}>
+    <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
       <ExactSpan exact={exact} symbol={r.symbol}>
         {formatCompact(r.amount)}
       </ExactSpan>
@@ -275,9 +279,7 @@ function TokenStack({
           {noAmount(r) ? (
             <NoAmount r={r} />
           ) : (
-            <Prov
-              info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : positionDebtProv(r.symbol, atBlock)}
-            >
+            <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
               <AssetAmount
                 value={r.amount}
                 symbol={r.symbol}
@@ -555,13 +557,7 @@ export function useSparkCardSlots({
           label,
           labelTip: detail ? tip : undefined,
           value: (
-            <Prov
-              info={
-                id === "collateral"
-                  ? positionSupplyProv(one.symbol, v.atBlock)
-                  : positionDebtProv(one.symbol, v.atBlock)
-              }
-            >
+            <Prov info={id === "collateral" ? positionSupplyProv(one.symbol, v.atBlock) : debtProv(one, v.atBlock)}>
               <AssetAmount
                 value={one.amount}
                 symbol={one.symbol}
