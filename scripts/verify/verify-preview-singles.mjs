@@ -6,15 +6,17 @@
 // 1. The browser's queue for grouped reads (lib/shared/level-reads.ts `turn`):
 //    one chain in the tab, shared by every family. Liquity V1's event reads
 //    (lib/liquity-v1/use-event-read.ts) and LlamaLend's block reads
-//    (hooks/useLlamalendFlows.ts) pass no `stop`, so a group in flight keeps the
-//    turn after an in-app link until it answers or the 25 s read timeout. A
-//    Liquity V1 Trove opens; while one of its groups is in flight the page goes
-//    in the app to a LlamaLend position, and the check is whether that page's
-//    first group waits behind the first page's.
+//    (hooks/useLlamalendFlows.ts) stop when the page is left (hooks/
+//    useLeaveSignal.ts, 54ab427b4), which drops the groups behind the one in
+//    flight and gives up the turn. A Liquity V1 Trove opens; while one of its
+//    groups is in flight the page goes in the app to a LlamaLend position, and
+//    the check is whether that page's first group waits behind the first page's.
 // 2. On that LlamaLend page, once it is quiet: at most 36 blocks it has not
 //    stored are asked for (lib/llamalend/flows.ts LLAMALEND_BLOCK_READS, three
-//    groups of 12), and the rows without a read are counted in the Explanation
-//    ("nearest price within 7 days", or unstated).
+//    groups of 12). Under 36, every unstored block was asked for and the page
+//    says of no event that it did not ask (lib/shared/not-asked.ts); at 36 the
+//    Explanation counts the events it did not ask about, unless exactly 36
+//    blocks were unstored, which a read from outside cannot tell.
 // 3. An active Aave V3 core wallet: a past figure that counts a debt the events
 //    do not show reads "—" with its reason (components/shared/
 //    unlisted-debt-context.tsx). Where the wallet has no such debt, nothing
@@ -245,23 +247,33 @@ if (CASES.has("1") || CASES.has("2")) {
         if (!settled) skip("2. the block reads", "INCOMPLETE — the page was still reading after 90 s");
         else if (w.stopped) skip("2. the block reads", `the view's ${VIEW_MAX} /api reads were spent`);
         else check("2. at most 36 unstored blocks are asked for", names.size <= 36, `${names.size}`);
+        // The Explanation is kept mounted behind its closed tab and a closed
+        // <details>: read each paragraph's textContent, which hidden text is in.
         const said = await page
-          .locator("main")
-          .innerText()
-          .then((t) =>
-            t
-              .split(/(?<=[.!?])\s+|\n/)
-              .filter((s) => /nearest price within 7 days|unstated/i.test(s))
+          .$$eval("main p, main li", (els) => els.map((e) => e.textContent ?? ""))
+          .then((ps) =>
+            ps
+              .flatMap((t) => t.split(/(?<=[.!?])\s+/))
+              .filter((s) =>
+                /nearest price read within|did not ask for|no price read within|not read from the chain/i.test(s),
+              )
               .map((s) => s.trim()),
           )
           .catch(() => []);
         for (const s of [...new Set(said)].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
-        if (names.size === 0) note("every block was stored: no row needed a nearest price");
-        else
+        const notAsked = said.some((s) => /did not ask for/i.test(s));
+        if (!settled || w.stopped) skip("2b. what the page did not ask for", "the block reads were not checked");
+        else if (names.size < 36)
           check(
-            "2b. where blocks went unread, the page says how many rows took a nearest price or stay unstated",
-            said.length > 0,
-            "no sentence names a nearest price or an unstated row",
+            "2b. under 36 blocks asked for, the page says of no event that it did not ask",
+            !notAsked,
+            "a sentence says the page did not ask, though it asked for every unstored block",
+          );
+        else if (notAsked) check("2b. at 36 blocks, the Explanation counts the events it did not ask about", true);
+        else
+          skip(
+            "2b. what the page did not ask for",
+            "36 blocks asked for and no event left out: exactly 36 may have been unstored",
           );
       }
     }
