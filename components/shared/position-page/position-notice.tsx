@@ -15,8 +15,9 @@ export interface NoticeSentence {
 }
 
 /** A sentence saying a read failed or was refused ("unread", "unread-debt",
- *  "status-unread", "refused"), drawn in the secondary grey. */
-const saysRead = (id: string) => /(^|-)unread($|-)|^refused$/.test(id);
+ *  "health-unread", "refused") or that an asset had no price at the read
+ *  ("no-price"), drawn in the secondary grey. */
+const saysRead = (id: string) => /(^|-)unread($|-)|^refused$|^no-price$/.test(id);
 
 export function PositionNotice({
   caution,

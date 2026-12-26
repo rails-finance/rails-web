@@ -444,7 +444,7 @@ export const NEW_HEADING = {
   dock: "flex h-14 min-w-0 items-center gap-x-2 text-[17px] leading-6",
   dockIcon: "size-5 shrink-0",
   /** The protocol keeps its name up to half the window (a `vw` bound: a
-   *  percentage here would resolve against the words' own width); the
+   *  percentage here would resolve against the words' width); the
    *  position's name is cut first, only where the line has no room, and the
    *  ⋯ after them never. */
   dockProtocol: "max-w-[50vw] shrink-0 truncate font-semibold tracking-[-0.01em] text-ink-heading",

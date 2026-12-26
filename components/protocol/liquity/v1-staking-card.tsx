@@ -264,7 +264,7 @@ export function liquityV1StakeSlots({
         labelIcon: tokenIcon("LUSD", l?.lusdGain ?? ZERO, 16),
         value: l ? (
           <Prov info={stSumProv("lusdGain")}>
-            <span className={detail ? "text-ink-heading" : "text-rb-500"}>
+            <span className="text-ink-heading">
               <RawFigure raw={l.lusdGain} symbol="LUSD" />
             </span>
           </Prov>
@@ -276,7 +276,7 @@ export function liquityV1StakeSlots({
         labelIcon: tokenIcon("ETH", l?.ethGain ?? ZERO, 16),
         value: l ? (
           <Prov info={stSumProv("ethGain")}>
-            <span className={detail ? "text-ink-heading" : "text-rb-500"}>
+            <span className="text-ink-heading">
               <RawFigure raw={l.ethGain} symbol="ETH" />
             </span>
           </Prov>

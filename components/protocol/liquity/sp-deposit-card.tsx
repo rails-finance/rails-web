@@ -262,7 +262,7 @@ export function liquityV2DepositSlots({
         labelIcon: icon(BOLD, boldAddr, l?.deposited ?? ZERO, 16),
         value: l ? (
           <Prov info={spSumProv("deposited", b, "detail", dep)}>
-            <span className={detail ? "text-ink-heading" : "text-rb-500"}>
+            <span className="text-ink-heading">
               <RawFigure raw={l.deposited} symbol={BOLD} />
             </span>
           </Prov>
@@ -274,7 +274,7 @@ export function liquityV2DepositSlots({
         labelIcon: icon(b, branch.collateralAddr, l?.collGain ?? ZERO, 16),
         value: l ? (
           <Prov info={spSumProv("collGain", b, "detail", dep)}>
-            <span className={detail ? "text-ink-heading" : "text-rb-500"}>
+            <span className="text-ink-heading">
               <RawFigure raw={l.collGain} symbol={b} />
             </span>
           </Prov>

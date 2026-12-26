@@ -416,7 +416,7 @@ export function FluidFirstView({
   if (!slots) return null;
 
   /** The sentences under the summary, each with its id (`data-fluid-note`). */
-  const notes: [string, string][] = [];
+  const notes: [string, ReactNode][] = [];
   if (open && noDebt && told?.peakCollateral && held <= told.peakCollateral * DUST_SHARE) notes.push(["dust", W.dust]);
   if (open && told && told.liquidations > 0 && told.liquidatedAt != null) {
     const on = formatDate(told.liquidatedAt);
@@ -444,7 +444,19 @@ export function FluidFirstView({
   const kept = told?.endedBy === "liquidated" || told?.endedBy === "absorbed" ? told.kept : 0;
   // A debt in pool shares was paid out as the pool's tokens.
   if ((kept == null || kept > 0) && v.borrowSymbol != null)
-    notes.push(["kept", W.owner.replace("{kept}", kept == null ? `— ${debt}` : said(kept, debt))]);
+    notes.push([
+      "kept",
+      kept == null ? (
+        // An amount not read: its dash in the secondary ink.
+        <>
+          {W.owner.split("{kept}")[0]}
+          <span className="text-rb-500">—</span> {debt}
+          {W.owner.split("{kept}")[1]}
+        </>
+      ) : (
+        W.owner.replace("{kept}", said(kept, debt))
+      ),
+    ]);
   const note =
     notes.length > 0 ? (
       <p className="text-sm text-ink-body">
