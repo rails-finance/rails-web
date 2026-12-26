@@ -11,6 +11,7 @@
 // debt. All reads are at the latest block.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { TROVE_MANAGER } from "@/lib/liquity/event-provenance";
 import { formatExact } from "@/lib/utils/format";
 
 // State: a view at the latest block, which Rails's backend calls. One via
@@ -76,4 +77,12 @@ export function dormantRedemptionProv(read: Pick<Provenance, "contract" | "via" 
       "How a redemption treats this dormant Trove. The TroveManager holds one dormant Trove as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other dormant Trove.",
     formula: "lastZombieTroveId = this Trove's ID, and its debt is above 0",
   };
+}
+
+/** The same on Liquity V2, whose queue read carries the ID. */
+export function troveRedemptionProv(collateralType: string): Provenance {
+  return dormantRedemptionProv({
+    contract: { name: "TroveManager", address: TROVE_MANAGER[collateralType.toLowerCase()] },
+    via: "TroveManager.lastZombieTroveId() at the latest block, read by Rails's backend",
+  });
 }

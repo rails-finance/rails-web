@@ -68,19 +68,13 @@ import {
   troveRedemptionDebtProvFor,
   troveRedemptionsProvFor,
 } from "@/lib/liquity/economics-provenance";
-import {
-  collChangeProv,
-  debtChangeProv,
-  liquidationSurplusProv,
-  rateAfterProv,
-  TROVE_MANAGER,
-} from "@/lib/liquity/event-provenance";
+import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
 import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-card-view";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import {
-  dormantRedemptionProv,
   troveDebtInFrontProv,
   troveQueueShareProv,
+  troveRedemptionProv,
   troveTrovesAheadProv,
 } from "@/lib/liquity/trove-queue-provenance";
 import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate";
@@ -170,10 +164,7 @@ function queueFigures(
           ? { label, tip, value: null, pending: true }
           : { label, tip: `${tip} ${troveWords("first_view_queue_unread")}`, value: "—" },
       ];
-    const info = dormantRedemptionProv({
-      contract: { name: "TroveManager", address: TROVE_MANAGER[trove.collateralType.toLowerCase()] },
-      via: "TroveManager.lastZombieTroveId() at the latest block, read by Rails's backend",
-    });
+    const info = troveRedemptionProv(collSymbol);
     return [
       {
         label,
