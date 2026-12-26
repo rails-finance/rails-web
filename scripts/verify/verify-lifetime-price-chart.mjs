@@ -7,6 +7,9 @@
 // the Chart tab over the scrubber (what moved each day as bars, and a line of
 // marks), and the price chart under Figures' Risk and limits, or in Chart where
 // the family has no such tab (`openPriceChart` lands on it); the cursor is one.
+// At 390 a page with a pane has the event view in its place (lib/event-pane.mjs),
+// and takes `checkEventView` alone: the figures are the ones 1280 reads. On a
+// page with no pane both widths take the checks below.
 // Per page, at 1280 and 390:
 //   - the chart's panes stand, value over price, and the value line is the same
 //     before and after the cursor's trip along the price chart;
@@ -47,8 +50,8 @@
 //     card's "Liquidates at", and the runway at the last stop is the card's;
 //   - on the liquidated and the closed Trove the last stop reads "At close"
 //     on the close day, and the price line draws no day after it (ruling 14);
-//   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
-//     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
+//   - at 390 a tap on a row selects it, opens the event view and moves the
+//     cursor to the event's day; Escape on the how-to-read leaves the view open.
 // On a Maple account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
@@ -147,8 +150,12 @@ import {
   drawsPane,
   figureTabKeys,
   FLOWS,
+  EVENT_VIEW,
+  closeEventView,
+  openEventView,
   openPaneTab,
   openPriceChart,
+  viewIs,
   openStanding,
   OVERVIEW_ONLY,
   PANE,
@@ -1350,26 +1357,10 @@ async function keysTo(page, sl, target) {
   return on;
 }
 const HELP_DIALOG = '[role="dialog"][aria-label^="How to read the "]';
-/** Escape closes the how-to-read. In a pane raised as a sheet it closes that
- *  alone: a sheet it lowered as well is counted (`helpLowersSheet`) and
- *  put back, so the checks after it read the chart. */
-let helpLowersSheet = 0;
+/** Escape closes the how-to-read, and in the event view that alone. */
 async function closeHelp(page) {
-  const sheetOpen = () => page.locator(`${PANE}[data-pane-sheet="open"]`).count();
-  const raised = (await sheetOpen()) > 0;
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
-  if (!raised) return;
-  const closed = (await page.locator(HELP_DIALOG).count()) === 0;
-  if (closed && (await sheetOpen()) > 0) return;
-  helpLowersSheet += 1;
-  const tab = await page.locator(PANE).first().getAttribute("data-event-pane");
-  if (!closed) {
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(150);
-  }
-  await openPaneTab(page, tab ?? "chart");
-  await page.waitForTimeout(400);
 }
 /** The slider the price chart is read through: the price strip, or the one chart. */
 const PRICE_STRIP = `${PRICE_CHART} :is([data-flow-strip-view="price"], [data-flow-strip-view="chart"])`;
@@ -2691,13 +2682,6 @@ async function checkChangeRows(page, tag, pg, width) {
     st.rows.every((r) => r.badge === "governance" && !r.numbered),
     JSON.stringify(st.rows.slice(0, 2)),
   );
-  // On a phone the pane's raised sheet covers the rows: its handle lowers it.
-  const raised = page.locator(`${PANE}[data-pane-sheet="open"] [data-pane-handle]`);
-  const lowered = (await raised.count()) > 0;
-  if (lowered) {
-    await raised.click();
-    await page.waitForTimeout(400);
-  }
   // Open the row holding the fixture's change (else the newest) and read its lines.
   const target = st.rows.find((r) => r.days.includes(pg.changes.day)) ?? st.rows[0];
   if (!target) return;
@@ -2765,7 +2749,6 @@ async function checkChangeRows(page, tag, pg, width) {
   }
   await row.locator("[data-row-control], [role=button]").first().click();
   await page.waitForTimeout(200);
-  if (lowered) check(`${tag}: the Chart tab raises the pane's sheet again`, await openPaneTab(page, "chart"));
 }
 
 /** MakerDAO's price feed changes (ui-jobs 328 step 8, `feed`): each named
@@ -4327,50 +4310,210 @@ async function checkPhoneViewOnChart(page, tag) {
   );
 }
 
-/** Under 640px on a page with a pane, whose rows have no ⋮: a tap on a row
- *  selects it, raises the sheet and moves the chart's cursor to its day. */
-async function checkPhoneRowOnChart(page, tag, rows) {
-  const handle = page.locator('[data-pane-sheet="open"] [data-pane-handle]');
-  if ((await handle.count()) > 0) {
-    await handle.first().tap();
-    await page.waitForTimeout(600);
+/** The event view (components/shared/event-view.tsx), which a page with a pane
+ *  has below 768px: shut on load, over a panel at the foot that holds the
+ *  scrubber. A tap on a row selects it and opens the view with the chart's
+ *  cursor on its day. There the chart is read alone: a tap or a key shows
+ *  another day's values, named on the axis, and moves neither the row nor the
+ *  scrubber, and the same day again lets go. The steps go by the list's rows.
+ *  Escape closes the how-to-read, then the view. */
+async function checkEventView(page, tag, pg, rows) {
+  const t = `${tag} event view`;
+  await page.locator(EVENT_VIEW).first().waitFor({ state: "attached", timeout: 180_000 });
+  // A press before hydration is lost.
+  await page.waitForSelector("[data-event-id] [data-spine-toggle]", { timeout: 60_000 });
+  await page.waitForTimeout(2500);
+  const top = await page.evaluate(() => ({
+    view: document.querySelector("[data-event-view]").getAttribute("data-event-view"),
+    dock: document.querySelector("[data-event-dock]")?.getAttribute("data-event-dock"),
+    ranges: document.querySelectorAll("[data-event-view] [data-pane-slot=chart] [data-flow-range]").length,
+    overflow: document.documentElement.scrollWidth - innerWidth,
+  }));
+  check(
+    `${t}: the page opens with the view shut, the panel out and no sideways scroll`,
+    top.view === "shut" && top.dock === "out" && top.overflow <= 0,
+    JSON.stringify(top),
+  );
+  if (!check(`${t}: the panel's button opens it`, await openEventView(page))) return;
+  const canvas = await page
+    .waitForFunction(
+      () => {
+        const w = document.querySelector("[data-event-view] [data-pane-slot=chart] [data-flow-chart-engine=lw]");
+        return w?.querySelector("[data-flow-lw-box] canvas") && Number(w.getAttribute("data-flow-lw-plot-w")) > 0;
+      },
+      null,
+      { timeout: 120_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  if (!check(`${t}: the chart draws`, canvas)) return;
+  await page.waitForTimeout(600);
+
+  // The state of the chart, the row and the panel.
+  const read = () =>
+    page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      const slot = "[data-event-view] [data-pane-slot=chart]";
+      const w = q(`${slot} [data-flow-chart-engine=lw]`);
+      const sl = q(`${slot} [data-flow-strip-view="chart"]`);
+      const b = q(`${slot} [data-flow-lw-box]`).getBoundingClientRect();
+      const x = w.getAttribute("data-flow-lw-cursor-x") ?? "";
+      const pips = q("[data-event-dock] [data-flow-pips]")?.getBoundingClientRect();
+      return {
+        view: q("[data-event-view]").getAttribute("data-event-view"),
+        fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
+        x: x === "" ? null : Number(x),
+        plotW: Number(w.getAttribute("data-flow-lw-plot-w") || 0),
+        day: Number(q(`${slot} [data-flow-lw-cursor-day]`)?.getAttribute("data-flow-lw-cursor-day")),
+        now: Number(sl.getAttribute("aria-valuenow")),
+        max: Number(sl.getAttribute("aria-valuemax")),
+        named: q(`${slot} [data-chart-day]`)?.textContent.trim() ?? "",
+        heading: q("[data-pane-heading]")?.textContent.trim() ?? "",
+        date: q("[data-flow-date]")?.textContent.trim() ?? "",
+        place: q("[data-event-dock] [data-pane-slot=dockPlace]")?.textContent.trim() ?? "",
+        row: q("[data-pane-selected]")?.closest("[data-event-id]")?.getAttribute("data-event-id") ?? null,
+        card: q("[data-pane-selected]")?.closest("[data-pane-card]")?.getAttribute("data-pane-card") ?? null,
+        scrubbers: document.querySelectorAll("[data-flow-marks-strip]").length,
+        pips: [...document.querySelectorAll("[data-event-dock] :is([data-flow-bar], [data-flow-mark])")].map((e) => {
+          const r = e.getBoundingClientRect();
+          return Math.round(r.left + r.width / 2 - pips.left);
+        }),
+        pipsW: Math.round(pips?.width ?? 0),
+      };
+    });
+  const show = (r) => `stop ${r.now}/${r.max}, x ${r.x} of ${r.plotW}, "${r.named}", ${r.heading}, ${r.date}`;
+  const open = await read();
+  check(
+    `${t}: the chart is whole on the screen, its cursor on the last stop at the plot's right end`,
+    open.fits && open.now === open.max && atRight(open),
+    show(open),
+  );
+  check(`${t}: the chart offers no range`, top.ranges === 0, `${top.ranges}`);
+  if (!pg.priceOnly)
+    check(
+      `${t}: one scrubber, in the panel at the foot, spreads its bars and marks over it`,
+      open.scrubbers === 1 && open.pips.length > 0 && open.pips.every((x) => x >= -1 && x <= open.pipsW + 1),
+      `${open.scrubbers} scrubbers, ${open.pips.length} places over ${open.pipsW}`,
+    );
+
+  // The keys walk the days, and the row and the panel stay.
+  const still = (a, b) => a.heading === b.heading && a.date === b.date && a.place === b.place && a.card === b.card;
+  const sl = page.locator(`${PANE} [data-pane-slot=chart] [data-flow-strip-view="chart"]`).first();
+  await sl.focus();
+  const key = async (k) => {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(300);
+    return read();
+  };
+  const home = await key("Home");
+  const on = await key("ArrowRight");
+  const end = await key("End");
+  const last = open.max;
+  if (last > 1)
+    check(
+      `${t}: Home, → and End walk the days, each named, and leave the event where it is`,
+      home.now === 0 &&
+        on.now === 1 &&
+        on.x >= home.x &&
+        end.now === last &&
+        atRight(end) &&
+        home.named !== "" &&
+        on.named !== "" &&
+        [home, on, end].every((r) => still(open, r)),
+      [home, on, end].map(show).join(" → "),
+    );
+
+  // A tap on a day, and the same day again.
+  const box = await sl.boundingBox();
+  const tapAt = { x: Math.round(open.plotW * 0.45), y: Math.round(box.height / 3) };
+  await sl.tap({ position: tapAt });
+  await page.waitForTimeout(400);
+  const tapped = await read();
+  // On the cursor's line: the plot can settle by a few pixels after the first.
+  await sl.tap({ position: { x: tapped.x, y: tapAt.y } });
+  await page.waitForTimeout(400);
+  const after = await read();
+  check(
+    `${t}: a tap shows that day's values, named, and the same day again goes back to the event's`,
+    tapped.named !== "" &&
+      inPlot(tapped) &&
+      Math.abs(tapped.x - tapAt.x) <= open.plotW / 2 / Math.max(1, last) + 6 &&
+      still(open, tapped) &&
+      after.named === "" &&
+      after.now === open.now,
+    `${show(tapped)} → ${show(after)}`,
+  );
+
+  // The steps go by the list's rows.
+  const step = async (dir) => {
+    const b = page.locator(`${EVENT_VIEW} [data-flow-step="${dir}"]`);
+    if ((await b.getAttribute("aria-disabled")) === "true") return null;
+    await b.tap();
+    await page.waitForTimeout(900);
+    return { ...(await read()), at: await paneRow(page) };
+  };
+  const a = await step("back");
+  const b = a && (await step("back"));
+  const c = b && (await step("on"));
+  if (
+    check(`${t}: ‹ goes to an older event`, a != null && a.heading !== "" && a.card != null, a ? show(a) : "none") &&
+    b
+  )
+    check(
+      `${t}: ‹ then › go down the list and back up, the cursor's day with them`,
+      b.at.at === a.at.at + 1 && b.day <= a.day && c?.card === a.card && c?.day === a.day && [a, b, c].every(inPlot),
+      `${show(a)} → ${show(b)} → ${c ? show(c) : "none"}`,
+    );
+
+  // The price chart, under Risk and limits where the page has it there.
+  if ((pg.panes ?? "value,price").split(",").includes("price")) {
+    const at = await openPriceChart(page);
+    const risk = !pg.priceOnly && (await figureTabKeys(page)).includes("risk");
+    check(
+      `${t}: the price chart stands ${risk ? "under Risk and limits" : "over the tabs"}`,
+      at === (risk ? "risk" : "chart"),
+      `${at}`,
+    );
   }
-  // The fourth row, or the last of a shorter list.
+
+  // Escape closes the how-to-read alone, then the view.
+  const help = page.locator(
+    `${EVENT_VIEW} [data-pane-slot=chart] :is([data-flow-help="F7.1"], [data-flow-help="F19.7"]) button`,
+  );
+  await help.first().tap();
+  const words = await page
+    .locator(HELP_DIALOG)
+    .textContent({ timeout: 5000 })
+    .catch(() => "");
+  await closeHelp(page);
+  const shut = (await page.locator(HELP_DIALOG).count()) === 0;
+  const kept = await viewIs(page, "open");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  check(
+    `${t}: Escape closes the how-to-read and leaves the view open, and Escape again closes the view`,
+    words !== "" && shut && kept && (await viewIs(page, "shut")),
+    `help ${words ? "opened" : "did not open"}, ${shut ? "closed" : "left"}, view ${kept ? "kept" : "closed with it"}`,
+  );
+
+  // A tap on a row: the fourth, or the last of a shorter list.
   const taps = page.locator("[data-event-id] [data-spine-toggle]:visible");
   const row = taps.nth(Math.max(0, Math.min(3, (await taps.count()) - 1)));
-  if (!check(`${tag}: 390, an event row to tap`, (await row.count()) > 0)) return;
+  if (!check(`${t}: an event row to tap`, (await row.count()) > 0)) return;
   await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
   const id = await row.evaluate((el) => el.closest("[data-event-id]").getAttribute("data-event-id"));
   await row.tap({ position: { x: 20, y: 25 } });
   await page.waitForTimeout(1500);
-  const ts = rows.find((r) => r.id === id)?.ts;
-  const want = ts == null ? null : Math.floor(ts / DAY);
-  const heading = (await page.locator("[data-flow-date]").first().textContent()) ?? "";
-  const sheet = await page.locator(PANE).first().getAttribute("data-pane-sheet");
-  const selected = await page.evaluate(() =>
-    document.querySelector("[data-pane-selected]")?.closest("[data-event-id]")?.getAttribute("data-event-id"),
-  );
+  const r = await read();
+  const ts = rows?.find((e) => e.id === id)?.ts;
+  const want = ts == null ? dayOfWord(r.date) : Math.floor(ts / DAY);
   check(
-    `${tag}: 390, a tap on a row selects it, raises the sheet and moves the chart's cursor to its day`,
-    want != null && dayOfWord(heading) === want && selected === id && sheet === "open",
-    `heading "${heading}", day ${want}, selected ${selected?.slice(0, 12)} of ${id.slice(0, 12)}, sheet ${sheet}`,
+    `${t}: a tap on a row selects it and opens the view with the cursor on its day`,
+    r.view === "open" && r.row === id && want != null && dayOfWord(r.date) === want && r.day === want,
+    `${show(r)}, day ${r.day} of ${want}, selected ${r.row?.slice(0, 12)} of ${id.slice(0, 12)}`,
   );
-  await openPaneTab(page, "chart");
-  await page.waitForTimeout(600);
-  const chart = await page.evaluate(() => {
-    const b = document.querySelector("[data-event-pane] [data-flow-lw-box]")?.getBoundingClientRect();
-    const day = document.querySelector("[data-event-pane] [data-flow-lw-cursor-day]");
-    return {
-      seen: !!b && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight,
-      day: Number(day?.getAttribute("data-flow-lw-cursor-day")),
-    };
-  });
-  check(
-    `${tag}: 390, the Chart tab then shows the chart whole, its cursor on that day`,
-    chart.seen && chart.day === want,
-    JSON.stringify(chart),
-  );
+  check(`${t}: the view's Close button shuts it`, await closeEventView(page));
 }
 
 /** The chart's cursor and window as its data hooks state them. */
@@ -5146,7 +5289,6 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       );
     }
     const errors = [];
-    helpLowersSheet = 0;
     page.on("pageerror", (e) => errors.push(e.message));
     let body = null;
     page.on("response", async (r) => {
@@ -5157,6 +5299,15 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       } catch {}
     });
     await page.goto(`${BASE}${pg.path}`, { waitUntil: "domcontentloaded", timeout: 240000 });
+    if (width < 768 && drawsPane(pg.path)) {
+      const rows = pg.trove ? await troveRows(pg.path) : pg.paceFork ? await forkRows(pg.path, pg.paceFork) : null;
+      await checkEventView(page, tag, pg, rows).catch((e) =>
+        check(`${tag} event view: the checks ran to the end`, false, e.message.split("\n")[0]),
+      );
+      check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
+      await ctx.close();
+      continue;
+    }
     await page
       .waitForSelector(
         ":is([data-flows-combined], [data-pane-slot=chart]) [data-flow-strip] svg, :is([data-flows-combined], [data-pane-slot=chart]) [data-flow-lw-box] canvas",
@@ -5190,11 +5341,9 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       await ctx.close();
       continue;
     }
-    // On a phone the pane is a sheet, shut on load: its Chart tab lays the
-    // chart out and raises the sheet.
     if (await inPane(page)) {
       const shown = await openPaneTab(page, "chart");
-      check(`${tag}: the Chart tab ${width < 640 ? "raises the pane's sheet" : "shows the chart"}`, shown);
+      check(`${tag}: the Chart tab shows the chart`, shown);
       await page
         .waitForFunction(
           (PANE) =>
@@ -5298,7 +5447,6 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         const fr = await forkRows(pg.path, pg.paceFork);
         if (check(`${tag} activity: the Trove's rows read`, fr.length > 0, `${fr.length}`))
           await checkPace(page, tag, pg, fr, width);
-        if (width < 640 && (await inPane(page))) await checkPhoneRowOnChart(page, tag, fr);
       }
       check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
       await ctx.close();
@@ -5486,26 +5634,6 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       `${tag}: the value line is unchanged by the stops`,
       (await valueLine()) === lineBeforeStops && lineBeforeStops.length > 0,
     );
-    if (rows && width < 640) {
-      await checkPhoneRowOnChart(page, tag, rows);
-      check(
-        `${tag}: 390, Escape closes the how-to-read and leaves the pane's sheet up`,
-        helpLowersSheet === 0,
-        `lowered it ${helpLowersSheet} times`,
-      );
-      if ((await page.locator(PANE).count()) > 0) {
-        await openPaneTab(page, "chart");
-        const up = await page.locator(`${PANE}[data-pane-sheet="open"]`).count();
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(400);
-        const down = await page.locator(`${PANE}[data-pane-sheet="shut"]`).count();
-        check(
-          `${tag}: 390, Escape with no dialog open lowers the pane's sheet`,
-          up === 1 && down === 1,
-          `raised ${up}, lowered ${down}`,
-        );
-      }
-    }
     check(`${tag}: console clean`, errors.length === 0, errors.slice(0, 3).join(" | "));
     check(
       `${tag}: opening the page makes at most ${OPEN_API_MAX} /api calls`,

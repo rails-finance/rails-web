@@ -1370,7 +1370,7 @@ export function CombinedFlows({
         hand={over ? "read" : undefined}
         freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
         ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
-        nearestAt={stopAtPx}
+        nearestAt={(px) => (readWord != null && onLine(px, cx) ? readStop : stopAtPx(px))}
         edge={chartAxis ? chartAxis.plotW : null}
         priceOnly={noBars}
       >
@@ -3049,6 +3049,7 @@ function RiskPriceChart({
         freeze={null}
         nearestAt={(px) => {
           if (!axis) return null;
+          if (readWord != null && onLine(px, axis.xClose(cursorDay))) return at;
           const stop = axis.dayAt(px) - startDay;
           return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
         }}
@@ -3101,6 +3102,10 @@ function RiskPriceChart({
  *  have no common unit. */
 const OVER_VALUE_H = 92;
 const OVER_VALUE_MIN_H = 60;
+
+/** Whether a press is on the line of the day read alone, which lets it go: a
+ *  day of a long life is narrower than a finger. */
+const onLine = (px: number, line: number) => Math.abs(px - line) < 6;
 
 /** Half the widest day's label. */
 const AXIS_DAY_HALF = 32;
