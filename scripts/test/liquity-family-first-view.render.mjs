@@ -638,22 +638,35 @@ process.stdout.write(
     v1KeptNone: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
       ownerOutcome: { lusdReceived: 2000, lusdRepaid: 2000.004 },
     }),
-    carried: Object.fromEntries(
-      [
-        ["v1", "ETH", "LUSD"],
-        ["v2", "WETH", "BOLD"],
-      ].map(([family, collSymbol, debtSymbol]) => {
-        const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
-          collSymbol,
-          debtSymbol,
-          family,
-          now: T0 + 9 * 86400,
-          dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
-          live: null,
-        });
-        return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
-      }),
-    ),
+    carried: {
+      ...Object.fromEntries(
+        [
+          ["v1", "ETH", "LUSD"],
+          ["v2", "WETH", "BOLD"],
+        ].map(([family, collSymbol, debtSymbol]) => {
+          const t = liquityFlowTimeline(v1Flow(V1_LIFE).events, {
+            collSymbol,
+            debtSymbol,
+            family,
+            now: T0 + 9 * 86400,
+            dailyColl: [[Math.floor(T0 / 86400), 3000, 24_400_000]],
+            live: null,
+          });
+          return [family, [Object.values(t.carriedWhy)[0], t.priceSource]];
+        }),
+      ),
+      panel: Object.fromEntries(
+        [
+          ["active", {}],
+          ["zombie", { status: "zombie", redeemedFirst: null }],
+        ].map(([k, over]) => [
+          k,
+          liquityForkPanelColumns(chain("asymmetry", "tBTC", 18, over))
+            .flat()
+            .map((r) => (r.value === "—" ? `${r.id} —` : r.value == null ? `${r.id} blank` : r.id)),
+        ]),
+      ),
+    },
     v1LiveBand: v1({}, null, null, { ...V1_CHAIN, recoveryMode: true, tcr: V1_CHAIN.icr + 0.05 }),
     noticeDebtAlone: v1Notice({ pendingEthReward: 0, pendingLusdReward: 512.25 }),
   }),

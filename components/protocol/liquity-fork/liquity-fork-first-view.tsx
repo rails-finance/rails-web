@@ -126,7 +126,7 @@ export function LiquityForkFirstView({
   };
   const read = left
     .filter((r) => r.value != null)
-    .map((r) => (r.id === "redemption" ? { ...r, tip: queueTips[r.id] } : r));
+    .map((r) => (r.id === "redemption" ? { ...r, tip: r.tip ?? queueTips[r.id] } : r));
   const unread = queue
     .filter((f) => !read.some((r) => r.id === f.id))
     .map(

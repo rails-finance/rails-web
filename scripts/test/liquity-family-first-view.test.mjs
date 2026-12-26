@@ -458,3 +458,8 @@ test("a Trove on a shut-down V2 branch is told so, with no yearly cost and no li
   has("v2Shut", "Interest stopped accruing then.");
   assert.equal(figuresOf("v2Shut").length, 4);
 });
+
+test("the forks' panel, which Basedollar's card draws as it stands, has a room row and no blank value", () => {
+  assert.deepEqual(got.carried.panel.active, ["debt-in-front", "troves-in-front", "costs", "room-to-borrow"]);
+  assert.deepEqual(got.carried.panel.zombie, ["redemption —", "costs", "room-to-borrow"]);
+});

@@ -164,7 +164,7 @@ function queueFigures(
           ? { label, tip, value: null, pending: true }
           : { label, tip: `${tip} ${troveWords("first_view_queue_unread")}`, value: "—" },
       ];
-    const info = troveRedemptionProv(collSymbol);
+    const info = troveRedemptionProv(collSymbol, !(live && debt <= 0));
     return [
       {
         label,

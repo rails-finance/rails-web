@@ -52,3 +52,12 @@ export function troveCardTips(collSymbol: string, debtSymbol: string, terms: Liq
     } as Record<string, string>,
   };
 }
+
+export const ROOM_LABEL = troveWords("first_view_room");
+
+/** A fork's yearly cost's tip: `fee` null where a delegate charges one the page
+ *  has not read, undefined where none sets the rate. */
+export const delegateCostTip = (fee: { pct: number } | null | undefined): string =>
+  fee && fee.pct > 0
+    ? troveWords("card_tip_costs_fee")
+    : `${troveWords("card_tip_costs")}${fee === null ? ` ${troveWords("card_tip_costs_fee_unread")}` : ""}`;

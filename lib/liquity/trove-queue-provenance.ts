@@ -68,21 +68,27 @@ export function troveQueueShareProv(collateralType: string, vals: { debtInFront:
 
 /** Receipt for how a redemption treats a dormant Trove, on Liquity V2 and its
  *  forks. `read`: the branch's TroveManager and how it was read. */
-export function dormantRedemptionProv(read: Pick<Provenance, "contract" | "via" | "verify">): Provenance {
+export function dormantRedemptionProv(read: Pick<Provenance, "contract" | "via" | "verify">, owes = true): Provenance {
   return {
     ...read,
     kind: "chain-derived",
     pclass: "state",
     summary:
       "How a redemption treats this dormant Trove. The TroveManager holds one dormant Trove as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other dormant Trove.",
-    formula: "lastZombieTroveId = this Trove's ID, and its debt is above 0",
+    formula: owes
+      ? "lastZombieTroveId = this Trove's ID, and its debt is above 0"
+      : "debt = 0, so no redemption reaches it",
   };
 }
 
 /** The same on Liquity V2, whose queue read carries the ID. */
-export function troveRedemptionProv(collateralType: string): Provenance {
-  return dormantRedemptionProv({
+export function troveRedemptionProv(collateralType: string, owes: boolean): Provenance {
+  const read = {
     contract: { name: "TroveManager", address: TROVE_MANAGER[collateralType.toLowerCase()] },
     via: "TroveManager.lastZombieTroveId() at the latest block, read by Rails's backend",
-  });
+  };
+  return dormantRedemptionProv(
+    owes ? read : { ...read, via: "TroveManager.getLatestTroveData(): entireDebt, at the latest block" },
+    owes,
+  );
 }

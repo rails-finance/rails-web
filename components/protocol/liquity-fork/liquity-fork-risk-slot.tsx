@@ -3,10 +3,10 @@
 // The fork Trove card's panel rows (Ebisu, Asymmetry, Basedollar) from the
 // live branch read, in Liquity V2's panel order (rails-ops
 // TO-DO-position-card 322): Debt in front and Troves in front on the left;
-// Costs per year on the right, where the shared card adds Liquidates at. The
-// rows sit inside the card's receipts scope, so each figure keeps its receipt.
-// A zombie Trove sits outside the redemption queue and carries one Redemption
-// row instead.
+// Costs per year and the room to borrow on the right, where the shared card
+// adds Liquidates at. The rows sit inside the card's receipts scope, so each
+// figure keeps its receipt. A zombie Trove sits outside the redemption queue
+// and carries one Redemption row instead.
 
 import type { ReactNode } from "react";
 import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
@@ -22,6 +22,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
 import type { FirstViewTipFigure } from "@/components/shared/first-view/slots";
+import { delegateCostTip, ROOM_LABEL } from "@/lib/liquity/trove-card-tips";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { dormantRedemptionProv } from "@/lib/liquity/trove-queue-provenance";
 
@@ -47,9 +48,23 @@ export function liquityForkPanelColumns(
     left.push({
       id: "redemption",
       label: "Redemption",
+      ...(chain.redeemedFirst == null
+        ? { tip: `${troveWords("first_view_tip_redemption")} ${troveWords("first_view_queue_unread")}` }
+        : {}),
       value:
-        chain.redeemedFirst == null ? null : (
-          <Prov info={dormantRedemptionProv(vocab.troveStateProv("Redemption", "lastZombieTroveId", chain.symbol))}>
+        chain.redeemedFirst == null ? (
+          "—"
+        ) : (
+          <Prov
+            info={dormantRedemptionProv(
+              vocab.troveStateProv(
+                "Redemption",
+                chain.entireDebt > 0 ? "lastZombieTroveId" : "entireDebt",
+                chain.symbol,
+              ),
+              chain.entireDebt > 0,
+            )}
+          >
             {troveWords(chain.redeemedFirst ? "first_view_redemption_first" : "first_view_redemption_none")}
           </Prov>
         ),
@@ -120,22 +135,34 @@ export function liquityForkPanelColumns(
     right.push({
       id: "costs",
       label: "Costs per year",
-      ...(feePct > 0
-        ? { tip: troveWords("card_tip_costs_fee") }
-        : delegateFee === null
-          ? { tip: `${troveWords("card_tip_costs")} ${troveWords("card_tip_costs_fee_unread")}` }
-          : {}),
+      tip: delegateCostTip(delegateFee),
       value: amount(<Prov {...figureReceipt(costsProv, annualCost)}>~{formatCompact(annualCost)}</Prov>, debtSym),
     });
   }
 
+  // Basedollar's card draws this row; the overview has it in the ratio's tip.
+  const borrow = roomToBorrow(chain);
+  if (borrow)
+    right.push({
+      id: "room-to-borrow",
+      label: ROOM_LABEL,
+      tip: terms.ltv
+        ? `How much more ${debtSym} this Trove could borrow before its LTV rises to the branch's ${fmtLtv(100 / chain.mcr, 2)} Max LTV, at today's price. Above that Max LTV it can be liquidated.`
+        : `How much more ${debtSym} this Trove could borrow before its ${terms.ratioText} falls to the branch's ${pct(chain.mcr)} ${terms.limitText}, at today's price. Below that ${terms.limitShort} it can be liquidated.`,
+      value: amount(
+        <Prov {...figureReceipt(borrow.info, borrow.room)} symbol={debtSym}>
+          {formatCompact(borrow.room)}
+        </Prov>,
+        debtSym,
+      ),
+    });
+
   return [left, right];
 }
 
-/** What the Trove could still borrow, for its ratio's tip: a seventh figure
- *  would stand alone in its row. Null where the live read has no price or the
- *  Trove no debt. */
-export function forkRoomToBorrow(chain: LiquityForkTroveChainResponse): FirstViewTipFigure | null {
+/** What the Trove could still borrow. Null where the live read has no price or
+ *  the Trove no debt. */
+function roomToBorrow(chain: LiquityForkTroveChainResponse): { room: number; info: Provenance } | null {
   const debtSym = FORK_DEBT_SYMBOL[chain.protocol] ?? "";
   const terms = liquityFamilyTerms(chain.protocol);
   if (chain.chainStale || chain.entireDebt <= 0 || chain.icr == null || chain.priceUsd == null) return null;
@@ -173,5 +200,18 @@ export function forkRoomToBorrow(chain: LiquityForkTroveChainResponse): FirstVie
       },
     ],
   };
-  return { label: troveWords("first_view_room"), value: `${formatCompact(room)} ${debtSym}`, info: roomProv };
+  return { room, info: roomProv };
+}
+
+/** The room to borrow for the ratio's tip in the overview: a seventh figure
+ *  would stand alone in its row. */
+export function forkRoomToBorrow(chain: LiquityForkTroveChainResponse): FirstViewTipFigure | null {
+  const borrow = roomToBorrow(chain);
+  return (
+    borrow && {
+      label: ROOM_LABEL,
+      value: `${formatCompact(borrow.room)} ${FORK_DEBT_SYMBOL[chain.protocol] ?? ""}`,
+      info: borrow.info,
+    }
+  );
 }

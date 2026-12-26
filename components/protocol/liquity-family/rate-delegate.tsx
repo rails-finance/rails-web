@@ -7,6 +7,7 @@
 import { UserGlyph } from "@/components/shared/rate-pill";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { INK } from "@/lib/shared/ui-grammar";
 import { formatExact } from "@/lib/utils/format";
 import type { DelegateFee } from "@/lib/liquity-fork/delegate-fee";
 
@@ -15,12 +16,18 @@ const FEE_UNREAD = "The events on this page do not state the delegate's yearly f
 // Taller than its words, so a thumb can press it; the margin gives it back.
 const PRESS = "focus-ring rounded-sm py-1.5 -my-1.5";
 
-/** The fee as the batch's latest BatchUpdated log states it. */
+/** The fee as the batch's latest BatchUpdated log states it: an event the page
+ *  holds, or the listing's index of that log. */
 const feeProv = (fee: DelegateFee): Provenance => ({
   kind: "chain",
   summary:
     "Delegate's yearly fee. The share of the debt the delegate charges each year, on top of the interest. It is the batch's fee, the same for every Trove in it.",
-  via: "the batch's most recent BatchUpdated log: _annualManagementFee",
+  ...(fee.at
+    ? { via: "the batch's most recent BatchUpdated log: _annualManagementFee" }
+    : {
+        pclass: "indexed" as const,
+        via: "Rails's index of the batch's most recent BatchUpdated log, as the Trove's listing gives it",
+      }),
   ...(fee.at ? { source: { block: fee.at.block, txHash: fee.at.txHash } } : {}),
 });
 
@@ -53,9 +60,11 @@ export function RateDelegate({
         <span className="whitespace-nowrap">
           ·{" "}
           {fee ? (
-            <Prov info={feeProv(fee)} value={formatExact(fee.pct)}>
-              {formatExact(fee.pct)}%
-            </Prov>
+            <span className={INK.body}>
+              <Prov info={feeProv(fee)} value={formatExact(fee.pct)}>
+                {formatExact(fee.pct)}%
+              </Prov>
+            </span>
           ) : (
             <RevealTip tip={FEE_UNREAD} label={`Yearly fee. ${FEE_UNREAD}`} focusable wrap className={PRESS}>
               —
