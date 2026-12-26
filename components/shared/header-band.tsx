@@ -30,7 +30,8 @@
 // spacer's left edge and width, so the facehash stays on the cards' sidebar
 // column whatever the page's padding. While it is fixed, the root's
 // `--header-compact-h` is the stuck band's height and anchors scroll clear of
-// it (`html[data-header-fixed]` in app/globals.css). A phone has no band: the heading scrolls as before.
+// it (`html[data-header-fixed]` in app/globals.css). Below md the band stands on a page whose strip docks, and
+// moves the same way; on any other page a phone's heading scrolls with it.
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
@@ -104,8 +105,9 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   const v = HEADER_STAGES[stage];
   const wide = useWide();
   const panePage = usePanePage();
-  const on = v.fixed && wide;
   const moving = stage === "scroll";
+  const on = v.fixed && (wide || (panePage && moving));
+  const stuckTop = wide ? HEADER_SCROLL.stuckTop : HEADER_SCROLL.phoneTop;
   const spacer = useRef<HTMLDivElement>(null);
   const run = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
@@ -124,6 +126,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     const row = b.closest<HTMLElement>(ROOT);
     // The run ends where the strip stands before it docks.
     let ends = NaN;
+    let travel: number = HEADER_SCROLL.travel;
     const end = () => {
       const r = run.current;
       const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
@@ -146,16 +149,14 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       end();
       const r = s.getBoundingClientRect();
       const left = r.left - b.getBoundingClientRect().left;
+      if (!wide) travel = r.top + window.scrollY - stuckTop;
       if (moving) {
         // The spacer holds the full layout, so the page never moves with
         // the docking.
         const group = heightOf(GROUP);
         const title = heightOf(TITLE);
         s.style.setProperty("--header-full-h", `${group + (title && HEADER_SCROLL.titleGap + title)}px`);
-        root.style.setProperty(
-          "--header-stuck-h",
-          `${HEADER_SCROLL.stuckTop + group + title + HEADER_SCROLL.bottom}px`,
-        );
+        root.style.setProperty("--header-stuck-h", `${stuckTop + group + title + HEADER_SCROLL.bottom}px`);
       } else {
         const height = b.getBoundingClientRect().height;
         const top = r.top + window.scrollY;
@@ -171,8 +172,8 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       frame = 0;
       end();
       if (!moving) return;
-      const past = window.scrollY - HEADER_SCROLL.travel;
-      n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, -past)}px`;
+      const past = window.scrollY - travel;
+      n.style.paddingTop = `${stuckTop + Math.max(0, -past)}px`;
       // The ground under the heading opens once the page slides beneath it, so
       // at the top it covers nothing that follows the heading.
       n.style.paddingBottom = `${Math.min(HEADER_SCROLL.bottom, Math.max(0, past))}px`;
@@ -210,7 +211,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       root.style.removeProperty("--header-stuck-h");
       run.current?.removeAttribute("style");
     };
-  }, [on, moving, panePage]);
+  }, [on, moving, panePage, wide, stuckTop]);
 
   if (!on) return <div data-header-band="flow">{children}</div>;
   return (
