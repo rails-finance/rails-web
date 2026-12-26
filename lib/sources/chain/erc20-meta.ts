@@ -303,6 +303,15 @@ const asking = new Map<string, Promise<Map<string, Erc20Meta>>>();
 /** Chain reads in flight, per token: the promise of the read that holds it. */
 const reading = new Map<string, Promise<Map<string, Erc20Meta>>>();
 
+type CallResult = { status: string; result?: unknown; error?: unknown } | undefined;
+
+/** Whether the token's call was answered. A multicall whose request fails (the
+ *  RPC down) marks each of its calls failed, with the error of `aggregate3`,
+ *  the call that went out; a token that reverts has its call's error. */
+const answered = (r: CallResult): boolean =>
+  r != null &&
+  (r.status === "success" || (r.error as { functionName?: string } | undefined)?.functionName !== "aggregate3");
+
 /** The chain path: `symbol()` + `decimals()` in one multicall, `name()` over the
  *  symbol-less ones. Caches what the RPC answered, never a transport failure. */
 async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, Erc20Meta>> {
@@ -325,8 +334,8 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
   const decimalsOf = new Map<string, number>();
   const noSymbol: string[] = [];
   todo.forEach((addr, i) => {
-    const symRes = results[i * 2] as { status: string; result?: unknown } | undefined;
-    const decRes = results[i * 2 + 1] as { status: string; result?: unknown } | undefined;
+    const symRes = results[i * 2] as CallResult;
+    const decRes = results[i * 2 + 1] as CallResult;
     const onChainSym =
       symRes?.status === "success" && typeof symRes.result === "string" ? (symRes.result as string) : undefined;
     if (onChainSym) symbols.set(addr, onChainSym);
@@ -357,7 +366,7 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
     }
   }
 
-  for (const addr of todo) {
+  for (const [i, addr] of todo.entries()) {
     const sym = symbols.get(addr);
     const meta: Erc20Meta = {
       address: addr,
@@ -368,7 +377,7 @@ async function readChain(todo: string[], chainId: ChainId): Promise<Map<string, 
     };
     // An RPC that did not answer says nothing about the token: only an answer
     // is kept.
-    if (results.length > 0) cache.set(cacheKey(chainId, addr), meta);
+    if (answered(results[i * 2]) && answered(results[i * 2 + 1])) cache.set(cacheKey(chainId, addr), meta);
     out.set(addr, meta);
   }
 
