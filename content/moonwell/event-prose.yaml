@@ -374,7 +374,7 @@ position_words:
   earns_rate_one: |-
     The supply earns interest at {supply_apy} a year.
   earns_nothing: |-
-    None of the position's supplies earns interest now.
+    None of the account's supplies earns interest now.
   earns_nothing_one: |-
     The supply earns no interest now.
   no_price_one: |-
