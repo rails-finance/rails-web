@@ -19,7 +19,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { placeWords } from "@/lib/shared/place-line";
+import { placeWords, type PlaceAfter } from "@/lib/shared/place-line";
 
 /** The place in words (`placeWords`): the cursor's day on the Chart
  *  tab, the event at the reading line with its time on the others, a run's
@@ -39,6 +39,7 @@ export function PlaceLine({
   day,
   start,
   last = null,
+  after = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -49,6 +50,8 @@ export function PlaceLine({
   start: number | null;
   /** The day a closed position ended, which its cursor rests on. */
   last?: number | null;
+  /** What the Chart tab states of the event itself (`placeWords`). */
+  after?: PlaceAfter | null;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -64,7 +67,7 @@ export function PlaceLine({
   const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word, { start, last });
+  const said = placeWords(at, tab, day, word, { start, last, after });
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
   const note = early
@@ -96,7 +99,7 @@ export function PlaceLine({
           </span>
         )}
         {note && (early || noMatch != null || !shut) && (
-          <span className="min-w-0 truncate text-rb-500" data-strip-note="">
+          <span className="min-w-0 truncate text-rb-500" data-strip-note="" title={note}>
             {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>

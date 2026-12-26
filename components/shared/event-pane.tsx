@@ -15,6 +15,7 @@
 // flows panel hands its bars and charts to the pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
 // server's render, `useEventPane` is null and each draws as before.
 
+import type { AfterEvent } from "@/lib/shared/after-event";
 import { otherLayerOpen } from "@/components/shared/use-escape-close";
 import {
   createContext,
@@ -138,6 +139,10 @@ interface PaneState {
   matches: ReadonlySet<number> | "unread" | null;
   /** The market notes the list shows. */
   notes: readonly PaneNote[];
+  /** The position right after the selected event, which the Chart tab draws in
+   *  place of the day's close (chart-after.tsx); null where the page reads
+   *  none. */
+  after: AfterEvent | null;
   /** What draws the place line: the strip where the page has one, else the
    *  list (pane-place-line.tsx). */
   placeBy: "strip" | "list" | null;
@@ -225,6 +230,7 @@ function createPane(still = false): EventPane {
     noMatch: null,
     matches: null,
     notes: [],
+    after: null,
     placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },

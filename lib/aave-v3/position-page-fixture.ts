@@ -11,6 +11,8 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import type { AaveV3PositionRow } from "../api/fetch-aave-v3-positions";
 import type { AaveV3GroupedTimelineResponse, AaveV3TimelineResponse } from "../api/fetch-aave-v3-timeline";
 import type { AaveFixtureReads } from "./fixture-reads";
+import { fixtureStates } from "./fixture-states";
+import type { AaveV3PositionState } from "./position-state";
 import type { AaveV3FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
 
@@ -69,6 +71,8 @@ export interface AaveV3PageFixture {
   grouped: AaveV3GroupedTimelineResponse | null;
   /** What its client reads take, where the file holds them. */
   reads: AaveFixtureReads | null;
+  /** Its events' position states, where the file names those that fail. */
+  positionStates?: Record<string, AaveV3PositionState>;
 }
 
 /** The fixture's reads where they were made for this account and market;
@@ -87,6 +91,7 @@ export async function readAaveV3PageFixture(
       timeline?: AaveV3TimelineResponse | AaveV3GroupedTimelineResponse;
       chain?: AaveV3PositionChainResponse;
       flows?: AaveV3FlowSeries;
+      statesUnread?: string[];
     } & Partial<AaveFixtureReads>;
     if (json.wallet?.toLowerCase() !== wallet.toLowerCase() || json.market !== market || !json.timeline) return null;
     return {
@@ -97,6 +102,16 @@ export async function readAaveV3PageFixture(
       flows: json.flows ?? null,
       grouped: "grouped" in json.timeline ? json.timeline : null,
       reads: json.members && json.rates ? { members: json.members, rates: json.rates } : null,
+      ...(json.statesUnread && json.chain && json.flows
+        ? {
+            positionStates: fixtureStates(
+              [...json.timeline.events, ...Object.values(json.members ?? {}).flat()],
+              json.chain,
+              json.flows,
+              json.statesUnread,
+            ),
+          }
+        : {}),
     };
   } catch (err) {
     console.error("aave v3 position page fixture unreadable:", err);

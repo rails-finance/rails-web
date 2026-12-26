@@ -26,6 +26,7 @@ import {
   useEventPaneState,
   type PaneActivity,
 } from "@/components/shared/event-pane";
+import { ReadAfterContext, type ReadAfter } from "@/components/shared/chart-after";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
@@ -64,6 +65,9 @@ export interface PositionFlows
   over: (events: ReadonlySet<string>) => FlowTimeline | null | undefined;
   /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
+  /** The read behind an event's Figures, where the Chart tab is to state the
+   *  position right after the selected one. */
+  after?: ReadAfter;
   /** The liquidation prices, where the page reads them once asked. */
   levels?: FlowsLevelsAsk;
 }
@@ -138,7 +142,7 @@ export function PositionPage({
                 {timeline.emptyLabel ?? "No transaction history available."}
               </div>
             ) : (
-              <>
+              <ReadAfterContext.Provider value={flows?.after ?? null}>
                 <PaneStrip>
                   {flows?.ask && <AskWhenShown ask={flows.ask} />}
                   {flows && (
@@ -172,7 +176,7 @@ export function PositionPage({
                 >
                   {around ? around(list) : list}
                 </PaneSplit>
-              </>
+              </ReadAfterContext.Provider>
             )}
           </PageBody>
           {!still && <ProvInspectorLayer />}

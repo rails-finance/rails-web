@@ -17,6 +17,7 @@ import { type LendingPageServed, LendingPositionPage } from "@/components/shared
 import { AfterHistory, BeforeUnread, type CardWaits } from "@/components/protocol/aave-family/card-waits";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
+import { useAaveV3ReadAfter } from "@/components/protocol/aave-v3/read-after";
 import { MARKET_NAME, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { aaveV3EconomicsContent, aaveV3EconomicsExplanation } from "@/lib/aave-v3/economics-explanation";
 import type { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
@@ -68,6 +69,7 @@ export function AaveV3PositionPage({
     (only: ReadonlySet<string>) => aaveV3FlowMarks(listed.filter((e) => only.has(e.id))),
     [listed],
   );
+  const after = useAaveV3ReadAfter(wallet, market, sharedBlocks);
   return (
     <LendingPositionPage
       {...page}
@@ -80,6 +82,7 @@ export function AaveV3PositionPage({
               timeline: flowTimeline,
               over,
               series: flowSeries,
+              after,
               levels,
               explanation: aaveV3EconomicsExplanation(tower),
               learnMore: aaveV3EconomicsContent({}, tower),

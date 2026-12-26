@@ -1,7 +1,7 @@
 // What the pane's place line says (components/shared/lifetime-flows-combined.tsx
 // `PlaceLine`; rails-ops reference/app-anatomy.md Z2.2).
 
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 const DAY = 86_400;
@@ -16,6 +16,12 @@ export interface PlaceAt {
   ts: number | null;
   from: number;
   to: number;
+}
+
+/** The Chart tab states the position right after the event, or a run's last;
+ *  or keeps the day's close, and `why`. */
+export interface PlaceAfter {
+  why: string | null;
 }
 
 /** Whether the event, or the whole run, is older than the first day drawn. */
@@ -34,13 +40,24 @@ export function placeWords(
   tab: PaneTab,
   day: number | null,
   word: string,
-  { start = null, last = null }: { start?: number | null; last?: number | null } = {},
+  {
+    start = null,
+    last = null,
+    after = null,
+  }: { start?: number | null; last?: number | null; after?: PlaceAfter | null } = {},
 ): { word: string; time: number | null; note?: string } {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
   if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
   if (!at || !own) return { word, time: null };
+  if (tab === "chart" && after) {
+    const drawn = day == null && word === "Today" ? "figures at today" : "at the day’s close";
+    if (after.why != null) return { word: own, time: null, note: `${drawn}: ${after.why}` };
+    return run
+      ? { word: own, time: null, note: `after its last event, ${formatTimestamp(at.to)}` }
+      : { word: own, time: at.ts };
+  }
   if (day == null) {
     if (word === "Today") return { word: own, time: null, note: "figures at today" };
     const closing = tab !== "activity" && !run && utcDay(at.ts!) === last;

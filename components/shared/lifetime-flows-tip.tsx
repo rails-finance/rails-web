@@ -53,6 +53,8 @@ import {
   wholeUsd,
   withoutWords,
 } from "@/lib/shared/flows-sum";
+import { fmtPositionAmount } from "@/components/shared/position-row";
+import type { AfterSide } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
@@ -444,7 +446,9 @@ export function SegmentTipBody({
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
+  const after = useContext(FlowsAfterContext);
   const share = withShare ? barShare(st, seg) : null;
+  if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} {...after} />;
   const pct =
     share == null ? null : share > 0 && share < 1 ? "under 1%" : `${Math.round(share).toLocaleString("en-US")}%`;
   return (
@@ -497,6 +501,42 @@ export function SegmentTipBody({
           words={words}
         />
       )}
+    </div>
+  );
+}
+
+/** The position right after the selected event, which the bars then draw as
+ *  held (chart-after.tsx), and its moment in words. */
+export interface FlowsAfter {
+  sides: Record<FlowSide, AfterSide>;
+  at: string;
+}
+export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
+
+function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; label: string }) {
+  const { usd, prov, assets } = sides[side];
+  return (
+    <div className="flex flex-col gap-1" data-flow-seg-tip={side} data-flow-seg-after="">
+      <p className="pr-7 text-rb-500 tabular-nums" data-flow-panel-date="">
+        {capitalised(at)}
+      </p>
+      <div className="flex items-center gap-2 pr-6 text-sm font-semibold">
+        <span>{label}</span>
+        <span className="ml-auto tabular-nums">
+          <Prov info={prov}>{wholeUsd(usd)}</Prov>
+        </span>
+      </div>
+      {/* data-prov-exempt: the receipt above names each. */}
+      <ul className="tabular-nums text-rb-500" data-prov-exempt="">
+        {assets.map((a) => (
+          <li key={a.symbol} className="flex justify-between gap-4">
+            <span>
+              {fmtPositionAmount(String(a.amount))} {a.symbol}
+            </span>
+            <span>{a.usd == null ? "—" : wholeUsd(a.usd)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

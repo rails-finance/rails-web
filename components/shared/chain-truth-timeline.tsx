@@ -79,7 +79,7 @@ import {
   useRewindParam,
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
-import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { useEventPane, useEventPaneState, type PanePlace } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
@@ -155,6 +155,8 @@ import {
 import { noteDayStamp } from "@/components/shared/market-note-row";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
+import { lastOf } from "@/lib/shared/after-event";
+import { ChartAfterEvent, type AfterTarget } from "@/components/shared/chart-after";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
 import { GROUP_LIST_EVENT, isStepsPress, useGroupLate } from "@/components/shared/group-list";
 import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
@@ -2333,6 +2335,32 @@ function ChainTruthTimelineBody({
   usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
   usePaneEmpty(rows.length === 0);
 
+  // What the selected row holds, for the Chart tab's read (chart-after.tsx).
+  const afterTarget = (ids: readonly string[], at: PanePlace): AfterTarget | null => {
+    if (at.tx != null) {
+      for (const row of rows) {
+        const own = row.kind === "event" ? [row.event] : row.kind === "run" ? row.events : membersHeld(row);
+        const event = own?.find((e) => ids.includes(e.id));
+        if (event) return { event };
+      }
+      return null;
+    }
+    const row = rows.find((r) => {
+      if (r.kind === "event" || rowSpan(r).top !== at.to) return false;
+      return r.kind === "folder" ? r.folder.ordinalFirst === at.lo : numberSpan(r.events).lo === at.lo;
+    });
+    if (!row || row.kind === "event") return null;
+    if (row.kind === "run") return { event: lastOf(row.events) };
+    const { folder } = row;
+    const got = folders.stateOf(folder.responseId);
+    if (got?.status === "error") return { event: null, why: "its events not read" };
+    if (got?.status === "ready" && (got.pages?.newer || got.stale))
+      return { event: null, why: "last event not loaded" };
+    return { event: lastOf(membersHeld(row) ?? []), ask: () => folders.open(folder) };
+  };
+  const membersHeld = (row: Extract<(typeof rows)[number], { kind: "folder" }>) =>
+    row.members?.map((m) => m.event) ?? folders.stateOf(row.folder.responseId)?.events;
+
   const hasMore = !near && windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));
 
@@ -3131,6 +3159,7 @@ function ChainTruthTimelineBody({
               too, and dock with it; the strip's axis states the life the heading
               would. */}
           {pane ? <>{filtersSlot && createPortal(toolbar, filtersSlot)}</> : toolbar}
+          {pane && <ChartAfterEvent find={afterTarget} />}
           {/* What the toolbar's filters narrow: an open filter panel sets this
               back, dimmed and inert (FilterSheet, `data-filters-results`). */}
           <div className="space-y-3 empty:hidden" data-filters-results="">

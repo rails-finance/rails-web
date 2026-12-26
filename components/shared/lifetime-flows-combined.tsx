@@ -41,6 +41,9 @@ import { createPortal } from "react-dom";
 import { openFigureTab, useEventPane, useEventPaneState, type PaneNote } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
+import { ReadAfterContext } from "@/components/shared/chart-after";
+import { isAt, sideAfter, type AfterSide } from "@/lib/shared/after-event";
+import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -96,7 +99,7 @@ import {
   type PricePoint,
 } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   DAY_MS,
@@ -901,8 +904,47 @@ export function CombinedFlows({
   const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
   const curDay = cur.live ? today : startDay + cur.stop;
   const barOn = cur.barStop != null && cur.barStop >= 0 ? cur.barStop : null;
-  const { head, bars: barState } = combinedAt(model, bars, { stop: cur.stop, barStop: barOn });
-  const assets = useMemo(() => assetsAt(model, cur.stop), [model, cur.stop]);
+  const close = combinedAt(model, bars, { stop: cur.stop, barStop: barOn });
+  // Beside a pane the selected event's own position stands in place of the
+  // day's, on its day, once read (chart-after.tsx).
+  const paneAt = useEventPaneState((s) => s.at);
+  const paneAfter = useEventPaneState((s) => s.after);
+  const after =
+    split && paneAfter && isAt(paneAfter, paneAt) && Math.floor(paneAfter.ts / 86_400) === curDay ? paneAfter : null;
+  const afterSides = after?.read.status === "ready" ? after.read.sides : null;
+  const withAfter = <T extends Pick<ReturnType<typeof combinedAt>["head"], "collateral" | "debt">>(s: T): T =>
+    afterSides
+      ? {
+          ...s,
+          collateral: sideAfter(s.collateral, afterSides.collateral.usd),
+          debt: sideAfter(s.debt, afterSides.debt.usd),
+        }
+      : s;
+  const head = withAfter(close.head);
+  const barState = close.bars && withAfter(close.bars);
+  const dayAssets = useMemo(() => assetsAt(model, cur.stop), [model, cur.stop]);
+  const assets = useMemo(
+    () =>
+      afterSides
+        ? {
+            ...dayAssets,
+            held: (["collateral", "debt"] as const).flatMap((side) =>
+              afterSides[side].assets.map((a) => ({ side, symbol: a.symbol, amount: a.amount, usd: a.usd ?? 0 })),
+            ),
+          }
+        : dayAssets,
+    [dayAssets, afterSides],
+  );
+  const barsAfter = useMemo(
+    () =>
+      after && afterSides
+        ? {
+            sides: afterSides,
+            at: `right after ${after.tx == null ? "the group\u2019s last event" : "this event"}, ${dayStamp(after.ts)}, ${formatTimestamp(after.ts)}`,
+          }
+        : null,
+    [after, afterSides],
+  );
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const closeDay = dayStamp(dayStart(model, model.lastDay));
   const atClose = head.isLive && closed;
@@ -1057,9 +1099,9 @@ export function CombinedFlows({
     const a = valuesAt(lo);
     const b = day > lo ? valuesAt(lo + 1) : a;
     const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
+    const line = { collateral: mix(a.collateral, b.collateral), debt: mix(a.debt, b.debt) };
     lwApi.current.glide(day, g != null, {
-      collateral: mix(a.collateral, b.collateral),
-      debt: mix(a.debt, b.debt),
+      ...(afterSides && lo === cursorDay ? { ...dotsAfter(afterSides), line } : line),
       price: mix(a.price, b.price),
       level: mix(a.level, b.level),
       warn: mix(a.warn, b.warn),
@@ -1221,6 +1263,7 @@ export function CombinedFlows({
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
+  const readsAfter = useContext(ReadAfterContext) != null;
   // The bars stand over the charts in the pane, under one "?".
   const paneHelp = {
     ...stackHelp,
@@ -1239,6 +1282,7 @@ export function CombinedFlows({
           ]
         : []),
       ...(stackHelp.details ?? []),
+      ...(readsAfter ? AFTER_HELP : []),
     ],
   };
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
@@ -1252,22 +1296,24 @@ export function CombinedFlows({
         aria-hidden={outside || undefined}
         {...(outside ? { inert: true } : {})}
       >
-        <FlowBarsHeadsContext.Provider value={heads}>
-          {busy ? (
-            <Rescaled
-              model={bars}
-              s={barState ?? combinedAt(model, bars, { stop: from, barStop: 0 }).bars!}
-              hasDebt={hasDebt}
-              when={when}
-              isLive={liveReceipts}
-              assets={barAssets}
-              headlines={false}
-              outline={!cur.live}
-            />
-          ) : (
-            renderBars(bars, barStop, when, liveReceipts, cur.live)
-          )}
-        </FlowBarsHeadsContext.Provider>
+        <FlowsAfterContext.Provider value={outside ? null : barsAfter}>
+          <FlowBarsHeadsContext.Provider value={heads}>
+            {busy ? (
+              <Rescaled
+                model={bars}
+                s={barState ?? combinedAt(model, bars, { stop: from, barStop: 0 }).bars!}
+                hasDebt={hasDebt}
+                when={when}
+                isLive={liveReceipts}
+                assets={barAssets}
+                headlines={false}
+                outline={!cur.live}
+              />
+            ) : (
+              renderBars(bars, barStop, when, liveReceipts, cur.live)
+            )}
+          </FlowBarsHeadsContext.Provider>
+        </FlowsAfterContext.Provider>
         {/* Bars in two tokens that nothing prices in each other (Frankencoin,
             PWN, a Polaris deposit): each fills to its own largest figure. */}
         {model.sideUnits && !split && (
@@ -1297,7 +1343,10 @@ export function CombinedFlows({
         data-value-readout={side}
       >
         <Prov
-          info={flowSegmentProv(st.bar[0], side, when, liveReceipts, model.daily, unit, (u) => formatFlowUsd(u, unit))}
+          info={
+            afterSides?.[side].prov ??
+            flowSegmentProv(st.bar[0], side, when, liveReceipts, model.daily, unit, (u) => formatFlowUsd(u, unit))
+          }
         >
           <span className="sr-only">{model.labels[side]} </span>
           {formatFlowUsd(shownNow(st), unit)}
@@ -1353,6 +1402,7 @@ export function CombinedFlows({
             price: cursorPrice,
             level: cursorLevel,
             warn: cursorWarn,
+            line: afterSides && { collateral: figureOf(close.head.collateral), debt: figureOf(close.head.debt) },
           }}
           windowFrom={from > 0 ? startDay + from : null}
           shown={shown}
@@ -1414,6 +1464,7 @@ export function CombinedFlows({
       day={cur.live ? null : cursorDay}
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
+      after={after && { why: after.read.status === "none" ? after.read.why : null }}
       steps={steps}
     />
   ) : null;
@@ -1717,6 +1768,28 @@ function Steady({ children }: { children: ReactNode }) {
 }
 
 /** A side's figure on the chart, null where its label reads "—". */
+/** The dots' figures, right after the selected event. */
+const dotsAfter = ({ collateral, debt }: Record<"collateral" | "debt", AfterSide>) => ({
+  collateral: collateral.usd,
+  debt: debt.usd,
+});
+
+/** Where a page reads the position after the selected event. */
+const AFTER_HELP = [
+  {
+    bold: "The dots",
+    text: "with an event selected, collateral and debt right after its transaction, the totals Figures states. For a group, right after its last event. With only a day selected, at that day's close.",
+  },
+  {
+    bold: "The rings",
+    text: "where the line stands at that day's close, when a dot is off it because more happened that day.",
+  },
+  {
+    bold: "With an event selected",
+    text: "the bars show what was held and owed right after it. What had left the position counts to the day's close.",
+  },
+];
+
 const figureOf = (st: Parameters<typeof shownNow>[0]): number | null => {
   const v = shownNow(st);
   return Number.isFinite(v) ? v : null;

@@ -56,6 +56,14 @@ test("a run says its first and last day, on a chart at today too", () => {
   assert.deepEqual(got.run.chart, { word: "10 – 20 Nov '26", time: null });
 });
 
+test("the Chart tab gives the event's time once it states the position after it, else why not", () => {
+  assert.deepEqual(got.after.event, { word: "20 Nov '26", time: got.ts });
+  assert.deepEqual(got.after.figures, { word: "20 Nov '26", time: got.ts });
+  assert.equal(got.after.group.note, "after its last event, 17:06");
+  assert.equal(got.after.failed.note, "at the day’s close: position not read");
+  assert.equal(got.after.failedToday.note, "figures at today: position not read");
+});
+
 test("a fall is never rounded up", () => {
   assert.deepEqual(got.falls, ["94%", "45%", "under 1%", "over 99%", null, null]);
 });
