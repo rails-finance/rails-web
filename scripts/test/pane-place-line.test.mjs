@@ -85,3 +85,11 @@ test("with no chart drawn the Chart tab's line gives the date, and no note on it
   const [charted] = await walk([["e0"], false, "day", { chart: "drawn", over: true }]);
   assert.equal(charted.note, "charts at the day’s close");
 });
+
+test("Activity, whose series needs the chart, gives the event's date and time with no chart drawn", opts, async () => {
+  const why = { why: "No chart is drawn, because the history was not read." };
+  const [none] = await walk([["e0"], false, "day", { chart: why, tab: "activity" }]);
+  assert.match(none.word, /^15 Nov '23 ?12:00/);
+  const [drawn] = await walk([["e0"], false, "day", { chart: "drawn", tab: "activity" }]);
+  assert.match(drawn.word, /^15 Nov '23(?! ?12:00)/);
+});

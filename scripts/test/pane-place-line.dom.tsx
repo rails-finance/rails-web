@@ -29,19 +29,20 @@ interface PageProps {
   /** A strip that draws the line, on today or on the events' day. */
   strip: boolean | "day";
   hides?: "filter";
-  /** Opens the Chart tab, with this in it. */
+  /** Opens the Chart tab, or `tab`, with this for its chart. */
   chart?: PanePart;
+  tab?: "activity";
   /** Beside the timeline, or over it as on a phone. */
   over?: boolean;
 }
 
-function Page({ ids, today, strip, hides, chart, over }: PageProps) {
+function Page({ ids, today, strip, hides, chart, tab = "chart", over }: PageProps) {
   const at = useEventPane();
   pane = at;
   useLayoutEffect(() => {
-    if (chart) at?.set({ tab: "chart", parts: { chart, flows: chart } });
+    if (chart) at?.set({ tab, parts: { chart, flows: chart } });
     if (over) at?.set({ place: "over" });
-  }, [at, chart, over]);
+  }, [at, chart, tab, over]);
   usePaneSelect({ rows: ids, rowAnchor: anchor, drawn: ids.length, draw: () => {} });
   return h(
     "div",
