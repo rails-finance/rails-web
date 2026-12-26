@@ -1597,17 +1597,6 @@ export function LifetimeFlowsLw({
             {sideUnits[k].symbol}
           </span>
         ))}
-      {/* A debt the events do not show is not in the line: said under it, on the floor. */}
-      {model.unseenDebt && hasDebt && value && scale.points.length > 0 && (
-        <span
-          className="pointer-events-none absolute left-0.5 rounded bg-[var(--pane-ground,var(--background))]/80 px-0.5 py-px text-[10px] font-semibold leading-none text-[var(--flow-debt-label,var(--color-green-700))] dark:text-[var(--flow-debt,var(--color-green-400))]"
-          style={{ top: sideTop(paneOf("debt")) + valueH[paneOf("debt")] - 24 }}
-          data-flow-line-at-least=""
-          data-anatomy="F4.3"
-        >
-          At least this much {model.labels.debt.toLowerCase()}
-        </span>
-      )}
       {hasPrice && (
         <div className="pointer-events-none absolute left-0" style={{ top: paneTop, width: pw || "100%" }}>
           <div ref={tipRef} className="pointer-events-auto" data-flow-price-tip="">
