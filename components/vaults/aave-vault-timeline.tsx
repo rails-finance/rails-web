@@ -74,6 +74,7 @@ import { vaultExplorer } from "@/lib/vaults/explorer";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromVaultDrawn } from "@/lib/shared/timeline-boundary";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { durationWords } from "@/lib/shared/flows-changes";
 import { vaultTermsNotes, type MarketNote } from "@/lib/shared/market-note";
 import { AAVE_VAULT_TIMELINE_KEY, aaveVaultTimelineRuns, vaultEventToActivity } from "@/lib/aave-vaults/timeline-runs";
 import type { AaveVaultFamily } from "@/lib/aave-vaults/vault-catalog";
@@ -417,7 +418,11 @@ function GateFailure({
  *  The words and the receipt are built HERE and carried on the note, because
  *  what a target rate or an unstake window MEANS is Aave's mechanic — see
  *  `VaultTermsNote` in lib/shared/market-note.ts. */
-export function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[], shareUnit: string): MarketNote[] {
+export function aaveVaultTermsNotes(
+  coords: VaultTimelineCoords,
+  notes: AaveVaultNote[],
+  shareUnit: string,
+): MarketNote[] {
   return vaultTermsNotes(
     notes,
     { address: coords.vault ?? "", shareSymbol: shareUnit, protocolId: "aave-v3" },
@@ -434,18 +439,18 @@ export function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaul
           };
         case "cooldown-config":
           return {
-            headline: `${n(Number(note.fields.newCooldown))} s`,
+            headline: durationWords(Number(note.fields.newCooldown)),
             quantity: "cooldown",
             statement: `the cooldown was set to ${n(Number(note.fields.newCooldown))} seconds, from ${n(Number(note.fields.oldCooldown))}`,
-            says: `The wait before a holder can redeem changed for everyone at once, from ${n(Number(note.fields.oldCooldown))} seconds.`,
+            says: `The wait before a holder can redeem changed for everyone at once, from ${durationWords(Number(note.fields.oldCooldown))}.`,
             prov,
           };
         case "unstake-window-config":
           return {
-            headline: `${n(Number(note.fields.newUnstakeWindow))} s`,
+            headline: durationWords(Number(note.fields.newUnstakeWindow)),
             quantity: "redemption window",
             statement: `the redemption window was set to ${n(Number(note.fields.newUnstakeWindow))} seconds, from ${n(Number(note.fields.oldUnstakeWindow))}`,
-            says: `The time a holder has to redeem after the cooldown changed for everyone at once, from ${n(Number(note.fields.oldUnstakeWindow))} seconds.`,
+            says: `The time a holder has to redeem after the cooldown changed for everyone at once, from ${durationWords(Number(note.fields.oldUnstakeWindow))}.`,
             prov,
           };
       }

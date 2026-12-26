@@ -27,17 +27,34 @@ async function body(id, at) {
 const READ = "Read at block 23,000,000";
 const TERMS = {
   sghoRate: "The rate the vault pays changed for every holder at once.",
-  cooldown: "The wait before a holder can redeem changed for everyone at once, from 1,728,000 seconds.",
-  unstakeWindow:
-    "The time a holder has to redeem after the cooldown changed for everyone at once, from 172,800 seconds.",
+  cooldown: "The wait before a holder can redeem changed for everyone at once, from 20 days.",
+  unstakeWindow: "The time a holder has to redeem after the cooldown changed for everyone at once, from 36 hours.",
   morphoFee: "The vault's share of the interest its markets earn changed for every holder at once.",
-  morphoName: "The vault's share token was named, for every holder at once.",
-  morphoSymbol: "The vault's share token was given its symbol, for every holder at once.",
+  morphoName: "The vault's share token was given its name.",
+  morphoSymbol: "The vault's share token was given its symbol.",
 };
 for (const [id, says] of Object.entries(TERMS))
   test(`${id}: the explanation, then the block`, { skip }, async () =>
     assert.equal(await body(id, "[data-note-explanation]"), `${says} ${READ}`),
   );
+
+test("a wait's figure reads in days", { skip }, async () => {
+  for (const [id, words] of [
+    ["cooldown", "7 days"],
+    ["unstakeWindow", "1 day"],
+  ])
+    assert.match(
+      (await page.locator(`#${id} [data-market-note]`).innerText()).replace(/\s+/g, " "),
+      new RegExp(`\\b${words}\\b`),
+    );
+});
+
+test("a deposit's event that no liquidation accounts for", { skip }, async () => {
+  assert.equal(
+    await body("liquidationsNone", "[data-sp-liquidations-residual]"),
+    "This deposit's event on 1 Jul '25 recorded 5,800 BOLD burned and 3 rETH paid in, and no liquidation since the event before it accounts for this.",
+  );
+});
 
 test("psm: two sentences under the share's figures", { skip }, async () => {
   assert.equal(
@@ -52,7 +69,7 @@ test("psm: two sentences under the share's figures", { skip }, async () => {
   ]);
 });
 
-const VALUED = "Each gain is valued at its liquidation's block price, in BOLD.";
+const VALUED = "Each gain is valued in BOLD at the price when its liquidation happened.";
 test("liquidations that add up to the touch say only what they are valued at", { skip }, async () => {
   assert.equal(await body("liquidations", "[data-sp-liquidations] > :last-child"), VALUED);
 });
@@ -60,6 +77,6 @@ test("liquidations that add up to the touch say only what they are valued at", {
 test("liquidations that do not add up say by how much", { skip }, async () => {
   assert.equal(
     await body("liquidationsShort", "[data-sp-liquidations] > :last-child"),
-    `${VALUED} The touch on 1 Jul '25 wrote 5,800 BOLD burned and 3 rETH paid in; these liquidations account for all but 100 BOLD.`,
+    `${VALUED} This deposit's event on 1 Jul '25 recorded 5,800 BOLD burned and 3 rETH paid in; these liquidations account for all but 100 BOLD.`,
   );
 });

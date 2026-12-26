@@ -50,7 +50,7 @@ const words = (S: string) => ({
   burned: `${S} burned`,
   netCol: "Net",
   total: "In all",
-  valued: `Each gain is valued at its liquidation's block price, in ${S}.`,
+  valued: `Each gain is valued in ${S} at the price when its liquidation happened.`,
   showAll: (n: number) => `Show all ${n.toLocaleString("en-US")}`,
   openHead: "Liquidations since last touch",
   openFoot: "Liquidations up to the",
@@ -317,12 +317,12 @@ function reconcileLine(note: SpLiquidationsNote): string {
   // The sums' receipts say so (totalCells).
   if (s.reconciles) return "";
   if (!s.to || !s.residual) return "";
-  const wrote = `The touch on ${touch} wrote ${amt(big(s.to.deposit_loss))} ${S} burned and ${collAmt(big(s.to.coll_gain_since))} ${c} paid in`;
+  const recorded = `This deposit's event on ${touch} recorded ${amt(big(s.to.deposit_loss))} ${S} burned and ${collAmt(big(s.to.coll_gain_since))} ${c} paid in`;
   // After the admin's withdrawal the touch wrote no collateral: the line on
   // the withdrawal says why, and the residual is no fault.
-  if (closedAfterWithdrawal(note)) return `${wrote}.`;
+  if (closedAfterWithdrawal(note)) return `${recorded}.`;
   const clause = spResidualClause(s.residual, c, { bold: amt, coll: collAmt }, S);
-  return clause ? `${wrote}; these liquidations ${clause}.` : `${wrote}.`;
+  return clause ? `${recorded}; these liquidations ${clause}.` : `${recorded}.`;
 }
 
 /** A closing touch that reported a loss or a gain with no liquidation between
@@ -337,7 +337,7 @@ function NoLiquidationLine({ note }: { note: SpLiquidationsNote }) {
   const gain = big(to.coll_gain_since);
   return (
     <>
-      The touch on {day(note.to.timestamp)} wrote{" "}
+      This deposit&apos;s event on {day(note.to.timestamp)} recorded{" "}
       <Prov info={spLiqProv.touchLoss(c, to.tx_hash, to.block_number)} value={exactUnits(loss)} symbol={S}>
         {amt(loss)} {S}
       </Prov>{" "}
@@ -345,7 +345,7 @@ function NoLiquidationLine({ note }: { note: SpLiquidationsNote }) {
       <Prov info={spLiqProv.touchGain(c, to.tx_hash, to.block_number)} value={exactUnits(gain)} symbol={c}>
         {collAmt(gain)} {c}
       </Prov>{" "}
-      paid in, and no liquidation between the two touches accounts for it.
+      paid in, and no liquidation since the event before it accounts for this.
     </>
   );
 }

@@ -516,7 +516,11 @@ function shareOfVaultRow(event: VaultHolderEvent, coords: VaultTimelineCoords, s
  *  The words and the receipt are built HERE and carried on the note, because
  *  what a performance fee or a rename MEANS is MetaMorpho's mechanic — see
  *  `VaultTermsNote` in lib/shared/market-note.ts. */
-export function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNote[], shareUnit: string): MarketNote[] {
+export function morphoVaultTermsNotes(
+  coords: VaultTimelineCoords,
+  notes: MorphoVaultNote[],
+  shareUnit: string,
+): MarketNote[] {
   return vaultTermsNotes(
     notes,
     {
@@ -544,7 +548,7 @@ export function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: Morpho
             headline: note.fields.name,
             quantity: "share token name",
             statement: `the share token was named "${note.fields.name}"`,
-            says: "The vault's share token was named, for every holder at once.",
+            says: "The vault's share token was given its name.",
             prov,
           };
         case "vault-symbol":
@@ -552,7 +556,7 @@ export function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: Morpho
             headline: note.fields.symbol,
             quantity: "share token symbol",
             statement: `the share token's symbol was set to "${note.fields.symbol}"`,
-            says: "The vault's share token was given its symbol, for every holder at once.",
+            says: "The vault's share token was given its symbol.",
             prov,
           };
       }

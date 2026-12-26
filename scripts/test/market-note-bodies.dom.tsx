@@ -95,16 +95,20 @@ const stretch = (reconciles: boolean) =>
     },
   }) as unknown as SpLiquidationsNote;
 
+const short = stretch(false);
+const noLiquidation = { ...short, id: "sp-none", stretch: { ...short.stretch, liquidations: [] } };
+
 const note = (n: MarketNote) => h(MarketNoteRow, { note: n });
 const rows = {
   sghoRate: note(aave("target-rate", { newRate: "450" })),
   cooldown: note(aave("cooldown-config", { oldCooldown: "1728000", newCooldown: "604800" })),
-  unstakeWindow: note(aave("unstake-window-config", { oldUnstakeWindow: "172800", newUnstakeWindow: "86400" })),
+  unstakeWindow: note(aave("unstake-window-config", { oldUnstakeWindow: "129600", newUnstakeWindow: "86400" })),
   morphoFee: note(morpho("fee", { newFee: "100000000000000000" })),
   morphoName: note(morpho("vault-name", { name: "Example USDC" })),
   morphoSymbol: note(morpho("vault-symbol", { symbol: "exUSDC" })),
   psm: h(PolarisPsmGapRow, { note: psm }),
   liquidations: h(LiquityV2DepositLiquidationsRow, { note: stretch(true) }),
+  liquidationsNone: h(LiquityV2DepositLiquidationsRow, { note: noLiquidation }),
   liquidationsShort: h(LiquityV2DepositLiquidationsRow, { note: stretch(false) }),
 };
 createRoot(document.getElementById("root")!).render(
