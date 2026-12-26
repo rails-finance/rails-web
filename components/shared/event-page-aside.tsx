@@ -17,6 +17,7 @@
 // and position, no figure that carries a receipt, so the provenance tripwire
 // passes over it.
 
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 import { createContext, Fragment, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, FileText, Link2 } from "lucide-react";
@@ -109,7 +110,7 @@ function useHeadingWallet(): string | null {
 }
 
 const LINK = "text-blue-600 hover:underline dark:text-[var(--text-link)]";
-const TH = "w-24 py-1.5 pr-3 text-left align-top font-normal text-rb-500";
+const TH = `w-24 py-1.5 pr-3 text-left align-top font-normal text-rb-500 ${INK_TRIAL.body}`;
 const TD = "min-w-0 py-1.5 align-top text-foreground";
 
 /** A previous or next arrow: a 38px tile; at the end, a disabled one. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 import { PriceBasisProvider } from "@/components/shared/price-basis";
 import { usePathname } from "next/navigation";
 import {
@@ -570,7 +571,7 @@ function CollectedEventCard({
 
 /** The event page's section headings, "Explanation" and "Figures": the sheet's
  *  panel heading (Risk, Limits). */
-const PAGE_SECTION_HEADING = "text-sm font-semibold text-rb-500";
+const PAGE_SECTION_HEADING = `text-sm font-semibold text-rb-500 ${INK_TRIAL.heading}`;
 
 const domSafe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_");
 

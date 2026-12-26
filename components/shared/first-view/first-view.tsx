@@ -11,7 +11,7 @@
 
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
-import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK_TRIAL, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -55,7 +55,7 @@ function TipFigures({ figures }: { figures: FirstViewTipFigure[] }) {
     <span className="mt-2 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-1" data-first-view-tip-figures="">
       {figures.map((f) => (
         <Fragment key={f.label}>
-          <span className="text-rb-500">{f.label}</span>
+          <span className={`text-rb-500 ${INK_TRIAL.body}`}>{f.label}</span>
           <span className="font-semibold tabular-nums">
             {f.info ? (
               <Prov info={f.info} {...(f.echo ? { echo: true } : {})}>
@@ -128,7 +128,7 @@ export function Glance({ glance, topline }: { glance: FirstViewGlance; topline?:
   const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
     <div {...(topline ? { "data-topline-glance": "" } : { "data-first-view-eyeball": "", "data-anatomy": "Z1.2" })}>
-      <div className="text-sm text-rb-500">
+      <div className={`text-sm text-rb-500 ${INK_TRIAL.body}`}>
         <Tipped tip={glance.tip} figures={glance.tipFigures} label={glance.label}>
           {glance.label}
         </Tipped>
@@ -175,7 +175,7 @@ const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
 function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
     <div data-first-view-outcome={o.tone}>
-      <div className="text-sm text-rb-500">
+      <div className={`text-sm text-rb-500 ${INK_TRIAL.body}`}>
         <Tipped tip={o.tip} figures={o.tipFigures} label={o.label}>
           {o.label}
         </Tipped>
@@ -204,7 +204,7 @@ export function Headline({
     <span className="flex flex-col items-start [&_[data-asset-amount]]:flex-wrap [&_[data-asset-amount]]:gap-y-1 [&_img]:max-w-none [&_img]:shrink-0">
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
-          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? `text-rb-500 ${INK_TRIAL.heading}` : "text-foreground/90"}`}
         >
           {h.pending ? h.valueRoom : h.value}
         </span>
@@ -236,7 +236,7 @@ export function Headline({
   return (
     <div className="min-w-0" {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}>
       <div
-        className={`text-sm text-rb-500 ${h.labelRoom ? "grid items-end before:invisible before:[grid-area:1/1] before:content-[attr(data-label-room)]" : ""}`}
+        className={`text-sm text-rb-500 ${INK_TRIAL.body} ${h.labelRoom ? "grid items-end before:invisible before:[grid-area:1/1] before:content-[attr(data-label-room)]" : ""}`}
         {...(h.labelRoom ? { "data-label-room": h.labelRoom } : {})}
       >
         <div className="[grid-area:1/1]">
@@ -311,7 +311,7 @@ export function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssets
       ) : null}
       {part.besides.map((b) => (
         <div key={b.id} data-first-view-assets-besides={b.id}>
-          <div className="mb-1 flex items-baseline gap-2 text-xs text-rb-500">
+          <div className={`mb-1 flex items-baseline gap-2 text-xs text-rb-500 ${INK_TRIAL.body}`}>
             {b.label}
             {b.total && (
               <Prov info={b.total.info}>
@@ -383,7 +383,7 @@ function Headlines({ headlines }: { headlines: FirstViewHeadline[] }) {
 export function Figure({ figure: f, topline }: { figure: FirstViewFigure; topline?: boolean }) {
   return (
     <div className="min-w-0" {...{ [topline ? "data-topline-figure" : "data-first-view-figure"]: f.label }}>
-      <div className="text-xs text-rb-500">
+      <div className={`text-xs text-rb-500 ${INK_TRIAL.body}`}>
         <Tipped tip={f.tip} figures={f.tipFigures} label={f.label}>
           {f.label}
         </Tipped>
@@ -613,7 +613,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
                   <p
-                    className={`text-[15px] leading-7 text-rb-500 ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
+                    className={`text-[15px] leading-7 text-rb-500 ${INK_TRIAL.body} ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
                     data-anatomy="Z1.5"
                     data-first-view-summary=""
                   >

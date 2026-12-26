@@ -4,6 +4,7 @@
 // phone screen goes behind an `<ExplainMore>` disclosure.
 
 import type { ReactNode } from "react";
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 
 /** A headed group after another in the same pane draws a hairline above its
  *  heading, 12px either side: the first group has none. */
@@ -18,7 +19,7 @@ export function ExplainGroup({
   return (
     <section className={`mt-3 first:mt-0 ${EXPLAIN_GROUP_RULE}`} {...rest}>
       <ExplainHeading>{title}</ExplainHeading>
-      <ul className="mt-1 space-y-1 text-sm leading-snug text-rb-500">{children}</ul>
+      <ul className={`mt-1 space-y-1 text-sm leading-snug text-rb-500 ${INK_TRIAL.body}`}>{children}</ul>
     </section>
   );
 }
@@ -26,7 +27,7 @@ export function ExplainGroup({
 /** A group's heading: the Lifetime flows pane's, and an event explanation's
  *  where its bullets are grouped (lib/shared/explainer-prose.tsx). */
 export function ExplainHeading({ children }: { children: ReactNode }) {
-  return <h4 className="text-sm font-semibold text-rb-500">{children}</h4>;
+  return <h4 className={`text-sm font-semibold text-rb-500 ${INK_TRIAL.heading}`}>{children}</h4>;
 }
 
 export function ExplainBullet({
@@ -75,7 +76,7 @@ export function ExplainMore({ title, children }: { title: string; children: Reac
         </span>{" "}
         {title}
       </summary>
-      <div className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-rb-500">{children}</div>
+      <div className={`mt-1.5 space-y-1.5 text-xs leading-relaxed text-rb-500 ${INK_TRIAL.body}`}>{children}</div>
     </details>
   );
 }

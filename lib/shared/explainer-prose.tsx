@@ -26,6 +26,7 @@
 //     does not exist (it would open the paragraph) is dropped — a continuation
 //     attaches to the previous clause or dies with it.
 
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 import { Fragment, cloneElement, createElement, isValidElement, type ReactNode } from "react";
 import { EXPLAIN_GROUP_RULE, ExplainHeading } from "@/components/shared/explain-groups";
 import { useExplainerLeadOnTitle } from "@/components/shared/explainer-lead-context";
@@ -204,7 +205,7 @@ const isGrouped = (item: ExplainerItem): item is GroupedItem =>
 
 function Bullets({ items }: { items: ReactNode[] }) {
   return (
-    <div className="space-y-2 text-sm text-rb-500">
+    <div className={`space-y-2 text-sm text-rb-500 ${INK_TRIAL.body}`}>
       {items.map((item, i) => (
         <div key={i} className="flex items-baseline gap-2">
           <span className="shrink-0">•</span>
@@ -250,7 +251,7 @@ export function ProseExplainer({
           only when items follow — an items-only event pane keeps the flush top
           described above. */}
       {lead != null && !leadInGroup && (
-        <p className={`text-sm leading-relaxed text-rb-500${hasItems ? " mb-2" : ""}`}>{lead}</p>
+        <p className={`text-sm leading-relaxed text-rb-500 ${INK_TRIAL.body}${hasItems ? " mb-2" : ""}`}>{lead}</p>
       )}
       {hasItems &&
         (runs ? (
@@ -271,8 +272,8 @@ export function ProseExplainer({
         ))}
       {hasList && (
         <>
-          {listLead != null && <div className="mt-2 text-sm text-rb-500">{listLead}</div>}
-          <div className="mt-2 space-y-2 text-sm text-rb-500">
+          {listLead != null && <div className={`mt-2 text-sm text-rb-500 ${INK_TRIAL.body}`}>{listLead}</div>}
+          <div className={`mt-2 space-y-2 text-sm text-rb-500 ${INK_TRIAL.body}`}>
             {list.map((item, i) => (
               <div key={i} className="flex items-baseline gap-2">
                 <span className="shrink-0">•</span>

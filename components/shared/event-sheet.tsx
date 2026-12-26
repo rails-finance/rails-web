@@ -35,6 +35,7 @@
 // (`SheetSide.totalAmount`), and the carry layer draws "Before this event" only
 // where it adds something to "Last event": decision 0042, points 9 and 10.
 
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 import { createContext, Fragment, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HeadingTip } from "@/components/shared/tip-label";
@@ -542,7 +543,7 @@ function SidePanel({
       aria-label={name}
     >
       <div className="mb-2 flex items-center gap-2.5">
-        <h3 className="text-sm font-semibold text-rb-500">
+        <h3 className={`text-sm font-semibold text-rb-500 ${INK_TRIAL.heading}`}>
           <HeadingTip
             text={name}
             tip={s.name ? s.tip : s.side === "collateral" ? WORDS.tipCollateral : WORDS.tipDebt}
@@ -720,7 +721,7 @@ function StatPanel({ p, breakdown }: { p: SheetPanel; breakdown: boolean }) {
       data-sheet-panel={p.panel}
       aria-label={name}
     >
-      <h3 className="mb-1 text-sm font-semibold text-rb-500">
+      <h3 className={`mb-1 text-sm font-semibold text-rb-500 ${INK_TRIAL.heading}`}>
         <HeadingTip text={name} tip={p.tip ?? (p.panel === "risk" ? WORDS.tipRisk : WORDS.tipLimits)} />
       </h3>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">

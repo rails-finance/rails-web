@@ -33,7 +33,15 @@
 // it (`html[data-header-fixed]` in app/globals.css). Below md the band stands on a page whose strip docks, and
 // moves the same way; on any other page a phone's heading scrolls with it.
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   HEADER_BAND,
   HEADER_SCROLL,
@@ -246,5 +254,97 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
         </div>
       </div>
     </>
+  );
+}
+
+/** The heading trial's docked line (ui-jobs 1193; `NEW_HEADING`,
+ *  lib/shared/ui-grammar.ts). The heading scrolls with the page; once
+ *  `watch`, its last line, has gone under the line's height, the line comes
+ *  in at the window's top on the glass, so nothing in the page moves. On a
+ *  page whose strip docks the line is sticky in a run that ends where the
+ *  strip begins, so the strip pushes it off, as it does `HeaderBand`. The
+ *  line's content takes `watch`'s left edge and width. */
+export function DockLine({
+  watch,
+  height,
+  children,
+}: {
+  watch: RefObject<HTMLElement | null>;
+  height: number;
+  children: ReactNode;
+}) {
+  const panePage = usePanePage();
+  const run = useRef<HTMLDivElement>(null);
+  const [docked, setDocked] = useState(false);
+  const [box, setBox] = useState<Box | null>(null);
+
+  useLayoutEffect(() => {
+    const el = watch.current;
+    if (!el) return;
+    const root = document.documentElement;
+    let ends = NaN;
+    const end = () => {
+      const r = run.current;
+      const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
+      const strip = dock?.nextElementSibling;
+      const from = r?.offsetParent;
+      if (!r || !dock || !strip || !from) return;
+      const y = window.scrollY;
+      const to = dock.getBoundingClientRect().bottom + y + (parseFloat(getComputedStyle(strip).marginTop) || 0);
+      const { left, top } = from.getBoundingClientRect();
+      r.style.left = `${-left}px`;
+      r.style.width = `${root.clientWidth}px`;
+      if (Math.abs(to - ends) < 0.5) return;
+      ends = to;
+      r.style.top = `${-(top + y)}px`;
+      r.style.height = `${to}px`;
+    };
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      end();
+      const r = el.getBoundingClientRect();
+      setBox((was) => (was && was.left === r.left && was.width === r.width ? was : { left: r.left, width: r.width }));
+      setDocked(r.bottom <= height);
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    place();
+    const seen = new ResizeObserver(soon);
+    seen.observe(document.body);
+    window.addEventListener("resize", soon);
+    window.addEventListener("scroll", soon, { passive: true });
+    root.dataset.headerFixed = "";
+    root.style.setProperty("--header-stuck-h", `${height}px`);
+    return () => {
+      seen.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", soon);
+      window.removeEventListener("scroll", soon);
+      delete root.dataset.headerFixed;
+      root.style.removeProperty("--header-stuck-h");
+    };
+  }, [watch, height, panePage]);
+
+  const line = (
+    <div
+      className={`${panePage ? HEADER_BAND.pushed : HEADER_BAND.band} header-glass ${docked ? "header-glass-on" : ""} transition-[opacity,translate] duration-200 motion-reduce:transition-none ${
+        docked ? "opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
+      }`}
+      style={{ height }}
+      aria-hidden={!docked}
+      inert={!docked}
+      data-dock-line={docked ? "on" : "off"}
+    >
+      <div style={{ marginLeft: box?.left ?? 0, width: box?.width ?? "100%" }}>{children}</div>
+    </div>
+  );
+  return panePage ? (
+    <div ref={run} className={HEADER_BAND.run}>
+      {line}
+    </div>
+  ) : (
+    line
   );
 }

@@ -11,6 +11,8 @@ import {
 } from "@/lib/shared/protocols";
 import { IconSymbols } from "@/components/icons/iconSymbols";
 import { SiteHeader } from "@/components/nav/site-header";
+import { TrialSwitch } from "@/components/shared/trial-switch";
+import { TRIAL_LOOK_SCRIPT } from "@/lib/shared/trial-look-script";
 import { WalletPanel } from "@/components/nav/wallet-panel";
 import { NavigationProgress } from "@/components/nav/navigation-progress";
 import { WalletContextProvider } from "@/components/nav/wallet-context";
@@ -191,6 +193,8 @@ export default function RootLayout({
             before first paint, so a filtered list waits for its filter
             rather than drawing whole first (globals.css). */}
         <script dangerouslySetInnerHTML={{ __html: ASSET_SCOPE_SCRIPT }} />
+        {/* The heading trial's look and dark ground (ui-jobs 1193). */}
+        <script dangerouslySetInnerHTML={{ __html: TRIAL_LOOK_SCRIPT }} />
       </head>
       <body
         className={`${dmSans.className} ${dmSans.variable} antialiased relative bg-background text-foreground min-h-screen flex flex-col overflow-x-hidden min-w-[320px]`}
@@ -213,6 +217,7 @@ export default function RootLayout({
               {children}
               {/* The floating feedback button, on every page (ui-jobs 769). */}
               <FeedbackButton />
+              <TrialSwitch />
             </BetaProvider>
           </WalletContextProvider>
         </Providers>

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));
+/* The heading trial's new look (ui-jobs 1193); `:is` so it outranks `dark:`. */
+@custom-variant trial (&:is([data-look="new"] *));
 
 /* The first view's map row: from this width the map and its panel sit side by
    side, below it they stack (Miles, 17 Dec 2026: "around 1024px"). The
@@ -485,22 +487,26 @@
      warm-paper set (`:root`) while dark keeps the original cool blue-grey
      (`html.dark`). Because these are var() references inside `@theme inline`,
      both the generated utilities (`bg-rb-100`, `dark:bg-rb-300`) and
-     `var(--color-rb-*)` consumers resolve per-mode. 600–950 stay
-     mode-agnostic literals. */
+     `var(--color-rb-*)` consumers resolve per-mode. 600–950 are
+     mode-agnostic, read through --rb-600…950 so the heading trial's black
+     ground can set them (ui-jobs 1193). */
   --color-rb-50: var(--rb-50);
   --color-rb-100: var(--rb-100);
   --color-rb-200: var(--rb-200);
   --color-rb-300: var(--rb-300);
   --color-rb-400: var(--rb-400);
   --color-rb-500: var(--rb-500);
-  --color-rb-600: rgb(30 33 46);
-  --color-rb-700: rgb(25 28 38);
-  --color-rb-800: rgb(21 25 33);
-  --color-rb-850: rgb(18 19 26);
-  --color-rb-900: rgb(15 16 23);
-  --color-rb-950: rgb(5 5 7);
+  --color-rb-600: var(--rb-600);
+  --color-rb-700: var(--rb-700);
+  --color-rb-800: var(--rb-800);
+  --color-rb-850: var(--rb-850);
+  --color-rb-900: var(--rb-900);
+  --color-rb-950: var(--rb-950);
 
   --color-rb-text-500: var(--rb-text-500);
+  --color-ink-heading: var(--ink-heading);
+  --color-ink-body: var(--ink-body);
+  --color-ink-secondary: var(--ink-secondary);
 
   --color-blue-300: #93c5fd;
   --color-blue-400: #60a5fa;
@@ -565,6 +571,96 @@ html.dark {
 
   /* The market-note row's own ground (components/shared/market-note-row.tsx) */
   --color-note: #1d212b;
+}
+
+/* ── The heading trial (ui-jobs 1193, 26 Dec 2026) ──────────────────────
+   Text roles: heading, body and secondary, read as `text-ink-heading`,
+   `text-ink-body` and `text-ink-secondary` (`INK`, lib/shared/ui-grammar.ts).
+   Headings and body near-black on the light page and near-white on the dark;
+   secondary is the muted grey, for captions, dates and hints. In the trial
+   they apply under `data-look="new"` only (the `trial:` variant), so the
+   switch shows today's look unchanged. Under the new look the dark grey is
+   lifted to 4.5:1 or more on every ground it stands on. */
+:root {
+  --rb-600: rgb(30 33 46);
+  --rb-700: rgb(25 28 38);
+  --rb-800: rgb(21 25 33);
+  --rb-850: rgb(18 19 26);
+  --rb-900: rgb(15 16 23);
+  --rb-950: rgb(5 5 7);
+  --ink-heading: var(--rb-text-500);
+  --ink-body: var(--rb-text-500);
+  --ink-secondary: var(--rb-500);
+}
+html.dark {
+  --ink-heading: var(--foreground);
+}
+html.dark[data-look="new"] {
+  /* 5.6:1 on the blue-grey page, 5.2:1 on its lightest panel (rb-600). */
+  --rb-500: rgb(136 148 168);
+}
+
+/* The black dark ground: the page #000, raised surfaces in neutral dark greys
+   lighter than it, and the 50–500 greys without the blue. */
+html.dark[data-ground="black"] {
+  --background: #000;
+  --svg-inner-bg: #000;
+  --rb-50: #f5f5f7;
+  --rb-100: #e5e5ea;
+  --rb-200: #d1d1d6;
+  --rb-300: #c7c7cc;
+  --rb-400: #aeaeb2;
+  --rb-500: #8e8e93;
+  --rb-600: #3a3a3c;
+  --rb-700: #2c2c2e;
+  --rb-800: #1c1c1e;
+  --rb-850: #161617;
+  --rb-900: #111112;
+  --rb-950: #050505;
+  --color-rb-800: #1c1c1e;
+  --color-rb-850: #161617;
+  --color-rb-900: #111112;
+  --color-rb-950: #050505;
+  --rb-text-500: #e5e5ea;
+  --muted-foreground: #98989f;
+  --card-background: #1c1c1e;
+  --card-border: #2c2c2e;
+  --muted: #2c2c2e;
+  --accent: #2c2c2e;
+  --secondary: #1c1c1e;
+  --sidebar-bg: #161617;
+  --card-bg: #1c1c1e;
+  --card-hover: #232325;
+  --card-border-hover: #2c2c2e;
+  --sidebar-header-hover: #232325;
+  --surface-hover: rgb(255 255 255 / 0.08);
+  --surface-active: rgb(255 255 255 / 0.12);
+  --surface-inset: rgb(255 255 255 / 0.05);
+  --surface-overlay: #1c1c1e;
+  --surface-raised: #1c1c1e;
+  --surface-sunken: #0e0e0f;
+  --edge-row-line: #2c2c2e;
+  --edge-raised: #2c2c2e;
+  --timeline-row: #1c1c1e;
+  --surface-row-hover: #232325;
+  --surface-marker: #1c1c1e;
+  --surface-skeleton: #1c1c1e;
+  --surface-selected: #2c2c2e;
+  --edge-row-hover: rgb(142 142 147 / 0.5);
+  --surface-field: #111112;
+  --surface-band: #0e0e0f;
+  --color-note: #1c1c1e;
+  --pane-ground: #1c1c1e;
+  --rb-chart-grid: #1f1f21;
+  --rb-tooltip-bg: #1c1c1e;
+  --rb-tooltip-border: #2c2c2e;
+  --glass-edge: rgb(255 255 255 / 0.12);
+  --spine-ink: #48484a;
+  --facehash-ring: #161617;
+}
+html.dark[data-ground="black"][data-look="new"] {
+  /* 7.0:1 on the page, 5.9:1 on #1c1c1e, 4.9:1 on #2c2c2e. */
+  --rb-500: #98989f;
 }
 
 /* Role utilities — one class per surface role, theme-aware via the vars above.

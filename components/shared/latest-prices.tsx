@@ -30,7 +30,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useAssetPageHref } from "@/components/shared/asset-popover";
 import type { PriceStripAsset } from "@/components/shared/price-strip";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
-import { CTRL_GHOST, CTRL_OFF, CTRL_ON, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_OFF, CTRL_ON, INK_TRIAL, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { formatDate } from "@/lib/date";
 import { offPar } from "@/lib/shared/usd-display";
 import { OFF_PAR_BAND } from "@/components/shared/usd-figure";
@@ -188,7 +188,7 @@ export function LatestPrices({
       : a.symbol;
     const figure = (
       <span
-        className={`tabular-nums ${priced(a) ? `font-bold ${figureTone(a)}` : iconOnly ? "sr-only" : "font-medium text-rb-500"}`}
+        className={`tabular-nums ${priced(a) ? `font-bold ${INK_TRIAL.semibold} ${figureTone(a)}` : iconOnly ? "sr-only" : "font-medium text-rb-500"}`}
         data-usd-off-par={inBand(a) ? "band" : undefined}
       >
         {text}

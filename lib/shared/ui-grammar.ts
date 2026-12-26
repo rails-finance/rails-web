@@ -257,7 +257,7 @@ export const FOOT_LINK =
   "inline-flex min-h-11 items-center rounded-sm text-blue-600 underline-offset-2 hover:underline focus-ring sm:min-h-0 dark:text-[var(--text-link)]";
 
 /** A position page's section heading in sentence case: "Lifetime flows". */
-export const SECTION_HEADING = "text-xs font-bold";
+export const SECTION_HEADING = "text-xs font-bold trial:font-semibold";
 
 /**
  * Subordinate section label inside a multi-section overlay panel (e.g. the
@@ -371,10 +371,10 @@ export const HEADING_PROTOCOL = {
   lines: "flex min-w-0 flex-col gap-y-0.5",
   /** The address line: the address, its kind and tags, small and muted. */
   addressLine:
-    "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs md:text-[11px] text-rb-500",
+    "relative top-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs md:text-[11px] text-rb-500 trial:top-0 trial:text-[13px] trial:text-ink-secondary",
   /** The address as its menu's trigger. */
   addressTrigger:
-    "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs md:text-[11px] text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs md:text-[11px] text-rb-500 trial:text-[13px] trial:text-ink-body transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
   /** The protocol line, its mark and its name (Miles, 18 Dec 2026): from md
    *  the larger size, in the position heading's colour (22 Dec 2026); below
    *  md a step smaller, nested with the smaller facehash, following its
@@ -405,6 +405,57 @@ export const HEADING_PROTOCOL = {
   menuLine: "flex min-h-9 items-center px-4 py-1.5 text-sm text-rb-500 pointer-coarse:min-h-11",
   menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
   menuSectionWord: "Positions",
+} as const;
+
+/** Text roles (ui-jobs 1193, app/globals.css `--ink-*`): headings and
+ *  body near-black on the light page and near-white on the dark, secondary
+ *  the muted grey for captions, dates and hints. `INK` is the role itself;
+ *  `INK_TRIAL` applies it under the heading trial's new look only, so the
+ *  trial's switch shows today's look unchanged. A roll-out swaps
+ *  `text-rb-500` for `INK.body` or `INK.secondary` in these constants. */
+export const INK = {
+  heading: "text-ink-heading",
+  body: "text-ink-body",
+  secondary: "text-ink-secondary",
+} as const;
+export const INK_TRIAL = {
+  heading: "trial:text-ink-heading",
+  body: "trial:text-ink-body",
+  secondary: "trial:text-ink-secondary",
+  /** Semi-bold (600) where today's heading is bold or light. */
+  semibold: "trial:font-semibold",
+} as const;
+
+/** The position heading in the trial's new look (Miles's mock, 26 Dec
+ *  2026; components/shared/wallet-heading.tsx `NewPositionHeading`): the
+ *  wallet row ("who"), small; then the protocol's mark and name as the
+ *  title and the position's name beneath it ("what"). The facehash, the
+ *  protocol's mark and the position line share the figures' left edge. On
+ *  scroll the wallet row leaves with the site header, and protocol and
+ *  position dock as one line on the glass (`dock`). */
+export const NEW_HEADING = {
+  /** The wallet row: the facehash, the address and its kind. */
+  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]",
+  face: 24,
+  address: "text-ink-body",
+  /** The protocol line and the position line. */
+  what: "mt-5 flex min-w-0 flex-col items-start md:mt-6",
+  protocol:
+    "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
+  icon: "size-7 shrink-0 md:size-8",
+  position: "mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[17px] leading-7 text-ink-body md:text-lg",
+  positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
+  /** The line held while the card's name has not arrived. */
+  reserve: "mt-1 min-h-7",
+  /** The docked line: about half of today's 110px band. */
+  dockPx: 56,
+  dock: "flex h-14 min-w-0 items-center gap-x-2 text-[17px] leading-6",
+  dockIcon: "size-5 shrink-0",
+  dockProtocol: "shrink-0 font-semibold tracking-[-0.01em] text-ink-heading",
+  dockPosition: "min-w-0 truncate text-ink-body",
+  /** Between the protocol and the position on the docked line: held
+   *  spaces, which the truncated span would otherwise drop. */
+  dockJoin: "\u00a0·\u00a0",
 } as const;
 
 /** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
