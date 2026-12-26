@@ -50,7 +50,7 @@ test("Next says where it ends: today, or a closed position's close", opts, async
   const [closed] = await walk([["e0"], false]);
   assert.match(closed.next, /^Next event\. .+: close, 15 Nov '23$/);
   // A filter that leaves the close out ends the list at its last match.
-  const [matched] = await walk([["e1"], false, false, "filter"]);
+  const [matched] = await walk([["e1"], false, false, { hides: "filter" }]);
   assert.match(matched.next, /^Next event\. .+: the last matching event, 15 Nov '23$/);
 });
 
@@ -68,4 +68,20 @@ test("a strip that draws the line has the pane's only one", opts, async () => {
   const [read] = await walk([["e0"], true, true]);
   assert.equal(read.lines, 1);
   assert.match(read.word, /strip/);
+});
+
+test("with no chart drawn the Chart tab's line gives the date, and no note on it", opts, async () => {
+  const why = { why: "No chart is drawn, because its decimals were not read." };
+  for (const strip of [false, "day"]) {
+    const [none] = await walk([["e0"], false, strip, { chart: why }]);
+    assert.equal(none.note, null);
+    assert.match(none.word, /^15 Nov '23/);
+  }
+  const [drawn] = await walk([["e0"], false, "day", { chart: "drawn" }]);
+  assert.equal(drawn.note, "at the day’s close");
+  // Over the timeline the note stands under the event's date.
+  const [below] = await walk([["e0"], false, "day", { chart: why, over: true }]);
+  assert.equal(below.note, null);
+  const [charted] = await walk([["e0"], false, "day", { chart: "drawn", over: true }]);
+  assert.equal(charted.note, "charts at the day’s close");
 });

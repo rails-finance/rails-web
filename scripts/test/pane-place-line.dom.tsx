@@ -1,12 +1,13 @@
 // The browser entry pane-place-line.test.mjs bundles: events of one UTC day
 // beside a pane, with no strip or a strip that draws the place line.
-import { createElement as h } from "react";
+import { createElement as h, useLayoutEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { EventPaneRoot, useEventPane, type EventPane } from "@/components/shared/event-pane";
 import { ListPlaceLine, PlaceLine } from "@/components/shared/pane-place-line";
 import { usePaneSelect } from "@/components/shared/pane-select";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
+import type { PanePart } from "@/lib/shared/pane-tabs";
 import { TodayRow } from "@/components/shared/today-row";
 
 const NOON = 1_700_049_600;
@@ -22,14 +23,40 @@ const anchor = (id: string): RowAnchor => {
 let root: Root | null = null;
 let pane: EventPane | null = null;
 
-function Page({ ids, today, strip, hides }: { ids: string[]; today: boolean; strip: boolean; hides?: "filter" }) {
-  pane = useEventPane();
+interface PageProps {
+  ids: string[];
+  today: boolean;
+  /** A strip that draws the line, on today or on the events' day. */
+  strip: boolean | "day";
+  hides?: "filter";
+  /** Opens the Chart tab, with this in it. */
+  chart?: PanePart;
+  /** Beside the timeline, or over it as on a phone. */
+  over?: boolean;
+}
+
+function Page({ ids, today, strip, hides, chart, over }: PageProps) {
+  const at = useEventPane();
+  pane = at;
+  useLayoutEffect(() => {
+    if (chart) at?.set({ tab: "chart", parts: { chart, flows: chart } });
+    if (over) at?.set({ place: "over" });
+  }, [at, chart, over]);
   usePaneSelect({ rows: ids, rowAnchor: anchor, drawn: ids.length, draw: () => {} });
   return h(
     "div",
     null,
-    h("div", { ref: (el: HTMLElement | null) => pane?.set({ tab: "figures", today, slots: { place: el } }) }),
-    strip && h(PlaceLine, { drawnBy: "strip", word: "Today", day: null, start: 0, steps: h("i", null, "strip") }),
+    h("div", {
+      ref: (el: HTMLElement | null) =>
+        pane?.set({ ...(chart ? {} : { tab: "figures" as const }), today, slots: { place: el } }),
+    }),
+    strip &&
+      h(PlaceLine, {
+        drawnBy: "strip",
+        ...(strip === "day" ? { word: "15 Nov '23", day: Math.floor(NOON / 86_400) } : { word: "Today", day: null }),
+        start: 0,
+        steps: h("i", null, "strip"),
+      }),
     h(ListPlaceLine, { last: ids.length > 0 ? anchor(ids[0]).top : null, hides }),
     today && h(TodayRow),
     ids.map((id) =>
@@ -44,15 +71,16 @@ function Page({ ids, today, strip, hides }: { ids: string[]; today: boolean; str
 }
 
 (window as unknown as { t: unknown }).t = {
-  mount: (ids: string[], today = true, strip = false, hides?: "filter") => {
+  mount: (ids: string[], today = true, strip: PageProps["strip"] = false, rest: Partial<PageProps> = {}) => {
     root = createRoot(document.getElementById("root")!);
-    flushSync(() => root?.render(h(EventPaneRoot, null, h(Page, { ids, today, strip, hides }))));
+    flushSync(() => root?.render(h(EventPaneRoot, null, h(Page, { ids, today, strip, ...rest }))));
   },
   unmount: () => flushSync(() => root?.unmount()),
   press: (dir: "back" | "on") =>
     flushSync(() => document.querySelector<HTMLElement>(`[data-flow-step="${dir}"]`)?.click()),
   read: () => ({
     lines: document.querySelectorAll("[data-strip-place]").length,
+    note: document.querySelector("[data-strip-note]")?.textContent ?? null,
     word: document.querySelector<HTMLElement>("[data-strip-place]")?.innerText.replace(/\s+/g, " ").trim(),
     at: document.querySelector<HTMLElement>("[data-pane-at]")?.dataset.paneCard ?? "today",
     next: document.querySelector('[data-flow-step="on"]')?.getAttribute("aria-label"),

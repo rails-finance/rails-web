@@ -68,12 +68,18 @@ export function PlaceLine({
   const stepsSeat = useEventPaneState((s) => s.slots.steps);
   const dock = useEventPaneState((s) => s.slots.dockPlace);
   const tab = useEventPaneState((s) => s.tab);
+  // With no chart drawn, the line that stands in its place gives the reason.
+  const drawn = useEventPaneState((s) => s.parts.chart === "drawn");
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
   const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   /** The words under a tab, on one line; `className` its place. */
   const words = (of: PaneTab, className: string) => {
-    const said = placeWords(at, of, day, word, { start, last, after: side ? after : null });
+    const said = placeWords(at, side && !drawn ? "figures" : of, day, word, {
+      start,
+      last,
+      after: side ? after : null,
+    });
     const note = early
       ? EARLY_NOTE[early]
       : noMatch != null
@@ -121,7 +127,7 @@ export function PlaceLine({
   const groupsLastDay = at != null && at.ts == null && Math.floor(at.to / 86_400) === day;
   // The charts over the event's figures may stand on another moment than its own.
   const charts =
-    drawnBy === "strip" && !early && noMatch == null
+    drawnBy === "strip" && drawn && !early && noMatch == null
       ? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay)
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
