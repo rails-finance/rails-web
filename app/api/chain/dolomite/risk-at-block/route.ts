@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { answerBlocks } from "@/lib/api/grouped-blocks";
-import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import { readerIpFromRequest } from "@/lib/api/reader-ip";
+import { answerBlocks, readAtBlock, type AtBlockRead } from "@/lib/api/grouped-blocks";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
 import { normalizeAccountNumber } from "@/lib/dolomite/asset-catalog";
 
@@ -29,14 +27,13 @@ export const maxDuration = 30;
 const AT_ONCE = 3;
 
 export async function GET(request: NextRequest) {
-  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+  return (await answerBlocks(request, AT_ONCE, atBlock, { whole: readOf })) ?? atBlock(request);
 }
 
-async function atBlock(request: NextRequest) {
-  const q = request.nextUrl.searchParams;
+/** The account's read, null where the request names none. */
+function readOf(q: URLSearchParams): AtBlockRead | null {
   const owner = q.get("owner") ?? "";
   const accountNumber = normalizeAccountNumber(q.get("accountNumber") ?? "");
-  const block = Number(q.get("block"));
   const markets = [
     ...new Set(
       (q.get("markets") ?? "")
@@ -45,18 +42,21 @@ async function atBlock(request: NextRequest) {
         .filter((m) => Number.isInteger(m) && m >= 0),
     ),
   ].slice(0, MAX_MARKETS);
-  if (!ADDRESS.test(owner) || accountNumber == null || !Number.isInteger(block) || block < 1)
+  if (!ADDRESS.test(owner) || accountNumber == null) return null;
+  return { path: "dolomite/risk", params: new URLSearchParams({ owner, accountNumber, markets: markets.join(",") }) };
+}
+
+async function atBlock(request: NextRequest) {
+  const read = readOf(request.nextUrl.searchParams);
+  const block = Number(request.nextUrl.searchParams.get("block"));
+  if (!read || !Number.isInteger(block) || block < 1)
     return NextResponse.json({ error: "owner, accountNumber and block are required" }, { status: 400 });
   if (!RAILS_API_URL) {
     console.error("RAILS_API_URL environment variable is not set");
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
   try {
-    const qs = new URLSearchParams({ owner, accountNumber, block: String(block), markets: markets.join(",") });
-    const response = await fetch(
-      `${RAILS_API_URL}/api/at-block/dolomite/risk?${qs}`,
-      createAuthFetchOptions(undefined, readerIpFromRequest(request)),
-    );
+    const response = await readAtBlock(request, read, block);
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return NextResponse.json({ error: "No risk figures were read at that block" }, { status: 502 });
