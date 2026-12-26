@@ -83,6 +83,31 @@ const rowNotes = (page) =>
         0,
       ),
   );
+/** The market note rows beside a pane, and the ones that no mark under the bars
+ *  names on their day. A day's one mark can be another kind's (a fee change is a
+ *  protocol change too), so the tip is read and not the mark's shape. */
+async function notesUnmarked(page) {
+  const rows = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        "[data-pane-card]:is([data-market-note], [data-market-note-run], [data-live-note-group])",
+      ),
+    ].map((e) => {
+      const at = new Date(e.dataset.noteAt ? Number(e.dataset.noteAt) * 1000 : Date.now());
+      const month = at.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+      const day = `${at.getUTCDate()} ${month} '${String(at.getUTCFullYear()).slice(-2)}`;
+      return `${e.querySelector("[data-spine-toggle]").getAttribute("aria-label")}, ${day}`;
+    }),
+  );
+  const named = new Set();
+  for (const mark of await page.locator("[data-flow-mark-line] [data-flow-change-button]").all()) {
+    await mark.focus();
+    const tip = page.locator(`[id="${await mark.getAttribute("aria-describedby")}"]`);
+    for (const words of await tip.locator("[data-flow-mark-words]").allTextContents()) named.add(words.trim());
+  }
+  await page.evaluate(() => document.activeElement?.blur());
+  return { rows: rows.length, missing: rows.filter((r) => !named.has(r)) };
+}
 const displayTrigger = (page) =>
   page
     .locator(
@@ -146,9 +171,11 @@ console.log(`Market notes — against ${BASE}\n`);
     text.slice(0, 160),
   );
   check("3c. the row stays as it was", (await tall()) === rest, `${rest}px, then ${await tall()}px`);
+  const unmarked = await notesUnmarked(page);
   check(
-    "3d. the scrubber has a mark for each note's day, or one for several",
-    (await page.locator('[data-flow-mark="note"]').count()) >= 1,
+    "3d. each note's day has a mark under the bars, whose tip names the note",
+    unmarked.rows > 0 && unmarked.missing.length === 0,
+    unmarked.missing.length ? `not named: ${unmarked.missing.join(" | ")}` : `${unmarked.rows} rows`,
   );
 
   await displayTrigger(page).click();
