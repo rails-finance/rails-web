@@ -334,7 +334,7 @@ function Strip({
   });
   const openSeg = open ? shown.find((s) => s.key === open.key) : undefined;
   return (
-    <div ref={trackRef} className={`relative ${height}`}>
+    <div ref={trackRef} className={`relative ${height}`} data-flow-track="">
       <div role="img" aria-label={label} className="absolute inset-0 overflow-hidden rounded-md bg-sunken">
         {ticks.slice(1).map((t) => (
           <i
