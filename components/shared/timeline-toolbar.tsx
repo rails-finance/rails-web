@@ -747,9 +747,8 @@ export function TimelineToolbar({
     : null;
   const countWords = short ? (
     <>
-      <span className="sm:hidden" aria-hidden="true">
-        {short}
-      </span>
+      {/* Drawn from an attribute, so the line's text is the whole line. */}
+      <span className="before:content-[attr(data-short)] sm:hidden" data-short={short} aria-hidden="true" />
       <span className="max-sm:sr-only">{countLine}</span>
     </>
   ) : (

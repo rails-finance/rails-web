@@ -55,10 +55,8 @@ for (const width of [390, 320])
         const f = first.getBoundingClientRect();
         const seen = Math.min(f.right, row.right);
         return {
-          words: [...count.querySelector("span, button").childNodes]
-            .filter((n) => !n.matches?.(".max-sm\\:sr-only"))
-            .map((n) => n.textContent)
-            .join(""),
+          words: count.querySelector("[data-short]")?.dataset.short ?? count.textContent,
+          whole: count.textContent,
           cut: [...count.querySelectorAll("*")].some((e) => e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 2),
           line: { left: line.left, right: line.right, top: line.top, height: line.height },
           row: { right: row.right, top: row.top, bottom: row.bottom },
@@ -73,6 +71,7 @@ for (const width of [390, 320])
       assert.ok(got.line.height <= 41, `more than two lines: ${said}`);
       assert.ok(got.line.top >= got.row.top - 8 && got.line.top < got.row.bottom, `under the buttons: ${said}`);
       assert.equal(got.words, how.says);
+      if (how.detail) assert.ok(got.whole.endsWith(how.detail), `the whole line is not read out: ${said}`);
       assert.ok(!got.cut, `cut short: ${said}`);
       assert.ok(got.line.right <= width - 15, `past the page's edge: ${said}`);
       if (process.env.SHOT)
