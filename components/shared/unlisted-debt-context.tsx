@@ -9,6 +9,7 @@ import { listWords } from "@/lib/shared/flows-sum";
  *  neither does the reason. */
 export interface UnseenDebt {
   why: string;
+  symbols: readonly string[];
   /** Whether an asset is one of them: by the key its family's rows use (a token
    *  or market) where both have one (two markets can share a symbol), else by
    *  symbol. */
@@ -48,6 +49,7 @@ export function UnseenDebtProvider({
       return { key: n.slice(0, at), symbol: n.slice(at + 1) };
     });
     return {
+      symbols: [...new Set(all.map((d) => d.symbol))],
       why: unseenDebtWhy(
         all.map((d) => d.symbol),
         noun,

@@ -447,6 +447,7 @@ function segmentProv(
   shownAs?: (usd: number) => string,
 ): Provenance {
   const held = side === "collateral" ? "held" : "owed";
+  if (s.unseen) return { kind: "derived", summary: `${s.label} ${isLive ? "now" : `at ${when}`}. ${s.unseen}` };
   if (unit && s.unpriced?.length)
     return {
       kind: "derived",
@@ -587,6 +588,7 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
 function openingProv(seg: FlowSegment, side: FlowSide, unit?: FlowUnit): Provenance {
   const { label, unpriced, unread } = seg;
   const held = side === "collateral" ? "held" : "owed";
+  if (seg.unseen) return { kind: "derived", summary: `${label}. ${seg.unseen}` };
   if (unpriced?.length)
     return {
       kind: "chain-derived",

@@ -206,8 +206,9 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     // A leg with no basis of its own stands on the family's.
     const heldBasis = held.priceBasis ?? "";
     const bases = [...new Set(raw.flatMap((l) => (l.seg.legs ?? []).map((g) => g.basis ?? heldBasis)))];
+    const unseen = raw.find((l) => l.seg.unseen)?.seg.unseen;
     const market: MarketMove = unpriced.length
-      ? { none: `No dollar figure: ${noPriceWords(unpriced)}.` }
+      ? { none: unseen ?? `No dollar figure: ${noPriceWords(unpriced)}.` }
       : raw.some((l) => l.seg.leftOut)
         ? { none: LEFT_OUT_REST }
         : bases.some((b) => b !== heldBasis)
@@ -282,10 +283,14 @@ export function noHeldWords(unpriced: readonly string[], unread: readonly string
   ].join(", and ");
 }
 
+/** Why a held figure has none, as a sentence. */
+export const whyNoHeld = (held: Pick<FlowSegment, "unpriced" | "unread" | "unseen">): string =>
+  held.unseen ?? `No dollar figure: ${noHeldWords(held.unpriced ?? [], held.unread)}.`;
+
 /** A side whose held figure has no price that day: the flows as they stand,
  *  the total "—" naming the asset, and no balancing item. */
 function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
-  const none = `No dollar figure: ${noHeldWords(held.unpriced ?? [], held.unread)}.`;
+  const none = whyNoHeld(held);
   const raw: SumLine[] = [];
   for (const seg of st.sources)
     if (seg.fill === "in" && (seg.value || seg.leftOutBy))
@@ -323,7 +328,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
 function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
   const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
   const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
-  const none = noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
+  const none = held.unseen ?? noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
   const lines: SumLine[] = [];
   for (const seg of segs) {
     const kind = seg.fill === "out" ? "out" : seg.key.endsWith("-opening") ? "opening" : "in";
@@ -351,7 +356,7 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
       dollars: total,
       amount: gone ? NO_FIGURE : wholeUsd(total, unit),
       seg: held,
-      ...(gone ? { none: noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
+      ...(gone ? { none: held.unseen ?? noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
     },
   };
 }
@@ -388,9 +393,8 @@ export function heldCents(held: FlowSegment, unit?: FlowUnit): number | null {
 export function spokenHeld(st: FlowSideState, word: string, unit?: FlowUnit): string {
   const held = st.bar[0];
   if (!held?.unpriced?.length) return `${word}: ${spokenUsd(st.now, unit)}`;
-  const why = unit
-    ? noUnitFigure(held.unpriced, unit, held.notRead)
-    : `No dollar figure: ${noHeldWords(held.unpriced, held.unread)}.`;
+  if (held.unseen) return `${word} has no figure. ${held.unseen.slice(0, -1)}`;
+  const why = unit ? noUnitFigure(held.unpriced, unit, held.notRead) : whyNoHeld(held);
   return `${word} has ${why[0].toLowerCase()}${why.slice(1, -1)}`;
 }
 
