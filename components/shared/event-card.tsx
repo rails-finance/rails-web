@@ -23,7 +23,7 @@ import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventExplanation } from "@/components/shared/event-explanation";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
-import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
+import { EventCardMenu } from "@/components/shared/event-card-menu";
 import {
   EventPageAside,
   EventPageContext,
@@ -1002,13 +1002,11 @@ function EventCardView(props: EventCardProps) {
   // still reaches the menu's document listener). On the event page the ⋮
   // stands at the card's top right (`EventPageControls`).
   // An open group's head offers the members' "Group 48 events"
-  // (`GroupHideContext`) in place of "Show". Beside a pane the seat holds the
-  // button that hides the row's type.
+  // (`GroupHideContext`) in place of "Show". Beside a pane only a group's row carries a ⋮.
   const headOpen = useContext(GroupHeadOpenContext);
-  const hideType = useContext(EventTypeHideContext);
   const rowMenu = whole ? undefined : groupMenu;
   const headMenu =
-    !pageMode && (rowMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
+    !pageMode && (rowMenu || (props.slots.event && !(pane && inTimeline))) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -1017,16 +1015,12 @@ function EventCardView(props: EventCardProps) {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
       >
-        {pane && inTimeline && !rowMenu ? (
-          <HideTypeButton />
-        ) : (
-          <EventCardMenu
-            chart={chart}
-            shareHref={rowMenu ? null : shareHref}
-            groupShow={headOpen ? undefined : rowMenu}
-            txHash={rowMenu ? null : txHash}
-          />
-        )}
+        <EventCardMenu
+          chart={chart}
+          shareHref={rowMenu ? null : shareHref}
+          groupShow={headOpen ? undefined : rowMenu}
+          txHash={rowMenu ? null : txHash}
+        />
       </span>
     ) : null;
 
