@@ -25,7 +25,7 @@
 
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
-import { usePageFixture } from "@/components/shared/page-fixture";
+import { usePageFixture, type PageFixture } from "@/components/shared/page-fixture";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import type { GroupedReads } from "@/lib/shared/level-reads";
 
@@ -151,7 +151,13 @@ async function limited<T>(job: () => Promise<T>, key: string, background = false
   }
 }
 
-async function attempt(qs: string, market: string): Promise<Settled> {
+async function attempt(qs: string, market: string, answers?: PageFixture["positionStates"]): Promise<Settled> {
+  if (answers) {
+    // A fixture's own, after the wait a read has.
+    await new Promise((go) => setTimeout(go, 400));
+    const data = answers[new URLSearchParams(qs).get("tx") ?? ""];
+    return data ? { status: "ready", data } : { status: "unavailable", code: "network", lasting: false };
+  }
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), READ_TIMEOUT_MS);
   try {
@@ -172,19 +178,31 @@ async function attempt(qs: string, market: string): Promise<Settled> {
 
 const LET_GO: Settled = { status: "unavailable", code: "let-go", lasting: false };
 
-async function read(key: string, qs: string, market: string, background: boolean): Promise<Settled> {
-  let r = await limited(() => attempt(qs, market), key, background);
+async function read(
+  key: string,
+  qs: string,
+  market: string,
+  background: boolean,
+  answers?: PageFixture["positionStates"],
+): Promise<Settled> {
+  let r = await limited(() => attempt(qs, market, answers), key, background);
   if (!r) return LET_GO;
   if (r.status === "unavailable" && !r.lasting) {
     await new Promise((go) => setTimeout(go, RETRY_AFTER_MS));
-    if (background || asking.has(key)) r = (await limited(() => attempt(qs, market), key, background)) ?? r;
+    if (background || asking.has(key)) r = (await limited(() => attempt(qs, market, answers), key, background)) ?? r;
   }
   if (r.status === "ready" || r.lasting) settled.set(key, r);
   return r;
 }
 
-function begin(key: string, qs: string, market: string, background = false): Promise<Settled> {
-  const p = read(key, qs, market, background).finally(() => {
+function begin(
+  key: string,
+  qs: string,
+  market: string,
+  background = false,
+  answers?: PageFixture["positionStates"],
+): Promise<Settled> {
+  const p = read(key, qs, market, background, answers).finally(() => {
     // A read let go and asked for again has a newer one in its place.
     if (inFlight.get(key) === p) inFlight.delete(key);
   });
@@ -220,39 +238,43 @@ export function useAaveV3PositionState(args: {
   txHash?: string;
 }): AaveV3PositionStateResult | null {
   const { wallet, market, block, txHash } = args;
-  // A fixture page asks nothing live (components/shared/page-fixture.tsx):
-  // its cards keep the replayed line, as a card with no market does.
-  const fixture = usePageFixture() != null;
-  const enabled = !fixture && !!wallet && !!market && block != null && !!txHash;
+  // A fixture page asks nothing live (components/shared/page-fixture.tsx): it
+  // answers from its file, or its cards keep the replayed line, as a card with
+  // no market does.
+  const fixture = usePageFixture();
+  const answers = fixture?.positionStates;
+  const enabled = (!fixture || !!answers) && !!wallet && !!market && block != null && !!txHash;
   const key = enabled ? `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}` : "";
-  const [result, setResult] = useState<AaveV3PositionStateResult>(() => settled.get(key) ?? LOADING);
+  const [got, setGot] = useState<{ key: string; result: AaveV3PositionStateResult } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const kept = settled.get(key);
     if (kept) {
-      setResult(kept);
+      setGot({ key, result: kept });
       return;
     }
-    setResult(LOADING);
+    setGot(null);
     let live = true;
     ask(key);
     let pending = inFlight.get(key);
     if (pending) promote(key);
     if (!pending) {
       const qs = new URLSearchParams({ wallet, market, block: String(block), tx: txHash }).toString();
-      pending = begin(key, qs, market);
+      pending = begin(key, qs, market, false, answers);
     }
     pending.then((r) => {
-      if (live) setResult(r);
+      if (live) setGot({ key, result: r });
     });
     return () => {
       live = false;
       letGo(key);
     };
-  }, [enabled, key, wallet, market, block, txHash]);
+  }, [enabled, key, wallet, market, block, txHash, answers]);
 
-  return enabled ? result : null;
+  if (!enabled) return null;
+  // An answer stands for the event it was read for.
+  return got?.key === key ? got.result : (settled.get(key) ?? LOADING);
 }
 
 interface PositionStateAt {
@@ -263,6 +285,9 @@ interface PositionStateAt {
 }
 const keyOf = ({ wallet, market, block, txHash }: PositionStateAt) =>
   `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}`;
+
+/** The read's answer is kept: asking for it starts nothing. */
+export const isAaveV3PositionStateHeld = (at: PositionStateAt): boolean => settled.has(keyOf(at));
 
 /** The price chart's reads several blocks a request, each held where the cards
  *  hold theirs. A group waits for the cards' reads as one background read. An

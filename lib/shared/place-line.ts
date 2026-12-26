@@ -1,7 +1,7 @@
 // What the pane's place line says (components/shared/lifetime-flows-combined.tsx
 // `PlaceLine`; rails-ops reference/app-anatomy.md Z2.2).
 
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 const DAY = 86_400;
@@ -16,6 +16,14 @@ export interface PlaceAt {
   ts: number | null;
   from: number;
   to: number;
+}
+
+/** The Chart tab states the position right after the event, or a run's last;
+ *  or keeps the day's close, and `why`. */
+export interface PlaceAfter {
+  why: string | null;
+  /** What the event is a part of, where the position is right after that. */
+  of?: string;
 }
 
 /** Whether the event, or the whole run, is older than the first day drawn. */
@@ -34,13 +42,24 @@ export function placeWords(
   tab: PaneTab,
   day: number | null,
   word: string,
-  { start = null, last = null }: { start?: number | null; last?: number | null } = {},
+  {
+    start = null,
+    last = null,
+    after = null,
+  }: { start?: number | null; last?: number | null; after?: PlaceAfter | null } = {},
 ): { word: string; time: number | null; note?: string } {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
   if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
   if (!at || !own) return { word, time: null };
+  if (tab === "chart" && after) {
+    const drawn = day == null && word === "Today" ? "figures at today" : "at the day’s close";
+    if (after.why != null) return { word: own, time: null, note: `${drawn}: ${after.why}` };
+    return run
+      ? { word: own, time: null, note: `after its last event, ${formatTimestamp(at.to)}` }
+      : { word: own, time: at.ts, ...(after.of ? { note: `after ${after.of}` } : {}) };
+  }
   if (day == null) {
     if (word === "Today") return { word: own, time: null, note: "figures at today" };
     const closing = tab !== "activity" && !run && utcDay(at.ts!) === last;
@@ -53,10 +72,19 @@ export function placeWords(
   return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
 }
 
-/** The Chart tab's note where the charts stand with the event's own figures
- *  under them, so it names them; `pressed` the day read on them. */
-export const chartsNote = (note: string | undefined, pressed: string | null): string | null =>
-  note == null ? null : `charts ${pressed ? `at ${pressed}` : note.replace(/^figures /, "")}`;
+/** The line under an event's date where the charts stand over its figures: the
+ *  moment they show, from the Chart tab's words for it (a time there is the
+ *  event's), and `pressed` the day read on them. A group's charts stand on
+ *  its last day until its last event is read. */
+export function chartsNote(
+  { time, note }: { time: number | null; note?: string },
+  pressed: string | null,
+  onGroupsLastDay = false,
+): string | null {
+  const said = note ?? (time != null ? "right after this event" : onGroupsLastDay ? "at its last day’s close" : null);
+  if (said == null) return null;
+  return `charts ${pressed ? `at ${pressed}` : said.replace(/^figures /, "")}`;
+}
 
 /** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first
  *  and last day. */

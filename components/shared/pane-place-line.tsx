@@ -13,7 +13,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { chartsNote, placeWords } from "@/lib/shared/place-line";
+import { chartsNote, placeWords, type PlaceAfter } from "@/lib/shared/place-line";
 import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 /** The place in words (`placeWords`): the cursor's day on the Chart
@@ -33,6 +33,7 @@ export function PlaceLine({
   day,
   start,
   last = null,
+  after = null,
   chartsAt = null,
   chartsMark = null,
   steps,
@@ -45,6 +46,8 @@ export function PlaceLine({
   start: number | null;
   /** The day a closed position ended, which its cursor rests on. */
   last?: number | null;
+  /** What the Chart tab states of the event itself (`placeWords`). */
+  after?: PlaceAfter | null;
   /** Over the timeline, the day pressed on the event's charts, in words. */
   chartsAt?: string | null;
   /** The mark on the charts' figures there: an old price, a repricing. */
@@ -70,7 +73,7 @@ export function PlaceLine({
   const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   /** The words under a tab, on one line; `className` its place. */
   const words = (of: PaneTab, className: string) => {
-    const said = placeWords(at, of, day, word, { start, last });
+    const said = placeWords(at, of, day, word, { start, last, after: side ? after : null });
     const note = early
       ? EARLY_NOTE[early]
       : noMatch != null
@@ -91,7 +94,7 @@ export function PlaceLine({
           </span>
         )}
         {note && (
-          <span className="min-w-0 truncate text-rb-500" data-strip-note="">
+          <span className="min-w-0 truncate text-rb-500" data-strip-note="" title={note}>
             {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>
@@ -115,10 +118,11 @@ export function PlaceLine({
         seat,
       )
     );
+  const groupsLastDay = at != null && at.ts == null && Math.floor(at.to / 86_400) === day;
   // The charts over the event's figures may stand on another moment than its own.
   const charts =
     drawnBy === "strip" && !early && noMatch == null
-      ? chartsNote(placeWords(at, "chart", day, word, { start, last }).note, chartsAt)
+      ? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay)
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
   // event's own moment over its figures, with the steps under them.

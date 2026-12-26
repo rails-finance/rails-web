@@ -19,7 +19,9 @@ export interface AaveFixtureReads {
 }
 
 export async function fixtureMembers(reads: AaveFixtureReads, ask: FolderAsk): Promise<FolderPageResult> {
-  const events = Object.values(reads.members).find((m) => m.some((e) => e.id === ask.event));
+  const events = ask.folder
+    ? reads.members[ask.folder]
+    : Object.values(reads.members).find((m) => m.some((e) => e.id === ask.event));
   if (!events) throw new Error("The fixture holds no such group.");
   return { events } as FolderPageResult;
 }

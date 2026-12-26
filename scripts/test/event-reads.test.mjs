@@ -129,6 +129,26 @@ test("aave-v3: a queued read is dropped with its card, and asked for again on a 
   await p.page.close();
 });
 
+test("aave-v3: after an event whose read failed, the next one waits and draws its answer alone", opts, async () => {
+  const { page } = await openPage(browser, { html: shell(CSS), js });
+  await page.route("**/api/**", (r) => {
+    const failed = new URL(r.request().url()).searchParams.get("block") === "999";
+    return r.fulfill(failed ? { status: 404, json: {} } : { json: ANSWERS["position-state"] });
+  });
+  const until = (said) => page.waitForFunction((s) => window.t.drawn().at(-1) === s, said, { timeout: 15_000 });
+  await page.evaluate(() => window.t.inTurn());
+  await until("e1 unavailable");
+  await page.evaluate(() => window.t.turnTo("e2"));
+  await until("e2 ready");
+  await page.evaluate(() => window.t.turnTo("e1"));
+  await until("e1 unavailable");
+  await page.evaluate(() => window.t.turnTo("e2"));
+  await until("e2 ready");
+  const drawn = await page.evaluate(() => window.t.drawn());
+  assert.ok(!drawn.includes("e2 unavailable"), drawn.join(", "));
+  await page.close();
+});
+
 test("a sheet draws its stored figures while the read is out, a bar for each figure it gives", opts, async () => {
   const { page } = await openPage(browser, { html: shell(CSS), js });
   await page.evaluate(() => window.t.overview());

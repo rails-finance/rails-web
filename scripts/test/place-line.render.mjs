@@ -10,10 +10,16 @@ console.log(
   JSON.stringify({
     ts,
     charts: [
-      chartsNote("figures at today", null),
-      chartsNote("at the day’s close", null),
-      chartsNote("at the day’s close", "4 Apr '26"),
-      chartsNote(undefined, "4 Apr '26"),
+      chartsNote({ time: null, note: "figures at today" }, null),
+      chartsNote({ time: null, note: "at the day’s close" }, null),
+      chartsNote({ time: null, note: "at the day’s close" }, "4 Apr '26"),
+      chartsNote({ time: null }, "4 Apr '26"),
+      chartsNote({ time: null }, null, true),
+      chartsNote({ time: null }, "4 Apr '26", true),
+      chartsNote({ time: ts }, null),
+      chartsNote({ time: ts }, "4 Apr '26"),
+      chartsNote({ time: ts, note: "after its liquidation" }, null),
+      chartsNote({ time: null, note: "at the day’s close: position not read" }, null),
     ],
     event: Object.fromEntries(
       ["chart", "activity", "figures", "map"].map((t) => [
@@ -36,6 +42,16 @@ console.log(
       figures: placeWords(run, "figures", null, "Today"),
       chartToday: placeWords(run, "chart", null, "Today"),
       chart: placeWords(run, "chart", day, "3 Dec '26"),
+    },
+    after: {
+      event: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: null } }),
+      figures: placeWords(one, "figures", null, "Today", { after: { why: null } }),
+      group: placeWords(run, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: null } }),
+      fee: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
+        after: { why: null, of: "its liquidation" },
+      }),
+      failed: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: "position not read" } }),
+      failedToday: placeWords(one, "chart", null, "Today", { after: { why: "position not read" } }),
     },
     falls: [
       priceFallText(1000, 55),

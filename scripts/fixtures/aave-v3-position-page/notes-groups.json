@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC, made by hand and never read from the api or a chain: the account of sample.json with made-up borrow rates (`rates`: [unix, supply rate, borrow rate] per reserve), whose moves draw market notes; a grouped timeline of two groups (`timeline.rowPlan`), one of two assets and one whose USDC moved both ways, with each group's events under `members`; and four events on its last day. The timeline is shaped on AaveV3GroupedTimelineResponse (lib/api/fetch-aave-v3-timeline.ts); every other part is as in sample.json, whose note describes them.",
+  "_note": "SYNTHETIC, made by hand and never read from the api or a chain: the account of sample.json with made-up borrow rates (`rates`: [unix, supply rate, borrow rate] per reserve), whose moves draw market notes; a grouped timeline of two groups (`timeline.rowPlan`), one of two assets and one whose USDC moved both ways, with each group's events under `members`; and four events on its last day. The timeline is shaped on AaveV3GroupedTimelineResponse (lib/api/fetch-aave-v3-timeline.ts); each event's position state is worked from the events and prices (lib/aave-v3/fixture-states.ts), less those in `statesUnread`, whose read fails; every other part is as in sample.json, whose note describes them.",
   "wallet": "0x1111111111111111111111111111111111111111",
   "market": "prime",
   "positions": {
@@ -2512,5 +2512,6 @@
       [1779840000, 0.0002, 0.0074],
       [1792211400, 0.0009, 0.021]
     ]
-  }
+  },
+  "statesUnread": ["0x2946214a1bf351d6635beec87a1808dabc8f94e9a2dd66251dd6ff7939d3c230"]
 }
