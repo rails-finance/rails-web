@@ -33,12 +33,11 @@ const end = (e: {
 export type SpLiquidationsRead = "reading" | "asking" | "failed" | "refused" | "done";
 
 /** What a read that gave no liquidations comes to. The api refuses with a
- *  `reason` where the branch's captured rows do not replay, and a 404 names no
- *  such deposit or route: the same question gets the same answer. Any other
- *  failure can pass. */
+ *  `reason` where the branch's captured rows do not replay: the same question
+ *  gets the same answer. Any other failure can pass, a 404 included: the index
+ *  has not reached a new deposit's first touch yet. */
 export function spLiquidationsMiss(error: unknown): "failed" | "refused" {
-  const e = error as { status?: number; reason?: string | null } | null;
-  return e?.status === 404 || e?.reason != null ? "refused" : "failed";
+  return (error as { reason?: string | null } | null)?.reason != null ? "refused" : "failed";
 }
 
 /** The branch's replay check, as counts; null where the route states none. */

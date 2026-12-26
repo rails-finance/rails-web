@@ -11,11 +11,11 @@ export function SpLiquidationsUnread({ read, ask }: { read: SpLiquidationsRead; 
   return (
     <div className="text-sm text-rb-500" data-sp-liquidations-read={read} data-anatomy="L7.2">
       {read === "refused" ? (
-        <p>What each liquidation did to this deposit couldn&rsquo;t be worked out, so the timeline leaves it out.</p>
+        <p>What each liquidation did to this deposit could not be worked out, so the timeline leaves it out.</p>
       ) : read === "asking" ? (
         <span role="status">Reading what each liquidation did to this deposit…</span>
       ) : (
-        <TryAgain ask={ask}>What each liquidation did to this deposit could not be read.</TryAgain>
+        <TryAgain ask={ask}>What each liquidation did to this deposit could not be read just now.</TryAgain>
       )}
     </div>
   );

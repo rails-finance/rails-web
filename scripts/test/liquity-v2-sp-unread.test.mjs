@@ -17,13 +17,13 @@ const OUT = JSON.parse(
   }),
 );
 
-test("a refused read says it couldn't be worked out, with nothing to press", () => {
-  assert.match(OUT.text.refused, /couldn\u2019t be worked out/);
+test("a refused read says it could not be worked out, with nothing to press", () => {
+  assert.match(OUT.text.refused, /could not be worked out/);
   assert.doesNotMatch(OUT.text.refused, /Try again/);
 });
 
 test("a failed read offers Try again, and says it is reading after the press", () => {
-  assert.match(OUT.text.failed, /could not be read\..*Try again/);
+  assert.match(OUT.text.failed, /could not be read just now\..*Try again/);
   assert.match(OUT.text.asking, /Reading/);
   assert.doesNotMatch(OUT.text.asking, /Try again/);
 });
@@ -33,8 +33,9 @@ test("the first read and an answered one draw nothing", () => {
   assert.equal(OUT.text.done, "");
 });
 
-test("the api's reason reaches the page; a gateway's 503 and a 500 can be asked again", () => {
+test("the api's reason reaches the page; a gateway's 503, a 500 and a 404 can be asked again", () => {
   assert.deepEqual(OUT.refused, ["LiquityV2SpHttpError", 503, "a touch shares transaction 0xb9dd", "refused"]);
   assert.deepEqual(OUT.gateway, ["LiquityV2SpHttpError", 503, null, "failed"]);
+  assert.deepEqual(OUT.missing, ["LiquityV2SpHttpError", 404, null, "failed"]);
   assert.deepEqual(OUT.bare, ["LiquityV2SpHttpError", 500, null, "failed"]);
 });

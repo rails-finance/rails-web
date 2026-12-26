@@ -27,6 +27,7 @@ console.log(
       JSON.stringify({ error: "replay does not hold", reason: "a touch shares transaction 0xb9dd" }),
     ),
     gateway: await miss(503, "<html>unavailable</html>"),
+    missing: await miss(404, JSON.stringify({ error: "deposit not found" })),
     bare: await miss(500, JSON.stringify({ error: "Internal server error" })),
   }),
 );
