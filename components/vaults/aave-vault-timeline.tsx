@@ -417,7 +417,7 @@ function GateFailure({
  *  The words and the receipt are built HERE and carried on the note, because
  *  what a target rate or an unstake window MEANS is Aave's mechanic — see
  *  `VaultTermsNote` in lib/shared/market-note.ts. */
-function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[], shareUnit: string): MarketNote[] {
+export function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[], shareUnit: string): MarketNote[] {
   return vaultTermsNotes(
     notes,
     { address: coords.vault ?? "", shareSymbol: shareUnit, protocolId: "aave-v3" },
@@ -429,7 +429,7 @@ function aaveVaultTermsNotes(coords: VaultTimelineCoords, notes: AaveVaultNote[]
             headline: `${n(Number(note.fields.newRate))} bp`,
             quantity: "target rate",
             statement: `the vault's target rate was set to ${n(Number(note.fields.newRate))} basis points`,
-            says: "Aave's risk council set the rate the vault pays, for every holder at once.",
+            says: "The rate the vault pays changed for every holder at once.",
             prov,
           };
         case "cooldown-config":

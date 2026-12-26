@@ -47,17 +47,17 @@ function step(note: RateStepNote, what: string, whose: string, end: (p: MarketNo
   return `${what} ${did} between ${whose} ${end(from)}${first} and ${next}${on(to)}.`;
 }
 
-/** What moves a reserve's rate. Aave governance sets GHO's; on SparkLend, DAI's
- *  and USDS's follow a rate of Sky governance's (content/spark/event-prose.yaml). */
-function aaveFamilySetter(note: RateStepNote): string {
+/** What moves a reserve's rate. On SparkLend, DAI's and USDS's follow a rate of
+ *  Sky governance's (content/spark/event-prose.yaml, from Spark's docs). GHO on
+ *  Aave is minted for its borrower, so what is lent out does not set its rate, and
+ *  nothing the repo holds says what does. */
+function aaveFamilySetter(note: RateStepNote): string | null {
   const asset = note.marketSymbol;
   if (note.protocol === "spark") {
     const anchor = asset === "DAI" || asset === "USDS" ? ", around a rate Sky governance sets" : "";
     return `SparkLend sets it from how much of the ${asset} is lent out, across every borrower${anchor}.`;
   }
-  return asset === "GHO"
-    ? "Aave governance decides how it is set, the same for every account."
-    : `Aave sets it from how much of the ${asset} is lent out, across every borrower.`;
+  return asset === "GHO" ? null : `Aave sets it from how much of the ${asset} is lent out, across every borrower.`;
 }
 
 function aaveFamilyWords(note: RateStepNote): string {

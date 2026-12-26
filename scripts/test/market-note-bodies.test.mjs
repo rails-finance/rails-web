@@ -1,0 +1,65 @@
+// What the notes no saved page holds print once opened: a vault's terms (Aave's
+// and Morpho's), a Polaris position's PSM share, and the liquidations between two
+// touches of a stability-pool deposit. The rate notes' words are
+// market-note-words.test.mjs's. Run: npm test
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("market-note-bodies.dom.tsx")]);
+const skip = browser ? false : "no Chromium to launch";
+let page;
+before(async () => {
+  if (!browser) return;
+  ({ page } = await openPage(browser, { html: shell(""), js }));
+  await page.waitForSelector("#liquidationsShort [data-market-note]");
+});
+after(() => browser?.close());
+
+/** A row's body once opened. */
+async function body(id, at) {
+  await page.locator(`#${id} [aria-expanded=false]`).first().click();
+  const says = page.locator(`#${id}`).getByRole("button", { name: "what this note says" });
+  if (await says.count()) await says.click();
+  return (await page.locator(`#${id} ${at}`).first().innerText()).replace(/\s+/g, " ").trim();
+}
+
+const READ = "Read at block 23,000,000";
+const TERMS = {
+  sghoRate: "The rate the vault pays changed for every holder at once.",
+  cooldown: "The wait before a holder can redeem changed for everyone at once, from 1,728,000 seconds.",
+  unstakeWindow:
+    "The time a holder has to redeem after the cooldown changed for everyone at once, from 172,800 seconds.",
+  morphoFee: "The vault's share of the interest its markets earn changed for every holder at once.",
+  morphoName: "The vault's share token was named, for every holder at once.",
+  morphoSymbol: "The vault's share token was given its symbol, for every holder at once.",
+};
+for (const [id, says] of Object.entries(TERMS))
+  test(`${id}: the explanation, then the block`, { skip }, async () =>
+    assert.equal(await body(id, "[data-note-explanation]"), `${says} ${READ}`),
+  );
+
+test("psm: two sentences under the share's figures", { skip }, async () => {
+  assert.equal(
+    await body("psm", "[data-psm-gap] > :last-child"),
+    "Each PSM mint or redemption changes the collateral and debt of every open position in proportion. This position's share is added at its next event.",
+  );
+  assert.deepEqual(await page.locator("#psm [data-psm-gap-line] > .tabular-nums").allInnerTexts(), [
+    "+0.5 pETH",
+    "+900 USDp",
+    "+100 USDp",
+    "12",
+  ]);
+});
+
+const VALUED = "Each gain is valued at its liquidation's block price, in BOLD.";
+test("liquidations that add up to the touch say only what they are valued at", { skip }, async () => {
+  assert.equal(await body("liquidations", "[data-sp-liquidations] > :last-child"), VALUED);
+});
+
+test("liquidations that do not add up say by how much", { skip }, async () => {
+  assert.equal(
+    await body("liquidationsShort", "[data-sp-liquidations] > :last-child"),
+    `${VALUED} The touch on 1 Jul '25 wrote 5,800 BOLD burned and 3 rETH paid in; these liquidations account for all but 100 BOLD.`,
+  );
+});

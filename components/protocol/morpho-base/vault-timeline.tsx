@@ -516,7 +516,7 @@ function shareOfVaultRow(event: VaultHolderEvent, coords: VaultTimelineCoords, s
  *  The words and the receipt are built HERE and carried on the note, because
  *  what a performance fee or a rename MEANS is MetaMorpho's mechanic — see
  *  `VaultTermsNote` in lib/shared/market-note.ts. */
-function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNote[], shareUnit: string): MarketNote[] {
+export function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNote[], shareUnit: string): MarketNote[] {
   return vaultTermsNotes(
     notes,
     {

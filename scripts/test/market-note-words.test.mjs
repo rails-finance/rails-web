@@ -22,7 +22,7 @@ const WANT = {
   aaveSameDay: `The rate for borrowing USDT on Aave V3 Core fell between this position's borrow and its next event, both on 24 Jun 2025. ${LENT}`,
   aaveLive: `The rate for borrowing USDT on Aave V3 Core has risen since this position's borrow on 24 Jun 2025. ${LENT}`,
   aaveLiveFlat: `The rate for borrowing USDT on Aave V3 Core has not moved since this position's borrow on 24 Jun 2025. ${LENT}`,
-  gho: "The rate for borrowing GHO on Aave V3 Core fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025. Aave governance decides how it is set, the same for every account.",
+  gho: "The rate for borrowing GHO on Aave V3 Core fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025.",
   spark:
     "The APY for borrowing WETH on SparkLend fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025. SparkLend sets it from how much of the WETH is lent out, across every borrower.",
   sparkDai:
