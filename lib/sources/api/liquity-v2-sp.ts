@@ -227,10 +227,13 @@ export function liquityV2SpQuery(
  *  deposit", anything else a failure. */
 export class LiquityV2SpHttpError extends Error {
   readonly status: number;
-  constructor(status: number, statusText: string) {
+  /** Why the api refused, where its answer says (a branch whose replay does not hold). */
+  readonly reason: string | null;
+  constructor(status: number, statusText: string, reason: string | null = null) {
     super(`Liquity V2 deposit read failed: ${status} ${statusText}`);
     this.name = "LiquityV2SpHttpError";
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -247,8 +250,8 @@ export async function readLiquityV2Sp<T>(
   const url = `${opts.baseUrl ?? ""}${opts.api ?? "/api/liquity-v2"}/${route}?${liquityV2SpQuery(route, params)}`;
   const res = await fetch(url, { cache: "no-store", headers: opts.headers, signal: opts.signal });
   if (!res.ok) {
-    void res.body?.cancel().catch(() => undefined);
-    throw new LiquityV2SpHttpError(res.status, res.statusText);
+    const reason = ((await res.json().catch(() => null)) as { reason?: unknown } | null)?.reason;
+    throw new LiquityV2SpHttpError(res.status, res.statusText, typeof reason === "string" ? reason : null);
   }
   return scaleSpAnswer((await res.json()) as T);
 }

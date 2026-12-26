@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   spBranchCheck,
   spLiquidationNotes,
+  spLiquidationsMiss,
   spNotesOnRows,
   spResidualClause,
 } from "../../lib/liquity-v2/sp-liquidations.ts";
@@ -156,4 +157,13 @@ test("the residual clause: short, over, and opposite ways with each subject name
     r(String(-5n * E), String(2n * E)),
     "account for all but 0.2 rETH of the rETH paid in, and exceed the burn by 0.5 BOLD",
   );
+});
+
+test("a refusal that states its reason is not worth asking again; any other failure is, a 404 included", () => {
+  const e = (status, reason = null) => Object.assign(new Error("read failed"), { status, reason });
+  assert.equal(spLiquidationsMiss(e(503, "a touch shares transaction 0xb9dd")), "refused");
+  assert.equal(spLiquidationsMiss(e(404)), "failed");
+  assert.equal(spLiquidationsMiss(e(503)), "failed");
+  assert.equal(spLiquidationsMiss(e(500)), "failed");
+  assert.equal(spLiquidationsMiss(new TypeError("fetch failed")), "failed");
 });

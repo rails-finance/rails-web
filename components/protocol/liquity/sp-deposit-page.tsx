@@ -49,11 +49,14 @@ import { LiquityV2DepositEventCard } from "@/components/protocol/liquity/sp-even
 import { LiquityV2DepositFlowsNote, liquityV2DepositFlowsContent } from "@/components/protocol/liquity/sp-flows-note";
 import { LiquityV2DepositSinceTouchRow } from "@/components/protocol/liquity/sp-since-touch";
 import { SpOpenStretchLiquidations } from "@/components/protocol/liquity/sp-liquidations";
+import { SpLiquidationsUnread } from "@/components/protocol/liquity/sp-liquidations-unread";
 import {
   spBranchCheck,
   spLiquidationNotes,
   spNotesOnRows,
   statedWithdrawalBlock,
+  spLiquidationsMiss,
+  type SpLiquidationsRead,
 } from "@/lib/liquity-v2/sp-liquidations";
 import { fetchLiquityV2DepositChain, type LiquityV2DepositChain } from "@/lib/api/fetch-liquity-v2-sp-chain";
 import { spPoolOf, spWalletHref, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
@@ -168,11 +171,12 @@ export function SpDepositPage({
   }, [open, branch, depositor, dep]);
 
   // What each liquidation did to the deposit between its touches
-  // (/stability-pool/liquidations). Any answer but a 200 — the route absent
-  // on the api, a 503 before the capture has a tip or while the branch's
-  // replay does not hold — leaves the page as it is without it. A deployment
-  // whose record says it serves no such route reads nothing.
+  // (/stability-pool/liquidations). Where it gives none, the page stands
+  // without it and says so above the timeline (SpLiquidationsUnread). A
+  // deployment whose record says it serves no such route reads nothing.
   const [liqRead, setLiqRead] = useState<LiquityV2DepositLiquidationsResponse<string> | null>(null);
+  const [liqState, setLiqState] = useState<SpLiquidationsRead>("reading");
+  const [liqTries, setLiqTries] = useState(0);
   useEffect(() => {
     if (!dep.liquidations) return;
     let cancelled = false;
@@ -181,14 +185,19 @@ export function SpDepositPage({
       { collateralType: branch, wallet: depositor },
       api,
     )
-      .then((d) => !cancelled && Array.isArray(d?.stretches) && setLiqRead(d))
-      .catch(() => undefined);
+      .then((d) => {
+        if (cancelled) return;
+        if (!Array.isArray(d?.stretches)) return setLiqState("failed");
+        setLiqRead(d);
+        setLiqState("done");
+      })
+      .catch((e) => !cancelled && setLiqState(spLiquidationsMiss(e)));
     return () => {
       cancelled = true;
     };
     // `api` is the deployment's, fixed for the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branch, depositor, dep.liquidations]);
+  }, [branch, depositor, dep.liquidations, liqTries]);
   // The admin's withdrawal the page states: the answer's block where the
   // catalog's record names the same one (statedWithdrawalBlock).
   const withdrawnAt = statedWithdrawalBlock(
@@ -437,6 +446,15 @@ export function SpDepositPage({
             )}
             {(failed || pinnedUnread) && (
               <p className="text-sm text-rb-500">The operations could not be read just now.</p>
+            )}
+            {!onEventPage && (
+              <SpLiquidationsUnread
+                read={liqState}
+                ask={() => {
+                  setLiqState("asking");
+                  setLiqTries((n) => n + 1);
+                }}
+              />
             )}
             {pinnedWaits ? (
               <DetailBodySkeleton />
