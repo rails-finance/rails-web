@@ -23,6 +23,7 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
+import { StandingMore } from "@/components/shared/standing-more";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -621,6 +622,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     ) : (
                       (summary ?? <FirstViewSummary slots={slots} />)
                     )}
+                    <StandingMore />
                   </p>
                   {note && (
                     <div className="mt-3" data-first-view-note="">

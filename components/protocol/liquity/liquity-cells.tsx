@@ -5,7 +5,7 @@
 // (components/shared/event-cells.tsx). The figures are the generator's
 // (lib/liquity/event-prose.ts `liquityL2`); the receipts are built here.
 
-import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
+import { collUsdAfterProv, priceNoteAt, productRow } from "@/components/protocol/liquity/read-after";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
@@ -159,12 +159,7 @@ export function useLiquityCells({
   // price — and the USD / ratio derived from it — is chain-derived. (On the
   // live-chain source lane collPrice is 0, so these
   // gate out rather than assert an unpriced figure.)
-  // Named by its source and this event's block (ui-jobs 743); an event with
-  // no block names none and is not complete.
-  const priceNote =
-    blockNumber != null
-      ? `${liquityV2PriceNote(collSym)}, at block ${blockNumber.toLocaleString("en-US")}`
-      : `Not complete: ${liquityV2PriceNote(collSym)}, at a block this read does not name`;
+  const priceNote = priceNoteAt(collSym, blockNumber);
   const priceInput =
     collPrice > 0
       ? [
@@ -399,24 +394,7 @@ export function useLiquityCells({
       "rate",
     ),
   };
-  const usdAfterProv: Provenance | undefined =
-    collPrice > 0
-      ? {
-          kind: "chain-derived",
-          summary: `Collateral value (after) in USD. The collateral after this event times Liquity's price for ${collSym} at this block, as the rows show them.`,
-          formula: "collateral × price",
-          inputs: [
-            {
-              label: "collateral",
-              value: `${amountText(l2.coll.after)} ${collSym}`,
-              kind: "chain",
-              note: "after",
-            },
-            ...priceInput.map((p) => ({ ...p, value: priceText(collPrice) })),
-            { ...productRow(l2.coll.after, collPrice), label: "collateral × price" },
-          ],
-        }
-      : undefined;
+  const usdAfterProv = collUsdAfterProv(collSym, l2.coll.after, collPrice, blockNumber);
   const usdBeforeProv: Provenance | undefined =
     collPrice > 0
       ? {
@@ -1050,12 +1028,7 @@ export function useLiquityCells({
           : {
               text: afterCollInUsd > 0 ? sheetUsd(afterCollInUsd) : "$0",
               cents: afterCollInUsd,
-              // No price and no collateral: the zero under a dollar receipt.
-              info: usdAfterProv ?? {
-                kind: "derived",
-                summary: `Collateral value (after) in USD. The Trove holds no ${collSym} after this event.`,
-                inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
-              },
+              info: usdAfterProv,
             },
       totalAmount: { text: formatColl(collAfter), symbol: collSym, info: collAfterProv },
       totalTip: TIP.collTotal,
@@ -1397,19 +1370,6 @@ export function useLiquityCells({
     };
   });
   return { cells, sheet };
-}
-
-/** An amount × price row: the product of the two as shown, to the cent, and
- *  the face the sheet prints it as (ui-jobs 743). */
-function productRow(amount: number, price: number) {
-  const cents = shownUsd(Math.abs(amount), price);
-  return {
-    label: "amount × price",
-    value: formatUsdValue(cents),
-    kind: "derived" as const,
-    step: true as const,
-    note: `to the cent, shown as ${sheetUsd(cents)}`,
-  };
 }
 
 /** A token amount's dollars at a price, as the rows show them, to the cent. */

@@ -639,9 +639,9 @@ function historyFacts(
 /** A closed or liquidated Trove's slots (Miles, 17 Dec 2026): its outcome in
  *  the glance's place, its peaks as muted headlines, and four lifetime
  *  facts in the open figures' places (Open for for LTV, Last rate for the
- *  rate, Redemptions or Collateral seized for the drop, Interest paid for
- *  the yearly interest); and `ending`, how and when it ended, which closes
- *  its history. Null for an open Trove. */
+ *  rate, Redemptions or Collateral seized for the drop, Interest and fees
+ *  paid for the yearly interest); and `ending`, how and when it ended, which
+ *  closes its history. Null for an open Trove. */
 function closedSlots({
   trove,
   events,

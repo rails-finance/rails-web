@@ -15,6 +15,7 @@
 // flows panel hands its bars and charts to the pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
 // server's render, `useEventPane` is null and each draws as before.
 
+import type { AfterEvent } from "@/lib/shared/after-event";
 import {
   createContext,
   useCallback,
@@ -76,7 +77,8 @@ export type PaneSlot =
   | "activity"
   | "explanation"
   | "figures"
-  | "standing";
+  | "standing"
+  | "more";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -150,6 +152,10 @@ interface PaneState {
   matches: ReadonlySet<number> | "unread" | null;
   /** The market notes the list shows. */
   notes: readonly PaneNote[];
+  /** The position right after the selected event, which the Chart tab draws in
+   *  place of the day's close (chart-after.tsx); null where the page reads
+   *  none. */
+  after: AfterEvent | null;
   /** What draws the place line: the strip where the page has one, else the
    *  list (pane-place-line.tsx). */
   placeBy: "strip" | "list" | null;
@@ -208,9 +214,6 @@ export interface EventPane {
   /** Puts an event's row at the line, for a link that landed on it, and holds
    *  it there while the page above settles. */
   land: (eventId: string) => void;
-  /** Before rows are hidden from a row's control: the page keeps its
-   *  row, or goes to the nearest left, which takes the focus. */
-  keepRow: () => void;
   get: () => PaneState;
   /** `tab` asks for a tab. */
   set: (patch: Partial<Omit<PaneState, "asked">>) => void;
@@ -238,6 +241,7 @@ function createPane(still = false): EventPane {
     noMatch: null,
     matches: null,
     notes: [],
+    after: null,
     placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
@@ -272,7 +276,6 @@ function createPane(still = false): EventPane {
     seekCard: () => {},
     step: () => {},
     land: () => {},
-    keepRow: () => {},
     get: () => state,
     set: (patch) => {
       const asked = patch.tab ?? state.asked;

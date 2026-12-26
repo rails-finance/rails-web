@@ -58,6 +58,7 @@ import {
   SegmentTipBody,
   SegmentPanelBody,
   type PanelPart,
+  FlowsAfterContext,
 } from "@/components/shared/lifetime-flows-tip";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -89,6 +90,7 @@ import {
   shownValue,
 } from "@/lib/shared/flows-timeline";
 import { isBusy } from "@/lib/shared/flows-busy";
+import { sideAfter } from "@/lib/shared/after-event";
 import {
   AxisLabels,
   BusyFlows,
@@ -872,7 +874,9 @@ function PlainBars({
   const [open, setOpen] = useState<OpenPanel>(null);
   const reduced = useReducedMotion();
   const motion = reduced ? "" : "transition-all duration-200 ease-out";
+  const after = useContext(FlowsAfterContext);
   const s = stateAt(model, stop);
+  if (after) for (const sd of ["collateral", "debt"] as const) s[sd] = sideAfter(s[sd], after.sides[sd].usd);
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const keyItems = useMemo(() => keyHatches(keyOf), [keyOf]);

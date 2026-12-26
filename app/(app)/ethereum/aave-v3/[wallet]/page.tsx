@@ -136,7 +136,9 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     // Under the position page's fixture the client reads nothing keyed on
     // the page's address (components/shared/page-fixture.tsx); a rail-map
     // `?fixture=` over a live account reads as before.
-    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+    <PageFixtureProvider
+      value={fixture && fixtureName ? { name: fixtureName, positionStates: fixture.positionStates } : null}
+    >
       <PositionReadProvider
         focus={{ source: tail.position }}
         key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}

@@ -134,7 +134,7 @@ export const STANDARD_ROWS = {
   S130: "Price row: gas paid, collateral price, BOLD price chip, redemption outcome",
   S131: "Redeemer note under the grid",
   S132: 'Event learn-more "?" in the footer',
-  S133: "Row ⋮: View event page, Copy transaction hash, Hide this type",
+  S133: "Row ⋮: View event page, Copy transaction hash",
   S134: "Unread token decimals notice",
   S135: "Open state remembered per event",
   S136: "Event page body",

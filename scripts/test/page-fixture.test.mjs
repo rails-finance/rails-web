@@ -79,43 +79,43 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     if (/return MakerVaultPage\(/.test(s)) continue;
     // Aave V3's event page draws the position's page, which mounts the context.
     if (/import AaveV3PositionPage from "\.\.\/\.\.\/page"/.test(s)) {
-      assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/aave-v3/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Compound V3's event route hands the account's page to compoundEventToPosition, which draws it.
     if (/return compoundEventToPosition\(CompoundPositionPage, props\)/.test(s)) {
       assert.match(
         src("app/(app)/ethereum/compound-v3/[market]/[wallet]/page.tsx"),
-        /<PageFixtureProvider value=\{/,
+        /<PageFixtureProvider\s+value=\{/,
         p,
       );
       continue;
     }
     // Compound V2's event route draws the account's page, which mounts the context.
     if (/return CompoundV2PositionPage\(/.test(s)) {
-      assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Alchemix's event route draws the position's page, whose route module mounts the context.
     if (/return EthereumAlchemixPositionPage\(/.test(s)) {
-      assert.match(src("lib/alchemix/position-route.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("lib/alchemix/position-route.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Moonwell's event route draws the account's page, which mounts the context.
     if (/return MoonwellPositionPage\(/.test(s)) {
-      assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Frankencoin's event route draws the position's page, which mounts the context.
     if (/return FrankencoinPositionPage\(/.test(s)) {
-      assert.match(src("app/(app)/ethereum/frankencoin/[position]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/frankencoin/[position]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Dolomite's event route draws the account's page, which mounts the context.
     if (/return DolomitePositionPage\(/.test(s)) {
       assert.match(
         src("app/(app)/ethereum/dolomite/[owner]/[accountNumber]/page.tsx"),
-        /<PageFixtureProvider value=\{/,
+        /<PageFixtureProvider\s+value=\{/,
         p,
       );
       continue;
@@ -124,28 +124,28 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     if (/return AaveV4SpokePage\(/.test(s)) {
       assert.match(
         src("app/(app)/ethereum/aave-v4/spoke/[spoke]/[wallet]/page.tsx"),
-        /<PageFixtureProvider value=\{/,
+        /<PageFixtureProvider\s+value=\{/,
         p,
       );
       continue;
     }
     // Lido Lend's event route draws the position's page, which mounts the context.
     if (/return LidoLendPositionPage\(/.test(s)) {
-      assert.match(src("app/(app)/ethereum/lido-lend/[positionId]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/lido-lend/[positionId]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // LlamaLend's event route draws the position's page, which mounts the context.
     if (/return LlamalendPositionPage\(/.test(s)) {
       assert.match(
         src("app/(app)/ethereum/llamalend/[controller]/[user]/page.tsx"),
-        /<PageFixtureProvider value=\{/,
+        /<PageFixtureProvider\s+value=\{/,
         p,
       );
       continue;
     }
     // f(x)'s event route draws the position's page, which mounts the context.
     if (/return FxPositionPage\(/.test(s)) {
-      assert.match(src("app/(app)/ethereum/fx/[position]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      assert.match(src("app/(app)/ethereum/fx/[position]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Fluid's event route draws the position's page, which mounts the context.
@@ -155,9 +155,9 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     }
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
-    assert.match(s, /<PageFixtureProvider value=\{/, p);
+    assert.match(s, /<PageFixtureProvider\s+value=\{/, p);
   }
-  assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider value=\{lidoLendFixtures\(\)/);
+  assert.match(src("app/(app)/ethereum/lido-lend/layout.tsx"), /<PageFixtureProvider\s+value=\{lidoLendFixtures\(\)/);
 });
 
 test("Morpho: the banner reads the context, set only once the file was read", () => {

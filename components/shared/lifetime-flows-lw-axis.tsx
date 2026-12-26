@@ -35,6 +35,9 @@ export interface FlowsLwDots {
   price: number | null;
   level: number | null;
   warn: number | null;
+  /** Where the lines stand on the cursor, where the dots are an event's and
+   *  not the day's close: a ring on each. */
+  line?: { collateral: number | null; debt: number | null } | null;
 }
 export interface FlowsLwApi {
   /** Brings an absolute day's close into the window, where it lies outside or

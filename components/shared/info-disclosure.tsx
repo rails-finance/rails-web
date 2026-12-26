@@ -1,6 +1,7 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useEscapeClose } from "@/components/shared/use-escape-close";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 
@@ -283,6 +284,10 @@ export interface InfoTabsDisclosureProps {
    *  the (i), the chevron after it and the free space after that, and
    *  `rowExtra` stands at the row's right end. */
   rowToggle?: boolean;
+  /** The end of a paragraph the first tab follows on from: its button is drawn
+   *  there as the words "More" and "Less" with the chevron, in place of the
+   *  (i) row. */
+  moreAt?: HTMLElement | null;
 }
 
 /** The row's tones: muted at rest, foreground while either half of the
@@ -313,7 +318,9 @@ export function InfoTabsDisclosure({
   anatomy,
   bare,
   rowToggle,
+  moreAt,
 }: InfoTabsDisclosureProps) {
+  const paneId = useId();
   const open = tabs.find((t) => t.key === openTab) ?? null;
   const openIndex = open ? tabs.indexOf(open) : -1;
   const pane = bare
@@ -339,7 +346,28 @@ export function InfoTabsDisclosure({
 
   return (
     <div className={className}>
-      {rowToggle && first ? (
+      {moreAt && first ? (
+        createPortal(
+          <button
+            ref={(el) => {
+              if (el) buttons.current.set(first.key, el);
+              else buttons.current.delete(first.key);
+            }}
+            type="button"
+            data-anatomy={anatomy}
+            data-more-toggle=""
+            onClick={toggleFirst}
+            aria-expanded={open?.key === first.key}
+            aria-controls={paneId}
+            aria-label={`${open?.key === first.key ? "Less" : "More"} ${first.label}`}
+            className="focus-ring group/more relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm font-medium text-foreground after:absolute after:-inset-x-2 after:-inset-y-1 after:content-['']"
+          >
+            {open?.key === first.key ? "Less" : "More"}
+            <DiscChevron isOpen={open?.key === first.key} />
+          </button>,
+          moreAt,
+        )
+      ) : rowToggle && first ? (
         // The event card's row. The chevron follows the (i) inside the
         // toggle (ui-jobs 295), and the toggle spans the free space after
         // them; `rowExtra` (the card's action) stands at the right end as a
@@ -447,7 +475,12 @@ export function InfoTabsDisclosure({
         // visible. Hidden content still registers its <Prov> values.
         // data-prov-exempt: the pane is editorial (explanations, footer) or
         // receipts chrome — never a stat surface the coverage tripwire owns.
-        <div className={open ? pane : "hidden"} data-prov-exempt="" data-anatomy={anatomy}>
+        <div
+          id={moreAt ? paneId : undefined}
+          className={open ? pane : "hidden"}
+          data-prov-exempt=""
+          data-anatomy={anatomy}
+        >
           {tabs.map((t) => (
             <div key={t.key} className={open?.key === t.key ? paneBody : "hidden"}>
               {t.content}

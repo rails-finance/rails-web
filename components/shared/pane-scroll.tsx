@@ -192,8 +192,6 @@ export function usePaneScroll<R>({
     left.current = null;
     let stopped = 0;
     let stopping = 0;
-    // A row's control is hiding rows: the row it leaves takes the focus.
-    let hiding = false;
     let frame = 0;
     let rest = 0;
     let quiet = 0;
@@ -543,9 +541,6 @@ export function usePaneScroll<R>({
       lead = "scroll";
       remeasure.current();
     };
-    pane.keepRow = () => {
-      hiding = true;
-    };
     const aimFor = (i: number | null) => {
       aim = i;
       window.clearTimeout(aimed);
@@ -673,7 +668,7 @@ export function usePaneScroll<R>({
     // The list's rows changed (a filter): the page keeps its date.
     hold.current = () => {
       aim = null;
-      if (stay && !hiding) {
+      if (stay) {
         const { event } = stay;
         const { rows, rowAnchor } = live.current;
         if (rows.some((r) => rowAnchor(r).ids.includes(event))) return;
@@ -683,17 +678,6 @@ export function usePaneScroll<R>({
       const row = at ? cards.indexOf(at) : -1;
       const ids = events[row];
       const { rows, rowAnchor } = live.current;
-      if (hiding && ids) {
-        const { from, to } = places[row];
-        const anchors = rows.map(rowAnchor);
-        const off = (a: RowAnchor) => Math.max(0, from - a.top, a.bottom - to);
-        const next =
-          anchors.find((a) => a.ids.includes(ids[0])) ??
-          anchors.reduce<RowAnchor | null>((best, a) => (best && off(best) <= off(a) ? best : a), null);
-        kept = next?.ids[0] ?? null;
-        into = 0;
-        return;
-      }
       if (day == null || lead !== "scroll") return;
       wanted = day;
       const now = ids && rows.map((r) => rowAnchor(r).ids).find((r) => r.includes(ids[0]));
@@ -727,13 +711,7 @@ export function usePaneScroll<R>({
         if (map && j >= 0) {
           wanted = null;
           mark(j);
-          // Above the docked strip the page stands still.
-          if (!hiding || docked()) goTo(map.rows[j].y + into, false);
-          if (hiding)
-            [...cards[j].querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']")]
-              .find((c) => c.getClientRects().length > 0)
-              ?.focus({ preventScroll: true });
-          hiding = false;
+          goTo(map.rows[j].y + into, false);
           return;
         }
       }
@@ -924,7 +902,6 @@ export function usePaneScroll<R>({
       pane.seekCard = () => {};
       pane.step = () => {};
       pane.land = () => {};
-      pane.keepRow = () => {};
       goOn.current = () => {};
       dropWait.current = () => {};
       // A list with no rows holds no place: the page is at today.

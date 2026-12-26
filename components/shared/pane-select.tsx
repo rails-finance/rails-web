@@ -147,8 +147,6 @@ export function usePaneSelect<R>({
     };
     // A link's event, kept in view until the reader moves the page.
     let landed = false;
-    // A row's control is hiding rows: the row it leaves takes the focus.
-    let hiding = false;
     // A drag past the rows drawn: the day its row waits for, until it is let go.
     let ahead: number | null = null;
     // A day older than every row in the list, where the strip stands alone.
@@ -681,10 +679,6 @@ export function usePaneSelect<R>({
       landed = true;
       reveal("instant");
     };
-    pane.keepRow = () => {
-      ask();
-      hiding = true;
-    };
 
     // The filters changed: a step or a jump still waiting is not taken, and the
     // row chosen before it stays.
@@ -726,11 +720,7 @@ export function usePaneSelect<R>({
       if (own >= 0) {
         // Its row is in the new list, out of the rows drawn.
         if (near?.current && !isDrawn(own)) {
-          waiting = () => {
-            changed.current();
-            if (hiding) reveal();
-            hiding = false;
-          };
+          waiting = () => changed.current();
           near.current.draw(own);
         }
         return;
@@ -744,12 +734,6 @@ export function usePaneSelect<R>({
       }
       const left = list.filter((c) => c.seat == null);
       choose(left.find((c) => c.day <= by) ?? left.at(-1));
-      if (!hiding) return;
-      hiding = false;
-      reveal();
-      [...(at?.querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']") ?? [])]
-        .find((c) => c.getClientRects().length > 0)
-        ?.focus({ preventScroll: true });
     };
 
     // Rows near the window were drawn or left: what waited for one goes on.
@@ -862,7 +846,6 @@ export function usePaneSelect<R>({
       pane.seekCard = () => {};
       pane.step = () => {};
       pane.land = () => {};
-      pane.keepRow = () => {};
       pane.setGlide(null, "scroll");
       pane.set({
         card: null,

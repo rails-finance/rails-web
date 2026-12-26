@@ -289,6 +289,8 @@ type Dot = {
   value: number | null;
   color: string;
   bare?: boolean;
+  /** A ring where the line stands, under a dot that stands off it. */
+  ring?: boolean;
 };
 const dotY = (d: Dot): number | null => {
   if (d.value == null) return 0;
@@ -370,9 +372,20 @@ export class ScrubberMark implements ISeriesPrimitive<Time> {
       if (x < -1 || x > mediaSize.width + 1) return;
       c.fillStyle = colors.fg;
       c.fillRect(Math.round(x) - 0.5, 0, 1, mediaSize.height);
-      for (const d of this.dots) {
+      // The rings first: a dot on the line covers its own.
+      for (const d of [...this.dots].sort((a, b) => Number(!!b.ring) - Number(!!a.ring))) {
         const y = d.bare ? null : dotY(d);
         if (y == null) continue;
+        if (d.ring) {
+          c.beginPath();
+          c.arc(x, y, 3, 0, Math.PI * 2);
+          c.fillStyle = colors.bg;
+          c.fill();
+          c.lineWidth = 1.5;
+          c.strokeStyle = d.color;
+          c.stroke();
+          continue;
+        }
         c.beginPath();
         c.arc(x, y, 3.5, 0, Math.PI * 2);
         c.fillStyle = d.color;
@@ -750,6 +763,11 @@ export function LifetimeFlowsLw({
           color: cs[k],
           ...(v[k] == null ? { value: lastFigure(scale, k, day), via: areas, bare: true } : { value: v[k] }),
         }));
+        // After the sides' dots, whose order the labels go by.
+        valuePanes[i].forEach((k, j) => {
+          const on = v.line?.[k];
+          if (on != null) m.dots.push({ series: areas[j], color: cs[k], value: on, ring: true });
+        });
       });
       if (marks.current.price && priced)
         marks.current.price.dots = [
@@ -1516,6 +1534,8 @@ export function LifetimeFlowsLw({
     at.price,
     at.level,
     at.warn,
+    at.line?.collateral,
+    at.line?.debt,
     colors,
     ready,
     priced,
