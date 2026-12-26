@@ -17,6 +17,8 @@
 // so rather than passing.
 //
 // Run: BASE=http://localhost:3471 node scripts/verify/verify-market-note-rows.mjs
+// SAMPLE=1 runs every check on the Aave V3 sample `notes-groups` in place of
+// the two live pages, and fails on any /api request.
 
 import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "./lib/browser.mjs";
@@ -25,8 +27,15 @@ import { BASE } from "./lib/host.mjs";
 import { marketNoteCount, openedNote } from "./lib/market-notes.mjs";
 import { notChecked, passExit } from "./lib/shown-chains.mjs";
 
+const SAMPLE = process.env.SAMPLE === "1";
+const SAMPLE_URL = `${BASE}/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=notes-groups`;
 const VAULT_A = "28699";
-const URL_A = `${BASE}/ethereum/makerdao/${VAULT_A}`;
+const URL_A = SAMPLE ? SAMPLE_URL : `${BASE}/ethereum/makerdao/${VAULT_A}`;
+const KIND = SAMPLE
+  ? "[A-Za-z0-9-]+ (borrow|supply) rate (increased|decreased|adjusted)"
+  : "Stability fee (increased|decreased|adjusted)";
+/** The /api requests a sample page made, each refused. */
+const asked = [];
 
 let failures = 0;
 let checked = 0;
@@ -41,6 +50,11 @@ const browser = await chromium.launch();
 async function open(width, url = URL_A) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await ctx.newPage();
+  if (SAMPLE)
+    await page.route(/\/api\//, (route) => {
+      asked.push(new URL(route.request().url()).pathname);
+      return route.abort();
+    });
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.locator("[data-timeline-rows-drawn]").first().waitFor({ state: "attached", timeout: 120000 });
   await page.locator("[data-event-id]").first().waitFor({ state: "visible", timeout: 120000 });
@@ -55,11 +69,15 @@ async function open(width, url = URL_A) {
   return { ctx, page };
 }
 /** The notes the drawn rows stand for: a lone row is one, a run row its
- *  count chip's, a live card's lines are rows of their own. */
+ *  count chip's; a live card's lines are rows of their own, or, drawn in the
+ *  pane, the card's count. */
 const rowNotes = (page) =>
   page.evaluate(
     () =>
-      [...document.querySelectorAll("[data-market-note]")].filter((e) => !e.closest("[data-market-note-run]")).length +
+      [...document.querySelectorAll("[data-market-note]")].filter(
+        (e) => !e.closest("[data-market-note-run], [data-pane-body]"),
+      ).length +
+      [...document.querySelectorAll("[data-note-lines]")].reduce((n, e) => n + Number(e.dataset.noteLines), 0) +
       [...document.querySelectorAll("[data-market-note-run] [data-group-count]")].reduce(
         (n, e) => n + Number(e.getAttribute("data-group-count")),
         0,
@@ -98,7 +116,7 @@ console.log(`Market notes — against ${BASE}\n`);
   const row = page.locator("[data-market-note]:not([data-market-note-run] [data-market-note])").first();
   const id = await row.getAttribute("data-market-note");
   const head = ((await row.locator("[data-head-kind]").first().textContent()) ?? "").trim();
-  check("2. the row's head names its kind in words", /^Stability fee (increased|decreased|adjusted)$/.test(head), head);
+  check("2. the row's head names its kind in words", new RegExp(`^${KIND}$`).test(head), head);
   const flank = await row.evaluate((el) => {
     const r = el.querySelector("[data-spine-rate]");
     return { dir: r?.getAttribute("data-spine-rate") ?? null, text: r?.textContent?.trim() ?? "" };
@@ -160,7 +178,7 @@ console.log(`Market notes — against ${BASE}\n`);
   await openAxis(page, "Type");
   const keys = [...new Set((await axisOptions(page)).map((o) => o.key))];
   await closeAxis(page, "Type");
-  await page.goto(`${URL_A}?hide=${encodeURIComponent(keys.join(","))}`, {
+  await page.goto(`${URL_A}${SAMPLE ? "&" : "?"}hide=${encodeURIComponent(keys.join(","))}`, {
     waitUntil: "domcontentloaded",
     timeout: 180000,
   });
@@ -180,11 +198,7 @@ console.log(`Market notes — against ${BASE}\n`);
   const run = page.locator("[data-market-note-run]").first();
   if ((await run.count()) > 0) {
     const runHead = ((await run.locator("[data-head-kind]").first().textContent()) ?? "").trim();
-    check(
-      "6b. a run's head names the kind and its count",
-      /^Stability fee (increased|decreased|adjusted)\d+$/.test(runHead),
-      runHead,
-    );
+    check("6b. a run's head names the kind and its count", new RegExp(`^${KIND}\\d+$`).test(runHead), runHead);
     await run.locator('[role="button"][aria-expanded]').first().click();
     await page.waitForTimeout(400);
     const lines = run.locator("[data-market-note]");
@@ -213,12 +227,14 @@ console.log(`Market notes — against ${BASE}\n`);
   const drawn = await rowNotes(page);
   check("7b. at rest the phone draws every note's row", total > 0 && drawn === total, `${drawn} of ${total}`);
   const row = page.locator("[data-market-note]").first();
-  await row.locator(".pane-row-title").click();
+  // A card of the list beside a pane or over its sheet; elsewhere it opens in place.
+  const card = (await row.getAttribute("data-pane-card")) !== null;
+  await (card ? row.locator(".pane-row-title") : row.getByRole("button", { expanded: false }).first()).click();
   await page.waitForTimeout(400);
   const swOpen = await page.evaluate(() => document.documentElement.scrollWidth);
   check(
-    "7d. a tap chooses the row, still no horizontal scroll",
-    (await row.getAttribute("data-pane-at")) !== null && swOpen <= 390,
+    `7d. a tap ${card ? "chooses" : "opens"} the row, still no horizontal scroll`,
+    (await row.getAttribute(card ? "data-pane-at" : "data-market-note-open")) !== null && swOpen <= 390,
     `scrollWidth ${swOpen}`,
   );
   await ctx.close();
@@ -229,7 +245,9 @@ console.log(`Market notes — against ${BASE}\n`);
 // 2023, carries one live rate note per side. They stand in the head slot as ONE
 // card: one spine node, one line per note, each line opening to that note's
 // panel. The number of lines is read off the page, never pinned.
-const URL_GROUP = `${BASE}/ethereum/aave-v3/0xf2e7fd6c7ac39165a428245f15da6487ce04270a?market=core`;
+const URL_GROUP = SAMPLE
+  ? SAMPLE_URL
+  : `${BASE}/ethereum/aave-v3/0xf2e7fd6c7ac39165a428245f15da6487ce04270a?market=core`;
 for (const width of [1280, 390]) {
   const { ctx, page } = await open(width, URL_GROUP);
   const card = page.locator("[data-live-note-group]");
@@ -265,21 +283,19 @@ for (const width of [1280, 390]) {
     (await first.getAttribute("data-market-note-open")) !== null &&
       (await page.locator("[data-pane-body] [data-market-note-open]").count()) === 1,
   );
-  const info = first.getByRole("button", { name: /how this note was derived/i });
-  await info.click();
-  await page.waitForTimeout(200);
-  const infoOpen = (await info.getAttribute("aria-expanded")) === "true";
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(250);
+  const how = first.locator("[data-note-explanation]");
+  const said = (await how.count()) === 1 ? (await how.innerText()).trim() : "";
   check(
-    `9b. (${width}) the line's (i) opens, and Escape closes it`,
-    infoOpen && (await info.getAttribute("aria-expanded")) === "false",
+    `9b. (${width}) the open line says how its note was derived, with no (i) to press`,
+    said.length > 40 && (await first.getByRole("button", { name: /how this note was derived/i }).count()) === 0,
+    said.slice(0, 120),
   );
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   check(`9c. (${width}) no horizontal scroll`, sw <= width, `scrollWidth ${sw}`);
   await ctx.close();
 }
 
+if (SAMPLE) check("10. the sample page asked for nothing", asked.length === 0, [...new Set(asked)].join(", "));
 await browser.close();
 const code = failures ? 1 : passExit(checked);
 if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);

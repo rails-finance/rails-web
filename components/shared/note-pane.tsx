@@ -3,7 +3,7 @@
 // A market note chosen on a timeline beside a pane (note-row-shell.tsx): its
 // words, its figures and its explanation in the pane's slots, as an event's
 // are (event-card.tsx), and under them the position's balances at that moment,
-// from the page's flow model. The note reads nothing itself.
+// from the page's flow model. The note reads nothing.
 
 import { createContext, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";

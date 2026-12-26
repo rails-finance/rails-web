@@ -51,7 +51,8 @@ export interface NoteRowShellProps {
   /** How this row is found on the page: the attribute the wrapper carries and
    *  its value. The shell adds `<attr>-open` alongside it while the body is
    *  open, so a verifier can read both the row and its state. */
-  marker: { attr: string; value: string };
+  /** `notes`: how many the card stands for, where its lines draw in the pane. */
+  marker: { attr: string; value: string; notes?: number };
   /** The header panel's content — the marks and figures, laid out by the row.
    *  Sits in the padded flex row the chevron shares. */
   header: ReactNode;
@@ -130,6 +131,7 @@ function NoteCard({
       <div
         data-note-shell=""
         {...{ [marker.attr]: marker.value, [`${marker.attr}-open`]: chosen ? "" : undefined }}
+        data-note-lines={marker.notes}
         data-anatomy="L7"
         className={`spine-row evt-row evt-row-target spine-seg pane-row relative ${scale.cardRounded}`}
         data-pane-card={id}

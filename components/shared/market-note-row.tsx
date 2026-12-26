@@ -625,7 +625,7 @@ function NoteDerivation({ body }: { body: NoteBody }) {
 /** The note's explanation in the pane: what the stretch is, then the (i)'s. */
 function NoteExplanation({ body }: { body: NoteBody }) {
   return (
-    <div className="space-y-2 leading-relaxed text-rb-500">
+    <div className="space-y-2 leading-relaxed text-rb-500" data-note-explanation="">
       {body.intro && (
         <p>
           {body.intro.lead}
@@ -710,7 +710,7 @@ export function LiveNoteGroupRow({
         icon="market"
         isLast={isLast}
         label={`${LIVE_GROUP_TITLE}, ${changesWord(group.notes.length)}`}
-        marker={{ attr: "data-live-note-group", value: group.id }}
+        marker={{ attr: "data-live-note-group", value: group.id, notes: group.notes.length }}
         spine={{ actor: noteActor(group), noteGlyph: noteGlyphOf(group) }}
         header={LIVE_GROUP_TITLE}
         when={{

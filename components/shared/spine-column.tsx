@@ -1737,6 +1737,7 @@ export function SpineColumn({
         className={`spine-pill-word text-sm font-medium leading-5 ${PILL_TONE[pill.tone]}`}
         data-t1-word=""
         {...(pill.adverse ? { "data-adverse-word": "" } : {})}
+        {...(/^\d+ × /.test(pill.words) ? { "data-prov-exempt": "" } : {})}
       >
         {pill.words}
       </span>

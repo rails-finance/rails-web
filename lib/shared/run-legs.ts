@@ -32,7 +32,7 @@ export function eachWay<
       .sort((a, b) => b.value - a.value)
       .map(({ verb, value, digits }) => {
         const word = verb[0].toUpperCase() + verb.slice(1);
-        // The index counts the asset's rows, not each way's.
+        // The index's count is of the asset's rows, both ways together.
         return { ...s, verb: word, provWhat: word, value, digits, count: undefined, bothWays: undefined };
       });
   });
