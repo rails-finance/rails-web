@@ -63,12 +63,14 @@ import type {
 } from "lightweight-charts";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
 import { OldPriceTip, oldLineTip } from "@/components/shared/flow-old-price";
-import type {
-  FlowsLwApi,
-  FlowsLwAxis,
-  FlowsLwDots,
-  FlowsLwLink,
-  FlowsLwView,
+import {
+  AXIS_DAY_HALF,
+  axisDayX,
+  type FlowsLwApi,
+  type FlowsLwAxis,
+  type FlowsLwDots,
+  type FlowsLwLink,
+  type FlowsLwView,
 } from "@/components/shared/lifetime-flows-lw-axis";
 import { flowsBounds } from "@/lib/shared/flows-combined";
 import type { LineScale, PriceScale } from "@/components/shared/lifetime-flows-combined";
@@ -564,6 +566,9 @@ export interface LifetimeFlowsLwProps {
   valueHeight?: number;
   /** The day's line runs on over the time axis, to what stands under it. */
   stem?: boolean;
+  /** The cursor's day stands as a label on the time axis (`axisDayX`), and the
+   *  dates it would run into are left out. */
+  axisDay?: boolean;
   /** The cursor's figures as labels on the scales, in place of a tip's: each
    *  side's on the value scale (`value`), the price's and the level's on the
    *  price scale. The scale is as wide as the widest of `texts`, so the plot
@@ -579,6 +584,10 @@ export interface LifetimeFlowsLwProps {
    *  grid and window through the link, sent on every new grid. */
   onLink?: (link: FlowsLwLink | null) => void;
 }
+
+/** Half an axis date's width, and the room between one and the day's label. */
+const AXIS_DATE_HALF = 20;
+const AXIS_DATE_ROOM = 4;
 
 export function LifetimeFlowsLw({
   model,
@@ -601,6 +610,7 @@ export function LifetimeFlowsLw({
   scaleLabels = null,
   valueHeight,
   stem = true,
+  axisDay = false,
   onLink,
 }: LifetimeFlowsLwProps) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -993,7 +1003,7 @@ export function LifetimeFlowsLw({
         lockVisibleTimeRangeOnResize: true,
         minBarSpacing: 0.05,
         maxBarSpacing: 60,
-        tickMarkFormatter: (t: Time, type: number) => lwTickLabel(t, type),
+        tickMarkFormatter: (t: Time, type: number) => (underDay.current(t as number) ? "" : lwTickLabel(t, type)),
       },
       localization: {
         locale: "en-GB",
@@ -1553,6 +1563,23 @@ export function LifetimeFlowsLw({
   const g = grid;
   const cx = c && g ? xOf(c, g, closeTs(Math.min(cursorDay, today))) : null;
   const pw = c?.timeScale().width() ?? 0;
+  // The library keeps each date's text, so it is asked for them again wherever
+  // the label or the dates have moved.
+  const dayX = axisDay && cx != null && pw > 0 ? axisDayX(cx, pw) : null;
+  const underDay = useRef<(t: number) => boolean>(() => false);
+  underDay.current = (t) => {
+    const x = dayX != null && c && g ? xOf(c, g, t) : null;
+    if (x == null) return false;
+    // The library draws the first and last dates whole, inside the plot.
+    const drawn = Math.max(AXIS_DATE_HALF, Math.min(pw - AXIS_DATE_HALF, x));
+    return Math.abs(drawn - dayX!) < AXIS_DAY_HALF + AXIS_DATE_HALF + AXIS_DATE_ROOM;
+  };
+  const daySeen = useRef(false);
+  useEffect(() => {
+    if (dayX == null && !daySeen.current) return;
+    daySeen.current = dayX != null;
+    chart.current?.applyOptions({ localization: {} });
+  }, [dayX, axisN]);
   // The tip's pane: under the value panes and their separators.
   const paneTop = sideTop(nV);
   void axisN;

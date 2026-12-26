@@ -16,6 +16,7 @@
 // server's render, `useEventPane` is null and each draws as before.
 
 import type { AfterEvent } from "@/lib/shared/after-event";
+import type { NoteWhen } from "@/lib/shared/note-moment";
 import {
   createContext,
   useCallback,
@@ -102,6 +103,8 @@ export interface PaneNote {
   /** The absolute UTC day it stands on, and a run's first. */
   day: number;
   from: number;
+  /** When its change was, which the charts take their day from. */
+  when: NoteWhen;
   words: string;
   /** A protocol change, whose marks the scrubber has from the flows. */
   change: boolean;

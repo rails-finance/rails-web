@@ -36,6 +36,7 @@ export function PlaceLine({
   after = null,
   chartsAt = null,
   chartsMark = null,
+  noteCharts = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -52,6 +53,9 @@ export function PlaceLine({
   chartsAt?: string | null;
   /** The mark on the charts' figures there: an old price, a repricing. */
   chartsMark?: ReactNode;
+  /** What the charts show with a market note chosen, where it is another day
+   *  than the note's ("charts at 28 Sep '26"). */
+  noteCharts?: string | null;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -86,7 +90,9 @@ export function PlaceLine({
         ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
         : of === "chart" && !side
           ? null
-          : [said.note, said.without].filter(Boolean).join(", ");
+          : of === "chart" && noteCharts
+            ? noteCharts
+            : [said.note, said.without].filter(Boolean).join(", ");
     const time = said.time != null ? formatTimestamp(said.time) : null;
     return (
       <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>
@@ -128,7 +134,7 @@ export function PlaceLine({
   // The charts over the event's figures may stand on another moment than its own.
   const charts =
     drawnBy === "strip" && drawn && !early && noMatch == null
-      ? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay)
+      ? (noteCharts ?? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay))
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
   // event's own moment over its figures, with the steps under them.

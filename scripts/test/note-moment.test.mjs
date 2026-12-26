@@ -73,3 +73,17 @@ test("a live note, and a page with no daily balances, say so", () => {
   assert.match(closeOf({ ts: at(12, 1), live: true }), /Up to date/);
   assert.match(noteMoment(null, events, { ts: at(7, 3) }).none, /no daily balances/);
 });
+test("a day with no close held says so, for the charts too; a note the page places on no day leaves them be", () => {
+  const today = noteMoment(model, events, { ts: at(12, 1) });
+  assert.match(today.none, /not closed yet/);
+  assert.equal(today.noClose, "no close yet for 16 Oct '24");
+  const before = noteMoment(model, events, { ts: at(-2, 1) });
+  assert.match(before.none, /holds no balance for that day/);
+  assert.equal(before.noClose, "no balance held for 2 Oct '24");
+  for (const when of [
+    { ts: at(12, 1), live: true },
+    { ts: at(5, 20), since: at(5, 12) },
+  ])
+    assert.equal(noteMoment(model, events, when).noClose, undefined);
+  assert.equal(noteMoment(null, events, { ts: at(7, 3) }).noClose, undefined);
+});
