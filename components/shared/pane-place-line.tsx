@@ -13,7 +13,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { placeWords } from "@/lib/shared/place-line";
+import { chartsNote, placeWords } from "@/lib/shared/place-line";
 import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 /** The place in words (`placeWords`): the cursor's day on the Chart
@@ -33,6 +33,7 @@ export function PlaceLine({
   day,
   start,
   last = null,
+  chartsAt = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -43,6 +44,8 @@ export function PlaceLine({
   start: number | null;
   /** The day a closed position ended, which its cursor rests on. */
   last?: number | null;
+  /** Over the timeline, the day pressed on the event's charts, in words. */
+  chartsAt?: string | null;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -109,6 +112,11 @@ export function PlaceLine({
         seat,
       )
     );
+  // The charts over the event's figures may stand on another moment than its own.
+  const charts =
+    drawnBy === "strip" && !early && noMatch == null
+      ? chartsNote(placeWords(at, "chart", day, word, { start, last }).note, chartsAt)
+      : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
   // event's own moment over its figures, with the steps under them.
   return (
@@ -122,8 +130,13 @@ export function PlaceLine({
         )}
       {seat &&
         createPortal(
-          <div className="flex h-6 items-center justify-center overflow-hidden text-sm tabular-nums" {...hooks}>
-            {words("figures", "")}
+          <div className="text-sm tabular-nums" {...hooks}>
+            <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
+            {charts && (
+              <p className="truncate text-xs leading-4 text-rb-500" data-strip-note="">
+                {charts}
+              </p>
+            )}
           </div>,
           seat,
         )}

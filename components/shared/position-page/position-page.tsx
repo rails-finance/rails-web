@@ -219,10 +219,10 @@ function PageBody({
 }
 
 /** Starts the charts' read after the page has shown, where they show. Over the
- *  timeline the scrubber at the foot of the screen draws from the same read. */
+ *  timeline that is the scrubber's panel, or the event over the screen. */
 function AskWhenShown({ ask }: { ask: () => void }) {
   const waiting = useContext(PageWaitingContext);
-  const seen = useEventPaneState((s) => s.place === "over" || s.tab === "chart" || s.riskAsked);
+  const seen = useEventPaneState((s) => (s.place === "over" ? s.docked || s.open : s.tab === "chart") || s.riskAsked);
   useEffect(() => {
     if (waiting || !seen) return;
     // After the frame that shows the page.
