@@ -10,11 +10,15 @@ import type { FlowSide, FlowSideState } from "@/lib/shared/flows-timeline";
 export interface AfterSide {
   usd: number;
   prov: Provenance;
+  /** `usd` null where the asset has no price. */
   assets: { symbol: string; amount: number; usd: number | null }[];
 }
 
-/** What the read stated, or in a few words why it states nothing. */
-export type AfterRead = { status: "ready"; sides: Record<FlowSide, AfterSide> } | { status: "none"; why: string };
+/** What the read stated, or in a few words why it states nothing. `of`: what
+ *  the position is right after, where the event is a part of it. */
+export type AfterRead =
+  | { status: "ready"; sides: Record<FlowSide, AfterSide>; of?: string }
+  | { status: "none"; why: string };
 
 /** The selected event, or the last one of the selected group, once read. */
 export interface AfterEvent {

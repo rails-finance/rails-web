@@ -15,12 +15,19 @@ import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { isAaveV3Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import type { AaveV3TimelineEvent, aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
+import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
 import { sideFacts, sideUsd } from "./aave-family-cells";
 import { reserveSymbol } from "./aave-v3-position-state";
 
 const none = (why: string): AfterRead => ({ status: "none", why });
 
-export function useAaveV3ReadAfter(wallet: string, market: string, sharedBlocks: ReadonlySet<number>): ReadAfter {
+export function useAaveV3ReadAfter(
+  wallet: string,
+  market: string,
+  sharedBlocks: ReadonlySet<number>,
+  neighbours: ReturnType<typeof aaveV3Neighbours<AaveV3TimelineEvent>>,
+): ReadAfter {
   return useMemo(() => {
     const askOf = (event: BaseActivityEvent) => ({
       wallet,
@@ -37,16 +44,20 @@ export function useAaveV3ReadAfter(wallet: string, market: string, sharedBlocks:
         const pool = useV3Pool();
         const unseen = useUnseenDebt();
         const shared = event != null && sharedBlocks.has(event.blockNumber);
+        // A liquidation's fee leaves in its transaction, and its Figures leave
+        // the totals to the liquidation's card.
+        const fee =
+          event != null &&
+          isAaveV3Event(event) &&
+          feeLiquidation(event.context.data, neighbours.get(event.id)?.siblings, chainId) != null;
         const got = useAaveV3PositionState(event && !shared ? askOf(event) : {});
         return useMemo((): AfterRead | null => {
           if (!event) return null;
           // Its Figures state no total either: the read is of the whole block.
-          if (shared) return none("several transactions in its block");
+          if (shared) return none("several transactions at once");
           if (!got || got.status === "loading") return null;
           if (got.status === "unavailable") return none("position not read");
           const state = got.data;
-          // The last event's answer, for one render.
-          if (state.txHash.toLowerCase() !== event.txHash.toLowerCase()) return null;
           // The index's sums leave out a debt that only the Pool states.
           if (unseen && state.sources.balances === "scaled-deltas") return none("a debt is not listed");
           const coords = {
@@ -77,9 +88,11 @@ export function useAaveV3ReadAfter(wallet: string, market: string, sharedBlocks:
             return { usd, prov: total.prov, assets };
           };
           const [collateral, debt] = [sideOf("collateral"), sideOf("debt")];
-          return collateral && debt ? { status: "ready", sides: { collateral, debt } } : none("no total at its block");
-        }, [event, shared, got, unseen, chainId, source, pool]);
+          return collateral && debt
+            ? { status: "ready", sides: { collateral, debt }, ...(fee ? { of: "its liquidation" } : {}) }
+            : none("no total stated");
+        }, [event, shared, fee, got, unseen, chainId, source, pool]);
       },
     };
-  }, [wallet, market, sharedBlocks]);
+  }, [wallet, market, sharedBlocks, neighbours]);
 }

@@ -922,7 +922,7 @@ export function CombinedFlows({
   const curDay = cur.live ? today : startDay + cur.stop;
   const barOn = read.barStop != null && read.barStop >= 0 ? read.barStop : null;
   const close = combinedAt(model, bars, { stop: read.stop, barStop: barOn });
-  // In a pane the selected event's own position stands in place of the day's,
+  // In a pane the selected event's position stands in place of the day's,
   // on its day, once read (chart-after.tsx); not while another day is pressed.
   const paneAt = useEventPaneState((s) => s.at);
   const paneAfter = useEventPaneState((s) => s.after);
@@ -948,7 +948,13 @@ export function CombinedFlows({
         ? {
             ...dayAssets,
             held: (["collateral", "debt"] as const).flatMap((side) =>
-              afterSides[side].assets.map((a) => ({ side, symbol: a.symbol, amount: a.amount, usd: a.usd ?? 0 })),
+              afterSides[side].assets.map((a) => ({
+                side,
+                symbol: a.symbol,
+                amount: a.amount,
+                usd: a.usd ?? 0,
+                ...(a.usd == null ? { unpriced: true as const } : {}),
+              })),
             ),
           }
         : dayAssets,
@@ -959,7 +965,7 @@ export function CombinedFlows({
       after && afterSides
         ? {
             sides: afterSides,
-            at: `right after ${after.tx == null ? "the group\u2019s last event" : "this event"}, ${dayStamp(after.ts)}, ${formatTimestamp(after.ts)}`,
+            at: `right after ${after.tx == null ? "the group\u2019s last event" : (after.read.status === "ready" && after.read.of) || "this event"}, ${dayStamp(after.ts)}, ${formatTimestamp(after.ts)}`,
           }
         : null,
     [after, afterSides],
@@ -1512,7 +1518,10 @@ export function CombinedFlows({
       day={cur.live ? null : curDay}
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
-      after={eventAfter && { why: eventAfter.read.status === "none" ? eventAfter.read.why : null }}
+      after={
+        eventAfter &&
+        (eventAfter.read.status === "none" ? { why: eventAfter.read.why } : { why: null, of: eventAfter.read.of })
+      }
       chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
@@ -1832,7 +1841,6 @@ function Steady({ children }: { children: ReactNode }) {
   );
 }
 
-/** A side's figure on the chart, null where its label reads "—". */
 /** The dots' figures, right after the selected event. */
 const dotsAfter = ({ collateral, debt }: Record<"collateral" | "debt", AfterSide>) => ({
   collateral: collateral.usd,
@@ -1843,7 +1851,7 @@ const dotsAfter = ({ collateral, debt }: Record<"collateral" | "debt", AfterSide
 const AFTER_HELP = [
   {
     bold: "The dots",
-    text: "with an event selected, collateral and debt right after its transaction, the totals Figures states. For a group, right after its last event. With only a day selected, at that day's close.",
+    text: "with an event selected, collateral and debt right after its transaction. For a group, right after its last event. With only a day selected, at that day's close.",
   },
   {
     bold: "The rings",
@@ -1855,6 +1863,7 @@ const AFTER_HELP = [
   },
 ];
 
+/** A side's figure on the chart, null where its label reads "—". */
 const figureOf = (st: Parameters<typeof shownNow>[0]): number | null => {
   const v = shownNow(st);
   return Number.isFinite(v) ? v : null;

@@ -22,6 +22,8 @@ export interface PlaceAt {
  *  or keeps the day's close, and `why`. */
 export interface PlaceAfter {
   why: string | null;
+  /** What the event is a part of, where the position is right after that. */
+  of?: string;
 }
 
 /** Whether the event, or the whole run, is older than the first day drawn. */
@@ -56,7 +58,7 @@ export function placeWords(
     if (after.why != null) return { word: own, time: null, note: `${drawn}: ${after.why}` };
     return run
       ? { word: own, time: null, note: `after its last event, ${formatTimestamp(at.to)}` }
-      : { word: own, time: at.ts };
+      : { word: own, time: at.ts, ...(after.of ? { note: `after ${after.of}` } : {}) };
   }
   if (day == null) {
     if (word === "Today") return { word: own, time: null, note: "figures at today" };
@@ -72,7 +74,7 @@ export function placeWords(
 
 /** The line under an event's date where the charts stand over its figures: the
  *  moment they show, from the Chart tab's words for it (a time there is the
- *  event's own), and `pressed` the day read on them. A group's charts stand on
+ *  event's), and `pressed` the day read on them. A group's charts stand on
  *  its last day until its last event is read. */
 export function chartsNote(
   { time, note }: { time: number | null; note?: string },

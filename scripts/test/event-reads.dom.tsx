@@ -93,6 +93,17 @@ function Row({ id, family }: { id: string; family: Family }) {
   );
 }
 
+/** One card's place for the events shown in turn, and all it drew. */
+const drawn: string[] = [];
+let turnTo: (id: string) => void = () => {};
+function InTurn() {
+  const [id, setId] = useState("e1");
+  turnTo = setId;
+  const state = useAaveV3PositionState({ wallet: "0xw", market: "core", block: blockOf(id), txHash: `0x${id}` });
+  drawn.push(`${id} ${state?.status}`);
+  return null;
+}
+
 let root: Root | null = null;
 let pane: EventPane | null = null;
 function List({ family }: { family: Family }) {
@@ -190,6 +201,9 @@ function List({ family }: { family: Family }) {
         },
       })) as unknown as Parameters<typeof mergeGroupPrice>[0],
     )?.outcome?.pl ?? null,
+  inTurn: () => createRoot(document.getElementById("root")!).render(h(InTurn)),
+  turnTo: (id: string) => turnTo(id),
+  drawn: () => drawn,
   press: (id: string) => find(id)?.querySelector("button")?.click(),
   card: () => pane?.get().card ?? null,
   /** The row the pane draws, set without a scroll. */

@@ -18,6 +18,7 @@ console.log(
       chartsNote({ time: null }, "4 Apr '26", true),
       chartsNote({ time: ts }, null),
       chartsNote({ time: ts }, "4 Apr '26"),
+      chartsNote({ time: ts, note: "after its liquidation" }, null),
       chartsNote({ time: null, note: "at the day’s close: position not read" }, null),
     ],
     event: Object.fromEntries(
@@ -46,6 +47,9 @@ console.log(
       event: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: null } }),
       figures: placeWords(one, "figures", null, "Today", { after: { why: null } }),
       group: placeWords(run, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: null } }),
+      fee: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
+        after: { why: null, of: "its liquidation" },
+      }),
       failed: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: "position not read" } }),
       failedToday: placeWords(one, "chart", null, "Today", { after: { why: "position not read" } }),
     },
