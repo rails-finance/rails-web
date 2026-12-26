@@ -11,7 +11,9 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = { __esModule: true, default: parseContent(readFileSync(filename, "utf8"), filename) };
 };
 const { frankencoinAfter } = await import("@/components/protocol/frankencoin/read-after");
-const { frankencoinSheet } = await import("@/components/protocol/frankencoin/frankencoin-sheet");
+const { frankencoinOpeningSheet, frankencoinSheet } = await import(
+  "@/components/protocol/frankencoin/frankencoin-sheet"
+);
 const { frankencoinHeld } = await import("@/lib/frankencoin/held");
 
 const UNITS = { collateral: { symbol: "WETH", scale: 4 }, debt: { symbol: "ZCHF", scale: 1 } };
@@ -40,11 +42,17 @@ const beside = (events) => {
 };
 const rows = Object.fromEntries(["sample", "minted-again", "closed", "expired"].map((n) => [n, beside(eventsOf(n))]));
 const [deposit] = eventsOf("expired").filter((e) => e.context.data.eventType === "add_collateral");
+const closed = JSON.parse(readFileSync("scripts/fixtures/frankencoin-position-page/closed.json", "utf8"));
+const original = closed.timeline.events.find((e) => e.context.data.eventType === "open");
+const { opening } = closed.reads[original.id];
+const sheetOfOpening = frankencoinOpeningSheet({ opening, ctx: original.context.data, coords: {} });
 const understated = structuredClone(deposit);
 understated.context.data.collateralUnderstated = true;
 process.stdout.write(
   JSON.stringify({
     rows,
+    opened: frankencoinAfter(original, UNITS, undefined, opening),
+    openedFigures: sheetOfOpening.sides.map((s) => [s.side, s.totalAmount.value]),
     understated: frankencoinAfter(understated, UNITS),
     other: frankencoinAfter({ context: {} }, UNITS),
   }),

@@ -49,7 +49,7 @@ export function FrankencoinPositionPage({
   ...page
 }: FrankencoinPositionPageProps) {
   const focus = flows.read !== "failed" ? flows.focus : null;
-  const after = useFrankencoinReadAfter(flows.timeline?.sideUnits, facts.held);
+  const after = useFrankencoinReadAfter(flows.timeline?.sideUnits, facts.held, facts.opening);
   const around = (list: ReactNode) => <FrankencoinPageFactsProvider value={facts}>{list}</FrankencoinPageFactsProvider>;
   return (
     <LendingPositionPage

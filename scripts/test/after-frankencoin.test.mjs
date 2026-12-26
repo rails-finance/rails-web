@@ -62,6 +62,13 @@ test("on every event the chart states its Figures' balances and receipts, or not
   assert.ok(stated > 25, `${stated}`);
 });
 
+test("an original's opening states its deposit alone, as its Figures do", () => {
+  const { sides } = got.opened;
+  assert.deepEqual(got.openedFigures, [["collateral", "30"]]);
+  assert.deepEqual([sides.collateral.usd / 10_000, sides.collateral.assets[0].amount, sides.debt], [30, 30, undefined]);
+  assert.match(sides.collateral.prov.summary, /the opening transaction moved into the new position/);
+});
+
 test("a clone whose log understates its collateral, and another protocol's row, state nothing", () => {
   assert.deepEqual(got.understated, UNSTATED);
   assert.deepEqual(got.other, UNSTATED);
