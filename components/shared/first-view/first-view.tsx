@@ -204,7 +204,7 @@ export function Headline({
     <span className="flex flex-col items-start [&_[data-asset-amount]]:flex-wrap [&_[data-asset-amount]]:gap-y-1 [&_img]:max-w-none [&_img]:shrink-0">
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
-          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? INK.heading : "text-foreground/90"}`}
+          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.unread ? INK.secondary : "text-foreground/90"}`}
         >
           {h.pending ? h.valueRoom : h.value}
         </span>
@@ -625,7 +625,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     <StandingMore />
                   </p>
                   {note && (
-                    <div className="mt-3" data-first-view-note="">
+                    <div className="mt-3 text-ink-body" data-first-view-note="">
                       {note}
                     </div>
                   )}

@@ -385,7 +385,7 @@ export function FxOverview({
   const note =
     notes.length > 0 || kept != null || moreNotes ? (
       <div className="space-y-1">
-        {notes.length > 0 && <p className="text-sm text-rb-500">{notes.join(" ")}</p>}
+        {notes.length > 0 && <p className="text-sm text-ink-body">{notes.join(" ")}</p>}
         {kept != null && <FxOwnerOutcomeLine kept={kept} on={told?.reopened ? "its last loan" : "it"} />}
         {moreNotes}
       </div>

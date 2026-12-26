@@ -467,15 +467,14 @@ export function lifeUnread(
   tip: string,
 ): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
-    // The dash is near-black like any figure, so its reason stands under it
-    // as well as in the tip (ui-jobs 1193).
-    headlines: slots.headlines.map(({ hook, label }) => ({
+    // The reason stands once, under the first dash; the other dashes keep it
+    // in their tips (ui-jobs 1193).
+    headlines: slots.headlines.map(({ hook, label }, i) => ({
       hook,
       label,
       value: "—",
-      tip,
-      muted: true,
-      below: <span className="max-w-xs whitespace-normal">{tip}</span>,
+      unread: true,
+      ...(i === 0 ? { below: <span className="max-w-xs whitespace-normal">{tip}</span> } : { tip }),
     })),
     summary,
   };

@@ -418,13 +418,7 @@ export const INK = {
   semibold: "font-semibold",
 } as const;
 
-/** The position heading on position and event pages (Miles's mock, 26 Dec
- *  2026, approved after the trial; components/shared/wallet-heading.tsx `NewPositionHeading`): the
- *  wallet row ("who"), small; then the protocol's mark and name as the
- *  title and the position's name beneath it ("what"). The facehash, the
- *  protocol's mark and the position line share the figures' left edge. On
- *  scroll the wallet row leaves with the site header, and protocol and
- *  position dock as one line on the glass (`dock`). */
+/** The position heading's classes (`NewPositionHeading`, components/shared/wallet-heading.tsx). */
 export const NEW_HEADING = {
   /** On a phone the header stands in the page's flow, 70px tall, and the
    *  column's top padding would leave the wallet row 40px under it: the row
@@ -439,7 +433,7 @@ export const NEW_HEADING = {
   protocol:
     "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
   icon: "size-7 shrink-0 md:size-8",
-  /** A long name breaks within the column at 320px rather than overflow. */
+  /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
   position: "mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[17px] leading-7 text-ink-body md:text-lg",
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",

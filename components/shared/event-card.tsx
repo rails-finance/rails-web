@@ -879,7 +879,7 @@ function EventCardView(props: EventCardProps) {
   const explanationNode = hasExplainer ? (
     <>
       {explainerTeaser && (
-        <div className="mb-2 flex items-baseline gap-2 text-rb-500">
+        <div className="mb-2 flex items-baseline gap-2 text-ink-body">
           <span className="shrink-0">•</span>
           <div className="min-w-0 flex-1 leading-relaxed">{explainerTeaser}</div>
         </div>
@@ -903,7 +903,7 @@ function EventCardView(props: EventCardProps) {
       data-prov-exempt=""
     >
       {pageMode && <h2 className={`pt-4 ${PAGE_SECTION_HEADING}`}>{EVENT_PAGE_WORDS.explanation}</h2>}
-      <div className={`pb-3 text-sm ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
+      <div className={`pb-3 text-sm text-ink-body ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
         <ExplainerLeadOnTitleContext.Provider value={!!pageSentence && leadGrouped}>
           {explanationNode}
         </ExplainerLeadOnTitleContext.Provider>

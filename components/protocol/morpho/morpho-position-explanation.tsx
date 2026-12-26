@@ -517,7 +517,7 @@ function endedLines(v: MorphoPositionView, past: MorphoPast): NoteLine[] {
 function OverviewNote({ said, debtBasis }: { said: NoteLine[]; debtBasis?: ReactNode }) {
   if (said.length === 0 && !debtBasis) return null;
   return (
-    <div className="text-sm leading-6 text-rb-500" data-morpho-overview-note="">
+    <div className="text-sm leading-6 text-ink-body" data-morpho-overview-note="">
       {said.length > 0 && (
         <p>
           {said.map(([key, node], i) => (

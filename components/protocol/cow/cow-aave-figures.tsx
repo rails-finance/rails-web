@@ -49,7 +49,7 @@ export function useCowAaveTotals(family: CowAaveFamily, fixture?: string | null)
 export function CowFiguresWait({ read }: { read: CowAaveRead<unknown> }) {
   if (read.status === "ready") return null;
   return (
-    <p className="mt-3 text-ink-body" data-cow-figures-state={read.status} aria-live="polite">
+    <p className="mt-3 text-rb-500" data-cow-figures-state={read.status} aria-live="polite">
       {read.status === "reading"
         ? "Reading the CoW figures…"
         : read.status === "not-yet"

@@ -476,7 +476,10 @@ export function CompoundFirstView({
     ...(note
       ? {
           note: (
-            <p className="text-sm text-ink-body" {...(reading ? { "data-first-view-pending": "life" } : {})}>
+            <p
+              className={`text-sm ${reading ? "text-rb-500" : "text-ink-body"}`}
+              {...(reading ? { "data-first-view-pending": "life" } : {})}
+            >
               {note}
             </p>
           ),

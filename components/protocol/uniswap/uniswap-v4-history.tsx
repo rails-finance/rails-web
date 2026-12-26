@@ -111,7 +111,7 @@ export function UniswapV4History({
         }
       />
       {h.kind === "pending" && (
-        <p className="mt-2 text-sm text-ink-body" data-v4-history-note="pending">
+        <p className="mt-2 text-sm text-rb-500" data-v4-history-note="pending">
           {V4_HISTORY.pending(h.events)}
         </p>
       )}

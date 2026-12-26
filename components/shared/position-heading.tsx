@@ -84,7 +84,14 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
 
 /** What the heading draws below the group. */
 type Title =
-  | { kind: "position"; text: ReactNode; menu: ReactNode }
+  | {
+      kind: "position";
+      text: ReactNode;
+      /** The words as plain text, for the docked line: a tip's button there
+       *  would drop whole at the cut. */
+      said: string;
+      menu: ReactNode;
+    }
   | { kind: "event"; text: string; href: string }
   | { kind: "map"; text: string }
   | null;
@@ -195,6 +202,7 @@ export function usePositionHeading({
           : page === "position" && pieces.length > 0
             ? {
                 kind: "position",
+                said: pieces.join(HEADING_PROTOCOL.join),
                 text: pieces.map((s, i) => (
                   <Fragment key={i}>
                     {i > 0 && HEADING_PROTOCOL.join}

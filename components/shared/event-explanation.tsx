@@ -21,7 +21,7 @@ export function EventExplanation({
       data-anatomy="T3"
       data-prov-exempt=""
     >
-      <div className="min-w-0 flex-1 text-sm" data-explanation-body="">
+      <div className="min-w-0 flex-1 text-sm text-ink-body" data-explanation-body="">
         {children}
       </div>
       {aside && <div className="-mt-1.5 flex min-h-8 shrink-0 items-center">{aside}</div>}

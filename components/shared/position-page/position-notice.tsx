@@ -42,7 +42,7 @@ export function PositionNotice({
           </div>
         )}
         {lines.length > 0 && (
-          <p className="text-sm text-rb-500">
+          <p className="text-sm text-ink-body">
             {lines.map((s, i) => (
               <Fragment key={s.id}>
                 {i > 0 && " "}

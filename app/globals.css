@@ -573,12 +573,9 @@ html.dark {
   --color-note: #1d212b;
 }
 
-/* Text roles (ui-jobs 1193, 26 Dec 2026): heading, body and secondary, read
-   as `text-ink-heading`, `text-ink-body` and `text-ink-secondary` (`INK`,
-   lib/shared/ui-grammar.ts). Headings and body near-black on the light page
-   and near-white on the dark; secondary is the muted grey, for captions,
-   dates and hints, lifted on the dark page to 5.6:1 on its ground and 5.2:1
-   on its lightest panel (rb-600). */
+/* Text roles (ui-jobs 1193, 26 Dec 2026; `INK`, lib/shared/ui-grammar.ts):
+   headings and body near-black, near-white on the dark page; secondary the
+   grey, lifted on the dark page to 5.6:1 on its ground and 5.2:1 on rb-600. */
 :root {
   --ink-heading: var(--rb-text-500);
   --ink-body: var(--rb-text-500);

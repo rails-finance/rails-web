@@ -59,7 +59,7 @@ export function SparkAccountNotice({
 }
 
 const Line = ({ children }: { children: ReactNode }) => (
-  <p className="text-sm text-rb-500" data-spark-account-notice="">
+  <p className="text-sm text-ink-body" data-spark-account-notice="">
     {children}
   </p>
 );

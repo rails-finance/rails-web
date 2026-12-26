@@ -93,6 +93,8 @@ export function HeadingFace({
   /** Below md, px; `HEADING.face.phone` by default. */
   phone?: number;
 }) {
+  // One size at every width: the placeholder takes it.
+  const one = size != null && size === (phone ?? size) ? size : null;
   return address && dashboard ? (
     <Link
       href={dashboard}
@@ -107,8 +109,11 @@ export function HeadingFace({
   ) : address ? (
     <span className="flex shrink-0">{face(address, size, phone)}</span>
   ) : (
+    // The facehash's place at the size it will draw, so nothing moves when the
+    // address arrives.
     <span
-      className={`block ${HEADING.faceBox} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
+      className={`block ${one == null ? HEADING.faceBox : ""} shrink-0 rounded-md bg-rb-300/40 md:rounded-[9px] dark:bg-rb-700/40`}
+      style={one == null ? undefined : { width: one, height: one }}
       aria-hidden
     />
   );
@@ -392,18 +397,24 @@ export interface PositionOwner {
  *  h1. */
 function NewPositionHeading({
   h,
+  session,
   page,
   face,
   address,
   end,
 }: {
   h: PositionHeadingModel;
+  /** The page's explorer, named on the protocol line (`data-heading-protocol`). */
+  session?: SessionProtocol;
   page: TrailPage;
   face: ReactNode;
   address: ReactNode;
   end: ReactNode;
 }) {
   const watch = useRef<HTMLDivElement>(null);
+  // Docked, the line's ⋯ is the one reached; the position line's, scrolled
+  // away, leaves the Tab order and the screen reader's reach.
+  const [isDocked, setDocked] = useState(false);
   const title = h.title;
   const hasProtocol = !!h.icon && !!h.label;
   // The h1 is the position line, naming the protocol for a screen reader;
@@ -417,9 +428,9 @@ function NewPositionHeading({
       <span className="flex min-w-0 items-baseline whitespace-pre">
         {hasProtocol && <span className={NEW_HEADING.dockProtocol}>{h.label}</span>}
         {title && (
-          <span className={NEW_HEADING.dockPosition}>
+          <span className={NEW_HEADING.dockPosition} data-dock-words="">
             {hasProtocol && NEW_HEADING.dockJoin}
-            <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+            {title.kind === "position" ? title.said : <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />}
           </span>
         )}
       </span>
@@ -436,9 +447,9 @@ function NewPositionHeading({
       </div>
       <div ref={watch} className={NEW_HEADING.what} data-heading-what="">
         {hasProtocol && (
-          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="">
+          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="" data-heading-protocol={session ?? ""}>
             <ProtocolMark h={h} className={NEW_HEADING.icon} />
-            <span className={NEW_HEADING.words} data-wallet-trail-protocol="">
+            <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
               {h.name}
             </span>
           </ProtocolTag>
@@ -450,7 +461,7 @@ function NewPositionHeading({
               <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
             </PositionTag>
             {title.kind === "position" && title.menu && (
-              <div className="flex shrink-0" data-position-heading-menu="">
+              <div className="flex shrink-0" inert={isDocked} data-position-heading-menu="">
                 {title.menu}
               </div>
             )}
@@ -459,7 +470,7 @@ function NewPositionHeading({
           <div className={NEW_HEADING.reserve} aria-hidden="true" data-position-heading-reserve="" />
         ) : null}
       </div>
-      <DockLine watch={watch} height={NEW_HEADING.dockPx}>
+      <DockLine watch={watch} height={NEW_HEADING.dockPx} onDock={setDocked}>
         {docked}
       </DockLine>
     </>
@@ -578,6 +589,7 @@ export function PositionWalletHeading({
       <div className={`${HEADER_GROUP} ${className ?? ""}`.trim()} data-anatomy="H13" data-position-wallet-row="">
         <NewPositionHeading
           h={h}
+          session={session}
           page={page}
           face={
             <HeadingFace

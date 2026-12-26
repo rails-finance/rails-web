@@ -541,7 +541,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
               ),
             }
           : {}),
-        ...(notes.length > 0 ? { note: <p className="text-sm text-rb-500">{notes.join(" ")}</p> } : {}),
+        ...(notes.length > 0 ? { note: <p className="text-sm text-ink-body">{notes.join(" ")}</p> } : {}),
       }}
     />
   );

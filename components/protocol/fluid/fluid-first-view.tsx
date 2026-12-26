@@ -447,7 +447,7 @@ export function FluidFirstView({
     notes.push(["kept", W.owner.replace("{kept}", kept == null ? `— ${debt}` : said(kept, debt))]);
   const note =
     notes.length > 0 ? (
-      <p className="text-sm text-rb-500">
+      <p className="text-sm text-ink-body">
         {notes.map(([key, sentence], i) => (
           <span key={key} data-fluid-note={key}>
             {i > 0 && " "}

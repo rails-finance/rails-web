@@ -34,6 +34,7 @@
 // moves the same way; on any other page a phone's heading scrolls with it.
 
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -267,16 +268,20 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
 export function DockLine({
   watch,
   height,
+  onDock,
   children,
 }: {
   watch: RefObject<HTMLElement | null>;
   height: number;
+  /** Told when the line docks and when it leaves. */
+  onDock?: (docked: boolean) => void;
   children: ReactNode;
 }) {
   const panePage = usePanePage();
   const run = useRef<HTMLDivElement>(null);
   const [docked, setDocked] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
+  useEffect(() => onDock?.(docked), [docked, onDock]);
 
   useLayoutEffect(() => {
     const el = watch.current;
