@@ -70,7 +70,7 @@ export function AaveOneMapPage({
     gap != null || fixture ? (
       <div className="space-y-1">
         {gap != null && (
-          <p className="max-w-xs leading-relaxed text-ink-body" data-aave-map-gap={gap}>
+          <p className="max-w-xs leading-relaxed text-rb-500" data-aave-map-gap={gap}>
             {railGapLine(gap)}
           </p>
         )}

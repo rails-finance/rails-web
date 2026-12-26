@@ -170,11 +170,12 @@ function peakHead(
   return { value: <PeakUsd usd={state.usd} info={state.prov} /> };
 }
 
-/** A closed card's peak, muted as a historic figure. */
+/** A closed card's peak, in the figures' ink: its label says it is a peak
+ *  (ui-jobs 1193). */
 function PeakUsd({ usd, info }: { usd: number; info: Provenance }) {
   const v = fmtUsd(usd);
   return (
-    <span className="text-rb-500">
+    <span>
       <RevealTip tip={v.title}>
         <Prov info={info}>{v.display}</Prov>
       </RevealTip>

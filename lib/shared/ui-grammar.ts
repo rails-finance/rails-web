@@ -435,7 +435,7 @@ export const NEW_HEADING = {
   icon: "size-7 shrink-0 md:size-8",
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
-  position: "mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[17px] leading-7 text-ink-body md:text-lg",
+  position: "mt-1 flex min-w-0 items-start gap-x-3 text-[17px] leading-7 text-ink-body md:text-lg",
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
   reserve: "mt-1 min-h-7",
@@ -443,9 +443,11 @@ export const NEW_HEADING = {
   dockPx: 56,
   dock: "flex h-14 min-w-0 items-center gap-x-2 text-[17px] leading-6",
   dockIcon: "size-5 shrink-0",
-  /** The protocol keeps at least half the line; the position's name is cut
-   *  first, and the ⋯ after them never is. */
-  dockProtocol: "max-w-[55%] shrink-0 truncate font-semibold tracking-[-0.01em] text-ink-heading",
+  /** The protocol keeps its name up to half the window (a `vw` bound: a
+   *  percentage here would resolve against the words' own width); the
+   *  position's name is cut first, only where the line has no room, and the
+   *  ⋯ after them never. */
+  dockProtocol: "max-w-[50vw] shrink-0 truncate font-semibold tracking-[-0.01em] text-ink-heading",
   dockPosition: "min-w-0 truncate text-ink-body",
   /** Between the protocol and the position on the docked line: held
    *  spaces, which the truncated span would otherwise drop. */

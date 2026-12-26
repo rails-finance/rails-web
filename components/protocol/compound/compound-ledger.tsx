@@ -56,7 +56,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
   if (!sb) return null;
   // With an asset unpriced the side has no dollars: why, over its tokens.
   const missing = sb.held == null && (
-    <p className="mb-2 text-sm text-ink-body" data-ledger-missing={side}>
+    <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
       {partialSide(side, sb.balances, sb.moved, COMPOUND_REPLAY_VIA)?.note ??
         noTotalWords(SIDE_NAME[side], sb.balances)}
     </p>

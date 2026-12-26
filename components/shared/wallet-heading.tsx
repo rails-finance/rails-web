@@ -35,7 +35,17 @@ import {
 } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
@@ -94,7 +104,7 @@ export function HeadingFace({
   phone?: number;
 }) {
   // One size at every width: the placeholder takes it.
-  const one = size != null && size === (phone ?? size) ? size : null;
+  const one = size != null && size === (phone ?? HEADING.face.phone) ? size : null;
   return address && dashboard ? (
     <Link
       href={dashboard}
@@ -415,6 +425,20 @@ function NewPositionHeading({
   // Docked, the line's ⋯ is the one reached; the position line's, scrolled
   // away, leaves the Tab order and the screen reader's reach.
   const [isDocked, setDocked] = useState(false);
+  // Focus on one ⋯ when its line goes moves to the other's, not to the page.
+  const lineMenu = useRef<HTMLDivElement>(null);
+  const dockMenu = useRef<HTMLSpanElement>(null);
+  const carry = useRef(false);
+  const onDock = useCallback((on: boolean) => {
+    const from = on ? lineMenu.current : dockMenu.current;
+    carry.current = !!from?.contains(document.activeElement);
+    setDocked(on);
+  }, []);
+  useLayoutEffect(() => {
+    if (!carry.current) return;
+    carry.current = false;
+    (isDocked ? dockMenu : lineMenu).current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [isDocked]);
   const title = h.title;
   const hasProtocol = !!h.icon && !!h.label;
   // The h1 is the position line, naming the protocol for a screen reader;
@@ -434,7 +458,11 @@ function NewPositionHeading({
           </span>
         )}
       </span>
-      {title?.kind === "position" && title.menu && <span className="flex shrink-0">{title.menu}</span>}
+      {title?.kind === "position" && title.menu && (
+        <span ref={dockMenu} className="flex shrink-0">
+          {title.menu}
+        </span>
+      )}
     </div>
   );
   return (
@@ -447,7 +475,7 @@ function NewPositionHeading({
       </div>
       <div ref={watch} className={NEW_HEADING.what} data-heading-what="">
         {hasProtocol && (
-          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="" data-heading-protocol={session ?? ""}>
+          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="" data-heading-protocol={session}>
             <ProtocolMark h={h} className={NEW_HEADING.icon} />
             <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
               {h.name}
@@ -461,7 +489,12 @@ function NewPositionHeading({
               <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
             </PositionTag>
             {title.kind === "position" && title.menu && (
-              <div className="flex shrink-0" inert={isDocked} data-position-heading-menu="">
+              <div
+                ref={lineMenu}
+                className="flex h-7 shrink-0 items-center"
+                inert={isDocked}
+                data-position-heading-menu=""
+              >
                 {title.menu}
               </div>
             )}
@@ -470,7 +503,7 @@ function NewPositionHeading({
           <div className={NEW_HEADING.reserve} aria-hidden="true" data-position-heading-reserve="" />
         ) : null}
       </div>
-      <DockLine watch={watch} height={NEW_HEADING.dockPx} onDock={setDocked}>
+      <DockLine watch={watch} height={NEW_HEADING.dockPx} onDock={onDock}>
         {docked}
       </DockLine>
     </>

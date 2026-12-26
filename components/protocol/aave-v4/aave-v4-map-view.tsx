@@ -100,7 +100,7 @@ export default function AaveV4MapView({
             className="space-y-2"
           >
             {ok.model.gap != null && (
-              <p className="text-sm leading-relaxed text-ink-body" data-aave-v4-map-gap={ok.model.gap}>
+              <p className="text-sm leading-relaxed text-rb-500" data-aave-v4-map-gap={ok.model.gap}>
                 {railGapLine(ok.model.gap)}
               </p>
             )}
