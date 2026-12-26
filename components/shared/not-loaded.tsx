@@ -9,6 +9,7 @@
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { decimalsWhy } from "@/lib/shared/decimals-unread";
 import { listWords } from "@/lib/shared/flows-sum";
+import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 
 /** A figure the chain did not answer for. `title` is the hover line; the
@@ -53,17 +54,28 @@ export function TokenAmountNotLoaded({ address, label }: { address?: string; lab
   );
 }
 
+/** "—" beside a token's icon, where the row has no room for the reason or a
+ *  tip of its own: the reason is its title and its accessible name. */
+export function UnreadDash({ token }: { token: Pick<UnreadToken, "label" | "noDecimals" | "noReload"> }) {
+  const why = decimalsWhy([token]);
+  return (
+    <span role="img" aria-label={why} title={why} data-anatomy="C10.1" data-decimals-unread="">
+      —
+    </span>
+  );
+}
+
 /** "— WETH": the amount of each of `tokens` inside a sentence or a figure,
  *  their decimals not read, with why on hover. */
 export function AmountUnread({
   tokens,
   why,
 }: {
-  tokens: { symbol: string; noDecimals?: true }[];
+  tokens: { symbol: string; noDecimals?: true; noReload?: true }[];
   /** The reason, where the decimals are not the page's read. */
   why?: string;
 }) {
-  const named = tokens.map((t) => ({ label: t.symbol, noDecimals: t.noDecimals }));
+  const named = tokens.map(({ symbol, ...t }) => ({ ...t, label: symbol }));
   return (
     <span data-anatomy="C10.1" data-decimals-unread="">
       <RevealTip tip={why ?? decimalsWhy(named)}>—</RevealTip> {listWords(named.map((t) => t.label))}

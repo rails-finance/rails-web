@@ -77,7 +77,7 @@ export function decimalsTitle(tokens: readonly UnreadToken[]): string {
   return `The chain didn't answer for the decimals of ${tokens.map((t) => t.address).join(", ")}. The figures show once it does.`;
 }
 
-type Named = Pick<UnreadToken, "label" | "noDecimals">;
+type Named = Pick<UnreadToken, "label" | "noDecimals" | "noReload">;
 
 /** What was not read, before "not read" ("No chart is drawn, because …"). */
 export const decimalsWere = (tokens: readonly Named[]): string =>
@@ -95,7 +95,8 @@ export function decimalsWhy(tokens: readonly Named[]): string {
         ? `the contract of ${none[0]} states no decimals`
         : `the contracts of ${listWords(none)} state no decimals`;
   if (failed.length === 0) return `Not stated: ${states}.`;
-  return `Not stated: ${states ? `${states}, and ` : ""}${decimalsWere(failed)} not read. Reload to try again.`;
+  const again = failed.some((t) => !t.noReload) ? " Reload to try again." : "";
+  return `Not stated: ${states ? `${states}, and ` : ""}${decimalsWere(failed)} not read.${again}`;
 }
 
 /** The words that stand in for an amount in an export cell. */
@@ -109,8 +110,8 @@ export const decimalsFailed = (t: { decimalsUnread?: boolean; noDecimals?: boole
 /** Cache-Control for a timeline response: `no-store` when an event names a
  *  token whose decimals failed to load (or `alsoUnread` says the response does
  *  elsewhere), so neither the edge nor a browser keeps a response the next
- *  read would correct; otherwise `cacheable` unchanged. A token whose contract
- *  states no decimals (`noDecimals`) keeps `cacheable`. */
+ *  read would correct; otherwise `cacheable` unchanged. A token the next read
+ *  answers no better for (`noDecimals`, `noReload`) keeps `cacheable`. */
 export function timelineCacheHeaders(
   events: readonly Pick<BaseActivityEvent, "decimalsUnread">[],
   cacheable: Record<string, string>,
@@ -118,6 +119,6 @@ export function timelineCacheHeaders(
    *  swept lane's lifetime sums or end state; `decimalsFailed`). */
   alsoUnread = false,
 ): Record<string, string> {
-  const failed = alsoUnread || events.some((e) => e.decimalsUnread?.some((t) => !t.noDecimals));
+  const failed = alsoUnread || events.some((e) => e.decimalsUnread?.some((t) => !t.noDecimals && !t.noReload));
   return failed ? { "Cache-Control": "no-store" } : cacheable;
 }

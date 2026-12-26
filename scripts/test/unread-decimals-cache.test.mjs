@@ -29,11 +29,12 @@ export async function resolve(spec, ctx, next) {
 }
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
-const { decimalsFailed, timelineCacheHeaders } = await import(ROOT + "lib/shared/decimals-unread.ts");
+const { decimalsFailed, decimalsWhy, timelineCacheHeaders } = await import(ROOT + "lib/shared/decimals-unread.ts");
 
 const CACHED = { "Cache-Control": "public, s-maxage=60" };
 const row = (...decimalsUnread) => ({ decimalsUnread });
 const failed = { address: "0x1", label: "AAA" };
+const stays = { address: "0x3", label: "CCC", noReload: true };
 const none = { address: "0x2", label: "BBB", noDecimals: true };
 
 test("a timeline with a token that failed to load is not stored", () => {
@@ -43,10 +44,16 @@ test("a timeline with a token that failed to load is not stored", () => {
 });
 test("a timeline whose only unread tokens state no decimals is stored as usual", () => {
   assert.equal(timelineCacheHeaders([{}, row(none)], CACHED), CACHED);
+  assert.equal(timelineCacheHeaders([row(stays)], CACHED), CACHED);
   assert.equal(timelineCacheHeaders([row()], CACHED), CACHED);
 });
 test("a sum outside the events fails only where its token did not answer", () => {
   assert.equal(decimalsFailed({ decimalsUnread: true }), true);
   assert.equal(decimalsFailed({ decimalsUnread: true, noDecimals: true }), false);
   assert.equal(decimalsFailed({}), false);
+});
+test("the reason asks for a reload only where one can read more", () => {
+  assert.equal(decimalsWhy([failed]), "Not stated: the decimals of AAA were not read. Reload to try again.");
+  assert.equal(decimalsWhy([stays]), "Not stated: the decimals of CCC were not read.");
+  assert.match(decimalsWhy([stays, failed]), /Reload to try again\.$/);
 });

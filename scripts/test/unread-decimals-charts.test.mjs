@@ -33,6 +33,17 @@ for (const [family, token] of [
     const named = unread.unread.match(/^the decimals of (\S+) were$/)?.[1];
     assert.ok(named && (token == null || named === token), unread.unread);
     assert.ok(unread.text.includes(`The decimals of ${named} were not read`), unread.text);
+    // Fluid's decimals come with the index's row, which a reload reads again.
+    assert.equal(unread.text.includes("Reload to try again."), family !== "fluid");
     assert.equal(unread.asked, read.asked);
     if (family === "compound") assert.equal(unread.base, true);
   });
+
+test("a Fluid vault of an unknown type with no collateral symbol ends its wait", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  await page.evaluate(() => window.t.mount("nameless", false));
+  await page.waitForFunction(() => window.t.state().read !== "reading", null, { timeout: 10_000 });
+  const { read, drawn } = await page.evaluate(() => window.t.state());
+  assert.deepEqual([read, drawn], ["done", true]);
+  await ctx.close();
+});

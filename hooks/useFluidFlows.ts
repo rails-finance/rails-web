@@ -297,5 +297,12 @@ export function useFluidFlows(p: FluidFlowsInput): {
             ? "failed"
             : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}), focus, facts, over };
+  return {
+    timeline,
+    read,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled), noReload: true } : {}),
+    focus,
+    facts,
+    over,
+  };
 }

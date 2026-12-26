@@ -58,6 +58,8 @@ export const FLUID_UNNAMED = { supply: "collateral token", borrow: "debt token" 
 /** Stands in a position's row for an amount above or below 0 whose decimals
  *  were not read. It is not a number, so no figure can be worked out from it. */
 export const FLUID_UNSCALED = "unread";
+/** The token as its "—" names it (`AmountUnread`). */
+export const fluidUnread = (symbol: string) => [{ symbol, noReload: true as const }];
 export const fluidUnscaled = (amount: string | null | undefined): boolean => amount === FLUID_UNSCALED;
 
 export function vaultKindLabel(vaultType: number): string {

@@ -7,6 +7,7 @@ import { useAaveV3BaseFlows } from "@/hooks/useAaveV3BaseFlows";
 import { useCompoundFlows } from "@/hooks/useCompoundFlows";
 import { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
 import { useFluidFlows } from "@/hooks/useFluidFlows";
+import { fluidLegName } from "@/components/protocol/fluid/fluid-position-card";
 import { usePwnFlows } from "@/hooks/usePwnFlows";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { marketOf } from "@/lib/compound/asset-catalog";
@@ -109,6 +110,31 @@ function Dolomite({ unread }: Case) {
 const nftRead = fluid.events as unknown as BaseActivityEvent[];
 const nftUnread = named(nftRead, "WBTC");
 const nftReads = { daily: null, thresholds: null };
+// A vault of a type the page does not know, its collateral's decimals read and
+// its symbol not: the name is the page's for a side without one.
+const nameless = nftRead.map((e) => ({
+  ...e,
+  context: { ...e.context, data: { ...(e.context as { data: object }).data, vaultType: 50_000, supplySymbol: null } },
+})) as unknown as BaseActivityEvent[];
+const namelessView = { ...fluid.position, vaultType: 50_000, supplySymbol: null } as never;
+function FluidNameless(_: Case) {
+  const flows = useFluidFlows({
+    vault: fluid.position.vault,
+    wholeEvents: nameless,
+    fetchAll: nothing,
+    collSymbol: fluidLegName(namelessView, "supply", null),
+    debtSymbol: "USDC",
+    open: true,
+    live: null,
+    liveSettled: true,
+    enabled: true,
+    risk: null,
+    fixture: nftReads,
+  });
+  state = flows;
+  return <Panel {...flows} />;
+}
+
 function Fluid({ unread }: Case) {
   const flows = useFluidFlows({
     vault: fluid.position.vault,
@@ -127,16 +153,17 @@ function Fluid({ unread }: Case) {
   return <Panel {...flows} />;
 }
 
-const Panel = (f: { timeline: unknown; read: FlowsRead; unread?: string }) => (
+const Panel = (f: { timeline: unknown; read: FlowsRead; unread?: string; noReload?: boolean }) => (
   <LifetimeFlowsPanel
     againstHolding={{ off: "not drawn here", standard: "S86" }}
     scrubber={f.timeline ? <p data-chart="" /> : null}
     read={f.read}
     unread={f.unread}
+    noReload={f.noReload}
   />
 );
 
-const FAMILIES = { aave: Aave, compound: Comet, pwn: Pwn, dolomite: Dolomite, fluid: Fluid };
+const FAMILIES = { aave: Aave, compound: Comet, pwn: Pwn, dolomite: Dolomite, fluid: Fluid, nameless: FluidNameless };
 let asked = 0;
 window.fetch = async () => (asked++, new Response("{}", { status: 404 }));
 (window as unknown as { t: unknown }).t = {

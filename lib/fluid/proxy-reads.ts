@@ -3,7 +3,6 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
-import { fluidLegDecimals } from "@/lib/fluid/asset-catalog";
 import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildFluidPositionRows, type RawFluidPositionRow } from "@/lib/sources/api/fluid-positions";
@@ -77,18 +76,13 @@ export async function readFluidPositions(
   }
   const json = (await response.json()) as PositionsResponse;
   const data = buildFluidPositionRows(json.rows ?? []);
-  const unread = data.some(
-    (r) =>
-      fluidLegDecimals(r.vaultType, "supply", r.supplyDecimals) == null ||
-      fluidLegDecimals(r.vaultType, "borrow", r.borrowDecimals) == null,
-  );
   return proxyOk(
     {
       success: true,
       data,
       pagination: { total: json.total ?? 0, limit: json.limit ?? 20, offset: json.offset ?? 0 },
     },
-    timelineCacheHeaders([], proxyCacheControl(response, LISTING_CACHE_CONTROL), unread),
+    proxyCacheControl(response, LISTING_CACHE_CONTROL),
   );
 }
 
