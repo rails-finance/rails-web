@@ -70,6 +70,20 @@ export function placeWords(
   return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
 }
 
+/** The line under an event's date where the charts stand over its figures: the
+ *  moment they show, from the Chart tab's words for it (a time there is the
+ *  event's own), and `pressed` the day read on them. A group's charts stand on
+ *  its last day until its last event is read. */
+export function chartsNote(
+  { time, note }: { time: number | null; note?: string },
+  pressed: string | null,
+  onGroupsLastDay = false,
+): string | null {
+  const said = note ?? (time != null ? "right after this event" : onGroupsLastDay ? "at its last day’s close" : null);
+  if (said == null) return null;
+  return `charts ${pressed ? `at ${pressed}` : said.replace(/^figures /, "")}`;
+}
+
 /** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first
  *  and last day. */
 export function daySpan(from: number, to: number): string {

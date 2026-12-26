@@ -385,9 +385,9 @@ export const HEADING_PROTOCOL = {
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
    *  2026), its ⋯ at the line's end. */
   titleGap: "mt-12",
-  /** The same gap from md in `scroll`, which header-band.tsx closes with the
+  /** The same gap in `scroll`, which header-band.tsx closes with the
    *  page (`--header-title-gap`). */
-  titleGapScroll: "mt-12 md:mt-[var(--header-title-gap,3rem)]",
+  titleGapScroll: "mt-[var(--header-title-gap,3rem)]",
   titleLine: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
   /** One size at every width and in every stage, from md a step under the
    *  protocol's name (Miles, 22 Dec 2026). */
@@ -511,6 +511,9 @@ export const HEADER_SCROLL = {
   titleGap: 48,
   bottom: 18,
   slack: 8,
+  /** Below md the group sticks this far from the window's top, and starts
+   *  where the page puts it. */
+  phoneTop: 12,
 } as const;
 
 export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {

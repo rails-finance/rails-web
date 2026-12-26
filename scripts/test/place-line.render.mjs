@@ -1,5 +1,5 @@
 // Run by scripts/test/place-line.test.mjs through tsx.
-const { placeWords } = await import("@/lib/shared/place-line");
+const { chartsNote, placeWords } = await import("@/lib/shared/place-line");
 const { priceFallText } = await import("@/lib/shared/price-fall");
 
 const ts = Date.UTC(2026, 10, 20, 17, 6) / 1000;
@@ -9,6 +9,17 @@ const run = { lo: 3, hi: 5, ts: null, from: ts - 10 * 86_400, to: ts };
 console.log(
   JSON.stringify({
     ts,
+    charts: [
+      chartsNote({ time: null, note: "figures at today" }, null),
+      chartsNote({ time: null, note: "at the day’s close" }, null),
+      chartsNote({ time: null, note: "at the day’s close" }, "4 Apr '26"),
+      chartsNote({ time: null }, "4 Apr '26"),
+      chartsNote({ time: null }, null, true),
+      chartsNote({ time: null }, "4 Apr '26", true),
+      chartsNote({ time: ts }, null),
+      chartsNote({ time: ts }, "4 Apr '26"),
+      chartsNote({ time: null, note: "at the day’s close: position not read" }, null),
+    ],
     event: Object.fromEntries(
       ["chart", "activity", "figures", "map"].map((t) => [
         t,

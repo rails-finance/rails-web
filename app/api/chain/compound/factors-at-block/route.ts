@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { answerBlocks } from "@/lib/api/grouped-blocks";
-import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import { readerIpFromRequest } from "@/lib/api/reader-ip";
+import { answerBlocks, readAtBlock, type AtBlockRead } from "@/lib/api/grouped-blocks";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
 import { cometDeploymentOf, compoundDeploymentParam } from "@/lib/compound/deployments";
 
@@ -32,14 +30,13 @@ export const maxDuration = 30;
 const AT_ONCE = 3;
 
 export async function GET(request: NextRequest) {
-  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+  return (await answerBlocks(request, AT_ONCE, atBlock, { whole: readOf })) ?? atBlock(request);
 }
 
-async function atBlock(request: NextRequest) {
-  const q = request.nextUrl.searchParams;
+/** The Comet's read, null where the request names none. */
+function readOf(q: URLSearchParams): AtBlockRead | null {
   const deployment = cometDeploymentOf(compoundDeploymentParam(q.get("deployment")));
   const market = deployment.markets.find((m) => m.key === (q.get("market") ?? "").toLowerCase());
-  const block = Number(q.get("block"));
   const assets = [
     ...new Set(
       (q.get("assets") ?? "")
@@ -49,23 +46,28 @@ async function atBlock(request: NextRequest) {
         .filter((a) => ADDRESS.test(a)),
     ),
   ].slice(0, MAX_ASSETS);
-  if (!market || !Number.isInteger(block) || block < 1 || assets.length === 0)
+  if (!market || assets.length === 0) return null;
+  return {
+    path: "compound/factors",
+    params: new URLSearchParams({
+      chain: String(deployment.chainId),
+      comet: market.comet.toLowerCase(),
+      assets: assets.join(","),
+    }),
+  };
+}
+
+async function atBlock(request: NextRequest) {
+  const read = readOf(request.nextUrl.searchParams);
+  const block = Number(request.nextUrl.searchParams.get("block"));
+  if (!read || !Number.isInteger(block) || block < 1)
     return NextResponse.json({ error: "deployment, market, block and assets are required" }, { status: 400 });
   if (!RAILS_API_URL) {
     console.error("RAILS_API_URL environment variable is not set");
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
   try {
-    const params = new URLSearchParams({
-      chain: String(deployment.chainId),
-      comet: market.comet.toLowerCase(),
-      block: String(block),
-      assets: assets.join(","),
-    });
-    const response = await fetch(
-      `${RAILS_API_URL}/api/at-block/compound/factors?${params}`,
-      createAuthFetchOptions(undefined, readerIpFromRequest(request)),
-    );
+    const response = await readAtBlock(request, read, block);
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return NextResponse.json({ error: "No factor was read at that block" }, { status: 502 });

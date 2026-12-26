@@ -678,7 +678,10 @@ export function Rescaled({
             data-anatomy={side === "collateral" ? "F3.1" : "F3.2"}
           >
             {heads?.[side]}
-            <div className={`relative ${slim ? `min-w-0 flex-1 ${SLIM_BAR}` : heads ? "h-8" : "h-10 sm:h-11"}`}>
+            <div
+              className={`relative ${slim ? `min-w-0 flex-1 ${SLIM_BAR}` : heads ? "h-8" : "h-10 sm:h-11"}`}
+              data-flow-track=""
+            >
               <div
                 role="img"
                 aria-label={`${spokenHeld(st, word, u)}.`}

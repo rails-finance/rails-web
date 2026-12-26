@@ -15,10 +15,7 @@ export function StripPart({ open, children }: { open: string | null; children: R
   const ref = useRef<HTMLDivElement>(null);
   const was = useRef(0);
   useLayoutEffect(() => {
-    // Below the split the pane's sheet shuts, so the part has the window.
-    pane?.set(
-      open != null && pane.get().place === "sheet" ? { stripOpen: true, open: false } : { stripOpen: open != null },
-    );
+    pane?.set({ stripOpen: open != null });
     const el = ref.current;
     if (!el) return;
     const from = was.current;

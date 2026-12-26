@@ -53,3 +53,39 @@ test("the rows before an event: a refused history is too long, a failed read is 
     assert.equal(await page.evaluate(() => window.t.tooLong()), tooLong, String(status));
   }
 });
+
+test("a filter's matching days are known from its first answer, unless the page narrows by more", opts, async () => {
+  const DAY = 86_400;
+  const T0 = 1_700_000_000;
+  const [from, to] = [T0, T0 + 9 * DAY];
+  const today = Math.floor(T0 / DAY);
+  const asked = [];
+  const answer = (days) => async (r) => {
+    asked.push(new URL(r.request().url()).searchParams);
+    const wire = await r
+      .request()
+      .frame()
+      .evaluate(() => window.t.wire(91, 100));
+    // Ten of the forty matches are held.
+    await r.fulfill({ json: { ...wire, matching: { events: 40, before: 30, ...(days ? { days } : {}) } } });
+  };
+  const page = await open(answer([today + 2, today + 5]));
+  await page.evaluate(() => window.t.settle("done"));
+  assert.equal((await page.evaluate(() => window.t.days())).days, null, "no filter, no days");
+  await page.evaluate(([a, b]) => window.t.dates(a, b), [from, to]);
+  await page.waitForFunction(() => window.t.days().reach === "life");
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].get("days"), "1");
+  // The added row, which the backend does not know, is on the first day.
+  const known = { days: [today, today + 2, today + 5], matchesWhole: false, reach: "life" };
+  assert.deepEqual(await page.evaluate(() => window.t.days()), known);
+  await page.evaluate(() => window.t.hide("e95"));
+  assert.equal((await page.evaluate(() => window.t.days())).days, null, "a row hidden by the page alone");
+  await page.evaluate(() => window.t.hide(null));
+  assert.deepEqual(await page.evaluate(() => window.t.days()), known);
+
+  const older = await open(answer(null));
+  await older.evaluate(([a, b]) => window.t.dates(a, b), [from, to]);
+  await older.waitForFunction(() => window.t.days().reach === "life");
+  assert.deepEqual(await older.evaluate(() => window.t.days()), { days: null, matchesWhole: false, reach: "life" });
+});

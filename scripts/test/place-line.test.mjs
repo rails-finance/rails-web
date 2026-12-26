@@ -22,6 +22,20 @@ test("Figures and Map name the selected event, wherever the cursor stands", () =
     ]);
 });
 
+test("Over an event's own figures the note names the charts, on the day pressed where there is one", () => {
+  assert.deepEqual(got.charts, [
+    "charts at today",
+    "charts at the day’s close",
+    "charts at 4 Apr '26",
+    null,
+    "charts at its last day’s close",
+    "charts at 4 Apr '26",
+    "charts right after this event",
+    "charts at 4 Apr '26",
+    "charts at the day’s close: position not read",
+  ]);
+});
+
 test("Chart and activity name the cursor's day, and at today the event's, saying the figures are today's", () => {
   for (const tab of ["chart", "activity"])
     assert.deepEqual(got.event[tab], [

@@ -703,7 +703,7 @@ function EventCardView(props: EventCardProps) {
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
-  // A sheet put down keeps the body it was showing until the row changes.
+  // A pane shut keeps the body it was showing until the row changes.
   const [bodyKept, setBodyKept] = useState(false);
   useEffect(() => {
     if (bodyShown) setBodyKept(true);
@@ -810,7 +810,7 @@ function EventCardView(props: EventCardProps) {
     (anchor?: HTMLElement | null) => {
       if (pane) {
         pane.seekCard(cardId);
-        // Where the pane is a sheet, the row raises it.
+        // Where the pane stands over the timeline, the row opens it.
         pane.set({ open: true });
         return;
       }

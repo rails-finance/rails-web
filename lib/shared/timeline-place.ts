@@ -29,6 +29,8 @@ export interface PlaceAnswer<E> {
   totalEvents: number;
   /** How many events the filter admits; absent where the read had none. */
   matching?: number;
+  /** The UTC days those fall on, over the whole history. */
+  days?: readonly number[];
   /** Ascending, one after the other. */
   rows: PlaceRow<E>[];
   /** The history's first moment; null where it has no event. */

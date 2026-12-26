@@ -12,7 +12,9 @@ export const resolve = (specifier, context, next) =>
   next(specifier.startsWith("@/") ? new URL(specifier.slice(2) + ".ts", ROOT).href : specifier, context);
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
-const { barMost, binShare, dayFlows, flowBars, gapAssets, markGroups } = await import("../../lib/shared/flow-bars.ts");
+const { barMost, barNote, binShare, dayFlows, flowBars, gapAssets, markGroups } = await import(
+  "../../lib/shared/flow-bars.ts"
+);
 const { dayMarks, daysInWords, markWords } = await import("../../lib/shared/flow-marks.ts");
 
 const BOTH = ["collateral", "debt"];
@@ -187,4 +189,19 @@ test("under a filter a bar is at full strength where any day in it matches, and 
 
 test("a bar's share is the square root of its part of the longest", () => {
   assert.deepEqual([binShare(25, 100), binShare(0, 100), binShare(0, 0)], [0.5, 0, 0]);
+});
+
+test("the panel's words for a bar keep the reason, and shorten the names to fit", () => {
+  assert.equal(barNote([], 1), "");
+  assert.equal(barNote([], 6), "the bar adds up 6 days");
+  assert.equal(barNote(["stETH"], 1), "not in this bar: stETH, no price");
+  assert.equal(barNote(["stETH", "WETH"], 2), "not in this bar: stETH and WETH, no price; the bar adds up 2 days");
+  assert.equal(
+    barNote(["stETH", "WETH", "wstETH"], 12),
+    "not in this bar: stETH and 2 more, no price; the bar adds up 12 days",
+  );
+  assert.equal(
+    barNote(["PT-sUSDE-29JAN2027", "WETH"], 2),
+    "not in this bar: 2 tokens, no price; the bar adds up 2 days",
+  );
 });

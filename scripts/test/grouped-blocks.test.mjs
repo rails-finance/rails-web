@@ -52,6 +52,9 @@ const server = {
   instead: new Map(),
   live: new Set(),
   most: 0,
+  /** Whether it takes `blocks=`; "down" where it does and cannot answer. */
+  groups: false,
+  groupsAsked: 0,
 };
 let open = 0;
 const side = (block) => ({
@@ -132,8 +135,34 @@ const bodyOf = {
     ),
   }),
 };
+/** The stand-in's stored answer for a read at a block, read of the chain once. */
+const answerOf = (u, block) => {
+  const q = new URLSearchParams(u.searchParams);
+  q.delete("blocks");
+  q.delete("block");
+  const key = `${u.pathname}?${q}&block=${block}`;
+  if (!server.store.has(key)) {
+    server.chainReads++;
+    server.store.set(key, JSON.stringify(bodyOf[u.pathname](u.searchParams, block)));
+  }
+  return server.store.get(key);
+};
 const upstream = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
+  const blocks = u.searchParams.get("blocks");
+  if (blocks) {
+    server.groupsAsked++;
+    // A rails-server without `blocks=` misses the block.
+    if (!server.groups) return res.writeHead(400, { "content-type": "application/json" }).end("{}");
+    if (server.groups === "down") return res.writeHead(502).end("{}");
+    const reads = blocks.split(",").map((b) => [b, server.failing.has(Number(b)) ? "null" : answerOf(u, Number(b))]);
+    const missed = reads.some(([, body]) => body === "null");
+    res.writeHead(reads.every(([, body]) => body === "null") ? 502 : 200, {
+      "content-type": "application/json",
+      "cache-control": missed ? "no-store" : FINAL,
+    });
+    return res.end(`{"reads":{${reads.map(([b, body]) => `"${b}":${body}`).join()}}}`);
+  }
   const block = Number(u.searchParams.get("block"));
   server.asked.push(block);
   server.most = Math.max(server.most, ++open);
@@ -143,15 +172,11 @@ const upstream = http.createServer(async (req, res) => {
   if (no) return res.writeHead(no.status, { "content-type": "application/json" }).end(JSON.stringify(no.body));
   // An Aave V4 answer of 5xx stops the web asking for 30 s; a 4xx does not.
   if (server.failing.has(block)) return res.writeHead(u.pathname.includes("aave-v4") ? 404 : 502).end("{}");
-  if (!server.store.has(req.url)) {
-    server.chainReads++;
-    server.store.set(req.url, JSON.stringify(bodyOf[u.pathname](u.searchParams, block)));
-  }
   res.writeHead(200, {
     "content-type": "application/json",
     "cache-control": server.live.has(block) ? "public, max-age=15" : FINAL,
   });
-  res.end(server.store.get(req.url));
+  res.end(answerOf(u, block));
 });
 await new Promise((go) => upstream.listen(0, "127.0.0.1", go));
 after(() => upstream.close());
@@ -263,6 +288,8 @@ beforeEach(() => {
     instead: new Map(),
     live: new Set(),
     most: 0,
+    groups: false,
+    groupsAsked: 0,
   });
   sent.length = 0;
 });
@@ -326,6 +353,49 @@ for (const { name, reader, atOnce, same = (x) => x } of FAMILIES) {
     const url = reader(WALLET).groups.url;
     assert.equal((await route(url(picksOf(GROUP_BLOCKS + 1)))).status, 400);
     assert.equal((await route(url(picksOf(1)).replace(/blocks=.*/, "blocks="))).status, 400);
+    assert.equal(server.asked.length, 0);
+  });
+}
+
+/** The families whose blocks rails-server takes together. */
+const TOGETHER = ["compound-v2", "moonwell", "compound-v3", "dolomite", "alchemix"];
+for (const { name, reader, same = (x) => x } of FAMILIES) {
+  const together = TOGETHER.includes(name);
+  test(`${name}: ${together ? "a server that takes blocks together is asked once a group" : "each block is asked for alone"}`, async () => {
+    const picks = picksOf(24);
+    const apart = await run(reader(WALLET), picks);
+    assert.equal(server.asked.length, 24);
+    const chainReads = server.chainReads;
+    Object.assign(server, { store: new Map(), chainReads: 0, asked: [], groups: true, groupsAsked: 0 });
+    // Another account: the reader keeps the first one's answers.
+    const got = await run(reader(OTHER), picks);
+    assert.equal(server.groupsAsked, together ? 2 : 0);
+    assert.equal(server.asked.length, together ? 0 : 24);
+    assert.equal(server.chainReads, chainReads, "no chain read added");
+    assert.deepEqual(
+      picks.map((p) => same(got.get(p))),
+      picks.map((p) => same(apart.get(p))),
+    );
+  });
+  if (!together) continue;
+
+  test(`${name}: a block a group missed is null beside the others, and a group that failed is not asked again block by block`, async () => {
+    const picks = picksOf(12);
+    const url = reader(WALLET).groups.url(picks);
+    server.groups = true;
+    server.failing.add(picks[3].blockNumber);
+    const one = await route(url);
+    assert.equal(one.status, 200);
+    assert.equal(one.headers.get("cache-control"), "no-store");
+    const { reads } = await one.json();
+    assert.deepEqual(
+      Object.keys(reads).filter((k) => reads[k] == null),
+      [String(picks[3].blockNumber)],
+    );
+    server.failing.clear();
+    assert.equal((await route(url)).headers.get("cache-control"), FINAL);
+    server.groups = "down";
+    assert.equal((await route(url)).status, 502);
     assert.equal(server.asked.length, 0);
   });
 }

@@ -3,7 +3,7 @@
 // The Chart tab's read of the position right after the selected event. A
 // family whose events' Figures come from a read of the account gives the page
 // that read (`ReadAfter`), and this asks it for the selected event, or a
-// group's last, while the tab shows. The charts draw the answer in place of
+// group's last, while the charts show. The charts draw the answer in place of
 // the day's close (lifetime-flows-combined.tsx). It asks once the selection
 // has stood still, so a drag or quick steps read nothing on the way.
 
@@ -51,7 +51,8 @@ export function ChartAfterEvent(props: Props) {
 }
 
 function Reader({ find, pane, read }: Props & { pane: EventPane; read: ReadAfter }) {
-  const shows = useEventPaneState((s) => s.tab === "chart" && (s.place === "side" || s.open));
+  // Over the timeline the charts stand over every tab.
+  const shows = useEventPaneState((s) => (s.place === "over" ? s.open : s.tab === "chart"));
   const card = useEventPaneState((s) => s.card);
   const events = useEventPaneState((s) => s.events);
   const at = useEventPaneState((s) => s.at);

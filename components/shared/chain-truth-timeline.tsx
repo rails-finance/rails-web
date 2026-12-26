@@ -1515,6 +1515,7 @@ function ChainTruthTimelineBody({
   // The days the scrubber keeps at full strength under a filter.
   const found = useMemo(() => {
     if (!paneHere || !tl.isFiltered) return null;
+    if (tl.daysOfMatches) return tl.daysOfMatches;
     if (!tl.matchesWhole) return "unread";
     return (
       matchDays({
