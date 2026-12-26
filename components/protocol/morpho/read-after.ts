@@ -83,7 +83,7 @@ export function morphoAfter(
       collateral: side(collateralSymbol, held, held * at.price, {
         kind: "chain-derived",
         pclass: "oracle",
-        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${at.liquidationPrice ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's LTV takes.`,
+        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${at.liquidationPrice ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's Figures take.`,
         formula: "collateral × price",
         inputs: [
           {
@@ -124,7 +124,7 @@ export const useMorphoReadAfter = (unit: FlowUnit | undefined): ReadAfter =>
         );
         return useMemo(
           () => (event && unit ? morphoAfter(event, read, unit, debtMissing) : null),
-          [event, read, debtMissing],
+          [event, read, debtMissing, unit],
         );
       },
     }),
