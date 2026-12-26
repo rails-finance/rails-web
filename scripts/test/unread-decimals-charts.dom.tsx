@@ -58,7 +58,7 @@ function Comet({ unread }: Case) {
   const flows = useCompoundFlows({
     wholeEvents: unread ? cometUnread : cometRead,
     fetchAll: null,
-    deployment: "compound",
+    deployment: "ethereum",
     market,
     open: false,
     live: null,
