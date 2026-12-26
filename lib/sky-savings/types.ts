@@ -142,7 +142,9 @@ export interface SkyFlowDay {
 
 export interface SkyRates extends SkyEnvelope {
   ssr: SkyRateChange[];
-  chiDaily: { day: number; date: string; lastDripBlock: number; chiAtDayEnd: string }[];
+  /** chi at each completed day's end. `chi` and `rho`, the ray the day's last
+   *  Drip left and its time, come where the read asked for them. */
+  chiDaily: { day: number; date: string; lastDripBlock: number; chiAtDayEnd: string; chi?: string; rho?: number }[];
   psm: {
     rule: string;
     wrapper: string;

@@ -148,7 +148,12 @@ export async function readSkyFlowsDaily(holder: string, readerIp?: string): Prom
   }
 }
 
-export async function readSkyRates(readerIp?: string): Promise<SkyRates> {
-  const raw = await read<SkyEnvelope & { data: Omit<SkyRates, keyof SkyEnvelope> }>("/rates", readerIp);
+/** `inputs` asks for each day's chi and rho, for the share price's receipt; a
+ *  rails-server without them answers as before. */
+export async function readSkyRates(readerIp?: string, { inputs = false } = {}): Promise<SkyRates> {
+  const raw = await read<SkyEnvelope & { data: Omit<SkyRates, keyof SkyEnvelope> }>(
+    inputs ? "/rates?inputs=1" : "/rates",
+    readerIp,
+  );
   return { ...raw.data, asOf: raw.asOf, gate: raw.gate, coverage: raw.coverage };
 }
