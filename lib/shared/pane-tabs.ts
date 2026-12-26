@@ -20,11 +20,15 @@ export interface PaneParts {
 
 const HISTORY_WAS = "the history was";
 
-/** A failed read with no other ask than a reload. */
-export const failedParts = (unread = HISTORY_WAS): PaneParts => ({
-  chart: { why: `No chart is drawn, because ${unread} not read. Reload to try again.` },
-  flows: { why: `No flows are drawn, because ${unread} not read. Reload to try again.` },
-});
+/** A failed read with no other ask than a reload, or none where a reload reads
+ *  the same (`noReload`). */
+export const failedParts = (unread = HISTORY_WAS, noReload = false): PaneParts => {
+  const again = noReload ? "" : " Reload to try again.";
+  return {
+    chart: { why: `No chart is drawn, because ${unread} not read.${again}` },
+    flows: { why: `No flows are drawn, because ${unread} not read.${again}` },
+  };
+};
 
 /** What the Chart tab, and the flows over its chart, have where the flow history is not drawn. */
 export const FLOWS_PARTS = {

@@ -42,7 +42,7 @@ import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { formatDate } from "@/lib/date";
 import { actedByOther } from "@/lib/shared/external-actor";
-import { fluidLegAddress, fluidUnscaled } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, fluidUnread, fluidUnscaled } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
@@ -89,7 +89,7 @@ const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) =
 
 /** An amount of a side whose decimals may not have been read (null). */
 const orUnread = (n: number | null, sym: string, info: Provenance, digits?: DecimalSum) =>
-  n == null ? <AmountUnread tokens={[{ symbol: sym }]} /> : amount(n, sym, info, digits);
+  n == null ? <AmountUnread tokens={fluidUnread(sym)} /> : amount(n, sym, info, digits);
 
 /** The live read of a position with a debt against collateral, where the
  *  vault's oracle priced it. */
@@ -147,7 +147,7 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
 
 /** A peak inside the summary's sentence. */
 const peakSaid = (n: number | null, sym: string, unread: boolean): ReactNode =>
-  n != null ? said(n, sym) : unread ? <AmountUnread tokens={[{ symbol: sym }]} /> : W.unstated;
+  n != null ? said(n, sym) : unread ? <AmountUnread tokens={fluidUnread(sym)} /> : W.unstated;
 
 /** The card as the overview reads it: a closed position's heads are its latest
  *  life's peaks. */
@@ -172,7 +172,7 @@ function overviewCard(
       value:
         n == null ? (
           unread ? (
-            <AmountUnread tokens={[{ symbol: sym }]} />
+            <AmountUnread tokens={fluidUnread(sym)} />
           ) : null
         ) : (
           <Prov info={info}>
@@ -270,7 +270,7 @@ function closedFigures(
       ? []
       : [
           life.interest == null && life.unread.borrow
-            ? { label: W.interest, value: <AmountUnread tokens={[{ symbol: debt }]} />, tip: W.interestTip }
+            ? { label: W.interest, value: <AmountUnread tokens={fluidUnread(debt)} />, tip: W.interestTip }
             : life.interest == null
               ? dash(W.interest, W.balancesUnread)
               : {
@@ -347,7 +347,7 @@ export function FluidFirstView({
   const owed = Number(owedText);
   /** A side as the summary says it now. */
   const sideSaid = (text: string, n: number, sym: string): ReactNode =>
-    fluidUnscaled(text) ? <AmountUnread tokens={[{ symbol: sym }]} /> : n > 0 ? said(n, sym) : undefined;
+    fluidUnscaled(text) ? <AmountUnread tokens={fluidUnread(sym)} /> : n > 0 ? said(n, sym) : undefined;
   // An amount that does not parse is not known: it is neither held nor 0.
   const noDebt = Number.isFinite(owed) && !fluidLegHolds(owed, basis);
   const waiting = open && chainPending && !chain;

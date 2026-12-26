@@ -237,7 +237,7 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
     const unread = bearsBalance
       ? [supplyRead == null ? supplySym : null, borrowRead == null ? borrowSym : null]
           .filter((s) => s != null)
-          .map((s) => ({ address: fluidLegAddress(s) ?? s, label: s }))
+          .map((s) => ({ address: fluidLegAddress(s) ?? s, label: s, noReload: true as const }))
       : [];
 
     const base = {

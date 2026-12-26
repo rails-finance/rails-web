@@ -48,6 +48,7 @@ import { fluidPositionContent } from "@/lib/fluid/position-content";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import {
   fluidLegAddress,
+  fluidUnread,
   fluidUnscaled,
   FLUID_UNNAMED,
   pairLabel,
@@ -137,7 +138,7 @@ function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: Flui
   const settled = v.settled ? (side === "supply" ? v.settled.supply : v.settled.borrow) : null;
   const live = chain && chain.found && !chain.chainStale ? chain : null;
   const exact = live != null ? (side === "supply" ? live.supplyExact : live.borrowExact) : (settled ?? sigma);
-  if (fluidUnscaled(exact)) return <AmountUnread tokens={[{ symbol: sym }]} />;
+  if (fluidUnscaled(exact)) return <AmountUnread tokens={fluidUnread(sym)} />;
   const amount = Number(exact);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const prov =
@@ -177,7 +178,7 @@ function sigmaRow(
     label: side === "supply" ? "Collateral from events" : "Debt from events",
     tip: SIGMA_TIP,
   };
-  if (fluidUnscaled(sigma)) return { ...row, value: <AmountUnread tokens={[{ symbol: sym }]} /> };
+  if (fluidUnscaled(sigma)) return { ...row, value: <AmountUnread tokens={fluidUnread(sym)} /> };
   const n = Number(sigma);
   if (!Number.isFinite(n) || n <= 0) return null;
   const held =
@@ -294,7 +295,7 @@ export function fluidCardSlots({
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
         value: fluidUnscaled(v.peakCol) ? (
-          <AmountUnread tokens={[{ symbol: colName }]} />
+          <AmountUnread tokens={fluidUnread(colName)} />
         ) : Number.isFinite(peakCol) && peakCol > 0 ? (
           <Prov info={peakLegProv("supply", colName, peakCoords, v.peakBasis)}>
             <AssetAmount value={peakCol} symbol={colName} address={fluidLegAddress(colName)} exact={v.peakCol} />
@@ -305,7 +306,7 @@ export function fluidCardSlots({
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
         value: fluidUnscaled(v.peakDebt) ? (
-          <AmountUnread tokens={[{ symbol: debtName }]} />
+          <AmountUnread tokens={fluidUnread(debtName)} />
         ) : Number.isFinite(peakDebt) && peakDebt > 0 ? (
           <Prov info={peakLegProv("borrow", debtName, peakCoords, v.peakBasis)}>
             <AssetAmount value={peakDebt} symbol={debtName} address={fluidLegAddress(debtName)} exact={v.peakDebt} />

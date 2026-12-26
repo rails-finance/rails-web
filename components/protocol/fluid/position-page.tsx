@@ -69,6 +69,7 @@ export function FluidPositionPage({
             ? {
                 read: flows.read,
                 unread: flows.unread,
+                noReload: flows.noReload,
                 timeline: flows.timeline,
                 over: flows.over,
                 explanation: (

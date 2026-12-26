@@ -114,6 +114,8 @@ export function useFluidFlows(p: FluidFlowsInput): {
   read: FlowsRead;
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
+  /** A reload would not read it either. */
+  noReload?: boolean;
   focus: FlowFocusValue;
   facts: FluidFlowsNoteFacts | null;
   /** The flow history over these events alone, for the strip's marks. */
@@ -297,5 +299,12 @@ export function useFluidFlows(p: FluidFlowsInput): {
             ? "failed"
             : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}), focus, facts, over };
+  return {
+    timeline,
+    read,
+    ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled), noReload: true } : {}),
+    focus,
+    facts,
+    over,
+  };
 }

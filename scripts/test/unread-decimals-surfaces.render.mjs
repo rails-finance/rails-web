@@ -317,6 +317,7 @@ const sweptText = (events) =>
 // ── Dolomite: a market the core's roster does not hold ──
 const { buildDolomiteTimeline } = await import("@/lib/sources/api/dolomite-timeline");
 const { dolomiteEventHeading } = await import("@/lib/dolomite/explorer");
+const { dolomitePositionToMarkdown } = await import("@/lib/dolomite/position-to-markdown");
 const dolomiteRow = {
   block_timestamp: "1700000000",
   block_number: "5",
@@ -337,8 +338,33 @@ const dolomiteRow = {
   par_before: null,
 };
 const dolomite = (roster) => {
-  const [e] = buildDolomiteTimeline([dolomiteRow], dolomiteRow.owner, "0", roster).events;
-  return { title: dolomiteEventHeading(e), named: (e.decimalsUnread ?? []).length };
+  const { owner } = dolomiteRow;
+  const [built] = buildDolomiteTimeline([dolomiteRow], owner, "0", roster).events;
+  const e = {
+    ...built,
+    context: {
+      ...built.context,
+      data: {
+        ...built.context.data,
+        balanceAfter: "8500000000000000000",
+        interestSincePrevious: "1250000000000000000",
+      },
+    },
+  };
+  const view = { status: "closed", supplies: [], borrows: [], peakSupplies: [], peakBorrows: [], txCount: 1 };
+  const markdown = dolomitePositionToMarkdown({
+    owner,
+    accountNumber: "0",
+    view,
+    chain: null,
+    events: [e],
+    generatedAt: new Date(0),
+  });
+  return {
+    title: dolomiteEventHeading(e),
+    named: (e.decimalsUnread ?? []).length,
+    row: markdown.split("\n").find((l) => l.startsWith("| 1 |")),
+  };
 };
 
 // ── A vault holding ──

@@ -98,7 +98,7 @@ test("Fluid: a pool-share side is at 18 decimals, a type the page does not know 
   assert.deepEqual([got.fluid.share.supply, got.fluid.share.borrow], ["2.5", "1"]);
   assert.deepEqual(got.fluid.shareEvents, [null, null]);
   // The page matches native ETH by the address it gives the leg.
-  assert.deepEqual(got.fluid.eth, [{ address: `0x${"e".repeat(40)}`, label: "ETH" }]);
+  assert.deepEqual(got.fluid.eth, [{ address: `0x${"e".repeat(40)}`, label: "ETH", noReload: true }]);
   assert.deepEqual([got.fluid.unknownType.supply, got.fluid.unknownType.borrow], ["unread", "0"]);
   assert.deepEqual(got.fluid.closed.unread.amounts.slice(0, 2), ["0", "0"]);
 });
@@ -106,6 +106,9 @@ test("Dolomite: a market the roster does not hold is named as unread, and its ti
   assert.deepEqual([got.dolomite.read.named, got.dolomite.unread.named], [0, 1]);
   assert.match(got.dolomite.read.title, /7\.25/);
   assert.doesNotMatch(got.dolomite.unread.title, /7/);
+  // Amount, balance after, interest and par after in the copied markdown.
+  assert.match(got.dolomite.read.row, /\| 7\.25 WETH \|/);
+  assert.match(got.dolomite.unread.row, /( \| not loaded){4} \|/);
 });
 test("a vault holding with no share decimals states no shares and no value, and keeps its share of the vault", () => {
   swaps(got.vault, "7.25", "— stkGHO");
