@@ -18,6 +18,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { listWords } from "@/lib/shared/flows-sum";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { isMorphoEvent, type BaseActivityEvent, type MorphoContext } from "@/lib/shared/types/event-shape";
+import { formatExact } from "@/lib/utils/format";
 
 const none = (why: string): AfterRead => ({ status: "none", why });
 
@@ -93,7 +94,7 @@ export function morphoAfter(
           },
           {
             label: "price",
-            value: `${at.priceExact ?? Number(at.price.toPrecision(12))} ${loanSymbol}`,
+            value: `${at.priceExact ?? formatExact(at.price)} ${loanSymbol}`,
             kind: "chain",
             pclass: "oracle",
             note: `oracle, block ${block}`,

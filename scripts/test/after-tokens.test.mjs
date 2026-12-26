@@ -39,7 +39,7 @@ test("Morpho: the collateral stands in the loan token at the price the event's L
     collateral.prov.inputs.map((i) => [i.value, i.note]),
     [
       ["11.207624499385610544 wstETH", "row, after the event"],
-      ["3268.4355 USDC", "oracle, block 26,557,784"],
+      ["3,268.4355 USDC", "oracle, block 26,557,784"],
     ],
   );
 });
