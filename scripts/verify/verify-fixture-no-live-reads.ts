@@ -19,7 +19,7 @@
 // so a run against a server with keys spends nothing; the page's server
 // render is the fixture gate's (lib/shared/rail-map/fixture.ts).
 //
-//   BASE=http://localhost:3993 npx tsx --import scripts/verify/lib/server-only-hook.mjs \
+//   BASE=http://localhost:3993 npx tsx --import ./scripts/verify/lib/server-only-hook.mjs \
 //     scripts/verify/verify-fixture-no-live-reads.ts
 //
 // FAMILIES=<family>,… opens only those families' pages (`map-shapes` for the
@@ -81,6 +81,7 @@ import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
 import { fullMapExit } from "../../lib/shared/position-maps";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { fixtureAddress, readFixture, wholeAddresses } from "./lib/fixture-address.mjs";
 import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE ?? "http://localhost:3931").replace(/\/$/, "");
@@ -136,13 +137,9 @@ function positionPages(
   key: string | string[],
   extra?: (j: Record<string, unknown>) => string,
 ): FixturePage[] {
-  const j = JSON.parse(
-    readFileSync(path.join(ROOT, "scripts/fixtures", dir, `${name.replace(/^sample-read$/, "sample")}.json`), "utf8"),
-  );
-  const href = `${prefix}/${[key]
-    .flat()
-    .map((k) => String(j[k]).toLowerCase())
-    .join("/")}?fixture=${name}${extra ? extra(j) : ""}`;
+  const file = path.join(ROOT, "scripts/fixtures", dir, `${name.replace(/^sample-read$/, "sample")}.json`);
+  const at = fixtureAddress(file, key).join("/").toLowerCase();
+  const href = `${prefix}/${at}?fixture=${name}${extra ? extra(readFixture(file)) : ""}`;
   return [
     { family, url: href, noted: false },
     { family, url: `${href}&view=first`, noted: false },
@@ -288,7 +285,7 @@ const listed: FixturePage[] = [
 ];
 
 // A held full-screen map redirects (lib/shared/position-maps.ts): its page reads nothing to check.
-const pages = listed.filter((p) => fullMapExit(p.url.split("?")[0]) == null);
+const pages = wholeAddresses(listed).filter((p) => fullMapExit(p.url.split("?")[0]) == null);
 
 /** Each family's line saying the page's data is a fixture's. */
 const FIXTURE_MARK = [

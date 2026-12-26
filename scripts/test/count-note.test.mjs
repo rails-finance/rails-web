@@ -134,6 +134,10 @@ test("a line too long for the pill beside the button puts the pill on its own li
   const [note, pill, under] = [await box(NOTE), await box(PILL), await box("#under")];
   assert.ok(note.y + note.height <= pill.y, JSON.stringify({ note, pill }));
   assert.ok(pill.y + pill.height <= under.y, JSON.stringify({ pill, under }));
+  await page.evaluate(() => window.words("All days shown."));
+  await page.waitForTimeout(100);
+  assert.ok(!(await isBeside()), "the pill went back as the line got shorter");
+  assert.deepEqual(await box("#under"), under, "the list moved as the line got shorter");
   await page.evaluate(() => (window.set("none"), window.words(null)));
   await page.locator(NOTE).waitFor({ state: "detached" });
   assert.deepEqual(await box("#under"), under, "the list moved as the line went");
