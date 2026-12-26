@@ -21,7 +21,7 @@
 // SERVER-ONLY — imported from the /api/fluid/* route handlers.
 
 import { shiftDecimal } from "@/lib/utils/format";
-import { fluidLegDecimals, fluidOraclePriceScale, FLUID_UNNAMED } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, fluidLegDecimals, fluidOraclePriceScale, FLUID_UNNAMED } from "@/lib/fluid/asset-catalog";
 import { decimalsUnreadField } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent, AssetFlow, FluidContext, FluidEventType } from "@/lib/shared/types/event-shape";
 
@@ -237,7 +237,7 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
     const unread = bearsBalance
       ? [supplyRead == null ? supplySym : null, borrowRead == null ? borrowSym : null]
           .filter((s) => s != null)
-          .map((s) => ({ address: s, label: s }))
+          .map((s) => ({ address: fluidLegAddress(s) ?? s, label: s }))
       : [];
 
     const base = {

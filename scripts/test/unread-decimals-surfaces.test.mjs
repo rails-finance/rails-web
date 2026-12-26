@@ -97,6 +97,8 @@ test("Fluid: an ordinary token with no decimals read has no amount on the card, 
 test("Fluid: a pool-share side is at 18 decimals, a type the page does not know is unread, and a real 0 stands", () => {
   assert.deepEqual([got.fluid.share.supply, got.fluid.share.borrow], ["2.5", "1"]);
   assert.deepEqual(got.fluid.shareEvents, [null, null]);
+  // The page matches native ETH by the address it gives the leg.
+  assert.deepEqual(got.fluid.eth, [{ address: `0x${"e".repeat(40)}`, label: "ETH" }]);
   assert.deepEqual([got.fluid.unknownType.supply, got.fluid.unknownType.borrow], ["unread", "0"]);
   assert.deepEqual(got.fluid.closed.unread.amounts.slice(0, 2), ["0", "0"]);
 });

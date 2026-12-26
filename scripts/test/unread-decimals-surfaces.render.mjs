@@ -456,6 +456,7 @@ process.stdout.write(
         }),
       ])[0].settled,
       shareEvents: moves(poolRow).map((e) => e.decimalsUnread ?? null),
+      eth: moves({ supply_symbol: "ETH", supply_decimals: null })[0].decimalsUnread,
       unknownType: buildFluidPositionRows([
         fluidRow({
           ...poolRow,
