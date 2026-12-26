@@ -51,7 +51,8 @@
  * names what the list shows: every option is ticked at rest, a press unticks
  * and hides one, "Only" keeps one alone, and the last one shown stays. Its first
  * such dimension stands open, and `extra` is a section under the filters. From
- * sm the panel is a card over the results, which it does not dim.
+ * sm the panel is a card on the docked header's ground, as wide as the page, which
+ * grows over the results and does not dim them.
  */
 
 import {
@@ -169,9 +170,13 @@ const opensView = <F,>(dim: FilterDimension<F>, f: F) =>
 
 /** Option rows a column of the panel shows without scrolling. */
 const COLUMN_ROWS = 6;
+/** The rows a live panel's column holds, beside its amounts. */
+const LIVE_COLUMN_ROWS = 8;
 
 /** The dimension a live sheet draws open in its list: the first whose options
  *  need no search. */
+const standsBeside = <F,>(d: FilterDimension<F>, f: F) =>
+  d.cardinality === "multi" && opensView(d, f) && optionRows(d) <= LIVE_COLUMN_ROWS;
 const standsOpen = <F,>(dims: FilterDimension<F>[], f: F) =>
   dims.find((d) => d.cardinality === "multi" && opensView(d, f) && !isOptionSearchable(d.options.length)) ?? null;
 
@@ -487,7 +492,9 @@ function Sheet<F>({
   // The dimension whose options are open, or null for the list.
   const [openId, setOpenId] = useState<string | null>(() => {
     const at = inline && live ? dimensions.find((d) => d.id === startAt) : undefined;
-    return at && at !== standsOpen(dimensions, applied) && opensView(at, applied) ? at.id : null;
+    return at && at !== standsOpen(dimensions, applied) && opensView(at, applied) && !standsBeside(at, applied)
+      ? at.id
+      : null;
   });
   // The row a sub-view was opened from, given focus again on the way back.
   const returnTo = useRef<string | null>(null);
@@ -759,23 +766,26 @@ function Sheet<F>({
       type="button"
       disabled={!isDimensionActive(dim, filters)}
       onClick={() => onChange(resetDim(dim, filters))}
-      className={`${RESET_LINK} -my-1 shrink-0 px-1 py-1 disabled:cursor-default disabled:opacity-40`}
+      className={`${RESET_LINK} shrink-0 leading-4 disabled:cursor-default disabled:opacity-40`}
       data-filter-sheet-all={dim.id}
     >
       Show all
     </button>
   );
-  const optionsInPlace = shownDim && (
+  /** A live panel's long list runs in two of its columns. */
+  const wideType = live && inline === true && shownDim != null && optionRows(shownDim) > LIVE_COLUMN_ROWS;
+  const inPlace = (dim: FilterDimension<F>, columns = false) => (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="pb-1 text-xs font-semibold text-rb-500 dark:text-rb-400/75">{shownDim.label}</h3>
-        {live && showAll(shownDim)}
+      <div className="flex items-baseline justify-between gap-3 pb-1">
+        <h3 className="text-xs leading-4 font-semibold text-rb-500 dark:text-rb-400/75">{dim.label}</h3>
+        {live && showAll(dim)}
       </div>
       <div className="-mx-4">
-        <DimensionView dim={shownDim} filters={filters} onChange={onChange} twoColumns={wideOptions} live={live} />
+        <DimensionView dim={dim} filters={filters} onChange={onChange} twoColumns={columns} live={live} />
       </div>
     </>
   );
+  const optionsInPlace = shownDim && inPlace(shownDim, wideOptions || wideType);
   const listItems = dims.flatMap((dim) => {
     if (dim === shownDim)
       return [
@@ -837,10 +847,11 @@ function Sheet<F>({
 
   // The panel's slot can go while it closes (a timeline row unmounting).
   if (inline && !slot) return null;
-  // The live panel: the open dimension beside the others and the extra section,
-  // or over them where the card is narrow.
+  // The live panel: the open dimension, the others and the extra section side by
+  // side, in fewer columns as the card narrows.
   if (inline && slot && live) {
-    const others = plain.filter((d) => d !== shownDim);
+    const beside = plain.filter((d) => d !== shownDim && standsBeside(d, filters));
+    const others = plain.filter((d) => d !== shownDim && !beside.includes(d));
     const rest = openDim ? (
       <div>
         <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
@@ -861,28 +872,44 @@ function Sheet<F>({
         </div>
       </div>
     ) : (
-      others.length + section.length > 0 && (
-        <ul className={extra ? "" : LAST_ROW_OPEN}>{[...others, ...section].map(dimRow)}</ul>
+      beside.length + others.length + section.length > 0 && (
+        <div className="flex flex-col gap-5">
+          {/* The first row's name in line with the headings beside it. */}
+          {others.length + section.length > 0 && <ul className="-mt-3.5">{[...others, ...section].map(dimRow)}</ul>}
+          {beside.map((d) => (
+            <div key={d.id}>{inPlace(d)}</div>
+          ))}
+        </div>
       )
     );
+    const count = (shownDim ? (wideType ? 2 : 1) : 0) + (rest ? 1 : 0) + (extra ? 1 : 0);
+    const columns = ["", "", "@lg:grid-cols-2", "@lg:grid-cols-2 @3xl:grid-cols-3", "@lg:grid-cols-2 @3xl:grid-cols-4"][
+      count
+    ];
+    // Trial: `?panel=plain` draws the panel on the header's ground, with no card.
+    const plainGround = new URLSearchParams(window.location.search).get("panel") === "plain";
     return createPortal(
       <div
         ref={panelRef}
         id={regionId}
         role="region"
         aria-labelledby="filter-sheet-title"
-        className="@container mt-1 mb-4 [--off-mark:var(--color-rb-500)] rounded-(--pane-radius) border border-(--edge-raised) bg-(--pane-ground) p-(--pane-pad) text-foreground [&_.overlay-search]:bg-(--pane-ground)!"
+        className={`@container [&_[data-display-switch]]:min-h-10 [&_[data-display-switch]]:py-2 [&_[data-filter-sheet-option]]:min-h-10 mt-1 mb-4 [--off-mark:var(--color-rb-500)] text-foreground ${
+          plainGround
+            ? "pt-3 pb-2"
+            : "rounded-(--pane-radius) border border-(--edge-raised) bg-(--pane-ground) p-(--pane-pad) [&_.overlay-search]:bg-(--pane-ground)!"
+        }`}
         data-filter-sheet="inline"
         data-anatomy="N1.8"
       >
         <h2 id="filter-sheet-title" className="sr-only" data-anatomy="N1.8.2">
           {name}
         </h2>
-        <div className={`grid gap-x-8 gap-y-5 ${shownDim || rest ? "@lg:grid-cols-2" : ""}`}>
-          {shownDim && <div className="min-w-0">{optionsInPlace}</div>}
+        <div className={`grid gap-x-10 gap-y-5 ${columns}`}>
+          {shownDim && <div className={`min-w-0 ${wideType ? "@3xl:col-span-2" : ""}`}>{optionsInPlace}</div>}
           {shownDim ? (
-            <div className="flex min-w-0 flex-col gap-5">
-              {rest}
+            <div className="flex min-w-0 flex-col gap-5 @3xl:contents">
+              {rest && <div className="min-w-0">{rest}</div>}
               {extraSection}
             </div>
           ) : (
@@ -1448,7 +1475,7 @@ function DimensionView<F>({
       <div
         role="group"
         aria-label={dim.label}
-        className={`px-4 ${twoColumns ? "sm:grid sm:grid-cols-2 sm:gap-x-8" : ""}`}
+        className={`px-4 ${!twoColumns ? "" : live ? "@3xl:grid @3xl:grid-cols-2 @3xl:gap-x-10" : "sm:grid sm:grid-cols-2 sm:gap-x-8"}`}
       >
         {twoColumns ? (
           <>
@@ -1528,7 +1555,7 @@ function SheetOption({
         </span>
       )}
       {opt.icon && <span className="shrink-0 flex items-center">{opt.icon}</span>}
-      <span className={`flex-1 truncate ${onOnly ? "pr-12" : ""}`}>
+      <span className={`flex-1 truncate ${onOnly ? "pr-16" : ""}`}>
         {opt.label}
         {opt.suffix && <span className="ml-1.5 inline-flex align-middle">{opt.suffix}</span>}
       </span>

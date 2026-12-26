@@ -966,8 +966,8 @@ export function TimelineToolbar({
             />
           </div>
         </div>
-        <StripPart open={panelOpen ? "filters" : dropdownOpen ? "dates" : null} ground={!panelOpen && dropdownOpen}>
-          <div ref={setSheetSlot} className={LIST_WIDTH} data-filter-sheet-slot="" />
+        <StripPart open={panelOpen ? "filters" : dropdownOpen ? "dates" : null}>
+          <div ref={setSheetSlot} data-filter-sheet-slot="" />
           {tl.datesAxis && dropdownOpen && (
             <div data-nav-dropdown="" data-anatomy="L1.8" className="pt-1 pb-4">
               <TimelineNavigatorPanel tl={tl} reach={monthReach} loadOlder={loadOlder} />
