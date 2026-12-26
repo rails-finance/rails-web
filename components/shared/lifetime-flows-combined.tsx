@@ -1118,11 +1118,18 @@ export function CombinedFlows({
   }, [model, bars, priced, today, startDay]);
   /** The last moment drawn, which a zoomed chart's window moves with. */
   const drawnDay = useRef<number | null>(null);
+  /** The moment the charts are drawn at for one of the pane's: the day they are
+   *  read at while the scrubber rests on its own, null at today. */
+  const drawnAt = (moment: number | null) =>
+    pressed != null || (noteStop != null && Math.min(moment ?? today, today) === curDay)
+      ? read.live
+        ? null
+        : cursorDay
+      : moment;
   const drawGlide = () => {
     if (!split) return;
     const { day: moment, by } = pane.glide();
-    const held = pressed != null || (noteStop != null && Math.min(moment ?? today, today) === curDay);
-    const g = held ? (read.live ? null : cursorDay) : moment;
+    const g = drawnAt(moment);
     const day = g ?? today;
     const was = drawnDay.current;
     drawnDay.current = day;
@@ -1408,6 +1415,7 @@ export function CombinedFlows({
         <p
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm first-letter:uppercase dark:border-rb-700"
           data-flow-no-close=""
+          data-anatomy="F3.4"
         >
           {noClose}
         </p>
@@ -1816,6 +1824,7 @@ export function CombinedFlows({
                   onPick={over ? readDay : go}
                   readWord={over ? readWord : undefined}
                   noteDay={over ? null : readWord}
+                  drawnAt={drawnAt}
                 />
               ) : (
                 <div className="text-sm" data-pane-charts="">
@@ -1947,7 +1956,7 @@ const afterHelp = ({ labels, words }: FlowModel, hasDebt: boolean) => [
 
 /** Where the charts are read with a market note at the pane's place: the day
  *  its figures state, or `noClose` where that day has none held. Null with no
- *  note there, or one whose moment names no day, whose charts keep its own. */
+ *  note there, or one whose moment names no day: the charts keep the note's day. */
 function useNoteRead(on: boolean, curDay: number): { day?: number; noClose?: string } | null {
   const focus = useFlowFocus();
   const at = useEventPaneState((s) => s.at);
@@ -3151,6 +3160,7 @@ function RiskPriceChart({
   onPick,
   readWord,
   noteDay = null,
+  drawnAt,
 }: {
   model: FlowModel;
   prices: FlowPriceSeries[];
@@ -3177,6 +3187,8 @@ function RiskPriceChart({
   /** Beside the timeline, the day in words where `cursorDay` is a chosen
    *  note's and not the scrubber's. */
   noteDay?: string | null;
+  /** The panel's: the moment the charts are drawn at. */
+  drawnAt: (moment: number | null) => number | null;
 }) {
   const pane = useEventPane();
   const over = readWord !== undefined;
@@ -3196,8 +3208,7 @@ function RiskPriceChart({
   }, [scale, priced]);
   const drawnDay = useRef<number | null>(null);
   const draw = () => {
-    const g =
-      readWord != null || noteDay != null ? (cursorDay < today ? cursorDay : null) : (pane?.glide().day ?? null);
+    const g = drawnAt(pane?.glide().day ?? null);
     const day = g ?? today;
     if (!axis || !api.current) return;
     const lo = Math.floor(day);
@@ -3333,6 +3344,7 @@ function DayOnAxis({ day, x, w }: { day: string | null; x: number; w: number }) 
       className={`pointer-events-none absolute bottom-0 -translate-x-1/2 whitespace-nowrap rounded text-[11px] font-medium leading-4 tabular-nums ${day ? "bg-foreground px-1.5 text-background" : ""}`}
       style={{ left: axisDayX(x, w) }}
       data-chart-day=""
+      data-anatomy="F4.4"
     >
       {day}
     </span>
