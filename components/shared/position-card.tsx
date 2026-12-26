@@ -573,12 +573,15 @@ function DetailPill({ status }: { status: PositionCardStatus | null }) {
  *  tone; the word is its tip and accessible name, with its receipt where it
  *  has one; every card draws it, on the wallet view too ("At risk" there in
  *  the caution tone, `PositionCardEdge`). An open position the wallet stamps
- *  "Not read" (`edge.unread`) draws none, that stamp its one mark. */
+ *  "Not read" (`edge.unread`) draws none, that stamp its one mark. A shut-down
+ *  Trove (C6.1) past its liquidation line can still be liquidated, so its word
+ *  says both. */
 function StatusPill({ status, liveTip }: { status: PositionCardStatus | null; liveTip?: string }) {
   const edge = useContext(PositionCardEdgeContext);
   // An unread open position carries one mark, the wallet's "Not read" stamp.
   if (edge?.unread) return null;
-  const word = status ? status.word : edge?.atRisk ? "At risk" : "Open";
+  const shutAtRisk = status?.anatomy === "C6.1" && edge?.atRisk;
+  const word = status ? `${status.word}${shutAtRisk ? ", at risk" : ""}` : edge?.atRisk ? "At risk" : "Open";
   const tone: DotTone = status ? status.tone : edge?.atRisk ? "caution" : "open";
   // The wallet's card sits inside one link, so a status tip rides on the
   // dot's title and its screen-reader text there (ui-jobs 894).
