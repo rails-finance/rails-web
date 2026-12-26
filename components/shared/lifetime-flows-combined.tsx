@@ -910,9 +910,10 @@ export function CombinedFlows({
   // The axis's last day: today, or a closed position's close day.
   const today = axisEndDay(model, series?.today ?? startDay + model.liveStop);
   const curDay = cur.live ? today : startDay + cur.stop;
-  const barOn = cur.barStop != null && cur.barStop >= 0 ? cur.barStop : null;
-  const { head, bars: barState } = combinedAt(model, bars, { stop: cur.stop, barStop: barOn });
-  const assets = useMemo(() => assetsAt(model, cur.stop), [model, cur.stop]);
+  const barOn = read.barStop != null && read.barStop >= 0 ? read.barStop : null;
+  const { head: readHead, bars: barState } = combinedAt(model, bars, { stop: read.stop, barStop: barOn });
+  const head = read === cur ? readHead : combinedAt(model, bars, { stop: cur.stop, barStop: null }).head;
+  const assets = useMemo(() => assetsAt(model, read.stop), [model, read.stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const closeDay = dayStamp(dayStart(model, model.lastDay));
   const atClose = head.isLive && closed;
@@ -927,10 +928,15 @@ export function CombinedFlows({
   // The readout states the date alone (Miles, 1 Oct 2026).
   const dateLine = head.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
   const liveReceipts = head.isLive && !closed;
+  // The same two at the stop the chart is read at, for the bars and the scale.
+  const readDate = dayStamp(dayStart(model, read.stop));
+  const readWhen = !readHead.isLive ? `the end of ${readDate}` : closed ? `the close on ${closeDay}` : "now";
+  const readLive = readHead.isLive && !closed;
   const outside = barState == null;
   // What the headline's figure and the bar under it rest on that the page
   // could not read, for the headline's mark.
-  const partialOf = (side: "collateral" | "debt") => partialAt(model, head.isLive ? model.liveStop : cur.stop, side);
+  const partialOf = (side: "collateral" | "debt") =>
+    partialAt(model, readHead.isLive ? model.liveStop : read.stop, side);
   const windowDay = dayStamp(dayStart(model, from));
   // Outside the window the bars hold the window's first day, greyed.
   const barStop = barOn ?? 0;
@@ -940,11 +946,11 @@ export function CombinedFlows({
   // steps, so the panel restates its figures as the cursor moves.
   const cursor = useMemo(
     () => ({
-      at: atClose
-        ? `${model.words.close ? closeWord.toLowerCase() : "at close"}, ${closeDay}`
-        : head.isLive
-          ? `today (${dayStamp(Date.now() / 1000)})`
-          : `at ${dateText}`,
+      at: !readHead.isLive
+        ? `at ${readDate}`
+        : closed
+          ? `${model.words.close ? closeWord.toLowerCase() : "at close"}, ${closeDay}`
+          : `today (${dayStamp(Date.now() / 1000)})`,
       prev: stepBack,
       next: stepOn,
       canPrev: eventStep(stepStops, at, -1) !== at,
@@ -953,7 +959,7 @@ export function CombinedFlows({
     }),
     // `go` closes over `last`, listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops, stepStops],
+    [closed, closeDay, readHead.isLive, readDate, at, last, outside, byDays, stops, stepStops],
   );
 
   const [stripRef, w] = useWidth();
@@ -1185,7 +1191,14 @@ export function CombinedFlows({
   );
   const iconsWidth = useMemo(() => (split ? sideIconsWidth(model) : 0), [split, model]);
   const icons = (side: "collateral" | "debt") => (
-    <SideIcons side={side} model={model} stop={cur.stop} assets={assets} partial={partialOf(side)} width={iconsWidth} />
+    <SideIcons
+      side={side}
+      model={model}
+      stop={read.stop}
+      assets={assets}
+      partial={partialOf(side)}
+      width={iconsWidth}
+    />
   );
   const heads = split
     ? { collateral: icons("collateral"), debt: icons("debt") }
@@ -1269,14 +1282,14 @@ export function CombinedFlows({
               model={bars}
               s={barState ?? combinedAt(model, bars, { stop: from, barStop: 0 }).bars!}
               hasDebt={hasDebt}
-              when={when}
-              isLive={liveReceipts}
+              when={readWhen}
+              isLive={readLive}
               assets={barAssets}
               headlines={false}
-              outline={!cur.live}
+              outline={!read.live}
             />
           ) : (
-            renderBars(bars, barStop, when, liveReceipts, cur.live)
+            renderBars(bars, barStop, readWhen, readLive, read.live)
           )}
         </FlowBarsHeadsContext.Provider>
         {/* Bars in two tokens that nothing prices in each other (Frankencoin,
@@ -1299,9 +1312,6 @@ export function CombinedFlows({
   );
 
   /** A side's figure at the cursor, a label on the value scale. */
-  const readHead = read === cur ? head : combinedAt(model, bars, { stop: read.stop, barStop: null }).head;
-  const readWhen = read === cur ? when : read.live ? when : `the end of ${dayStamp(dayStart(model, read.stop))}`;
-  const readLive = read === cur ? liveReceipts : readHead.isLive && !closed;
   const valueLabel = (side: "collateral" | "debt") => {
     const st = readHead[side];
     const unit = unitOf(model, side);
@@ -1569,7 +1579,7 @@ export function CombinedFlows({
                   <div className="flex justify-end">
                     <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
                   </div>
-                ) : over ? null : (
+                ) : (
                   <div className={joined ? "mb-3" : "mb-6"} data-pane-flows="">
                     <FlowBarsSlimContext.Provider value>
                       <Steady>{barsBlock}</Steady>
