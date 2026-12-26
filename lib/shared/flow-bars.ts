@@ -115,6 +115,24 @@ export const hasGap = (f: DayFlow): boolean => f.gaps != null && f.gaps.into.len
 export const gapAssets = (f: DayFlow): (string | null)[] =>
   f.gaps ? [...new Set([...f.gaps.into, ...f.gaps.out].map((g) => g.symbol))] : [];
 
+/** The panel's date row holds this many characters in its two lines at 320px. */
+const ROW_CHARS = 70;
+
+/** What the panel's date row says of a bar: the assets it leaves out, by name
+ *  or shortened to a count so that the reason stays in, and the days it adds up. */
+export function barNote(missing: readonly string[], days: number): string {
+  const sum = days > 1 ? `the bar adds up ${days} days` : "";
+  if (missing.length === 0) return sum;
+  const n = missing.length;
+  const names = [
+    n > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing[n - 1]}` : missing[0],
+    ...(n > 1 ? [`${missing[0]} and ${n - 1} more`] : []),
+    n > 1 ? `${n} tokens` : "a token",
+  ];
+  const lines = names.map((x) => `not in this bar: ${x}, no price${sum && `; ${sum}`}`);
+  return lines.find((l) => l.length <= ROW_CHARS) ?? lines[lines.length - 1];
+}
+
 /** The bars to draw for `days`, left to right. `match` holds the days the
  *  filters leave an event on; null, no filter is on. */
 export function flowBars(

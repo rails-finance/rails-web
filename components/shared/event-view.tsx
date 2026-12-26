@@ -99,7 +99,16 @@ export function EventView({
       if (top !== live.current.open) (top ? live.current.onOpen : live.current.onClose)();
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      // Taken off the page while open (the window grew past the split): its
+      // entry goes with it. After a link away the top entry is the next page's.
+      const auto = () => void (window.history.scrollRestoration = "auto");
+      if (!pushed.current || !ownsTop()) return auto();
+      pushed.current = false;
+      window.addEventListener("popstate", auto, { once: true });
+      window.history.back();
+    };
   }, []);
 
   // The page under it holds still, and the focus comes in and goes back.

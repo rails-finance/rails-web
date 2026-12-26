@@ -3558,7 +3558,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   background-color: transparent;
 }
 /* On a phone a notice can stand over the heading, under the band's top. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   [data-header-band="fixed"].header-glass::before {
     background-color: transparent;
   }

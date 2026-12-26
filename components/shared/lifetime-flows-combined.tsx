@@ -135,6 +135,7 @@ import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
 import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
 import {
   barMost,
+  barNote,
   barSum,
   binShare,
   dayFlows,
@@ -1269,7 +1270,7 @@ export function CombinedFlows({
             {
               bold: "Each day's bars",
               text: over
-                ? `in the panel under the timeline: ${barsWords(hasDebt).toLowerCase()}. Days close together share a bar, and events close together share a mark.`
+                ? `in the panel at the foot of the screen: ${barsWords(hasDebt).toLowerCase()}. Days close together share a bar, and events close together share a mark.`
                 : `${barsWords(hasDebt)}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
             },
           ]
@@ -1460,7 +1461,7 @@ export function CombinedFlows({
       day={cur.live ? null : curDay}
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
-      chartsAt={readWord}
+      chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />
@@ -3120,7 +3121,7 @@ const readAloneHelp = (help: LearnMoreContent): LearnMoreContent => ({
     d.bold === "The cursor"
       ? {
           ...d,
-          text: "it stands on the event's day. Press another day for its values, and press the cursor to go back.",
+          text: "it stands on the event's day. Press another day for its values, and the cursor again for the event's.",
         }
       : d.bold === "The value line" && typeof d.text === "string"
         ? { ...d, text: `in the bars' colours: ${d.text}` }
@@ -3464,10 +3465,7 @@ function MarksStrip({
   const shared = bars.some((b) => b.days.length > 1);
   // In the panel's date row both are said short.
   const noteSlot = useEventPaneState((s) => s.slots.dockNote);
-  const short = [
-    ...(missing.length > 0 ? [`no price for ${listWords(missing)}`] : []),
-    ...(chosen && chosen.days.length > 1 ? [`the bar adds up ${chosen.days.length} days`] : []),
-  ].join("; ");
+  const short = barNote(missing, chosen?.days.length ?? 0);
   // The mark a press landed on, which the press goes to until it drags.
   const marked = useRef<{ day: number; note?: PaneNote; px?: number } | null>(null);
   // The market note the last answer stands for.
