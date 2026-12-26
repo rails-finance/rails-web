@@ -1520,7 +1520,9 @@ export function CombinedFlows({
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
       after={
         eventAfter &&
-        (eventAfter.read.status === "none" ? { why: eventAfter.read.why } : {
+        (eventAfter.read.status === "none"
+          ? { why: eventAfter.read.why }
+          : {
               why: null,
               of: eventAfter.read.of,
               without: eventAfter.read.sides.collateral.without,

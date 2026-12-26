@@ -12,7 +12,9 @@ export const NO_TOTAL = "its Figures state no total";
 
 /** A side as its Figures' total states it: the total of the priced assets
  *  alone where that is what it is, the others listed with no dollars. */
-type Total = { none: string } | { text: unknown; info?: Provenance; cents?: number; partial?: { cents: number; words: string } };
+type Total =
+  | { none: string }
+  | { text: unknown; info?: Provenance; cents?: number; partial?: { cents: number; words: string } };
 
 /** Both sides from their Figures' totals, or why there is none: a debt the
  *  events miss, then an asset with no price. */
