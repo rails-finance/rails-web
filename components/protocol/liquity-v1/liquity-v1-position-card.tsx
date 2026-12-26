@@ -218,7 +218,7 @@ export function liquityV1CardSlots({
         value:
           v.peakCollateral > 0 ? (
             <Prov info={peakCollateralProv()}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <Figure value={v.peakCollateral} symbol={COLLATERAL_SYMBOL} exact={fmtEth(v.peakCollateral)} />
               </span>
             </Prov>
@@ -231,7 +231,7 @@ export function liquityV1CardSlots({
         value:
           v.peakDebt > 0 ? (
             <Prov info={peakDebtProv()}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <Figure value={v.peakDebt} symbol={DEBT_SYMBOL} exact={fmtLusd(v.peakDebt)} />
               </span>
             </Prov>
