@@ -529,7 +529,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
         </span>
       </div>
       {without && (
-        <p className="text-right text-rb-500" data-anatomy="T2.5">
+        <p className="text-right text-rb-500" data-anatomy="T2.5" data-total-without="">
           {without}
         </p>
       )}
