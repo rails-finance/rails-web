@@ -12,6 +12,7 @@ import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fix
 import type { CompoundV2FixturePrices } from "../../hooks/useCompoundV2Flows";
 import type { CompoundV2PositionSummary } from "../sources/api/compound-v2-positions";
 import type { CompoundV2TimelineResult } from "../sources/api/compound-v2-timeline";
+import type { OpeningFlowBucket } from "../shared/timeline-opening-balance";
 import type { CompoundV2Event } from "./event-prose";
 import type { CompoundV2ChainResponse } from "../api/fetch-compound-v2-position";
 
@@ -146,6 +147,28 @@ function loopPrices(life: CompoundV2Event[], atBlock: Record<string, number>): R
     else if (last[market] != null) out[key] = last[market];
   }
   return out;
+}
+
+const LEG_OF: Record<string, string> = {
+  mint: "supplied",
+  redeem: "withdrawn",
+  borrow: "borrowed",
+  repay: "repaid",
+  liquidation: "liquidatedDebt",
+};
+/** What each market's events moved, as the backend adds them up. */
+export function compoundV2OpeningFlows(events: readonly CompoundV2Event[]): OpeningFlowBucket[] {
+  const out = new Map<string, OpeningFlowBucket>();
+  for (const e of events) {
+    const { eventType, market, raw } = e.context.data;
+    const leg = LEG_OF[eventType];
+    if (!leg || !raw?.amount) continue;
+    const decimals = e.flows[0]?.tokenDecimals ?? null;
+    const of = out.get(market) ?? { key: market, decimals, epoch: null, legs: {} };
+    of.legs[leg] = String(BigInt(of.legs[leg] ?? "0") + BigInt(raw.amount));
+    out.set(market, of);
+  }
+  return [...out.values()];
 }
 
 /** The fixture's reads where they were made for this account;

@@ -1460,6 +1460,11 @@ function DimensionView<F>({
         )}
       </div>
       {narrowed && rows.length === 0 && <OptionSearchNote>No options match.</OptionSearchNote>}
+      {dim.panelNote != null && (
+        <p className="px-4 pt-2 text-xs text-rb-500" data-prov-exempt="">
+          {dim.panelNote}
+        </p>
+      )}
       {narrowed && narrowed.hiddenMatches > 0 && (
         <OptionSearchNote>{optionCapNote(narrowed.matched.length, narrowed.matchCount)}</OptionSearchNote>
       )}

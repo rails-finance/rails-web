@@ -7,7 +7,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import { loadCompoundV2EventTail, loadCompoundV2PositionTail } from "@/lib/compound-v2/position-page-data";
-import { compoundV2PageFixturePath, readCompoundV2PageFixture } from "@/lib/compound-v2/position-page-fixture";
+import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
+import { openingOfEvents } from "@/lib/shared/place-of-events";
+import {
+  LONG_OPENS_ON,
+  compoundV2OpeningFlows,
+  compoundV2PageFixturePath,
+  readCompoundV2PageFixture,
+} from "@/lib/compound-v2/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import CompoundV2PositionView from "./position-view";
 
@@ -65,6 +72,9 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           opening: null,
           grouped: null,
           place: null,
+          ...(fixture.life
+            ? openingOfEvents(fixture.life.filter(isCompoundV2Event), LONG_OPENS_ON, compoundV2OpeningFlows)
+            : {}),
           days: null,
           tooLong: false,
           positionsFailed: false,

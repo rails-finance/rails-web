@@ -304,6 +304,9 @@ export interface TimelineEventsState {
   totalCount: number;
   /** The list has gaps: a filter reaches the rows held alone. */
   gapped?: boolean;
+  /** On such a list, the menus' options are those of the rows held: what is
+   *  below them has no opening balance yet, or its read failed. */
+  optionsHeldOnly?: boolean;
   /** On a list with gaps, what a filter reaches: `life` once its matches are
    *  read over the whole history, `reading` until then, `failed` where that read
    *  was refused, and `loaded` on a backend that cannot filter. Null with no
@@ -1398,6 +1401,7 @@ export function useTimelineEvents(
     // opening balance whenever a window is in force.
     totalCount: placed?.life ?? openingCount + servedEventCount,
     gapped,
+    optionsHeldOnly: gapped && win.state !== "ready",
     reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
     matchesWhole: gapped
       ? overLife && !pageNarrows && placed!.held >= placed!.total

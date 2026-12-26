@@ -39,9 +39,14 @@ const { compoundV2FlowRows, compoundV2PricePairs, compoundV2RowPrices } = await 
 const { ctokenFlowMarks, ctokenFlowReplay, ctokenFlowTimeline } = await import(ROOT + "lib/shared/ctoken-flows.ts");
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { flowPriceSeries } = await import(ROOT + "lib/shared/flows-price.ts");
-const { COMPOUND_V2_PAGE_FIXTURE_NAMES, compoundV2PageFixturePath, readCompoundV2PageFixture } = await import(
-  ROOT + "lib/compound-v2/position-page-fixture.ts"
-);
+const {
+  COMPOUND_V2_PAGE_FIXTURE_NAMES,
+  LONG_OPENS_ON,
+  compoundV2OpeningFlows,
+  compoundV2PageFixturePath,
+  readCompoundV2PageFixture,
+} = await import(ROOT + "lib/compound-v2/position-page-fixture.ts");
+const { openingOfEvents, placeOfEvents } = await import(ROOT + "lib/shared/place-of-events.ts");
 
 const DAY = 86_400;
 const file = (name) => path.join(REPO, "scripts/fixtures/compound-v2-position-page", `${name}.json`);
@@ -267,4 +272,20 @@ test("a borrow in a deprecated market is warned of at any health", () => {
   assert.deepEqual(warned(NOTICE().deprecated), ["deprecated"]);
   assert.match(NOTICE().deprecated, /USDT/);
   assert.match(NOTICE().deprecated, /liquidated in full at any time/);
+});
+
+test("the long fixture's menus hold every type, and one kept alone leaves no other", () => {
+  const { life } = read.get("long");
+  const { place, opening } = openingOfEvents(life, LONG_OPENS_ON, compoundV2OpeningFlows);
+  const count = (list) => list.reduce((m, e) => m.set(e.actionType, (m.get(e.actionType) ?? 0) + 1), new Map());
+  const all = new Map(opening.byAction.map((b) => [b.key, b.count]));
+  for (const [key, n] of count(place.events.filter((e) => e.blockNumber >= opening.cutoffBlock)))
+    all.set(key, (all.get(key) ?? 0) + n);
+  assert.deepEqual([...all].sort(), [...count(life)].sort());
+  assert.ok(!place.events.some((e) => e.actionType === "liquidation") && all.has("liquidation"));
+  const hideActions = [...all.keys()].filter((k) => k !== "mint");
+  const ask = { ordinal: life.length, older: life.length, newer: 0 };
+  const got = placeOfEvents(life, ask, { hideActions, hideAssets: [], dates: null });
+  assert.equal(got.matching, all.get("mint"));
+  assert.ok(got.rows.length === got.matching && got.rows.every((r) => r.event.actionType === "mint"));
 });

@@ -48,7 +48,7 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { madeUpPlace } from "@/lib/shared/place-of-events";
+import { readerOfEvents } from "@/lib/shared/place-of-events";
 import { groupedOf, usePlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import {
@@ -172,12 +172,12 @@ export default function CompoundV2PositionView({
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
   const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace, onEventPage) : null));
-  const [madeUp] = useState(() => fixtureLife && madeUpPlace(fixtureLife, initialEvents?.length ?? 0));
+  const [reader] = useState(() => fixtureLife && readerOfEvents(fixtureLife));
   const list = usePlacedTimeline({
-    seed: initialPlace ?? madeUp?.seed ?? null,
+    seed: initialPlace,
     path: "/api/compound-v2/timeline/place",
     params: { wallet },
-    reader: madeUp?.reader,
+    reader,
   });
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "compound-v2",
@@ -256,7 +256,7 @@ export default function CompoundV2PositionView({
   });
 
   // The event page's rows round its event are a stretch of the history.
-  const roundEvent = (onEventPage || madeUp != null) && list?.placed.gapped === true;
+  const roundEvent = onEventPage && list?.placed.gapped === true;
   const heldWindow: TimelineWindow = roundEvent
     ? { state: "pending", cutoffBlock: v2Events[0]?.blockNumber ?? 0, opening: null }
     : historyWindow;

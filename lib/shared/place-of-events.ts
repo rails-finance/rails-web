@@ -3,9 +3,11 @@
 // (`?fixture=long`). It makes no request.
 
 import type { PlaceReader } from "@/hooks/usePlacedTimeline";
-import type { PlaceCount, PlaceFilter, TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
+import { placeAnswerOf, type PlaceCount, type PlaceFilter } from "@/lib/api/fetch-timeline-place";
+import type { OpeningPlace } from "@/lib/shared/timeline-place-load";
+import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { actionHidden, getEventActionKey, getEventAssetKeys } from "@/lib/shared/event-filter-helpers";
-import { rankRows, type PlaceAnswer, type PlaceAsk, type PlaceRow } from "@/lib/shared/timeline-place";
+import { cutAbove, rankRows, type PlaceAnswer, type PlaceAsk, type PlaceRow } from "@/lib/shared/timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 const DAY = 86_400;
@@ -66,31 +68,61 @@ export function countsOfEvents(life: readonly BaseActivityEvent[], dates: [numbe
 
 const ANSWER_MS = 600;
 
-/** A made-up history for a page that opens on its newest `rows`: that opening
- *  answer, and the reader of the rest, which takes as long as a read does. */
-export function madeUpPlace(
-  life: readonly BaseActivityEvent[],
+/** The newest `rows` of a made-up history, as a page that opens by place reads
+ *  them, and the opening balance of what is below. */
+export function openingOfEvents<E extends BaseActivityEvent>(
+  life: readonly E[],
   rows: number,
-): { seed: TimelinePlaceResult; reader: PlaceReader } {
+  flows: (below: readonly E[]) => TimelineOpeningBalance["flows"],
+): { place: OpeningPlace; cutoffBlock: number | null; opening: TimelineOpeningBalance | null } {
   const events = life.slice(-rows);
   const first = life.length - events.length + 1;
+  const place = {
+    tip: "made-up",
+    totalEvents: life.length,
+    events,
+    plan: events.map((_, i) => ({ kind: "event" as const, ordinal: first + i })),
+    firstAt: life[0]?.timestamp ?? null,
+    lastAt: null,
+  };
+  const cutoffBlock = cutAbove(placeAnswerOf(place).rows)?.cutoffBlock ?? null;
+  if (cutoffBlock == null) return { place: { ...place, cutoffBlock }, cutoffBlock, opening: null };
+  const below = life.filter((e) => e.blockNumber < cutoffBlock);
+  const tally = (keysOf: (e: E) => string[]) => {
+    const counts = new Map<string, number>();
+    for (const e of below) for (const key of keysOf(e)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    return [...counts].map(([key, count]) => ({ key, count }));
+  };
+  return {
+    place: { ...place, cutoffBlock },
+    cutoffBlock,
+    opening: {
+      cutoffBlock,
+      totalEvents: below.length,
+      firstTimestamp: below[0]?.timestamp ?? null,
+      lastTimestamp: below.at(-1)?.timestamp ?? null,
+      firstBlock: below[0]?.blockNumber ?? null,
+      lastBlock: below.at(-1)?.blockNumber ?? null,
+      byAction: tally((e) => [getEventActionKey(e)]),
+      byDay: tally((e) => [String(Math.floor(e.timestamp / DAY) * DAY)]),
+      byAsset: tally(getEventAssetKeys),
+      actors: null,
+      flows: flows(below),
+      omitted: [{ field: "actors", why: "This made-up history does not count who sent each event." }],
+    },
+  };
+}
+
+/** Answers a page's place reads from a made-up history, as long after as a read
+ *  takes. */
+export function readerOfEvents(life: readonly BaseActivityEvent[]): PlaceReader {
   const wait = (signal?: AbortSignal) =>
     new Promise<void>((go, stop) => {
       const t = setTimeout(go, ANSWER_MS);
       signal?.addEventListener("abort", () => (clearTimeout(t), stop(signal.reason)));
     });
   return {
-    seed: {
-      tip: "made-up",
-      totalEvents: life.length,
-      events,
-      plan: events.map((_, i) => ({ kind: "event", ordinal: first + i })),
-      firstAt: life[0]?.timestamp ?? null,
-      lastAt: null,
-    },
-    reader: {
-      place: (_path, _params, ask, filter = null, signal) => wait(signal).then(() => placeOfEvents(life, ask, filter)),
-      counts: async (_path, _params, dates) => countsOfEvents(life, dates),
-    },
+    place: (_path, _params, ask, filter = null, signal) => wait(signal).then(() => placeOfEvents(life, ask, filter)),
+    counts: async (_path, _params, dates) => countsOfEvents(life, dates),
   };
 }
