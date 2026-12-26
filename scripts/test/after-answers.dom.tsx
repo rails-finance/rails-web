@@ -155,12 +155,13 @@ const STATE = {
   notes: [],
 } as unknown as AaveV3PositionState;
 
+/** SparkLend's answer on a page fixture. */
+const sparkOn = (fixture: PageFixture) => h(PageFixtureProvider, { value: fixture, children: h(Spark) });
 const PAGES = {
   replay: () => h(Replay),
   compound: () => h(Compound),
-  spark: () =>
-    h(PageFixtureProvider, { value: { name: "x", positionStates: { "0x1": STATE } } as PageFixture }, h(Spark)),
-  sparkUnread: () => h(PageFixtureProvider, { value: { name: "x" } }, h(Spark)),
+  spark: () => sparkOn({ name: "x", positionStates: { "0x1": STATE } }),
+  sparkUnread: () => sparkOn({ name: "x" }),
 };
 (window as unknown as { t: unknown }).t = {
   mount: (name: keyof typeof PAGES) =>
