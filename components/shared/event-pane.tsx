@@ -876,7 +876,7 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
       can={{ back, on }}
       event={card}
       label="Event details"
-      data={{ "data-event-pane": tab, "data-anatomy": "Z3" }}
+      data={{ "data-event-pane": tab, "data-anatomy": "Z3.6" }}
       title={
         <>
           <h2

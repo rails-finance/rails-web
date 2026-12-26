@@ -276,7 +276,7 @@ export function EventView({
       data-event-view={open ? "open" : "shut"}
       {...data}
     >
-      <div data-event-view-head="">
+      <div data-event-view-head="" data-anatomy="Z3.6.1">
         <button
           type="button"
           onClick={onClose}
@@ -297,7 +297,11 @@ export function EventView({
         </div>
       </div>
       {/* A press on a step holds the scroll as a swipe does. */}
-      <div data-event-view-steps="" onClickCapture={() => (held.current = scroll.current?.scrollTop ?? 0)}>
+      <div
+        data-event-view-steps=""
+        data-anatomy="Z3.6.2"
+        onClickCapture={() => (held.current = scroll.current?.scrollTop ?? 0)}
+      >
         {steps}
       </div>
     </div>
