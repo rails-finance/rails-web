@@ -526,7 +526,11 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
           <Prov info={prov}>{wholeUsd(usd)}</Prov>
         </span>
       </div>
-      {without && <p className="text-right text-rb-500">{without}</p>}
+      {without && (
+        <p className="text-right text-rb-500" data-anatomy="T2.5">
+          {without}
+        </p>
+      )}
       {/* data-prov-exempt: the receipt above names each. */}
       <ul className="tabular-nums text-rb-500" data-prov-exempt="">
         {assets.map((a) => (

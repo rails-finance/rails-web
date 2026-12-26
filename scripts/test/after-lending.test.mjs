@@ -66,7 +66,7 @@ test("collateral with no price is named, a debt with none has no total", () => {
   assert.deepEqual(priced.slice(0, 3), [6000, 1500, null]);
   assert.doesNotMatch(priced[3], /without/);
   assert.deepEqual(unpriced.slice(0, 3), [6000, 1500, "without MORPHO"]);
-  assert.match(unpriced[3], /leaves out 5 MORPHO.* The figure is without MORPHO\.$/);
+  assert.match(unpriced[3], /leaves out 5 MORPHO/);
   assert.deepEqual(dust.slice(0, 3), [6000, 1500, "without MORPHO"]);
   assert.equal(movedUnpriced, "no price for MORPHO");
   assert.equal(noneOfItPriced, "no price for MORPHO");

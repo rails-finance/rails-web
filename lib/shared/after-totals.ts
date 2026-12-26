@@ -32,9 +32,7 @@ export function afterTotals(
       return { status: "none", why: unpriced.length > 0 ? `no price for ${listWords(unpriced)}` : NO_TOTAL };
     }
     const without = total.partial?.words;
-    sides[side] = without
-      ? { usd, prov: { ...total.info, summary: `${total.info.summary} The figure is ${without}.` }, without, assets }
-      : { usd, prov: total.info, assets };
+    sides[side] = { usd, prov: total.info, ...(without ? { without } : {}), assets };
   }
   return { status: "ready", sides };
 }
