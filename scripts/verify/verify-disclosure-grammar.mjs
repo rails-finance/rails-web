@@ -484,12 +484,12 @@ if (inPart(MAPLE)) {
     .locator('[data-event-menu] [role="menu"] [data-menu-item]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item")))
     .catch(() => []);
-  // ui-jobs 535, 625: Open event page, Copy transaction hash, then Hide the
-  // row's type of event.
+  // ui-jobs 535, 1184: Open event page, Copy transaction hash, and no row that
+  // hides the type of event.
   const after = items.slice(1);
-  const order = ["copy-hash", "hide-group", "hide-type"];
+  const order = ["copy-hash", "hide-group"];
   check(
-    "4b. a press on it opens the menu: Open event page, Copy transaction hash, then Hide the row's type of event where the timeline has more than one",
+    "4b. a press on it opens the menu: Open event page, Copy transaction hash",
     items[0] === "view-page" &&
       items[1] === "copy-hash" &&
       after.every((i) => order.includes(i)) &&
@@ -733,30 +733,25 @@ for (const { of, path, last, also } of [
   );
   const chevs = rows.filter((r) => r.chev > 0);
   check(`5t. 1280: no ${of} row draws a chevron or expands`, rows.length > 0 && chevs.length === 0, `${chevs.length}`);
-  // Its one tool, the eye that hides its type, shows while the row is hovered.
-  const row = page.locator("[data-event-id] [data-pane-card]").first();
-  const op = () =>
-    row
-      .locator("[data-row-tools]")
-      .first()
-      .evaluate((el) => Number(getComputedStyle(el).opacity))
-      .catch(() => null);
+  // An event's row holds no control at its right end (ui-jobs 1184): a press
+  // there chooses the row.
+  const row = page.locator("[data-event-id] [data-pane-card]:not([data-pane-at])").first();
   await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
-  await page.mouse.move(2, 2);
   await page.waitForTimeout(600);
-  const rest = await op();
-  const box = await row.locator("[data-pane-title]").boundingBox();
-  if (box) await page.mouse.move(box.x + 5, box.y + box.height / 2);
-  await page.waitForTimeout(400);
-  const shown = await op();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(400);
-  const left = await op();
-  const eye = await row.locator("[data-row-tools] [data-hide-type]").count();
+  const next = await row.getAttribute("data-pane-card").catch(() => null);
+  const tools = await row.locator("[data-row-tools]").count();
+  const box = await row.boundingBox();
+  if (box) await page.mouse.click(box.x + box.width - 24, box.y + 28);
+  await page.waitForTimeout(1500);
+  const at = await page
+    .locator("[data-pane-at]")
+    .first()
+    .getAttribute("data-pane-card")
+    .catch(() => null);
   check(
-    `5u. 1280: the ${of}'s row eye is hidden at rest, shown while the row is hovered, hidden on leaving`,
-    eye === 1 && rest === 0 && shown === 1 && left === 0,
-    `${eye} eye: ${rest} · ${shown} · ${left}`,
+    `5u. 1280: the ${of}'s event row has no control at its right end, and a press there chooses the row`,
+    tools === 0 && next != null && at === next,
+    `${tools} tools: pressed ${next}, chosen ${at}`,
   );
   check(`5v. ${of}: no page error`, errors.length === 0, errors.join("; "));
   await ctx.close();

@@ -339,8 +339,8 @@ export const STANDING = '[data-pane-slot="standing"] [data-prov-scope="flows"]';
 /** Open it, and wait for the read some pages make for it. False where the page
  *  has none, or its read never landed. */
 export async function openStanding(page, { timeout = 60_000 } = {}) {
-  const show = page.locator(`${STANDING} button[aria-label="Show the position today in full"]`).first();
-  const hide = page.locator(`${STANDING} button[aria-label="Hide the position today in full"]`).first();
+  const show = page.locator('[data-standing-more] button[aria-expanded="false"]').first();
+  const hide = page.locator('[data-standing-more] button[aria-expanded="true"]').first();
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     if ((await hide.count()) > 0 && (await page.locator(`${STANDING} [data-standing-read]`).count()) === 0) return true;

@@ -179,8 +179,6 @@ import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobi
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { EventShareProvider } from "@/components/shared/event-share-context";
 import { eventPageHref, positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
-import { EventTypeHideContext, hideTypeWords } from "@/components/shared/event-card-menu";
-import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { EventPageContext, EventPageTitle } from "@/components/shared/event-page-aside";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { setCardOpen } from "@/lib/shared/card-open-store";
@@ -2601,10 +2599,9 @@ function ChainTruthTimelineBody({
     // A run holding a day's last event is found by this under day marks, to
     // open it (the rewind's top), and a run beside a pane, to be its place.
     if (!row.spec.asOneEvent) {
-      // A group's ⋮ hides its members' type (each member's row re-provides
-      // its own). The group's newest moment stamps it as a row, so the
-      // divider between rows stands above it too (app/globals.css).
-      const grouped = (
+      // The group's newest moment stamps it as a row, so the divider between
+      // rows stands above it too (app/globals.css).
+      return (
         <div
           data-row-at={row.events[newestOf(row.events)].timestamp}
           {...(dayMarks || pane ? { "data-flow-run": row.events[0].id } : {})}
@@ -2622,7 +2619,6 @@ function ChainTruthTimelineBody({
           )}
         </div>
       );
-      return <EventTypeHideContext.Provider value={hideTypeOf(row.events[0])}>{grouped}</EventTypeHideContext.Provider>;
     }
     const lead = row.events[0];
     // The phone spine view's caption, as a single card's (its `caption` prop
@@ -2640,45 +2636,21 @@ function ChainTruthTimelineBody({
             value={marked ? markFor(row.events[newestOf(row.events)].timestamp, lead.id) : null}
           >
             <EventShareProvider href={shareHrefFor(lead.id)}>
-              <EventTypeHideContext.Provider value={hideTypeOf(lead)}>
-                <div
-                  id={`event-${lead.id}`}
-                  data-event-id={lead.id}
-                  data-row-at={lead.timestamp}
-                  className={`rounded-xl transition-shadow duration-[2000ms] ${
-                    highlightId === lead.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
-                  }`}
-                >
-                  {node}
-                </div>
-              </EventTypeHideContext.Provider>
+              <div
+                id={`event-${lead.id}`}
+                data-event-id={lead.id}
+                data-row-at={lead.timestamp}
+                className={`rounded-xl transition-shadow duration-[2000ms] ${
+                  highlightId === lead.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
+                }`}
+              >
+                {node}
+              </div>
             </EventShareProvider>
           </EventDayMarkContext.Provider>
         </EventDateContext.Provider>
       </EventCaptionContext.Provider>
     );
-  };
-
-  // A row's ⋮ hides its type of event: the Type filter's untick,
-  // under the filter's own label. A group's row takes its members' type.
-  const hideTypeOf = (e: BaseActivityEvent) => {
-    if (still || tl.eventOptions.length <= 1) return null;
-    const key = getEventActionKey(e);
-    // An umbrella type offered as its legs (ui-jobs 735) hides whole, under
-    // the umbrella's label (Hide "Adjust" events).
-    const option =
-      tl.eventOptions.find((o) => o.key === key) ??
-      (tl.eventOptions.some((o) => o.parent?.key === key)
-        ? { key, label: actionLabel(key, tl.protocolKey), suffix: undefined }
-        : undefined);
-    if (!option) return null;
-    // Never the last type shown: the list would empty with nothing on the row
-    // to bring it back.
-    const othersShown = tl.eventOptions.some(
-      (o) => o.key !== key && o.parent?.key !== key && tl.visibleActionKeys.has(o.key),
-    );
-    if (!othersShown) return null;
-    return { ...hideTypeWords(option.label, option.suffix), hide: () => tl.toggleHiddenAction(key) };
   };
 
   const renderEventRow = (
@@ -2705,50 +2677,48 @@ function ChainTruthTimelineBody({
     >
       <EventDayMarkContext.Provider value={opts?.mark ? markFor(event.timestamp, event.id) : null}>
         <EventShareProvider href={shareHrefFor(event.id)}>
-          <EventTypeHideContext.Provider value={hideTypeOf(event)}>
-            <EventCaptionContext.Provider
-              value={{
-                kind: event.actionLabel,
-                ts: event.timestamp,
-                n: opts?.eventNumber ?? shownNumber(event),
-              }}
-            >
-              {/* The scroll/highlight target for a `?at=` landing (and, in pinned
+          <EventCaptionContext.Provider
+            value={{
+              kind: event.actionLabel,
+              ts: event.timestamp,
+              n: opts?.eventNumber ?? shownNumber(event),
+            }}
+          >
+            {/* The scroll/highlight target for a `?at=` landing (and, in pinned
             mode below, for the lone card) — `id` for `getElementById`,
             `data-event-id` as the brief's documented alternative for anything
             that prefers a data-attribute query. The ring fades over the
             `duration-[2000ms]` already on the wrapper; `highlightId` is only
             ever set when `prefers-reduced-motion` did NOT ask for none. */}
-              {/* The tip reaches the card's own <SpineColumn> through context: a
+            {/* The tip reaches the card's own <SpineColumn> through context: a
             member of an expanded run re-provides null, so the run's folder
             node above it keeps the one dot. */}
-              <SpineTipContext.Provider
-                value={!closed && !opts?.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
+            <SpineTipContext.Provider
+              value={!closed && !opts?.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
+            >
+              <div
+                id={`event-${event.id}`}
+                data-event-id={event.id}
+                data-row-at={event.timestamp}
+                className={`rounded-xl transition-shadow duration-[2000ms] ${
+                  highlightId === event.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
+                }`}
               >
-                <div
-                  id={`event-${event.id}`}
-                  data-event-id={event.id}
-                  data-row-at={event.timestamp}
-                  className={`rounded-xl transition-shadow duration-[2000ms] ${
-                    highlightId === event.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
-                  }`}
-                >
-                  <UnreadTokensProvider tokens={event.decimalsUnread}>
-                    {renderCard(event, {
-                      eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
-                      // Line ends only — the dot is the tip's (see `tipEventId`).
-                      // Inside an expanded run the LAST member still owns the spine
-                      // terminus so the dotted segment ends where the timeline does.
-                      isLast:
-                        opts?.isLastMember !== undefined
-                          ? opts.isLastMember
-                          : flatIdx === events.length - 1 && !bottomTerminusTaken,
-                    })}
-                  </UnreadTokensProvider>
-                </div>
-              </SpineTipContext.Provider>
-            </EventCaptionContext.Provider>
-          </EventTypeHideContext.Provider>
+                <UnreadTokensProvider tokens={event.decimalsUnread}>
+                  {renderCard(event, {
+                    eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
+                    // Line ends only — the dot is the tip's (see `tipEventId`).
+                    // Inside an expanded run the LAST member still owns the spine
+                    // terminus so the dotted segment ends where the timeline does.
+                    isLast:
+                      opts?.isLastMember !== undefined
+                        ? opts.isLastMember
+                        : flatIdx === events.length - 1 && !bottomTerminusTaken,
+                  })}
+                </UnreadTokensProvider>
+              </div>
+            </SpineTipContext.Provider>
+          </EventCaptionContext.Provider>
         </EventShareProvider>
       </EventDayMarkContext.Provider>
     </EventDateContext.Provider>

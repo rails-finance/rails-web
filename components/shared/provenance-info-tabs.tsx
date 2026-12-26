@@ -42,6 +42,9 @@ export interface ProvenanceInfoTabsProps {
   /** The (i) button's noun: "Show {label}" / "Hide {label}". Names the surface so
    *  a page with several (i) buttons gives each its own name. */
   label?: string;
+  /** The end of the paragraph the Explanation follows on from
+   *  (`InfoTabsDisclosure`). */
+  moreAt?: HTMLElement | null;
 }
 
 export function ProvenanceInfoTabs({
@@ -53,6 +56,7 @@ export function ProvenanceInfoTabs({
   className,
   anatomy,
   label = "position explanation",
+  moreAt,
 }: ProvenanceInfoTabsProps) {
   const [openTab, setOpenTab] = useState<string | null>(
     explanation != null && explanationDefaultOpen ? "explanation" : null,
@@ -111,6 +115,7 @@ export function ProvenanceInfoTabs({
         onExplanationToggle?.(key === "explanation");
       }}
       keepMounted
+      moreAt={moreAt}
       className={className}
       anatomy={anatomy?.explanation}
     />

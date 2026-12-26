@@ -77,7 +77,8 @@ export type PaneSlot =
   | "activity"
   | "explanation"
   | "figures"
-  | "standing";
+  | "standing"
+  | "more";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -213,9 +214,6 @@ export interface EventPane {
   /** Puts an event's row at the line, for a link that landed on it, and holds
    *  it there while the page above settles. */
   land: (eventId: string) => void;
-  /** Before rows are hidden from a row's control: the page keeps its
-   *  row, or goes to the nearest left, which takes the focus. */
-  keepRow: () => void;
   get: () => PaneState;
   /** `tab` asks for a tab. */
   set: (patch: Partial<Omit<PaneState, "asked">>) => void;
@@ -278,7 +276,6 @@ function createPane(still = false): EventPane {
     seekCard: () => {},
     step: () => {},
     land: () => {},
-    keepRow: () => {},
     get: () => state,
     set: (patch) => {
       const asked = patch.tab ?? state.asked;

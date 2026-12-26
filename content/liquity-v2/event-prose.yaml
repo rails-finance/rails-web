@@ -1071,9 +1071,9 @@ trove_words:
   first_view_tip_seized_surplus: |-
     The collateral taken by the liquidation. {surplus} {coll_symbol} over the debt's value was left for the owner to claim.
   first_view_interest_paid: |-
-    Interest paid
+    Interest and fees paid
   first_view_tip_interest_paid: |-
-    The interest added to the debt over the Trove's life, including {upfront} {debt_symbol} of upfront fees charged when it borrowed.
+    Added to the debt over the Trove's life. {upfront} {debt_symbol} of it is upfront fees, charged when it borrowed.
   first_view_tip_unread_history: |-
     The page has not read the Trove's whole history, so this figure is not shown.
   first_view_summary_closed: |-
@@ -1091,9 +1091,9 @@ trove_words:
   first_view_history_redeemed: |-
     It was redeemed {times}, clearing {debt_cleared} of its debt
   first_view_history_interest_open: |-
-    It has been charged {interest} of interest
+    It has been charged {interest} of interest and fees
   first_view_history_interest_closed: |-
-    It paid {interest} of interest
+    It paid {interest} of interest and fees
   first_view_history_rate_changes: |-
     It changed its interest rate {times}
   first_view_history_rate_changes_joined: |-

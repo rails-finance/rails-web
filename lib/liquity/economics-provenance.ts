@@ -174,7 +174,7 @@ export const troveCollSeizedProv = (parts: SeizedParts): Provenance => ({
 export const troveInterestPaidProv = (terms: InterestTerms): Provenance => ({
   ...flow({
     summary:
-      "Interest paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove was charged over its life.",
+      "Interest and fees paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove was charged over its life.",
     formula: "(repaid + redeemed + liquidated) − borrowed",
   }),
   inputs: termRows(terms),
@@ -198,7 +198,7 @@ export const troveOpenedProv = (block: number | undefined, txHash: string | unde
 export const troveInterestToDateProv = (terms: InterestTerms, debtNow: number): Provenance => ({
   ...flow({
     summary:
-      "Interest charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
+      "Interest and fees charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, delegate fees and upfront borrowing fees the trove has been charged.",
     formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
   }),
   inputs: termRows(terms, debtNow),
