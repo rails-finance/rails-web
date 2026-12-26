@@ -3,6 +3,8 @@
   "source": "production api, read-only",
   "collateralType": "WETH",
   "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+  "_queue": "made up: the lowest rate on the branch",
+  "queue": { "debtInFront": 0, "trovesAhead": 0, "lastZombieTroveId": "0" },
   "troves": {
     "success": true,
     "data": [

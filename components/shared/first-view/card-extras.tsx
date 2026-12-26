@@ -45,6 +45,9 @@ export interface CardFigure {
   /** Needs no price, so a missing price is not why it has no value (a rate,
    *  a band). */
   unpriced?: boolean;
+  /** With no value it keeps its "—": the card's row gives the reason in its
+   *  tip. */
+  tipSays?: boolean;
 }
 
 /** Why a figure the read answered for has no value, in the figure's place. */
@@ -96,7 +99,7 @@ export function cardFigures(
       .flat()
       .map((id) => whys.why?.(id))
       .find((w) => w !== undefined);
-    if (own === null) return figure;
+    if (own === null || (own === undefined && f.tipSays && figure.tip != null)) return figure;
     if (reading && !own) return { ...figure, value: null, pending: true };
     const why = own ?? (whys.glance === true && f.unpriced ? NOT_READ : (whys.glance ?? NOT_READ));
     return { ...figure, value: unavailableWords(why), unavailable: true };

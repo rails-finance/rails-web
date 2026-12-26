@@ -47,7 +47,7 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       label: "Debt in front",
       value: amount(
         <Prov {...figureReceipt(vocab.debtInFrontProv(chain.symbol), chain.debtInFront)} symbol={debtSym}>
-          {formatCompact(chain.debtInFront)}
+          {chain.debtInFront === 0 ? "0" : formatCompact(chain.debtInFront)}
         </Prov>,
         debtSym,
       ),

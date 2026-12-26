@@ -8,6 +8,7 @@
 import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { TroveTail } from "./trove-page-data";
+import type { TroveQueueAnswer } from "../../hooks/useDebtInFront";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
 export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
@@ -52,6 +53,8 @@ interface TroveFixtureFile {
   troves?: { data?: TroveTail["trove"][] };
   timeline?: { events?: TroveTail["events"]; totalEvents?: number; pagination?: { hasMore?: boolean } };
   prices?: { success?: boolean; data?: TroveTail["prices"] };
+  /** The redemption queue's answer; without one the page states it unread. */
+  queue?: TroveQueueAnswer;
 }
 
 async function readFixtureFile(file: string): Promise<TroveFixtureFile> {
@@ -71,7 +74,7 @@ export async function readTroveFixture(
   file: string,
   collateralType: string,
   troveId: string,
-): Promise<TroveTail | null> {
+): Promise<(TroveTail & { queue?: TroveQueueAnswer }) | null> {
   try {
     const json = await readFixtureFile(file);
     if (json.collateralType !== collateralType || json.troveId !== troveId) return null;
@@ -84,6 +87,7 @@ export async function readTroveFixture(
       hasMore: json.timeline.pagination?.hasMore === true,
       prices: json.prices?.success ? (json.prices.data ?? null) : null,
       missing: false,
+      ...(json.queue ? { queue: json.queue } : {}),
     };
   } catch (err) {
     console.error("trove page fixture unreadable:", err);

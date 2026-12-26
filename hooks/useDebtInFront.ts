@@ -1,91 +1,71 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
-interface DebtInFrontResult {
+/** What `/api/liquity-v2/debt-in-front` answers. */
+export interface TroveQueueAnswer {
   debtInFront: number | null;
   trovesAhead: number | null;
-  /** The branch's entire debt (the whole redemption queue) — the redemption
-   *  runway's denominator. Null on read failure. */
-  queueDebtTotal: number | null;
   /** TroveManager.lastZombieTroveId at the read ("0" for none): the one dormant Trove a
    *  redemption takes before the sorted list. Null where the answer did not carry it. */
   lastZombieTroveId: string | null;
+}
+
+export interface TroveQueue extends TroveQueueAnswer {
   loading: boolean;
 }
 
+const UNREAD: TroveQueueAnswer = { debtInFront: null, trovesAhead: null, lastZombieTroveId: null };
+
+const answerOf = (data: Partial<TroveQueueAnswer> | null | undefined): TroveQueueAnswer =>
+  typeof data?.debtInFront === "number"
+    ? {
+        debtInFront: data.debtInFront,
+        trovesAhead: typeof data.trovesAhead === "number" ? data.trovesAhead : null,
+        lastZombieTroveId: typeof data.lastZombieTroveId === "string" ? data.lastZombieTroveId : null,
+      }
+    : UNREAD;
+
 /**
- * Liquity V2 redemption buffer for a trove: the total accrued-inclusive BOLD
- * debt sitting at interest rates at or below this trove's, within its own
- * collateral branch, excluding the trove itself. Redemptions are per-branch
- * queues consumed from the lowest rate up, so this is how much must be redeemed
- * against the branch before this trove is reached.
+ * A Liquity V2 Trove's place in its branch's redemption queue: the BOLD debt
+ * at interest rates at or below the Trove's, interest included, and the count
+ * of those Troves. Redemptions take a branch's lowest rate first, so this is
+ * what they take before they reach the Trove.
  *
- * Computed on-chain server-side (MultiTroveGetter walk over live `entireDebt`),
- * so it reflects current accrued interest and exact sorted order — no indexer
- * lag and no client-side pagination race. See rails-server-onboarding
- * `/api/liquity-v2/debt-in-front`.
- *
- * `interestRate` is no longer used in the calculation (the backend reads the
- * trove's live rate directly); it is retained only as a readiness gate — the
- * detail page passes it solely for open troves.
+ * The backend walks the branch on chain (MultiTroveGetter) at each request,
+ * cached 30 s. One read per Trove: `collateralType` and `troveId` are unset
+ * for a Trove that is not open, which asks nothing.
  */
-export function useDebtInFront(
-  collateralType: string | undefined,
-  interestRate: number | undefined,
-  troveId: string | undefined,
-): DebtInFrontResult {
-  const [debtInFront, setDebtInFront] = useState<number | null>(null);
-  const [trovesAhead, setTrovesAhead] = useState<number | null>(null);
-  const [queueDebtTotal, setQueueDebtTotal] = useState<number | null>(null);
-  const [lastZombieTroveId, setLastZombieTroveId] = useState<string | null>(null);
-  // A read that has not happened yet is not a read that failed. `settled` turns
-  // true only once the fetch resolves one way or the other, so a caller shows a
-  // pending shimmer instead of asserting "unavailable" — which is what the trove
-  // page's server render would otherwise state, the effect never having run
-  // there, and what the first client frame stated before it did.
-  const [settled, setSettled] = useState(false);
+export function useDebtInFront(collateralType: string | undefined, troveId: string | undefined): TroveQueue {
+  // Null until the read ends, so a caller holds a placeholder and never
+  // states "not read" of a read still to come.
+  const [answer, setAnswer] = useState<TroveQueueAnswer | null>(null);
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
-  const fixture = usePageFixture() != null;
-  const willFetch = Boolean(!fixture && collateralType && interestRate !== undefined && troveId);
+  const fixture = usePageFixture();
+  const asks = Boolean(!fixture && collateralType && troveId);
 
   useEffect(() => {
-    if (fixture || !collateralType || interestRate === undefined || !troveId) return;
-
+    if (!asks || !collateralType || !troveId) return;
     let cancelled = false;
-
-    const fetchDebtInFront = async () => {
-      setSettled(false);
-
+    setAnswer(null);
+    (async () => {
+      let read = UNREAD;
       try {
-        const params = new URLSearchParams({ collateralType, troveId });
-        const response = await fetch(`/api/liquity-v2/debt-in-front?${params}`);
-        if (!response.ok) return;
-
-        const json = await response.json();
-        if (cancelled) return;
-
-        const data = json?.data;
-        if (data && typeof data.debtInFront === "number") {
-          setDebtInFront(data.debtInFront);
-          setTrovesAhead(typeof data.trovesAhead === "number" ? data.trovesAhead : null);
-          setQueueDebtTotal(typeof data.queueDebtTotal === "number" ? data.queueDebtTotal : null);
-          setLastZombieTroveId(typeof data.lastZombieTroveId === "string" ? data.lastZombieTroveId : null);
-        }
+        const response = await fetch(
+          `/api/liquity-v2/debt-in-front?${new URLSearchParams({ collateralType, troveId })}`,
+        );
+        if (response.ok) read = answerOf((await response.json())?.data);
       } catch (err) {
         console.error("Error fetching debt in front:", err);
-      } finally {
-        if (!cancelled) setSettled(true);
       }
-    };
-
-    fetchDebtInFront();
-
+      if (!cancelled) setAnswer(read);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [fixture, collateralType, interestRate, troveId]);
+  }, [asks, collateralType, troveId]);
 
-  return { debtInFront, trovesAhead, queueDebtTotal, lastZombieTroveId, loading: willFetch && !settled };
+  if (fixture) return { ...answerOf(collateralType && troveId ? fixture.troveQueue : null), loading: false };
+  return { ...(answer ?? UNREAD), loading: asks && answer == null };
 }

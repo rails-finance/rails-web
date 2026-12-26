@@ -16,6 +16,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-position";
+import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
 
 export interface PageFixture {
   /** The fixture's name: its file's, or the made-up address's. */
@@ -26,6 +27,9 @@ export interface PageFixture {
   /** What a Morpho event's market read answers (useMorphoAtBlock), by block;
    *  one left out fails. */
   morphoBlocks?: Record<number, MorphoMarketAtBlockResponse>;
+  /** What a Liquity V2 Trove's redemption queue read answers
+   *  (useDebtInFront). Unset, the read has no answer. */
+  troveQueue?: TroveQueueAnswer;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);

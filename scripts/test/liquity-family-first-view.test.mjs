@@ -75,12 +75,12 @@ test("a figure with no value keeps its place and says why", () => {
 
 test("a fork's figures hold a bar while its live read is out, and none once it has ended", () => {
   const bars = (name) => (got[name].html.match(/data-first-view-pending=""/g) ?? []).length;
-  // The listing's price stands: the costs alone wait.
-  assert.equal(bars("asymmetryWaiting"), 1);
+  // The listing's price stands: the costs and the redemption queue wait.
+  assert.equal(bars("asymmetryWaiting"), 3);
   has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
   lacks("asymmetryWaiting", "—");
   // No price yet: the LTV and the glance wait too, and nothing says it is unavailable.
-  assert.equal(bars("asymmetryWaitingUnpriced"), 3);
+  assert.equal(bars("asymmetryWaitingUnpriced"), 5);
   lacks("asymmetryWaitingUnpriced", "unavailable");
   // The read ended without an answer.
   assert.equal(bars("asymmetryFailedUnpriced"), 0);
@@ -296,4 +296,83 @@ test("a Trove with nothing on one side says so in words", () => {
   has("v2NoDebt", "holds 10.00 wstETH of collateral and owes nothing.");
   has("asymmetryNoDebt", "of collateral and owes nothing.");
   assert.match(got.v2OwesOnly.text, /owes 12\.0K BOLD ?, with no collateral\./);
+});
+
+// Each figure's label and what stands under it, in the overview's order.
+const figuresOf = (state) =>
+  got[state].html
+    .split('data-first-view-figure="')
+    .slice(1)
+    .map((part) => {
+      const body = part.split('<div class="mt-1.5')[1];
+      return [
+        part.slice(0, part.indexOf('"')),
+        body.startsWith(" flex")
+          ? "bar"
+          : body
+              .slice(body.indexOf(">") + 1, body.indexOf("</div>"))
+              .replace(/<[^>]+>/g, "")
+              .trim(),
+      ];
+    });
+const third = (state) => figuresOf(state).slice(4);
+const QUEUE_UNREAD = "The redemption queue was not read, so this figure is not shown.";
+
+test("an open Trove's third row is its place in the redemption queue", () => {
+  assert.deepEqual(third("v2Queue"), [
+    ["Debt in front", "2.7M BOLD"],
+    ["Troves in front", "1,041"],
+  ]);
+  has("v2Queue", "The BOLD debt of the wstETH branch's Troves paying a lower interest rate.");
+  assert.deepEqual(
+    third("asymmetryLive").map(([label, value]) => [label, value.slice(0, 6)]),
+    [
+      ["Debt in front", "120.0K"],
+      ["Troves in front", "14"],
+    ],
+  );
+  // The front of the queue is a 0, stated.
+  assert.deepEqual(third("v2QueueZero"), [
+    ["Debt in front", "0 BOLD"],
+    ["Troves in front", "0"],
+  ]);
+  assert.deepEqual(
+    third("asymmetryQueueZero").map(([, value]) => value.replace(/[^\d.]+$/, "")),
+    ["0", "0"],
+  );
+});
+
+test("the queue's figures hold a bar while it is read, and a dash with the reason where it was not", () => {
+  for (const state of ["v2QueueReading", "asymmetryWaiting"])
+    assert.deepEqual(third(state), [
+      ["Debt in front", "bar"],
+      ["Troves in front", "bar"],
+    ]);
+  lacks("v2QueueReading", QUEUE_UNREAD);
+  for (const state of ["v2QueueUnread", "asymmetryQueueUnread", "asymmetryUnread"]) {
+    assert.deepEqual(
+      third(state),
+      [
+        ["Debt in front", "—"],
+        ["Troves in front", "—"],
+      ],
+      state,
+    );
+    has(state, QUEUE_UNREAD);
+  }
+});
+
+test("a dormant Trove says how a redemption treats it, in the queue's place", () => {
+  assert.deepEqual(third("v2DormantFirst"), [["Redemption", "Redeemed first"]]);
+  assert.deepEqual(third("v2DormantOther"), [["Redemption", "Not redeemable"]]);
+  assert.deepEqual(third("v2DormantUnread"), [["Redemption", "Outside the rate queue"]]);
+  assert.deepEqual(third("asymmetryDormantFirst"), [["Redemption", "Redeemed first"]]);
+  assert.deepEqual(third("asymmetryDormantOther"), [["Redemption", "Not redeemable"]]);
+  // Redeemed to no debt: no redemption reaches it.
+  assert.deepEqual(third("asymmetryNoDebt"), [["Redemption", "Not redeemable"]]);
+});
+
+test("a closed Trove, a shut-down branch and a caller with no read of the queue draw no third row", () => {
+  for (const state of ["v2QueueClosed", "basedollarClosed", "ebisuShut", "v2Deprecated"])
+    assert.equal(figuresOf(state).length, 4, state);
 });

@@ -1000,6 +1000,23 @@ trove_words:
     What the debt costs over a year at today's rate. It is added to the debt as it accrues.
   first_view_tip_yearly_fee: |-
     What the debt costs over a year at today's rate, the delegate's fee included. It is added to the debt as it accrues.
+  # The Trove's place in its branch's redemption queue; the headings' tips are
+  # card_tip_debt_in_front and card_tip_troves_in_front above.
+  first_view_debt_in_front: |-
+    Debt in front
+  first_view_troves_in_front: |-
+    Troves in front
+  first_view_queue_unread: |-
+    The redemption queue was not read, so this figure is not shown.
+  # In their place on a dormant Trove, which is outside that queue.
+  first_view_redemption: |-
+    Redemption
+  first_view_redemption_first: |-
+    Redeemed first
+  first_view_redemption_none: |-
+    Not redeemable
+  first_view_redemption_outside: |-
+    Outside the rate queue
   first_view_map_tip: |-
     A map of this Trove's activity: from the owner's wallet into Liquity V2 and back.
   first_view_full_map: |-

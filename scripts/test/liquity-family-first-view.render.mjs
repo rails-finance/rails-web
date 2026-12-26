@@ -240,9 +240,9 @@ const text = (el) =>
     .trim();
 const markup = (el) => renderToStaticMarkup(el);
 
-function fork(protocol, s, live, history = null, more = {}) {
+function fork(protocol, s, live, history = null, more = {}, over = {}) {
   const v = viewFromForkSummary(protocol, summary(s));
-  const c = live ? chain(protocol, v.collateralType, live) : null;
+  const c = live ? chain(protocol, v.collateralType, live, over) : null;
   const el = h(LiquityForkFirstView, {
     protocol,
     v,
@@ -323,10 +323,11 @@ const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
 // Liquity V2's own overview, its Trove's rate set by a delegate no longer
 // maintained (data/batch-managers.json).
 const { TroveFirstView } = await import("@/components/trove/TroveFirstView");
-const v2 = (over = {}) => {
+const V2_ID = "10851767869639799745630534548176706472384436299647911680437434736210555500720";
+const v2 = (over = {}, queue = undefined) => {
   const el = h(TroveFirstView, {
     trove: {
-      id: "10851767869639799745630534548176706472384436299647911680437434736210555500720",
+      id: V2_ID,
       status: "open",
       collateralType: "wstETH",
       assetType: "BOLD",
@@ -338,6 +339,7 @@ const v2 = (over = {}) => {
       ...over,
     },
     prices: { wsteth: 3600 },
+    ...(queue !== undefined ? { queue } : {}),
     priceAssets: [],
     menu: null,
     flowTimeline: null,
@@ -362,6 +364,58 @@ process.stdout.write(
     }),
     asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
     v2Deprecated: v2(),
+    ...Object.fromEntries(
+      Object.entries({
+        v2Queue: [{}, {}],
+        v2QueueZero: [{}, { debtInFront: 0, trovesAhead: 0 }],
+        v2QueueReading: [{}, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null, loading: true }],
+        v2QueueUnread: [{}, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null }],
+        v2DormantFirst: [{ isZombie: true }, { lastZombieTroveId: V2_ID }],
+        v2DormantOther: [{ isZombie: true }, {}],
+        v2DormantUnread: [{ isZombie: true }, { debtInFront: null, trovesAhead: null, lastZombieTroveId: null }],
+        v2QueueClosed: [{ status: "closed" }, {}],
+      }).map(([name, [over, answer]]) => [
+        name,
+        v2(over, { debtInFront: 2_700_000, trovesAhead: 1041, lastZombieTroveId: "0", loading: false, ...answer }),
+      ]),
+    ),
+    asymmetryQueueZero: fork("asymmetry", { collateralType: "tBTC" }, 18, null, {}, { debtInFront: 0, trovesAhead: 0 }),
+    asymmetryQueueUnread: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        debtInFront: null,
+        trovesAhead: null,
+      },
+    ),
+    asymmetryDormantFirst: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        status: "zombie",
+        redeemedFirst: true,
+        debtInFront: 0,
+        trovesAhead: 0,
+      },
+    ),
+    asymmetryDormantOther: fork(
+      "asymmetry",
+      { collateralType: "tBTC" },
+      18,
+      null,
+      {},
+      {
+        status: "zombie",
+        debtInFront: null,
+        trovesAhead: null,
+      },
+    ),
     v2NoDebt: v2({ debt: { current: 0, peak: 12000 }, batch: { isMember: false, manager: null } }),
     v2OwesOnly: v2({ collateral: { amount: 0, peakAmount: 10 } }),
     v2Closed: v2({ status: "closed" }),

@@ -146,12 +146,6 @@ export interface TroveViewProps {
  *  longest Trove's 2,204 events (19 Nov 2026). */
 const FLOW_HISTORY_PAGES = 11;
 
-/** Runs `run` when the menu it stands in opens. */
-function OnMount({ run }: { run: () => void }) {
-  useEffect(run, [run]);
-  return null;
-}
-
 export default function TroveView({
   collateralType,
   troveId,
@@ -220,20 +214,10 @@ export default function TroveView({
     setWallets([lower], { [lower]: ens });
   }, [effectiveOwner, troveData?.ownerEns, setWallets]);
 
-  // The debt in front, for the ⋯'s exports alone: read once the menu opens.
-  const [menuOpened, setMenuOpened] = useState(false);
-  const queueAsked = menuOpened && troveData?.status === "open";
-  const openMenu = useCallback(() => setMenuOpened(true), []);
-  const debtInFrontRate = liveState?.rates.annualInterestRate ?? troveData?.metrics.interestRate;
-  const {
-    debtInFront,
-    trovesAhead,
-    loading: queueReading,
-  } = useDebtInFront(
-    queueAsked ? collateralType : undefined,
-    queueAsked ? debtInFrontRate : undefined,
-    queueAsked ? troveId : undefined,
-  );
+  // The Trove's place in the redemption queue, for the overview and the ⋯'s
+  // exports: one read, once the page knows the Trove is open.
+  const inQueue = troveData?.status === "open";
+  const queue = useDebtInFront(inQueue ? collateralType : undefined, inQueue ? troveId : undefined);
 
   // Mount. A seeded view goes to the chain enhancements; an unseeded
   // one fetches the tail first. The ref keeps React's
@@ -776,7 +760,6 @@ export default function TroveView({
       menu={{
         leading: () => (
           <>
-            <OnMount run={openMenu} />
             <TroveHeadingMenuRows
               wallet={effectiveOwner ?? null}
               troveId={troveId}
@@ -792,11 +775,12 @@ export default function TroveView({
           trove: troveData,
           liveState,
           prices,
-          debtInFront,
-          trovesAhead,
+          // A dormant Trove is outside the queue the read counts.
+          debtInFront: troveData.isZombie ? null : queue.debtInFront,
+          trovesAhead: queue.trovesAhead,
           events: tl.sortedEvents,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
-          reading: troveData.status === "open" && (!menuOpened || queueReading),
+          reading: queue.loading,
         }),
       }}
       identityText={identityText}
@@ -810,6 +794,7 @@ export default function TroveView({
       prices={prices}
       // A closed Trove's strip: its closing row's prices, muted.
       againstHolding={againstHolding}
+      queue={shutdown ? null : queue}
       priceAssets={closing?.assets ?? stripAssets}
       {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
       priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}

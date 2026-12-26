@@ -1201,8 +1201,9 @@ export function useLiquityCells({
     };
 
     // Risk: the collateral ratio and the price that liquidates the Trove;
-    // Limits: the debt ahead of it in the redemption queue and its rate. Each
-    // swaps to its change since the previous event.
+    // Limits: its rate, the delegate's fee where it has one. Each swaps to its
+    // change since the previous event. The redemption queue is read for today
+    // alone, so an event states no debt in front.
     const prevAfter = prevCtx?.stateAfter;
     const prevCr = prevAfter && prevAfter.collateralRatio > 0 && prevAfter.debt > 0 ? prevAfter.collateralRatio : null;
     const disp = (cr: number) => 10000 / cr;
