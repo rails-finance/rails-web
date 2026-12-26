@@ -32,6 +32,7 @@ test("Over an event's own figures the note names the charts, on the day pressed 
     "charts at 4 Apr '26",
     "charts right after this event",
     "charts at 4 Apr '26",
+    "charts after its liquidation",
     "charts at the day’s close: position not read",
   ]);
 });
@@ -73,6 +74,7 @@ test("a run says its first and last day, on a chart at today too", () => {
 test("the Chart tab gives the event's time once it states the position after it, else why not", () => {
   assert.deepEqual(got.after.event, { word: "20 Nov '26", time: got.ts });
   assert.deepEqual(got.after.figures, { word: "20 Nov '26", time: got.ts });
+  assert.deepEqual(got.after.fee, { word: "20 Nov '26", time: got.ts, note: "after its liquidation" });
   assert.equal(got.after.group.note, "after its last event, 17:06");
   assert.equal(got.after.failed.note, "at the day’s close: position not read");
   assert.equal(got.after.failedToday.note, "figures at today: position not read");

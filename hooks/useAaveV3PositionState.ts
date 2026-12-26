@@ -245,16 +245,16 @@ export function useAaveV3PositionState(args: {
   const answers = fixture?.positionStates;
   const enabled = (!fixture || !!answers) && !!wallet && !!market && block != null && !!txHash;
   const key = enabled ? `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}` : "";
-  const [result, setResult] = useState<AaveV3PositionStateResult>(() => settled.get(key) ?? LOADING);
+  const [got, setGot] = useState<{ key: string; result: AaveV3PositionStateResult } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const kept = settled.get(key);
     if (kept) {
-      setResult(kept);
+      setGot({ key, result: kept });
       return;
     }
-    setResult(LOADING);
+    setGot(null);
     let live = true;
     ask(key);
     let pending = inFlight.get(key);
@@ -264,7 +264,7 @@ export function useAaveV3PositionState(args: {
       pending = begin(key, qs, market, false, answers);
     }
     pending.then((r) => {
-      if (live) setResult(r);
+      if (live) setGot({ key, result: r });
     });
     return () => {
       live = false;
@@ -272,7 +272,9 @@ export function useAaveV3PositionState(args: {
     };
   }, [enabled, key, wallet, market, block, txHash, answers]);
 
-  return enabled ? result : null;
+  if (!enabled) return null;
+  // An answer stands for the event it was read for.
+  return got?.key === key ? got.result : (settled.get(key) ?? LOADING);
 }
 
 interface PositionStateAt {

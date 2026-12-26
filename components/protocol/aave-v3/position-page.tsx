@@ -69,7 +69,7 @@ export function AaveV3PositionPage({
     (only: ReadonlySet<string>) => aaveV3FlowMarks(listed.filter((e) => only.has(e.id))),
     [listed],
   );
-  const after = useAaveV3ReadAfter(wallet, market, sharedBlocks);
+  const after = useAaveV3ReadAfter(wallet, market, sharedBlocks, neighbours);
   return (
     <LendingPositionPage
       {...page}

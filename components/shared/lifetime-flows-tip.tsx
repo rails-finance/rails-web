@@ -533,7 +533,7 @@ function AfterTip({ side, label, sides, at }: FlowsAfter & { side: FlowSide; lab
             <span>
               {fmtPositionAmount(String(a.amount))} {a.symbol}
             </span>
-            <span>{a.usd == null ? "—" : wholeUsd(a.usd)}</span>
+            <span>{a.usd == null ? `${NO_FIGURE} price unavailable` : wholeUsd(a.usd)}</span>
           </li>
         ))}
       </ul>
