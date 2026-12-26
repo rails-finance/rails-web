@@ -37,7 +37,7 @@ import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { amountText, priceText, shownUsd } from "@/lib/shared/shown-usd";
 import type { AfterRead } from "@/lib/shared/after-event";
-import { afterTotals } from "@/lib/shared/after-totals";
+import { NO_TOTAL, afterTotals } from "@/lib/shared/after-totals";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { aaveV4PriceNote } from "@/lib/aave-v4/price-notes";
 import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
@@ -679,6 +679,8 @@ function totalAfter(ctx: AaveV4Context, side: FlowSide, block: number | undefine
 /** The position right after an event, as its sheet totals it. `debtMissing`:
  *  the spoke's read finds a debt its events do not show. */
 export function aaveV4After(ctx: AaveV4Context, block: number, debtMissing: boolean): AfterRead {
+  // It has no sheet (`aaveV4Sheet`).
+  if (ctx.eventType === "collateral_toggle") return { status: "none", why: NO_TOTAL };
   if (ctx.otherPosition) return { status: "none", why: "it moved another account's position" };
   if (!statesSide(ctx, "supply") || !statesSide(ctx, "debt")) return { status: "none", why: "position not read" };
   const sideOf = (side: FlowSide) => ({

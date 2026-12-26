@@ -61,7 +61,11 @@ export const useReplayReadAfter = (states: ReplayStates | null, focus: FlowFocus
       held: () => true,
       useRead: (event) => {
         const debtMissing = useUnseenDebt() != null;
-        return useMemo(() => event && replayAfterOnce(event, states, focus, debtMissing), [event, debtMissing]);
+        return useMemo(
+          () => event && replayAfterOnce(event, states, focus, debtMissing),
+          // The replay can land, or grow, with the event already chosen.
+          [event, debtMissing, states, focus],
+        );
       },
     }),
     [states, focus],

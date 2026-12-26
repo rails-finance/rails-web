@@ -56,7 +56,8 @@ export const useMakerReadAfter = (ilkAt: ReadonlyMap<number, MakerIlkAt>): ReadA
         return useMemo(() => {
           if (!event || (ilk && !got)) return null;
           return makerAfter(event, ilkAt.get(event.blockNumber) ?? got?.reads.get(event.blockNumber));
-        }, [event, ilk, got]);
+          // The page's own reads can land with the event already chosen.
+        }, [event, ilk, got, ilkAt]);
       },
     };
   }, [ilkAt]);

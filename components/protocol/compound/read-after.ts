@@ -55,7 +55,8 @@ export const useCompoundReadAfter = (rp: CompoundFlowReplay | null, read: FlowsR
         return useMemo(() => {
           if (!event || (!rp && read === "reading")) return null;
           return rp ? compoundAfter(event, rp, debtMissing) : { status: "none", why: "position not read" };
-        }, [event, debtMissing]);
+          // The replay can land, or grow, with the event already chosen.
+        }, [event, debtMissing, rp, read]);
       },
     }),
     [rp, read],

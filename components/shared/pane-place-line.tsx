@@ -80,7 +80,7 @@ export function PlaceLine({
         ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
         : of === "chart" && !side
           ? null
-          : said.note;
+          : [said.note, said.without].filter(Boolean).join(", ");
     const time = said.time != null ? formatTimestamp(said.time) : null;
     return (
       <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>

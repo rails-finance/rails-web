@@ -48,7 +48,8 @@ export function useCompoundV2ReadAfter(
           if (got === "failed") return { status: "none", why: "position not read" };
           if (typeof got === "string" || !got.ledger.states) return null;
           return replayAfter(event.id, got.ledger.states, got.focus, debtMissing);
-        }, [event, got, debtMissing]);
+          // The replay can land, or grow, with the event already chosen.
+        }, [event, got, debtMissing, states, focus]);
       },
     }),
     [states, focus, stretches],

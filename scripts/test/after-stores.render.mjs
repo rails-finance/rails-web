@@ -27,7 +27,7 @@ const { useCompoundV2Sheet } = await import("@/components/protocol/compound-v2/c
 
 const file = (dir, name) => `scripts/fixtures/${dir}/${name}.json`;
 const fixture = (dir, name) => JSON.parse(readFileSync(file(dir, name), "utf8"));
-const out = { events: {}, off: [], none: {} };
+const out = { events: {}, off: [], none: {}, worked: {} };
 
 /** One event: the Chart's sides beside the totals its figures state. */
 function compare(family, name, event, after, totals) {
@@ -39,6 +39,9 @@ function compare(family, name, event, after, totals) {
     return;
   }
   const sides = [after.sides.collateral, after.sides.debt].filter(Boolean);
+  // The earliest of each sample's events with a position after it is the test's to work out.
+  if (name === "sample" && !(out.worked[family]?.block <= event.blockNumber))
+    out.worked[family] = { block: event.blockNumber, usd: sides.map((x) => x.usd) };
   if (sides.length !== totals.length || sides.some((s, i) => s.usd !== totals[i]))
     out.off.push(`${at}: ${sides.map((s) => s.usd)} against ${totals}`);
   const sum = (s) => s.assets.reduce((a, x) => a + (x.usd ?? 0), 0);
