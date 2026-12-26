@@ -58,7 +58,7 @@ export function TokenAmountNotLoaded({ address, label }: { address?: string; lab
 export function AmountUnread({ tokens }: { tokens: { symbol: string; noDecimals?: true }[] }) {
   const named = tokens.map((t) => ({ label: t.symbol, noDecimals: t.noDecimals }));
   return (
-    <span data-decimals-unread="">
+    <span data-anatomy="C10.1" data-decimals-unread="">
       <RevealTip tip={decimalsWhy(named)}>—</RevealTip> {listWords(named.map((t) => t.label))}
     </span>
   );
