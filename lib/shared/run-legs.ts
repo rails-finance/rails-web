@@ -17,8 +17,25 @@ const netOf = (verb: string): string | null => (/^net /i.test(verb) ? verb.slice
 
 /** What an asset moved each way, where the group's sum is its net. */
 export interface BothWays {
-  in: { verb: string; value: number };
-  out: { verb: string; value: number };
+  in: { verb: string; value: number; digits?: string };
+  out: { verb: string; value: number; digits?: string };
+}
+
+/** The sums as the group's panel and Explanation state them: a net gives way
+ *  to its two amounts, the larger first, where they are held. */
+export function eachWay<
+  T extends { verb: string; value: number; digits?: string; provWhat: string; count?: number; bothWays?: BothWays },
+>(sums: readonly T[]): T[] {
+  return sums.flatMap((s) => {
+    if (!s.bothWays) return [s];
+    return [s.bothWays.in, s.bothWays.out]
+      .sort((a, b) => b.value - a.value)
+      .map(({ verb, value, digits }) => {
+        const word = verb[0].toUpperCase() + verb.slice(1);
+        // The index counts the asset's rows, not each way's.
+        return { ...s, verb: word, provWhat: word, value, digits, count: undefined, bothWays: undefined };
+      });
+  });
 }
 
 export interface RunLegInput {

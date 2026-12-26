@@ -433,6 +433,7 @@ export function legAsAggregate(
   const scaled = (w: { verb: string; amount: string }) => ({
     verb: w.verb,
     value: scaleBaseUnits(w.amount, leg.decimals) ?? 0,
+    digits: shiftDecimal(w.amount, leg.decimals ?? 0),
   });
   return {
     verb: leg.verb,

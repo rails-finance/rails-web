@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bothWaysOf, runLegs } from "../../lib/shared/run-legs.ts";
+import { bothWaysOf, eachWay, runLegs } from "../../lib/shared/run-legs.ts";
 
 const shape = (legs) => legs.map((l) => [l.symbol, l.direction, l.side ?? null, l.value, l.net ?? false]);
 
@@ -25,6 +25,21 @@ test("an asset that moved both ways has its two sums", () => {
     ["USDC", "right", "debt", 22000, false],
     ["USDC", "left", "debt", 92000, false],
   ]);
+});
+
+test("the panel states both amounts of a net, the larger first, and any other sum as it is", () => {
+  const wsteth = { verb: "Supplied", value: 2.5, symbol: "wstETH", provWhat: "Supplied", count: 2 };
+  const bothWays = { in: { verb: "repaid", value: 22000 }, out: { verb: "borrowed", value: 92000 } };
+  const usdc = { verb: "Net borrowed", value: 70000, symbol: "USDC", provWhat: "Net borrowed", count: 4, bothWays };
+  const said = eachWay([wsteth, usdc]);
+  assert.equal(said[0], wsteth);
+  assert.deepEqual(
+    said.slice(1).map((s) => [s.verb, s.value, s.provWhat, s.count]),
+    [
+      ["Borrowed", 92000, "Borrowed", undefined],
+      ["Repaid", 22000, "Repaid", undefined],
+    ],
+  );
 });
 
 test("a net whose two sums are not held is one leg that says so", () => {

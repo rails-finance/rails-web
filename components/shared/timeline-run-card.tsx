@@ -28,7 +28,7 @@ import { GROUP_SHEET_MOST, type GroupEnd } from "@/lib/shared/group-ends";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
-import { runLegs, type BothWays } from "@/lib/shared/run-legs";
+import { eachWay, runLegs, type BothWays } from "@/lib/shared/run-legs";
 import { RUN_PAST_TENSE, runPastTense, runRowsTitle, runSaysVerb } from "@/lib/shared/run-verbs";
 import { RUN_PRICE_WORDS, runEffectivePrice, runPriceFigure } from "@/lib/shared/run-price";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -415,6 +415,7 @@ export function TimelineRunCard({
   // whose members moved no asset draws no node.
   const adverse = spineIcon === "warning" && tone !== "neutral";
   const legAggs = (aggregates ?? []).filter((agg) => agg.value > 0);
+  const statedSums = eachWay(legAggs);
   const warningLegs = adverse
     ? [...legAggs]
         .sort((a, b) => Number(DEBT_LEG.test(a.verb)) - Number(DEBT_LEG.test(b.verb)))
@@ -482,7 +483,8 @@ export function TimelineRunCard({
   /** The sums, verb by verb: the summary card's body, and T1's legs where
    *  the spine does not carry them (a pinned page). */
   const sums = (hide: string, counts: boolean) =>
-    aggregates?.map((agg, i) => {
+    aggregates &&
+    eachWay(aggregates).map((agg, i) => {
       const unread = unreadOf(undefined, agg.symbol);
       if (unread)
         return (
@@ -547,7 +549,7 @@ export function TimelineRunCard({
   // and where the members are. At most two figures to a bullet beyond the
   // count and the dates, and five bullets.
   const W = GROUP_EXPLANATION_WORDS;
-  const saidLegs = legAggs.filter((a) => !unreadOf(undefined, a.symbol));
+  const saidLegs = statedSums.filter((a) => !unreadOf(undefined, a.symbol));
   const bold = (n: ReactNode) => <strong className="font-semibold text-foreground">{n}</strong>;
   // A leg whose verb is the one before it drops the verb: "borrowed 400 GHO
   // and 575 USDC".
@@ -789,7 +791,7 @@ export function TimelineRunCard({
   // The phone caption and the phone control's name: the word and the range
   // ("Redemptions · 1 Oct '25 – 12 Oct '25"); the count is the pill's.
   const spokenRange = sameDay ? formatDate(fromTs) : `${formatDate(fromTs)} to ${formatDate(toTs)}`;
-  const spokenSums = legAggs
+  const spokenSums = statedSums
     .filter((agg) => !unreadOf(undefined, agg.symbol))
     .map((agg) => `${agg.verb.toLowerCase()} ${spokenAmount(agg.value)} ${agg.symbol}`);
 
