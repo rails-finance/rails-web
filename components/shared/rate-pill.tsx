@@ -12,6 +12,7 @@
 // receipt.
 
 import type { ReactNode } from "react";
+import { INK_TRIAL } from "@/lib/shared/ui-grammar";
 
 /** The person glyph (lucide `user`), one person: a third party acted. The spine node's
  *  third-party badge, and the event-filter suffix that marks a delegate-set
@@ -64,7 +65,9 @@ export function GavelGlyph({ size = 12 }: { size?: number }) {
  *  mirroring the visual weight of the pink pill. */
 export function RatePillShell({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rb-500/15 text-foreground">
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${INK_TRIAL.semibold} bg-rb-500/15 text-foreground`}
+    >
       {children}
     </span>
   );
@@ -75,7 +78,9 @@ export function RatePillShell({ children }: { children: ReactNode }) {
  *  rate, and a market note's. */
 export function DelegateRatePillShell({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-700 dark:text-pink-400 text-xs font-bold">
+    <span
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-700 dark:text-pink-400 text-xs font-bold ${INK_TRIAL.semibold}`}
+    >
       {children}
     </span>
   );
