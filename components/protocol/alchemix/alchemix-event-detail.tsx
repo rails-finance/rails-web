@@ -300,7 +300,7 @@ function legStats(
 function LogNotes({ stats, heading }: { stats: ChainTruthStat[]; heading: string }) {
   return (
     <div className="px-5 pb-2" data-alchemix-log-notes="">
-      <h4 className={`${OVERLAY_HEADING} pt-1 text-rb-500`}>{heading}</h4>
+      <h4 className={`${OVERLAY_HEADING} pt-1 text-ink-heading`}>{heading}</h4>
       <ul className="mt-1 flex flex-col gap-0.5 text-xs text-rb-500">
         {stats.map((s, i) => (
           <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">

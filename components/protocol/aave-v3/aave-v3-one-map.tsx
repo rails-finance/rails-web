@@ -628,9 +628,9 @@ export function Chosen({
       <>
         <RailOneSheetHead symbol={reserve(key)?.symbol} title={title} />
         {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
-        {blurb && <p className="mt-3 text-sm leading-6 text-rb-500">{blurb}</p>}
+        {blurb && <p className="mt-3 text-sm leading-6 text-ink-body">{blurb}</p>}
         {sid === "market" && key && !anyone && unusedIn(key).length > 0 && (
-          <p className="mt-2 text-sm leading-6 text-rb-500" data-one-unused="">
+          <p className="mt-2 text-sm leading-6 text-ink-body" data-one-unused="">
             {`Not used by this address: ${unusedIn(key).join(" · ")}.`}
           </p>
         )}
@@ -727,7 +727,7 @@ export function Chosen({
           {l && !marketNote && (
             <div className="space-y-2 text-sm leading-6">
               <p className="text-foreground">{l.note}</p>
-              {l.part && <p className="text-rb-500">{l.part}</p>}
+              {l.part && <p className="text-ink-body">{l.part}</p>}
             </div>
           )}
         </>
@@ -779,7 +779,7 @@ function BandSheet({
     <>
       <RailOneSheetHead title={title} />
       {!anyone && (
-        <p className="text-sm leading-6 text-rb-500">
+        <p className="text-sm leading-6 text-ink-body">
           {gap ? railGapLine(gap) : "This address has not used these reserves."}
         </p>
       )}

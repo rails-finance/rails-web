@@ -131,8 +131,12 @@ export interface FirstViewHeadline {
    *  headline keeps their names beside a dash, and the summary says the side
    *  was not read. */
   unreadAssets?: readonly string[];
-  /** Drawn in the muted ink: a closed position's peak, a past amount. */
+  /** A closed position's peak, a past amount: drawn as any figure, its
+   *  label and the outcome saying what it is (ui-jobs 1193). */
   muted?: boolean;
+  /** A dash for an amount not read: the secondary ink, never brighter than
+   *  a figure that was read. */
+  unread?: boolean;
   /** The amount waits on a read: a placeholder bar stands in its place
    *  until the read ends (the card's `PositionCardHead.pending`). */
   pending?: boolean;

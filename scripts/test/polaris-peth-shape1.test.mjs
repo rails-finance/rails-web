@@ -54,6 +54,13 @@ const beforeNames = (s) =>
     // (`sheet-one`, app/globals.css); on an event's page they read as these did.
     .replaceAll("sheet-one:", "max-sm:")
     .replaceAll("sheet-two:", "sm:")
+    // The text roles (ui-jobs 1193): the facts' labels in the body colour and
+    // the sections' headings in the heading colour, where both were grey.
+    .replaceAll("font-normal text-ink-body", "font-normal text-rb-500")
+    .replaceAll("font-semibold text-ink-heading", "font-semibold text-rb-500")
+    // The explanation's words in the body ink (ui-jobs 1193).
+    .replaceAll('class="pb-3 text-sm text-ink-body ', 'class="pb-3 text-sm ')
+    .replaceAll("mb-2 flex items-baseline gap-2 text-ink-body", "mb-2 flex items-baseline gap-2 text-rb-500")
     // The sheet's tokens/USD switch carries its anatomy code.
     .replaceAll(' data-anatomy="T2.4"', "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter

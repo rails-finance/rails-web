@@ -252,11 +252,13 @@ export function LidoLendPositionNotice({
           </div>
         )}
         {lines.length > 0 && (
-          <p className="text-sm text-rb-500" data-lido-lend-position-notice="">
+          <p className="text-sm text-ink-body" data-lido-lend-position-notice="">
             {lines.map((s, i) => (
               <Fragment key={s.id}>
                 {i > 0 && " "}
-                <span data-lido-lend-notice={s.id}>{s.node}</span>
+                <span data-lido-lend-notice={s.id} className={s.id === "unread" ? "text-rb-500" : undefined}>
+                  {s.node}
+                </span>
               </Fragment>
             ))}
           </p>

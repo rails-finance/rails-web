@@ -200,7 +200,10 @@ export function ctokenOverviewSlots(
   const notes: { note?: ReactNode } = note
     ? {
         note: (
-          <p className="text-sm text-rb-500" {...(waits && r.waited ? { "data-first-view-pending": "life" } : {})}>
+          <p
+            className={`text-sm ${waits && r.waited ? "text-rb-500" : "text-ink-body"}`}
+            {...(waits && r.waited ? { "data-first-view-pending": "life" } : {})}
+          >
             {note}
           </p>
         ),

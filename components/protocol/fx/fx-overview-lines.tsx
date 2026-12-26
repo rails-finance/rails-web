@@ -23,7 +23,9 @@ const PROV_EXEMPT =
   "note lines: they draw inside the overview's FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope their figures draw in";
 
 const NAME = "the f(x) overview's note";
-const LINE = "text-sm text-rb-500";
+const LINE = "text-sm text-ink-body";
+/** A line saying a read failed or did not settle. */
+const MISSING_LINE = "text-sm text-rb-500";
 /** Collateral and debt under these are the reads' rounding. */
 const COLL_DUST = 1e-9;
 const DEBT_DUST = 0.0005;
@@ -57,7 +59,7 @@ export function FxPoolMovedLine({
     );
   if (typeof read === "string")
     return (
-      <p className={LINE} data-fx-pool-moved={read}>
+      <p className={MISSING_LINE} data-fx-pool-moved={read}>
         {MISSING[read]}
       </p>
     );

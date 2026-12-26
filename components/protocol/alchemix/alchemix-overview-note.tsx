@@ -161,7 +161,7 @@ export function alchemixNote({
     });
   if (lines.length === 0) return null;
   return (
-    <div className="space-y-1 text-sm text-rb-500" data-alchemix-note="">
+    <div className="space-y-1 text-sm text-ink-body" data-alchemix-note="">
       {lines.map((l) => (
         <p key={l.id} data-alchemix-note-line={l.id.split(":")[0]}>
           {l.node}

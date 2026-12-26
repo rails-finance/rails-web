@@ -216,7 +216,7 @@ export function liquityV1DepositSlots({
       labelIcon: tokenIcon("ETH", l?.ethGain ?? ZERO, 16),
       value: l ? (
         <Prov info={spSumProv("ethGain")}>
-          <span className="text-rb-500">
+          <span className={detail ? "text-ink-heading" : "text-rb-500"}>
             <RawFigure raw={l.ethGain} symbol="ETH" />
           </span>
         </Prov>
@@ -228,7 +228,7 @@ export function liquityV1DepositSlots({
       labelIcon: tokenIcon("LQTY", l?.lqtyGain ?? ZERO, 16),
       value: l ? (
         <Prov info={spSumProv("lqtyGain")}>
-          <span className="text-rb-500">
+          <span className={detail ? "text-ink-heading" : "text-rb-500"}>
             <RawFigure raw={l.lqtyGain} symbol="LQTY" />
           </span>
         </Prov>

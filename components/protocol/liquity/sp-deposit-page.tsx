@@ -414,7 +414,7 @@ export function SpDepositPage({
                       : null
                   }
                   explanation={
-                    <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
+                    <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-body">
                       <li>
                         A deposit in the {branch} Stability Pool repays the {S} debt of liquidated {branch} Troves. Each
                         liquidation burns a share of every deposit and pays {branch} in its place.
@@ -436,7 +436,7 @@ export function SpDepositPage({
                   scrubber={flows ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flowsRead}
                   explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
+                    <div className="space-y-2 text-sm text-ink-body">
                       <LiquityV2DepositFlowsNote coll={branch} stable={S} />
                     </div>
                   }

@@ -126,7 +126,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             This wallet&rsquo;s history could not be read, so the {spokeName} position and its activity are unavailable.
           </p>
           <IndexNotice className="text-sm text-rb-500 mb-3" onRetry={retry} />
-          <p className="text-sm text-rb-500">
+          <p className="text-sm text-ink-body">
             <Link href={walletFilterHref} className={FOOT_LINK}>
               See this wallet&rsquo;s other spokes
             </Link>
@@ -148,7 +148,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             This wallet&rsquo;s history holds no activity on the {spokeName} spoke, and its positions could not be read.
           </p>
           <IndexNotice className="text-sm text-rb-500 mb-3" onRetry={retry} />
-          <p className="text-sm text-rb-500">
+          <p className="text-sm text-ink-body">
             <Link href={walletFilterHref} className={FOOT_LINK}>
               See this wallet&rsquo;s other spokes
             </Link>
@@ -170,7 +170,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             <p className="text-foreground text-lg mb-3">
               {shortAddr(wallet)} has no activity on the {spokeName} spoke
             </p>
-            <p className="text-sm text-rb-500">
+            <p className="text-sm text-ink-body">
               <Link href={walletFilterHref} className={FOOT_LINK}>
                 See this wallet&rsquo;s other spokes
               </Link>
@@ -242,7 +242,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
         )}
 
         {!onEventPage && !activeCard && !loading && (
-          <p className="text-sm text-rb-500" data-aave-v4-no-position="">
+          <p className="text-sm text-ink-body" data-aave-v4-no-position="">
             This wallet holds no position on the {spokeName} spoke. It sent the transactions below for other accounts.
           </p>
         )}
@@ -330,7 +330,7 @@ function AaveV4BaseFlowsBlock({ gasEth, ...input }: AaveV4LifetimeTotalsInput & 
             label="Lifetime flows explanation"
             explanationDefaultOpen
             explanation={
-              <div className="space-y-2 text-sm text-rb-500">
+              <div className="space-y-2 text-sm text-ink-body">
                 <AaveV4FlowsNote {...lifetime} gasEth={gasEth} />
                 <LearnMore
                   content={aaveV4EconomicsContent({

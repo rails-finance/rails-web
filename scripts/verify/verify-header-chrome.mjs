@@ -319,6 +319,91 @@ console.log("[the site header as the page scrolls]");
   await p.close();
 }
 
+// ── The position heading: who, then what, and the docked line (H13, ui-jobs 1193) ──
+// The wallet row (the facehash, the address menu, its kind and tags), then
+// the protocol's name and the position's under it, one h1. Scrolled past
+// it, the protocol and the position dock as one line on the glass, with the ⋯
+// inside the window at every width. Nothing runs wider than the window at 320.
+console.log("[the position heading and its docked line]");
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  for (const width of [1280, 390, 320]) {
+    await p.setViewportSize({ width, height: 900 });
+    await p.goto(BASE + STICKY_PAGE, { waitUntil: "load" });
+    await p.waitForSelector("[data-heading-what] [data-heading-protocol]", { timeout: 60000 }).catch(() => {});
+    // The ⋯ buttons a keyboard or screen reader reaches under `sel`.
+    const reachable = (sel) =>
+      `[...document.querySelectorAll("${sel} button")].filter((b) => !b.closest('[inert], [aria-hidden="true"]')).length`;
+    const rest = await p.evaluate(
+      (n) => ({
+        protocol: document
+          .querySelector("[data-heading-what] [data-heading-protocol]")
+          ?.getAttribute("data-heading-protocol"),
+        menus: (0, eval)(n),
+        who: !!document.querySelector("[data-heading-who] [data-wallet-address-trigger]"),
+        h1: document.querySelectorAll("main h1").length,
+        wide: document.documentElement.scrollWidth - window.innerWidth,
+        dock: document.querySelector("[data-dock-line]")?.getAttribute("data-dock-line") ?? null,
+      }),
+      reachable("[data-position-heading-menu]"),
+    );
+    // Just past the heading, before the timeline's strip arrives to push the
+    // line off (a pane page's run).
+    await p.evaluate(() => {
+      const what = document.querySelector("[data-heading-what]");
+      if (what) window.scrollBy(0, what.getBoundingClientRect().bottom - 20);
+    });
+    await p.waitForTimeout(600);
+    const docked = await p.evaluate(
+      (n) => {
+        const line = document.querySelector('[data-dock-line="on"]');
+        const r = line?.getBoundingClientRect();
+        const buttons = line ? [...line.querySelectorAll("button")] : [];
+        const last = buttons.at(-1)?.getBoundingClientRect();
+        // The position's words: cut only where they do not fit beside the ⋯.
+        const words = line?.querySelector("[data-dock-words]");
+        return {
+          menus: (0, eval)(n),
+          cutWithRoom:
+            words && last && words.scrollWidth > words.clientWidth
+              ? Math.round(last.left - words.getBoundingClientRect().right) > 16
+              : false,
+          on: !!line,
+          top: r ? Math.round(r.top) : null,
+          height: r ? Math.round(r.height) : null,
+          menuRight: last ? Math.round(last.right) : null,
+          width: window.innerWidth,
+        };
+      },
+      `${reachable("[data-position-heading-menu]")} + ${reachable("[data-dock-line]")}`,
+    );
+    console.log("   ", width, JSON.stringify({ rest, docked }));
+    check(rest.who, `position heading @${width}: the wallet row holds the address menu`);
+    check(
+      rest.protocol === "compound-v2",
+      `position heading @${width}: the protocol line names the explorer (${rest.protocol})`,
+    );
+    check(rest.menus === 1, `position heading @${width}: one ⋯ reachable at rest (${rest.menus})`);
+    check(rest.h1 === 1, `position heading @${width}: one h1 (${rest.h1})`);
+    check(rest.wide <= 0, `position heading @${width}: nothing wider than the window (${rest.wide}px over)`);
+    check(rest.dock === "off", `position heading @${width}: no docked line at rest (${rest.dock})`);
+    check(
+      docked.on && docked.top === 0 && docked.height === 56,
+      `position heading @${width}: scrolled, the protocol and position dock as one 56px line at the top (${JSON.stringify(docked)})`,
+    );
+    check(
+      docked.menuRight != null && docked.menuRight <= docked.width,
+      `position heading @${width}: the docked line's ⋯ stands inside the window (${docked.menuRight} of ${docked.width})`,
+    );
+    check(docked.menus === 1, `position heading @${width}: docked, one ⋯ reachable (${docked.menus})`);
+    check(
+      !docked.cutWithRoom,
+      `position heading @${width}: docked, the position's words are cut only for want of room`,
+    );
+  }
+  await p.close();
+}
+
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as

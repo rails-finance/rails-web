@@ -129,7 +129,7 @@ export function frankencoinNote({
     });
   if (lines.length === 0) return null;
   return (
-    <div className="space-y-1 text-sm text-rb-500" data-frankencoin-note="">
+    <div className="space-y-1 text-sm text-ink-body" data-frankencoin-note="">
       {lines.map((l) => (
         <p key={l.id} data-frankencoin-note-line={l.id}>
           {l.node}

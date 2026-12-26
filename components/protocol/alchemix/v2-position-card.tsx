@@ -163,7 +163,7 @@ export function v2Outcome(p: AlchemixV2PositionSummary, links?: ReactNode): Posi
               </span>
             ))
           ) : (
-            <span className="text-lg font-bold text-rb-500">None</span>
+            <span className="text-lg font-bold text-ink-heading">None</span>
           )}
           <div className="text-xs mt-0.5 text-rb-500">
             {n > 0 ? "held by this wallet now" : `this wallet holds no V3 position on ${p.syntheticSymbol}`}

@@ -110,7 +110,7 @@ export function CompoundOneMapPage({
           </p>
         )}
         {fixture && (
-          <p className="text-rb-500" data-one-fixture="" data-compound-v3-map-fixture="">
+          <p className="text-ink-body" data-one-fixture="" data-compound-v3-map-fixture="">
             {FIXTURE_LINE[chain]}
           </p>
         )}
@@ -206,7 +206,7 @@ export function CompoundOneMapPage({
                         zapLine={null}
                       />
                     ) : mark?.notice ? (
-                      <p className="text-rb-500" data-rail-tx-notice="">
+                      <p className="text-ink-body" data-rail-tx-notice="">
                         {mark.notice}
                       </p>
                     ) : null}

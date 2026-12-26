@@ -170,11 +170,12 @@ function peakHead(
   return { value: <PeakUsd usd={state.usd} info={state.prov} /> };
 }
 
-/** A closed card's peak, muted as a historic figure. */
+/** A closed card's peak, in the figures' ink: its label says it is a peak
+ *  (ui-jobs 1193). */
 function PeakUsd({ usd, info }: { usd: number; info: Provenance }) {
   const v = fmtUsd(usd);
   return (
-    <span className="text-rb-500">
+    <span>
       <RevealTip tip={v.title}>
         <Prov info={info}>{v.display}</Prov>
       </RevealTip>
@@ -499,14 +500,14 @@ export function useAaveV4SpokeCardSlots({
   const nonCollSub: ReactNode =
     !supplyOnly && !spoke.collateralUnclear && nonCollR ? (
       nonCollR.prov == null ? (
-        <span data-collateral-sub="not-collateral">
+        <span className="text-ink-body" data-collateral-sub="not-collateral">
           + <NoPriceLine r={nonCollR} /> supplied, not collateral
         </span>
       ) : nonCollR.usd > 0 ? (
         (() => {
           const v = fmtUsd(nonCollR.usd);
           return (
-            <span data-collateral-sub="not-collateral">
+            <span className="text-ink-body" data-collateral-sub="not-collateral">
               +
               <RevealTip tip={v.title}>
                 <Prov info={nonCollR.prov}>{v.display}</Prov>

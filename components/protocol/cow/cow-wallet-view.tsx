@@ -477,7 +477,7 @@ export function CowWalletView({
         />
       )}
 
-      {tokens && summary && summary.trades === 0 && <p className="text-sm text-rb-500">{COW_ACCOUNT_WORDS.none}</p>}
+      {tokens && summary && summary.trades === 0 && <p className="text-sm text-ink-body">{COW_ACCOUNT_WORDS.none}</p>}
 
       {tokens && summary && summary.trades > 0 && (
         <SectionSidebar section="timeline">
@@ -602,7 +602,7 @@ export function CowWalletView({
                     );
                   })}
                   {slot === "empty" && (
-                    <p className="py-6 text-sm text-rb-500" data-cow-empty="">
+                    <p className="py-6 text-sm text-ink-body" data-cow-empty="">
                       {cowEmptyLine({
                         tokens: selected.length > 0 || focused,
                         kind: loadedFilter.kind,

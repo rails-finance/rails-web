@@ -388,7 +388,7 @@ export function LlamalendFirstView({
   const note =
     notes.length > 0 || (told?.endedByLiquidation && kept > 0 && lost > 0) ? (
       <div className="space-y-1">
-        {notes.length > 0 && <p className="text-sm text-rb-500">{notes.join(" ")}</p>}
+        {notes.length > 0 && <p className="text-sm text-ink-body">{notes.join(" ")}</p>}
         {told?.endedByLiquidation && kept > 0 && lost > 0 && (
           <LlamalendOwnerOutcomeLine
             kept={kept}

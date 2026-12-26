@@ -454,7 +454,7 @@ export function useFrankencoinCardSlots({
               label: "Then",
               value: (
                 <>
-                  <div className="text-lg font-bold mt-2 text-rb-500">Forced sale</div>
+                  <div className="text-lg font-bold mt-2 text-ink-heading">Forced sale</div>
                   <div className="text-xs text-rb-500 mt-0.5">{formatDate(forcedAt)}</div>
                 </>
               ),
@@ -462,7 +462,7 @@ export function useFrankencoinCardSlots({
           : {
               label: "Challenges",
               value: (
-                <div className="text-lg font-bold mt-2 text-rb-500">
+                <div className="text-lg font-bold mt-2 text-ink-heading">
                   {v.challengeCount === 0 ? "Never challenged" : v.challengeCount}
                 </div>
               ),

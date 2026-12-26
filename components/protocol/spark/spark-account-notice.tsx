@@ -33,7 +33,7 @@ export function SparkAccountNotice({
   chain: SparkPositionChainResponse | null;
 }) {
   if (view.status !== "open") return null;
-  if (!chain) return view.hfRead === "unread" ? <Line>{positionNodes("unread")}</Line> : null;
+  if (!chain) return view.hfRead === "unread" ? <Line read>{positionNodes("unread")}</Line> : null;
   const owes = chain.totalDebtUsd > 0;
   // The Pool reads no debt where the page still shows one: the overview says so
   // under the balances (components/shared/first-view/live-differs.tsx).
@@ -58,8 +58,9 @@ export function SparkAccountNotice({
   );
 }
 
-const Line = ({ children }: { children: ReactNode }) => (
-  <p className="text-sm text-rb-500" data-spark-account-notice="">
+/** `read`: the line says the account's read failed, in the secondary grey. */
+const Line = ({ children, read }: { children: ReactNode; read?: boolean }) => (
+  <p className={`text-sm ${read ? "text-rb-500" : "text-ink-body"}`} data-spark-account-notice="">
     {children}
   </p>
 );

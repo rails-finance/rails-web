@@ -807,8 +807,10 @@ test("Compound V2: a closed account states its last life; one that reopened says
   has("v2ClosedUnread", "The position’s summary did not load.");
   has("v2ClosedUnread", "Try again");
   lacks("v2ClosedReading", "Try again");
-  // Two peaks, Open for and Interest earned.
-  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
+  // Two peaks, Open for and Interest earned each say why in their tips; the
+  // reason stands once on the page, under the first dash (ui-jobs 1193).
+  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\./g) ?? []).length, 4);
+  assert.match(got.v2ClosedUnread.text, /Peak supplied — The page has not read/);
 });
 
 test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {

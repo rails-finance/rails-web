@@ -65,7 +65,7 @@ function BoundaryRow({ b, tokens, isLast }: { b: PendleBoundary; tokens: PendleM
           sent to the {leg} contract directly, a market called without a router, or a limit-order fill credited to
           another address.
         </p>
-        <p className="text-rb-500">
+        <p className="text-ink-body">
           The router record cannot date the move. It falls at or before this block
           {b.lastRouterBlock != null
             ? `; this wallet's last router event in the market is at block ${n(b.lastRouterBlock)}`
@@ -191,7 +191,7 @@ export function PendleTimeline({
             </EventDateContext.Provider>
           ))}
           {rows.length === 0 && (
-            <p className="py-6 text-sm text-rb-500">No router event names this wallet in this market.</p>
+            <p className="py-6 text-sm text-ink-body">No router event names this wallet in this market.</p>
           )}
         </div>
       </ProvReceiptsScope>

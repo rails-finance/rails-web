@@ -21,6 +21,7 @@ import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { Prov } from "@/components/shared/provenance";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
+import { INK } from "@/lib/shared/ui-grammar";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
 const MAX_FIGURES = 2;
@@ -68,7 +69,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
   if (held.length > 0)
     return (
       <div data-topline-headline={s.id ?? s.side}>
-        <div className="text-sm text-rb-500">
+        <div className={`text-sm ${INK.body}`}>
           <Tipped tip={s.totalTip} label={s.name ?? NAME[s.side]}>
             {s.name ?? NAME[s.side]}
           </Tipped>

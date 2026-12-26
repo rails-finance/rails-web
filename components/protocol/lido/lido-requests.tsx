@@ -101,7 +101,7 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
         }
       />
       {s.requests.length === 0 ? (
-        <p className="mt-3 text-sm text-rb-500" data-lido-requests-none="">
+        <p className="mt-3 text-sm text-ink-body" data-lido-requests-none="">
           {s.formerRequests.length > 0 ? REQUESTS.noneNow : REQUESTS.none}
         </p>
       ) : (
@@ -144,10 +144,10 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
         />
       )}
       {s.truncated ? (
-        <p className="mt-3 text-sm text-rb-500">{REQUESTS.truncated(s.requestCount, REQUEST_CAP)}</p>
+        <p className="mt-3 text-sm text-ink-body">{REQUESTS.truncated(s.requestCount, REQUEST_CAP)}</p>
       ) : (
         s.everOwned?.truncated && (
-          <p className="mt-3 text-sm text-rb-500">
+          <p className="mt-3 text-sm text-ink-body">
             {REQUESTS.formerTruncated(s.everOwned.count, s.requests.length, s.formerRequests.length)}
           </p>
         )

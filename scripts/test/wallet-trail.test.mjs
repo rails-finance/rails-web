@@ -82,10 +82,16 @@ async function trailText(page, name) {
   await page.evaluate((n) => window.probe.render(n), name);
   await page.waitForSelector("[data-wallet-trail-position]");
   await page.waitForTimeout(50);
-  // The protocol's name, then the position words shown, where drawn.
-  const crumbs = await page
-    .locator("[data-wallet-trail-protocol], [data-wallet-trail-position]")
-    .evaluateAll((ls) => ls.map((l) => l.textContent.replace(/\s+/g, " ").trim()));
+  // The protocol's name, then the position words shown, where drawn; the h1's
+  // words for a screen reader alone (the protocol's name before the
+  // position's) left out.
+  const crumbs = await page.locator("[data-wallet-trail-protocol], [data-wallet-trail-position]").evaluateAll((ls) =>
+    ls.map((l) => {
+      const c = l.cloneNode(true);
+      for (const s of c.querySelectorAll(".sr-only")) s.remove();
+      return c.textContent.replace(/\s+/g, " ").trim();
+    }),
+  );
   const out = { crumbs, back: await page.locator("[data-back-row] button").count() };
   const rowText = (c) =>
     `${c.textContent.replace(/\s+/g, " ").trim()}${c.getAttribute("aria-current") === "page" ? " ✓" : ""}${c.tagName === "A" ? ` -> ${c.getAttribute("href")}` : ""}`;

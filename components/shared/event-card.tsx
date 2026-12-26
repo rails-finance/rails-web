@@ -1,5 +1,6 @@
 "use client";
 
+import { INK } from "@/lib/shared/ui-grammar";
 import { PriceBasisProvider } from "@/components/shared/price-basis";
 import { usePathname } from "next/navigation";
 import {
@@ -570,7 +571,7 @@ function CollectedEventCard({
 
 /** The event page's section headings, "Explanation" and "Figures": the sheet's
  *  panel heading (Risk, Limits). */
-const PAGE_SECTION_HEADING = "text-sm font-semibold text-rb-500";
+const PAGE_SECTION_HEADING = `text-sm font-semibold ${INK.heading}`;
 
 const domSafe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_");
 
@@ -878,7 +879,7 @@ function EventCardView(props: EventCardProps) {
   const explanationNode = hasExplainer ? (
     <>
       {explainerTeaser && (
-        <div className="mb-2 flex items-baseline gap-2 text-rb-500">
+        <div className="mb-2 flex items-baseline gap-2 text-ink-body">
           <span className="shrink-0">•</span>
           <div className="min-w-0 flex-1 leading-relaxed">{explainerTeaser}</div>
         </div>
@@ -902,7 +903,7 @@ function EventCardView(props: EventCardProps) {
       data-prov-exempt=""
     >
       {pageMode && <h2 className={`pt-4 ${PAGE_SECTION_HEADING}`}>{EVENT_PAGE_WORDS.explanation}</h2>}
-      <div className={`pb-3 text-sm ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
+      <div className={`pb-3 text-sm text-ink-body ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
         <ExplainerLeadOnTitleContext.Provider value={!!pageSentence && leadGrouped}>
           {explanationNode}
         </ExplainerLeadOnTitleContext.Provider>

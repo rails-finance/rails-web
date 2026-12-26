@@ -811,7 +811,7 @@ export function useLiquityCardSlots({
                 state="after"
                 value={v.peakCollateral}
                 variant="card"
-                className="text-rb-500"
+                className={detail ? "text-ink-heading" : "text-rb-500"}
               >
                 {formatCompact(v.peakCollateral)}
               </HighlightableValue>
@@ -832,7 +832,7 @@ export function useLiquityCardSlots({
                 state="after"
                 value={v.peakDebt}
                 variant="card"
-                className="text-rb-500"
+                className={detail ? "text-ink-heading" : "text-rb-500"}
               >
                 {formatCompact(v.peakDebt)}
               </HighlightableValue>

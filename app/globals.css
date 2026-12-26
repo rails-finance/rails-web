@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));
+/* Inside the position heading's wallet row (H13, `data-heading-who`): the
+   address there is larger than elsewhere. `:is` so it outranks `dark:`. */
+@custom-variant who (&:is([data-heading-who] *));
 
 /* The first view's map row: from this width the map and its panel sit side by
    side, below it they stack (Miles, 17 Dec 2026: "around 1024px"). The
@@ -501,6 +504,9 @@
   --color-rb-950: rgb(5 5 7);
 
   --color-rb-text-500: var(--rb-text-500);
+  --color-ink-heading: var(--ink-heading);
+  --color-ink-body: var(--ink-body);
+  --color-ink-secondary: var(--ink-secondary);
 
   --color-blue-300: #93c5fd;
   --color-blue-400: #60a5fa;
@@ -565,6 +571,19 @@ html.dark {
 
   /* The market-note row's own ground (components/shared/market-note-row.tsx) */
   --color-note: #1d212b;
+}
+
+/* Text roles (ui-jobs 1193, 26 Dec 2026; `INK`, lib/shared/ui-grammar.ts):
+   headings and body near-black, near-white on the dark page; secondary the
+   grey, lifted on the dark page to 5.6:1 on its ground and 5.2:1 on rb-600. */
+:root {
+  --ink-heading: var(--rb-text-500);
+  --ink-body: var(--rb-text-500);
+  --ink-secondary: var(--rb-500);
+}
+html.dark {
+  --ink-heading: var(--foreground);
+  --rb-500: rgb(136 148 168);
 }
 
 /* Role utilities — one class per surface role, theme-aware via the vars above.

@@ -302,7 +302,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
               over: flows.over,
               after,
               explanation: (
-                <div className="space-y-2 text-sm text-rb-500">
+                <div className="space-y-2 text-sm text-ink-body">
                   {liquityForkEconomicsExplanation(economics, said)}
                   <LiquityFlowsNote
                     collSymbol={symbol}

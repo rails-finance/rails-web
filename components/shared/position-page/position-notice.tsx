@@ -14,6 +14,10 @@ export interface NoticeSentence {
   node: ReactNode;
 }
 
+/** A sentence saying a read failed or was refused ("unread", "unread-debt",
+ *  "status-unread", "refused"), drawn in the secondary grey. */
+const saysRead = (id: string) => /(^|-)unread($|-)|^refused$/.test(id);
+
 export function PositionNotice({
   caution,
   lines,
@@ -42,11 +46,13 @@ export function PositionNotice({
           </div>
         )}
         {lines.length > 0 && (
-          <p className="text-sm text-rb-500">
+          <p className="text-sm text-ink-body">
             {lines.map((s, i) => (
               <Fragment key={s.id}>
                 {i > 0 && " "}
-                <span data-notice-line={s.id}>{s.node}</span>
+                <span data-notice-line={s.id} className={saysRead(s.id) ? "text-rb-500" : undefined}>
+                  {s.node}
+                </span>
               </Fragment>
             ))}
           </p>

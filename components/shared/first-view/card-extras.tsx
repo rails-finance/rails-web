@@ -240,7 +240,7 @@ const isBorrowRate = (f: CardFigure) => [f.id].flat().some((id) => id === "borro
 /** A family's overview from its card: the amounts lead, the figures follow
  *  in order, one with no value saying why; a position with no debt drops the debt
  *  side, the glance and the debt's figures; a closed one shows its outcome
- *  in the glance's place, its peaks muted, its lifetime figures and how it
+ *  in the glance's place, its peaks (near-black, their labels naming them), its lifetime figures and how it
  *  ended. The map is the page's Map tab. */
 export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | null {
   const { card } = spec;
@@ -467,7 +467,15 @@ export function lifeUnread(
   tip: string,
 ): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
-    headlines: slots.headlines.map(({ hook, label }) => ({ hook, label, value: "—", tip, muted: true })),
+    // The reason stands once, under the first dash; the other dashes keep it
+    // in their tips (ui-jobs 1193).
+    headlines: slots.headlines.map(({ hook, label }, i) => ({
+      hook,
+      label,
+      value: "—",
+      unread: true,
+      ...(i === 0 ? { below: <span className="max-w-xs whitespace-normal">{tip}</span> } : { tip }),
+    })),
     summary,
   };
 }
