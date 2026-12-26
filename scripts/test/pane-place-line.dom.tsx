@@ -31,7 +31,7 @@ interface PageProps {
   hides?: "filter";
   /** Opens the Chart tab, or `tab`, with this for its chart. */
   chart?: PanePart;
-  tab?: "activity";
+  tab?: "chart" | "activity";
   /** Beside the timeline, or over it as on a phone. */
   over?: boolean;
 }
