@@ -78,6 +78,8 @@ export function liquityRedemptionOutcome(
   currentPrice?: number,
   /** The bullet's lead, where a heading already names redemptions. */
   lead = "Redemptions:",
+  /** The branch is shut down: `currentPrice` is the price its contracts take. */
+  shutDown = false,
 ): ReactNode {
   const { redemption } = economics;
   if (!redemption) return undefined;
@@ -110,8 +112,7 @@ export function liquityRedemptionOutcome(
   const opportunityPLProv: Provenance | null = currentPrice
     ? {
         kind: "derived",
-        summary:
-          "Redemption net outcome at the latest block's price — the BOLD debt that redemptions cleared, counted at $1 each, minus the collateral taken from the Trove valued at Liquity's price at the latest block.",
+        summary: `Redemption net outcome at ${shutDown ? "the contract's price now" : "the latest block's price"} — the BOLD debt that redemptions cleared, counted at $1 each, minus the collateral taken from the Trove valued at ${shutDown ? "the price the shut-down branch's contracts take, which can differ from the market's" : "Liquity's price at the latest block"}.`,
         via: "added up across the trove's redemptions",
         formula: "debt cleared − collateral lost × current price",
         inputs: [
@@ -128,7 +129,9 @@ export function liquityRedemptionOutcome(
           {
             label: "current price",
             ...priceOperand(currentPrice, null, {
-              note: "Chainlink's on-chain price feeds (and, for staked ETH, the token's exchange rate) at the latest block, combined by the rules in Liquity's PriceFeed contract",
+              note: shutDown
+                ? "the price the shut-down branch's PriceFeed gives a liquidation, read with this page"
+                : "Chainlink's on-chain price feeds (and, for staked ETH, the token's exchange rate) at the latest block, combined by the rules in Liquity's PriceFeed contract",
             }),
             kind: "chain-derived",
             pclass: "oracle",
@@ -155,7 +158,7 @@ export function liquityRedemptionOutcome(
             <Prov {...figureReceipt(opportunityPLProv, opportunityPL)}>
               <span className="font-medium tabular-nums">{signed(opportunityPL)}</span>
             </Prov>{" "}
-            at the latest block&apos;s price
+            at {shutDown ? "the contract's price now" : "the latest block's price"}
           </>
         )}
       </span>
@@ -247,7 +250,7 @@ export function LiquityFlowsExplanation({
           <ExplainBullet>
             {tok(redemption.totalCollateralLost, coll)} taken to clear {tok(redemption.totalDebtCleared, debt)} of debt
           </ExplainBullet>
-          {liquityRedemptionOutcome(economics, currentPrice, "Net to the borrower:")}
+          {liquityRedemptionOutcome(economics, currentPrice, "Net to the borrower:", shutDown)}
           <ExplainBullet>
             Net is the debt cleared less the {coll}&apos;s value; above zero favours the borrower
           </ExplainBullet>

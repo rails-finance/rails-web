@@ -2942,7 +2942,12 @@ async function checkLevelView(page, tag, pg) {
         (await page.locator("[data-trove-position-notice]").allTextContents()).join(" "),
       )
     : await page
-        .$eval("[data-card-status]", (e) => e.getAttribute("data-card-status") === "shut down")
+        .$eval(
+          "[data-card-status]",
+          (e) =>
+            e.getAttribute("data-card-status") === "shut down" &&
+            /^\s*pool holds 0 /.test(document.querySelector("[data-pool-coll]")?.textContent ?? ""),
+        )
         .catch(() => false);
   const overview = await page
     .locator(

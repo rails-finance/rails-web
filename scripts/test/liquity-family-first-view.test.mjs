@@ -34,7 +34,7 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.ebisuShut.html, /data-ebisu-first-view=""/);
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
-  const { carried: _, shutLevels: _levels, shutExport: _export, ...drawn } = got;
+  const { shutOutcome: _outcome, carried: _, shutLevels: _levels, shutExport: _export, ...drawn } = got;
   // Liquity V2 has a map row.
   for (const [k, s] of Object.entries(drawn))
     if (!k.startsWith("v2")) assert.doesNotMatch(s.html, /data-first-view-map/, k);
@@ -464,6 +464,12 @@ test("a Trove on a shut-down V2 branch is told so, with no yearly cost and its l
   assert.equal(figuresOf("v2Shut").length, 4);
   // The contract's price unread: no distance is worked from the market's.
   assert.equal(Object.fromEntries(figuresOf("v2ShutUnread"))["Liquidates on a drop of"], "price unavailable");
+});
+
+test("the redemptions' net outcome names the contract's price on a shut-down branch", () => {
+  const [live, shut] = got.shutOutcome;
+  assert.match(live, /\+\$275\.00 at the latest block's price$/);
+  assert.match(shut, /\+\$275\.00 at the contract's price now$/);
 });
 
 test("a shut-down Asymmetry branch keeps its liquidation price; Ebisu's emptied pools state none", () => {

@@ -38,6 +38,9 @@ const section = (state, slug) => from(got[state], `data-wallet-section="${slug}"
 const card = (state, id) => from(got[state], `data-wallet-position="${id}"`, "data-wallet-position=");
 const tile = (state) => words(from(got[state], 'data-wallet-tile="risk"', "<p"));
 
+/** The LTV a card prints, "—" where it states none. */
+const ltv = (state, id) => /LTV (?:LTV )?(—|[\d.]+ ?%)/.exec(words(card(state, id)))?.[1].replace(" ", "");
+
 const SENTENCE =
   "Liquidation risk is not worked out for the Liquity V2 WETH Trove: its branch is shut down, and a liquidation there takes the contract's price, which this page does not read. It can still be liquidated.";
 
@@ -56,6 +59,13 @@ test("the shut-down Asymmetry Trove is the closest to liquidation, first in its 
   assert.ok(s.indexOf('data-wallet-position="asym-shut"') < s.indexOf('data-wallet-position="asym-healthy"'));
   assert.match(card("shut", "asym-shut"), /title="Shut down, at risk"/);
   assert.match(card("shut", "asym-healthy"), /title="Open"/);
+});
+
+test("each card's ratio agrees with the ranking: the fork's prints it, the V2 one's is a dash", () => {
+  // 115.0% CR in the tile is an LTV of 1 ÷ 1.15.
+  assert.equal(ltv("shut", "asym-shut"), "87%");
+  assert.equal(ltv("shut", "v2-shut"), "—");
+  assert.match(ltv("live", "v2-shut"), /%$/);
 });
 
 test("on live branches no line prints, and the V2 Trove is ranked at the market's price", () => {

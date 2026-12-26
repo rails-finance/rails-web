@@ -736,9 +736,11 @@ export function useLiquityCardSlots({
   // The pool's collateral below the Trove's own (ui-jobs 607's comparison).
   const poolColl = shut && lv?.branchColl != null && lv.branchColl < coll ? lv.branchColl : null;
   // A listing card handed the branch's state (the wallet page, ui-jobs 802):
-  // no ratio on a shut-down branch, and the record's emptied pool under the
-  // collateral, with the withdrawal's receipt.
+  // the record's emptied pool under the collateral, with the withdrawal's
+  // receipt, and a ratio by the wallet's risk rule (`shutDownTrove`): none on an
+  // emptied pool, nor on Liquity V2, whose price there is the market's.
   const handedShut = !detail && shutdown !== undefined && shut != null;
+  const noRatio = handedShut && (protocol === "liquity-v2" || !liquidatesAfterShutdown(shut));
   const recordPool =
     handedShut && shut.record?.withdrawal && lv?.branchColl == null
       ? withdrawalDateProv(protocol, ct, shut.record)
@@ -961,7 +963,7 @@ export function useLiquityCardSlots({
         ? {
             id: "collateral-ratio",
             label: LTV_LABEL,
-            value: handedShut ? null : ltvPct(crPct) != null ? (
+            value: noRatio ? null : ltvPct(crPct) != null ? (
               <Prov info={fp.cr}>
                 <HighlightableValue
                   type="collRatio"
@@ -975,14 +977,14 @@ export function useLiquityCardSlots({
             ) : debt <= 0 ? (
               <span data-ltv-none="no-debt">—</span>
             ) : null,
-            pending: !handedShut && ltvPct(crPct) == null && pending && debt > 0,
-            unavailable: !handedShut && ltvPct(crPct) == null && debt > 0 ? priceless : undefined,
+            pending: !noRatio && ltvPct(crPct) == null && pending && debt > 0,
+            unavailable: !noRatio && ltvPct(crPct) == null && debt > 0 ? priceless : undefined,
           }
         : {
             id: "collateral-ratio",
             label: terms.ratio,
             value:
-              !handedShut && crPct != null && crPct > 0 ? (
+              !noRatio && crPct != null && crPct > 0 ? (
                 <Prov info={fp.cr}>
                   <HighlightableValue
                     type="collRatio"
@@ -994,8 +996,8 @@ export function useLiquityCardSlots({
                   </HighlightableValue>
                 </Prov>
               ) : null,
-            pending: !handedShut && !(crPct != null && crPct > 0) && pending && debt > 0,
-            unavailable: !handedShut && !(crPct != null && crPct > 0) && debt > 0 ? priceless : undefined,
+            pending: !noRatio && !(crPct != null && crPct > 0) && pending && debt > 0,
+            unavailable: !noRatio && !(crPct != null && crPct > 0) && debt > 0 ? priceless : undefined,
           },
       {
         id: "interest-rate",

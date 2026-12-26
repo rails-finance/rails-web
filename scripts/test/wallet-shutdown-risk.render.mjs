@@ -72,7 +72,17 @@ const asymmetry = (id, ratio) =>
   trove({
     family: "asymmetry",
     familyName: "Asymmetry",
-    card: { kind: "asymmetry", row: { ...asymRow, id } },
+    // Its card works the ratio out of the row's price.
+    card: {
+      kind: "asymmetry",
+      row: {
+        ...asymRow,
+        id,
+        priceUsd: (asymRow.debt * ratio) / asymRow.collateral,
+        collateralUsd: asymRow.debt * ratio,
+        collateralRatio: ratio,
+      },
+    },
     id,
     ratio,
     minimum: 1.2,

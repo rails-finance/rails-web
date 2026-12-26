@@ -38,6 +38,7 @@ const { forkRoomToBorrow, liquityForkPanelColumns } = await import(
 const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
 const { recordedShutdown, shutdownDateProv } = await import("@/lib/shared/liquity-family-shutdown");
+const { liquityRedemptionOutcome } = await import("@/lib/liquity/economics-explanation");
 const { liquityForkTroveToMarkdown } = await import("@/lib/shared/liquity-fork-position-markdown");
 const { liquityFlowTimeline, liquityLiqLevel } = await import("@/lib/shared/liquity-flows");
 const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
@@ -419,6 +420,26 @@ function shutMarkdown(protocol, protocolLabel, debtSymbol, shutdown) {
   return md.split("\n").filter((l) => /Liquidation price:|LTV:/.test(l)).length;
 }
 
+// 1,000 BOLD redeemed for 0.5 WETH, repriced at $1,450.
+const redemptionOutcome = (shutDown) =>
+  renderToStaticMarkup(
+    liquityRedemptionOutcome(
+      {
+        redemption: {
+          totalDebtCleared: 1000,
+          totalCollateralLost: 0.5,
+          totalCollateralValueAtRedemption: 990,
+          realizedPL: 10,
+        },
+      },
+      1450,
+      "Net to the borrower:",
+      shutDown,
+    ),
+  )
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'");
+
 // One borrow, the branch shut down on day 10, read on day 20.
 function shutLevels() {
   const at = 86400 * 100;
@@ -548,6 +569,7 @@ process.stdout.write(
     asymmetryShut: fork("asymmetry", { collateralType: "tBTC" }, 18, null, { shutdown: shutLive() }),
     asymmetryShutNotice: shutNotice("asymmetry", "tBTC", "USDaf"),
     shutLevels: shutLevels(),
+    shutOutcome: [false, true].map(redemptionOutcome),
     shutExport: {
       ebisuReceipt: shutdownDateProv("ebisu", "sUSDe", branchShutdownState(recordedShutdown("ebisu", "sUSDe"), null))
         .summary,
