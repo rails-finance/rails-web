@@ -22,6 +22,8 @@ import { isV2LineOnChain, v2ListingPath, v2PositionPath, type AlchemixDeployment
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { loadAlchemixV2Position } from "@/lib/alchemix/v2-page-data";
 import { ALCHEMIX_V2_ACCOUNT } from "@/lib/sources/api/alchemix-v2-backend";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export interface AlchemixV2PositionParams {
   lineKey: string;
@@ -52,6 +54,8 @@ export async function AlchemixV2PositionPage({
   params: AlchemixV2PositionParams;
 }) {
   const { lineKey, account } = params;
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(account, deployment.chainId);
   const read = await loadAlchemixV2Position(deployment.chainId, lineKey, account);
   if (read.missing) notFound();
   if (!read.position) {
@@ -69,17 +73,19 @@ export async function AlchemixV2PositionPage({
   // The card states the Alchemist read its debt stands on (ui-jobs 512).
   const stamp = await timedRead(chainRead(read.position.frozenDebt?.asOfBlock, null), deployment.chainId);
   return (
-    <PositionReadProvider
-      focus={{ source: alchemixV2FocusSource(read.position) }}
-      key={`${lineKey}:${account.toLowerCase()}`}
-      read={stamp}
-    >
-      <AlchemixV2PositionView
+    <HolderFactsGate read={holder}>
+      <PositionReadProvider
+        focus={{ source: alchemixV2FocusSource(read.position) }}
         key={`${lineKey}:${account.toLowerCase()}`}
-        deployment={deployment}
-        position={read.position}
-      />
-    </PositionReadProvider>
+        read={stamp}
+      >
+        <AlchemixV2PositionView
+          key={`${lineKey}:${account.toLowerCase()}`}
+          deployment={deployment}
+          position={read.position}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }
 

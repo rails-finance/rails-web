@@ -7,6 +7,8 @@ import { CowReadError, parseCowTradesQuery, readCowTokens, readCowTrades } from 
 import { cowServerFilters } from "@/lib/cow/trades-query";
 import { CowWalletView } from "@/components/protocol/cow/cow-wallet-view";
 import { parseCowLanding } from "@/lib/cow/landing";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 // A wallet's CoW trades, from rails-server's Sieve-backed routes at the
 // checkpoint block each answer names. The tokens and the first page of trades
@@ -39,6 +41,8 @@ export default async function CowWalletPage({ params, searchParams }: Props) {
   }
   const query = parseCowTradesQuery(usp);
   const landing = parseCowLanding(typeof sp.at === "string" ? sp.at : null);
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(wallet, 1);
   const ip = readerIpFromRequest({ headers: await headers() });
   const [tokens, trades] = await Promise.allSettled([
     readCowTokens(wallet, ip),
@@ -57,14 +61,16 @@ export default async function CowWalletPage({ params, searchParams }: Props) {
   const failed = (r: PromiseSettledResult<unknown>) =>
     r.status === "rejected" ? (r.reason instanceof CowReadError ? r.reason.status : 500) : null;
   return (
-    <CowWalletView
-      key={wallet}
-      wallet={wallet}
-      tokens={tokens.status === "fulfilled" ? tokens.value : null}
-      initial={trades.status === "fulfilled" ? trades.value : null}
-      initialQuery={{ tokens: query.tokens, pair: query.pair }}
-      landing={landing}
-      readFailed={failed(tokens) ?? failed(trades)}
-    />
+    <HolderFactsGate read={facts}>
+      <CowWalletView
+        key={wallet}
+        wallet={wallet}
+        tokens={tokens.status === "fulfilled" ? tokens.value : null}
+        initial={trades.status === "fulfilled" ? trades.value : null}
+        initialQuery={{ tokens: query.tokens, pair: query.pair }}
+        landing={landing}
+        readFailed={failed(tokens) ?? failed(trades)}
+      />
+    </HolderFactsGate>
   );
 }

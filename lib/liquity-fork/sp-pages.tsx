@@ -24,6 +24,8 @@ import { spEventLabel } from "@/lib/liquity-v2/sp-event-prose";
 import { spEventPageDescription } from "@/lib/liquity-v2/sp-explorer";
 import { spDepositHref, spPool, SP_DEPLOYMENTS, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import type { LiquityForkDeployment } from "./explorer";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export interface SpDepositParams {
   params: Promise<{ collateralType: string; wallet: string; eventId?: string }>;
@@ -123,20 +125,24 @@ export async function ForkSpDepositPage({ fork, params }: SpDepositParams & { fo
   const { collateralType: rawBranch, wallet: rawWallet } = await params;
   const { pool, depositor } = named(dep, rawBranch, rawWallet);
   if (!pool || !depositor) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(depositor, dep.chainId);
   const initial = await loadSpDeposit(dep.id, pool.symbol, depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is the fork's stablecoin and its branch's collateral.
   const keys = [assetKey(dep.chainId, dep.stable.address), assetKey(dep.chainId, pool.collateralAddr)];
   return (
-    <AimGate keys={keys} chain={dep.chainId} what={`This ${dep.name} deposit`}>
-      <SpDepositPage
-        key={`${pool.symbol}:${depositor}`}
-        dep={dep}
-        branch={pool.symbol}
-        depositor={depositor}
-        initial={initial}
-      />
-    </AimGate>
+    <HolderFactsGate read={holder}>
+      <AimGate keys={keys} chain={dep.chainId} what={`This ${dep.name} deposit`}>
+        <SpDepositPage
+          key={`${pool.symbol}:${depositor}`}
+          dep={dep}
+          branch={pool.symbol}
+          depositor={depositor}
+          initial={initial}
+        />
+      </AimGate>
+    </HolderFactsGate>
   );
 }
 

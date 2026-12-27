@@ -24,6 +24,8 @@ import AaveV3PositionDetail from "./position-view";
 import { fullMapShown, positionMapsShown } from "@/lib/shared/position-maps";
 import { positionView } from "@/lib/shared/position-view";
 import { PositionViewScope } from "@/components/shared/first-view/default";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string; eventId?: string }>;
@@ -105,6 +107,8 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const maps = positionMapsShown("aave-v3");
   const view = positionView(maps && !eventId ? sp.view : undefined, false);
   const first = !view.detail;
+  // The holder's name and kind, read beside the page's reads.
+  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }
@@ -139,31 +143,33 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     <PageFixtureProvider
       value={fixture && fixtureName ? { name: fixtureName, positionStates: fixture.positionStates } : null}
     >
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <PositionViewScope view={view}>
-          <AaveV3PositionDetail
-            // Keyed on the account, its market AND the shape of its history: all
-            // three change what this page is about, so a client-side navigation to
-            // any of them remounts with the new server tail rather than holding the
-            // previous numbers — or the previous partition — under new props.
-            key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
-            wallet={wallet}
-            market={market}
-            initialPosition={tail.position}
-            seed={aaveFamilySeed(tail)}
-            boxFilter={boxFilter}
-            boxAsked={boxAsked(sp)}
-            fixtureChain={fixture ? fixture.chain : undefined}
-            fixtureFlows={fixture?.flows ?? undefined}
-            fixtureReads={fixture?.reads ?? undefined}
-            first={first ? { map: firstMap, fullHref } : undefined}
-          />
-        </PositionViewScope>
-      </PositionReadProvider>
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
+          key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <PositionViewScope view={view}>
+            <AaveV3PositionDetail
+              // Keyed on the account, its market AND the shape of its history: all
+              // three change what this page is about, so a client-side navigation to
+              // any of them remounts with the new server tail rather than holding the
+              // previous numbers — or the previous partition — under new props.
+              key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}
+              wallet={wallet}
+              market={market}
+              initialPosition={tail.position}
+              seed={aaveFamilySeed(tail)}
+              boxFilter={boxFilter}
+              boxAsked={boxAsked(sp)}
+              fixtureChain={fixture ? fixture.chain : undefined}
+              fixtureFlows={fixture?.flows ?? undefined}
+              fixtureReads={fixture?.reads ?? undefined}
+              first={first ? { map: firstMap, fullHref } : undefined}
+            />
+          </PositionViewScope>
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

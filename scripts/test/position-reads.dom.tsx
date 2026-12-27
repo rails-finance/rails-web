@@ -7,6 +7,9 @@ import { flushSync } from "react-dom";
 import { useFlowsHealth, type HealthReader } from "@/hooks/useFlowsHealth";
 import { useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import { useEnsName } from "@/lib/ens/use-ens-names";
+import { HolderFactsProvider } from "@/components/shared/holder-facts";
+import { useHolderLabel } from "@/lib/shared/use-holder-label";
+import type { HolderFacts } from "@/lib/shared/holder-facts";
 import { loadLlamalendEventState, useLlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { useMakerMatChanges } from "@/lib/makerdao/use-chain-history";
 import { ownContextTx } from "@/lib/makerdao/vault-history";
@@ -39,6 +42,11 @@ function Bold() {
 
 function Name({ address }: { address: string }) {
   return h("i", { id: "name" }, useEnsName(address) ?? "none");
+}
+/** The heading's name and label for an address on Ethereum. */
+function Holder({ address }: { address: string }) {
+  const label = useHolderLabel(address, 1);
+  return h("i", { id: "holder" }, `${useEnsName(address) ?? "none"} ${label?.name ?? "none"}`);
 }
 const LL = { controller: "0xAA", eventType: "borrow", role: "self" } as unknown as Parameters<
   typeof useLlamalendEventState
@@ -91,6 +99,10 @@ let root: ReturnType<typeof createRoot> | null = null;
   name(address: string) {
     root ??= createRoot(document.getElementById("root")!);
     root.render(h(Name, { address }));
+  },
+  holder(address: string, facts: HolderFacts | null) {
+    root ??= createRoot(document.getElementById("root")!);
+    root.render(h(HolderFactsProvider, { value: facts, children: h(Holder, { address }) }));
   },
   llamaFlowThenCard() {
     void loadLlamalendEventState("/api/chain/llamalend/event-state?controller=0xaa&user=0xbb&block=7");

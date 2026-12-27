@@ -11,6 +11,7 @@
 // address.
 
 import { useEffect, useState } from "react";
+import { useHolderFacts } from "@/components/shared/holder-facts";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
@@ -80,8 +81,13 @@ async function flush() {
       const res = await fetch(`/api/ens/reverse?addresses=${chunk.join(",")}`);
       if (!res.ok) throw new Error(`names: ${res.status}`);
       const names: Record<string, string | null> = (await res.json()).names ?? {};
+      // An address the answer leaves out was not read: asked again as a
+      // failed call is.
+      const unread = chunk.filter((addr) => !(addr in names));
+      if (unread.length > 0) retry(unread);
       for (const addr of chunk) {
-        const name = names[addr] ?? null;
+        if (!(addr in names)) continue;
+        const name = names[addr];
         cache.set(addr, name);
         misses.delete(addr);
         subscribers.get(addr)?.forEach((cb) => cb(name));
@@ -99,12 +105,14 @@ async function flush() {
  * Reverse-resolve one address to its primary ENS name, or null. Returns null
  * until resolution lands (or if there is no name). Pass null to skip (e.g. a
  * closed position with no owner). Safe to call in a listing — lookups batch.
+ * The page's holder takes the name the page came with and is never asked.
  */
 export function useEnsName(address: string | null | undefined): string | null {
   const key = address?.toLowerCase() ?? "";
   // A fixture page's addresses are made up: no name, and no request.
   const fixture = usePageFixture() != null;
-  const valid = !fixture && ADDR_RE.test(key);
+  const given = useHolderFacts(address);
+  const valid = !fixture && !given && ADDR_RE.test(key);
   const [name, setName] = useState<string | null>(() => (valid ? (cache.get(key) ?? null) : null));
 
   useEffect(() => {
@@ -138,5 +146,5 @@ export function useEnsName(address: string | null | undefined): string | null {
     };
   }, [key, valid]);
 
-  return name;
+  return given && !fixture ? (given.name ?? null) : name;
 }

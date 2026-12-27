@@ -12,6 +12,8 @@ import { morphoFixtureBlocks, morphoPageFixturePath, readMorphoPageFixture } fro
 import { morphoMarketOracle } from "@/lib/morpho/market-oracle";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import MorphoPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ positionId: string }>;
@@ -82,6 +84,8 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
   if (fixtureFile && !fixture) notFound();
   // The index head beside the tail: the block the page states. A fixture page
   // states its newest event's block.
+  // The holder's name and kind, read beside the page's reads.
+  const facts = fixture ? null : startHolderFacts(splitMorphoPositionId(positionId).user, MAINNET_CHAIN_ID);
   const [tail, read] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, positionsFailed: false }
@@ -103,26 +107,28 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
           : null
       }
     >
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${positionId}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <MorphoPositionView
-          // Keyed on the pair so a client-side navigation to another position
-          // remounts with that position's server tail as its initial state.
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${positionId}:${grouped ? "rows" : "events"}`}
-          positionId={positionId}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialGrouped={tail.grouped}
-          initialPositionsFailed={tail.positionsFailed}
-          marketOracle={morphoMarketOracle(splitMorphoPositionId(positionId).market)}
-          fixture={fixture ? { chain: fixture.chain, prices: fixture.prices } : undefined}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <MorphoPositionView
+            // Keyed on the pair so a client-side navigation to another position
+            // remounts with that position's server tail as its initial state.
+            key={`${positionId}:${grouped ? "rows" : "events"}`}
+            positionId={positionId}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialGrouped={tail.grouped}
+            initialPositionsFailed={tail.positionsFailed}
+            marketOracle={morphoMarketOracle(splitMorphoPositionId(positionId).market)}
+            fixture={fixture ? { chain: fixture.chain, prices: fixture.prices } : undefined}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

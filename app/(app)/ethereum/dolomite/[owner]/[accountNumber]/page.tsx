@@ -10,6 +10,8 @@ import { accountNumberId, dolomiteNameParts, normalizeAccountNumber } from "@/li
 import { loadDolomitePositionTail } from "@/lib/dolomite/position-page-data";
 import { dolomitePageFixturePath, readDolomitePageFixture } from "@/lib/dolomite/position-page-fixture";
 import DolomitePositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ owner: string; accountNumber: string }>;
@@ -62,6 +64,8 @@ export default async function DolomitePositionPage({ params, searchParams }: Pro
   const fixtureFile = dolomitePageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readDolomitePageFixture(fixtureFile, owner, accountNumber) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = fixture ? null : startHolderFacts(owner, MAINNET_CHAIN_ID);
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadDolomitePositionTail(owner, accountNumber),
     // A fixture page states its newest event's block in place of the index head.
@@ -73,26 +77,28 @@ export default async function DolomitePositionPage({ params, searchParams }: Pro
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${owner}:${accountNumber}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <DolomitePositionView
-          // Keyed on the pair so a client-side navigation to another account
-          // remounts with that account's server tail as its initial state.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${owner}:${accountNumber}`}
-          owner={owner}
-          accountNumber={accountNumber}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixturePrices={fixture?.prices}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <DolomitePositionView
+            // Keyed on the pair so a client-side navigation to another account
+            // remounts with that account's server tail as its initial state.
+            key={`${owner}:${accountNumber}`}
+            owner={owner}
+            accountNumber={accountNumber}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixturePrices={fixture?.prices}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

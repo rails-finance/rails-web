@@ -9,6 +9,8 @@ import { readLiquityV1Fixture } from "@/lib/liquity-v1/trove-page-fixture";
 import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { LiquityV1PositionPage } from "@/components/protocol/liquity-v1/position-page";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -58,6 +60,8 @@ export default async function LiquityV1TrovePage({ params, searchParams }: Props
   const drawn = fixture?.page ?? null;
 
   // The index head beside the tail: the block the page states.
+  // The holder's name and kind, read beside the page's reads.
+  const facts = drawn ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
   const [tail, read] = drawn
     ? [{ ...drawn, cutoffBlock: null, opening: null, positionsFailed: false }, null]
     : await Promise.all([loadLiquityV1PositionTail(wallet), indexReadAt(MAINNET_CHAIN_ID)]);
@@ -65,26 +69,28 @@ export default async function LiquityV1TrovePage({ params, searchParams }: Props
 
   return (
     <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.summaries }}
-        key={wallet}
-        read={tail.summaries ? (fixtureRead ? { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <LiquityV1PositionPage
-          // Keyed on the wallet so a client-side navigation to another borrower
-          // remounts with that wallet's server tail as its initial state.
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: tail.summaries }}
           key={wallet}
-          wallet={wallet}
-          epochParam={rawEpoch ?? null}
-          initialSummaries={tail.summaries}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          initialChain={drawn?.chain}
-          initialReads={drawn?.reads}
-        />
-      </PositionReadProvider>
+          read={tail.summaries ? (fixtureRead ? { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <LiquityV1PositionPage
+            // Keyed on the wallet so a client-side navigation to another borrower
+            // remounts with that wallet's server tail as its initial state.
+            key={wallet}
+            wallet={wallet}
+            epochParam={rawEpoch ?? null}
+            initialSummaries={tail.summaries}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            initialChain={drawn?.chain}
+            initialReads={drawn?.reads}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

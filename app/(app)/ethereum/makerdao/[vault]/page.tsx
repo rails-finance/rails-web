@@ -19,6 +19,8 @@ import {
   withinMs,
 } from "@/lib/wallet/searched-name-server";
 import MakerVaultDetailView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ vault: string }>;
@@ -109,6 +111,11 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
     return searchedBesideReverse(s.name, names?.[s.address]) ? s : null;
   });
   // The card states the Vat read where the figures stand on it, else the index head (ui-jobs 512).
+  // The holder's name and kind, read once the page's read names the holder.
+  const facts = startHolderFacts(
+    loadMakerVaultTail(vault, grouped).then((t) => t.summary?.owner),
+    MAINNET_CHAIN_ID,
+  );
   const [tail, indexRead, searched] = await Promise.all([
     loadMakerVaultTail(vault, grouped),
     indexReadAt(MAINNET_CHAIN_ID),
@@ -117,21 +124,27 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
   const read = await timedRead(tail.summary ? (readOfHeadAnswer(tail.chain) ?? indexRead) : null, MAINNET_CHAIN_ID);
 
   return (
-    <PositionReadProvider focus={{ source: tail.summary }} key={`${vault}:${grouped ? "rows" : "events"}`} read={read}>
-      <MakerVaultDetailView
-        // Keyed on the vault so a client-side navigation to another one remounts
-        // with that vault's server tail as its initial state.
+    <HolderFactsGate read={facts}>
+      <PositionReadProvider
+        focus={{ source: tail.summary }}
         key={`${vault}:${grouped ? "rows" : "events"}`}
-        vault={vault}
-        initialSummary={tail.summary}
-        initialChain={tail.chain}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialGrouped={tail.grouped}
-        initialPositionsFailed={tail.positionsFailed}
-        searched={searched}
-      />
-    </PositionReadProvider>
+        read={read}
+      >
+        <MakerVaultDetailView
+          // Keyed on the vault so a client-side navigation to another one remounts
+          // with that vault's server tail as its initial state.
+          key={`${vault}:${grouped ? "rows" : "events"}`}
+          vault={vault}
+          initialSummary={tail.summary}
+          initialChain={tail.chain}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialGrouped={tail.grouped}
+          initialPositionsFailed={tail.positionsFailed}
+          searched={searched}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }

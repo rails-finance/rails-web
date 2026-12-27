@@ -14,6 +14,8 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import StakeView from "./stake-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -39,6 +41,8 @@ export default async function LiquityV1StakePage({ params }: Props) {
   const { wallet: rawWallet } = await params;
   const staker = normalizeStaker(rawWallet);
   if (!staker) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(staker, MAINNET_CHAIN_ID);
   const initial = await loadLiquityV1Stake(staker);
   if (initial === "missing") notFound();
   // Under Focus the stake is LQTY and the LUSD and ETH it is paid.
@@ -48,8 +52,10 @@ export default async function LiquityV1StakePage({ params }: Props) {
     assetKey(MAINNET_CHAIN_ID, NATIVE),
   ];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 stake">
-      <StakeView key={staker} staker={staker} initial={initial} />
-    </AimGate>
+    <HolderFactsGate read={holder}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 stake">
+        <StakeView key={staker} staker={staker} initial={initial} />
+      </AimGate>
+    </HolderFactsGate>
   );
 }

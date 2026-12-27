@@ -28,6 +28,8 @@ import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { SpDepositPage } from "@/components/protocol/liquity/sp-deposit-page";
 import { LIQUITY_V2_SP } from "@/lib/liquity-v2/sp-deployment";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 /** An event page's rail map (ui-jobs 947): the event's transaction, from
  *  its row, or from its key (`sp_op:<hash>_<log>`) where the rows read stop
@@ -86,6 +88,8 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
   const depositor = normalizeDepositor(rawWallet);
   if (!branch || !depositor) notFound();
   const query = await searchParams;
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID);
   const [initial, routeTxs] = await Promise.all([
     loadLiquityV2Deposit(branch, depositor),
     loadLiquityRouteTxs(query, depositor, null),
@@ -97,18 +101,20 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
     assetKey(MAINNET_CHAIN_ID, LIQUITY_V2_BRANCHES[branch.toLowerCase()].collateralAddr),
   ];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 deposit">
-      <SpDepositPage
-        key={`${branch}:${depositor}`}
-        dep={LIQUITY_V2_SP}
-        branch={branch}
-        depositor={depositor}
-        initial={initial}
-        routeTxs={routeTxs}
-        routeName={routeNameOf(query?.box)}
-        eventMap={eventMapOf(initial, eventId, branch, depositor)}
-      />
-    </AimGate>
+    <HolderFactsGate read={holder}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 deposit">
+        <SpDepositPage
+          key={`${branch}:${depositor}`}
+          dep={LIQUITY_V2_SP}
+          branch={branch}
+          depositor={depositor}
+          initial={initial}
+          routeTxs={routeTxs}
+          routeName={routeNameOf(query?.box)}
+          eventMap={eventMapOf(initial, eventId, branch, depositor)}
+        />
+      </AimGate>
+    </HolderFactsGate>
   );
 }
 

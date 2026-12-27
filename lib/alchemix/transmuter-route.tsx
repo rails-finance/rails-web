@@ -25,6 +25,8 @@ import { isLineOnChain, transmuterPositionPath, type AlchemixDeployment } from "
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { loadTransmuterClaimValue, loadTransmuterPosition } from "@/lib/alchemix/transmuter-page-data";
 import { ALCHEMIX_TOKEN_ID } from "@/lib/sources/api/alchemix-position-backend";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export interface TransmuterPositionParams {
   lineKey: string;
@@ -56,10 +58,13 @@ export async function TransmuterPositionPage({
 }) {
   const { lineKey, nftId } = params;
   // The index head beside the read: the block the card states (ui-jobs 512).
-  const [read, indexRead] = await Promise.all([
-    loadTransmuterPosition(deployment.chainId, lineKey, nftId),
-    indexReadAt(deployment.chainId),
-  ]);
+  // The holder's name and kind, read once the page's read names the holder.
+  const loading = loadTransmuterPosition(deployment.chainId, lineKey, nftId);
+  const facts = startHolderFacts(
+    loading.then(({ position: p }) => p?.owner ?? p?.claim?.claimer),
+    deployment.chainId,
+  );
+  const [read, indexRead] = await Promise.all([loading, indexReadAt(deployment.chainId)]);
   if (read.missing) notFound();
   if (!read.position) {
     // A read that did not land is not an absence, and the page says so.
@@ -76,18 +81,20 @@ export async function TransmuterPositionPage({
   }
   const claimValue = await loadTransmuterClaimValue(deployment.chainId, read.position);
   return (
-    <PositionReadProvider
-      focus={{ source: transmuterFocusSource(deployment, read.position) }}
-      key={`${lineKey}:${nftId}`}
-      read={indexRead}
-    >
-      <TransmuterPositionView
+    <HolderFactsGate read={facts}>
+      <PositionReadProvider
+        focus={{ source: transmuterFocusSource(deployment, read.position) }}
         key={`${lineKey}:${nftId}`}
-        deployment={deployment}
-        position={read.position}
-        claimValue={claimValue}
-      />
-    </PositionReadProvider>
+        read={indexRead}
+      >
+        <TransmuterPositionView
+          key={`${lineKey}:${nftId}`}
+          deployment={deployment}
+          position={read.position}
+          claimValue={claimValue}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }
 

@@ -6,11 +6,12 @@
 // tick into one `/api/ipor-fusion/vaults` call per chain
 // (lib/shared/holder-label-batch.ts); a failed call leaves no label.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ChainId } from "@/lib/shared/chains";
 import type { IporFusionVaultHit } from "@/lib/ipor-fusion/vault-lookup";
 import { IPOR_FUSION_CHAIN_IDS } from "@/lib/ipor-fusion/census-chains";
 import { createHolderLabelBatcher } from "@/lib/shared/holder-label-batch";
+import { useHolderFacts } from "@/components/shared/holder-facts";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 export type HolderLabel = { kind: "ipor-fusion-vault" } & IporFusionVaultHit;
@@ -32,7 +33,9 @@ export function useHolderLabel(address: string | null | undefined, chainId: Chai
   const addr = address?.toLowerCase() ?? "";
   // A fixture page asks nothing: a miss.
   const fixture = usePageFixture() != null;
-  const valid = !fixture && chainId != null && IPOR_FUSION_CHAIN_IDS.has(chainId) && ADDR_RE.test(addr);
+  // The page's holder: the census was looked up on the server.
+  const given = useHolderFacts(address, chainId);
+  const valid = !fixture && !given && chainId != null && IPOR_FUSION_CHAIN_IDS.has(chainId) && ADDR_RE.test(addr);
   const [label, setLabel] = useState<HolderLabel | null>(() => (valid ? (batcher.get(chainId, addr) ?? null) : null));
 
   useEffect(() => {
@@ -55,5 +58,7 @@ export function useHolderLabel(address: string | null | undefined, chainId: Chai
     };
   }, [valid, addr, chainId]);
 
-  return label;
+  const ipor = given && !fixture ? given.ipor : null;
+  const givenLabel = useMemo<HolderLabel | null>(() => (ipor ? { kind: "ipor-fusion-vault", ...ipor } : null), [ipor]);
+  return given ? givenLabel : label;
 }

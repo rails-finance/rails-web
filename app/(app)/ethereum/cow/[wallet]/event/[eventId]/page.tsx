@@ -9,6 +9,8 @@ import { cowPageFixture, cowTradeFixture } from "@/lib/cow/page-fixture";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { cowTradeDescription, cowTradeHeading } from "@/lib/cow/explorer";
 import CowTradeEventView from "./event-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 // One CoW trade's page (ui-jobs 988): the trade card in its page mode with the
 // shared side column, the settlement read when the card opens, a link back to
@@ -55,17 +57,22 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function CowTradeEventPage(props: Props) {
+  // The holder's name and kind, read beside the page's reads.
+  const { wallet } = await props.params;
+  const facts = startHolderFacts(wallet, 1);
   const r = await read(props);
   if (!r || r.read.kind === "missing") notFound();
   return (
     <PageFixtureProvider value={r.fixture ? { name: r.fixture } : null}>
-      <CowTradeEventView
-        key={`${r.wallet}:${r.id}`}
-        wallet={r.wallet}
-        tradeId={r.id}
-        read={r.read}
-        settlement={r.settlement}
-      />
+      <HolderFactsGate read={r.fixture ? null : facts}>
+        <CowTradeEventView
+          key={`${r.wallet}:${r.id}`}
+          wallet={r.wallet}
+          tradeId={r.id}
+          read={r.read}
+          settlement={r.settlement}
+        />
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

@@ -46,5 +46,7 @@ export const loadFxPositionTail = cache(async (pool: FxPoolKey, positionId: stri
       ) as TimelineOpeningBalance,
     hop: boxOnlyHop,
   });
-  return { ...tail, position: tail.events != null ? position : null };
+  // Set in the callback above, which the compiler does not follow.
+  const held = position as FxTimelineResult["position"] | null;
+  return { ...tail, position: tail.events != null ? held : null };
 });

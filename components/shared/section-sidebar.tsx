@@ -51,7 +51,8 @@ import { usePositionCardIdentity } from "@/components/shared/position-card-edge"
 import { BarSubjectMark, barSubjectHue } from "@/components/shared/bar-subject-mark";
 import { barSubjectOf, type BarSubject } from "@/lib/shared/known-infrastructure";
 import type { TxEntry } from "@/lib/shared/tx-entry";
-import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
+import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind";
+import { useHolderFacts } from "@/components/shared/holder-facts";
 import type { ChainId } from "@/lib/shared/chains";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/lib/shared/bar-provenance";
@@ -152,12 +153,15 @@ function SubjectDiscs({
   entries,
   chainId,
   accountKind,
+  onReach,
 }: {
   frameRef: RefObject<HTMLDivElement | null>;
   subjects: Map<string, BarSubject>;
   entries: ReadonlyMap<string, Declared>;
   chainId: ChainId | undefined;
   accountKind: BarAccountKind | undefined;
+  /** The reader points at, focuses or presses a disc that carries a receipt. */
+  onReach: () => void;
 }) {
   const registry = useReceiptRegistry();
   const [measured, setStretches] = useState<Stretch[]>([]);
@@ -273,7 +277,14 @@ function SubjectDiscs({
         );
         return info ? (
           <ProvReceiptsScope key={`r:${s.headId}`} registry={registry} bounds={false}>
-            <span data-bar-receipt={s.subject.name}>{disc}</span>
+            <span
+              data-bar-receipt={s.subject.name}
+              onPointerEnter={onReach}
+              onPointerDown={onReach}
+              onFocusCapture={onReach}
+            >
+              {disc}
+            </span>
           </ProvReceiptsScope>
         ) : (
           <span key={`r:${s.headId}`}>{disc}</span>
@@ -333,22 +344,28 @@ export function SectionSidebar({
     }
     return { subjects, resolved };
   }, [entries, chainId]);
-  // The account's kind, read once per page (the wallet heading's read,
-  // cached): a stretch's receipt names a Safe as such.
+  // The account's kind, which a stretch's receipt names a Safe by: the one
+  // the page came with, or read when the reader reaches for a receipt.
   const wallet = entries.values().next().value?.wallet;
-  const [owners, setOwners] = useState<{ wallet: string; kind: BarAccountKind } | null>(null);
+  const [owners, setOwners] = useState<{ wallet: string; kind: AddressKind["kind"] } | null>(null);
   const fixture = usePageFixture() != null;
+  const given = useHolderFacts(wallet, chainId);
+  const known = given?.kind?.kind;
+  const [reached, setReached] = useState(false);
+  const reach = useCallback(() => setReached(true), []);
   useEffect(() => {
-    if (!wallet || chainId == null) return;
+    if (!wallet || chainId == null || known || (given && !reached)) return;
     let live = true;
     fetchAddressKind(wallet, chainId, fixture).then((k) => {
       if (!live || !k) return;
-      setOwners({ wallet, kind: k.kind === "safe" ? "safe" : "account" });
+      setOwners({ wallet, kind: k.kind });
     });
     return () => {
       live = false;
     };
-  }, [wallet, chainId, fixture]);
+  }, [wallet, chainId, fixture, given, known, reached]);
+  const kind = known ?? (owners?.wallet === wallet ? owners?.kind : undefined);
+  const accountKind = kind && (kind === "safe" ? "safe" : "account");
   if (!identity) return <>{children}</>;
   const style = {
     "--brand-hue": identity.hue ?? 0,
@@ -392,7 +409,8 @@ export function SectionSidebar({
             subjects={subjects}
             entries={resolved}
             chainId={chainId}
-            accountKind={owners?.wallet === wallet ? owners?.kind : undefined}
+            accountKind={accountKind}
+            onReach={reach}
           />
           <TimelineEntryContext.Provider value={declare}>{children}</TimelineEntryContext.Provider>
         </>

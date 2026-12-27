@@ -18,7 +18,9 @@ Module._extensions[".css"] = () => {};
 const headers = async () => new Headers({ host: "localhost", "x-forwarded-proto": "http" });
 const STAND_IN = { "server-only": {}, "next/headers": { headers, cookies: async () => new Map() } };
 const load = Module._load;
-Module._load = (id, ...rest) => STAND_IN[id] ?? load(id, ...rest);
+// `after` needs a request too: what a page leaves running is not waited for here.
+Module._load = (id, ...rest) =>
+  id === "next/server" ? { ...load(id, ...rest), after: () => {} } : (STAND_IN[id] ?? load(id, ...rest));
 
 const status = Number(process.argv[2]);
 // No read leaves this process, whatever the environment names.

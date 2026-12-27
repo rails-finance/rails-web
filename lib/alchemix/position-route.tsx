@@ -37,6 +37,8 @@ import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { loadAlchemixV2Position } from "@/lib/alchemix/v2-page-data";
 import type { AlchemixV2History } from "@/hooks/useAlchemistPosition";
 import { ALCHEMIX_TOKEN_ID } from "@/lib/sources/api/alchemix-position-backend";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export interface AlchemixPositionParams {
   lineKey: string;
@@ -133,6 +135,8 @@ export async function AlchemixPositionPage({
   // tail: earmarked accrues every block, so this is where a CURRENT figure can
   // come from, and its absence leaves a slot that says so rather than a stored
   // figure standing in for one.
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(tail.position.owner, deployment.chainId);
   const [live, indexRead] = await Promise.all([
     loadAlchemistLiveState(deployment.chainId, lineKey, tokenId),
     indexReadAt(deployment.chainId),
@@ -152,27 +156,29 @@ export async function AlchemixPositionPage({
   const View = deployment.chainId === MAINNET_CHAIN_ID ? AlchemixPositionView : AlchemistPositionView;
 
   return (
-    <PositionReadProvider
-      focus={{ source: alchemistFocusSource(deployment, tail.position, live) }}
-      key={`${lineKey}:${tokenId}`}
-      read={read}
-    >
-      <View
-        // Keyed on the position so a client-side move to another one remounts
-        // with the new server tail as its initial state.
+    <HolderFactsGate read={facts}>
+      <PositionReadProvider
+        focus={{ source: alchemistFocusSource(deployment, tail.position, live) }}
         key={`${lineKey}:${tokenId}`}
-        deployment={deployment}
-        lineKey={lineKey}
-        tokenId={tokenId}
-        position={tail.position}
-        events={tail.events}
-        totalEvents={tail.hasMore ? tail.totalEvents : null}
-        lineScopedNote={tail.lineScopedNote}
-        lineEventWindow={tail.lineEventWindow}
-        initialLiveState={live}
-        v2History={v2History}
-      />
-    </PositionReadProvider>
+        read={read}
+      >
+        <View
+          // Keyed on the position so a client-side move to another one remounts
+          // with the new server tail as its initial state.
+          key={`${lineKey}:${tokenId}`}
+          deployment={deployment}
+          lineKey={lineKey}
+          tokenId={tokenId}
+          position={tail.position}
+          events={tail.events}
+          totalEvents={tail.hasMore ? tail.totalEvents : null}
+          lineScopedNote={tail.lineScopedNote}
+          lineEventWindow={tail.lineEventWindow}
+          initialLiveState={live}
+          v2History={v2History}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }
 

@@ -29,6 +29,8 @@ import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { LidoLendHistoryLoadingNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
 import LidoLendPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,8 @@ export default async function LidoLendPositionPage({ params, searchParams }: Pro
   const fixtureFile = lidoLendPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readLidoLendPageFixture(fixtureFile, id) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const facts = fixture ? null : startHolderFacts(splitLidoLendPositionId(id).account, 1);
   const data = fixture ? fixtureData(id, fixture) : await loadLidoLendPosition(id);
   if (data?.loading)
     return (
@@ -87,17 +91,19 @@ export default async function LidoLendPositionPage({ params, searchParams }: Pro
   return (
     <PageFixtureProvider value={shown}>
       {/* Focus gates the position by its market's tokens. */}
-      <PositionReadProvider
-        focus={{ source: { loan: data.market.loan, collateral: data.market.collateral } }}
-        read={fixtureRead ? { kind: "index", ...fixtureRead } : null}
-      >
-        <LidoLendPositionView
-          key={id}
-          data={data}
-          fixtureLive={fixture ? fixture.head : undefined}
-          fixturePrices={fixture?.prices}
-        />
-      </PositionReadProvider>
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: { loan: data.market.loan, collateral: data.market.collateral } }}
+          read={fixtureRead ? { kind: "index", ...fixtureRead } : null}
+        >
+          <LidoLendPositionView
+            key={id}
+            data={data}
+            fixtureLive={fixture ? fixture.head : undefined}
+            fixturePrices={fixture?.prices}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

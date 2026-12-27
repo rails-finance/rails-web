@@ -72,6 +72,7 @@ import { managerProv } from "@/lib/shared/manager-provenance";
 import { usePublishHeadingWallet, useRegisterPositionTrail } from "@/components/shared/position-card-strip";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
+import { useHolderFacts } from "@/components/shared/holder-facts";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 /** The facehash at `HEADING.face`'s two sizes, below md and from md. */
@@ -289,19 +290,23 @@ function AddressKindLabel({
   /** The chain the contract tip names; Ethereum where omitted. */
   chainName?: string;
 }) {
-  const [kind, setKind] = useState<AddressKind | null>(null);
+  const [read, setRead] = useState<AddressKind | null>(null);
   const registry = useReceiptRegistry();
   const fixture = usePageFixture() != null;
+  // The kind the page came with; one it did not have in time stays off.
+  const given = useHolderFacts(wallet, chainId);
   useEffect(() => {
+    if (given) return;
     let live = true;
-    setKind(null);
+    setRead(null);
     fetchAddressKind(wallet, chainId, fixture).then((k) => {
-      if (live) setKind(k);
+      if (live) setRead(k);
     });
     return () => {
       live = false;
     };
-  }, [wallet, chainId, fixture]);
+  }, [wallet, chainId, fixture, given]);
+  const kind = given ? given.kind : read;
   if (!kind || kind.kind === "account") return null;
   const w = addressKindWords(kind, chainName);
   const manager = kind.kind === "safe" || kind.kind === "contract" ? kind.manager : undefined;

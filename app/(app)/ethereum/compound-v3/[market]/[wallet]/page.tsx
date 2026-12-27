@@ -12,6 +12,8 @@ import { compoundPageFixturePath, readCompoundPageFixture } from "@/lib/compound
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { compoundBoxAsked, compoundBoxFilterOf } from "@/lib/compound-v3/box-filter";
 import CompoundPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ market: string; wallet: string }>;
@@ -75,6 +77,8 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
   const fixtureFile = compoundPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readCompoundPageFixture(fixtureFile, market, wallet) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, positionsFailed: false }
@@ -89,29 +93,31 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <CompoundPositionView
-          // Keyed on the pair so a client-side navigation to another Comet account
-          // remounts with that account's server tail as its initial state.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
-          wallet={wallet}
-          market={market}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialGrouped={tail.grouped}
-          initialPositionsFailed={tail.positionsFailed}
-          boxFilter={boxFilter}
-          boxAsked={asked}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixturePrices={fixture?.prices}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <CompoundPositionView
+            // Keyed on the pair so a client-side navigation to another Comet account
+            // remounts with that account's server tail as its initial state.
+            key={`${market}:${wallet}:${grouped ? "rows" : "events"}`}
+            wallet={wallet}
+            market={market}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialGrouped={tail.grouped}
+            initialPositionsFailed={tail.positionsFailed}
+            boxFilter={boxFilter}
+            boxAsked={asked}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixturePrices={fixture?.prices}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }
