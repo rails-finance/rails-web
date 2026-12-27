@@ -40,7 +40,7 @@ const data = (id) =>
     annualInterestRate: TROVES[id].rate * 10n ** 16n,
   };
 
-function branch(lastZombieId) {
+function branch(lastZombieId, unread) {
   return settleBranch(
     b,
     {
@@ -52,7 +52,7 @@ function branch(lastZombieId) {
       listSize: 2n,
       listed: [A, B],
       allIds: [A, B, Z1, Z2],
-      dataOf: (id) => data(id) ?? null,
+      dataOf: (id) => (id === unread ? null : (data(id) ?? null)),
       statusOf: (id) => TROVES[id]?.status ?? null,
       lastZombieId,
     },
@@ -131,4 +131,24 @@ test("a Trove in front whose debt was not read leaves the queue figures unstated
     assert.equal(t.entireDebt, 3000);
   }
   assert.equal(trove(B, 0n).debtInFront, 5000);
+});
+
+test("a branch with a queued Trove unread states no place in the queue and no rates", () => {
+  const whole = branch(Z1);
+  assert.equal(whole.queueUnread, false);
+  assert.deepEqual([whole.minRatePct, whole.maxRatePct], [1, 2]);
+  const s = branch(Z1, A);
+  assert.equal(s.queueUnread, true);
+  assert.deepEqual(
+    s.queue.map((e) => e.debtInFront),
+    [null, null],
+  );
+  assert.deepEqual([s.minRatePct, s.maxRatePct, s.avgRatePct], [null, null, null]);
+  assert.equal(s.tcr, whole.tcr);
+  // The pointer unread: the listed Troves' rates stand, their places do not.
+  for (const p of [branch(Z1, Z1), branch(null)]) {
+    assert.equal(p.queueUnread, true);
+    assert.ok(p.queue.every((e) => e.debtInFront === null));
+    assert.deepEqual([p.minRatePct, p.maxRatePct], [1, 2]);
+  }
 });

@@ -264,6 +264,7 @@ export function emptyBranch(b: LiquityForkBranchConfig): LiquityForkBranchState 
     queue: [],
     listedCount: 0,
     queueCapped: false,
+    queueUnread: false,
     idsTotal: null,
     idsCapped: false,
     zombieCount: 0,
@@ -351,20 +352,28 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
   }
 
   const queue = [...zombies, ...active];
+  // One Trove of the queue unread, or the pointer, leaves its place, and every figure over the
+  // whole queue, unstated: the Trove page's rule (settleTrove).
+  const listUnread = listed.some((id) => r.dataOf(id) == null);
+  const pointerUnread = r.lastZombieId == null || (r.lastZombieId !== ZERO && r.dataOf(r.lastZombieId) == null);
+  const queueUnread = listUnread || pointerUnread;
   let running = 0;
   for (const e of queue) {
-    e.debtInFront = running;
+    e.debtInFront = queueUnread ? null : running;
     running += e.entireDebt;
   }
 
-  const rates = active.map((e) => e.annualInterestRatePct);
+  const rates = listUnread ? [] : active.map((e) => e.annualInterestRatePct);
   const activeDebt = active.reduce((s, e) => s + e.entireDebt, 0);
   // A TCR needs debt that actually belongs to troves. A branch whose troves
   // have all gone still reports DUST from the aggregate interest bookkeeping
   // — Asymmetry's scrvUSD branch sits at 6,896 wei against 40k of collateral
   // — and dividing by that yields a ratio in the quintillions. Empty branch,
   // no ratio: gate on the queue, not on `debt > 0`.
-  const tcr = queue.length > 0 && branchDebt > 0 && priceUsd != null ? (branchColl * priceUsd) / branchDebt : null;
+  const tcr =
+    (queue.length > 0 || listUnread) && branchDebt > 0 && priceUsd != null
+      ? (branchColl * priceUsd) / branchDebt
+      : null;
 
   return {
     ...readDigits({
@@ -389,13 +398,16 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
     queue,
     listedCount: r.listSize != null ? Number(r.listSize) : active.length,
     queueCapped,
+    queueUnread,
     idsTotal: r.idsCount != null ? Number(r.idsCount) : null,
     idsCapped,
     zombieCount,
     minRatePct: rates.length > 0 ? Math.min(...rates) : null,
     maxRatePct: rates.length > 0 ? Math.max(...rates) : null,
     avgRatePct:
-      activeDebt > 0 ? active.reduce((s, e) => s + e.annualInterestRatePct * e.entireDebt, 0) / activeDebt : null,
+      !listUnread && activeDebt > 0
+        ? active.reduce((s, e) => s + e.annualInterestRatePct * e.entireDebt, 0) / activeDebt
+        : null,
     stale: false,
   };
 }

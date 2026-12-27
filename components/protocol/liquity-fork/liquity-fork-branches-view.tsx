@@ -285,7 +285,9 @@ function BranchCard({
                 </Prov>
               )
             ) : (
-              <span className="text-rb-500">{shut ? "none" : "no queued troves"}</span>
+              <span className="text-rb-500">
+                {shut ? "none" : branch.queueUnread && branch.listedCount > 0 ? "— not read" : "no queued troves"}
+              </span>
             )}
             {branch.avgRatePct != null && !branch.queueCapped && (
               <span className="ml-1 text-rb-500">
@@ -323,7 +325,7 @@ function BranchCard({
         </>
       ) : (
         <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
-          {branch.queue.length === 0
+          {branch.queue.length === 0 && !branch.queueUnread
             ? // Not simply "no debt": these branches keep dust in their aggregate
               // interest bookkeeping after the last debt goes, and dividing
               // collateral by dust yields a ratio in the quintillions. With no
@@ -334,7 +336,9 @@ function BranchCard({
               branch.zombieCount > 0
               ? "This branch's remaining Troves are dormant with no debt left, so there is no total collateral ratio to state."
               : "No troves on this branch, so there is no total collateral ratio to state."
-            : "This branch's oracle didn't answer on this read, so its total collateral ratio is withheld rather than estimated."}
+            : branch.priceUsd != null
+              ? "This branch's Troves were not all read, so its total collateral ratio is not stated."
+              : "This branch's oracle didn't answer on this read, so its total collateral ratio is withheld rather than estimated."}
         </p>
       )}
 
@@ -486,7 +490,7 @@ export function LiquityForkBranchesView({
   // reader's assets.
   const scoped = useScopedRows(data.branches, (b) => scopeKeys?.[b.key] ?? []);
   const branches = scoped.rows;
-  const withTroves = useMemo(() => branches.filter((b) => b.queue.length > 0), [branches]);
+  const withTroves = useMemo(() => branches.filter((b) => b.queue.length > 0 || b.queueUnread), [branches]);
   const emptyCount = branches.length - withTroves.length;
   const shown = showEmpty || withTroves.length === 0 ? branches : withTroves;
   // A queue link is offered only where the SORTED LIST has something in it —
