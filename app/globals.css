@@ -3579,6 +3579,13 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
+/* Where the wallet panel (400px) stops short of the glyph, its own is the one
+   that shows while it is open. */
+@media (min-width: 1976px) {
+  [data-brand-corner] > [aria-expanded="true"] {
+    opacity: 0;
+  }
+}
 /* The home page's column keeps the phone's padding at every width. */
 [data-site-home] {
   --page-edge: 1rem;
@@ -3829,7 +3836,7 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   flex: 0 0 100%;
   min-width: 0;
   padding: 1rem var(--pane-pad);
-  border: 1px solid var(--edge-raised);
+  border: var(--pane-edge);
   border-radius: var(--pane-radius);
   background-color: var(--pane-ground);
   scroll-snap-align: start;
@@ -3910,9 +3917,11 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-foot-h: 3rem;
   /* With the tabs over it. */
   --pane-base-h: 7.25rem;
-  /* The ground of the pane's cards, their corners, their room at the sides, and
-     the room round them. */
+  /* The ground of the pane's cards, their border, their corners, their room at
+     the sides, and the room round them. The timeline's chosen row wears the
+     ground, the border and the corners too. */
   --pane-ground: var(--surface-raised);
+  --pane-edge: 1px solid var(--edge-raised);
   --pane-radius: 1.5rem;
   --pane-pad: 1.25rem;
   --pane-gap: 0.75rem;
@@ -4080,16 +4089,20 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   }
 }
 /* The line stands one closed row under the docked strip, and the row before
-   the place stands whole between them. */
+   the place stands whole between them. The list's first row rests
+   `--pane-room` down. */
 :root {
   --pane-duck: 4.5rem;
+  --pane-room: var(--pane-duck);
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
-/* Beside the pane, the synced list's first row is level with its card, under
-   the date and the event's word (event-pane.tsx). */
+/* Beside the pane, the word of the row at the line is level with the pane's
+   title, at rest and docked: the pane stands 12px nearer the strip once docked,
+   and so does the line. The row before the place passes half under the strip. */
 @media (min-width: 768px) {
   :root {
-    --pane-duck: 5.5rem;
+    --pane-duck: 2.375rem;
+    --pane-room: calc(var(--pane-duck) - var(--pane-gap));
   }
 }
 /* That room, whose height pane-scroll.tsx reads. */
@@ -4102,7 +4115,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 }
 /* The list has that room over it. */
 [data-pane-list] [data-spine-list] {
-  margin-top: var(--pane-duck);
+  margin-top: var(--pane-room);
 }
 /* A list that scrolls free has no line to clear: the frame of its first row,
    5px over the row, takes half a pixel off to stand level with the pane. */
@@ -4301,32 +4314,28 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 [data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell .text-foreground {
   color: var(--pane-quiet);
 }
-/* Where a press chooses, the hovered and the chosen row take the dividers'
-   colour as a fill under the drawing, and what covers the spine takes it as its
-   ground; the chosen row wears a border, on its dividers. */
-[data-pane-list="free"] .pane-row:is(:hover, [data-pane-at]) {
+/* The chosen row stands on the pane's card: its ground under the drawing, its
+   border on the row's dividers, its corners. What covers the spine takes the
+   ground. Where a press chooses, a hovered row takes the dividers' colour. */
+[data-pane-list="free"] .pane-row:hover {
   --spine-ground: var(--timeline-row);
 }
-[data-pane-list="free"] .pane-row:is(:hover, [data-pane-at])::before {
+[data-pane-list] .pane-row[data-pane-at] {
+  --spine-ground: var(--pane-ground);
+}
+[data-pane-list="free"] .pane-row:hover::before,
+[data-pane-list] .pane-row[data-pane-at]::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: calc(-0.25rem - 1px) 0;
-  border-radius: 1rem;
-  background-color: var(--timeline-row);
+  inset: calc(-0.25rem - 0.5px) 0;
+  border-radius: var(--pane-radius);
+  background-color: var(--spine-ground);
   pointer-events: none;
 }
-[data-pane-list="free"] .pane-row::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: calc(-0.25rem - 1px) 0;
-  border: 1.5px solid transparent;
-  border-radius: 1rem;
-  pointer-events: none;
-}
-[data-pane-list="free"] .pane-row[data-pane-at]::after {
-  border-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+/* Under the drawing, so the spine runs on across it. */
+[data-pane-list] .pane-row[data-pane-at]::before {
+  border: var(--pane-edge);
 }
 /* A row that is no event (the cooldown, a market note) centres its drawing
    and its caption on the line's x. */
@@ -4382,7 +4391,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   position: absolute;
   top: calc(-0.25rem - 0.5px);
   left: calc(var(--card-pad) + var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r) + var(--pane-word-gap));
-  right: 1rem;
+  right: var(--pane-radius);
   height: 1px;
   background-color: var(--timeline-row);
   pointer-events: none;

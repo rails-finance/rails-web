@@ -521,7 +521,7 @@ export function PaneSplit({
     ro.observe(el);
     return () => ro.disconnect();
   }, [still]);
-  // A synced list has more room over its first row (globals.css, `--pane-duck`).
+  // A synced list has more room over its first row (globals.css, `--pane-room`).
   // Where that room has scrolled past, turning the switch moves no row.
   const room = useRef<number | null>(null);
   useLayoutEffect(() => {
