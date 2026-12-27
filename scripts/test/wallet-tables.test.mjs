@@ -98,6 +98,7 @@ const EXPECTED = {
       ["Peak supplied", "Peak debt", "—", "Closed"],
     ),
   ],
+  "compound-v2": [table("compound-v2", false, ["≈ $102K", "≈ $40.1K", "", "Open"])],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {
