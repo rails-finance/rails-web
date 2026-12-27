@@ -9,8 +9,9 @@
 // are printed whatever they are, as a table and as JSON with OUT=<file>. So that
 // a page over 30 is counted and the run goes on, the browser's own stop
 // (lib/browser.mjs, API_LIMIT) is raised to 100 here unless API_LIMIT is set.
-// A page that did not load, landed elsewhere (the deployment's login), made no
-// /api read, or was still reading after 90 s is NOT CHECKED, never a pass.
+// A page that did not load, landed elsewhere (the deployment's login), or was
+// still reading after 90 s is NOT CHECKED, never a pass. So is one that made no
+// /api read and states no position figure: with one stated, the server read everything.
 //
 // Two stops keep one bad family from spending the stage (manager, 25 Dec 2026):
 // a page's 61st /api read is not sent and the page FAILs there (PAGE_MAX, 60),
@@ -24,7 +25,7 @@
 // and Pendle's and IPOR Fusion's lists link markets and vaults. IPOR Fusion has
 // no position page, so a vault's stands for it. ONLY=aave-v3,lido runs those.
 //
-// Reads: 29 page loads, one a family, about 400 /api and at most 475. No chain
+// Reads: 29 page loads, one a family, about 90 /api (27 Dec 2026) and at most 475. No chain
 // read of the verifier's own.
 //
 // Usage: BASE=http://localhost:3000 [ONLY=…] [LIMIT=30] [OUT=counts.json] node scripts/verify/verify-one-load-api.mjs
@@ -95,10 +96,21 @@ const PAGES = [
   ["sky-savings", "/ethereum/sky-savings/0xef42cf85be6adf3081ada73af87e27996046fe63"],
   ["spark", "/ethereum/spark/0xf2b07a31316ee4eca5c14c5f237a9903b4806236"],
   ["uniswap-v3", "/ethereum/uniswap-v3/position/1083471"],
-  ["uniswap-v4", "/ethereum/uniswap-v4/position/434213"],
+  ["uniswap-v4", "/ethereum/uniswap-v4/position/50101"],
 ];
 
 const { check, skip, end } = tally();
+
+/** Runs in the page: whether a position figure's value holds a number. The
+ *  value is the figure's second child, after its label and the label's tip,
+ *  less any tip or screen-reader text inside it. One still waiting, or "—"
+ *  where its read failed, holds none. */
+const statesFigure = () =>
+  [...document.querySelectorAll("[data-first-view-figure], [data-topline-figure], [data-card-head]")].some((el) => {
+    const value = el.children[1]?.cloneNode(true);
+    for (const x of value?.querySelectorAll('[role="tooltip"], .sr-only') ?? []) x.remove();
+    return /\d/.test(value?.textContent ?? "");
+  });
 
 /** Load a page once, no click, and return its /api reads once the network has
  *  been quiet for 3 s (at most 90 s after the load). */
@@ -128,7 +140,8 @@ async function oneLoad(ctx, path) {
   while (!stopped && Date.now() - last < 3_000 && Date.now() - t0 < 90_000) await page.waitForTimeout(500);
   const capped = !stopped && Date.now() - last < 3_000;
   const landed = new URL(page.url()).pathname;
-  return { page, reads, status: res?.status() ?? null, landed, capped, stopped, ms: Date.now() - t0 };
+  const figures = await page.evaluate(statesFigure);
+  return { page, reads, status: res?.status() ?? null, landed, figures, capped, stopped, ms: Date.now() - t0 };
 }
 
 const browser = await chromium.launch();
@@ -146,7 +159,7 @@ for (const [i, [family, path]] of todo.entries()) {
     skip(`${family}: ${path}`, "on a paused chain (PAUSED_CHAINS)");
     continue;
   }
-  const { page, reads, status, landed, capped, stopped, ms } = await oneLoad(ctx, path);
+  const { page, reads, status, landed, figures, capped, stopped, ms } = await oneLoad(ctx, path);
   await page.close();
   const counts = new Map();
   for (const r of reads) counts.set(r, (counts.get(r) ?? 0) + 1);
@@ -166,7 +179,8 @@ for (const [i, [family, path]] of todo.entries()) {
   else if (status == null) skip(`${family}: the page`, "did not load");
   else if (status >= 400) skip(`${family}: the page`, `answered ${status}`);
   else if (landed !== want) skip(`${family}: the page`, `landed on ${landed}`);
-  else if (reads.length === 0) skip(`${family}: the page`, "made no /api read");
+  else if (reads.length === 0 && !figures)
+    skip(`${family}: the page`, "made no /api read and states no position figure");
   else if (capped) skip(`${family}: the page`, "still reading 90 s after the load");
   else check(`${family}: one load makes at most ${LIMIT} /api reads`, reads.length <= LIMIT, `${reads.length}`);
 }

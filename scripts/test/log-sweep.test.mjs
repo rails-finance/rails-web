@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rangeRefusal, SweepTooLong, sweepLogs } from "../verify/lib/log-sweep.mjs";
+import { ProviderRefused, rangeRefusal, SweepTooLong, sweepLogs } from "../verify/lib/log-sweep.mjs";
 
 const A = "0xabc0000000000000000000000000000000000001";
 const T = "0x01";
@@ -66,4 +66,15 @@ test("another refusal under the same codes throws, and so does any other error",
     );
     assert.equal(p.asked.length, 1);
   }
+});
+
+test("a rate limit throws ProviderRefused, a bad request a plain Error", async () => {
+  const sweep = (fetcher) => sweepLogs(fetcher, "u", { address: A, topic0: T, from: 1, to: 10, chunk: 10 });
+  const limited = provider(0, { code: -32005, message: "daily request count exceeded, request rate limited" });
+  await assert.rejects(sweep(limited.fetcher), ProviderRefused);
+  assert.equal(limited.asked.length, 1);
+  const html = async () => ({ status: 429, json: () => Promise.reject(new SyntaxError("not JSON")) });
+  await assert.rejects(sweep(html), ProviderRefused);
+  const bad = provider(0, { code: -32602, message: "invalid address" });
+  await assert.rejects(sweep(bad.fetcher), (e) => !(e instanceof ProviderRefused));
 });

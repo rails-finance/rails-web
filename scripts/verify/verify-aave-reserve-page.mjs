@@ -617,8 +617,12 @@ for (const f of V4_FIXTURES.filter((f) => shownRoute(f.path))) {
     heads[0] ? `${norm(heads[0].words)} [${heads[0].tag}]` : "no rows",
   );
   // The node's mark (Main USDC): the 29 Oct freeze a snowflake in the warning
-  // tone, the 6 Nov draw-cap raise a gauge with the up arrow.
+  // tone, the 6 Nov draw-cap raise a gauge with the up arrow. Newer changes
+  // push both past the rows shown at rest, so the whole list is drawn first.
   if (f.path.includes("/main/0xa0b8")) {
+    const more = page.locator('[data-anatomy~="M3.6"] [data-change-log-more]');
+    if (await more.count()) await more.click();
+    await page.waitForSelector('[data-change-row][data-change-block="26301157"]', { timeout: 5000 }).catch(() => {});
     const marks = await page.evaluate(() =>
       Object.fromEntries(
         [...document.querySelectorAll('[data-anatomy~="M3.6"] [data-change-row]')].map((r) => [

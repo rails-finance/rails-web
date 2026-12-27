@@ -382,7 +382,6 @@ function Name({
       {owner && <Facehash address={owner} size={20} />}
       <DataTableRowLink
         href={href}
-        prefetch={null}
         title={name ? `${name} · ${owner}` : (owner ?? undefined)}
         className={
           wallet ? "flex min-w-0 flex-wrap items-center gap-2" : name || !owner ? "min-w-0 truncate" : "shrink-0"

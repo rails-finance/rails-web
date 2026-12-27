@@ -11,6 +11,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ArrowRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -114,7 +115,7 @@ export async function UniswapWalletPositions({
           {mine.map((p) => {
             const row = (
               <li key={p.id}>
-                <Link href={`${home}/position/${p.id}`} className={ROW} data-uniswap-position-row={p.id}>
+                <ListLink href={`${home}/position/${p.id}`} className={ROW} data-uniswap-position-row={p.id}>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                     {FRONT_DOOR.row(p, version)}
                   </span>
@@ -130,7 +131,7 @@ export async function UniswapWalletPositions({
                     className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                     aria-hidden="true"
                   />
-                </Link>
+                </ListLink>
               </li>
             );
             return focusRow ? (

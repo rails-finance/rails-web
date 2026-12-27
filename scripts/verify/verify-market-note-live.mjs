@@ -22,6 +22,7 @@
 // Run:  BASE=http://localhost:3416 node scripts/verify/verify-market-note-live.mjs
 
 import { chromium } from "./lib/browser.mjs";
+import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { marketNoteCount, openedNote, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
@@ -244,16 +245,7 @@ if (v1Wallet) {
 // ── 6. Markdown export on usdp/8 carries the live sentence ─────────────────
 
 const exportPage = await open(`${BASE}/sepolia/polaris/usdp/8`);
-const copyMarkdown = async () => {
-  await exportPage
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
-  await exportPage.getByRole("menuitem", { name: /Copy position/i }).click();
-  await exportPage.waitForTimeout(500);
-  return exportPage.evaluate(() => navigator.clipboard.readText());
-};
-const md8 = await copyMarkdown();
+const md8 = await copyPositionMarkdown(exportPage);
 // The export counts the rate's notes on its "Market notes" line and the PSM's
 // gaps (ui-jobs 402) on a line of their own; the page draws both as note rows.
 const PSM_GAP_COUNT_8 = ids8.filter((id) => id.startsWith("psm-gap:")).length;

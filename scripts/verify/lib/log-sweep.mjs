@@ -4,13 +4,18 @@
 // on one answer, by range or by count) and -32602 with "Block range too large:
 // maximum 1500 blocks". A stated maximum is used from then on; without one the
 // refused range is halved. Either code without a word of a range or of too many
-// results is another refusal (a rate limit, a bad request), and throws.
+// results is another refusal: a rate limit throws ProviderRefused, a bad
+// request throws a plain Error.
 //
 // `limit` caps the requests one sweep may send. A sweep that would pass it
 // throws SweepTooLong before sending the rest, so a caller can report the
 // check as not made. Any other error throws: a short answer is a failure.
 
 export class SweepTooLong extends Error {}
+
+/** The provider would not answer now (HTTP 429, or -32005 with no word of a
+ *  range), so the caller reports the check as not made. */
+export class ProviderRefused extends Error {}
 
 const said = (e) => [e?.message, typeof e?.data === "string" ? e.data : JSON.stringify(e?.data ?? "")].join(" ");
 
@@ -48,6 +53,7 @@ export async function sweepLogs(fetcher, url, { address, topic0, from, to, chunk
         params: [{ address, topics: [topic0], fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}` }],
       }),
     });
+    if (res.status === 429) throw new ProviderRefused(`eth_getLogs [${lo},${hi}] on ${address}: HTTP 429`);
     const j = await res.json();
     const refused = rangeRefusal(j.error);
     const asked = hi - lo + 1;
@@ -56,6 +62,8 @@ export async function sweepLogs(fetcher, url, { address, topic0, from, to, chunk
       width = refused.max && refused.max < asked ? refused.max : half;
       continue;
     }
+    if (j.error?.code === -32005 && !refused)
+      throw new ProviderRefused(`eth_getLogs [${lo},${hi}] on ${address}: error -32005`);
     if (j.error || !Array.isArray(j.result))
       throw new Error(`eth_getLogs [${lo},${hi}] on ${address}: error ${j.error?.code ?? res.status}`);
     for (const l of j.result) {

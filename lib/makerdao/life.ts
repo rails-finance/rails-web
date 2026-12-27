@@ -13,6 +13,7 @@ import { MK, type MakerReplayed } from "@/lib/makerdao/flows";
 import type { Provenance } from "@/components/shared/provenance";
 import { lastLife } from "@/lib/shared/last-life";
 import { priceOperand } from "@/lib/shared/price-operand";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 
 /** A liquidation (grab) as the overview dates it. */
 export interface MakerGrab {
@@ -44,12 +45,18 @@ export interface MakerLife {
   rows: number;
   /** What was seized in every digit; undefined where a row's are not known. */
   seizedDigits?: DecimalSum;
+  /** Unix seconds of the rows each figure adds up. */
+  times: Record<"fee" | "seized" | "cleared", number[]>;
 }
 
 type AuctionReads = ReadonlyMap<string, MakerAuctionRead>;
 
 const sum = (rows: readonly MakerReplayed[], bucket: string) =>
   rows.reduce((t, r) => t + r.legs.filter((l) => l.bucket === bucket).reduce((a, l) => a + l.amount, 0), 0);
+
+/** The times of the rows with a leg in a bucket. */
+const timesOf = (rows: readonly MakerReplayed[], bucket: string) =>
+  rows.filter((r) => r.legs.some((l) => l.bucket === bucket)).map((r) => r.ev.ts);
 
 const grabsOf = (rows: readonly MakerReplayed[]): MakerGrab[] =>
   rows
@@ -105,6 +112,7 @@ export function makerLife(replayed: readonly MakerReplayed[], auctions?: Auction
     peakInk: Math.max(...life.map((r) => Math.max(r.ev.inkAfter, r.ev.inkAfter - r.ev.dink))),
     peakDebt: Math.max(...life.map((r) => Math.max(r.ev.debtAfter, r.ev.debtAfter - r.ev.debtChange))),
     rows: life.length,
+    times: { fee: timesOf(life, MK.fee), seized: timesOf(life, MK.seized), cleared: timesOf(life, MK.cleared) },
   };
 }
 
@@ -240,22 +248,26 @@ export function makerLifeAuctions(
  *  it was last opened. */
 const sinceOpened = (summary: string, lastLife: boolean) =>
   lastLife ? `${summary} Counted since the vault was last opened.` : summary;
-const replayProv = (summary: string, formula: string, lastLife: boolean): Provenance => ({
+/** A figure added up over the replay's rows; `at` is their times. */
+const replayProv = (summary: string, formula: string, at: readonly number[], lastLife: boolean): Provenance => ({
   kind: "derived",
   via: "added up across the vault's Lifetime flows replay",
   summary: sinceOpened(summary, lastLife),
   formula,
+  inputs: sumRowsOf(at),
 });
-export const feeProv = (lastLife = false) =>
+export const feeProv = (at: readonly number[], lastLife = false) =>
   replayProv(
     "Stability fee paid. What the debt grew by between the vault's rows beyond what it drew or repaid: the art at each row times the growth of the Vat's rate since the row before.",
     "Σ (art × rate at the row − debt after the row before)",
+    at,
     lastLife,
   );
-export const seizedProv = (lastLife = false) =>
+export const seizedProv = (at: readonly number[], lastLife = false) =>
   replayProv(
     "Collateral seized. The collateral the vault's liquidations (Vat grabs) took, added up.",
     "Σ grab collateral moves",
+    at,
     lastLife,
   );
 /** The debt cleared, with the fee it built and each auction's sale and penalty
@@ -264,14 +276,17 @@ export const clearedProv = (
   auctions: readonly MakerAuctionOutcome[],
   fee: number,
   sym: { coll: string; debt: string },
+  at: readonly number[],
   lastLife = false,
 ): Provenance => ({
   ...replayProv(
     "Debt cleared. The debt the vault's liquidations (Vat grabs) took off it, added up.",
     "Σ grab debt moves",
+    at,
     lastLife,
   ),
   inputs: [
+    ...sumRowsOf(at),
     {
       label: "Stability fee built",
       kind: "derived" as const,
@@ -301,40 +316,40 @@ export const clearedProv = (
   ],
 });
 
-/** An auction figure's receipt, each auction's part a row. */
+/** An auction figure's receipt, each auction's part a row under the formula's word for it. */
 const auctionsProv = (
   auctions: readonly MakerAuctionOutcome[],
   symbol: string,
+  word: string,
   part: (a: MakerAuctionOutcome) => string,
-  t: { summary: string; via: string; formula: string },
+  t: { summary: string; via: string },
 ): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   ...t,
+  formula: `Σ ${word}`,
   inputs: auctions.map((a) => ({
-    label: `auction ${a.auctionId}`,
+    label: `auction ${a.auctionId} ${word}`,
     value: `${part(a)} ${symbol}`,
     kind: "chain" as const,
     note: `liquidated at block ${a.block.toLocaleString("en-US")}`,
   })),
 });
 export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
-  auctionsProv(auctions, symbol, (a) => a.shortfallDai, {
+  auctionsProv(auctions, symbol, "tab left", (a) => a.shortfallDai, {
     summary: sinceOpened(
       "Left unpaid. What was still to raise when each auction's collateral ran out, added up.",
       lastLife,
     ),
     via: "Clipper last Take.tab where Take.lot = 0",
-    formula: "Σ tab left",
   });
 export const returnedProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
-  auctionsProv(auctions, symbol, (a) => a.leftoverInk, {
+  auctionsProv(auctions, symbol, "lot left", (a) => a.leftoverInk, {
     summary: sinceOpened(
       "Collateral returned. The collateral left when each auction had raised the debt and the penalty, added up; the Clipper credits it to the owner's balance inside MakerDAO.",
       lastLife,
     ),
     via: "Clipper last Take.lot where Take.tab = 0",
-    formula: "Σ lot left",
   });
 
 /** The blocks to read the collateral type's state at: each row's, and the

@@ -4,8 +4,12 @@
 // item's 30 s wait under load; rails-ops reference/verifier-known-faults.md).
 // The page's context needs the clipboard-read permission.
 
+/** The menu's button, by its hook: its name is the family's ("Share and
+ *  export", "Position menu: Export this loan"). */
+export const exportButton = (page) => page.locator("[data-export-menu] button").first();
+
 export async function copyPositionMarkdown(page, { tries = 6 } = {}) {
-  const button = page.getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i }).first();
+  const button = exportButton(page);
   const item = page.getByRole("menuitem", { name: /Copy position/i });
   for (let i = 0; i < tries; i++) {
     if ((await item.count()) > 0) break;

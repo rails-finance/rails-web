@@ -4,6 +4,7 @@
 // Run with the dev server on BASE (default :3000).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
+import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -11,9 +12,10 @@ const BASE = process.env.BASE ?? "http://localhost:3000";
  *  that is not a redirect and not the exempt Polaris shell, which both testnets'
  *  routes take from polaris/pages/info. The new testnet's answers 404 until
  *  PUBLISHED_TESTNET is filled in (scripts/test/polaris-testnet-closed.test.mjs).
- *  `PAGES=` narrows it. */
+ *  A paused chain's pages are left out, except one: every page of that chain is
+ *  served as the paused page (proxy.ts). `PAGES=` narrows it. */
 const APP = new URL("../../app/(app)/", import.meta.url);
-const PAGES = process.env.PAGES
+const ALL = process.env.PAGES
   ? process.env.PAGES.split(",")
   : readdirSync(APP).flatMap((chain) =>
       existsSync(new URL(`${chain}/`, APP)) && !chain.includes(".")
@@ -25,6 +27,13 @@ const PAGES = process.env.PAGES
           })
         : [],
     );
+const PAUSED = ALL.filter((p) => !shownRoute(p));
+const PAGES = [
+  ...ALL.filter(shownRoute),
+  ...PAUSED.filter((p, i) => PAUSED.findIndex((q) => q.split("/")[1] === p.split("/")[1]) === i),
+];
+for (const p of PAUSED.filter((q) => !PAGES.includes(q))) console.log(`SKIP  ${pausedReason(p)}`);
+
 /** Menu entries with no About section by design: the front door and About. */
 const NOT_SECTIONS = new Set(["Overview", "About"]);
 

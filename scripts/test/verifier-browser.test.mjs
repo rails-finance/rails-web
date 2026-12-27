@@ -17,7 +17,7 @@ delete process.env.LOAD_LIMIT;
 delete process.env.LOAD_LOG;
 const HEADER = "x-vercel-protection-bypass";
 const host = await import("../verify/lib/host.mjs");
-const { chromium, limitsFromEnv, watchContext } = await import("../verify/lib/browser.mjs");
+const { chromium, limitsFromEnv, pageFaults, watchContext, whyCovered } = await import("../verify/lib/browser.mjs");
 
 const VERIFY = new URL("../verify/", import.meta.url);
 
@@ -85,6 +85,32 @@ test("goto and reload return once a position page is shown, and at once with { s
   assert.equal(await covered(), true, "{ shown: false } returns with the page covered");
   await page.reload();
   assert.equal(await covered(), false, "reload waits for the page to be shown");
+});
+
+test("a page that stays covered says whether its script ran, and what failed", async (t) => {
+  const site = await serve(t, (req, res) => {
+    if (req.url === "/chunk.js") return res.writeHead(403).end();
+    res.setHeader("content-type", "text/html");
+    const script = {
+      "/refused": '<script src="/chunk.js"></script>',
+      "/threw": '<script>setTimeout(() => { throw new Error("no such part"); })</script>',
+      "/stuck": "<script>setTimeout(() => { for (;;); }, 50)</script>",
+    }[req.url];
+    res.end(`<main data-page-wait="${req.url === "/threw" ? "run" : "html"}"></main>${script}`);
+  });
+  const { chromium: plain } = await import("playwright");
+  const browser = await plain.launch();
+  t.after(() => browser.close());
+  const said = async (at) => {
+    const page = await browser.newPage();
+    const seen = pageFaults(page);
+    await page.goto(site.origin + at);
+    await page.waitForTimeout(200);
+    return whyCovered(page, seen, 1000);
+  };
+  assert.match(await said("/refused"), /^its script never started; 403: http.*\/chunk\.js$/);
+  assert.equal(await said("/threw"), "its script ran, and a part of the page never came; error: no such part");
+  assert.equal(await said("/stuck"), "it did not answer in 1 s");
 });
 
 test("the request past the limit is not sent, and a new view starts a new count", async (t) => {

@@ -8,9 +8,11 @@
 //
 // The account is Compound V2 0x8888…8888 with only "Repay" kept (the filter's
 // word for repayments). Saved data shows only the first state, so this runs
-// live. The page is sampled every 250 ms from the filter's apply: in no sample
-// may the line stand beside a faded bar, the line must go within WAIT_S (180),
-// and then some bars, not all, are faded.
+// live. The read of the filter's matches is held HOLD_MS (3 s) before it is
+// sent, so the wait is there to see however fast the api answers. The page is
+// sampled every 250 ms from the filter's apply: in no sample may the line
+// stand beside a faded bar, the line must go within WAIT_S (180), and then
+// some bars, not all, are faded.
 //
 // Reads: one page view. By the code, the filter's apply sends one /api read,
 // the whole history read for the filter's matches (hooks/usePlacedTimeline.ts
@@ -35,6 +37,7 @@ const PAGE = process.env.PAGE ?? "/ethereum/compound-v2/0x8888882f8f843896699869
 const KEEP = process.env.KEEP ?? "Repay";
 const WAIT_S = Number(process.env.WAIT_S ?? 180);
 const API_MAX = Number(process.env.API_MAX ?? 22);
+const HOLD_MS = Number(process.env.HOLD_MS ?? 3000);
 const LINE = "All days shown until every match is loaded";
 const ORIGIN = new URL(BASE).origin;
 
@@ -45,14 +48,20 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } }
 const page = await ctx.newPage();
 let api = 0;
 let stopped = false;
+let applied = false;
+let held = 0;
 await page.route(
   (url) => url.origin === ORIGIN && url.pathname.startsWith("/api/"),
-  (route) => {
+  async (route) => {
     if (api >= API_MAX) {
       stopped = true;
       return route.abort();
     }
     api++;
+    if (applied && /\/timeline\/place$/.test(new URL(route.request().url()).pathname)) {
+      held++;
+      await new Promise((r) => setTimeout(r, HOLD_MS));
+    }
     return route.fallback();
   },
 );
@@ -104,6 +113,7 @@ if (keep.length === 0) {
   await browser.close();
   end();
 }
+applied = true;
 await keepOnly(
   page,
   keep.map((o) => o.key),
@@ -132,11 +142,11 @@ await page.waitForTimeout(1000);
 const last = await state();
 const withLine = samples.filter((x) => x.line);
 console.log(
-  `· ${samples.length} samples over ${((Date.now() - t0) / 1000).toFixed(1)} s, the line in ${withLine.length}; ${api} /api reads`,
+  `· ${samples.length} samples over ${((Date.now() - t0) / 1000).toFixed(1)} s, the line in ${withLine.length}; ${api} /api reads, ${held} held ${HOLD_MS} ms`,
 );
 
 if (withLine.length === 0)
-  skip("1. the first state", "the line never showed: every match was known at the apply, so the wait was not seen");
+  skip("1. the first state", `the line never showed, with ${held} read(s) of the matches held: the wait was not seen`);
 else {
   const bad = withLine.filter((x) => x.faded > 0);
   check(

@@ -52,6 +52,7 @@
 import { HeadingFilter, type HeadingFilterProps } from "@/components/shared/data-table/heading-filter";
 import { HeadingSearch, type HeadingSearchProps } from "@/components/shared/data-table/heading-search";
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight, EllipsisVertical } from "lucide-react";
 import {
@@ -327,28 +328,20 @@ export function DataTableRow({
 }
 
 /** The row's one focusable link, in foreground (the row's border is its cue).
- *  `prefetch`: off unless a table asks; `null` is Next's default, as a listing
- *  card's link takes (`ListingRowLink`). */
+ *  It never prefetches (`ListLink`). */
 export function DataTableRowLink({
   href,
   className = "",
-  prefetch = false,
   children,
   ...rest
-}: { href: string; className?: string; prefetch?: false | null; children: ReactNode } & Omit<
+}: { href: string; className?: string; children: ReactNode } & Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
   "href" | "children"
 >) {
   return (
-    <Link
-      href={href}
-      prefetch={prefetch}
-      data-row-link=""
-      className={`text-foreground outline-none ${className}`}
-      {...rest}
-    >
+    <ListLink href={href} data-row-link="" className={`text-foreground outline-none ${className}`} {...rest}>
       {children}
-    </Link>
+    </ListLink>
   );
 }
 
@@ -376,9 +369,7 @@ export function DataTableAmount({ amount, value, tag }: { amount: ReactNode; val
 /** A cell's cover: the row's link again, hidden from the keyboard and from a
  *  screen reader, under the cell's content. */
 function RowCover({ href }: { href: string }) {
-  return (
-    <Link href={href} prefetch={false} tabIndex={-1} aria-hidden data-row-cover="" className="absolute inset-0 z-0" />
-  );
+  return <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="absolute inset-0 z-0" />;
 }
 
 /** A body cell. `rowHeader` draws `<th scope="row">`; `sticky` pins it on

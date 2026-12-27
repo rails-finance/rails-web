@@ -6,6 +6,7 @@
 // row's keys (pool-focus-keys.ts).
 
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ArrowRight } from "lucide-react";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -39,7 +40,7 @@ export function PoolWalletList({ rows }: { rows: PoolWalletRow[] }) {
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" {...scoped.listProps}>
         {scoped.rows.map((r) => (
           <li key={r.key}>
-            <Link href={r.href} className={ROW} {...r.attrs}>
+            <ListLink href={r.href} className={ROW} {...r.attrs}>
               {r.sub ? (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{r.label}</span>
@@ -52,7 +53,7 @@ export function PoolWalletList({ rows }: { rows: PoolWalletRow[] }) {
                 className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                 aria-hidden="true"
               />
-            </Link>
+            </ListLink>
           </li>
         ))}
       </ul>

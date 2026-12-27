@@ -7,7 +7,7 @@
 // found the pools: Rails's index of the Vault's transfers, then the chain's logs. Under Focus (ui-jobs 557) a row stays when one
 // of its pool's tokens is in focus.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ArrowRight } from "lucide-react";
 import { Prov } from "@/components/shared/provenance";
 import { HeadingTip } from "@/components/shared/tip-label";
@@ -93,7 +93,7 @@ export function BalancerWalletList({ r, home }: { r: BalPositionsRead; home: str
               const w = walletRow(row);
               return (
                 <li key={row.pool} className="flex flex-col gap-1">
-                  <Link
+                  <ListLink
                     href={`${home}/position/${row.pool.toLowerCase()}/${r.wallet.toLowerCase()}`}
                     className={ROW}
                     data-balancer-pool-row={row.pool.toLowerCase()}
@@ -110,7 +110,7 @@ export function BalancerWalletList({ r, home }: { r: BalPositionsRead; home: str
                       className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                       aria-hidden="true"
                     />
-                  </Link>
+                  </ListLink>
                   {w.staked && (
                     <p
                       className="px-4 text-xs text-rb-500"
