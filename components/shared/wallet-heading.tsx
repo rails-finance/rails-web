@@ -428,7 +428,9 @@ function NewPositionHeading({
       <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
       <HeadingStack>
         <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
-          {face}
+          <span className="flex size-6 shrink-0 items-center" data-heading-face="">
+            {face}
+          </span>
           {address}
           {end}
         </div>

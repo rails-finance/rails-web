@@ -3628,6 +3628,27 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-header-compact] [data-stack-ground] {
   pointer-events: auto;
 }
+/* The facehash's box stays 24px and the drawing in it shrinks, so the row keeps
+   its height; what follows it moves in with no effect on the flow. */
+[data-heading-face] {
+  --face-lost: calc(8px * var(--stack-met, 0));
+}
+[data-heading-face] svg {
+  width: calc(24px - var(--face-lost));
+  height: calc(24px - var(--face-lost));
+}
+[data-heading-face] a {
+  position: relative;
+}
+[data-heading-face] a::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--face-lost) / -2);
+}
+[data-heading-face] + * {
+  position: relative;
+  left: calc(-8px * var(--stack-met, 0));
+}
 [data-stack-run] {
   flex: none;
   height: var(--stack-run, 0px);

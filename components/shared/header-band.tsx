@@ -253,6 +253,10 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
 /** How far under the stack the strip is when the stack's line fades, px. */
 const LEAVING = 48;
 
+/** The last of the first row's way to the top, over which it takes its stuck
+ *  form (`--stack-met`, 0 to 1), px. */
+const MEETING = 24;
+
 /** The position heading's rows, which stack as the page scrolls (Miles, 27 Dec
  *  2026): each `data-stack-row` sticks under the one before it as it meets it,
  *  at its own size, and the whole stack leaves together, pushed off by the
@@ -264,7 +268,9 @@ const LEAVING = 48;
  *  takes that margin back. The run's length past the rows is a filler the page
  *  takes back too, so the rows stand in the flow as the server drew them. The
  *  glass is one ground behind the stack, drawn once the page passes under the
- *  last row (`data-header-compact` on the heading's root). */
+ *  last row (`data-header-compact` on the heading's root). The first row's
+ *  facehash goes from 24px to 16px as the row meets the top, tied to the scroll
+ *  (Miles, 27 Dec 2026), within a row that keeps its height. */
 export function HeadingStack({ children }: { children: ReactNode }) {
   const panePage = usePanePage();
   const run = useRef<HTMLDivElement>(null);
@@ -308,8 +314,14 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     };
     let frame = 0;
     let length = NaN;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const place = () => {
       frame = 0;
+      const first = r.querySelector<HTMLElement>("[data-stack-row]");
+      if (first) {
+        const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - HEADING_STACK.top) / MEETING));
+        put(r, "--stack-met", `${still.matches ? Math.floor(met + 0.02) : Number(met.toFixed(3))}`);
+      }
       const from = f.getBoundingClientRect().top;
       const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
       const strip = dock?.nextElementSibling;
