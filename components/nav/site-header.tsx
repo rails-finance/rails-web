@@ -41,8 +41,8 @@ const HEAD = "[data-sticky-head]";
 /** The strip that docks, before it does. */
 const STRIP = "[data-pane-dock]";
 
-/** Writes the frame's end, the first head's top in the page, to the root's
- *  `--site-run`; with no head the variable goes and the frame runs the page.
+/** Writes the frame's height, from its place to the first head's top, to the
+ *  root's `--site-run`; with no head the frame runs to the page's end.
  *  A heading stands right under the header and pushes it off before the page
  *  passes beneath, so it wears no glass there (`data-site-led`).
  *  The profile control's frame ends at the strip (`--profile-run`). */
@@ -54,7 +54,10 @@ function useHeadRun() {
     const was: Record<string, string> = {};
     const measure = () => {
       frame = 0;
-      const top = document.body.getBoundingClientRect().top;
+      const page = document.body.getBoundingClientRect();
+      // Under a notice strip the frames begin at its foot.
+      const top = document.querySelector("[data-site-header-frame]")?.getBoundingClientRect().top ?? page.top;
+      const rest = top - page.top > 0.5 ? `${page.bottom - top}px` : "";
       const put = (name: string, run: string) => {
         if (run === (was[name] ?? "")) return;
         was[name] = run;
@@ -63,11 +66,11 @@ function useHeadRun() {
       };
       const head = [...document.querySelectorAll<HTMLElement>(HEAD)].find((h) => h.getClientRects().length > 0);
       root.toggleAttribute("data-site-led", !!head && !head.matches(STRIP));
-      put("--site-run", head ? `${Math.round(head.getBoundingClientRect().top - top)}px` : "");
+      put("--site-run", head ? `${Math.round(head.getBoundingClientRect().top - top)}px` : rest);
       const dock = document.querySelector<HTMLElement>(STRIP);
       const strip = dock?.nextElementSibling;
       const under = strip ? parseFloat(getComputedStyle(strip).marginTop) || 0 : 0;
-      put("--profile-run", dock ? `${dock.getBoundingClientRect().bottom + under - top}px` : "");
+      put("--profile-run", dock ? `${dock.getBoundingClientRect().bottom + under - top}px` : rest);
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -111,21 +114,24 @@ export function SiteHeader() {
   const isHome = useIsHome();
   return (
     <>
-      <div data-site-header-frame="" data-site-home={isHome ? "" : undefined}>
-        <i aria-hidden="true" data-site-header-sentinel="" />
-        <header data-anatomy="H2" data-site-header="" className="header-glass">
-          <div className="relative mx-auto h-full max-w-7xl">
-            <div data-brand-corner="">
-              <BrandToggle />
+      {/* Of no height: the frames, out of the flow, begin where it stands. */}
+      <div>
+        <div data-site-header-frame="" data-site-home={isHome ? "" : undefined}>
+          <i aria-hidden="true" data-site-header-sentinel="" />
+          <header data-anatomy="H2" data-site-header="" className="header-glass">
+            <div className="relative mx-auto h-full max-w-7xl">
+              <div data-brand-corner="">
+                <BrandToggle />
+              </div>
             </div>
-          </div>
-        </header>
-      </div>
-      <div data-profile-frame="" data-site-home={isHome ? "" : undefined}>
-        <div data-profile-stick="">
-          <div className="relative mx-auto max-w-7xl">
-            <div data-profile-corner="">
-              <ProfileMenu />
+          </header>
+        </div>
+        <div data-profile-frame="" data-site-home={isHome ? "" : undefined}>
+          <div data-profile-stick="">
+            <div className="relative mx-auto max-w-7xl">
+              <div data-profile-corner="">
+                <ProfileMenu />
+              </div>
             </div>
           </div>
         </div>

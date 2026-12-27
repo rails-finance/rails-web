@@ -3536,10 +3536,10 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 
 /* The site header (components/nav/site-header.tsx): a row `--site-bar-h`
-   tall at the page's top, which rises `--site-rise` and then sticks, on glass
+   tall at the page's top, under a notice strip where one stands, which rises `--site-rise` and then sticks, on glass
    with its hairline once stuck. It is sticky in a frame that ends at the
-   first sticky head in the content (`--site-run`, the head's top in the page),
-   so that head pushes it off; with none the frame runs the whole page. Below
+   first sticky head in the content (`--site-run`, the way from the row's place
+   to the head), so that head pushes it off; with none the frame runs the whole page. Below
    md a spacer holds the row's place in the flow; from md the column leaves
    its first 61px free for it. */
 :root {
@@ -3558,7 +3558,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 [data-site-header-frame] {
   position: absolute;
-  inset: 0 0 auto;
+  inset: auto 0;
   z-index: 40;
   height: var(--site-run, 100%);
   pointer-events: none;
@@ -3588,7 +3588,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
    as tall as the heading's stack, so the strip pushes both off at once. */
 [data-profile-frame] {
   position: absolute;
-  inset: 0 0 auto;
+  inset: auto 0;
   z-index: 40;
   height: var(--profile-run, 100%);
   pointer-events: none;
@@ -4107,13 +4107,14 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   --pane-room: var(--pane-duck);
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
-/* Beside the pane, the word of the row at the line is level with the pane's
-   title, at rest and docked: the pane stands 12px nearer the strip once docked,
-   and so does the line. The row before the place passes half under the strip. */
+/* Beside the pane, two places: at rest the first row's word is level with the
+   pane's title; docked, the frame of the row at the line has its top on the
+   pane's card, one line of title over it (Miles, 27 Dec 2026). The first row
+   stays chosen until the next one reaches the line. */
 @media (min-width: 768px) {
   :root {
-    --pane-duck: 2.375rem;
-    --pane-room: calc(var(--pane-duck) - var(--pane-gap));
+    --pane-duck: 6.5625rem;
+    --pane-room: 1.625rem;
   }
 }
 /* That room, whose height pane-scroll.tsx reads. */

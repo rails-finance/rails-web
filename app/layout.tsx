@@ -202,14 +202,14 @@ export default function RootLayout({
                 chooser and the home directory carry the notes without DEPTH. */}
             <BetaProvider notes={betaNotes()}>
               <NavigationProgress />
+              {/* Renders only on a route inside an unlaunched explorer, or on an
+                unlaunched chain's coverage page — nothing at all elsewhere.
+                Mounted here so no such route can be missed. The site header starts under it. */}
+              <WorkInProgressStrip />
               <SiteHeader />
               {/* The wallet panel (search and bookmarks): one instance, opened
                 from the site header's glyph and `/`. */}
               <WalletPanel />
-              {/* Renders only on a route inside an unlaunched explorer, or on an
-                unlaunched chain's coverage page — nothing at all elsewhere.
-                Mounted here so no such route can be missed. */}
-              <WorkInProgressStrip />
               {children}
               {/* The floating feedback button, on every page (ui-jobs 769). */}
               <FeedbackButton />

@@ -2,8 +2,8 @@
 
 // The timeline's scroll beside a pane (event-pane.tsx): the row at the line
 // is the page's place, and its day the strip's and the charts'. The line
-// stands under the docked strip, level with the pane's title, and the row before
-// the place passes under it (globals.css, `--pane-duck`). The reader's scroll is read. By wheel
+// stands one row and more under the docked strip, level with the pane's card, so
+// the row before the place stands whole (globals.css, `--pane-duck`). The reader's scroll is read. By wheel
 // or touch it settles on a near row by the browser's own snapping; a key's
 // scroll and one this module makes never snap.
 // One thing leads at a time. A drag on the strip moves the list, and the
