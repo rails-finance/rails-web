@@ -199,11 +199,9 @@ const EULER_MARK: Glyph = {
   ],
 };
 
-// Polaris's mark is a four-point star with concave sides (the site's own
-// favicon, a white PNG). Redrawn as one closed path — four cubic curves
-// bowing inward between the points — so it paints in currentColor like every
-// other glyph rather than shipping a white bitmap that vanishes on the
-// light theme.
+// Polaris's mark is a four-point star with concave sides (the site's
+// favicon, a white PNG), redrawn as one closed path of four cubic curves so
+// it paints in currentColor.
 const POLARIS_MARK: Glyph = {
   viewBox: "0 0 100 100",
   inset: 0.08,

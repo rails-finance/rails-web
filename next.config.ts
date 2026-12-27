@@ -154,6 +154,7 @@ const LEGACY_EXPLORER_PATHS: [string, string][] = [
   // Polaris never had a pre-0016 path; the row exists because check:routes
   // wants every explorer forwarded from its bare slug, and a bare /polaris is
   // the address anyone will guess.
+  // Its bare address has a temporary rule ahead of this one (`redirects`).
   ["/polaris", "/sepolia/polaris"],
   ["/polaris-testnet", "/sepolia/polaris-testnet"],
   ["/pwn", "/ethereum/pwn"],

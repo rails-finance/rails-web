@@ -4,7 +4,7 @@
 // roster entry, the wallet's rows and the redirects together, and takes the
 // August testnet off the lists.
 //
-// Its addresses come from Polaris's own published list, written out below:
+// Its addresses come from Polaris's published list, written out below:
 // next.config.ts loads this file, so it imports types alone.
 
 import type { PolarisContracts } from "@/lib/polaris/contracts";

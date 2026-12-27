@@ -9,7 +9,7 @@ import { POLARIS_2026_08, POLARIS_LISTED, POLARIS_TESTNET } from "@/lib/polaris/
 import { polarisApiUrl, requestedPolarisDeployment } from "@/lib/polaris/reads";
 import { artworkAddress, polarisRingedToken } from "@/lib/polaris/token-rings";
 import { polaris as family } from "@/lib/wallet/families/polaris";
-import { moduleOnWallet } from "@/lib/wallet/read-wallet";
+import { moduleOnWallet, rowOnWallet } from "@/lib/wallet/read-wallet";
 import { CLOSED_PATHS } from "@/lib/shared/crawl-rules";
 import { coverageExplorers, COVERAGE_NOTES, DEPTH, VIEW_NOTES } from "@/lib/shared/coverage";
 import { STANDARD } from "@/lib/shared/standard";
@@ -47,6 +47,7 @@ export {
   protocolForSession,
   protocolIconSrc,
   requestedPolarisDeployment,
+  rowOnWallet,
   STANDARD,
   VIEW_NOTES,
 };

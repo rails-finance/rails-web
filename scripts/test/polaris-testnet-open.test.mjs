@@ -2,8 +2,7 @@
 // its states are built here: empty, no list, address or redirect names the
 // testnet; filled, its pages, roster entry, wallet rows, redirects and icons
 // open together, and the August testnet goes off the lists with its pages kept.
-// Whichever way the file stands, both are tested. The filled addresses are
-// made up.
+// The filled addresses are made up.
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -83,6 +82,7 @@ test("empty, nothing names the new testnet and August stays listed", async () =>
   assert.ok(!JSON.stringify([m.PROTOCOLS, m.CLOSED_PATHS, await m.nextConfig.redirects()]).includes("polaris-testnet"));
   assert.equal(m.family.summaryFamily, "polaris");
   assert.ok(m.moduleOnWallet(m.family));
+  assert.equal(m.rowOnWallet({ chain: "sepolia", family: "polaris" }), true);
   assert.equal(m.POLARIS_2026_08.lifecycle.next, undefined);
   assert.equal(m.getTokenContract("pETH", 11155111), m.POLARIS_2026_08.contracts.tokens.peth);
   assert.equal(m.requestedPolarisDeployment(new URLSearchParams("deployment=sepolia-made-up")), null);
@@ -111,6 +111,8 @@ test("filled, the testnet opens everywhere at once", async () => {
 
   assert.equal(m.family.summaryFamily, "polaris-testnet");
   assert.ok(m.moduleOnWallet(m.family), "the wallet page reads its rows");
+  assert.equal(m.rowOnWallet({ chain: "sepolia", family: "polaris-testnet" }), true);
+  assert.equal(m.rowOnWallet({ chain: "sepolia", family: "polaris" }), false, "August's stored rows are not counted");
   assert.deepEqual(m.POLARIS_2026_08.lifecycle.next, { href: NEW, text: "Open the new testnet" });
   assert.match(m.polarisApiUrl(d, "markets"), /deployment=sepolia-made-up$/);
   assert.equal(m.requestedPolarisDeployment(new URLSearchParams("deployment=sepolia-made-up")), d);
