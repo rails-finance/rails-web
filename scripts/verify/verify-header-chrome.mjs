@@ -414,6 +414,53 @@ console.log("[the position heading and its stack]");
   await p.close();
 }
 
+// ── A page with no timeline strip: on a phone the heading scrolls away ──
+// Nothing would push the stack off there, so below 768px the heading and the
+// profile control scroll with the page, and no room is left under it; from
+// 768px they stick (Miles, 27 Dec 2026). A sample with no events draws no strip.
+const NO_STRIP_PAGE = `/ethereum/morpho/${"f1c7".repeat(16)}-0x${"3".repeat(40)}?fixture=supply`;
+console.log("[the heading on a page with no strip]");
+{
+  const p = await browser.newPage({ viewport: { width: 390, height: 500 } });
+  for (const width of [390, 768]) {
+    await p.setViewportSize({ width, height: 500 });
+    await p.goto(BASE + NO_STRIP_PAGE, { waitUntil: "load" });
+    await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+    await p.evaluate(() => window.scrollTo(0, 300));
+    await p.waitForTimeout(600);
+    const got = await p.evaluate(() => {
+      const foot = (el) => (el ? Math.round(el.getBoundingClientRect().bottom) : null);
+      return {
+        strip: !!document.querySelector("[data-pane-dock]"),
+        scrolled: Math.round(window.scrollY),
+        free: document.documentElement.hasAttribute("data-heading-free"),
+        rows: [...document.querySelectorAll("[data-heading-stack] [data-stack-row]")].map(foot),
+        profile: foot(document.querySelector("[data-profile-corner]")),
+        // What the page scrolls past its own foot.
+        spare: document.documentElement.scrollHeight - Math.round(document.body.getBoundingClientRect().height),
+      };
+    });
+    const at = `a page with no strip @${width}`;
+    check(
+      !got.strip && got.scrolled === 300 && got.rows.length === 3,
+      `${at}: scrolled 300px (${JSON.stringify(got)})`,
+    );
+    if (width < 768) {
+      check(got.free, `${at}: the heading does not stick`);
+      check(
+        got.rows.every((y) => y <= 0) && got.profile <= 0,
+        `${at}: the heading and the profile control have scrolled away (${got.rows}, ${got.profile})`,
+      );
+      check(got.spare <= 1, `${at}: no room is left under the page (${got.spare}px)`);
+    } else
+      check(
+        !got.free && got.rows.every((y) => y > 0) && got.profile > 0,
+        `${at}: the heading and the profile control stay (${got.rows}, ${got.profile})`,
+      );
+  }
+  await p.close();
+}
+
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as

@@ -326,6 +326,9 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       if (free) {
         put(root, "--header-stuck-h", "0px");
         put(r, "--stack-met", "0");
+        // A run measured while it stuck would leave room under a shorter page.
+        put(r, "--stack-run", "0px");
+        length = NaN;
         head?.removeAttribute("data-header-compact");
         return;
       }
