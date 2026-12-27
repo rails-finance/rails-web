@@ -61,13 +61,23 @@ test("a page says its history was not read by retryHistory alone", () => {
   const files = globSync(["app/**/*.tsx", "components/**/*.tsx"], { cwd: root });
   const wrong = files.filter((f) => {
     const src = readFileSync(root + f, "utf8");
-    const at = src.search(/^ *emptyLabel[=:]/m);
-    if (at < 0) return false;
-    // The prop's line, and the lines indented under it.
-    const [first, ...rest] = src.slice(at).replace(/^\n/, "").split("\n");
-    const indent = first.search(/\S/);
-    const end = rest.findIndex((l) => l.search(/\S/) <= indent);
-    return [first, ...rest.slice(0, end)].join("\n").includes("<IndexNotice");
+    // The line it starts on, and the lines indented under it.
+    const block = (at) => {
+      const [first, ...rest] = src.slice(at).split("\n");
+      const indent = first.search(/\S/);
+      const end = rest.findIndex((l) => l.trim() !== "" && l.search(/\S/) <= indent);
+      return [first, ...rest.slice(0, end < 0 ? rest.length : end)].join("\n");
+    };
+    const names = (text) => new Set(text.match(/\b[A-Za-z_]\w*\b/g));
+    // The names a notice is held in, in this file.
+    const held = [...src.matchAll(/^ *(?:const|let) (\w+)\b.*$/gm)]
+      .filter((m) => !/=>|\bfunction\b/.test(m[0]))
+      .filter((m) => block(m.index).includes("<IndexNotice"))
+      .map((m) => m[1]);
+    return [...src.matchAll(/^ *emptyLabel[=:]/gm)].some((m) => {
+      const text = block(m.index);
+      return text.includes("<IndexNotice") || held.some((n) => names(text).has(n));
+    });
   });
   assert.ok(files.length > 100);
   assert.deepEqual(wrong, []);

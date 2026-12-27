@@ -1492,6 +1492,22 @@ function ChainTruthTimelineBody({
     if (eventIdIn(window.location.pathname) !== landingId) return;
     if (tl.sortedEvents.some((e) => e.id === landingId)) startLanding(landingId);
   }, [landingId, landingNotFoundId, landingFailedId, tl.sortedEvents, startLanding]);
+  // "Try again" that reads the history brings new rows, and the event is looked
+  // for in them. Until they come it stays "could not be read".
+  const unreadRows = useRef<BaseActivityEvent[] | null>(null);
+  useEffect(() => {
+    if (retryHistory) {
+      unreadRows.current = tl.sortedEvents;
+      if (landingNotFoundId) {
+        setLandingFailedId(landingNotFoundId);
+        setLandingNotFoundId(null);
+      }
+      return;
+    }
+    if (!unreadRows.current || unreadRows.current === tl.sortedEvents) return;
+    unreadRows.current = null;
+    if (landingFailedId) startLanding(landingFailedId);
+  }, [retryHistory, tl.sortedEvents, landingNotFoundId, landingFailedId, startLanding]);
   const emptyWords = <EmptyHistory retry={retryHistory} label={emptyLabel} />;
   // A history that was not read cannot say the event is not in it, however the
   // landing ended.
