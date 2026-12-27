@@ -131,6 +131,28 @@ const EXPECTED = {
     table("liquity-v1-deposit", false, ["≈ $80.4K", "≈ $1.72K", "", "Open"]),
     table("liquity-v1-stake", false, ["", "≈ $267", "", "Open"]),
   ],
+  // Every Ebisu branch was shut down and its pool emptied: no dollars, no ratio.
+  ebisu: [
+    table(
+      "ebisu",
+      false,
+      ["—", "≈ $61K", "", "Shut down"],
+      ["—", "≈ $41K", "", "Shut down"],
+      ["Peak collateral", "Peak debt", "", "Closed"],
+    ),
+    table("fork-deposit", false, ["", "", "", "Shut down"], ["Deposited", "Collateral paid in", "", "Closed"]),
+  ],
+  asymmetry: [
+    table(
+      "asymmetry",
+      true,
+      ["≈ $31.8K", "≈ $27.4K", "86.2%", "Open"],
+      ["≈ $98.1K", "≈ $71K", "72.4%", "Open"],
+      ["≈ $205K", "≈ $120K", "58.6%", "Open"],
+      ["Peak collateral", "Peak debt", "—", "Closed"],
+    ),
+    table("fork-deposit", false, ["", "", "", "Open"], ["Deposited", "Collateral paid in", "", "Closed"]),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {
