@@ -15,6 +15,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
+import { LandingRowContext } from "@/hooks/useOnEventPage";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent, type FluidContext } from "@/lib/shared/types/event-shape";
@@ -214,11 +215,9 @@ export default function FluidPositionView({
   // operation's opening or round trip was.
   const siblingsByTx = useMemo(() => groupEventsByTx(fluidEvents), [fluidEvents]);
   const merged = useMemo(() => fluidRows(fluidEvents), [fluidEvents]);
-  // The page of an event that stands in another's row lists every event.
+  // An event that stands in another's row opens the page on that row.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = eventId != null;
-  const inRow = eventId != null && merged.rowOf.has(decodeEventId(eventId));
-  const rows = inRow ? fluidEvents : merged.rows;
+  const landingRow = eventId != null ? (merged.rowOf.get(decodeEventId(eventId)) ?? null) : null;
   const historyComplete = historyWindow.state === "whole";
   const { life } = useMemo(
     () => fluidLifeOf(fluidEvents, historyComplete, view?.status === "open"),
@@ -230,7 +229,7 @@ export default function FluidPositionView({
   const vaultType = fluidEvents[0]?.context.data.vaultType ?? chain?.vaultType ?? null;
   const poolShares = vaultType != null && vaultKindOf(vaultType) !== "t1";
 
-  const tl = useTimelineEvents(rows, {
+  const tl = useTimelineEvents(merged.rows, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fluid-${nftId}`,
     protocolKey: "fluid",
@@ -426,9 +425,10 @@ export default function FluidPositionView({
       priceReason={ORACLE_USD_REASON.fluid}
       closed={closed}
       closing={closing}
-      // The overview's menu holds the exports; an event page draws no Tools.
+      // The overview's menu holds the exports.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -453,74 +453,74 @@ export default function FluidPositionView({
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";
   const owed = chain?.borrowExact ?? view?.settled?.borrow ?? view?.debtNet;
   return (
-    <FluidPositionPage
-      nftId={nftId}
-      view={view}
-      chain={chain}
-      heading={topRow}
-      overview={
-        view ? (
-          <FluidFirstView
-            v={view}
-            chain={chain}
-            chainPending={!chainSettled}
-            events={fluidEvents}
-            historyComplete={historyComplete}
-            priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
-            pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <FirstViewMenuRows
-                      noun={noun}
-                      status={{ key: status, word: W.statusWord[status], tone: STATUS_TONE[status] }}
-                      wallet={view.owner}
-                      id={{ full: nftId, short: shortPositionId(nftId) }}
-                      pagePath={`/ethereum/fluid/${nftId}`}
-                      identityText={identityText}
-                      name={name}
-                    >
-                      <ToolsMenuItem
-                        icon={<ImageIcon size={16} />}
-                        title={W.menu.nft}
-                        subtitle={W.menu.nftSub}
-                        href={`https://opensea.io/item/ethereum/${FLUID_ADDRESSES.VAULT_FACTORY}/${nftId}`}
-                        offsite
-                        item="nft"
-                      />
-                    </FirstViewMenuRows>
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
-        )
-      }
-      positionNotice={
-        view && (
-          <FluidPositionNotice
-            owes={!closed && (fluidUnscaled(owed) || fluidLegHolds(owed, chain || view.settled ? "chain" : "flows"))}
-            chain={chain}
-            settled={chainSettled}
-          />
-        )
-      }
-      onEventPage={onEventPage}
-      unnumbered={inRow}
-      siblingsByTx={siblingsByTx}
-      mintOf={merged.mintOf}
-      sheet={sheetFacts}
-      poolShares={poolShares}
-      flows={flows}
-      tl={tl}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
-    />
+    <LandingRowContext.Provider value={landingRow}>
+      <FluidPositionPage
+        nftId={nftId}
+        view={view}
+        chain={chain}
+        heading={topRow}
+        overview={
+          view ? (
+            <FluidFirstView
+              v={view}
+              chain={chain}
+              chainPending={!chainSettled}
+              events={fluidEvents}
+              historyComplete={historyComplete}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <FirstViewMenuRows
+                        noun={noun}
+                        status={{ key: status, word: W.statusWord[status], tone: STATUS_TONE[status] }}
+                        wallet={view.owner}
+                        id={{ full: nftId, short: shortPositionId(nftId) }}
+                        pagePath={`/ethereum/fluid/${nftId}`}
+                        identityText={identityText}
+                        name={name}
+                      >
+                        <ToolsMenuItem
+                          icon={<ImageIcon size={16} />}
+                          title={W.menu.nft}
+                          subtitle={W.menu.nftSub}
+                          href={`https://opensea.io/item/ethereum/${FLUID_ADDRESSES.VAULT_FACTORY}/${nftId}`}
+                          offsite
+                          item="nft"
+                        />
+                      </FirstViewMenuRows>
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+          )
+        }
+        positionNotice={
+          view && (
+            <FluidPositionNotice
+              owes={!closed && (fluidUnscaled(owed) || fluidLegHolds(owed, chain || view.settled ? "chain" : "flows"))}
+              chain={chain}
+              settled={chainSettled}
+            />
+          )
+        }
+        siblingsByTx={siblingsByTx}
+        mintOf={merged.mintOf}
+        sheet={sheetFacts}
+        poolShares={poolShares}
+        flows={flows}
+        tl={tl}
+        retryHistory={tailFailed ? retryTail : undefined}
+      />
+    </LandingRowContext.Provider>
   );
 }

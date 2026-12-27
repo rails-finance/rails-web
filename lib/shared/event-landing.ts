@@ -1,0 +1,60 @@
+// The position pages an event's address opens (rails-ops TO-DO-ui-jobs 1204):
+// the position with that event chosen, in place of a page of its own. A family
+// joins by its route here, once its page is on the shared layout.
+//
+// Pure: imports nothing through `@/`, so scripts/test/event-landing.test.mjs
+// runs it.
+
+/** The position routes, as scripts/check-shared-pages.mjs names them; its check
+ *  holds the two lists to each other. A `[part]` is any one segment, so a route
+ *  below one of these (`aave-v3/vaults/…`) is not taken for it. */
+export const LANDING_ROUTES: readonly string[] = [
+  "ethereum/aave-v3/[wallet]",
+  "ethereum/aave-v4/spoke/[spoke]/[wallet]",
+  "ethereum/alchemix/[lineKey]/[tokenId]",
+  "ethereum/asymmetry/[collateralType]/[troveId]",
+  "ethereum/compound-v2/[wallet]",
+  "ethereum/compound-v3/[market]/[wallet]",
+  "ethereum/dolomite/[owner]/[accountNumber]",
+  "ethereum/ebisu/[collateralType]/[troveId]",
+  "ethereum/fluid/[nft]",
+  "ethereum/frankencoin/[position]",
+  "ethereum/fx/[position]",
+  "ethereum/lido-lend/[positionId]",
+  "ethereum/liquity-v1/[wallet]",
+  "ethereum/liquity-v2/trove/[collateralType]/[troveId]",
+  "ethereum/llamalend/[controller]/[user]",
+  "ethereum/makerdao/[vault]",
+  "ethereum/moonwell/[wallet]",
+  "ethereum/morpho/[positionId]",
+  "ethereum/sky-savings/[holder]",
+  "ethereum/spark/[wallet]",
+  "sepolia/polaris/[market]/[id]",
+];
+
+/** Polaris's pages at the depth of its CDP's: two keep their event pages, and
+ *  the map has none. */
+const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans|map)\//;
+
+const LANDS = LANDING_ROUTES.map((route) => new RegExp(`^/${route.replace(/\[\w+\]/g, "[^/]+")}(/event/[^/]+)?/?$`));
+
+/** Whether an event's address under this path opens the position's page. The
+ *  same for the position's address, which the page takes once another event is
+ *  chosen. */
+export const eventLands = (pathname: string | null): boolean =>
+  pathname != null && !BESIDE.test(pathname) && LANDS.some((route) => route.test(pathname));
+
+/** The meta tag an event's page names its position's title in, for the tab once
+ *  the address is the position's (lib/shared/page-metadata.ts). */
+export const POSITION_TITLE = "rails:position-title";
+
+/** The event an address names, decoded; null on any other. */
+export function eventIdIn(address: string): string | null {
+  const id = /\/event\/([^/?#]+)/.exec(address)?.[1];
+  if (id == null) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
+}

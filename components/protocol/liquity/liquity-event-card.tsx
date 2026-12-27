@@ -1,6 +1,5 @@
 "use client";
 
-import { useContext } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
@@ -13,7 +12,7 @@ import { LiquityRedeemerNote, useLiquityCells } from "./liquity-cells";
 import { boldPriceChip } from "@/lib/liquity-v2/bold-event-price";
 import { isGroupedExplanation, LiquityEventExplainer, LiquityExplainerTeaser } from "./liquity-event-explainer";
 import { useLiquityEventMarkdown, useLiquityEventProse } from "./event-prose-render";
-import { EventMarkdownContext, EventPageContext } from "@/components/shared/event-page-aside";
+import { EventMarkdownContext } from "@/components/shared/event-page-aside";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { claimableCollProv, eventGasProv, eventPriceProv, redemptionPlProv } from "@/lib/liquity/event-provenance";
 import { eventPriceTitle } from "@/lib/liquity/trove-page-words";
@@ -21,7 +20,6 @@ import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { LiquityLedgerProvider } from "@/components/protocol/liquity-family/liquity-ledger";
 import { liquityAccrualLabel } from "@/lib/liquity/event-ledgers";
 import { useEventShareHref } from "@/components/shared/event-share-context";
-import { LedgerOpenContext } from "@/components/shared/event-ledger";
 import { L2_WORDS } from "@/lib/liquity/event-templates";
 
 export interface LiquityEventCardProps {
@@ -46,9 +44,6 @@ export function LiquityEventCard({
   eventNumber,
   currentPrice,
 }: LiquityEventCardProps) {
-  // The event page's card (rails-ops TO-DO-ui-jobs 236): its ledgers open
-  // with no toggles, and the column reads the Copy for LLM build.
-  const page = useContext(EventPageContext) != null;
   const ctx = event.context.data;
   const wallet = event.wallet;
   const prose = useLiquityEventProse(event, previousEvent, currentPrice);
@@ -138,9 +133,8 @@ export function LiquityEventCard({
     previousEvent,
   });
 
-  // The timeline's head is words (ui-jobs 367); the event page's card keeps
-  // the head its title states.
-  const head = useLiquityHeadSpec(ctx, coords, page ? "title" : "row", wallet);
+  // The timeline's head is words (ui-jobs 367).
+  const head = useLiquityHeadSpec(ctx, coords, "row", wallet);
   const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? event.txHash : undefined);
   const caption = liquityT1Caption(liquityT1Words(ctx, { wallet, surplusClaimed: claim }));
   const received =
@@ -180,7 +174,11 @@ export function LiquityEventCard({
       ) : undefined,
     price,
     explainer: {
-      body: <LiquityEventExplainer prose={prose} ctx={ctx} coords={coords} eventId={event.id} />,
+      body: (
+        <div data-anatomy="T9·liquity">
+          <LiquityEventExplainer prose={prose} ctx={ctx} coords={coords} eventId={event.id} />
+        </div>
+      ),
       first:
         prose.L4.length > 0 ? (
           <LiquityExplainerTeaser prose={prose} ctx={ctx} coords={coords} eventId={event.id} />
@@ -191,11 +189,5 @@ export function LiquityEventCard({
   };
 
   const card = <EventCard slots={slots} avatar={avatarOverride ?? avatarSlot} />;
-  return page ? (
-    <LedgerOpenContext.Provider value>
-      <EventMarkdownContext.Provider value={buildMarkdown}>{card}</EventMarkdownContext.Provider>
-    </LedgerOpenContext.Provider>
-  ) : (
-    card
-  );
+  return <EventMarkdownContext.Provider value={buildMarkdown}>{card}</EventMarkdownContext.Provider>;
 }

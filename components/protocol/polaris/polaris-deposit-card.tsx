@@ -257,7 +257,7 @@ export function polarisDepositSlots(
       id: "pending-peth",
       label: "Pending pETH",
       labelTip:
-        "What the next deposit, withdrawal or claim pays the deposit in pETH: the pETH liquidations have paid it since the last one, and what earlier ones left unclaimed.",
+        "What the next deposit, withdrawal or claim pays the deposit in pETH: the pETH liquidations have paid it since the last, and what earlier ones left unclaimed.",
       value: now ? (
         <Prov info={spLiveProv("pendingPeth", m)}>
           <RawFigure raw={now.pendingPeth} symbol={PETH.symbol} />
@@ -285,7 +285,7 @@ export function polarisDepositSlots(
   if (lifetime) {
     left.push({
       id: "recorded",
-      label: "When last changed",
+      label: "At the last deposit, withdrawal or claim",
       tip: `The ${s} the deposit held after the last deposit, withdrawal or claim.`,
       asset: { symbol: s, address: stable.address },
       value: (
@@ -310,7 +310,7 @@ export function polarisDepositSlots(
   if (now)
     right.push({
       id: "burned-since",
-      label: "Burned by liquidations since",
+      label: "Burned by liquidations",
       tip: `${s} liquidations have used from the deposit since the last deposit, withdrawal or claim, in exchange for the pETH pending. The next one writes it.`,
       asset: { symbol: s, address: stable.address },
       value: (

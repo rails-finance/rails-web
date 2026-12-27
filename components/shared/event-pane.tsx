@@ -30,7 +30,6 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { TryAgain } from "@/components/shared/try-again";
 import {
   FLOWS_PARTS,
@@ -52,6 +51,11 @@ import {
   type FigureTab,
 } from "@/lib/shared/figure-tabs";
 import { ArrowUpRight } from "lucide-react";
+import { useChainId } from "@/lib/shared/chain-context";
+import { ShareEvent } from "@/components/shared/event-share";
+import { chainMeta, explorerUrl } from "@/lib/shared/chains";
+import { eventIdIn } from "@/lib/shared/event-landing";
+import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { EventView } from "@/components/shared/event-view";
@@ -74,6 +78,8 @@ export type PaneSlot =
   | "dockNote"
   | "scrubber"
   | "title"
+  | "party"
+  | "copies"
   | "chart"
   | "activity"
   | "explanation"
@@ -82,7 +88,7 @@ export type PaneSlot =
   | "more";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
- *  and last moments, and a single event's transaction, moment and page. */
+ *  and last moments, and a single event's transaction, moment, block and address. */
 export interface PanePlace {
   lo: number;
   hi: number;
@@ -90,6 +96,7 @@ export interface PanePlace {
   uncounted?: true;
   tx: string | null;
   ts: number | null;
+  block: number | null;
   href: string | null;
   /** Unix seconds. */
   from: number;
@@ -184,6 +191,8 @@ interface PaneState {
   riskChart: boolean;
   /** The price chart under Risk was asked for before the history was read. */
   riskAsked: boolean;
+  /** The event a link opened the page on, once the list stands on it. */
+  landed: string | null;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -217,6 +226,8 @@ export interface EventPane {
   /** Puts an event's row at the line, for a link that landed on it, and holds
    *  it there while the page above settles. */
   land: (eventId: string) => void;
+  /** Chooses an event by its id, wherever the timeline keeps it. */
+  choose: (eventId: string) => void;
   get: () => PaneState;
   /** `tab` asks for a tab. */
   set: (patch: Partial<Omit<PaneState, "asked">>) => void;
@@ -253,6 +264,7 @@ function createPane(still = false): EventPane {
     figureHeld: null,
     sheetCol: "usd",
     eventSeen: still,
+    landed: null,
     synced: false,
     riskChart: false,
     riskAsked: false,
@@ -279,6 +291,7 @@ function createPane(still = false): EventPane {
     seekCard: () => {},
     step: () => {},
     land: () => {},
+    choose: () => {},
     get: () => state,
     set: (patch) => {
       const asked = patch.tab ?? state.asked;
@@ -355,12 +368,14 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
       // The link has the tab that stands; the visit keeps the one asked for.
       const stands = openFigureTab(pane.get());
       // The pane is set as the page scrolls too.
-      const now = `${tab} ${asked} ${figureTab} ${stands}`;
+      const { pathname, search, hash } = window.location;
+      const now = `${tab} ${asked} ${figureTab} ${stands} ${pathname}`;
       if (written === now) return;
       written = now;
       holdFigureTab(figureTab);
-      const { pathname, search, hash } = window.location;
-      const next = figureTabSearch(search, tab === "figures" && asked === tab ? stands : null);
+      // An event's address opens on its figures and need not say so.
+      const own = stands === "overview" && eventIdIn(pathname) != null;
+      const next = figureTabSearch(search, tab === "figures" && asked === tab && !own ? stands : null);
       // The query is written again only where the tab in it changed.
       if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
         window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
@@ -732,16 +747,19 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           <Slot name="place" pane={pane} />
         </div>
         {/* The event's word, the same whichever card is in view. */}
-        <h3
-          className="h-13 truncate pt-2.5 text-xl font-semibold leading-7 text-foreground"
-          data-pane-heading=""
-          data-anatomy="Z3.5"
-          data-prov-exempt=""
-        >
-          <span hidden={!!before}>
-            <Slot name="title" pane={pane} />
-          </span>
-        </h3>
+        <div className="flex h-13 items-baseline gap-2.5 pt-2.5">
+          <h3
+            className="min-w-0 truncate text-xl font-semibold leading-7 text-foreground"
+            data-pane-heading=""
+            data-anatomy="Z3.5"
+            data-prov-exempt=""
+          >
+            <span hidden={!!before}>
+              <Slot name="title" pane={pane} />
+            </span>
+          </h3>
+          <Slot name="party" pane={pane} hidden={!!before} />
+        </div>
       </div>
       <SwipeCards
         cards={tabs.map((t) => ({ key: t.key, node: cards[t.key] }))}
@@ -896,6 +914,7 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
               <Slot name="title" pane={pane} />
             </span>
           </h2>
+          <Slot name="party" pane={pane} hidden={!!before} />
           <Slot name="place" pane={pane} />
         </>
       }
@@ -961,25 +980,38 @@ export function StandingSlot() {
   return pane && <Slot name="standing" pane={pane} />;
 }
 
-/** The pane's foot, the same under every tab: the event's transaction and its
- *  page at the left, which a run has none of, and its number at the right. */
+/** The pane's foot, the same under every tab: the event's transaction, its
+ *  block and its share button at the left, which a run has none of, and its
+ *  number at the right. What does not fit goes to a second line. */
 function PaneFoot() {
+  const pane = useEventPane();
   const at = useEventPaneState((s) => s.at);
+  const chainId = useChainId();
   return (
     <div data-pane-foot="" data-anatomy="Z3.2" data-prov-exempt="">
-      {at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
-      {at?.href && (
-        <Link
-          href={at.href}
-          className="focus-ring relative inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-rb-500 after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] hover:text-foreground"
-          aria-label="Open event page"
-          data-place-event-page=""
-        >
-          <span data-foot-word="wide">Open event page</span>
-          <span data-foot-word="narrow">Event page</span>
-          <ArrowUpRight size={14} aria-hidden />
-        </Link>
+      {at?.tx && (
+        <span className="inline-flex items-center gap-2.5">
+          <TxHashCell key={at.tx} txHash={at.tx} />
+          <a
+            href={explorerUrl(chainId, "tx-logs", at.tx)}
+            target="_blank"
+            rel="noopener"
+            aria-label={W.view_explorer(chainMeta(chainId).explorerName)}
+            title={W.view_explorer(chainMeta(chainId).explorerName)}
+            className="focus-ring relative inline-flex rounded-sm text-[var(--text-external)] after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']"
+            data-event-explorer=""
+          >
+            <ArrowUpRight size={14} aria-hidden />
+          </a>
+        </span>
       )}
+      {at?.block != null && (
+        <span className="whitespace-nowrap text-rb-500" data-event-block={at.block}>
+          {W.block_number(at.block)}
+        </span>
+      )}
+      {at?.href && <ShareEvent key={at.href} href={at.href} />}
+      {pane && at?.href && <Slot name="copies" pane={pane} />}
       <PlaceCount className="ml-auto" />
     </div>
   );

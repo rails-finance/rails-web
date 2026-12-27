@@ -34,7 +34,6 @@ import {
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { MAPLE_FOLDER_REGISTER, MAPLE_QUEUE_FILL_RUNS } from "@/lib/maple/timeline-runs";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { useMountedNow } from "@/hooks/useMountedNow";
@@ -625,7 +624,7 @@ export default function MaplePositionView({
                   off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
-                emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+                retryHistory={tailFailed ? retryTail : undefined}
                 // The queued export (rails-ops decision 0029) has no row cap: the
                 // card offers the CSV whenever the total is known.
                 csvExportCeiling={null}

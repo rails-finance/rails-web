@@ -243,6 +243,8 @@ export function CompoundEventCard({
     notes,
     price: { gas: ownerPaidGas(event, ctx.txFrom), prices },
     explainer: {
+      // The explanation leaves the other account unnamed.
+      party: isTransfer ? head.clauses : undefined,
       body: (
         <CompoundEventExplainer
           ctx={ctx}

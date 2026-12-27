@@ -20,7 +20,7 @@ export function noteCards(): NoteCard[] {
     // A live note runs to now.
     const to = noteAt ? Number(noteAt) : Date.now() / 1000;
     const from = noteFrom ? Number(noteFrom) : to;
-    const place = { lo: 0, hi: 0, uncounted: true as const, tx: null, href: null, from, to };
+    const place = { lo: 0, hi: 0, uncounted: true as const, tx: null, block: null, href: null, from, to };
     return { el, seat: Number(noteSeat), place: { ...place, ts: noteFrom ? null : to }, day: utcDay(to) };
   });
 }

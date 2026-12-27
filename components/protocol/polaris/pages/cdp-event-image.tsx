@@ -19,6 +19,7 @@ import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventImage } from "@/lib/share/event-image";
+import { opened } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
 interface Props {
@@ -26,7 +27,8 @@ interface Props {
 }
 
 /** A testnet with no record has no image. */
-export const cdpEventImage = (d: PolarisDeployment | null) => {
+export const cdpEventImage = (record: PolarisDeployment | null) => {
+  const d = opened(record);
   if (!d) return async () => new Response(null, { status: 404 });
   return async ({ params }: Props) => {
     const { market: rawMarket, id: rawId, eventId } = await params;

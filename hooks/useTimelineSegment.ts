@@ -26,7 +26,7 @@ import {
   type ServedTimelineRow,
 } from "@/lib/shared/timeline-folder";
 import { lifeDayCounts, lifeExtent, planSegmentAsk, segmentSpan, trimToNewest } from "@/lib/shared/timeline-segments";
-import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
+import { FolderRefusal, fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
 import { filterParams } from "@/lib/api/fetch-timeline-place";
 import type { FolderAsk } from "@/lib/shared/folder-members";
 import type { usePlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -221,8 +221,9 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
   const folderParamsKey = JSON.stringify(o.folderParams);
   const placeFilter = segment ? null : (o.list?.placed.filter ?? null);
   const readFolderMembers = useCallback(
-    ({ whole, ...ask }: FolderAsk) =>
-      fetchTimelineFolderMembers({
+    async ({ whole, ...ask }: FolderAsk) => {
+      if (fixture && ask.event) throw new FolderRefusal("NOT_IN_A_FOLDER", "The fixture holds no such group.");
+      return fetchTimelineFolderMembers({
         path: folderPath,
         params: {
           ...(JSON.parse(folderParamsKey) as Record<string, string>),
@@ -230,9 +231,10 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
           ...(spanFrom != null && spanTo != null ? { from: spanFrom, to: spanTo } : {}),
         },
         ...ask,
-      }),
+      });
+    },
     // The two strings are the whole of the span's identity.
-    [folderPath, folderParamsKey, spanFrom, spanTo, placeFilter],
+    [folderPath, folderParamsKey, spanFrom, spanTo, placeFilter, fixture],
   );
 
   const list = segment ? null : (o.list ?? null);

@@ -28,14 +28,14 @@ test("Liquity V2 alone draws a position map; Aave V3's is held everywhere", () =
   assert.equal(positionMapsShown("aave-v3", { NODE_ENV: "development" }), false);
 });
 
-test("where maps are held, both pages ignore `?view=first`", () => {
-  for (const [f, asked] of [
-    ["app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/page.tsx", "query?.view"],
-    ["app/(app)/ethereum/aave-v3/[wallet]/page.tsx", "sp.view"],
+test("where maps are held, and on an event's address, both pages ignore `?view=first`", () => {
+  for (const [f, when, asked] of [
+    ["app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/page.tsx", "maps && !eventId", "query?.view"],
+    ["app/(app)/ethereum/aave-v3/[wallet]/page.tsx", "maps && !eventId", "sp.view"],
   ])
     assert.ok(
       readFileSync(new URL(`../../${f}`, import.meta.url), "utf8").includes(
-        `positionView(maps ? ${asked} : undefined, false`,
+        `positionView(${when} ? ${asked} : undefined, false`,
       ),
       f,
     );

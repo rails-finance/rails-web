@@ -1155,7 +1155,7 @@ const polaris = await import(ROOT + "app/api/share/polaris-wallet/route.tsx");
 const v2 = await import(ROOT + "app/api/share/liquity-v2-wallet/route.tsx");
 async function hit(mod, q) {
   rec.reset();
-  const res = await mod.GET(new Request(SELF + "/api/share/x?q=" + encodeURIComponent(q), { headers: { "x-forwarded-for": ${JSON.stringify(SCRAPER_IP)} } }));
+  const res = await mod.GET(new Request(SELF + "/api/share/x?q=" + encodeURIComponent(q) + "&deployment=sepolia-2026-08", { headers: { "x-forwarded-for": ${JSON.stringify(SCRAPER_IP)} } }));
   const buf = Buffer.from(await res.arrayBuffer());
   return { status: res.status, type: res.headers.get("content-type"), sha: sha(buf), len: buf.length, calls: snapshot() };
 }
@@ -1488,13 +1488,13 @@ if (!LIVE) {
       len: buf.length,
     };
   };
-  const live = await get(`/api/share/polaris-wallet?q=${POLARIS_WALLET}`);
+  const live = await get(`/api/share/polaris-wallet?q=${POLARIS_WALLET}&deployment=sepolia-2026-08`);
   check(
     "D1. live: wallet B's Polaris card renders from the edge — 200 image/png, bytes ≠ the static card, x-vercel-cache present",
     live.status === 200 && /image\/png/.test(live.type ?? "") && live.sha !== staticSha.polaris && Boolean(live.edge),
     `${live.status} ${live.type} ${live.len} B, x-vercel-cache=${live.edge}`,
   );
-  const hello = await get(`/api/share/polaris-wallet?q=hello`);
+  const hello = await get(`/api/share/polaris-wallet?q=hello&deployment=sepolia-2026-08`);
   check(
     "D2. live: q=hello is the static card byte for byte",
     hello.status === 200 && hello.sha === staticSha.polaris,
@@ -1513,7 +1513,10 @@ if (!LIVE) {
     for (let i = 0; i < 110; i += 10) {
       const batch = await Promise.all(
         Array.from({ length: 10 }, (_, j) =>
-          get(`/api/share/polaris-wallet?q=hello-${i + j}`).catch((e) => ({ status: -1, err: String(e) })),
+          get(`/api/share/polaris-wallet?q=hello-${i + j}&deployment=sepolia-2026-08`).catch((e) => ({
+            status: -1,
+            err: String(e),
+          })),
         ),
       );
       for (const b of batch) {

@@ -25,7 +25,10 @@ import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventExplanation } from "@/components/shared/event-explanation";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu } from "@/components/shared/event-card-menu";
+import { ToolsMenu } from "@/components/shared/tools-menu";
 import {
+  EventMarkdownContext,
+  EventMarkdownRows,
   EventPageAside,
   EventPageContext,
   EventPageControls,
@@ -163,6 +166,9 @@ export interface EventCardExplainer {
    *  reads it to tell whether the h1 names the head's party. A family whose sentence names the party inside a
    *  component (a Prov) must pass it, or the full tile draws beside a sentence that already names the party. */
   firstText?: string;
+  /** Who the event was with, where the explanation does not name them: drawn by
+   *  the event view's title. */
+  party?: ReactNode;
   grouped?: boolean;
 }
 
@@ -702,6 +708,7 @@ function EventCardView(props: EventCardProps) {
   // and not the list.
   const selected = useEventPaneState((s) => pane != null && s.card === cardId);
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
+  const copies = useContext(EventMarkdownContext) != null;
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
   // A pane shut keeps the body it was showing until the row changes.
@@ -918,7 +925,7 @@ function EventCardView(props: EventCardProps) {
           {EVENT_PAGE_WORDS.figures}
         </h2>
       )}
-      {pageMode && unreadFlows && (
+      {unreadFlows && (pageMode || (shareEventId != null && unreadFlows.event === shareEventId)) && (
         <p className="px-5 pb-3 pt-1 text-sm text-rb-500" data-event-page-unread="">
           <TryAgain ask={unreadFlows.again}>{unreadFlows.why}</TryAgain>
         </p>
@@ -1343,6 +1350,22 @@ function EventCardView(props: EventCardProps) {
       slot,
     );
   const paneTitle = selected && paneSlots?.title && createPortal(groupWord || (pillWord ?? kind), paneSlots.title);
+  const { party: unnamedParty } = props.slots.explainer ?? {};
+  const paneParty =
+    selected &&
+    unnamedParty &&
+    paneSlots?.party &&
+    createPortal(<span data-prov-scope={scopeId}>{unnamedParty}</span>, paneSlots.party);
+  const paneCopies =
+    selected &&
+    copies &&
+    paneSlots?.copies &&
+    createPortal(
+      <ToolsMenu variant="event" label="Event menu" heading="Event" up>
+        {(close) => <EventMarkdownRows close={close} />}
+      </ToolsMenu>,
+      paneSlots.copies,
+    );
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
       {hasExplainer &&
@@ -1469,6 +1492,8 @@ function EventCardView(props: EventCardProps) {
                     {t1}
                     {body}
                     {paneTitle}
+                    {paneParty}
+                    {paneCopies}
                     {paneBody}
                   </>
                 )}

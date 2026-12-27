@@ -148,6 +148,7 @@ export function ToolsMenu({
   hooks,
   glyph,
   triggerClass,
+  up = false,
   children,
 }: {
   /** `tools`: the spanner trigger of a page row. `card`: the position card's
@@ -177,6 +178,8 @@ export function ToolsMenu({
   /** Rows above the export shapes (the card's ID, NFT and page link), handed
    *  the menu's close like `children`. */
   leading?: (close: () => void) => ReactNode;
+  /** The panel opens over the trigger: a menu at the window's foot. */
+  up?: boolean;
   /** What the caller's shapes act on, added to the trigger's accessible
    *  name ("Tools: Export this position"). */
   ariaLabel?: string;
@@ -344,7 +347,7 @@ export function ToolsMenu({
           ) : (
             <div
               ref={menuRef}
-              className={`overlay-panel absolute ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : `${opensRight ? "left-0" : "right-0"} overflow-hidden`} top-full z-[var(--z-dropdown)] mt-2 min-w-[260px] py-1`}
+              className={`overlay-panel absolute ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : `${opensRight ? "left-0" : "right-0"} overflow-hidden`} ${up ? "bottom-full mb-2" : "top-full mt-2"} z-[var(--z-dropdown)] min-w-[260px] py-1`}
               role="menu"
               aria-label={name}
               onKeyDown={moveFocus}

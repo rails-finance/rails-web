@@ -23,7 +23,6 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
@@ -110,9 +109,6 @@ export default function DolomitePositionView({
   fixtureChain,
   fixturePrices,
 }: DolomitePositionViewProps) {
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<DolomitePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -325,7 +321,8 @@ export default function DolomitePositionView({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -399,14 +396,13 @@ export default function DolomitePositionView({
           )
         }
         positionNotice={cardView && <DolomiteAccountNotice view={cardView} live={live} actedByOther={actedByOther} />}
-        onEventPage={onEventPage}
         siblings={siblingsByTx}
         read={liveView != null}
         flows={flows}
         levels={levels}
         tl={tl}
         closed={closed}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </UnseenDebtProvider>
   );

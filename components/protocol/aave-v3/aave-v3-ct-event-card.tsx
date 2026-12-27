@@ -425,6 +425,11 @@ export function AaveV3CtEventCard({
           timestamp={event.timestamp}
         />
       ),
+      // The explanation calls an account it cannot name "another account".
+      party:
+        isTransfer && ctx.counterparty && !getProtocolContract(ctx.counterparty, chainId ?? MAINNET_CHAIN_ID)
+          ? head.clauses
+          : undefined,
     },
     learnMore: <LearnMore inline content={aaveV3LearnMoreContent(ctx, v3Protocol(coords.pool), chainId, siblings)} />,
     onIntent: prefetch,

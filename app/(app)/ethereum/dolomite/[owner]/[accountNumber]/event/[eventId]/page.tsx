@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
-import { accountNumberId, normalizeAccountNumber } from "@/lib/dolomite/asset-catalog";
+import { accountNumberId, dolomiteNameParts, normalizeAccountNumber } from "@/lib/dolomite/asset-catalog";
 import { loadDolomitePositionTail } from "@/lib/dolomite/position-page-data";
 import { dolomitePageFixturePath } from "@/lib/dolomite/position-page-fixture";
 import { dolomiteEventHeading, dolomiteEventPageDescription } from "@/lib/dolomite/explorer";
@@ -40,6 +40,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "dolomite",
+    positionNoun: accountNumber != null ? dolomiteNameParts(accountNumber).noun : undefined,
     subject: accountNumberId(rawAccount),
     canonicalPath: `/ethereum/dolomite/${rawOwner}/${rawAccount}/event/${encodeURIComponent(decoded)}`,
     event: event ? { actionLabel: dolomiteEventHeading(event), timestamp: event.timestamp } : null,

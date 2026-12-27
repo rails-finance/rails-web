@@ -120,6 +120,8 @@ interface FolderMembersApi {
    *  route refused (the event is served as its own row, sits below the window,
    *  or the position holds nothing). */
   resolveEventKey: (eventKey: string) => Promise<FolderResponseId | null>;
+  /** The last ask for this event's folder got no answer, as against a refusal. */
+  eventUnread: (eventKey: string) => boolean;
   /** True on a page that reads folders off the wire at all. */
   enabled: boolean;
 }
@@ -131,6 +133,7 @@ const NO_FOLDERS: FolderMembersApi = {
   late: () => {},
   again: () => {},
   resolveEventKey: async () => null,
+  eventUnread: () => false,
   enabled: false,
 };
 
@@ -369,6 +372,7 @@ export function FolderMembersProvider({
         if (out.current.has(`${id} first`)) return join(id, { status: "pending" });
         void run(id, folder, { folder: id });
       },
+      eventUnread: (eventKey) => byId.current.get(`event:${eventKey}`)?.again === true,
       resolveEventKey: async (eventKey) => {
         // Keyed on the EVENT while the answer is out, because the folder it
         // belongs to is precisely what is not known yet; re-keyed onto the

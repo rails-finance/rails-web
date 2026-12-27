@@ -133,29 +133,25 @@ async function readTail(
   };
 }
 
-/** What an event's page opens on: the newest rows, and where they do not hold
- *  the event, the rows round it as `place`. */
+/** What an event's address opens on: the position's opening rows, and where
+ *  they do not hold the event, the rows `round` it. */
 export const loadAaveV3EventTail = cache(
   async (wallet: string, market: AaveV3MarketKey, grouped: boolean, eventId: string) => {
     if (isEmodeEventId(eventId)) {
       // The backend has no e-mode change: the page reads round one by its date,
-      // among the newest rows.
-      const hop = await boxOnlyHop();
-      const [tail, place] = await Promise.all([
-        loadAaveV3PositionTail(wallet, market, grouped),
-        grouped && hop ? places.readOpening({ wallet, market }, hop) : null,
-      ]);
-      const tooLong = place === "too long";
-      return { ...tail, place: tooLong ? null : place, tooLong, event: null };
+      // once the account's changes are read.
+      const tail = await loadAaveV3PositionTail(wallet, market, grouped && "place");
+      return { ...tail, round: null, event: null };
     }
-    const tail = await loadAaveV3PositionTail(wallet, market, grouped);
-    return withEventPlace(
-      tail,
+    const tail = await loadAaveV3PositionTail(wallet, market, grouped && "place");
+    const { place: round, ...found } = await withEventPlace(
+      { ...tail, place: null },
       eventId,
       await boxOnlyHop(),
       (hop) => places.readRoundEvent({ wallet, market }, hop, eventId),
       // A swap also answers to its second leg's id.
       (e) => isAaveV3Event(e) && e.context.data.swap?.receivedEventKey === eventId,
     );
+    return { ...found, place: tail.place, round };
   },
 );

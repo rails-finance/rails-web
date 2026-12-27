@@ -21,7 +21,6 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
@@ -108,9 +107,6 @@ export default function MoonwellPositionView({
   fixtureChain,
   fixturePrices,
 }: MoonwellPositionViewProps) {
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<MoonwellPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -314,7 +310,8 @@ export default function MoonwellPositionView({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -388,13 +385,12 @@ export default function MoonwellPositionView({
           )
         }
         positionNotice={cardView && <MoonwellAccountNotice view={cardView} live={live} />}
-        onEventPage={onEventPage}
         read={liveView != null}
         flows={flows}
         levels={levels}
         tl={tl}
         closed={closed}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </UnseenDebtProvider>
   );

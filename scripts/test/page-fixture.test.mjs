@@ -91,6 +91,15 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       );
       continue;
     }
+    // Liquity V2's event route draws the Trove's page, which mounts the context.
+    if (/return TrovePage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/page.tsx"),
+        /<PageFixtureProvider\s+value=\{/,
+        p,
+      );
+      continue;
+    }
     // Compound V2's event route draws the account's page, which mounts the context.
     if (/return CompoundV2PositionPage\(/.test(s)) {
       assert.match(src("app/(app)/ethereum/compound-v2/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);

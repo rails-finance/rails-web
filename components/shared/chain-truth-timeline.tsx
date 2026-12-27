@@ -182,7 +182,7 @@ import { eventPageHref, positionPathOf, subjectQueryOf } from "@/lib/shared/even
 import { EventPageContext, EventPageTitle } from "@/components/shared/event-page-aside";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { setCardOpen } from "@/lib/shared/card-open-store";
-import { IndexNotice } from "@/components/shared/index-notice";
+import { EmptyHistory, IndexNotice } from "@/components/shared/index-notice";
 import {
   TimelineSearchedNotice,
   timelineSearched,
@@ -193,7 +193,9 @@ import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
+import { useLandingEvent } from "@/hooks/useOnEventPage";
 import { decodeEventId } from "@/lib/shared/page-metadata";
+import { eventIdIn } from "@/lib/shared/event-landing";
 import { cancelTimer, restartTimer, type TimerClock } from "@/lib/shared/restart-timer";
 import {
   eventsWithin,
@@ -273,6 +275,10 @@ const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
  *  page cannot tell whether the event is this account's. */
 const TOO_LONG_NOT_LOADED =
   "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
+
+/** The same on a page that loads only the newest rows of a longer history. */
+const notInNewest = (n: number) =>
+  `This event isn\u2019t among the newest ${n.toLocaleString("en-US")} events of this position.`;
 
 /** An event, pinned or landed on, that the page's read could not return. */
 function EventReadFailedNotice({ again }: { again?: () => void }) {
@@ -467,10 +473,13 @@ export interface ChainTruthTimelineProps {
   countDetail?: string;
   /** Display-menu items (default CHAIN_TRUTH_DISPLAY_ITEMS). */
   displayItems?: TimelineDisplayItem[];
-  /** Message when the wallet has no events at all (vs filtered out). A page
-   *  whose history read did not answer passes the index notice here
-   *  (components/shared/index-notice.tsx, ui-jobs 461). */
+  /** Message when the wallet has no events at all (vs filtered out). A history
+   *  that was not read is `retryHistory`'s to say. */
   emptyLabel?: ReactNode;
+  /** Set where the history's read failed, and only there: reads it again. The
+   *  empty list then draws the index notice (ui-jobs 461), and no event is said
+   *  to be missing. The list can also hold rows from another read. */
+  retryHistory?: () => void;
   /** Run-collapse specs, in match order (see RUN-COLLAPSE above). Hoist the
    *  array to module scope — a fresh identity per render recomputes the rows. */
   runs?: TimelineRunSpec[];
@@ -642,7 +651,7 @@ export interface ChainTruthTimelineProps {
   pinnedRead?: "loading" | "failed";
   /** Why the pinned event is not found, where the family knows (a pETH
    *  account's Swap router trade that its ledger does not list): the notice's sentence in
-   *  place of "This event isn't among the events…". Unset, that sentence. */
+   *  place of the default sentence (notInNewest, TOO_LONG_NOT_LOADED). Unset, that sentence. */
   pinnedNotFound?: string;
   /** A row's event page where it lives on another position's page (the
    *  Liquity V2 redeemer page's rows are Troves' events). Unset, it is this
@@ -1048,7 +1057,8 @@ function ChainTruthTimelineBody({
   countTooltip,
   countDetail,
   displayItems = CHAIN_TRUTH_DISPLAY_ITEMS,
-  emptyLabel = "No transaction history available.",
+  emptyLabel,
+  retryHistory,
   runs,
   folderRegister,
   notes,
@@ -1284,7 +1294,8 @@ function ChainTruthTimelineBody({
   const positionPath = positionPathOf(pathname);
   const routeParams = useParams<{ eventId?: string | string[] }>();
   const rawEventId = Array.isArray(routeParams?.eventId) ? routeParams.eventId[0] : routeParams?.eventId;
-  const pinnedId = rawEventId != null ? decodeEventId(rawEventId) : null;
+  const landingId = useLandingEvent();
+  const pinnedId = rawEventId != null && !landingId ? decodeEventId(rawEventId) : null;
   const chainId = useChainId();
   // The query params that are part of WHICH position this is, not view state:
   // Aave V3's `?market=` (Core vs Prime is a different account), Liquity V1's
@@ -1333,11 +1344,13 @@ function ChainTruthTimelineBody({
   // must not re-trigger the landing off a stale `at=` the hook already
   // dropped from the address bar.
   const appliedAtRef = useRef(false);
+  /** The event of the address the page last landed on (`useLandingEvent`). */
+  const landedRoute = useRef<string | null>(null);
   // The `at` id read off the URL, until it is either found among the served
   // events (→ `pendingLandingId`) or given up on (→ `landingNotFoundId`).
   const [landingWantedId, setLandingWantedId] = useState<string | null>(null);
   useEffect(() => {
-    if (pinnedId || appliedAtRef.current) return;
+    if (pinnedId || landingId || appliedAtRef.current) return;
     let raw: string | null;
     try {
       raw = new URLSearchParams(window.location.search).get("at");
@@ -1347,18 +1360,33 @@ function ChainTruthTimelineBody({
     if (!raw) return;
     appliedAtRef.current = true;
     setLandingWantedId(decodeEventId(raw));
-  }, [pinnedId]);
+  }, [pinnedId, landingId]);
 
   // The folder a `?at=` landing resolved its event key to — held open while
   // the landing runs, so the member card mounts and the DOM step below can
   // find it. Response-scoped, so it never leaves this component.
   const [landedFolderId, setLandedFolderId] = useState<string | null>(null);
 
+  const startLanding = useCallback((id: string) => {
+    setPendingLandingId(null);
+    setLandingRunMember(null);
+    setLandingNotFoundId(null);
+    setLandingFailedId(null);
+    setLandingTries(0);
+    setLandedFolderId(null);
+    setLandingWantedId(id);
+  }, []);
+
   // The same landing, asked for in place by the page (`landAt`): each new one
   // starts from a clean landing state, a stalled earlier landing's target
   // included. Without `landAt` this never runs.
   const landSeq = landAt?.seq;
   const landId = landAt?.id;
+  useEffect(() => {
+    if (!landingId || landedRoute.current === landingId) return;
+    landedRoute.current = landingId;
+    startLanding(landingId);
+  }, [landingId, startLanding]);
   // The landing a folder lookup was asked for: a lookup that answers after a
   // newer `landAt` is dropped. Without `landAt` it stays unset.
   const landSeqRef = useRef<number | undefined>(undefined);
@@ -1367,14 +1395,8 @@ function ChainTruthTimelineBody({
   useEffect(() => {
     if (pinnedId || landSeq == null || !landId) return;
     landSeqRef.current = landSeq;
-    setPendingLandingId(null);
-    setLandingRunMember(null);
-    setLandingNotFoundId(null);
-    setLandingFailedId(null);
-    setLandingTries(0);
-    setLandedFolderId(null);
-    setLandingWantedId(landId);
-  }, [pinnedId, landSeq, landId]);
+    startLanding(landId);
+  }, [pinnedId, landSeq, landId, startLanding]);
 
   // Second stage of the `?at=` landing: resolve the wanted id against
   // whatever is served now; re-runs as the served list grows.
@@ -1394,6 +1416,13 @@ function ChainTruthTimelineBody({
       // see `revealEvent`'s own doc for why.
       tl.revealEvent(target);
       setPendingLandingId(target.id);
+      setLandingWantedId(null);
+      return;
+    }
+    // Beside rows from another read, a history that failed cannot say the
+    // event is not in it.
+    if (retryHistory) {
+      setLandingFailedId(landingWantedId);
       setLandingWantedId(null);
       return;
     }
@@ -1440,7 +1469,8 @@ function ChainTruthTimelineBody({
         // "already its own row", "below the window" and "no such folder", and
         // none of those is a different sentence for the reader.
         if (!id) {
-          setLandingNotFoundId(wanted);
+          if (folders.eventUnread(wanted)) setLandingFailedId(wanted);
+          else setLandingNotFoundId(wanted);
           return;
         }
         setLandedFolderId(id);
@@ -1454,6 +1484,18 @@ function ChainTruthTimelineBody({
     // list and is idempotent once the id has resolved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landingWantedId, tl.sortedEvents, tl.reach, folders.enabled, landingTries]);
+  // Rows the page adds from another read (an account's e-mode changes)
+  // can come after the event was given up on. The page lands on it then, while
+  // the address still names it.
+  useEffect(() => {
+    if (!landingId || (landingNotFoundId !== landingId && landingFailedId !== landingId)) return;
+    if (eventIdIn(window.location.pathname) !== landingId) return;
+    if (tl.sortedEvents.some((e) => e.id === landingId)) startLanding(landingId);
+  }, [landingId, landingNotFoundId, landingFailedId, tl.sortedEvents, startLanding]);
+  const emptyWords = <EmptyHistory retry={retryHistory} label={emptyLabel} />;
+  // A history that was not read cannot say the event is not in it, however the
+  // landing ended.
+  const unreadLanding = landingFailedId ?? (retryHistory ? landingNotFoundId : null);
 
   // Pinned mode: the route's id against the served list first. On a page that
   // serves folders, a member of one is not among the served events until
@@ -1523,6 +1565,13 @@ function ChainTruthTimelineBody({
   const dateRange = tl.dateRange;
   const pane = useEventPane();
   const paneHere = pane != null;
+  useEffect(() => {
+    if (!pane) return;
+    pane.choose = startLanding;
+    return () => {
+      pane.choose = () => {};
+    };
+  }, [pane, startLanding]);
   // The days the scrubber keeps at full strength under a filter.
   const found = useMemo(() => {
     if (!paneHere || !tl.isFiltered) return null;
@@ -1711,6 +1760,8 @@ function ChainTruthTimelineBody({
     [tl.historyWindow, tl.sortedEvents],
   );
   const effectiveBoundary = placed ? null : boundary === undefined ? windowBoundary : boundary;
+  const notFoundWords =
+    notLoaded ?? (effectiveBoundary || (!placed && tl.olderCount > 0) ? notInNewest(tl.servedEventCount) : undefined);
   // The download is offered only where the export exists and can be whole:
   // the total must be known (a window's opening balance in hand) and within
   // the arm's one-answer ceiling.
@@ -1769,8 +1820,10 @@ function ChainTruthTimelineBody({
     } catch {
       /* matchMedia unavailable — treat as no preference */
     }
-    if (pane) pane.land(pendingLandingId);
-    else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    if (pane) {
+      pane.land(pendingLandingId);
+      pane.set({ landed: pendingLandingId });
+    } else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     // The page above the timeline is still settling on a live landing — the
     // position card's chain-state reads and market tables land after this
     // scroll and grow it, pushing the target back under the fold (Aave V3
@@ -2276,12 +2329,13 @@ function ChainTruthTimelineBody({
           ...(placed?.extras.has(e.id) ? { uncounted: true as const } : {}),
           tx: e.txHash || null,
           ts: e.timestamp,
+          block: e.blockNumber,
           href: shareHrefFor(e.id),
           from: e.timestamp,
           to: e.timestamp,
         };
       };
-      const several = { tx: null, ts: null, href: null, from: bottom, to: top };
+      const several = { tx: null, ts: null, block: null, href: null, from: bottom, to: top };
       const place =
         row.kind === "event"
           ? placeOf(row.event)
@@ -3167,13 +3221,17 @@ function ChainTruthTimelineBody({
             {notice}
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notLoaded} />}
-            {landingFailedId && (
+            {landingNotFoundId && !retryHistory && (
+              <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
+            )}
+            {/* With no row at all, the index notice below says it. */}
+            {unreadLanding && !(retryHistory && tl.totalCount === 0) && (
               <EventReadFailedNotice
                 again={() => {
+                  if (retryHistory) return retryHistory();
                   placedLanding.current = null;
                   setLandingFailedId(null);
-                  setLandingWantedId(landingFailedId);
+                  setLandingWantedId(unreadLanding);
                 }}
               />
             )}
@@ -3351,7 +3409,7 @@ function ChainTruthTimelineBody({
                                     ? "All events filtered out: adjust the filters above to show some."
                                     : cut != null
                                       ? cutEmptyState(cut, rewind!.word)
-                                      : emptyLabel}
+                                      : emptyWords}
                     </div>
                     {rows.length === 0 && gapRows(gapsOver.get(0))}
                   </>

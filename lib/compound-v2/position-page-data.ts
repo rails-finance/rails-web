@@ -32,12 +32,13 @@ import {
   type OpeningPlace,
 } from "@/lib/shared/timeline-place-load";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
-import { compoundV2LifeOf, type CompoundV2Days, type CompoundV2Life } from "@/lib/compound-v2/flow-days";
+import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
+import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 
-type PlacedTail = OpeningPlace & { days: CompoundV2Days | null; life?: CompoundV2Life | null };
+type PlacedTail = OpeningPlace & { days: CompoundV2Days | null };
 
 const places = placeLoader({
   label: "compound-v2-position-page-data",
@@ -136,10 +137,11 @@ async function readTail(
     tooLong,
     position: tail.positions?.data[0] ?? null,
     place: tail.timeline && "plan" in tail.timeline ? tail.timeline : null,
+    /** The rows round the event the address names (`loadCompoundV2EventTail`). */
+    round: null as TimelinePlaceResult | null,
     days: tail.timeline && "days" in tail.timeline ? tail.timeline.days : null,
     // The flag alone does not prove a grouped answer arrived.
     grouped: tail.timeline && "grouped" in tail.timeline ? tail.timeline : null,
-    life: tail.timeline && "life" in tail.timeline ? (tail.timeline.life ?? null) : null,
   };
 }
 
@@ -149,24 +151,14 @@ const readRound = cache(async (wallet: string, eventId: string) => {
   return hop ? places.readRoundEvent({ wallet }, hop, eventId) : null;
 });
 
-/** What an event's page opens on: the rows round the event, with what its
- *  figures need of the life; where they are not read by place, the newest rows.
- *  A page that names no folders (`?folders=0`) reads the newest rows first. */
+/** What an event's address opens on: the position's opening rows, and where
+ *  they do not hold the event, the rows `round` it. */
 export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
-  if (!grouped) {
-    const tail = await loadCompoundV2PositionTail(wallet, false);
-    return withEventPlace(tail, eventId, await boxOnlyHop(), () => readRound(wallet, eventId));
-  }
-  let failed = false;
-  const tail = await readTail(wallet, true, async (hop) => {
-    const [place, days] = await Promise.all([readRound(wallet, eventId), readDays(wallet, hop)]);
-    failed = place === "failed";
-    if (place === "too long") return place;
-    if (!place || place === "failed") return null;
-    return { ...place, cutoffBlock: null, days: null, life: days && compoundV2LifeOf(days) };
-  });
-  const event = eventIn(tail.events, eventId);
-  return { ...tail, event, eventFailed: failed && !event };
+  const tail = await loadCompoundV2PositionTail(wallet, grouped && "place");
+  const { place: round, ...found } = await withEventPlace({ ...tail, place: null }, eventId, await boxOnlyHop(), () =>
+    readRound(wallet, eventId),
+  );
+  return { ...found, place: tail.place, round };
 });
 
 /** One event for its share card, by the smallest read that holds it. */

@@ -13,6 +13,7 @@ import { loadPolarisMarketsFromChain, loadPolarisPositionFromChain } from "@/lib
 import { polarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import { positionImage } from "@/lib/share/position-image";
+import { opened } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
 interface Props {
@@ -20,7 +21,8 @@ interface Props {
 }
 
 /** A testnet with no record has no image. */
-export const cdpImage = (d: PolarisDeployment | null) => {
+export const cdpImage = (record: PolarisDeployment | null) => {
+  const d = opened(record);
   if (!d) return async () => new Response(null, { status: 404 });
   return async ({ params }: Props) => {
     const { market: rawMarket, id: rawId } = await params;

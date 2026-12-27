@@ -22,6 +22,7 @@
 import { readFileSync } from "node:fs";
 import { chromium, pageShown } from "./lib/browser.mjs";
 import { openPaneTab } from "./lib/event-pane.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 
 const BASE = (process.env.BASE || "http://localhost:3000").replace(/\/$/, "");
 const trove = (name) => {
@@ -48,7 +49,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 /** The event the pane shows, by its event page's address, and the row chosen. */
 const shown = () =>
   page.evaluate(() => ({
-    pane: document.querySelector("[data-pane-foot] [data-place-event-page]")?.getAttribute("href") ?? null,
+    pane: document.querySelector("[data-pane-foot] [data-event-share]")?.getAttribute("data-event-share") ?? null,
     row: document.querySelector("[data-pane-at]")?.closest("[data-event-id]")?.getAttribute("data-event-id") ?? null,
   }));
 /** The page's scroll at rest. */
@@ -150,7 +151,7 @@ check("S the list beside the pane is free by default", (await list()) === "free"
 // The page opens on the row for today, which is no event: choose the newest.
 await page.locator("[data-event-id] [data-pane-card] [data-pane-title]").first().click();
 await page
-  .waitForFunction(() => document.querySelector("[data-pane-foot] [data-place-event-page]"), null, { timeout: 30_000 })
+  .waitForFunction(() => document.querySelector("[data-pane-foot] [data-event-share]"), null, { timeout: 30_000 })
   .catch(() => {});
 const s0 = await shown();
 const y0 = await still();
@@ -161,12 +162,10 @@ check(
   y1 > y0 + 400 && s1.row === s0.row && s1.pane === s0.pane && s0.pane != null,
   `scroll ${y0} → ${y1}; ${JSON.stringify(s0)} → ${JSON.stringify(s1)}`,
 );
-const display = page.locator('button[title="Choose what the timeline shows"]:visible').first();
 const toggleSync = async () => {
-  await display.click();
-  // Beside a pane the options open on the docked strip (FilterDropdown `strip`).
-  await page.locator("button:visible", { hasText: "Sync timeline" }).first().click();
-  await page.keyboard.press("Escape");
+  const display = await openTimelineDisplay(page);
+  await display?.item("Sync timeline").click();
+  await display?.close();
   await page.waitForTimeout(300);
 };
 await toggleSync();

@@ -19,6 +19,7 @@
 // root canonical is inherited verbatim by every route, so search engines collapse
 // them all to the homepage and no per-page title would ever surface.
 
+import { eventLands, POSITION_TITLE } from "@/lib/shared/event-landing";
 import type { Metadata } from "next";
 import {
   PROTOCOLS,
@@ -327,6 +328,9 @@ export function eventMetadata(opts: {
   market?: string;
   /** Overrides the session's noun, as `positionMetadata`'s does. */
   noun?: string;
+  /** The position's noun in its title, where the event's title leaves it
+   *  out (a Dolomite borrow position). */
+  positionNoun?: string;
   canonicalPath: string;
   event?: { actionLabel: string; timestamp: number } | null;
   /** `"explorer"` for an event route with NO `opengraph-image.tsx` beside it,
@@ -351,6 +355,9 @@ export function eventMetadata(opts: {
     : opts.event
       ? `One on-chain event from this ${label} ${noun.toLowerCase()}, replayed by Rails: ${opts.event.actionLabel} on ${formatEventStamp(opts.event.timestamp)}, with a receipt on every number.`
       : `A Rails replay of this ${label} ${noun.toLowerCase()}: every event from the protocol's on-chain events, with a receipt on every number.`;
+  const position = opts.positionNoun
+    ? positionTitle(label, { market: opts.market, noun: opts.positionNoun, id: opts.subject })
+    : base;
   return {
     title,
     description,
@@ -363,6 +370,7 @@ export function eventMetadata(opts: {
       canonicalPath: opts.canonicalPath,
       image: opts.image === "explorer" ? undefined : "dynamic",
     }),
+    ...(eventLands(opts.canonicalPath) ? { other: { [POSITION_TITLE]: `Rails | ${position}` } } : {}),
   };
 }
 

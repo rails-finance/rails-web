@@ -24,6 +24,8 @@
 // `components/shared/timeline-toolbar.tsx`). A verifier that censuses rows, or
 // anything hanging off them, waits here first.
 
+import { openTimelineDisplay } from "../verify/lib/timeline-display.mjs";
+
 /** Press the list's own "Show N more" from INSIDE the page. A Playwright click
  *  scrolls the button into view first, which trips the list's scroll sentinel
  *  and re-renders the button out from under the click. */
@@ -73,16 +75,13 @@ export async function drawnRows(page) {
  *  list's scroll then chooses the event the pane shows. The stored choice is
  *  put back, so the context's next page opens as it would have. */
 async function pressSync(page) {
-  const item = page.locator("button:visible", { hasText: "Sync timeline" }).first();
   const KEY = "timeline-display-v3";
   const stored = await page.evaluate((k) => localStorage.getItem(k), KEY);
   try {
-    if ((await item.count()) === 0) {
-      await page.locator('button[title="Choose what the timeline shows"]:visible').first().click({ timeout: 5000 });
-      await item.waitFor({ timeout: 5000 });
-    }
-    await item.click({ timeout: 5000 });
-    await page.keyboard.press("Escape");
+    const display = await openTimelineDisplay(page);
+    if (!display) throw new Error("the timeline's Display did not open");
+    await display.item("Sync timeline").click({ timeout: 5000 });
+    await display.close();
   } finally {
     await page.evaluate(
       ([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)),

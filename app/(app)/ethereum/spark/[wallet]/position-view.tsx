@@ -27,7 +27,6 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
-import { useParams } from "next/navigation";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
@@ -44,7 +43,6 @@ import {
   fetchSparkOraclePrices,
   type SparkPositionChainResponse,
 } from "@/lib/api/fetch-spark-position";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchSparkGroupedTimeline } from "@/lib/api/fetch-spark-timeline";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { useAskedRead } from "@/hooks/useAskedRead";
@@ -143,9 +141,6 @@ export default function SparkPositionDetail({
   fixtureChain,
   fixtureFlows,
 }: SparkPositionDetailProps) {
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; the overview and the strip stay off it.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<SparkPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -170,7 +165,6 @@ export default function SparkPositionDetail({
     switchesRoute: "/api/chain/spark/account-switches",
     isEvent: isSparkEvent,
     seed,
-    onEventPage,
     fixture,
     boxAsked,
     positions: () => fetchSparkPositions({ wallet, limit: 1 }),
@@ -223,12 +217,11 @@ export default function SparkPositionDetail({
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
   // the date scrubber. Its day rows and daily prices come from the index for
   // the whole history, so a windowed or folder-served page draws it too. A
-  // failed read says so in the panel. An event page has no panel, and its card
-  // reads the events alone.
+  // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
   const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
-    if (fixture || onEventPage) return;
+    if (fixture) return;
     const ctl = new AbortController();
     setFlowSeries(null);
     setFlowSeriesFailed(false);
@@ -240,7 +233,7 @@ export default function SparkPositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, fixture, onEventPage]);
+  }, [wallet, fixture]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -457,17 +450,17 @@ export default function SparkPositionDetail({
     chartsShown: asking.asked,
   });
   const levels = usePriceLevels(asking, fixture || levelsRead({ timeline: flowTimeline }));
-  const flowValue = useFlowFocusValue(focusRoot, flowTimeline, onEventPage ? "done" : undefined);
+  const flowValue = useFlowFocusValue(focusRoot, flowTimeline);
   const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture || onEventPage ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture, onEventPage],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
   // The supplies that back no borrowing, which the card lists apart: open, the
   // live read's collateral switch and threshold (the e-mode category's where
@@ -562,7 +555,8 @@ export default function SparkPositionDetail({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
 
@@ -629,7 +623,6 @@ export default function SparkPositionDetail({
           )
         }
         positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
-        onEventPage={onEventPage}
         events={read.lived}
         listed={read.known ?? sparkEvents}
         history={partial ? history : null}
@@ -655,7 +648,7 @@ export default function SparkPositionDetail({
         placed={list?.placed}
         tooLong={seed.tooLong}
         readFolderMembers={readMembers}
-        emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
+        retryHistory={read.tailFailed ? read.retryTail : undefined}
         notice={
           lineFilter.clear && boxFilter ? (
             <RailRouteFilterNotice

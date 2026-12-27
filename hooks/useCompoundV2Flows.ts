@@ -50,12 +50,7 @@ import {
 } from "@/lib/compound-v2/flows";
 import type { CTokenVocab } from "@/lib/shared/ctoken-flows";
 import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
-import {
-  compoundV2DaysTimeline,
-  compoundV2LifeOf,
-  type CompoundV2Days,
-  type CompoundV2Life,
-} from "@/lib/compound-v2/flow-days";
+import { compoundV2DaysTimeline, compoundV2LifeOf, type CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { fetchCompoundV2Totals, fetchCompoundV2Values } from "@/lib/api/fetch-compound-v2-daily";
 import { compoundV2ValuesTimeline } from "@/lib/compound-v2/flow-values";
 import {
@@ -91,9 +86,6 @@ export interface CompoundV2FlowsInput {
    *  once and the history waits to be asked for, and the life is added up by
    *  the server (`told`). */
   days: CompoundV2Days | null;
-  /** An event page's: with it a card's figures are read round their event and
-   *  the history waits to be asked for. */
-  life?: CompoundV2Life | null;
   open: boolean | null;
   /** The overview states what the life added up to: a closed account's, or one
    *  that was liquidated. It is read once the page is up; else when asked. */
@@ -259,7 +251,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   failed.current = fetched.read === "failed";
   // A page without its days reads the history unasked. Asking again reads again
   // only where the read failed.
-  const unasked = p.days == null && p.life == null;
+  const unasked = p.days == null;
   const ask = useCallback(() => setAsks((n) => ((n === 0 && !unasked) || failed.current ? n + 1 : n)), [unasked]);
   const { tells, wallet } = p;
   const totals = useServerRead(wallet, fetchCompoundV2Totals, ask);
@@ -358,7 +350,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       ),
     [],
   );
-  const life = p.life ?? (p.days ? compoundV2LifeOf(p.days) : null);
+  const life = p.days ? compoundV2LifeOf(p.days) : null;
   const early = dailyAsked ? life : null;
   const want = useMemo(() => {
     // Either way in the order the account entered them, so it is one request.

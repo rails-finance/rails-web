@@ -45,18 +45,28 @@ test("a page with no record answers 404 and is never built", async () => {
   const ts = (await import("typescript")).default;
   const src = read("components/protocol/polaris/pages/open-page.ts")
     .replace(/^import type[^;]*;$/gm, "")
-    .replace(/^import \{ notFound \}[^;]*;$/m, 'const notFound = () => { throw new Error("NEXT_NOT_FOUND"); };');
+    .replace(/^import \{ notFound \}[^;]*;$/m, 'const notFound = () => { throw new Error("NEXT_NOT_FOUND"); };')
+    .replace(
+      /^import \{ protocolForHref \}[^;]*;$/m,
+      'const protocolForHref = (h) => (h === "/on/the-roster" ? {} : undefined);',
+    );
   const js = ts.transpileModule(src, { compilerOptions: { module: 99, target: 9 } }).outputText;
   const { openPage } = await import("data:text/javascript," + encodeURIComponent(js));
   const page = openPage(null, () => assert.fail("built a page with no record"));
   assert.throws(() => page.Page({}), /NEXT_NOT_FOUND/);
   assert.deepEqual(page.generateMetadata({}), { title: "Not found", robots: { index: false } });
   assert.equal(
-    openPage({ apiId: "x" }, (d) => d.apiId),
+    openPage({ apiId: "x", basePath: "/on/the-roster" }, (d) => d.apiId),
     "x",
   );
+  // A record set before its roster entry is not open either.
+  const early = openPage({ apiId: "x", basePath: "/not/on-it" }, () => assert.fail("built a page off the roster"));
+  assert.throws(() => early.Page({}), /NEXT_NOT_FOUND/);
   // The layout answers above the listings' loading boundary, so the status is 404.
-  assert.match(read("components/protocol/polaris/pages/layout.tsx"), /if \(!d\) notFound\(\);/);
+  assert.match(
+    read("components/protocol/polaris/pages/layout.tsx"),
+    /const d = opened\(record\);\s+if \(!d\) notFound\(\);/,
+  );
   assert.match(read(`${TWIN}/layout.tsx`), /polarisLayout\(POLARIS_TESTNET\)/);
   assert.ok(!existsSync(path.join(REPO, TWIN, "loading.tsx")));
 });

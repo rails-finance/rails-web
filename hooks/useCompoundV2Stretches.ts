@@ -94,15 +94,15 @@ export function useNumberedEvents(
 export function useCompoundV2Stretches({
   wallet,
   on,
-  readsPrices,
+  pricedEvent,
   held,
   flows,
 }: {
   wallet: string;
   on: boolean;
-  /** Reads the price at the event's block where the server holds none, which
-   *  can go to the archive: the event page's, one event at a time. */
-  readsPrices: boolean;
+  /** The event the address names, whose price at its block is read where the
+   *  server holds none. That can go to the archive, so no other event's is. */
+  pricedEvent: string | null;
   held: ReturnType<typeof useNumberedEvents>["held"];
   flows: Flows;
 }): CompoundV2Stretches | null {
@@ -121,7 +121,7 @@ export function useCompoundV2Stretches({
       if (was && was !== "failed") return;
       const n = held.byId.get(id);
       const round = n == null ? [event] : eventsRound(held.byNumber, n);
-      // The event page shows one event; a position page's reader opens many.
+      const readsPrices = event.id === pricedEvent;
       askDaily(readsPrices ? compoundV2PriceDays(round) : undefined);
       const mark = (events: readonly BaseActivityEvent[], to: Stretch | "reading" | "failed") => {
         for (const e of events) {
@@ -157,7 +157,7 @@ export function useCompoundV2Stretches({
           mark(round, "failed");
         });
     },
-    [wallet, held, askDaily, ask, readsPrices],
+    [wallet, held, askDaily, ask, pricedEvent],
   );
 
   const { opts, settled, borrower } = basis;

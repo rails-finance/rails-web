@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { loadLiquityV1PositionTail } from "@/lib/liquity-v1/position-page-data";
 import { readLiquityV1Fixture } from "@/lib/liquity-v1/trove-page-fixture";
 import { liquityV1EventHeading, liquityV1EventPageDescription } from "@/lib/liquity-v1/explorer";
+import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import LiquityV1TrovePage from "../../page";
 
 interface Props {
@@ -26,14 +28,18 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 // the same way the parent's own `generateMetadata` does — not at all: the
 // subject is the wallet, no life is named in either title, and every event
 // across this wallet's whole borrowing history is found by id alone below.
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+async function readEvent({ params, searchParams }: Props) {
   const { wallet: raw, eventId } = await params;
   const decoded = decodeEventId(eventId);
   const wallet = raw.toLowerCase();
   // A fixture page reads nothing live, for its title either.
   const fixture = await readLiquityV1Fixture((await searchParams).fixture, wallet);
   const tail = fixture ? fixture.page : ADDRESS.test(raw) ? await loadLiquityV1PositionTail(wallet) : null;
-  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
+  return { raw, wallet, decoded, tail, event: tail?.events?.find((e) => e.id === decoded) ?? null };
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { raw, decoded, event } = await readEvent(props);
   return eventMetadata({
     session: "liquity-v1",
     subject: raw,
@@ -43,11 +49,18 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent Trove page's
-// server half, same params and `?epoch=`; its client half
-// (`LiquityV1PositionPage`) reads `eventId` from the route and draws the sub-nav
-// and the event's card in page mode with the shared column
-// (`ChainTruthTimeline`'s `eventPage`).
+// The Trove's page with this event chosen (lib/shared/event-landing.ts). The
+// page draws one of the wallet's Troves, so an address that names another than
+// the event's, or names none where the latest is not it, goes to the event's.
 export default async function LiquityV1EventPage({ params, searchParams }: Props) {
+  const { wallet, tail, event } = await readEvent({ params, searchParams });
+  const query = await searchParams;
+  const epoch = event && isLiquityV1Event(event) ? event.context.data.epoch : null;
+  const latest = Math.max(...(tail?.summaries ?? []).map((s) => s.epoch));
+  if (event && epoch != null && epoch !== (query.epoch == null ? latest : Number(query.epoch))) {
+    const named = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => [v ?? []].flat().map((x) => [k, x])));
+    named.set("epoch", String(epoch));
+    redirect(`/ethereum/liquity-v1/${wallet}/event/${encodeURIComponent(event.id)}?${named}`);
+  }
   return LiquityV1TrovePage({ params, searchParams });
 }

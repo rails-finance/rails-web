@@ -8,7 +8,6 @@
 import { withChanges } from "@/lib/shared/flows-changes";
 import { skyFlowChanges } from "@/lib/sky-savings/flows-changes";
 import { useCallback, useMemo } from "react";
-import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SkyPreviousEvent } from "@/lib/sky-savings/explainer-clauses";
@@ -59,9 +58,6 @@ export default function SkySavingsPositionView({
   todayDay: number;
 }) {
   const open = position.status === "open";
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; the summary, the price strip and Lifetime flows stay off it.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const skyEvents = useMemo(() => events.filter(isSkySavingsEvent) as SkySavingsEvent[], [events]);
   const tl = useTimelineEvents(skyEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
@@ -235,7 +231,8 @@ export default function SkySavingsPositionView({
           assets={priceAssets}
           priceReason={ORACLE_USD_REASON["sky-savings"]}
           tools={false}
-          {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+          showPrices={false}
+          showStamp={false}
         />
       }
       overview={
@@ -248,7 +245,6 @@ export default function SkySavingsPositionView({
           menu={menu}
         />
       }
-      onEventPage={onEventPage}
       previousOf={previousOf}
       totals={totals}
       flowTimeline={flowTimeline}

@@ -33,7 +33,6 @@ import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
@@ -433,9 +432,7 @@ export default function MakerVaultDetailView({
   );
   const flowColl = view?.collateralSymbol ?? null;
   const flowDebt = ilk ? ilkDebtSymbol(ilk) : null;
-  // The event route draws the sub-nav and the event's card beside the shared column (ui-jobs 236).
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = eventId != null;
   const flows = useMakerFlows({
     ilk,
     pending: loading,
@@ -601,9 +598,10 @@ export default function MakerVaultDetailView({
       assets={priceAssets}
       closed={closed}
       closing={closing}
-      // The overview's menu holds the exports; an event page draws no Tools.
+      // The overview's menu holds the exports.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (loading)
@@ -666,7 +664,6 @@ export default function MakerVaultDetailView({
       heading={topRow}
       overview={overview}
       positionNotice={cardView ? makerVaultNotice(cardView, matThen, returnedWaiting) : null}
-      onEventPage={onEventPage}
       history={vaultHistory}
       prices={flows.prices}
       facts={flows.facts}
@@ -681,7 +678,7 @@ export default function MakerVaultDetailView({
       liveNotesPending={liveNotesPending}
       segments={segments}
       readFolderMembers={readFolderMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      retryHistory={tailFailed ? retryTail : undefined}
     />
   );
 }

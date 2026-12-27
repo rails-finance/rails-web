@@ -11,6 +11,7 @@
 // render. A read that answers with no rows keeps the slot's empty state; this
 // line is only for a read that did not answer.
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 const RETRY =
@@ -42,6 +43,12 @@ export function IndexNotice({
       )}
     </p>
   );
+}
+
+/** What a timeline with no event says: the index notice where its history was
+ *  not read (`retry` reads it again), else the page's words. */
+export function EmptyHistory({ retry, label }: { retry?: () => void; label?: ReactNode }) {
+  return retry ? <IndexNotice className="" onRetry={retry} /> : (label ?? "No transaction history available.");
 }
 
 /** In the index notice's place on a listing searched by ENS name, where the

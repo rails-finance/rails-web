@@ -6,16 +6,10 @@
 
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
-import { useParams } from "next/navigation";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
-import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
-import {
-  PositionEventPage,
-  PositionPage,
-  type PositionTimeline,
-} from "@/components/shared/position-page/position-page";
+import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
@@ -119,7 +113,6 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
   const { market, cdpId } = seed;
   const t = usePolarisCdp(seed);
   const { view, chain, chainSettled, events, stable, flows } = t;
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const closed = view != null && view.status !== "open";
   const after = usePolarisReadAfter(flows.timeline?.unit?.scale);
 
@@ -153,7 +146,8 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       closed={closed}
       closing={closing}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (t.loading)
@@ -166,7 +160,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    emptyLabel: t.indexPending ? <IndexNotice className="" onRetry={t.retry} /> : undefined,
+    retryHistory: t.tailFailed ? t.retry : undefined,
     persistKeyPrefix: "polaris",
     closed: view ? closed : undefined,
     tl: t.tl,
@@ -195,7 +189,6 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       ) : null,
   };
   const focus = flows.read !== "failed" ? flows.focus : null;
-  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={null} focus={focus} />;
 
   const menu = view && (
     <DetailMenu

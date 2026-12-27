@@ -53,9 +53,7 @@ import {
 } from "@/lib/api/fetch-aave-v3-position";
 import { MARKET_NAME, POOL_BY_MARKET, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { V3PoolProvider } from "@/lib/aave-v3/pool-context";
-import { useParams } from "next/navigation";
 
-import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchAaveV3GroupedTimeline } from "@/lib/api/fetch-aave-v3-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import {
@@ -157,9 +155,6 @@ export default function AaveV3PositionDetail({
   fixtureReads,
   first,
 }: AaveV3PositionDetailProps) {
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; no position card, no flows panel.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<AaveV3PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -184,7 +179,6 @@ export default function AaveV3PositionDetail({
     switchesRoute: `/api/chain/aave-v3/account-switches?market=${market}`,
     isEvent: isAaveV3Event,
     seed,
-    onEventPage,
     fixture,
     boxAsked,
     positions: () => fetchAaveV3Positions({ wallet, market, limit: 1 }),
@@ -236,13 +230,12 @@ export default function AaveV3PositionDetail({
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
   // the date scrubber. Its day rows and daily prices come from the index for
   // the whole history, so a windowed or folder-served page draws it too. A
-  // failed read says so in the panel. An event page has no panel, and its card
-  // reads the events alone.
+  // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
   const [flowSeries, setFlowSeries] = useState<AaveV3FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
     const ctl = new AbortController();
-    if (fixture || onEventPage) return;
+    if (fixture) return;
     setFlowSeries(null);
     setFlowSeriesFailed(false);
     fetchAaveV3FlowSeries({ wallet, market, signal: ctl.signal })
@@ -253,7 +246,7 @@ export default function AaveV3PositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, market, fixture, onEventPage]);
+  }, [wallet, market, fixture]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -342,8 +335,8 @@ export default function AaveV3PositionDetail({
   });
   const { keepMembers } = read;
   const readMembers = useMemo(
-    () => keepMembers(fixtureReads ? (ask) => fixtureMembers(fixtureReads, ask) : readFolderMembers),
-    [keepMembers, readFolderMembers, fixtureReads],
+    () => keepMembers(fixture ? (ask) => fixtureMembers(fixtureReads, ask, servedFolders) : readFolderMembers),
+    [keepMembers, readFolderMembers, fixture, fixtureReads, servedFolders],
   );
   /** The preload's own total, for the export: `tl.totalCount` counts the
    *  segment once one is loaded. */
@@ -519,17 +512,17 @@ export default function AaveV3PositionDetail({
     chartsShown: asking.asked,
   });
   const levels = usePriceLevels(asking, Boolean(fixture) || levelsRead({ timeline: flowTimeline }));
-  const flowValue = useFlowFocusValue(focusRoot, flowTimeline, onEventPage ? "done" : undefined);
+  const flowValue = useFlowFocusValue(focusRoot, flowTimeline);
   const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture || onEventPage ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture, onEventPage],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
@@ -589,7 +582,7 @@ export default function AaveV3PositionDetail({
     [market],
   );
 
-  // The export shapes: the card's ⋮, or the wallet row's Tools on the event route.
+  // The export shapes: the card's ⋮.
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
   const exports = view
@@ -638,7 +631,8 @@ export default function AaveV3PositionDetail({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   const loadedHistory = { events: aaveEvents, folders: servedFolders };
@@ -714,7 +708,7 @@ export default function AaveV3PositionDetail({
       </div>
     );
   // `?view=first`: the overview alone, over the account's map.
-  if (first && !onEventPage && overview)
+  if (first && overview)
     return (
       <V3PoolProvider pool={poolIdentity}>
         <FlowFocusContext.Provider value={flowFocus}>
@@ -737,7 +731,6 @@ export default function AaveV3PositionDetail({
           market={market}
           heading={topRow}
           overview={overview ?? <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />}
-          onEventPage={onEventPage}
           listed={read.known ?? aaveEvents}
           history={partial ? history : null}
           counted={read.countedIds}
@@ -761,7 +754,7 @@ export default function AaveV3PositionDetail({
           placed={list?.placed}
           tooLong={seed.tooLong}
           readFolderMembers={readMembers}
-          emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
+          retryHistory={read.tailFailed ? read.retryTail : undefined}
           notice={
             lineFilter.clear && boxFilter ? (
               <RailRouteFilterNotice

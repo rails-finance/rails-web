@@ -15,7 +15,6 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -97,9 +96,6 @@ export default function LlamalendPositionView({
   fixtureChain,
   fixtureReads,
 }: LlamalendPositionViewProps) {
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<LlamalendView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -283,7 +279,8 @@ export default function LlamalendPositionView({
       assets={stripAssets}
       closed={liveView != null && liveView.status !== "open"}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -363,12 +360,11 @@ export default function LlamalendPositionView({
       positionNotice={
         liveView && <LlamalendPositionNotice view={liveView} chain={chain} settled={chainSettled} soft={soft} />
       }
-      onEventPage={onEventPage}
       neighbours={neighbours}
       flows={flows}
       levels={levels}
       tl={tl}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      retryHistory={tailFailed ? retryTail : undefined}
     />
   );
 }

@@ -2,12 +2,14 @@
 // listing.
 import type { ReactNode } from "react";
 import { RouteNotFound } from "@/components/shared/route-not-found";
+import { opened } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisPaths } from "@/lib/polaris/routes";
 
 /** The body as a component; empty without a record, whose layout answers. */
-const bodyFor = (d: PolarisDeployment | null, body: (d: PolarisDeployment) => ReactNode) =>
+const bodyFor = (record: PolarisDeployment | null, body: (d: PolarisDeployment) => ReactNode) =>
   function PolarisNotFound() {
+    const d = opened(record);
     return d ? body(d) : null;
   };
 

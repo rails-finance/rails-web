@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { LearnMoreModal } from "@/components/shared/learn-more-modal";
 import { LinkedValue } from "@/components/shared/linked-value";
+import { useEventPane } from "@/components/shared/event-pane";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
@@ -194,11 +195,26 @@ const STARTED_EVENT: Record<CooldownStart, string> = {
 
 /** The words for the row that set a clock, linked to its event page: a
  *  LinkedValue (anatomy L14) whose tooltip names that page. */
-export function CooldownEventLink({ clock, positionPath }: { clock: RateCooldownClock; positionPath: string }) {
+export function CooldownEventLink({
+  clock,
+  positionPath,
+  onChoose,
+}: {
+  clock: RateCooldownClock;
+  positionPath: string;
+  /** The page chose the event in its timeline. */
+  onChoose?: () => void;
+}) {
+  const pane = useEventPane();
+  const choose = () => {
+    pane?.choose(clock.row.id);
+    onChoose?.();
+  };
   return (
     <LinkedValue
       href={`${positionPath}/event/${encodeURIComponent(clock.row.id)}`}
       tip={STARTED_EVENT[clock.start]}
+      onFollow={pane ? choose : undefined}
       label={STARTED[clock.start]}
       className="underline decoration-dotted underline-offset-2"
       dataAttrs={{ "data-rate-cooldown-event": clock.row.id }}
@@ -256,14 +272,18 @@ export function RateCooldownClocks({
   state,
   terms,
   positionPath,
+  onChoose,
 }: {
   state: RateCooldown;
   terms: LiquityFamilyTerms;
   positionPath: string;
+  onChoose?: () => void;
 }) {
   const chainId = useChainId();
   const words = rateCooldownWords(state.batchManager != null, terms);
-  const eventLink = (clock: RateCooldownClock) => <CooldownEventLink clock={clock} positionPath={positionPath} />;
+  const eventLink = (clock: RateCooldownClock) => (
+    <CooldownEventLink clock={clock} positionPath={positionPath} onChoose={onChoose} />
+  );
   const deadline = (
     <Prov info={deadlineProv(state, chainId, words.fee)} value={String(state.clock.endsAt)}>
       {dateTime(state.clock.endsAt)}
@@ -362,7 +382,14 @@ export function RateCooldownRow({
               content={content}
               onClose={() => setLearnOpen(false)}
               anatomy="L7.3"
-              extra={<RateCooldownClocks state={state} terms={terms} positionPath={positionPath} />}
+              extra={
+                <RateCooldownClocks
+                  state={state}
+                  terms={terms}
+                  positionPath={positionPath}
+                  onChoose={() => setLearnOpen(false)}
+                />
+              }
             />
           )}
         </div>

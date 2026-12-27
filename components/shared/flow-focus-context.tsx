@@ -46,8 +46,9 @@ export interface FlowFocusValue {
    *  the model lands. */
   read?: FlowsRead;
   /** That read failed, and this reads it again: the event page's card says so
-   *  over its figures, and the figures' tips leave the reload out. */
-  unread?: Required<PaneWhy>;
+   *  over its figures, and the figures' tips leave the reload out. `event`: the
+   *  one the address names, whose card says so on the position page too. */
+  unread?: Required<PaneWhy> & { event?: string };
 }
 
 export const FlowFocusContext = createContext<FlowFocusValue | null>(null);

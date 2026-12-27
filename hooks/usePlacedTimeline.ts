@@ -234,6 +234,7 @@ const SERVED: PlaceReader = { place: fetchTimelinePlace, counts: fetchPlaceCount
 
 export function usePlacedTimeline({
   seed,
+  round = null,
   path,
   params,
   extra = null,
@@ -242,6 +243,8 @@ export function usePlacedTimeline({
   reader?: PlaceReader;
   /** The newest rows, as the server read them; null on a page read whole. */
   seed: TimelinePlaceResult | null;
+  /** Rows the server read elsewhere in the history: those round an event. */
+  round?: TimelinePlaceResult | null;
   path: string;
   params: Record<string, string>;
   /** Memoized. */
@@ -255,7 +258,9 @@ export function usePlacedTimeline({
   /** What the unfiltered rows leave out. */
   unread: PlaceGap[];
 } | null {
-  const [base, setBase] = useState<HeldRows<BaseActivityEvent> | null>(() => (seed ? placeAnswerOf(seed) : null));
+  const [base, setBase] = useState<HeldRows<BaseActivityEvent> | null>(() =>
+    !seed ? null : round ? withAnswer(placeAnswerOf(seed), placeAnswerOf(round)) : placeAnswerOf(seed),
+  );
   const [view, setView] = useState<{ key: string; filter: PlaceFilter; held: HeldRows<BaseActivityEvent> } | null>(
     null,
   );

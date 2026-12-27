@@ -29,7 +29,7 @@
 // card, at 200, with the same 5-minute edge cache. A malformed `q` costs zero
 // outbound requests (scripts/verify/verify-share-abuse.mjs holds the census).
 
-import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { requestedPolarisDeployment } from "@/lib/polaris/reads";
 import { positionImage } from "@/lib/share/position-image";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
@@ -55,11 +55,15 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
+  const asked = new URL(req.url).searchParams;
+  const q = (asked.get("q") ?? "").trim();
   const readerIp = readerIpFromRequest(req);
   return positionImage({
     session: "polaris",
     load: async () => {
+      // A request that names no testnet draws the static card.
+      const d = requestedPolarisDeployment(asked);
+      if (!d) return null;
       const { ownerAddress, ownerEns } = parsePolarisSearch(q);
       // A CDP number, free text, or nothing at all names no wallet — there is
       // no wallet card to draw, so the static roster card is the right answer.
@@ -80,15 +84,15 @@ export async function GET(req: Request) {
           () => null,
         );
       const [page, markets, deposits, loans] = await Promise.all([
-        readPolarisPositionsFromBackend(POLARIS_2026_08, params, readerIp),
-        loadPolarisMarketsFromChain(POLARIS_2026_08).catch(() => null),
-        kind(fetchDepositPage(POLARIS_2026_08, { ...DEPOSIT_LIST_DEFAULTS, q: wallet }, 1, hop)),
-        kind(fetchLoanPage(POLARIS_2026_08, { ...LOAN_LIST_DEFAULTS, q: wallet }, 1, hop)),
+        readPolarisPositionsFromBackend(d, params, readerIp),
+        loadPolarisMarketsFromChain(d).catch(() => null),
+        kind(fetchDepositPage(d, { ...DEPOSIT_LIST_DEFAULTS, q: wallet }, 1, hop)),
+        kind(fetchLoanPage(d, { ...LOAN_LIST_DEFAULTS, q: wallet }, 1, hop)),
       ]);
       if (!page.ok || !deposits || !loans) return null;
 
       return polarisHolderCardModel(
-        POLARIS_2026_08,
+        d,
         page.result.data,
         page.result.pagination.total,
         markets,

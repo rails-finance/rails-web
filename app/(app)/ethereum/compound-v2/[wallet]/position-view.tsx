@@ -44,6 +44,7 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
@@ -74,7 +75,7 @@ import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
 import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
-import type { CompoundV2Days, CompoundV2Life } from "@/lib/compound-v2/flow-days";
+import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -106,18 +107,15 @@ interface CompoundV2PositionViewProps {
    *  arithmetic the whole-history reductions read. */
   initialGrouped: CompoundV2GroupedTimelineResult | null;
   /** The newest rows, where the backend reads the history by place: the list
-   *  then grows from them (hooks/usePlacedTimeline.ts). On an event's page, the
-   *  rows round an event the newest rows do not hold. */
+   *  then grows from them (hooks/usePlacedTimeline.ts). */
   initialPlace?: TimelinePlaceResult | null;
+  /** Beside them, the rows round the event the address names, where the newest
+   *  do not hold it. */
+  initialRound?: TimelinePlaceResult | null;
   /** The account's days with events, where the rows are not its whole history:
    *  the scrubber is drawn from them, and the history is read after the page
    *  shows. */
   initialDays?: CompoundV2Days | null;
-  /** An event page's: what its figures need of the life, where its rows are read
-   *  round the event. */
-  initialLife?: CompoundV2Life | null;
-  /** The rows round the event were asked for and not read. */
-  eventFailed?: boolean;
   /** The history is too long for the backend to read by place. */
   tooLong?: boolean;
   /** The server's positions read failed beside a timeline that answered
@@ -142,18 +140,15 @@ export default function CompoundV2PositionView({
   initialGrouped,
   initialPlace = null,
   initialDays = null,
-  initialLife = null,
-  eventFailed = false,
+  initialRound = null,
   tooLong = false,
   initialPositionsFailed = false,
   fixtureChain,
   fixturePrices,
   fixtureLife,
 }: CompoundV2PositionViewProps) {
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = eventId != null;
+  const viewed = eventId ? decodeEventId(eventId) : undefined;
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -171,10 +166,11 @@ export default function CompoundV2PositionView({
 
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
-  const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace, onEventPage) : null));
+  const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace) : null));
   const [reader] = useState(() => fixtureLife && readerOfEvents(fixtureLife));
   const list = usePlacedTimeline({
     seed: initialPlace,
+    round: initialRound,
     path: "/api/compound-v2/timeline/place",
     params: { wallet },
     reader,
@@ -255,19 +251,13 @@ export default function CompoundV2PositionView({
     protocolKey: "compound-v2",
   });
 
-  // The event page's rows round its event are a stretch of the history.
-  const roundEvent = onEventPage && list?.placed.gapped === true;
-  const heldWindow: TimelineWindow = roundEvent
-    ? { state: "pending", cutoffBlock: v2Events[0]?.blockNumber ?? 0, opening: null }
-    : historyWindow;
-
   // ⚠️ On a windowed page every lifetime surface must read the MERGED history,
   // not the window's. `lifetimeEvents` is undefined until the opening balance
   // is known, and the reducers treat an absent event list as "no lifetime
   // layer" rather than as an empty one — so the surfaces state nothing while
   // they cannot state the whole, which is the only correct answer between the
   // two requests.
-  const lifetimeKnown = lifetimeFiguresKnown(heldWindow);
+  const lifetimeKnown = lifetimeFiguresKnown(historyWindow);
   const lifetimeEvents = lifetimeKnown ? v2Events : undefined;
   const precomputedLifetime = useMemo(
     () => compoundV2LifetimeWithOpening(v2Events, opening, servedFolders),
@@ -293,7 +283,7 @@ export default function CompoundV2PositionView({
   // interest splits; the rates ride the listing row's per-market chain read.
   // A card's liquidation stories and a closed card's peaks need every row on
   // the page.
-  const wholeRows = heldWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && v2Events.length > 0;
+  const wholeRows = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && v2Events.length > 0;
 
   // The Lifetime flows panel replays the account's whole history
   // (lib/shared/ctoken-flows.ts): the page's rows where they are all of it,
@@ -317,12 +307,11 @@ export default function CompoundV2PositionView({
   const exported =
     everyEvent && whole
       ? { events: whole, window: WHOLE_HISTORY, folders: undefined }
-      : { events: v2Events, window: heldWindow, folders: servedFolders };
+      : { events: v2Events, window: historyWindow, folders: servedFolders };
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchForFlows,
     days: initialDays,
-    life: wholeRows ? null : initialLife,
     open: view ? view.status === "open" : null,
     tells: view != null && (view.status !== "open" || view.everLiquidated),
     chain,
@@ -330,7 +319,7 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
-    viewed: eventId && decodeURIComponent(eventId),
+    viewed,
     chartsShown: asking.asked,
     fixturePrices,
   });
@@ -338,8 +327,8 @@ export default function CompoundV2PositionView({
   const numbered = useNumberedEvents(list);
   const stretches = useCompoundV2Stretches({
     wallet,
-    on: !wholeRows && (initialDays != null || initialLife != null),
-    readsPrices: onEventPage,
+    on: !wholeRows && initialDays != null,
+    pricedEvent: viewed ?? null,
     held: numbered.held,
     flows,
   });
@@ -464,20 +453,14 @@ export default function CompoundV2PositionView({
         csvFilename: `compound-v2-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
-        fetchAllEvents: heldWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
+        fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
         queued: {
           protocol: "compound-v2",
           params: { wallet },
-          totalEvents: lifetimeFiguresKnown(heldWindow) ? tl.totalCount : null,
+          totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
         history: markdownHistoryScope(exported.window, exported.events, exported.folders),
-        scopeNote: exportScopeNote(
-          exported.window,
-          exported.events,
-          "this wallet's whole history",
-          exported.folders,
-          exported.window === heldWindow && roundEvent,
-        ),
+        scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
       })
     : null;
 
@@ -495,7 +478,8 @@ export default function CompoundV2PositionView({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -569,8 +553,6 @@ export default function CompoundV2PositionView({
           )
         }
         positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
-        onEventPage={onEventPage}
-        pinnedRead={eventFailed ? "failed" : undefined}
         siblings={siblingsByTx}
         read={liveView != null}
         flows={flows}
@@ -583,7 +565,7 @@ export default function CompoundV2PositionView({
         placed={list?.placed}
         tooLong={tooLong}
         readFolderMembers={readMembers}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </UnseenDebtProvider>
   );

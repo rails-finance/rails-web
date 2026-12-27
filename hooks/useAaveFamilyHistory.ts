@@ -38,7 +38,6 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   switchesRoute,
   isEvent,
   seed,
-  onEventPage,
   fixture,
   boxAsked,
   positions,
@@ -57,7 +56,6 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   switchesRoute: string;
   isEvent: (e: BaseActivityEvent) => e is E;
   seed: AaveFamilySeed;
-  onEventPage: boolean;
   /** A fixture page reads nothing live (components/shared/page-fixture.tsx). */
   fixture: boolean;
   /** The address names a map line's filter, which reads the events. */
@@ -71,7 +69,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
 }) {
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
-  const [opened] = useState(() => (seed.place && !onEventPage ? groupedOf(seed.place) : null));
+  const [opened] = useState(() => (seed.place ? groupedOf(seed.place) : null));
   /** The events the opening rows came with, those below the opening balance's
    *  cut among them; the block they begin at; and whether older ones were left
    *  out. */
@@ -139,6 +137,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   );
   const list = usePlacedTimeline({
     seed: seed.place,
+    round: seed.round,
     path: `/api/${family}/timeline/place`,
     params: lifeKey,
     extra,

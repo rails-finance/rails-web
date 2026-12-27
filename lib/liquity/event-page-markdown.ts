@@ -1,7 +1,7 @@
 // A Liquity V2 event page's Copy for LLM text, built from what the page reads:
 // the Trove's history, its listing row, the oracle prices, the branch's daily
-// prices and the liquidation's surplus read. The same inputs the page's client
-// half (event/[eventId]/event-view.tsx) hands the card, run through the same
+// prices and the liquidation's surplus read. The same inputs the position's
+// page (components/protocol/liquity/position-page.tsx) hands the card, run through the same
 // replay, generator and Markdown (lib/liquity/event-markdown.ts), so the text
 // matches the card's Copy for LLM character for character. The raw Markdown
 // route (event/[eventId]/markdown/route.ts, served at `…/event/<id>.md`) calls
@@ -61,7 +61,7 @@ export function liquityEventPageMarkdown(input: EventPageMarkdownInput): string 
   const flowEvents = liquityV2FlowEvents(events);
   // The branch's shutdown as its catalog records it (the client adds the live
   // read): the prose takes it on any Trove, the replay's accrual on an open
-  // one, as event-view.tsx does. None recorded for Liquity V2 today.
+  // one, as the page does. None recorded for Liquity V2 today.
   const shutdownAt = recordedShutdown("liquity-v2", collateralType)?.shutdown.at ?? null;
   const timeline = liquityFlowTimeline(flowEvents, {
     collSymbol,

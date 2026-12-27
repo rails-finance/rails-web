@@ -15,7 +15,6 @@
 
 import { fxAnchorOf } from "@/lib/fx/usd-receipt";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 import { Image as ImageIcon } from "lucide-react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -27,7 +26,6 @@ import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
@@ -358,11 +356,6 @@ export default function FxPositionView({
     });
   }, [view, fxEvents, parsed]);
 
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column (ui-jobs 236); the summary, flows and panels stay on the
-  // position page.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports: PositionCardExports | null = cardView
     ? {
@@ -400,9 +393,10 @@ export default function FxPositionView({
       assets={stripAssets}
       closed={closed}
       closing={closing}
-      // The overview's menu holds the exports; an event page draws no Tools.
+      // The overview's menu holds the exports.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // An unreadable slug never reaches here: the server route answers 404.
@@ -505,7 +499,6 @@ export default function FxPositionView({
       view={view}
       heading={topRow}
       overview={overview}
-      onEventPage={onEventPage}
       socialized={socializedReads}
       beforeById={beforeById}
       rebalancesAt={blockPeers}
@@ -515,13 +508,8 @@ export default function FxPositionView({
       focus={flows.focus}
       tl={tl}
       closed={view ? closed : undefined}
-      emptyLabel={
-        tailFailed ? (
-          <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
-        ) : view && fxEvents.length === 0 ? (
-          W.eventless
-        ) : undefined
-      }
+      retryHistory={tailFailed ? () => setTailTry((n) => n + 1) : undefined}
+      emptyLabel={view && fxEvents.length === 0 ? W.eventless : undefined}
     />
   );
 }

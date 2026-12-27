@@ -27,6 +27,7 @@ import {
   type PaneActivity,
 } from "@/components/shared/event-pane";
 import { ReadAfterContext, type ReadAfter } from "@/components/shared/chart-after";
+import { EmptyHistory } from "@/components/shared/index-notice";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
@@ -141,7 +142,7 @@ export function PositionPage({
             {notice}
             {empty ? (
               <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
-                {timeline.emptyLabel ?? "No transaction history available."}
+                <EmptyHistory retry={timeline.retryHistory} label={timeline.emptyLabel} />
               </div>
             ) : (
               <ReadAfterContext.Provider value={flows?.after ?? null}>
@@ -237,24 +238,4 @@ function AskWhenShown({ ask }: { ask: () => void }) {
     return () => clearTimeout(t);
   }, [waiting, seen, ask]);
   return null;
-}
-
-/** One event of the position at its address: its card, opened, under the
- *  position's heading. */
-export function PositionEventPage({
-  heading,
-  timeline,
-  around,
-  focus,
-}: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
-  const card = <ChainTruthTimeline {...timeline} />;
-  return (
-    <FlowFocusContext.Provider value={focus}>
-      <div className="space-y-6 py-8">
-        {heading}
-        {around ? around(card) : card}
-        <ProvInspectorLayer />
-      </div>
-    </FlowFocusContext.Provider>
-  );
 }

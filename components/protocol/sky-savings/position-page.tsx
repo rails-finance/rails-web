@@ -7,7 +7,6 @@
 import type { ReactNode } from "react";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import {
-  PositionEventPage,
   PositionPage,
   type PositionFlows,
   type PositionTimeline,
@@ -26,8 +25,6 @@ export interface SkySavingsPositionPageProps extends Pick<PositionTimeline, "tl"
   position: SkyPosition;
   heading: ReactNode;
   overview: ReactNode;
-  /** The page is one event's: its card alone. */
-  onEventPage: boolean;
   previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>;
   totals: SkyLifetimeTotals | null;
   /** Null where the day rows or the rates were not read. */
@@ -40,7 +37,6 @@ export function SkySavingsPositionPage({
   position,
   heading,
   overview,
-  onEventPage,
   previousOf,
   totals,
   flowTimeline,
@@ -66,7 +62,6 @@ export function SkySavingsPositionPage({
         />
       ) : null,
   };
-  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={null} focus={null} />;
   return (
     <PositionPage
       heading={heading}

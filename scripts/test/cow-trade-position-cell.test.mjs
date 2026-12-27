@@ -102,7 +102,7 @@ test("a trade that served an Aave V3 swap draws a Position cell linked to the sw
     kind: "repay_with_collateral",
   });
   assert.match(html, /data-cow-trade-position="aave-v3"/);
-  const href = `/ethereum/aave-v3/${WALLET}/event/${encodeURIComponent(SWAP_KEY)}`;
+  const href = `/ethereum/aave-v3/${WALLET}/event/${encodeURIComponent(SWAP_KEY)}?market=core`;
   const cell = html.slice(html.indexOf('data-cow-trade-position="aave-v3"'));
   assert.ok(cell.includes(`href="${href}"`), "the wallet links to the swap's event");
   assert.match(cell, /0xa395…7c05/);

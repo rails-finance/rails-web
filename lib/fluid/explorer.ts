@@ -30,8 +30,6 @@ export interface FluidEventPageInput extends EventPageSlot {
   vault: string | null;
   /** Null where the read has no owner. */
   owner: string | null;
-  /** The event stands in another's row on the timeline. */
-  unnumbered: boolean;
 }
 
 /** The event's title: T1's word and the amounts its head states (a
@@ -70,7 +68,7 @@ export function fluidEventPageDescription(pair: string | null, nftId: string, ti
 }
 
 export const fluidExplorer: ExplorerAdapter<FluidEventPageInput> = {
-  eventPage: ({ nftId, pair, vault, owner, event, unnumbered, ...slot }) => ({
+  eventPage: ({ nftId, pair, vault, owner, event, ...slot }) => ({
     heading: fluidEventHeading(event),
     title: fluidEventTitle(event),
     facts: [
@@ -97,7 +95,6 @@ export const fluidExplorer: ExplorerAdapter<FluidEventPageInput> = {
         : []),
     ],
     ...slot,
-    ...(unnumbered ? { unnumbered } : {}),
     blockNumber: event.blockNumber,
     txHash: event.txHash,
     eventId: event.id,

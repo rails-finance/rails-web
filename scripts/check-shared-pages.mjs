@@ -9,6 +9,8 @@
  *   or, over it, `LendingPositionPage`, and neither imports the parts the shared page places (BY_THE_PAGE), nor
  *   draws a component whose file imports one. Read there: static `@/`
  *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
+ *   An event's address opens these pages, so MOVED and LANDING_ROUTES
+ *   (lib/shared/event-landing.ts) name the same routes.
  *   Its fixture is traced into its function in next.config.ts.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
  *   moves; none joins it. A position route on no list fails.
@@ -28,6 +30,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHAINS, PAUSED_CHAINS } from "../lib/shared/chains.ts";
+import { LANDING_ROUTES, eventLands } from "../lib/shared/event-landing.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = path.join(ROOT, "app", "(app)");
@@ -264,6 +267,16 @@ for (const route of routes) {
 }
 for (const route of [...Object.keys(MOVED), ...NOT_YET, ...Object.keys(OUTSIDE)])
   if (!routes.includes(route)) fail(route, "listed, and no such position page. Take it off.");
+
+for (const route of Object.keys(MOVED))
+  if (!LANDING_ROUTES.includes(route))
+    fail(route, "an event's address does not open this page: add it to LANDING_ROUTES (lib/shared/event-landing.ts).");
+for (const route of LANDING_ROUTES)
+  if (!(route in MOVED)) fail(route, "on LANDING_ROUTES (lib/shared/event-landing.ts) and not in MOVED.");
+// Next draws `polaris/peth/…` by its folder; `polaris/[market]/…` matches it too.
+for (const route of [...NOT_YET, ...Object.keys(OUTSIDE)])
+  if (eventLands(`/${route.replace(/\[\w+\]/g, "x")}/event/x`))
+    fail(route, "keeps its event page, and lib/shared/event-landing.ts takes its address for a moved page's.");
 
 /** The route's files, its event page apart, and the page modules
  *  (components/protocol/<family>/pages/) they build from. */

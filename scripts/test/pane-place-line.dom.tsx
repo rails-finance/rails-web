@@ -16,7 +16,7 @@ const find = (id: string) => document.querySelector<HTMLElement>(`[data-event-id
 const MEMBERS: Record<string, string[]> = { g1: ["e1", "e2"] };
 const anchor = (id: string): RowAnchor => {
   const ts = NOON - Number(id.slice(1)) * 3600;
-  const place = { lo: 1, hi: 1, from: ts, to: ts, ts, tx: id, href: null };
+  const place = { lo: 1, hi: 1, from: ts, to: ts, ts, tx: id, block: null, href: null };
   return { top: ts, bottom: ts, ids: MEMBERS[id] ?? [id], place, find: () => find(id) };
 };
 

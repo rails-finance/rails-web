@@ -166,10 +166,7 @@ export default function CompoundPositionView({
   fixturePrices,
 }: CompoundPositionViewProps) {
   const marketLabel = marketOf(market).label;
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = eventId != null;
   // The wallet's other positions = the listing filtered to this wallet. The
   // listing's free-text search decodes from the `q` param (BaseListFilters.q →
   // decodeListFilters), so `?q=<wallet>` is what actually pre-fills the search
@@ -396,7 +393,8 @@ export default function CompoundPositionView({
       pricesSubject={COMPOUND_V3_TERMS.position.one}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -470,7 +468,6 @@ export default function CompoundPositionView({
           )
         }
         positionNotice={cardView && <CompoundAccountNotice view={cardView} live={live} />}
-        onEventPage={onEventPage}
         neighbours={neighbours}
         read={view != null}
         flows={flows}
@@ -479,7 +476,7 @@ export default function CompoundPositionView({
         closed={closed}
         segments={segments}
         readFolderMembers={readFolderMembers}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
         notice={
           lineFilter.clear && boxFilter ? (
             <RailRouteFilterNotice

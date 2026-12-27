@@ -15,6 +15,7 @@
 //     like a send); seize_in is the liquidator's receipt (a real inflow).
 
 import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
+import { PartyChip } from "@/components/shared/chain-truth-event";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -211,6 +212,16 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
   // The timeline's head is words (decision 0045); the event page's card keeps
   // the head its title states.
   const page = useContext(EventPageContext) != null;
+  const head = compoundV2HeadSpec({
+    mode: page ? "title" : "row",
+    actionLabel: event.actionLabel,
+    ctx,
+    txHash: event.txHash,
+    blockNumber: event.blockNumber,
+    externalBy: extBy ?? undefined,
+    wallet: event.wallet,
+    flows: event.flows,
+  });
   const slots: EventCardSlots = {
     event: {
       id: event.id,
@@ -221,16 +232,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
       number: eventNumber,
     },
     spine,
-    head: compoundV2HeadSpec({
-      mode: page ? "title" : "row",
-      actionLabel: event.actionLabel,
-      ctx,
-      txHash: event.txHash,
-      blockNumber: event.blockNumber,
-      externalBy: extBy ?? undefined,
-      wallet: event.wallet,
-      flows: event.flows,
-    }),
+    head,
     caption: page ? event.actionLabel : compoundV2T1Caption(ctx, event.actionLabel),
     actor: {
       by: extBy ?? (isLiq ? ctx.liquidator : undefined) ?? undefined,
@@ -245,6 +247,8 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
     notes,
     price: { gas: ownerPaidGas(event, ctx.txFrom), prices },
     explainer: {
+      // The explanation leaves the other account, and a liquidator, unnamed.
+      party: isTransfer ? head.clauses : head.party ? <PartyChip party={head.party} /> : undefined,
       body: <CompoundV2EventExplainer ctx={ctx} event={event} externalBy={extBy ?? undefined} siblings={sibs} />,
       first:
         prose.L4.length > 0 ? (

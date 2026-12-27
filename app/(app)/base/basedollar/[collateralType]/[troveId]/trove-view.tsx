@@ -64,7 +64,6 @@ import { fetchLiquityForkPosition, type LiquityForkTroveChainResponse } from "@/
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { LIQUITY_FORK_FOLDER_REGISTER, liquityForkTimelineRuns } from "@/lib/shared/liquity-fork-timeline-runs";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
@@ -657,9 +656,7 @@ export default function BasedollarTroveDetail({
                   off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
+                retryHistory={tailFailed ? () => setTailTry((n) => n + 1) : undefined}
                 displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
                 csvExportCeiling={INDEX_ROW_CEILING}
                 closed={view ? view.status !== "open" : undefined}

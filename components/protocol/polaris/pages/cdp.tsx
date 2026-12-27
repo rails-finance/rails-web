@@ -106,7 +106,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
       if (tail.missing) notFound();
 
       // Focus (ui-jobs 557): the position is held behind the gate when neither its
-      // market's stablecoin nor pETH is in focus; its event pages render this page.
+      // market's stablecoin nor pETH is in focus; its events' addresses draw this page.
       return (
         <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris position">
           <CdpPage

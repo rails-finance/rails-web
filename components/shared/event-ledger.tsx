@@ -171,8 +171,8 @@ export function T2Skeleton({
   );
 }
 
-/** The event page's card (rails-ops TO-DO-ui-jobs 236): its ledger cells
- *  stand open with no toggle, the name's line a heading. */
+/** Ledger cells stand open with no toggle, the name's line a heading
+ *  (scripts/test/long-history.render.mjs draws them so). */
 export const LedgerOpenContext = createContext(false);
 
 /** A T2 cell that can open into its side's ledger (anatomy T2.1). Closed, the

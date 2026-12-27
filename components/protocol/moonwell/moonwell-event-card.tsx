@@ -197,6 +197,8 @@ export function MoonwellEventCard({ event, isLast, eventNumber }: MoonwellEventC
     notes,
     price: { gas: ownerPaidGas(event, ctx.txFrom), prices },
     explainer: {
+      // The explanation leaves the other account unnamed.
+      party: isTransfer ? head.clauses : undefined,
       body: (
         <MoonwellEventExplainer
           ctx={ctx}

@@ -9,7 +9,8 @@
 
 import { LifecycleLine } from "@/components/shared/lifecycle-line";
 import type { ReactNode } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { ArrowLeft } from "lucide-react";
 import { HEADER_STAGES, HEADING, NAV_BUTTON, PROFILE_CLEARANCE } from "@/lib/shared/ui-grammar";
@@ -194,7 +195,7 @@ export function DetailTopRow({
   children?: ReactNode;
 } & DetailTopRowLifecycle) {
   const closing = featureOn(closingFeature);
-  const eventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const eventPage = useOnEventPage();
   const entry = session ? protocolForSession(session) : undefined;
   const lifecycleId = entry?.lifecycle ? entry.id : null;
   // The event page's facts table leaves out a row repeating this address.

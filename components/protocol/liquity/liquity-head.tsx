@@ -308,20 +308,3 @@ export function useLiquityHeadSpec(
   const sameBlock = featureOn(spec.sameBlock);
   return sameTransaction && sameBlock ? { ...spec, sameBlock: { ...sameBlock, sameTransaction } } : spec;
 }
-
-/** The event page's title (ui-jobs 286): the head's words and amounts, large,
- *  as the side column's h1. */
-export function LiquityEventTitle({
-  ctx,
-  timestamp,
-  txHash,
-  blockNumber,
-}: {
-  ctx: LiquityContext;
-  timestamp: number;
-  txHash?: string;
-  blockNumber?: number;
-}) {
-  const spec = useLiquityHeadSpec(ctx, { txHash, blockNumber });
-  return <ChainTruthRow spec={spec} timestamp={timestamp} variant="title" />;
-}

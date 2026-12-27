@@ -1,21 +1,16 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { loadTroveHistory } from "@/lib/liquity/trove-page-data";
-import { eventPagePlace, troveChangedHands, troveHolder } from "@/lib/liquity/event-page";
-import { troveHolderAt } from "@/lib/liquity/trove-holder";
-import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
-import { EVENT_MAPS_ON } from "@/lib/shared/position-maps";
+import { troveFixturePath } from "@/lib/liquity/trove-page-fixture";
+import { eventPagePlace } from "@/lib/liquity/event-page";
 import { liquityV2Explorer } from "@/lib/liquity/explorer";
 import type { OraclePricesData } from "@/types/api/oracle";
-import { FocusSourceGate } from "@/components/shared/aim-gate";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import EventView from "./event-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
+import TrovePage from "../../page";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string; eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -29,15 +24,18 @@ export const dynamic = "force-dynamic";
 // so finding the event here costs no second backend round trip within one
 // request. The adapter gives the title's last words (the heading's,
 // `eventHeadingWords`) and the description (`page_words.description`).
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { collateralType, troveId, eventId } = await params;
   const decoded = decodeEventId(eventId);
-  const history = await loadTroveHistory(collateralType, troveId);
-  const event = history.events?.find((e) => e.id === decoded) ?? null;
-  const place = eventPagePlace(history.events ?? [], decoded, history.hasMore ? history.totalEvents : null);
-  const currentPrice = history.prices?.[collateralType.toLowerCase() as keyof OraclePricesData];
+  // A fixture page reads nothing live, for its title either.
+  const { fixture } = await searchParams;
+  const file = troveFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const history = file ? null : await loadTroveHistory(collateralType, troveId);
+  const event = history?.events?.find((e) => e.id === decoded) ?? null;
+  const place = eventPagePlace(history?.events ?? [], decoded, history?.hasMore ? history.totalEvents : null);
+  const currentPrice = history?.prices?.[collateralType.toLowerCase() as keyof OraclePricesData];
   const contract =
-    place.event && history.trove
+    place.event && history?.trove
       ? liquityV2Explorer.eventPage({
           collateralType,
           troveId,
@@ -56,42 +54,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): this event's card in its page
-// mode and the side column beside it. The card's ledgers replay the Trove's
-// history, so the read is the history; the page draws one event of it.
-export default async function LiquityV2EventPage({ params }: Props) {
-  const { collateralType, troveId, eventId } = await params;
-  const history = await loadTroveHistory(collateralType, troveId);
-  if (history.missing) notFound();
-  // Under the event, its transaction's rail map (ui-jobs 947), for the
-  // Trove's holder at the event; read after the page, under Suspense, and
-  // neither drawn nor read while event maps are off (EVENT_MAPS_ON).
-  const decoded = decodeEventId(eventId);
-  const event = history.events?.find((e) => e.id === decoded) ?? null;
-  const events = history.events ?? [];
-  const holder = event
-    ? troveHolderAt(events, event, troveHolder(history.trove, troveChangedHands(events)).address)
-    : null;
-  const map =
-    EVENT_MAPS_ON && event && holder ? (
-      <Suspense fallback={null}>
-        <LiquityEventMapLoad address={holder} tx={event.txHash} branch={collateralType.toLowerCase()} />
-      </Suspense>
-    ) : null;
-  // Focus (ui-jobs 557): under the Trove's gate, as the Trove page stands.
-  return (
-    <FocusSourceGate source={history.trove} chain={MAINNET_CHAIN_ID} what="This position">
-      <EventView
-        key={`${collateralType}:${troveId}:${eventId}`}
-        collateralType={collateralType}
-        troveId={troveId}
-        eventId={decoded}
-        trove={history.trove}
-        events={history.events}
-        totalEvents={history.hasMore ? history.totalEvents : null}
-        prices={history.prices}
-        map={map}
-      />
-    </FocusSourceGate>
-  );
+// The Trove page, which reads `eventId` from its params and opens on the event
+// (lib/shared/event-landing.ts).
+export default function LiquityV2EventPage({ params, searchParams }: Props) {
+  return TrovePage({ params, searchParams });
 }

@@ -202,17 +202,8 @@ function FactRow({ fact }: { fact: EventPageFact }) {
 function EventPageRows({ c, close }: { c: EventPageContract; close: () => void }) {
   const chainId = useChainId();
   const shareHref = useEventShareHref();
-  const build = useContext(EventMarkdownContext);
   const [copied, copy] = useMenuCopied();
-  const md = build && shareHref ? { href: eventMarkdownHref(shareHref), build } : null;
   const explorer = chainMeta(chainId).explorerName;
-  // Copy for LLM copies the event's Markdown route (the page's URL with
-  // `.md`), so a copy taken before the page's replay lands is the whole text;
-  // where the read fails it copies the page's build.
-  const readMarkdown = (m: { href: string; build: () => string }) =>
-    fetch(m.href, { cache: "no-store" })
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
-      .catch(() => m.build());
   const tick = <Check size={16} />;
   return (
     <>
@@ -235,27 +226,44 @@ function EventPageRows({ c, close }: { c: EventPageContract; close: () => void }
         external
         onClick={close}
       />
-      {md && (
-        <>
-          <ToolsMenuItem
-            item="view-markdown"
-            icon={<FileText size={16} />}
-            title={W.view_markdown}
-            subtitle={W.view_markdown_hint}
-            href={md.href}
-            external
-            onClick={close}
-          />
-          <ToolsMenuItem
-            item="copy-for-llm"
-            icon={copied === "llm" ? tick : <Copy size={16} />}
-            title={W.copy_llm}
-            subtitle={copied === "llm" ? W.copied : W.copy_llm_hint}
-            copied={copied === "llm"}
-            onClick={() => copy("llm", readMarkdown(md))}
-          />
-        </>
-      )}
+      <EventMarkdownRows close={close} />
+    </>
+  );
+}
+
+/** View as Markdown and Copy for LLM, where the family's card builds the text.
+ *  Copy for LLM copies the event's Markdown route (the page's URL with `.md`),
+ *  so a copy taken before the page's replay lands is the whole text; where the
+ *  read fails it copies the page's build. */
+export function EventMarkdownRows({ close }: { close: () => void }) {
+  const shareHref = useEventShareHref();
+  const build = useContext(EventMarkdownContext);
+  const [copied, copy] = useMenuCopied();
+  if (!build || !shareHref) return null;
+  const href = eventMarkdownHref(shareHref);
+  const read = () =>
+    fetch(href, { cache: "no-store" })
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
+      .catch(() => build());
+  return (
+    <>
+      <ToolsMenuItem
+        item="view-markdown"
+        icon={<FileText size={16} />}
+        title={W.view_markdown}
+        subtitle={W.view_markdown_hint}
+        href={href}
+        external
+        onClick={close}
+      />
+      <ToolsMenuItem
+        item="copy-for-llm"
+        icon={copied === "llm" ? <Check size={16} /> : <Copy size={16} />}
+        title={W.copy_llm}
+        subtitle={copied === "llm" ? W.copied : W.copy_llm_hint}
+        copied={copied === "llm"}
+        onClick={() => copy("llm", read())}
+      />
     </>
   );
 }

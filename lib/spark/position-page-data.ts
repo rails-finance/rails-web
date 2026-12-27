@@ -114,20 +114,18 @@ async function readTail(
   };
 }
 
-/** What an event's page opens on: the newest rows, and where they do not hold
- *  the event, the rows round it as `place`. */
+/** What an event's address opens on: the position's opening rows, and where
+ *  they do not hold the event, the rows `round` it. */
 export const loadSparkEventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
-  if (isEmodeEventId(eventId)) {
-    // The backend has no e-mode change: the page reads round one by its date,
-    // among the newest rows.
-    const hop = await boxOnlyHop();
-    const [tail, place] = await Promise.all([
-      loadSparkPositionTail(wallet, grouped),
-      grouped && hop ? places.readOpening({ wallet }, hop) : null,
-    ]);
-    const tooLong = place === "too long";
-    return { ...tail, place: tooLong ? null : place, tooLong, event: null };
-  }
-  const tail = await loadSparkPositionTail(wallet, grouped);
-  return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent({ wallet }, hop, eventId));
+  const tail = await loadSparkPositionTail(wallet, grouped && "place");
+  // The backend has no e-mode change: the page reads round one by its date,
+  // once the account's changes are read.
+  if (isEmodeEventId(eventId)) return { ...tail, round: null, event: null };
+  const { place: round, ...found } = await withEventPlace(
+    { ...tail, place: null },
+    eventId,
+    await boxOnlyHop(),
+    (hop) => places.readRoundEvent({ wallet }, hop, eventId),
+  );
+  return { ...found, place: tail.place, round };
 });

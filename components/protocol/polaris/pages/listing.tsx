@@ -50,7 +50,7 @@ export const listingPage = (record: PolarisDeployment | null) =>
         session: "polaris",
         subject: ownerEns ?? holder,
         canonicalPath: `${d.basePath}?q=${q}`,
-        imagePath: `/api/share/polaris-wallet?q=${q}`,
+        imagePath: `/api/share/polaris-wallet?q=${q}&deployment=${d.apiId}`,
       });
     }
 

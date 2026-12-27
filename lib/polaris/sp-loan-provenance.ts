@@ -85,7 +85,7 @@ const SP_SUM: Record<string, (s: string) => string> = {
   kept: (s) =>
     `Yield kept — the sum of every DepositOperation's stableTokenGainSinceLastOperation less its stableTokenGainClaimed: the ${s} gain the events left in the deposit, where it compounds.`,
   recorded: (s) =>
-    `Deposit at the last deposit, withdrawal or claim — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after it.`,
+    `Recorded deposit — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after that.`,
   stableGain: (s) =>
     `${s} gain paid at events — the sum of every DepositOperation's stableTokenGainSinceLastOperation.`,
   stableClaimed: (s) => `${s} gain claimed — the sum of every DepositOperation's stableTokenGainClaimed.`,

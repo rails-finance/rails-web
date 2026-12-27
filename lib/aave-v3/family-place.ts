@@ -176,6 +176,9 @@ export interface AaveFamilySeed {
    *  then grows from them (hooks/usePlacedTimeline.ts). On an event's page, the
    *  rows round an event the newest rows do not hold. */
   place: TimelinePlaceResult | null;
+  /** Beside `place`, the rows round the event the address names, where the
+   *  newest do not hold it (lib/shared/event-landing.ts). */
+  round?: TimelinePlaceResult | null;
   /** Those rows are the whole history; null where the backend did not say. */
   whole: boolean | null;
   /** What the account held before them, and what each balance has moved since
@@ -197,6 +200,7 @@ export const aaveFamilySeed = (tail: AaveFamilySeed): AaveFamilySeed => ({
   positionsFailed: tail.positionsFailed,
   laneInterest: tail.laneInterest,
   place: tail.place,
+  round: tail.round,
   whole: tail.whole,
   earlier: tail.earlier,
   sinceZero: tail.sinceZero,

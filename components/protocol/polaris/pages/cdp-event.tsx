@@ -54,14 +54,8 @@ export const cdpEventPage = (record: PolarisDeployment | null) =>
       });
     }
 
-    // The parent CDP page, which finds it is on an event route from
-    // `useParams().eventId`. `?fixture=` reaches it through `searchParams`.
-    //
-    // The Polaris tail is read WHOLE (lib/api/fetch-polaris-timeline.ts: no
-    // window), so every event of every CDP is among `tl.sortedEvents` and the
-    // pinned card never misses on a served-window cut the way a windowed family's
-    // can. A miss here is a fabricated or stale id, and the timeline's own
-    // not-found notice states that.
+    // The CDP's page with this event chosen (lib/shared/event-landing.ts). The
+    // history is read whole, so an event it does not hold is not the CDP's.
     async function Page({ params, searchParams }: Props) {
       return PolarisPositionPage({ params, searchParams });
     }

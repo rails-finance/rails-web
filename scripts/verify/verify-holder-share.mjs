@@ -207,7 +207,7 @@ const POLARIS_STATIC = rel(polarisDirectory.ogImage);
 const polarisStaticBytes = (await readImage(POLARIS_STATIC)).bytes;
 info("P0. the explorer's static roster card", `${POLARIS_STATIC}, ${polarisStaticBytes.length} bytes`);
 
-const pShareUrl = `/api/share/polaris-wallet?q=${POLARIS_WALLET}`;
+const pShareUrl = `/api/share/polaris-wallet?q=${POLARIS_WALLET}&deployment=sepolia-2026-08`;
 const pWalletUrl = `/sepolia/polaris?q=${POLARIS_WALLET}`;
 const pMeta = await readMeta(pWalletUrl);
 
@@ -257,7 +257,9 @@ for (const [name, q] of [
   check(`C1. ${name} keeps the static roster card`, rel(meta.ogImage) === POLARIS_STATIC, rel(meta.ogImage));
 }
 for (const q of [BOTH_MARKETS_ID, NONSENSE_ENS]) {
-  const img = await readImage(`/api/share/polaris-wallet?q=${encodeURIComponent(q)}`);
+  const img = await readImage(
+    `/api/share/polaris-wallet?q=${encodeURIComponent(q)}&deployment=${POLARIS_2026_08.apiId}`,
+  );
   check(
     `C2. the share route answers q=${q} with the static card, at 200 — never a failure a scraper would blank`,
     img.status === 200 && img.contentType === "image/png" && img.bytes.equals(polarisStaticBytes),
