@@ -268,8 +268,10 @@ const ARMS = [
     key: "spark",
     label: "SparkLend · Ethereum · 0xb137…ece5",
     api: (qs) => `${BASE}/api/spark/timeline?wallet=0xb137e7d16564c81ae2b0c8ee6b55de81dd46ece5&${qs}`,
-    pageUrl: (grouped) =>
-      `${BASE}/ethereum/spark/0xb137e7d16564c81ae2b0c8ee6b55de81dd46ece5?folders=${grouped ? "1" : "0"}`,
+    // No page arm: this account has no position page, and the three other busiest
+    // SparkLend accounts read on 27 Dec 2026 hold no group.
+    noPage:
+      "NOT RUN: 0xb137…ece5 has no position page, and no other SparkLend account with large groups is known, so a SparkLend page with large groups is unchecked",
     // This fixture's whole history fits its window, so there is no summary half
     // and no singleton: the in-folder share is 1.00 and every day is hidden.
     // The floors say so rather than reusing the other arm's. Since decision 0039
@@ -775,10 +777,11 @@ async function runArm(arm, ctx) {
   // export scope and write the same snapshot heading with folders on and with
   // folders off — and the two arms partition the history differently, so this is
   // not the same arithmetic run twice.
-  if (!ctx) {
-    skip(id("H1 the page's heatmap counts the same events with folders on and off"), "--wire-only");
-    skip(id("H2 the export menu states the same history with folders on and off"), "--wire-only");
-    skip(id("H3 the Markdown snapshot states the same history with folders on and off"), "--wire-only");
+  if (!ctx || arm.noPage) {
+    const why = arm.noPage ?? "--wire-only";
+    skip(id("H1 the page's heatmap counts the same events with folders on and off"), why);
+    skip(id("H2 the export menu states the same history with folders on and off"), why);
+    skip(id("H3 the Markdown snapshot states the same history with folders on and off"), why);
     return;
   }
 
