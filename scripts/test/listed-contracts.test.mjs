@@ -98,7 +98,7 @@ const LISTINGS = [
   "pwn/positions",
   "sky-savings/positions",
   "spark/positions",
-  "troves",
+  "troves", // Liquity V2
 ];
 const ROSTERS = [
   "dolomite/market-roster",
