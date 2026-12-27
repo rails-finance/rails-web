@@ -12,6 +12,7 @@ import { DOLOMITE_WALLET_TABLE } from "@/components/wallet/tables/dolomite";
 import { FLUID_WALLET_TABLE } from "@/components/wallet/tables/fluid";
 import { LIQUITY_V2_WALLET_TABLES } from "@/components/wallet/tables/liquity-v2";
 import { MAKERDAO_WALLET_TABLE } from "@/components/wallet/tables/makerdao";
+import { MOONWELL_WALLET_TABLE } from "@/components/wallet/tables/moonwell";
 import { MORPHO_WALLET_TABLE } from "@/components/wallet/tables/morpho";
 import { SPARK_WALLET_TABLE } from "@/components/wallet/tables/spark";
 import type { WalletTable } from "@/components/wallet/tables/parts";
@@ -29,6 +30,7 @@ export const WALLET_TABLES: readonly WalletTable[] = [
   FLUID_WALLET_TABLE,
   MAKERDAO_WALLET_TABLE,
   DOLOMITE_WALLET_TABLE,
+  MOONWELL_WALLET_TABLE,
 ];
 
 /** The table a position lists in: Ethereum's alone, since a kind can hold

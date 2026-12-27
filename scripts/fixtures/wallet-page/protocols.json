@@ -68,8 +68,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
               "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -962,9 +962,9 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
               "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -1512,6 +1512,75 @@
         "usdSource": "Dolomite's getMarketPrice at the head block",
         "usdOwnOracle": true,
         "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "moonwell",
+        "familyName": "Moonwell",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/moonwell/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "moonwell",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "ceth",
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "amount": 9.5,
+                "current": 9.5,
+                "tokens": true,
+                "rateBlock": 26723900
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 4000,
+                "current": 4000,
+                "tokens": true,
+                "rateBlock": 26723900
+              }
+            ],
+            "borrows": [
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 11200,
+                "current": 11200,
+                "tokens": true
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "collateralUsd": 35350.0,
+        "debtUsd": 11200,
+        "usdSource": "Moonwell Comptroller's oracle, debt at the wallet's last event in each market",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
       }
     ],
     "families": [
@@ -1604,9 +1673,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "moonwell",
+        "name": "Moonwell",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 25,
+    "total": 26,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -1663,6 +1742,12 @@
         "slug": "dolomite",
         "name": "Dolomite",
         "positions": 2,
+        "testnet": false
+      },
+      {
+        "slug": "moonwell",
+        "name": "Moonwell",
+        "positions": 1,
         "testnet": false
       }
     ],
@@ -1862,6 +1947,13 @@
         "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
         "status": "open",
         "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269"
+      },
+      {
+        "chain": "ethereum",
+        "family": "moonwell",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/moonwell/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
       }
     ]
   },
