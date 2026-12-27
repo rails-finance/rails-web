@@ -273,9 +273,9 @@ async function firstCardPill(page) {
   return (await page.locator(PILL_LINK).count()) > 0;
 }
 
-// The event page's link where the timeline has a pane: at the pane's foot, for
-// the event selected.
-const PANE_LINK = "[data-pane-foot] a[data-place-event-page]";
+// The event's address where the timeline has a pane: on the share button at the
+// pane's foot, for the event selected.
+const PANE_LINK = "[data-pane-foot] [data-event-share]";
 
 /** Check 1 on a page with a pane: the first lone event selected, then the
  *  foot's link once it names that event. */
@@ -287,7 +287,7 @@ async function firstRowPaneLink(page) {
       ([sel, id]) =>
         document
           .querySelector(sel)
-          ?.getAttribute("href")
+          ?.getAttribute("data-event-share")
           ?.includes(`/event/${encodeURIComponent(id)}`),
       [PANE_LINK, id],
       { timeout: 10000 },
@@ -370,6 +370,61 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
     const sheets = await page.locator("[data-sheet]").count();
     check(`${label} @${width}: a cells family's card draws no event sheet`, sheets === 0, `${sheets} sheet, ${t2} T2`);
   }
+  return { ctx, page };
+}
+
+/** The families whose event address opens the position's page with the event
+ *  chosen (lib/shared/event-landing.ts, ui-jobs 1204). */
+const LANDS = new Set(["aave-v3"]);
+
+/** That page: the event chosen beside the timeline, or over a phone's screen;
+ *  its address on the share button; and the position's address once another
+ *  event is chosen, with no entry added to the history. */
+async function verifyLandingPage(label, url, expectedId, positionPath, width) {
+  const { ctx, page, errors } = await open(width, url);
+  const tag = `${label} @${width}`;
+  await page.waitForSelector("[data-pane-selected]", { state: "attached", timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  check(`${tag}: the event is the row chosen`, await isSelected(page, expectedId).catch(() => false), expectedId);
+  const { inView, box } = await waitForCardInViewport(page, expectedId);
+  check(`${tag}: its row is in view`, inView, JSON.stringify(box));
+  check(`${tag}: the timeline stands on the page`, (await page.locator("[data-timeline-total]").count()) > 0);
+  const shared = await page
+    .locator(PANE_LINK)
+    .first()
+    .getAttribute("data-event-share", { timeout: 10000 })
+    .catch(() => null);
+  check(
+    `${tag}: the share button holds the event's address`,
+    shared?.includes(`/event/${encodeURIComponent(expectedId)}`) === true,
+    shared,
+  );
+  const at = () => page.evaluate(() => ({ path: location.pathname, entries: history.length }));
+  const before = await at();
+  check(`${tag}: the address is the event's`, before.path === new URL(url).pathname, before.path);
+  if (width < 768) {
+    const view = () => page.getAttribute("[data-event-view]", "data-event-view").catch(() => null);
+    check(`${tag}: the event view is open`, (await view()) === "open");
+    await page.goBack();
+    await page.waitForTimeout(500);
+    check(
+      `${tag}: Back closes the view onto the position page`,
+      (await view()) === "shut" && (await at()).path === positionPath,
+      JSON.stringify([await view(), await at()]),
+    );
+  } else {
+    const other = (await eventIds(page)).find((id) => id !== expectedId);
+    if (other && (await selectRow(page, other))) {
+      await page.waitForTimeout(500);
+      const after = await at();
+      check(
+        `${tag}: another event chosen, the address is the position's`,
+        after.path === positionPath && after.entries === before.entries,
+        JSON.stringify([before, after]),
+      );
+    } else check(`${tag}: another event can be chosen`, false, String(other));
+  }
+  check(`${tag}: no page error`, errors.length === 0, errors.join("; "));
   return { ctx, page };
 }
 
@@ -1325,6 +1380,7 @@ async function verifySheetSubject(name, s) {
   if (s.first && !flag("swaps")) skip("with no previous event the values are plain", s.why.swaps);
   else if (s.first) {
     const { ctx, page } = await open(1280, eventPage(s.first));
+    inPane = LANDS.has(name);
     if (check(`${tag} first event, event page: the card draws its sheet`, await waitSheet(page, s.first))) {
       const at = await readSheet(page, s.first);
       check(
@@ -1333,6 +1389,7 @@ async function verifySheetSubject(name, s) {
         `${at?.swaps} values, ${at?.swapButtons} swap controls`,
       );
     }
+    inPane = false;
     await ctx.close();
   }
 
@@ -1406,7 +1463,8 @@ async function verifySheetSubject(name, s) {
   }
 
   // ── The event page: the breakdown always on, no switch ──
-  {
+  if (LANDS.has(name)) skip("the event page's sheet", "the event's address opens the position page, read above");
+  else {
     const { ctx, page, errors } = await open(1280, eventPage(s.event));
     if (check(`${tag} event page: the card draws its sheet`, await waitSheet(page, s.event))) {
       const at = await readSheet(page, s.event);
@@ -1467,6 +1525,81 @@ async function verifyFamily(name, opts) {
     retriedFamilies.push(name);
     return await verifyFamilyOnce(name, opts);
   }
+}
+
+/** Check 4: the event page's "View in timeline", followed to the position page.
+ *  False where it could not be followed. */
+async function verifyViewInTimeline(name, link, decodedId, linkFrom) {
+  // Repointed: on a family whose first view is its default, the event page's
+  // View in timeline lands on the full page through `?at=` (`positionView`,
+  // lib/shared/position-view.ts), where the timeline and the landed card are.
+  const { ctx: viewCtx, page: viewPage } = await open(1280, link);
+  // A heavier family's own chain-state reads (Aave V4's spoke health factor,
+  // fetched independently of the seeded tail) can still be settling once
+  // `open()`'s own wait returns — the link is already in the DOM by then,
+  // but layout is still shifting under it, and Playwright's actionability
+  // check treats that as "not stable". Waiting for it to exist, then giving
+  // the click itself a longer budget than Playwright's 30s default, is
+  // slower on the fast path and correct on the slow one.
+  // A throw here (the link never settling, a navigation that hangs) is this
+  // check's failure, not the run's — record it and move on to the next
+  // family rather than taking the whole table down with an uncaught error.
+  // The row is in the ⋮: pressed until the menu shows (a press before
+  // hydration is lost).
+  for (let i = 0; i < 20 && !(await viewPage.locator(IN_TIMELINE).count()); i++) {
+    await viewPage.click(PAGE_MENU_TRIGGER, { timeout: 5000 }).catch(() => {});
+    await viewPage.waitForSelector(IN_TIMELINE, { timeout: 1500 }).catch(() => {});
+  }
+  const followed = await viewPage
+    .waitForSelector(IN_TIMELINE, { timeout: 60000 })
+    .then(() => viewPage.click(IN_TIMELINE, { timeout: 60000 }))
+    // The ⋮ entry (ui-jobs 535) navigates client-side: "domcontentloaded" has
+    // already fired on the event page, which carries the same data-event-id,
+    // so wait for the route to leave /event/ before reading the landed card.
+    .then(() => viewPage.waitForURL((u) => !u.pathname.includes("/event/"), { timeout: 60000 }))
+    .then(() => viewPage.waitForLoadState("domcontentloaded"))
+    .then(() => null)
+    .catch((e) => String(e).split("\n")[0]);
+  if (!check(`${name}: "View in timeline" could be followed`, followed === null, followed ?? "")) {
+    await viewCtx.close();
+    return false;
+  }
+  await viewPage
+    .waitForFunction(() => !document.querySelector("[data-ctrl-waking]"), null, { timeout: 120000 })
+    .catch(() => {});
+  // A flat wait here used to be enough, but the harder-to-collapse contexts
+  // this script now opens with (see `open`'s own note) can hold thousands of
+  // individually-rendered rows before the landing effect finds its target —
+  // slower to paint than a few dozen collapsed runs, so poll instead of
+  // guessing a fixed budget.
+  await viewPage
+    .waitForFunction(() => !window.location.search.includes("at="), null, { timeout: 20000 })
+    .catch(() => {});
+  const search = await viewPage.evaluate(() => window.location.search);
+  check(`${name}: "at" dropped from location.search after landing`, !search.includes("at="), search);
+  const { inView, box } = await waitForCardInViewport(viewPage, decodedId);
+  check(`${name}: landed card's box intersects the viewport`, inView, JSON.stringify(box));
+  if (linkFrom === "pane") {
+    // No press: the landing selects the row.
+    await viewPage.waitForSelector("[data-pane-selected]", { timeout: 10000 }).catch(() => {});
+    await viewPage.waitForTimeout(500);
+    check(`${name}: the landed row is the one selected`, await isSelected(viewPage, decodedId).catch(() => false));
+    await openPaneTab(viewPage, "explanation");
+    const words = await paneBody(viewPage, "explanation", decodedId)
+      .innerText({ timeout: 10000 })
+      .catch(() => "");
+    check(`${name}: the landed event's explanation stands in the pane`, words.trim() !== "", words.slice(0, 60));
+  } else {
+    const landedPanel = viewPage.locator(`[data-event-id="${decodedId}"] [data-anatomy="T2"]`);
+    await landedPanel
+      .first()
+      .waitFor({ state: "attached", timeout: 5000 })
+      .catch(() => {});
+    const landedOpen = await landedPanel.count();
+    check(`${name}: landed card's detail panel is open`, landedOpen > 0);
+  }
+  await viewCtx.close();
+  return true;
 }
 
 async function verifyFamilyOnce(
@@ -1585,7 +1718,12 @@ async function verifyFamilyOnce(
   check(`${name}: position page draws the toolbar's count line`, posToolbar > 0, `${posToolbar} found`);
   const idsOnPage = await eventIds(posPage);
   const drawnLink = linkFrom === "pill" ? PILL_LINK : linkFrom === "pane" ? PANE_LINK : null;
-  const href = drawnLink ? ((await posPage.locator(drawnLink).first().getAttribute("href")) ?? "") : null;
+  const href = drawnLink
+    ? ((await posPage
+        .locator(drawnLink)
+        .first()
+        .getAttribute(linkFrom === "pane" ? "data-event-share" : "href")) ?? "")
+    : null;
   const link = drawnLink ? new URL(href, BASE).href : await copyEventLink(posPage);
   const linkUrl = new URL(link);
   if (drawnLink)
@@ -1607,9 +1745,11 @@ async function verifyFamilyOnce(
   if (!decodedId) return null;
 
   // ── Check 2 + 6: the pinned page, at 1280px and 390px ────────────────
-  const pinned2 = await verifyPinnedPage(name, link, decodedId, positionPath, 1280);
+  const lands = LANDS.has(name);
+  const verifyPage = lands ? verifyLandingPage : verifyPinnedPage;
+  const pinned2 = await verifyPage(name, link, decodedId, positionPath, 1280);
   await pinned2.ctx.close();
-  const pinned6 = await verifyPinnedPage(name, link, decodedId, positionPath, 390);
+  const pinned6 = await verifyPage(name, link, decodedId, positionPath, 390);
   await pinned6.ctx.close();
 
   // ── Check 3: the immutable image, found vs fallback ──────────────────
@@ -1665,76 +1805,9 @@ async function verifyFamilyOnce(
     );
   }
 
-  // ── Check 4: following "View in timeline" ────────────────────────────
-  // Repointed: on a family whose first view is its default, the event page's
-  // View in timeline lands on the full page through `?at=` (`positionView`,
-  // lib/shared/position-view.ts), where the timeline and the landed card are.
-  const { ctx: viewCtx, page: viewPage } = await open(1280, link);
-  // A heavier family's own chain-state reads (Aave V4's spoke health factor,
-  // fetched independently of the seeded tail) can still be settling once
-  // `open()`'s own wait returns — the link is already in the DOM by then,
-  // but layout is still shifting under it, and Playwright's actionability
-  // check treats that as "not stable". Waiting for it to exist, then giving
-  // the click itself a longer budget than Playwright's 30s default, is
-  // slower on the fast path and correct on the slow one.
-  // A throw here (the link never settling, a navigation that hangs) is this
-  // check's failure, not the run's — record it and move on to the next
-  // family rather than taking the whole table down with an uncaught error.
-  // The row is in the ⋮: pressed until the menu shows (a press before
-  // hydration is lost).
-  for (let i = 0; i < 20 && !(await viewPage.locator(IN_TIMELINE).count()); i++) {
-    await viewPage.click(PAGE_MENU_TRIGGER, { timeout: 5000 }).catch(() => {});
-    await viewPage.waitForSelector(IN_TIMELINE, { timeout: 1500 }).catch(() => {});
-  }
-  const followed = await viewPage
-    .waitForSelector(IN_TIMELINE, { timeout: 60000 })
-    .then(() => viewPage.click(IN_TIMELINE, { timeout: 60000 }))
-    // The ⋮ entry (ui-jobs 535) navigates client-side: "domcontentloaded" has
-    // already fired on the event page, which carries the same data-event-id,
-    // so wait for the route to leave /event/ before reading the landed card.
-    .then(() => viewPage.waitForURL((u) => !u.pathname.includes("/event/"), { timeout: 60000 }))
-    .then(() => viewPage.waitForLoadState("domcontentloaded"))
-    .then(() => null)
-    .catch((e) => String(e).split("\n")[0]);
-  if (!check(`${name}: "View in timeline" could be followed`, followed === null, followed ?? "")) {
-    await viewCtx.close();
-    return null;
-  }
-  await viewPage
-    .waitForFunction(() => !document.querySelector("[data-ctrl-waking]"), null, { timeout: 120000 })
-    .catch(() => {});
-  // A flat wait here used to be enough, but the harder-to-collapse contexts
-  // this script now opens with (see `open`'s own note) can hold thousands of
-  // individually-rendered rows before the landing effect finds its target —
-  // slower to paint than a few dozen collapsed runs, so poll instead of
-  // guessing a fixed budget.
-  await viewPage
-    .waitForFunction(() => !window.location.search.includes("at="), null, { timeout: 20000 })
-    .catch(() => {});
-  const search = await viewPage.evaluate(() => window.location.search);
-  check(`${name}: "at" dropped from location.search after landing`, !search.includes("at="), search);
-  const { inView, box } = await waitForCardInViewport(viewPage, decodedId);
-  check(`${name}: landed card's box intersects the viewport`, inView, JSON.stringify(box));
-  if (linkFrom === "pane") {
-    // No press: the landing selects the row.
-    await viewPage.waitForSelector("[data-pane-selected]", { timeout: 10000 }).catch(() => {});
-    await viewPage.waitForTimeout(500);
-    check(`${name}: the landed row is the one selected`, await isSelected(viewPage, decodedId).catch(() => false));
-    await openPaneTab(viewPage, "explanation");
-    const words = await paneBody(viewPage, "explanation", decodedId)
-      .innerText({ timeout: 10000 })
-      .catch(() => "");
-    check(`${name}: the landed event's explanation stands in the pane`, words.trim() !== "", words.slice(0, 60));
-  } else {
-    const landedPanel = viewPage.locator(`[data-event-id="${decodedId}"] [data-anatomy="T2"]`);
-    await landedPanel
-      .first()
-      .waitFor({ state: "attached", timeout: 5000 })
-      .catch(() => {});
-    const landedOpen = await landedPanel.count();
-    check(`${name}: landed card's detail panel is open`, landedOpen > 0);
-  }
-  await viewCtx.close();
+  // ── Check 4: following "View in timeline", which a landing family's address
+  // has no need of ──
+  if (!lands && !(await verifyViewInTimeline(name, link, decodedId, linkFrom))) return null;
 
   // ── Check 5: a fabricated id renders the notice, no card, no error ───
   const { ctx: nfCtx, page: nfPage, errors: nfErrors } = await open(1280, `${BASE}${fakeEventPath}`);
@@ -1749,7 +1822,8 @@ async function verifyFamilyOnce(
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
   const nfIds = await eventIds(nfPage);
-  check(`${name}: fabricated id renders no card`, nfIds.length === 0, JSON.stringify(nfIds));
+  if (lands) check(`${name}: a fabricated id opens the position's timeline`, nfIds.length > 0, `${nfIds.length} rows`);
+  else check(`${name}: fabricated id renders no card`, nfIds.length === 0, JSON.stringify(nfIds));
   const noticeText = await nfPage.locator("body").innerText();
   check(`${name}: fabricated id shows the not-found notice`, NOTICE.test(noticeText));
   check(`${name}: fabricated id raised no page error`, nfErrors.length === 0, nfErrors.join("; "));
@@ -2044,16 +2118,21 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
     const q = subject.toString();
     const eventUrl = `${BASE}${positionPath}/event/${encodeURIComponent(memberId)}${q ? `?${q}` : ""}`;
     const { ctx: pinCtx, page: pinPage } = await open(1280, eventUrl);
+    const lands = LANDS.has(name.replace(/-folders$/, ""));
     await pinPage
       .waitForFunction(
-        () =>
-          document.querySelector("[data-event-id]") != null ||
+        (chosen) =>
+          document.querySelector(chosen) != null ||
           /isn.t among the events Rails has served/.test(document.body.innerText),
-        null,
+        lands ? "[data-pane-selected]" : "[data-event-id]",
         { timeout: 90000 },
       )
       .catch(() => {});
-    const pinnedIds = await eventIds(pinPage);
+    const pinnedIds = lands
+      ? (await isSelected(pinPage, memberId).catch(() => false))
+        ? [memberId]
+        : []
+      : await eventIds(pinPage);
     check(
       `${name}: a folder member's own event page draws its card (3b)`,
       pinnedIds.length === 1 && pinnedIds[0] === memberId,

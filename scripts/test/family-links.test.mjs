@@ -153,14 +153,18 @@ test("CoW: another owner in the settlement names their CoW page", () => {
 
 test("CoW: an Aave swap's position names the position; the line that names its page takes no tooltip", () => {
   for (const [family, href] of [
-    ["aave-v3", `/ethereum/aave-v3/${OWNER}`],
+    ["aave-v3", `/ethereum/aave-v3/${OWNER}?market=core`],
     ["aave-v4", `/ethereum/aave-v4/spoke/main/${OWNER}`],
   ]) {
     const name = `${family === "aave-v3" ? "Aave V3" : "Aave V4"} position of ${short(OWNER)}`;
     inside(linked(after[`cowAaveSwap-${family}`], name), href);
     const open = (html) => /<li><a [^>]*>Open the swap on the position’s timeline<\/a><\/li>/.exec(html)?.[0];
     assert.ok(open(before[`cowAaveSwap-${family}`]));
-    assert.equal(open(after[`cowAaveSwap-${family}`]), open(before[`cowAaveSwap-${family}`]));
+    // A V3 swap's address names its market.
+    assert.equal(
+      open(after[`cowAaveSwap-${family}`]).replace("?market=core", ""),
+      open(before[`cowAaveSwap-${family}`]),
+    );
   }
 });
 

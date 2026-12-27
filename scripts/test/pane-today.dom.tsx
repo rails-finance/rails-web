@@ -21,7 +21,7 @@ const anchor = (id: string): RowAnchor => {
     top: ts,
     bottom: ts,
     ids: [id],
-    place: { lo: n, hi: n, tx: id, ts, href: null, from: ts, to: ts },
+    place: { lo: n, hi: n, tx: id, block: null, ts, href: null, from: ts, to: ts },
     find: () => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`),
   };
 };

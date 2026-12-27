@@ -71,7 +71,7 @@ const STATE = {
 };
 
 /** The page and the paths it asked for. */
-async function open({ eventId, cutoffBlock = null } = {}) {
+async function open({ eventId, cutoffBlock = null, base, folder = 503 } = {}) {
   const { page, ctx } = await openPage(browser, { html: shell(""), js });
   const asked = [];
   await page.route("**/api/**", (r) => {
@@ -79,9 +79,14 @@ async function open({ eventId, cutoffBlock = null } = {}) {
     asked.push(pathname);
     if (pathname === "/api/aave-v3/flows") return r.fulfill({ json: sample.flows });
     if (pathname.endsWith("/position-state")) return r.fulfill({ json: STATE });
+    if (pathname.endsWith("/timeline/folder") && folder === 404)
+      return r.fulfill({ status: 404, json: { code: "NOT_IN_A_FOLDER", message: "No group holds it." } });
     return r.fulfill({ status: 503, json: {} });
   });
-  await page.evaluate(([id, cut]) => window.t.mount(id, cut), [eventId, cutoffBlock]);
+  await page.evaluate(
+    ([id, cut, at]) => window.t.mount(id, cut ?? null, at ?? undefined),
+    [eventId, cutoffBlock, base],
+  );
   await page.waitForTimeout(1500);
   return { page, ctx, count: (p) => asked.filter((a) => a === p).length, asked };
 }
@@ -89,6 +94,8 @@ async function open({ eventId, cutoffBlock = null } = {}) {
 const DAYS = "/api/aave-v3/flows";
 const LINE = "/api/aave-v3/flows/series";
 const LOG = "/api/chain/aave-v3/config-log";
+/** An explorer whose events have a page of their own (lib/shared/event-landing.ts). */
+const OWN_PAGE = "/base/aave-v3";
 
 test("an account's page reads its day rows once, for the bars and the line", opts, async () => {
   const { page, ctx, count } = await open();
@@ -99,11 +106,40 @@ test("an account's page reads its day rows once, for the bars and the line", opt
   await ctx.close();
 });
 
+test("an event's address opens the account's page on it, with the account's reads", opts, async () => {
+  const { page, ctx, count } = await open({ eventId: event.id });
+  assert.equal(await page.locator("[data-pane-selected]").getAttribute("data-pane-card"), `aave-v3:${event.id}`);
+  assert.equal(count(DAYS), 1);
+  assert.equal(count(LOG), 1);
+  // Another event chosen: the address is the position's, in the same entry.
+  const at = () => page.evaluate(() => [location.pathname, history.length]);
+  const [path, entries] = await at();
+  assert.equal(path, `/ethereum/aave-v3/${sample.wallet}/event/${event.id}`);
+  await page.locator("[data-flow-step]:not([aria-disabled])").first().dispatchEvent("click");
+  await page.waitForFunction(() => !location.pathname.includes("/event/"), null, { timeout: 5000 });
+  assert.deepEqual(await at(), [`/ethereum/aave-v3/${sample.wallet}`, entries]);
+  await ctx.close();
+});
+
+test("an event the account does not hold opens the page with a line saying so", opts, async () => {
+  const { page, ctx } = await open({ eventId: `0x${"ab".repeat(32)}-7`, folder: 404 });
+  assert.match(await page.locator("[data-event-not-found]").innerText(), /isn.t among the events Rails has served/);
+  assert.ok((await page.locator("[data-event-id]").count()) > 0, "the timeline stands under it");
+  await ctx.close();
+});
+
+test("an event whose read got no answer says it could not be read", opts, async () => {
+  const { page, ctx } = await open({ eventId: `0x${"ab".repeat(32)}-7` });
+  assert.match(await page.locator("[data-pinned-read-failed]").innerText(), /could not be read/);
+  assert.equal(await page.locator("[data-event-not-found]").count(), 0);
+  await ctx.close();
+});
+
 test(
   "an event's page names the assets no longer held from its own events, and asks for no day rows and no log",
   opts,
   async () => {
-    const { page, ctx, count, asked } = await open({ eventId: event.id });
+    const { page, ctx, count, asked } = await open({ eventId: event.id, base: OWN_PAGE });
     assert.equal(count(DAYS), 0);
     assert.equal(count(LOG), 0);
     assert.ok(asked.some((a) => a.endsWith("/position-state")));
@@ -116,7 +152,7 @@ test(
 );
 
 test("an event's page that opened on part of the history counts at least that many", opts, async () => {
-  const { page, ctx } = await open({ eventId: event.id, cutoffBlock: 1 });
+  const { page, ctx } = await open({ eventId: event.id, cutoffBlock: 1, base: OWN_PAGE });
   const [words] = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
   assert.match(words, /^At least 1 asset no longer held/m);
   await ctx.close();

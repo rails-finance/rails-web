@@ -63,3 +63,20 @@ test("a view taken off after a link away leaves the new entry alone", { skip }, 
   assert.equal((await state(page)).hash, "#c");
   await page.close();
 });
+
+test("a view opened by an event's address has that address, over the position's", { skip }, async () => {
+  const { page } = await openPage(browser, { html: shell(""), js });
+  const path = await page.evaluate(() => {
+    const at = "/ethereum/aave-v3/0x11/event/0xab-1?market=prime";
+    history.replaceState({ kept: 1 }, "", at);
+    window.t.set(true);
+    return at;
+  });
+  await page.waitForFunction(() => history.state?.eventView === true);
+  const now = () => page.evaluate(() => ({ at: location.pathname + location.search, kept: history.state?.kept }));
+  assert.deepEqual(await now(), { at: path, kept: 1 });
+  await back(page);
+  await page.waitForSelector('[data-event-view="shut"]', { state: "attached" });
+  assert.deepEqual(await now(), { at: "/ethereum/aave-v3/0x11?market=prime", kept: 1 });
+  await page.close();
+});

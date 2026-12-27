@@ -193,6 +193,7 @@ import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
+import { useLandingEvent } from "@/hooks/useOnEventPage";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { cancelTimer, restartTimer, type TimerClock } from "@/lib/shared/restart-timer";
 import {
@@ -1284,7 +1285,8 @@ function ChainTruthTimelineBody({
   const positionPath = positionPathOf(pathname);
   const routeParams = useParams<{ eventId?: string | string[] }>();
   const rawEventId = Array.isArray(routeParams?.eventId) ? routeParams.eventId[0] : routeParams?.eventId;
-  const pinnedId = rawEventId != null ? decodeEventId(rawEventId) : null;
+  const landingId = useLandingEvent();
+  const pinnedId = rawEventId != null && !landingId ? decodeEventId(rawEventId) : null;
   const chainId = useChainId();
   // The query params that are part of WHICH position this is, not view state:
   // Aave V3's `?market=` (Core vs Prime is a different account), Liquity V1's
@@ -1333,11 +1335,13 @@ function ChainTruthTimelineBody({
   // must not re-trigger the landing off a stale `at=` the hook already
   // dropped from the address bar.
   const appliedAtRef = useRef(false);
+  /** The event of the address the page last landed on (`useLandingEvent`). */
+  const landedRoute = useRef<string | null>(null);
   // The `at` id read off the URL, until it is either found among the served
   // events (→ `pendingLandingId`) or given up on (→ `landingNotFoundId`).
   const [landingWantedId, setLandingWantedId] = useState<string | null>(null);
   useEffect(() => {
-    if (pinnedId || appliedAtRef.current) return;
+    if (pinnedId || landingId || appliedAtRef.current) return;
     let raw: string | null;
     try {
       raw = new URLSearchParams(window.location.search).get("at");
@@ -1347,18 +1351,33 @@ function ChainTruthTimelineBody({
     if (!raw) return;
     appliedAtRef.current = true;
     setLandingWantedId(decodeEventId(raw));
-  }, [pinnedId]);
+  }, [pinnedId, landingId]);
 
   // The folder a `?at=` landing resolved its event key to — held open while
   // the landing runs, so the member card mounts and the DOM step below can
   // find it. Response-scoped, so it never leaves this component.
   const [landedFolderId, setLandedFolderId] = useState<string | null>(null);
 
+  const startLanding = useCallback((id: string) => {
+    setPendingLandingId(null);
+    setLandingRunMember(null);
+    setLandingNotFoundId(null);
+    setLandingFailedId(null);
+    setLandingTries(0);
+    setLandedFolderId(null);
+    setLandingWantedId(id);
+  }, []);
+
   // The same landing, asked for in place by the page (`landAt`): each new one
   // starts from a clean landing state, a stalled earlier landing's target
   // included. Without `landAt` this never runs.
   const landSeq = landAt?.seq;
   const landId = landAt?.id;
+  useEffect(() => {
+    if (!landingId || landedRoute.current === landingId) return;
+    landedRoute.current = landingId;
+    startLanding(landingId);
+  }, [landingId, startLanding]);
   // The landing a folder lookup was asked for: a lookup that answers after a
   // newer `landAt` is dropped. Without `landAt` it stays unset.
   const landSeqRef = useRef<number | undefined>(undefined);
@@ -1367,14 +1386,8 @@ function ChainTruthTimelineBody({
   useEffect(() => {
     if (pinnedId || landSeq == null || !landId) return;
     landSeqRef.current = landSeq;
-    setPendingLandingId(null);
-    setLandingRunMember(null);
-    setLandingNotFoundId(null);
-    setLandingFailedId(null);
-    setLandingTries(0);
-    setLandedFolderId(null);
-    setLandingWantedId(landId);
-  }, [pinnedId, landSeq, landId]);
+    startLanding(landId);
+  }, [pinnedId, landSeq, landId, startLanding]);
 
   // Second stage of the `?at=` landing: resolve the wanted id against
   // whatever is served now; re-runs as the served list grows.
@@ -1440,7 +1453,8 @@ function ChainTruthTimelineBody({
         // "already its own row", "below the window" and "no such folder", and
         // none of those is a different sentence for the reader.
         if (!id) {
-          setLandingNotFoundId(wanted);
+          if (folders.eventUnread(wanted)) setLandingFailedId(wanted);
+          else setLandingNotFoundId(wanted);
           return;
         }
         setLandedFolderId(id);
@@ -1769,8 +1783,10 @@ function ChainTruthTimelineBody({
     } catch {
       /* matchMedia unavailable — treat as no preference */
     }
-    if (pane) pane.land(pendingLandingId);
-    else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    if (pane) {
+      pane.land(pendingLandingId);
+      pane.set({ landed: pendingLandingId });
+    } else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     // The page above the timeline is still settling on a live landing — the
     // position card's chain-state reads and market tables land after this
     // scroll and grow it, pushing the target back under the fold (Aave V3
@@ -2276,12 +2292,13 @@ function ChainTruthTimelineBody({
           ...(placed?.extras.has(e.id) ? { uncounted: true as const } : {}),
           tx: e.txHash || null,
           ts: e.timestamp,
+          block: e.blockNumber,
           href: shareHrefFor(e.id),
           from: e.timestamp,
           to: e.timestamp,
         };
       };
-      const several = { tx: null, ts: null, href: null, from: bottom, to: top };
+      const several = { tx: null, ts: null, block: null, href: null, from: bottom, to: top };
       const place =
         row.kind === "event"
           ? placeOf(row.event)

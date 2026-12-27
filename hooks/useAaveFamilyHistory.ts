@@ -139,6 +139,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   );
   const list = usePlacedTimeline({
     seed: seed.place,
+    round: seed.round,
     path: `/api/${family}/timeline/place`,
     params: lifeKey,
     extra,

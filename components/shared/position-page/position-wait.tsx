@@ -13,6 +13,8 @@ import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type { LifeCount } from "@/lib/shared/life-count-store";
 import { LIVE_WAIT_MS } from "@/lib/shared/live-read";
 import { historyReadsOut, pageReady, waitNote, waitShare, type PageHas } from "@/lib/shared/page-wait";
+import { useLandingEvent } from "@/hooks/useOnEventPage";
+import { LANDING_MISSED, useEventAddress } from "@/components/shared/position-page/event-address";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
@@ -31,15 +33,20 @@ export function usePageWait(
   { still, bare }: { still: boolean; bare: boolean },
 ): { waiting: boolean; has: PageHas | null } {
   const pane = useEventPane();
+  const landing = useLandingEvent();
   const [waiting, setWaiting] = useState(!still);
   const [has, setHas] = useState<PageHas | null>(null);
   const isBare = useRef(bare);
   isBare.current = bare;
+  useEventAddress(landing, waiting);
   useLayoutEffect(() => {
     const root = page.current;
     if (!waiting || !pane || !root) return;
     const from = performance.now();
-    const at = new URLSearchParams(window.location.search).get("at");
+    const asked = new URLSearchParams(window.location.search).get("at");
+    const at = landing ?? (asked && decodeEventId(asked));
+    // An event's address opens the pane on its figures.
+    if (landing) pane.set({ tab: "figures" });
     let touched = false;
     const touch = () => (touched = true);
     let was = "";
@@ -61,15 +68,16 @@ export function usePageWait(
           root.querySelector('[data-pane-slot="chart"] canvas') != null,
         landed:
           !at ||
-          !new URLSearchParams(window.location.search).has("at") ||
-          root.querySelector("[data-event-not-found]") != null,
+          isBare.current ||
+          (landing ? pane.get().landed === landing : !new URLSearchParams(window.location.search).has("at")) ||
+          root.querySelector(LANDING_MISSED) != null,
       };
       setHas((h) => (h && (Object.keys(now) as (keyof PageHas)[]).every((k) => h[k] === now[k]) ? h : now));
       // The page is shown once its parts have stood where they are for a look.
       const stands = [...root.children].map((c) => Math.round(c.getBoundingClientRect().height)).join();
       const ready = pageReady(now, performance.now() - from, LIVE_WAIT_MS);
       if (ready && stands === was) {
-        if (at && !touched) pane.land(decodeEventId(at));
+        if (at && !touched) pane.land(at);
         return setWaiting(false);
       }
       was = stands;
@@ -82,7 +90,7 @@ export function usePageWait(
       clearTimeout(timer);
       for (const m of moves) window.removeEventListener(m, touch);
     };
-  }, [page, pane, waiting]);
+  }, [page, pane, waiting, landing]);
   return { waiting, has };
 }
 

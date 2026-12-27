@@ -163,6 +163,9 @@ export interface EventCardExplainer {
    *  reads it to tell whether the h1 names the head's party. A family whose sentence names the party inside a
    *  component (a Prov) must pass it, or the full tile draws beside a sentence that already names the party. */
   firstText?: string;
+  /** Who the event was with, where the explanation does not name them: drawn by
+   *  the event view's title. */
+  party?: ReactNode;
   grouped?: boolean;
 }
 
@@ -1343,6 +1346,12 @@ function EventCardView(props: EventCardProps) {
       slot,
     );
   const paneTitle = selected && paneSlots?.title && createPortal(groupWord || (pillWord ?? kind), paneSlots.title);
+  const { party: unnamedParty } = props.slots.explainer ?? {};
+  const paneParty =
+    selected &&
+    unnamedParty &&
+    paneSlots?.party &&
+    createPortal(<span data-prov-scope={scopeId}>{unnamedParty}</span>, paneSlots.party);
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
       {hasExplainer &&
@@ -1469,6 +1478,7 @@ function EventCardView(props: EventCardProps) {
                     {t1}
                     {body}
                     {paneTitle}
+                    {paneParty}
                     {paneBody}
                   </>
                 )}

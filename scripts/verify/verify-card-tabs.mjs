@@ -599,6 +599,7 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
 }
 
 // ── d: the event page stands the explanation above the sheet, no strip ───
+// Subjects whose events have a page of their own (lib/shared/event-landing.ts).
 for (const s of [...SUBJECTS.slice(0, 2).filter(shown), ...PANE_SUBJECTS.slice(0, 2)]) {
   const { ctx, page, errors } = await open(1280, eventPage(s));
   await page

@@ -60,7 +60,7 @@ const find = (id: string) => document.querySelector<HTMLElement>(`[data-event-id
 const rows = EVENTS.map((_, i) => i);
 const rowAnchor = (i: number): RowAnchor => {
   const ts = at(EVENTS[i]);
-  const place = { lo: 3 - i, hi: 3 - i, from: ts, to: ts, ts, tx: `0x${i}`, href: null };
+  const place = { lo: 3 - i, hi: 3 - i, from: ts, to: ts, ts, tx: `0x${i}`, block: null, href: null };
   return { top: ts, bottom: ts, ids: [`e${i}`], place, find: () => find(`e${i}`) };
 };
 const focus = {

@@ -8,6 +8,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { positionPathOf } from "@/lib/shared/event-page-href";
 import { otherLayerOpen } from "@/components/shared/use-escape-close";
 import { swipeAxis, swipeCloses, swipeSteps } from "@/lib/shared/event-view-swipe";
 
@@ -82,9 +83,17 @@ export function EventView({
   // view's to set on the way out, so the browser restores none.
   const pushed = useRef(false);
   useEffect(() => {
-    if (open && !ownsTop()) {
-      window.history.scrollRestoration = "manual";
-      window.history.pushState({ ...(window.history.state ?? {}), [ENTRY]: true }, "");
+    if (open) {
+      if (!ownsTop()) {
+        window.history.scrollRestoration = "manual";
+        // Opened by an event's address, the view has that address and the
+        // position's stands under it, so Back stays on the page.
+        const { pathname, search, hash, href } = window.location;
+        const under = positionPathOf(pathname);
+        if (under !== pathname) window.history.replaceState(window.history.state, "", `${under}${search}${hash}`);
+        window.history.pushState({ ...(window.history.state ?? {}), [ENTRY]: true }, "", href);
+      }
+      // A reload keeps the view's entry.
       pushed.current = true;
     } else if (!open && pushed.current) {
       pushed.current = false;

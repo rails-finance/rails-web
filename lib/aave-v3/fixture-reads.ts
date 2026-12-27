@@ -2,7 +2,8 @@
 // (position-page-fixture.ts): the members of its groups, and its reserves'
 // rates for the market notes. Pure, and client-safe.
 
-import type { FolderPageResult } from "@/lib/api/fetch-timeline-folder";
+import { FolderRefusal, type FolderPageResult } from "@/lib/api/fetch-timeline-folder";
+import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import type {
   ReserveRateLookup,
   ReserveRatePoint,
@@ -18,12 +19,18 @@ export interface AaveFixtureReads {
   rates: Record<string, [number, number, number][]>;
 }
 
-export async function fixtureMembers(reads: AaveFixtureReads, ask: FolderAsk): Promise<FolderPageResult> {
-  const events = ask.folder
-    ? reads.members[ask.folder]
-    : Object.values(reads.members).find((m) => m.some((e) => e.id === ask.event));
-  if (!events) throw new Error("The fixture holds no such group.");
-  return { events } as FolderPageResult;
+/** `folders`: the groups the page was served, one of which an event asked for by
+ *  its id is in. */
+export async function fixtureMembers(
+  reads: AaveFixtureReads | undefined,
+  ask: FolderAsk,
+  folders: readonly ServedFolder[] | null = null,
+): Promise<FolderPageResult> {
+  const members = reads?.members ?? {};
+  const id = ask.folder ?? Object.keys(members).find((k) => members[k].some((e) => e.id === ask.event));
+  const events = id == null ? undefined : members[id];
+  if (!events) throw new FolderRefusal("NOT_IN_A_FOLDER", "The fixture holds no such group.");
+  return { events, folder: ask.folder ? undefined : folders?.find((f) => f.responseId === id) } as FolderPageResult;
 }
 
 /** The rates the notes ask for, each the last one before its event. `timeOf`

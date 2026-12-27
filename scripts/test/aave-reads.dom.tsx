@@ -1,5 +1,6 @@
 // The browser entry aave-reads.test.mjs bundles: an Aave V3 account's page, or
-// one event's page, from the saved sample. Every read goes to the test's
+// one event's address, from the saved sample. `base`: the explorer's path, which
+// decides whether that address opens the position's page. Every read goes to the test's
 // routes.
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
@@ -17,7 +18,7 @@ const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() 
 const { wallet } = sample;
 
 (window as unknown as { t: unknown }).t = {
-  mount(eventId?: string, cutoffBlock: number | null = null) {
+  mount(eventId?: string, cutoffBlock: number | null = null, base = "/ethereum/aave-v3") {
     const page = h(AaveV3PositionView, {
       wallet,
       market: "prime",
@@ -37,7 +38,8 @@ const { wallet } = sample;
       },
       fixtureChain: sample.chain as never,
     });
-    const at = `/ethereum/aave-v3/${wallet}`;
+    const at = `${base}/${wallet}`;
+    history.replaceState(null, "", `${eventId ? `${at}/event/${eventId}` : at}?market=prime`);
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(
         h(

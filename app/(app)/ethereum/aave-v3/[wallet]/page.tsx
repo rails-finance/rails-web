@@ -100,10 +100,10 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   if (fixtureFile && !fixture) notFound();
   // The first view on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
-  // account's market on the map, streamed; where maps are held, `?view=first`
-  // is ignored.
+  // account's market on the map, streamed; where maps are held, and on an
+  // event's address, `?view=first` is ignored.
   const maps = positionMapsShown("aave-v3");
-  const view = positionView(maps ? sp.view : undefined, false);
+  const view = positionView(maps && !eventId ? sp.view : undefined, false);
   const first = !view.detail;
   const [tail, read, boxFilter] = await Promise.all([
     fixture

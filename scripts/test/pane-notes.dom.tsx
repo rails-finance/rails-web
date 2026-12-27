@@ -29,7 +29,7 @@ const rowAnchor = (i: number): RowAnchor => {
     top: ts,
     bottom: ts,
     ids: [`e${i}`],
-    place: { lo: 3 - i, hi: 3 - i, from: ts, to: ts, ts, tx: `0x${i}`, href: null },
+    place: { lo: 3 - i, hi: 3 - i, from: ts, to: ts, ts, tx: `0x${i}`, block: null, href: null },
     find: () => find(`e${i}`),
   };
 };

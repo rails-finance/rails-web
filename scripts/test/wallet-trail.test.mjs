@@ -286,8 +286,10 @@ test("an event page's heading names its position from the page's own read, linke
       "WETH · 224125…2759",
       `/ethereum/liquity-v2/trove/weth/${TROVE}`,
     ]);
-    // The market is kept, the list's order is not.
-    assert.deepEqual((await heading("event-aave")).out, ["Prime", `/ethereum/aave-v3/${W}?market=prime`]);
+    // The loan is kept, the list's order is not.
+    assert.deepEqual((await heading("event-loan")).out, ["Loan 20", `/ethereum/pwn/${W}?loan=20`]);
+    // An event's address that opens the position's page has the position's heading.
+    assert.equal((await heading("event-aave")).out, null);
     assert.deepEqual((await heading("event-one-market")).out, ["Ethereum", `/ethereum/spark/${W}`]);
     assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
     // While the page reads the market, the line is held for it.

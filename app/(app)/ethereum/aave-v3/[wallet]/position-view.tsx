@@ -53,7 +53,7 @@ import {
 } from "@/lib/api/fetch-aave-v3-position";
 import { MARKET_NAME, POOL_BY_MARKET, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { V3PoolProvider } from "@/lib/aave-v3/pool-context";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 
 import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchAaveV3GroupedTimeline } from "@/lib/api/fetch-aave-v3-timeline";
@@ -157,9 +157,7 @@ export default function AaveV3PositionDetail({
   fixtureReads,
   first,
 }: AaveV3PositionDetailProps) {
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; no position card, no flows panel.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const [view, setView] = useState<AaveV3PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -342,8 +340,8 @@ export default function AaveV3PositionDetail({
   });
   const { keepMembers } = read;
   const readMembers = useMemo(
-    () => keepMembers(fixtureReads ? (ask) => fixtureMembers(fixtureReads, ask) : readFolderMembers),
-    [keepMembers, readFolderMembers, fixtureReads],
+    () => keepMembers(fixture ? (ask) => fixtureMembers(fixtureReads, ask, servedFolders) : readFolderMembers),
+    [keepMembers, readFolderMembers, fixture, fixtureReads, servedFolders],
   );
   /** The preload's own total, for the export: `tl.totalCount` counts the
    *  segment once one is loaded. */

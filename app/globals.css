@@ -3841,27 +3841,15 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   z-index: 20;
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  container-type: inline-size;
+  align-content: center;
+  gap: 0.125rem 0.75rem;
   height: var(--pane-foot-h);
   margin-top: auto;
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
-}
-@container (min-width: 22rem) {
-  [data-pane-foot] [data-place-event-page]:not(:first-child) {
-    margin-left: 0.5rem;
-  }
-  [data-pane-foot] [data-foot-word="narrow"] {
-    display: none;
-  }
-}
-@container (max-width: 21.99rem) {
-  [data-pane-foot] [data-foot-word="wide"] {
-    display: none;
-  }
 }
 body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   bottom: calc(var(--pane-base-h) + 0.75rem);

@@ -72,15 +72,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   });
 }
 
-// THIN: renders the exact same parent position page, same params — the
-// nested `event/[eventId]` segment sits inside the same `[wallet]` layout, so
-// every provider still wraps it, and `AaveV3PositionDetail` (this page's
-// client half) never learns a new prop. It finds out it is on an event route
-// from `useParams().eventId` itself, inside `ChainTruthTimeline` — see that
-// component's pinned-mode branch. `params`/`searchParams` here carry an extra
-// `eventId` key the parent's own `Props` type doesn't declare; passing the
-// same promise through is still structurally valid (the parent only reads
-// `wallet` and `market` off it).
+// The position's page with this event chosen (lib/shared/event-landing.ts):
+// `ChainTruthTimeline` lands on the route's `eventId`.
 export default async function AaveV3EventPage({ params, searchParams }: Props) {
   // A swap is one event under its first leg's id. Its second leg's page is that one.
   const { wallet, decoded, event } = await readEvent({ params, searchParams });
