@@ -8,7 +8,8 @@ import { chromium } from "./lib/browser.mjs";
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
 /** Every About page drawn by ProtocolInfoPage: each `<chain>/<slug>/info` route
- *  that is not a redirect and not the exempt Polaris shell. `PAGES=` narrows it. */
+ *  that is not a redirect and not the exempt Polaris shell, which both testnets'
+ *  routes take from polaris/pages/info. `PAGES=` narrows it. */
 const APP = new URL("../../app/(app)/", import.meta.url);
 const PAGES = process.env.PAGES
   ? process.env.PAGES.split(",")
@@ -18,7 +19,7 @@ const PAGES = process.env.PAGES
             const f = new URL(`${chain}/${slug}/info/page.tsx`, APP);
             if (!existsSync(f)) return [];
             const src = readFileSync(f, "utf8");
-            return /redirect|ProtocolInfoShell/i.test(src) ? [] : [`/${chain}/${slug}/info`];
+            return /redirect|ProtocolInfoShell|polaris\/pages\/info/i.test(src) ? [] : [`/${chain}/${slug}/info`];
           })
         : [],
     );
