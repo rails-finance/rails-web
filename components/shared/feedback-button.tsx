@@ -6,16 +6,21 @@
 // (`.feedback-blink`, app/globals.css; still under reduced motion). On hover or
 // keyboard focus it widens to the right and shows Miles's face; a touch screen
 // has no hover, so there the face is in the form's header. Below 768px it
-// rises over the compare bar (E3) while that shows (app/globals.css).
+// rises over the compare bar (E3) while that shows (app/globals.css). It goes
+// while the reader scrolls the page and comes back once it has been still for a
+// moment (Miles, 27 Dec 2026; hooks/useReaderScrolls.ts); under the pointer, with
+// focus or with its form open it stays.
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 import { FeedbackModal } from "@/components/shared/feedback-modal";
 import { FEEDBACK_FACE } from "@/lib/shared/feedback-face";
+import { useReaderScrolls } from "@/hooks/useReaderScrolls";
 
 export function FeedbackButton() {
   const [open, setOpen] = useState(false);
+  const away = useReaderScrolls() && !open;
   return (
     <>
       <button
@@ -25,6 +30,7 @@ export function FeedbackButton() {
         title="Send feedback"
         className="group fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex cursor-pointer items-center rounded-full bg-teal-600 p-1 text-white shadow-lg transition-colors hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:bg-teal-500 dark:hover:bg-teal-600 dark:focus-visible:outline-teal-400 print:hidden"
         data-feedback-button=""
+        data-away={away ? "" : undefined}
         data-anatomy="H26"
       >
         <span className="flex h-10 w-10 items-center justify-center" aria-hidden="true">
