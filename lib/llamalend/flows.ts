@@ -103,6 +103,7 @@ export const LL = {
   collIn: "ll-coll-in",
   boughtBack: "ll-bought-back",
   collOut: "ll-coll-out",
+  metDebt: "ll-met-debt",
   softSold: "ll-soft-sold",
   collSeized: "ll-coll-seized",
   borrowed: "ll-borrowed",
@@ -118,11 +119,20 @@ const COLL_KEYS = new Set<string>([
   LL.boughtBack,
   LL.softReceived,
   LL.collOut,
+  LL.metDebt,
   LL.softSold,
   LL.softSpent,
   LL.collSeized,
 ]);
-const OUT_KEYS = new Set<string>([LL.collOut, LL.softSold, LL.softSpent, LL.collSeized, LL.repaid, LL.debtLiquidated]);
+const OUT_KEYS = new Set<string>([
+  LL.collOut,
+  LL.metDebt,
+  LL.softSold,
+  LL.softSpent,
+  LL.collSeized,
+  LL.repaid,
+  LL.debtLiquidated,
+]);
 /** Legs that are no act of the row's: the interest and the AMM's trades
  *  since the row before. */
 const BETWEEN_KEYS = new Set<string>([LL.accrued, LL.softSold, LL.boughtBack, LL.softReceived, LL.softSpent]);
@@ -155,6 +165,16 @@ export function llamalendFlowBuckets(): FlowBucket[] {
       link: "ll-soft-sale",
     },
     { key: LL.collOut, label: "Withdrawn", event: "Remove collateral", side: "collateral", dir: "out" },
+    // The borrowed token in the bands that a self-liquidation put to the debt:
+    // part of Repaid, and never sent to the borrower.
+    {
+      key: LL.metDebt,
+      label: "Paid the debt in self-liquidation",
+      event: "Self-liquidation",
+      side: "collateral",
+      dir: "out",
+      hatch: "cross",
+    },
     // Swapped within the position: the AMM sold it for the borrowed token,
     // which stays in the bands.
     {
@@ -456,6 +476,11 @@ const pastPrices = (events: readonly LlamalendFlowEvent[]) =>
     e.price != null && e.price > 0 ? [{ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price }] : [],
   );
 
+/** The part of the borrowed token taken from the bands that met the debt a
+ *  liquidation cleared. */
+const metDebtOf = (ev: LlamalendFlowEvent, taken: bigint): bigint =>
+  taken > -ev.debtDelta ? (ev.debtDelta < ZERO ? -ev.debtDelta : ZERO) : taken;
+
 /** The per-row replay. */
 export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed[] {
   const past = pastPrices(events);
@@ -538,7 +563,8 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
     // The borrowed token in the bands, where the server stored it: its move
     // since the row before less the row's act is what the AMM took in for its
     // sales (above zero) or spent on its buy-backs (below). A liquidation
-    // takes what its log states (`convertedTaken`); a repay that closes the
+    // takes what its log states (`convertedTaken`), a self-liquidation's put to
+    // the debt first and the rest withdrawn; a repay that closes the
     // position hands back what was there, which no log states: the server's
     // state a block before the repay, else an estimate.
     let convAfter = conv;
@@ -546,6 +572,11 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
     let convEstimated = false;
     if (withConv) {
       const took = liq ? ev.convertedTaken : ZERO;
+      const takeOut = (raw: bigint) => {
+        const met = liq && ev.self ? metDebtOf(ev, raw) : ZERO;
+        add(LL.metDebt, met, dd, true);
+        add(taken ? LL.collSeized : LL.collOut, raw - met, dd, true);
+      };
       const closes = debtAfter === ZERO && collAfter === ZERO;
       const known = ev.convAfter ?? (closes ? ZERO : null);
       if (known != null) {
@@ -584,14 +615,14 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
         }
         if (trades > ZERO) add(LL.softReceived, trades, dd, true);
         if (trades < ZERO) add(LL.softSpent, -trades, dd, true);
-        add(taken ? LL.collSeized : LL.collOut, handed, dd, true);
+        takeOut(handed);
         convAfter = known;
       } else {
         // Not stored: carried, less what the row took; the next stored row
         // settles it.
         const left = conv - took;
         convAfter = left > ZERO ? left : ZERO;
-        add(taken ? LL.collSeized : LL.collOut, conv - convAfter, dd, true);
+        takeOut(conv - convAfter);
         const settled = events[i + 1]?.block === ev.block;
         convUnread = !settled && (convAfter > ZERO || collGap !== ZERO);
       }
@@ -1139,6 +1170,9 @@ export interface LlamalendFlowFacts {
   accruedRows: number;
   /** Converted borrowed token taken by hard liquidations, tokens. */
   convertedTaken: number;
+  /** Of the debt self-liquidations repaid, the part met from the borrowed
+   *  token in the bands, tokens. */
+  metDebt: number;
   /** The server stored the position's state at its rows' blocks: the
    *  borrowed token in the bands is on the bars. */
   withConv: boolean;
@@ -1154,9 +1188,12 @@ export interface LlamalendFlowFacts {
 export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeline | null): LlamalendFlowFacts {
   const pricing = { row: 0, nearest: 0, none: 0 };
   let convertedTaken = 0;
+  let metDebt = 0;
   for (const r of rp.replayed) {
     pricing[r.priceFrom]++;
     if (r.ev.kind === "liquidation" && !r.ev.self) convertedTaken += human(r.ev.convertedTaken, r.ev.debtDecimals);
+    if (r.ev.kind === "liquidation" && r.ev.self)
+      metDebt += human(metDebtOf(r.ev, r.ev.convertedTaken), r.ev.debtDecimals);
   }
   const has = (k: string) => rp.replayed.filter((r) => r.legs.some((l) => l.bucket === k && !l.conv)).length;
   const pend = timeline?.live.pending?.[0]?.bucket;
@@ -1175,6 +1212,7 @@ export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeli
     unstatedRows: rp.replayed.filter((r) => !r.collStated || !r.debtStated).length,
     accruedRows: has(LL.accrued),
     convertedTaken,
+    metDebt,
     withConv: llamalendHasConv(rp.replayed.map((r) => r.ev)),
     convToday: timeline?.todayPrices?.[CONV] != null,
     convUnreadRows: rp.replayed.filter((r) => r.convUnread).length,

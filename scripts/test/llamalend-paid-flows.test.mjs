@@ -90,7 +90,7 @@ test("converted token left above the debt comes in, and nothing goes out", () =>
 
 test("a shortfall goes out as what was paid beside the converted token", () => {
   const event = eventOf({ borrowed_amount: "10000000000000000000000", collateral_amount: "2000000000000000000" });
-  assert.match(cell(event), /^weETH -2; crvUSD -6485\.47541\d*$/);
+  assert.match(cell(event), /^weETH \+2; crvUSD -6485\.47541\d*$/);
   assert.equal(image(event).at(-1), "−6.5K crvUSD");
   assert.equal(Math.round(flowAmountIn(event, ["crvUSD"])), 6485);
 });
@@ -111,7 +111,7 @@ test("full cover, or an amount the row is missing, states no borrowed token", ()
     assert.equal(flowAmountIn(event, ["crvUSD"]), null);
     assert.equal(event.context.data.borrowedToken, CRVUSD);
     const beside = eventOf({ ...more, collateral_amount: "2000000000000000000" });
-    assert.equal(cell(beside), "weETH -2");
+    assert.equal(cell(beside), "weETH +2");
     assert.equal(flowAmountIn(beside, ["weETH"]), 2);
   }
 });
@@ -125,13 +125,24 @@ test("the liquidator's own row states the same amounts, and the borrower's none"
 test("each row's borrowed flow is its spine leg", () => {
   for (const borrowed_amount of ["0", "5", "10000000000000000000000", DEBT, CONVERTED, null]) {
     const event = eventOf({ borrowed_amount });
-    const legs = llamalendSpineLegs(event.context.data).filter((l) => l.token === "borrowed");
+    const legs = llamalendSpineLegs(event.context.data);
     assert.deepEqual(
       event.flows.map((f) => f.direction),
       legs.map((l) => (l.to === "wallet" ? "in" : "out")),
     );
     event.flows.forEach((f, i) => assert.ok(Math.abs(f.amountFormatted - legs[i].value) < 1e-6));
   }
+});
+
+test("collateral takes the wallet's sign: a deposit goes out, a withdrawal comes in", () => {
+  const plain = { leg: "borrower", self_liquidation: null, debt_repaid: null, borrowed_amount: null };
+  const amount = "2000000000000000000";
+  const deposit = eventOf({ ...plain, action: "borrow", collateral_amount: amount });
+  assert.equal(cell(deposit), "weETH -2");
+  assert.deepEqual(image(deposit), ["−2.00 weETH"]);
+  const back = eventOf({ ...plain, action: "remove_collateral", collateral_amount: amount });
+  assert.equal(cell(back), "weETH +2");
+  assert.deepEqual(image(back), ["+2.00 weETH"]);
 });
 
 test("a borrow and a repay keep their amounts", () => {

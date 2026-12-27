@@ -171,12 +171,21 @@ const fx = (name: string) => MODES.find((f) => f.name === name) as Fixture;
 const stateMap = (f: Fixture) =>
   new Map(Object.entries(f.states).map(([b, v]) => [Number(b), { coll: BigInt(v.coll), debt: BigInt(v.debt) }]));
 const priceMap = (f: Fixture) => new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p]));
-const OUT = new Set<string>([LL.collOut, LL.softSold, LL.softSpent, LL.collSeized, LL.repaid, LL.debtLiquidated]);
+const OUT = new Set<string>([
+  LL.collOut,
+  LL.metDebt,
+  LL.softSold,
+  LL.softSpent,
+  LL.collSeized,
+  LL.repaid,
+  LL.debtLiquidated,
+]);
 const COLL = new Set<string>([
   LL.collIn,
   LL.boughtBack,
   LL.softReceived,
   LL.collOut,
+  LL.metDebt,
   LL.softSold,
   LL.softSpent,
   LL.collSeized,
@@ -760,14 +769,16 @@ test("the borrowed token in the bands: the AMM's sales and buy-backs on the coll
       assert.ok(Math.abs(got / sold - 1) < 0.05, `${r.ev.id}: received ${got} for ${sold}`);
   }
   // weETH 0x652a…6b11 / 0x9c28…9112: the first hard liquidation took
-  // 10,946.6 crvUSD with the collateral, Seized; the self-liquidation took
-  // what was left in the bands, Withdrawn.
+  // 10,946.6 crvUSD with the collateral, Seized; the self-liquidation put
+  // what was left in the bands to the debt, and Withdrew the rest.
   const p = fx("liquidated-partial+stored");
   const pr = llamalendFlowReplay(rows(p), opts(p));
   const liq = pr.replayed.find((r) => r.ev.block === 23728317)!;
   assert.ok(near(leg(liq, LL.collSeized, true), 10946.601474297315), "seized from the bands");
   const self = pr.replayed.find((r) => r.ev.block === 25540439)!;
-  assert.ok(near(leg(self, LL.collOut, true), 20631.162142974762), "withdrawn at the self-liquidation");
+  const cleared = human(-self.ev.debtDelta, self.ev.debtDecimals);
+  assert.ok(near(leg(self, LL.metDebt, true), cleared), "the debt met from the bands");
+  assert.ok(near(leg(self, LL.collOut, true), 20631.162142974762 - cleared), "the rest reached the borrower");
   assert.equal(self.conv, 0);
   // Nothing stored: no line for it, and the timeline is the collateral token's.
   const f = fx("open-in-bands");
