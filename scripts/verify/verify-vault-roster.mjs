@@ -34,7 +34,7 @@
 // where the providers take wide ranges.
 
 import { hostFetch } from "./lib/host.mjs";
-import { SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
+import { ProviderRefused, SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -78,12 +78,17 @@ const n = (v) => Number(v).toLocaleString("en-US");
 const topicAddress = (t) => `0x${t.slice(26).toLowerCase()}`;
 
 const logs = (url, address, topic0, from, to, chunk) => sweepLogs(hostFetch, url, { address, topic0, from, to, chunk });
-/** Why a sweep was not made, where one is over its cap; null once `sweep` is done. */
+const refusals = [];
+/** Why a sweep was not made, where one is over its cap or the provider refused; null once `sweep` is done. */
 const unlessTooLong = (sweep) =>
   sweep().then(
     () => null,
     (e) => {
       if (e instanceof SweepTooLong) return e.message;
+      if (e instanceof ProviderRefused) {
+        refusals.push(e.message);
+        return `the log provider refused (${e.message})`;
+      }
       throw e;
     },
   );
@@ -418,4 +423,5 @@ for (const [label, served, baked, href] of [
 }
 
 console.log(`\n${passes} passed, ${failures} failed, ${skipped} skipped`);
-process.exit(failures ? 1 : 0);
+if (refusals.length) console.log(`INCOMPLETE — the log provider refused ${refusals.length} sweep(s): ${refusals[0]}`);
+process.exit(failures ? 1 : refusals.length ? 2 : 0);

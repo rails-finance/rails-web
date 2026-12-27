@@ -50,6 +50,7 @@ const {
   makerMatAtNewest,
   makerReturned,
 } = await import("@/lib/makerdao/life");
+const { untracedInputs } = await import("@/lib/shared/prov-untraced");
 const { fetchMakerVaultState, makerLiveNotePending } = await import("@/lib/makerdao/live-reads");
 const { fetchMakerRateLog } = await import("@/lib/api/fetch-makerdao-rate-log");
 const { dailyPricesFromAnswer } = await import("@/lib/api/fetch-daily-prices");
@@ -274,14 +275,30 @@ test("the page reads the type's state at the vault's newest event, a folder's la
 test("a reopened vault's receipts count since it was last opened, as its figures do", () => {
   const sym = { coll: "ETH", debt: "DAI" };
   const each = (last) => [
-    feeProv(last),
-    seizedProv(last),
-    clearedProv([], 1, sym, last),
+    feeProv([1], last),
+    seizedProv([1], last),
+    clearedProv([], 1, sym, [1], last),
     returnedProv([], "ETH", last),
     shortfallProv([], "DAI", last),
   ];
   for (const p of each(true)) assert.match(p.summary, /Counted since the vault was last opened\.$/);
   for (const p of each(false)) assert.doesNotMatch(p.summary, /last opened/);
+});
+
+test("the lifetime sums list how many rows they add and the first and last date", () => {
+  const name = "liquidated-returned";
+  const life = makerLife(replayed(name, new Set([firstBack(name)])));
+  assert.equal(life.times.seized.length, life.grabs.length);
+  assert.equal(life.times.cleared.length, life.grabs.length);
+  assert.ok(life.times.fee.length > 1);
+  const sym = { coll: "ETH", debt: "DAI" };
+  for (const p of [
+    feeProv(life.times.fee),
+    seizedProv(life.times.seized),
+    clearedProv([], life.fee, sym, life.times.cleared),
+  ])
+    assert.deepEqual(untracedInputs(p.formula, p.inputs), []);
+  assert.equal(feeProv(life.times.fee).inputs[0].value, String(life.times.fee.length));
 });
 
 test("each fixture answers for its own vault alone, and on no production deployment", async () => {
@@ -320,9 +337,13 @@ test("the life's auctions add up, and wait where one is not read", () => {
   );
   assert.deepEqual([both.penalty, both.shortfall, both.returned, both.sold, both.raised], [15, 3, 1, 8, 200]);
   assert.deepEqual(
-    clearedProv(both.auctions, 2, { coll: "ETH", debt: "DAI" }).inputs.map((i) => i.value),
-    ["2 DAI", "10 DAI", "4 ETH for 100 DAI", "5 DAI", "4 ETH for 100 DAI"],
+    clearedProv(both.auctions, 2, { coll: "ETH", debt: "DAI" }, [1, 2]).inputs.map((i) => i.value),
+    ["2", "1 Jan 1970", "1 Jan 1970", "2 DAI", "10 DAI", "4 ETH for 100 DAI", "5 DAI", "4 ETH for 100 DAI"],
   );
+  for (const p of [returnedProv(both.auctions, "ETH"), shortfallProv(both.auctions, "DAI")]) {
+    assert.equal(p.inputs.length, 2);
+    assert.deepEqual(untracedInputs(p.formula, p.inputs), []);
+  }
   assert.equal(makerLifeAuctions(life, new Map([["0xa", read("1")]])), "unread");
   assert.equal(makerLifeAuctions(grabs("0xa", "0xa"), new Map([["0xa", read("1")]])), null);
   assert.equal(makerLifeAuctions(grabs(), new Map()), null);

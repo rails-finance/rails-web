@@ -56,8 +56,14 @@ export async function openedNote(row) {
     await page.waitForTimeout(250);
     const figures = page.locator("[data-event-pane] [role=tab]", { hasText: /^Figures$/ });
     if (await figures.count()) await figures.first().click();
+    // The page scrolls the row to the line first, a long way on a long list.
+    const body = page.locator(`[data-pane-body="${id}"]`);
+    await body
+      .first()
+      .waitFor({ state: "attached", timeout: 10_000 })
+      .catch(() => {});
     await page.waitForTimeout(250);
-    return `${await words(row)} ${await words(page.locator(`[data-pane-body="${id}"]`))}`;
+    return `${await words(row)} ${await words(body)}`;
   }
   const expander = row.getByRole("button", { expanded: false }).first();
   if (await expander.count()) await expander.click().catch(() => {});

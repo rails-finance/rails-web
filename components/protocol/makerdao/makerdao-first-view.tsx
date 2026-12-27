@@ -94,7 +94,11 @@ function closedFigures(
     return [
       openFor(life),
       life
-        ? { label: W.fee, value: amount(life.fee, debtSym, feeProv(life.reopened)), tip: W.feeTip(debtSym) }
+        ? {
+            label: W.fee,
+            value: amount(life.fee, debtSym, feeProv(life.times.fee, life.reopened)),
+            tip: W.feeTip(debtSym),
+          }
         : unread(W.fee),
     ];
   if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned)];
@@ -111,7 +115,7 @@ function closedFigures(
   return [
     {
       label: W.seized,
-      value: amount(life.seized, coll, seizedProv(life.reopened), life.seizedDigits),
+      value: amount(life.seized, coll, seizedProv(life.times.seized, life.reopened), life.seizedDigits),
       tip: `${W.seizedTip(life.reopened)}${life.grabs.length > 1 ? ` ${W.seizedTimes(life.grabs.length)}` : ""}`,
     },
     {
@@ -119,7 +123,7 @@ function closedFigures(
       value: amount(
         life.cleared,
         debtSym,
-        clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym }, life.reopened),
+        clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym }, life.times.cleared, life.reopened),
       ),
       tip: `${W.clearedTip(life.reopened)} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
     },

@@ -51,7 +51,15 @@ const open = async (width) => {
   return page;
 };
 const go = (page, path) => page.goto(`${BASE}${path}`, { waitUntil: "networkidle", timeout: 300_000 });
-const status = async (path) => (await hostFetch(`${BASE}${path}`, { redirect: "manual" })).status;
+// Asset pages count toward the firewall's "Position pages" rule (300 a minute an
+// address, prefetches included; rails-ops playbooks/deployment.md), so the
+// script's reads of them go one at a time, 3 s apart.
+let lastRead = 0;
+const status = async (path) => {
+  await new Promise((ok) => setTimeout(ok, Math.max(0, lastRead + 3000 - Date.now())));
+  lastRead = Date.now();
+  return (await hostFetch(`${BASE}${path}`, { redirect: "manual" })).status;
+};
 
 /** H3's identity and H5's entries. */
 const header = (page) =>
@@ -339,7 +347,8 @@ check(
 const pills = await page.$$eval("[data-asset-oracles] a[data-asset-oracle-link]", (as) =>
   as.map((a) => [a.getAttribute("data-asset-oracle-link"), a.getAttribute("href")]),
 );
-const pillStatus = await Promise.all(pills.slice(0, 4).map(([, h]) => status(h)));
+const pillStatus = [];
+for (const [, h] of pills.slice(0, 4)) pillStatus.push(await status(h));
 check(
   "4c the other oracles name their protocols, each link answering",
   pills.length > 2 &&

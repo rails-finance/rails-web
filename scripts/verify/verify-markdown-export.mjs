@@ -59,6 +59,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { readFile } from "node:fs/promises";
+import { exportButton } from "./lib/copy-position.mjs";
 import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -172,10 +173,7 @@ async function runFixture(browser, fx) {
     .waitForResponse((r) => r.url().includes(`/api/${PROTO}/timeline/summary`), { timeout: 180000 })
     .catch(() => null);
   await page.goto(`${BASE}${fx.pagePath}`, { waitUntil: "domcontentloaded" });
-  await page
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .waitFor({ timeout: 180000 });
+  await exportButton(page).waitFor({ timeout: 180000 });
   const balanceLine = page
     .waitForFunction(
       () => {
@@ -189,10 +187,7 @@ async function runFixture(browser, fx) {
   await Promise.race([summarySeen, balanceLine]);
   await page.waitForTimeout(2500);
 
-  await page
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
+  await exportButton(page).click();
   await page.getByRole("menuitem", { name: /Copy position/i }).click();
   const md = await page.evaluate(() => navigator.clipboard.readText());
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: false });
@@ -297,10 +292,7 @@ async function runFixture(browser, fx) {
   assert(md.length < 200_000, "the snapshot is a summary, not a transcript", `${md.length} chars`);
 
   // ── the CSV carries the rows the Markdown left out ───────────────────────
-  await page
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
+  await exportButton(page).click();
   const csvItem = page.getByRole("menuitem", { name: /Download CSV/i });
   await csvItem.waitFor();
   const csvLabel = (await csvItem.innerText()).replace(/\s+/g, " ").trim();
