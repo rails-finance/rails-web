@@ -540,7 +540,9 @@ function Readout({
             </Prov>{" "}
             <Aside>
               {at.count === 0
-                ? "no redemption"
+                ? high.why === "unconfirmed"
+                  ? "none so far"
+                  : "no redemption"
                 : `${at.count.toLocaleString("en-US")} ${at.count === 1 ? activity.noun[0] : activity.noun[1]}`}
             </Aside>
           </>
@@ -559,7 +561,7 @@ function Readout({
           none(REACH_WORDS.whyNone[high.why ?? "unread"])
         ) : (
           <>
-            <Prov info={reachProv(branch, word)} value={String(high.rate)}>
+            <Prov info={reachProv(branch, word, high.top)} value={String(high.rate)}>
               {ratePct(high.rate)}
             </Prov>
             {high.zombies > 0 && (
@@ -590,7 +592,7 @@ function Readout({
       </Row>
       <Row swatch={<Swatch kind="price" />} label={`${activity.unit}'s price`}>
         {price == null ? (
-          none(isLive ? "the day isn't over" : "not read")
+          none(isLive && reach.price ? "the day isn't over" : "not read")
         ) : (
           <Prov info={PRICE_PROV} value={String(price)}>
             ${price.toFixed(3)}

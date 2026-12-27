@@ -1,18 +1,15 @@
 // The Redemptions tab's days (lib/liquity-v2/redemption-reach.ts, ui-jobs 1233).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ownRateOn, reachAt, reachOver, redemptionReach } from "../../lib/liquity-v2/redemption-reach.ts";
+import { ownRateOn, priceOn, reachAt, reachOver, redemptionReach } from "../../lib/liquity-v2/redemption-reach.ts";
 
 const day = (s) => Date.parse(`${s}T00:00:00Z`) / 86_400_000;
 const at = (s) => Date.parse(`${s}Z`) / 1000;
-const row = (d, rate, over = {}) => ({
+const row = (d, ratePct, zombies = 0, noRate = null) => ({
   day: d,
-  highest_rate_pct: rate,
-  bold: "1",
-  troves_redeemed: 1,
-  zombie_rows: 0,
-  state_unread: 0,
-  ...over,
+  leftOut: { zombies, urgent: 0, unread: 0 },
+  highest: noRate ? null : { ratePct },
+  noRate,
 });
 const events = [
   { id: "e1", timestamp: at("2025-01-01T10:00:00"), operation: "openTrove", rateAfter: 3, redeemed: -5 },
@@ -21,32 +18,46 @@ const events = [
   { id: "e4", timestamp: at("2025-01-03T12:00:00"), operation: "adjustTroveInterestRate", rateAfter: 5, redeemed: 0 },
   { id: "e5", timestamp: at("2025-01-08T12:00:00"), operation: "closeTrove", rateAfter: 0, redeemed: 0 },
 ];
+const range = { from: day("2025-01-01"), to: day("2025-01-09") };
+const price = [[day("2025-01-02"), 0.99]];
 const reach = redemptionReach(
+  range,
+  [
+    { day: day("2025-01-02"), count: 1 },
+    { day: day("2025-01-08"), count: 2 },
+  ],
   {
-    from: "2025-01-01",
-    to: "2025-01-09",
-    urgentDays: ["2025-01-06"],
-    rows: [
-      row("2025-01-02", "2.5"),
-      row("2025-01-03", "3"),
-      row("2025-01-04", null, { zombie_rows: 2 }),
-      row("2025-01-05", "9", { state_unread: 1 }),
-      row("2025-01-06", "8"),
+    days: [
+      row("2025-01-02", 2.5),
+      row("2025-01-03", 3),
+      row("2025-01-04", null, 2, "zombies"),
+      row("2025-01-05", null, 0, "unread"),
+      row("2025-01-06", null, 0, "urgent"),
     ],
+    unread: ["2025-01-09"],
   },
   events,
-  [[day("2025-01-02"), 0.99]],
+  price,
 );
 
 test("a day's highest rate, or the reason it has none", () => {
   const why = (d) => reachAt(reach, day(d));
-  assert.deepEqual(why("2025-01-03"), { rate: 3, why: null, zombies: 0 });
+  assert.deepEqual(why("2025-01-03"), { rate: 3, why: null, zombies: 0, top: { ratePct: 3 } });
   assert.deepEqual(why("2025-01-04"), { rate: null, why: "zombies", zombies: 2 });
   assert.equal(why("2025-01-05").rate, null);
   assert.equal(why("2025-01-05").why, "unread");
   assert.equal(why("2025-01-06").why, "urgent");
   assert.equal(why("2025-01-07").why, "no-redemption");
+  assert.equal(why("2025-01-08").why, "unread", "the pace has a redemption the rates lack");
+  assert.equal(why("2025-01-09").why, "unconfirmed");
   assert.equal(why("2025-01-10").why, "unread");
+});
+
+test("rates not read leave every day unread, never without a redemption", () => {
+  const none = redemptionReach(range, [], null, events, null);
+  for (let d = range.from; d <= range.to; d++) assert.equal(reachAt(none, d).why, "unread");
+  assert.equal(none.taken.size, 1);
+  assert.equal(priceOn(none, day("2025-01-02")), null);
 });
 
 test("the Trove's rate is the one in force at the day's end, and none once closed", () => {

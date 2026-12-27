@@ -96,6 +96,7 @@ import { liquityFirstViewRuns } from "@/lib/liquity/timeline-runs";
 import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPaceRead } from "@/hooks/useRedemptionPace";
+import { useRedemptionReach } from "@/hooks/useRedemptionReach";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { branchRedemptionPace, paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
 import { REACH_WORDS, redemptionReach } from "@/lib/liquity-v2/redemption-reach";
@@ -601,16 +602,43 @@ export default function TroveView({
         : paceDays[paceDays.length - 1].day
       : null,
   );
-  // The rates the redemptions reached, from a fixture alone (ui-jobs 1233).
+  // How high the redemptions reached (lib/liquity-v2/redemption-reach.ts), over
+  // the pace. A server with no rates route leaves the pace alone.
   const savedRedemptions = pageFixture?.redemptions;
-  const savedPace = useMemo(() => {
-    const pace =
+  const reachRead = useRedemptionReach(
+    paceAsked && !pageFixture ? flowPaceBranch : null,
+    paceDays?.length ? paceDays[0].day : null,
+    paceDays?.length && flowsNow != null
+      ? flowOpen
+        ? Math.floor(flowsNow / 86_400)
+        : paceDays[paceDays.length - 1].day
+      : null,
+  );
+  const { rates, price: boldDaily } = savedRedemptions
+    ? {
+        rates: { read: "done", answer: savedRedemptions.rates } as const,
+        price: { read: "done", obs: savedRedemptions.price } as const,
+      }
+    : reachRead;
+  const savedPace = useMemo(
+    () =>
       savedRedemptions && flowPaceBranch
         ? branchRedemptionPace(v2PaceSource(flowPaceBranch), savedRedemptions.pace)
-        : null;
-    if (!pace || !savedRedemptions) return null;
+        : null,
+    [savedRedemptions, flowPaceBranch],
+  );
+  const paceOnly = savedPace ?? flowPace.pace;
+  const ratesAnswer = rates.read === "done" ? rates.answer : null;
+  const reaches = rates.read === "done" || rates.read === "failed";
+  const boldObs = boldDaily.read === "done" ? boldDaily.obs : null;
+  const pace = useMemo(() => {
+    // Held until the rates' read ends, so the tab draws one chart and keeps it.
+    if (!paceOnly || rates.read === "reading") return null;
+    if (!reaches) return paceOnly;
     const reach = redemptionReach(
-      savedRedemptions.rates,
+      paceOnly,
+      paceOnly.days,
+      ratesAnswer,
       liquityEvents.map((e) => ({
         id: e.id,
         timestamp: e.timestamp,
@@ -618,11 +646,10 @@ export default function TroveView({
         rateAfter: e.context.data.stateAfter?.annualInterestRate,
         redeemed: -Number(e.context.data.troveOperation?.debtChangeFromOperation ?? 0),
       })),
-      savedRedemptions.price,
+      boldObs,
     );
-    return reach && { ...pace, help: REACH_WORDS.help(pace.unit), reach };
-  }, [savedRedemptions, flowPaceBranch, liquityEvents]);
-  const pace = savedPace ?? flowPace.pace;
+    return { ...paceOnly, help: REACH_WORDS.help(paceOnly.unit), reach };
+  }, [paceOnly, rates.read, reaches, ratesAnswer, boldObs, liquityEvents]);
   const flowTimeline = useMemo(
     () => (flowReplayed && pace ? { ...flowReplayed, activity: pace } : flowReplayed),
     [flowReplayed, pace],
@@ -923,25 +950,24 @@ export default function TroveView({
           />
         ) : undefined
       }
-      fullScreen={savedPace != null}
+      fullScreen
       redemptions={
-        savedPace && flowReplayed
+        flowReplayed && (savedPace || (paceSource && !fixture))
           ? {
               label: troveWords("tab_redemptions"),
-              read: "done",
+              read: pace ? "done" : !savedPace && flowPace.read === "failed" ? "failed" : "reading",
               onOpen: askPace,
-              head: (
+              head: pace?.reach && (
                 <RedemptionReachHead
-                  activity={savedPace}
+                  activity={pace}
+                  open={flowOpen}
                   queue={inQueue ? queue : null}
                   collSymbol={flowCollSymbol}
                   ownRate={troveData.metrics.interestRate || null}
                 />
               ),
             }
-          : paceSource && !fixture && flowReplayed
-            ? { label: troveWords("tab_redemptions"), read: flowPace.read, onOpen: askPace }
-            : undefined
+          : undefined
       }
       liquityEvents={liquityEvents}
       tl={tl}

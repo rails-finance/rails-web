@@ -1,7 +1,8 @@
 // How high up a Liquity V2 branch's interest rates its redemptions reached
 // each UTC day, against one Trove's rate at the time: the Trove page's
 // Redemptions tab (components/protocol/liquity/redemption-reach-chart.tsx).
-// A trial, drawn from a fixture alone (ui-jobs 1233).
+// The highest rates are rails-server's /api/liquity-v2/redemption-rates
+// (services/liquity-v2-redemption-rates.ts there; ui-jobs 1233).
 //
 // RULES.
 // - A redemption takes the branch's last zombie Trove (debt under the minimum)
@@ -14,7 +15,8 @@
 //   Trove's at that moment, its delegate's where it had one.
 // - A day with no redemption has no highest rate, and nothing is carried
 //   across it. A day not read, or with a Trove whose state was not read, has
-//   none either, with its reason.
+//   none either, with its reason. So does a day the pace has redemptions on
+//   and the rates do not: the two reads can stand a minute apart.
 //
 // Pure, and imports nothing: tested offline in scripts/test/redemption-reach.test.mjs.
 
@@ -26,26 +28,40 @@ function dayOfIso(s: string): number | null {
   return Number.isFinite(ms) ? ms / (DAY_S * 1000) : null;
 }
 
-/** One day's row of the highest-rate read. */
+/** A day with a redemption, as the route answers it. */
 export interface ReachRow {
   day: string;
-  highest_rate_pct: string | null;
-  bold: string;
-  troves_redeemed: number;
-  zombie_rows: number;
-  state_unread: number;
+  bold: number;
+  operations: number;
+  troves: number;
+  leftOut: { zombies: number; urgent: number; unread: number };
+  /** The operation that set the highest rate; null with `noRate`. */
+  highest: ReachTop | null;
+  noRate: "unread" | "zombies" | "urgent" | null;
 }
+
+export interface ReachTop {
+  ratePct: number;
+  troveId: string;
+  transactionHash: string;
+  logIndex: number;
+  /** The BOLD redeemed from that Trove. */
+  bold: number;
+}
+
+/** BOLD's price at a completed UTC day's end: the day, dollars, the block. */
+export type DayPrice = [number, number, ...unknown[]];
 
 /** The highest-rate read's answer. */
 export interface ReachAnswer {
   from: string;
   to: string;
-  rows: ReachRow[];
-  /** The days with an urgent redemption. */
-  urgentDays: string[];
+  days: ReachRow[];
+  /** The days not read yet; a day in neither list had no redemption. */
+  unread: string[];
 }
 
-export type NoRate = "no-redemption" | "zombies" | "urgent" | "unread";
+export type NoRate = "no-redemption" | "zombies" | "urgent" | "unread" | "unconfirmed";
 
 export interface ReachDay {
   /** The highest rate reached, in percent, or null with its reason. */
@@ -53,6 +69,8 @@ export interface ReachDay {
   why: NoRate | null;
   /** Zombie Troves' redemptions left out of it. */
   zombies: number;
+  /** What set the rate. */
+  top?: ReachTop;
 }
 
 export interface RedemptionReach {
@@ -63,8 +81,8 @@ export interface RedemptionReach {
   own: readonly (readonly [number, number | null])[];
   /** The Trove's own redemptions by day, with the day's first by its event id. */
   taken: ReadonlyMap<number, { amount: number; count: number; first: string }>;
-  /** BOLD's price at each completed day's end, ascending. */
-  price: readonly (readonly [number, number])[];
+  /** BOLD's price at each completed day's end, ascending; null where it was not read. */
+  price: readonly (readonly [number, number])[] | null;
 }
 
 export interface OwnEvent {
@@ -78,29 +96,35 @@ export interface OwnEvent {
 
 const END = new Set(["closeTrove", "liquidate"]);
 
+/** `range` and `redeemed` are the pace's days; `answer` null where the rates
+ *  were not read, and every day then says so. */
 export function redemptionReach(
-  answer: ReachAnswer,
+  range: { from: number; to: number },
+  redeemed: readonly { day: number; count: number }[],
+  answer: ReachAnswer | null,
   events: readonly OwnEvent[],
-  price: readonly (readonly [number, number, ...unknown[]])[],
-): RedemptionReach | null {
-  const from = dayOfIso(answer.from);
-  const to = dayOfIso(answer.to);
-  if (from == null || to == null) return null;
-  const urgent = new Set(answer.urgentDays);
+  price: readonly DayPrice[] | null,
+): RedemptionReach {
+  const { from, to } = range;
   const days = new Map<number, ReachDay>();
-  for (const r of answer.rows) {
+  const none = (why: NoRate): ReachDay => ({ rate: null, why, zombies: 0 });
+  if (answer) for (const d of redeemed) if (d.count > 0) days.set(d.day, none("unread"));
+  for (const r of answer?.days ?? []) {
     const day = dayOfIso(r.day);
-    if (day == null) return null;
-    const rate = r.highest_rate_pct == null ? null : Number(r.highest_rate_pct);
-    const why: NoRate | null = r.state_unread
-      ? "unread"
-      : urgent.has(r.day)
-        ? "urgent"
-        : rate == null || !Number.isFinite(rate)
-          ? "zombies"
-          : null;
-    days.set(day, { rate: why ? null : rate, why, zombies: r.zombie_rows });
+    if (day == null) continue;
+    const zombies = r.leftOut.zombies;
+    days.set(
+      day,
+      r.highest
+        ? { rate: r.highest.ratePct, why: null, zombies, top: r.highest }
+        : { rate: null, why: r.noRate ?? "unread", zombies },
+    );
   }
+  for (const iso of answer?.unread ?? []) {
+    const day = dayOfIso(iso);
+    if (day != null) days.set(day, none("unconfirmed"));
+  }
+  if (!answer) for (let d = from; d <= to; d++) days.set(d, none("unread"));
   const own: [number, number | null][] = [];
   const taken = new Map<number, { amount: number; count: number; first: string }>();
   for (const e of [...events].sort((a, b) => a.timestamp - b.timestamp)) {
@@ -112,7 +136,7 @@ export function redemptionReach(
       taken.set(day, { amount: (at?.amount ?? 0) + e.redeemed, count: (at?.count ?? 0) + 1, first: at?.first ?? e.id });
     }
   }
-  return { days, from, to, own, taken, price: price.map(([d, v]) => [d, v] as const) };
+  return { days, from, to, own, taken, price: price && price.map(([d, v]) => [d, v] as const) };
 }
 
 /** The highest rate reached on a day. */
@@ -141,6 +165,7 @@ export function ownRateOn(r: RedemptionReach, day: number): { rate: number | nul
 }
 
 export function priceOn(r: RedemptionReach, day: number): number | null {
+  if (!r.price) return null;
   let lo = 0;
   let hi = r.price.length - 1;
   while (lo <= hi) {
@@ -167,7 +192,7 @@ export function reachOver(
   for (let d = to - n + 1; d <= to; d++) {
     const at = reachAt(r, d);
     zombies += at.zombies;
-    if (at.why === "unread") partial = true;
+    if (at.why === "unread" || at.why === "unconfirmed") partial = true;
     if (at.rate != null && (rate == null || at.rate >= rate)) {
       rate = at.rate;
       day = d;
@@ -194,6 +219,7 @@ export const REACH_WORDS = {
     zombies: "only a zombie Trove was redeemed",
     urgent: "the redeemer chose the Troves",
     unread: "not read",
+    unconfirmed: "the day's last events haven't been confirmed yet",
   } satisfies Record<NoRate, string>,
   leftOut: (n: number) => plural(n, "zombie redemption left out", "zombie redemptions left out"),
 };

@@ -1,6 +1,6 @@
 "use client";
 
-// The Redemptions tab's three figures (ui-jobs 1233, a trial): the debt in
+// The Redemptions tab's three figures (ui-jobs 1233): the debt in
 // front of the Trove, and what the last 30 days' redemptions took and how
 // high they reached.
 
@@ -10,9 +10,9 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared
 import type { TroveQueue } from "@/hooks/useDebtInFront";
 import { troveDebtInFrontProv } from "@/lib/liquity/trove-queue-provenance";
 import { troveWords } from "@/lib/liquity/event-templates";
-import { REACH_WORDS, ratePct, reachOver } from "@/lib/liquity-v2/redemption-reach";
+import { REACH_WORDS, ratePct, reachAt, reachOver } from "@/lib/liquity-v2/redemption-reach";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { shortDate } from "@/lib/shared/format-event";
+import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatExact } from "@/lib/utils/format";
 
@@ -20,11 +20,14 @@ const WINDOW = 30;
 
 export function RedemptionReachHead({
   activity,
+  open,
   queue,
   collSymbol,
   ownRate,
 }: {
   activity: ProtocolActivity;
+  /** The Trove is open: the figures are today's, else its last day's. */
+  open: boolean;
   /** Null where the Trove is not in the queue: closed, or its branch shut down. */
   queue: TroveQueue | null;
   collSymbol: string;
@@ -50,7 +53,7 @@ export function RedemptionReachHead({
     <ProvReceiptsScope registry={registry}>
       {/* The date over the pane is the selected event's. */}
       <p className="mb-1.5 text-sm font-semibold text-rb-500" data-reach-head-when="">
-        Today
+        {open ? "Today" : `When it closed, ${shortDate(to * 86_400)} ${shortDateYear(to * 86_400)}`}
       </p>
       <div
         className="grid grid-cols-3 gap-x-4 pb-4 pt-1 max-md:[&>div>div:first-child]:flex max-md:[&>div>div:first-child]:min-h-8 max-md:[&>div>div:first-child]:items-end"
@@ -110,7 +113,10 @@ export function RedemptionReachHead({
               high.rate == null ? (
                 "—"
               ) : (
-                <Prov info={reachProv(collSymbol, windowWord)} value={String(high.rate)}>
+                <Prov
+                  info={reachProv(collSymbol, windowWord, high.day == null ? undefined : reachAt(reach, high.day).top)}
+                  value={String(high.rate)}
+                >
                   {ratePct(high.rate)}
                 </Prov>
               ),
