@@ -82,9 +82,14 @@ interface BarDay {
 }
 
 /** Each active day's movements by side, in the model's unit: a supply or a
- *  repayment in, a withdrawal or a borrow out. A line that builds between
+ *  repayment in, a withdrawal or a borrow out; a second side that is held
+ *  (`secondHeld`) counts as the first. A line that builds between
  *  events (interest) moved nothing; one that fell counts the other way. */
-export function dayFlows(m: { rows: readonly BarDay[]; buckets: readonly FlowBucket[] }): Map<number, DayFlow> {
+export function dayFlows(m: {
+  rows: readonly BarDay[];
+  buckets: readonly FlowBucket[];
+  secondHeld?: true;
+}): Map<number, DayFlow> {
   const out = new Map<number, DayFlow>();
   let prev: Record<string, number> = {};
   for (const r of m.rows) {
@@ -95,10 +100,11 @@ export function dayFlows(m: { rows: readonly BarDay[]; buckets: readonly FlowBuc
     ];
     for (const b of m.buckets) {
       if (b.flow === "interest") continue;
+      const adds = (m.secondHeld || b.side === "collateral") === (b.dir === "in");
       const by = (r.cum[b.key] ?? 0) - (prev[b.key] ?? 0);
-      const to = ((b.side === "collateral") === (b.dir === "in")) === by >= 0 ? "into" : "out";
+      const to = adds === by >= 0 ? "into" : "out";
       if (Math.abs(by) > 1e-9) f[to][b.side] += Math.abs(by);
-      const at = (b.side === "collateral") === (b.dir === "in") ? "into" : "out";
+      const at = adds ? "into" : "out";
       for (const g of unpriced)
         if (g.bucket === b.key) (f.gaps ??= { into: [], out: [] })[at].push({ side: b.side, symbol: g.symbol ?? null });
     }
