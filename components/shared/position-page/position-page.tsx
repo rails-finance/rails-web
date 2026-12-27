@@ -75,11 +75,9 @@ export interface PositionFlows
   levels?: FlowsLevelsAsk;
 }
 
-/** The timeline, less what this page decides. */
-export type PositionTimeline = Omit<
-  ChainTruthTimelineProps,
-  "toolbarLeading" | "displayItems" | "still" | "landAt" | "footerWhileMore"
->;
+/** The timeline, less what this page decides. A family with a switch of its own
+ *  passes `displayItems`: the shared ones, then its own. */
+export type PositionTimeline = Omit<ChainTruthTimelineProps, "toolbarLeading" | "still" | "landAt" | "footerWhileMore">;
 
 export interface PositionParts {
   /** The row above the overview (`DetailTopRow`). */

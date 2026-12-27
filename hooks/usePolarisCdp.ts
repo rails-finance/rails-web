@@ -94,8 +94,8 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
   const [indexPending, setIndexPending] = useState(seed.initialEvents == null);
   const [tailFailed, setTailFailed] = useState(false);
   const [tries, setTries] = useState(0);
-  // The index answered that it holds no such CDP: the history is not in hand,
-  // and no read of it failed.
+  // The index answered that it holds no such CDP, so its history is not in
+  // hand. Any 404 the proxy passes on counts, as in position-page-data.ts.
   const [noRecord, setNoRecord] = useState(false);
 
   const {

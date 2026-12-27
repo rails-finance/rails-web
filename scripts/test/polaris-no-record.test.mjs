@@ -19,6 +19,33 @@ const OPEN = readdirSync(DIR)
   .map((f) => JSON.parse(readFileSync(path.join(DIR, f), "utf8")).chain)
   .find((c) => c?.isOpen);
 const EMPTY = { ...OPEN, isOpen: false, owner: null, entireColl: 0, entireDebt: 0 };
+const ROW = {
+  market: "usdp",
+  stableSymbol: "USDp",
+  cdpId: "999999",
+  owner: "0x" + "11".repeat(20),
+  ownerAtOpen: "0x" + "11".repeat(20),
+  status: "open",
+  liquidated: false,
+  coll: 2,
+  collRaw: "2000000000000000000",
+  debt: 1000,
+  debtRaw: "1000000000000000000000",
+  peakColl: 2,
+  peakDebt: 1000,
+  sumAccruedInterest: 0,
+  sumStableGain: 0,
+  sumBcTokenGain: 0,
+  firstBlock: 1,
+  firstTs: 1_760_000_000,
+  firstTxHash: null,
+  lastBlock: 1,
+  lastTs: 1_760_000_000,
+  lastTxHash: null,
+  eventCount: 1,
+  transferCount: 0,
+  liqCount: 0,
+};
 const NONE = [404, { error: "not found" }];
 const DOWN = [502, { error: "The Sepolia read failed." }];
 const NO_ROW = [200, { data: [], pagination: { total: 0 } }];
@@ -35,9 +62,11 @@ async function open(answers) {
       blamed: document.body.textContent.includes("The index did not answer"),
     }));
   };
-  const retry = async (next) => {
+  const retry = async (next, presses = 1) => {
     await page.evaluate((a) => (window.t.answer(a), window.t.reads()), next);
-    await page.locator("[data-timeline-empty] button").dispatchEvent("click");
+    await page.evaluate((n) => {
+      for (let i = 0; i < n; i++) document.querySelector("[data-timeline-empty] button").click();
+    }, presses);
     await page.waitForTimeout(100);
     return page.evaluate(() => window.t.reads());
   };
@@ -65,6 +94,22 @@ test("a CDP the chain holds and the index does not yet: its history is not there
   });
   await p.ctx.close();
 });
+
+test(
+  "a CDP the index lists without a history, its live read failed: two quick presses on Retry read each once",
+  opts,
+  async () => {
+    const p = await open({ timeline: NONE, positions: [200, { data: [ROW], pagination: { total: 1 } }], chain: DOWN });
+    assert.deepEqual(await p.said(), {
+      words: "The index has no history for this CDP yet. Retry",
+      down: 0,
+      blamed: false,
+    });
+    const twice = await p.retry({ timeline: NONE, positions: NO_ROW, chain: DOWN }, 2);
+    assert.deepEqual(twice, ["chain", "timeline"]);
+    await p.ctx.close();
+  },
+);
 
 test("an index that did not answer is still named", opts, async () => {
   const p = await open({ timeline: [500, {}], positions: [500, {}], chain: DOWN });

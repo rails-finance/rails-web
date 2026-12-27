@@ -1,5 +1,6 @@
-// The browser entry polaris-no-record.test.mjs bundles: a CDP page the server
-// could not seed, its index and live reads answered from `answers`.
+// The browser entry polaris-no-record.test.mjs and polaris-links-switch.test.mjs
+// bundle: a CDP page the server could not seed, or one seeded with a saved
+// CDP's rows, its index and live reads answered from `answers`.
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -11,6 +12,8 @@ import {
 import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import { PolarisPositionPage } from "@/components/protocol/polaris/position-page";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { buildPolarisTimeline } from "@/lib/sources/api/polaris-timeline";
 
 type Answer = [status: number, body: unknown];
 type Answers = { timeline: Answer; positions: Answer; chain: Answer };
@@ -34,18 +37,22 @@ window.fetch = async (input) => {
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
 w.t = {
-  mount(a: Answers) {
+  mount(a: Answers, saved?: { market: PolarisMarket; id: string; rows: Parameters<typeof buildPolarisTimeline>[1] }) {
     answers = a;
-    const path = "/sepolia/polaris/usdp/999999";
+    const { market, id } = saved ?? { market: "usdp" as const, id: "999999" };
+    const events = saved
+      ? buildPolarisTimeline(POLARIS_2026_08, saved.rows, market, id, saved.rows.length).events
+      : null;
+    const path = `/sepolia/polaris/${market}/${id}`;
     history.replaceState(null, "", path);
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(
         <AppRouterContext.Provider value={router as never}>
           <PathnameContext.Provider value={path}>
             <SearchParamsContext.Provider value={new URLSearchParams() as never}>
-              <PathParamsContext.Provider value={{ market: "usdp", id: "999999" }}>
+              <PathParamsContext.Provider value={{ market, id }}>
                 <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>
-                  <PolarisPositionPage market="usdp" cdpId="999999" initialSummary={null} initialEvents={null} />
+                  <PolarisPositionPage market={market} cdpId={id} initialSummary={null} initialEvents={events} />
                 </PolarisDeploymentProvider>
               </PathParamsContext.Provider>
             </SearchParamsContext.Provider>

@@ -23,8 +23,8 @@ export function IndexNotice({
   onRetry,
   className = "text-sm text-rb-500",
 }: {
-  /** What the index answered, on a page where it did answer and the slot is
-   *  still empty: in the outage's place, before Retry. */
+  /** The index's answer where it has no record: shown before Retry in the
+   *  outage's place. */
   words?: string;
   /** The slot's figures were read from the chain: no Retry. */
   chainFilled?: boolean;
