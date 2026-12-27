@@ -4317,9 +4317,6 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 :is(.pane-row[data-pane-at], [data-pane-list="free"] .pane-row) > .pane-row-title {
   color: var(--foreground);
 }
-[data-pane-list="sync"] .pane-row:not([data-pane-at]):hover > .pane-row-title {
-  color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
-}
 /* Where the scroll chooses, a row off the place reads quietly, its figures
    too. */
 [data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell,
@@ -4328,26 +4325,28 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 }
 /* The chosen row stands on the pane's card: its ground under the drawing, its
    border on the row's dividers, its corners. What covers the spine takes the
-   ground. Where a press chooses, a hovered row takes the dividers' colour. */
-[data-pane-list="free"] .pane-row:hover {
-  --spine-ground: var(--timeline-row);
-}
+   ground. A row under the pointer takes the border alone (Miles, 27 Dec
+   2026). */
 [data-pane-list] .pane-row[data-pane-at] {
   --spine-ground: var(--pane-ground);
 }
-[data-pane-list="free"] .pane-row:hover::before,
-[data-pane-list] .pane-row[data-pane-at]::before {
-  content: "";
+/* Under the drawing, so the spine runs on across it. */
+[data-pane-list] .pane-row::before {
   position: absolute;
   z-index: -1;
   inset: calc(-0.25rem - 0.5px) 0;
+  border: var(--pane-edge);
   border-radius: var(--pane-radius);
-  background-color: var(--spine-ground);
   pointer-events: none;
 }
-/* Under the drawing, so the spine runs on across it. */
 [data-pane-list] .pane-row[data-pane-at]::before {
-  border: var(--pane-edge);
+  content: "";
+  background-color: var(--spine-ground);
+}
+@media (hover: hover) {
+  [data-pane-list] .pane-row:hover::before {
+    content: "";
+  }
 }
 /* A row that is no event (the cooldown, a market note) centres its drawing
    and its caption on the line's x. */
