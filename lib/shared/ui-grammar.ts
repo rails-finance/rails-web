@@ -425,34 +425,29 @@ export const NEW_HEADING = {
    *  comes up to sit under the logo row, as it does from md. */
   lift: "max-md:-mt-9",
   /** The wallet row: the facehash, the address and its kind. */
-  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]",
+  /** Its right end is the profile control's, which stands level with it once
+   *  stuck. */
+  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-14 text-[13px]",
   face: 24,
   address: "text-ink-body",
-  /** The protocol line and the position line. */
-  what: "mt-5 flex min-w-0 flex-col items-start md:mt-6",
+  /** The protocol line and the position line; each keeps its gap from the row
+   *  above (`--stack-gap`) until it sticks under it. */
+  what: "contents [&>*:first-child]:[--stack-gap:1.25rem] md:[&>*:first-child]:[--stack-gap:1.5rem]",
   protocol:
     "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
   icon: "size-7 shrink-0 md:size-8",
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
-  position: "mt-1 flex min-w-0 items-start gap-x-3 text-[17px] leading-7 text-ink-body md:text-lg",
+  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-3 text-[17px] leading-7 text-ink-body md:text-lg",
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
-  reserve: "mt-1 min-h-7",
-  /** The docked line: about half of today's 110px band. */
-  dockPx: 56,
-  dock: "flex h-14 min-w-0 items-center gap-x-2 text-[17px] leading-6",
-  dockIcon: "size-5 shrink-0",
-  /** The protocol keeps its name up to half the window (a `vw` bound: a
-   *  percentage here would resolve against the words' width); the
-   *  position's name is cut first, only where the line has no room, and the
-   *  ⋯ after them never. */
-  dockProtocol: "max-w-[50vw] shrink-0 truncate font-semibold tracking-[-0.01em] text-ink-heading",
-  dockPosition: "min-w-0 truncate text-ink-body",
-  /** Between the protocol and the position on the docked line: held
-   *  spaces, which the truncated span would otherwise drop. */
-  dockJoin: "\u00a0·\u00a0",
+  reserve: "[--stack-gap:0.25rem] min-h-7",
 } as const;
+
+/** The stacked heading, px: the wallet row's place under the window's top, its
+ *  24px facehash centred on the profile control, and the ground under the last
+ *  row. */
+export const HEADING_STACK = { top: 15, bottom: 10 } as const;
 
 /** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
  *  glyph; the heading's ⋯): 24px tall with a 44px press area, no border,

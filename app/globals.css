@@ -3576,7 +3576,54 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
+/* The profile control stays when the site header's row leaves: it is sticky in
+   a frame of its own, to where a docking strip begins (`--profile-run`), and
+   as tall as the heading's stack, so the strip pushes both off at once. */
+[data-profile-frame] {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: var(--profile-run, 100%);
+  pointer-events: none;
+}
+[data-profile-stick] {
+  position: sticky;
+  top: calc(-1 * var(--site-rise));
+  height: max(var(--site-bar-h), calc(var(--header-stuck-h, 0px) + var(--site-rise)));
+}
+/* The position heading's rows (HeadingStack, components/shared/header-band.tsx). */
+[data-heading-stack] {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: calc(-1 * var(--stack-run, 0px));
+  pointer-events: none;
+}
+[data-stack-ground],
+[data-stack-row] {
+  position: sticky;
+  z-index: 30;
+  flex: none;
+}
+[data-stack-ground] {
+  top: 0;
+  height: var(--stack-h, 0px);
+  margin-inline: var(--stack-l, 0px) var(--stack-r, 0px);
+}
+[data-stack-row] {
+  top: var(--stack-top, 0px);
+  margin-block: calc(var(--stack-gap, 0px) - var(--stack-lift, 0px)) var(--stack-rest, 0px);
+}
+[data-stack-row],
+[data-header-compact] [data-stack-ground] {
+  pointer-events: auto;
+}
+[data-stack-run] {
+  flex: none;
+  height: var(--stack-run, 0px);
+  margin-top: calc(-1 * var(--stack-lift, 0px));
+}
 /* A notice can stand over the heading, under the band's top. */
+[data-stack-ground].header-glass::before,
 [data-header-band="fixed"].header-glass::before {
   background-color: transparent;
 }
@@ -3643,9 +3690,10 @@ html[data-header-fixed][data-pane-page] {
 html[data-header-fixed][data-pane-docked] {
   scroll-padding-top: 0;
 }
-/* The site header's controls and the profile menu stand inside that padding:
+/* The site header's controls, the heading's and the profile menu stand inside
+   that padding:
    with it, each focus they take would scroll the page. */
-html:has([data-profile-menu], [data-site-header] :focus) {
+html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [data-stack-row]) :focus) {
   scroll-padding-top: 0;
 }
 /* The header and the docked strip on glass. The ground is a layer of its own

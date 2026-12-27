@@ -16,6 +16,10 @@
 // only. Before it is measured, and on a page with no head, the frame runs the
 // page's whole height, so the server's paint is already right there.
 //
+// The profile control does not leave with the row (Miles, 27 Dec 2026): it is
+// sticky in a frame of its own and stays at the top right, over the heading,
+// until the timeline's strip takes the top.
+//
 // Below md the row stands in a band of its own height at the page's top (a
 // spacer holds its place in the flow); from md it stands over the column's
 // first 61px, which the column leaves free (`APP_FIRST_ROW`). On the home page
@@ -32,24 +36,33 @@ import { useIsHome } from "@/hooks/useIsHome";
 /** A head's place in the flow. */
 const HEAD = "[data-sticky-head]";
 
+/** The strip that docks, before it does. */
+const STRIP = "[data-pane-dock]";
+
 /** Writes the frame's end, the first head's top in the page, to the root's
- *  `--site-run`; with no head the variable goes and the frame runs the page. */
+ *  `--site-run`; with no head the variable goes and the frame runs the page.
+ *  The profile control's frame ends at the strip (`--profile-run`). */
 function useHeadRun() {
   const pathname = usePathname();
   useLayoutEffect(() => {
     const root = document.documentElement;
     let frame = 0;
-    let was = "";
+    const was: Record<string, string> = {};
     const measure = () => {
       frame = 0;
+      const top = document.body.getBoundingClientRect().top;
+      const put = (name: string, run: string) => {
+        if (run === (was[name] ?? "")) return;
+        was[name] = run;
+        if (run) root.style.setProperty(name, run);
+        else root.style.removeProperty(name);
+      };
       const head = [...document.querySelectorAll<HTMLElement>(HEAD)].find((h) => h.getClientRects().length > 0);
-      const run = head
-        ? `${Math.round(head.getBoundingClientRect().top - document.body.getBoundingClientRect().top)}px`
-        : "";
-      if (run === was) return;
-      was = run;
-      if (run) root.style.setProperty("--site-run", run);
-      else root.style.removeProperty("--site-run");
+      put("--site-run", head ? `${Math.round(head.getBoundingClientRect().top - top)}px` : "");
+      const dock = document.querySelector<HTMLElement>(STRIP);
+      const strip = dock?.nextElementSibling;
+      const under = strip ? parseFloat(getComputedStyle(strip).marginTop) || 0 : 0;
+      put("--profile-run", dock ? `${dock.getBoundingClientRect().bottom + under - top}px` : "");
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -63,6 +76,7 @@ function useHeadRun() {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", soon);
       root.style.removeProperty("--site-run");
+      root.style.removeProperty("--profile-run");
     };
   }, [pathname]);
 }
@@ -98,11 +112,17 @@ export function SiteHeader() {
             <div data-brand-corner="">
               <BrandToggle />
             </div>
+          </div>
+        </header>
+      </div>
+      <div data-profile-frame="">
+        <div data-profile-stick="">
+          <div className="relative mx-auto max-w-7xl">
             <div data-profile-corner="">
               <ProfileMenu />
             </div>
           </div>
-        </header>
+        </div>
       </div>
       {!isHome && <div aria-hidden="true" data-site-header-spacer="" />}
     </>
