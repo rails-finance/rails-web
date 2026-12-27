@@ -18,9 +18,6 @@ export type PolarisL5Key =
   | "liquidation"
   | "transfer"
   | "fallback"
-  | "position_open"
-  | "position_closed"
-  | "position_liquidated"
   | "market"
   | "price_gap"
   | "rate_step";
@@ -51,11 +48,4 @@ export function positionText(id: string): string {
 /** A "?" modal from the file. */
 export function polarisModal(key: PolarisL5Key): LearnMoreContent {
   return PROSE.modal(FILE.L5[key]);
-}
-
-/** The position card's "?": by how the CDP stands. */
-export function polarisPositionModal(status: "open" | "closed" | "liquidated"): LearnMoreContent {
-  return polarisModal(
-    status === "liquidated" ? "position_liquidated" : status === "closed" ? "position_closed" : "position_open",
-  );
 }

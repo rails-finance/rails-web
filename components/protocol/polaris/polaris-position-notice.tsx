@@ -31,10 +31,10 @@ import { formatExact } from "@/lib/utils/format";
 const whole = (f: number) => `${Math.round(f * 100)}%`;
 
 /** What became of the collateral a liquidation left over. */
-function surplusSentence(v: PolarisPositionView): NoticeSentence | null {
+function surplusSentences(v: PolarisPositionView): NoticeSentence[] {
   const info = v.surplusInfo;
   const credit = info?.ctx ? Number(info.ctx.credit) : (v.surplus ?? 0);
-  if (!info || !(credit > 0)) return null;
+  if (!info || !(credit > 0)) return [];
   const coords = { market: v.market, cdpId: v.cdpId, txHash: info.txHash, blockNumber: info.blockNumber };
   const amount: ReactNode = <AmountText value={credit} />;
   const surplus = info.ctx ? (
@@ -48,23 +48,25 @@ function surplusSentence(v: PolarisPositionView): NoticeSentence | null {
   if (state === "claimed" && info.ctx?.claim) {
     const prov = polarisSurplusClaimProv(coords, info.ctx);
     const on = formatDate(info.ctx.claim.timestamp);
-    return {
-      id: "surplus-claimed",
-      node: positionNodes(polarisClaimPaidWholeBalance(info.ctx) ? "surplus_claimed_all" : "surplus_claimed", {
-        surplus,
-        claimed: prov ? <Prov info={prov}>{on}</Prov> : on,
-        tx: <LinkedTx txHash={info.ctx.claim.txHash} />,
-      }),
-    };
+    return [
+      {
+        id: "surplus-claimed",
+        node: positionNodes(polarisClaimPaidWholeBalance(info.ctx) ? "surplus_claimed_all" : "surplus_claimed", {
+          surplus,
+          claimed: prov ? <Prov info={prov}>{on}</Prov> : on,
+          tx: <LinkedTx txHash={info.ctx.claim.txHash} />,
+        }),
+      },
+    ];
   }
-  if (state === "unclaimed") return { id: "surplus-waiting", node: positionNodes("surplus_waiting", { surplus }) };
-  return {
-    id: "surplus-claim-unread",
-    node: positionNodes("surplus_unread", {
-      surplus,
-      unread: <Prov info={polarisSurplusUnreadProv(coords, info.ctx)}>{positionNodes("surplus_unread_claim")}</Prov>,
-    }),
-  };
+  if (state === "unclaimed") return [{ id: "surplus-waiting", node: positionNodes("surplus_waiting", { surplus }) }];
+  return [
+    { id: "surplus-left", node: positionNodes("surplus_left", { surplus }) },
+    {
+      id: "surplus-claim-unread",
+      node: <Prov info={polarisSurplusUnreadProv(coords, info.ctx)}>{positionNodes("surplus_unread_claim")}</Prov>,
+    },
+  ];
 }
 
 export function PolarisPositionNotice({
@@ -121,7 +123,6 @@ export function PolarisPositionNotice({
       });
     }
   }
-  const surplus = v.status === "liquidated" ? surplusSentence(v) : null;
-  if (surplus) lines.push(surplus);
+  if (v.status === "liquidated") lines.push(...surplusSentences(v));
   return <PositionNotice caution={caution} lines={lines} />;
 }

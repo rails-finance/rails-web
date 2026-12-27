@@ -107,6 +107,19 @@ const PENDING: Record<PolarisPendingLeg, { method: string; summary: (stable: str
   },
 };
 
+/** getCDP(id).coll — the collateral as the last touch wrote it. */
+export function liveRecordedCollProv(market: PolarisMarket): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    verify: recompute("getCDP(id).coll"),
+    summary:
+      "pETH collateral as the position's last event recorded it — the cdpManager's own getCDP(id).coll at the latest block, before the pending legs.",
+    contract: manager(market),
+    via: `${LANE_VIA} · getCDP(id).coll @ head`,
+  };
+}
+
 /** getCDP(id).debt — the debt as the last touch wrote it, the base the
  *  contract accrues interest on. */
 export function liveRecordedDebtProv(market: PolarisMarket): Provenance {

@@ -24,7 +24,6 @@ import { PolarisFlowsNote, polarisFlowsContent } from "@/components/protocol/pol
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { CdpMenuRows, polarisOwnerWrap } from "@/components/protocol/polaris/polaris-position-card";
 import { PolarisPositionNotice } from "@/components/protocol/polaris/polaris-position-notice";
-import { PolarisSinceLastTouchRow } from "@/components/protocol/polaris/polaris-since-last-touch";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { usePolarisReadAfter } from "@/components/protocol/polaris/read-after";
 import { usePolarisCdp, type PolarisCdpSeed } from "@/hooks/usePolarisCdp";
@@ -160,7 +159,6 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       </div>
     );
 
-  const { sinceTouch } = t;
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     emptyLabel: t.indexPending ? <IndexNotice className="" onRetry={t.retry} /> : undefined,
@@ -171,11 +169,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
     notes: t.notes,
     liveNotes: t.liveNotes,
     liveNotesPending: view?.status === "open" && !chainSettled,
-    // The window from the last event to the live read, where its split is a
-    // fact (lib/polaris/since-last-touch.ts).
-    liveWindow: sinceTouch
-      ? () => <PolarisSinceLastTouchRow window={sinceTouch} market={market} cdpId={cdpId} stable={stable} />
-      : undefined,
+    liveWindow: { none: "The latest reading states what changed since the last event.", standard: "S106" },
     eventPage: (slot) =>
       polarisExplorer.eventPage({
         ...slot,
@@ -230,6 +224,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
             chainSettled={chainSettled}
             lifetime={t.lifetime}
             againstHolding={t.againstHolding}
+            since={t.sinceTouch}
             span={span}
             priceAssets={closing?.assets ?? (closed ? [] : assets)}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}

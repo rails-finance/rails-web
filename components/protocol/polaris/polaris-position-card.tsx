@@ -88,7 +88,7 @@ import {
   type PolarisAgainstHoldingNone,
 } from "@/lib/polaris/against-holding";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_WORDS, polarisPositionModal } from "@/lib/polaris/event-templates";
+import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import { polarisCdpNftUrl, polarisPositionHref } from "@/lib/polaris/routes";
 import {
   polarisClaimPaidWholeBalance,
@@ -516,11 +516,14 @@ export function polarisCardSlots({
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
         labelTip: peakTip("coll"),
-        labelIcon: assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)),
+        // Beside the amount on the page, beside the label in a listing.
+        ...(detail
+          ? { assets: v.peakColl > 0 ? assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) : undefined }
+          : { labelIcon: assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) }),
         value:
           v.peakColl > 0 ? (
             <Prov info={peakProv("coll", v.market, v.peaksCountLiquidation)}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakColl} symbol={PETH.symbol} />
               </span>
             </Prov>
@@ -530,11 +533,13 @@ export function polarisCardSlots({
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
         labelTip: peakTip("debt"),
-        labelIcon: assetIcon(stable, stableAddress, formatExact(v.peakDebt)),
+        ...(detail
+          ? { assets: v.peakDebt > 0 ? assetIcon(stable, stableAddress, formatExact(v.peakDebt)) : undefined }
+          : { labelIcon: assetIcon(stable, stableAddress, formatExact(v.peakDebt)) }),
         value:
           v.peakDebt > 0 ? (
             <Prov info={peakProv("debt", v.market, v.peaksCountLiquidation)}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakDebt} symbol={stable} />
               </span>
             </Prov>
@@ -750,7 +755,7 @@ export function polarisCardSlots({
     ...common,
     surface: "detail" as const,
     explainer: { body: null },
-    learnMore: polarisPositionModal(v.status),
+    learnMore: undefined,
     menu,
   };
   const holding = againstHolding ? againstHoldingRow(againstHolding, v.market, stable) : null;
@@ -812,7 +817,7 @@ export function polarisCardSlots({
         id: "pending-to-settle",
         label: "Pending to settle",
         // A pointer at the timeline's live row, which sets out each leg (ui-jobs 396).
-        tip: `What the next event writes into the stated figures, netted at the feed in ${stable}; the row at the head of the timeline sets out each leg.`,
+        tip: `What the next event writes into the stated figures, netted at the feed in ${stable}.`,
         value: (
           <TokenFigure symbol={stable} address={stableAddress}>
             <Prov info={livePendingToSettleProv(v.market, v.pending, feed)}>

@@ -9,3 +9,8 @@ export const formatPeth = (value: number): string => {
   const s = numberText(value, { maximumFractionDigits: 4 });
   return value !== 0 && parseFloat(s.replace(/,/g, "")) === 0 ? formatNumber(value) : s;
 };
+
+/** The spine's words for an amount under four decimals: its digits would push
+ *  the row's words off their column, and the row's sheet states them. */
+export const spineTiny = (value: number): { display?: string } =>
+  Math.abs(value) < 0.0001 ? { display: "<0.0001" } : {};

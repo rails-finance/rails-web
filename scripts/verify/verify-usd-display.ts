@@ -281,7 +281,6 @@ test("each family's cells carry cents, and a group sums them", async () => {
     "components/protocol/fx/fx-sheet.tsx",
     "components/protocol/polaris/polaris-sheet.ts",
     "components/protocol/polaris/polaris-sp-loan-sheet.ts",
-    "components/protocol/polaris/polaris-since-last-touch.tsx",
     "components/protocol/llamalend/llamalend-sheet.tsx",
   ]) {
     const src = readFileSync(f, "utf8");

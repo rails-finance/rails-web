@@ -18,6 +18,7 @@ import {
 } from "@/components/shared/first-view/card-extras";
 import {
   glanceShare,
+  NOT_READ,
   type FirstViewFigure,
   type FirstViewHeadline,
   type FirstViewTipFigure,
@@ -47,11 +48,16 @@ import {
   liquidationDropProv,
   liveMcrProv,
   livePendingProv,
+  livePendingToSettleProv,
   livePethInDebtProv,
   liveRateProv,
+  liveRecordedCollProv,
   liveRecordedDebtProv,
+  liveReserveRatioProv,
   polarisAnnualCostProv,
 } from "@/lib/polaris/live-provenance";
+import { sinceLastEventProvs } from "@/lib/polaris/since-last-event-provenance";
+import { polarisProtocolLegs, type PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { polarisSurplusCreditProv } from "@/lib/polaris/surplus-claim";
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
 import { formatDate } from "@/lib/date";
@@ -94,12 +100,38 @@ export interface PolarisFirstViewProps {
   chainSettled: boolean;
   lifetime: PolarisLifetime | null;
   againstHolding: PolarisAgainstHolding | PolarisAgainstHoldingNone | "pending" | null;
+  /** What moved between the last event and the live read; null where the two
+   *  cannot be compared. */
+  since: PolarisSinceLastTouch | null;
   /** The first and the last event of the history the page holds. */
   span: { from: number; to: number } | null;
   priceAssets: LatestPriceAsset[];
   /** A closed CDP's closing row, whose prices `priceAssets` then are. */
   pricesAt?: PricesAt;
   menu: ReactNode;
+}
+
+/** The collateral's parts at the live read, under its tip. */
+function collateralParts(chain: PolarisChainResponse): FirstViewTipFigure[] {
+  const { market } = chain;
+  const parts = [
+    [W.marketShare, chain.mintRedeemCollChange, "mintRedeemColl"],
+    [W.reward, chain.bcTokenGain, "bcTokenGain"],
+  ] as const;
+  const moved = parts.filter(([, n]) => n !== 0);
+  if (moved.length === 0) return [];
+  return [
+    {
+      label: W.recorded,
+      value: `${formatCompact(chain.recordedColl)} ${PETH.symbol}`,
+      info: liveRecordedCollProv(market),
+    },
+    ...moved.map(([label, n, leg]) => ({
+      label,
+      value: signed(n, PETH.symbol),
+      info: livePendingProv(leg, market),
+    })),
+  ];
 }
 
 /** The debt's parts at the live read, under its tip. */
@@ -132,6 +164,7 @@ export function PolarisFirstView({
   chainSettled,
   lifetime,
   againstHolding,
+  since,
   span,
   priceAssets,
   pricesAt,
@@ -151,6 +184,11 @@ export function PolarisFirstView({
     : null;
   const minimum = live && line?.state !== "other-minimum" ? live.mcr : null;
   const marketName = `${stable} market`;
+
+  const moves =
+    live && since
+      ? { ...since, legs: polarisProtocolLegs(since), info: sinceLastEventProvs(since, market, stable) }
+      : null;
 
   const amount = (n: number, symbol: string, address: string, info: Parameters<typeof Prov>[0]["info"]) => (
     <TokenFigure symbol={symbol} address={address}>
@@ -199,6 +237,11 @@ export function PolarisFirstView({
                   },
                 ]
               : []),
+            {
+              label: W.reserveToDebt,
+              value: `${(live.reserveToDebtRatio * 100).toFixed(1)}%`,
+              info: liveReserveRatioProv(market),
+            },
           ],
         };
       case W.drop: {
@@ -249,15 +292,49 @@ export function PolarisFirstView({
         return worth
           ? {
               ...f,
-              tip: W.equityTip,
-              tipFigures: [{ label: W.worth, value: `${formatCompact(worth.worth)} ${stable}`, info: worth.worthProv }],
+              tip: moves ? `${W.equityTip} ${W.equityMoveTip(moves.sinceOpen)}` : W.equityTip,
+              tipFigures: [
+                { label: W.worth, value: `${formatCompact(worth.worth)} ${stable}`, info: worth.worthProv },
+                ...(moves
+                  ? [
+                      {
+                        label: W.equityMove(moves.sinceOpen),
+                        value: signed(moves.total, stable),
+                        info: moves.info.total,
+                      },
+                      { label: W.fromPrice, value: signed(moves.feed, stable), info: moves.info.feed },
+                      ...(moves.legs.length > 0 && live?.price
+                        ? [
+                            {
+                              label: W.fromBuiltUp,
+                              value: signed(moves.protocol, stable),
+                              info: livePendingToSettleProv(market, live, live.price.pethInDebt),
+                              echo: true,
+                            },
+                          ]
+                        : []),
+                    ]
+                  : []),
+              ],
             }
           : none(why);
       }
       case W.pending:
         return missing
           ? none(live ? (live.price ? W.pendingNone : W.noPrice) : W.unread)
-          : { ...f, tip: W.pendingTip(stable) };
+          : {
+              ...f,
+              tip: W.pendingTip(stable),
+              ...(moves
+                ? {
+                    tipFigures: moves.legs.map((l) => ({
+                      label: W.builtUp[l.key],
+                      value: signed(l.value, stable),
+                      info: moves.info.leg(l.key),
+                    })),
+                  }
+                : {}),
+            };
       default:
         return f;
     }
@@ -386,7 +463,7 @@ export function PolarisFirstView({
       label: W.glance,
       tip: minimum != null ? W.glanceTipMinimum : W.glanceTip,
       ...glanceShare(v.coll > 0 ? v.collUsd : 0, v.debt > 0 ? v.debtUsd : 0),
-      ...(unread ? { unavailable: "not read" } : {}),
+      ...(unread ? { unavailable: NOT_READ } : {}),
       mark: minimum != null ? 1 / minimum : null,
       ...(live && minimum != null
         ? { tipFigures: [{ label: W.minimum, value: whole(minimum), info: liveMcrProv(live.defensiveMode, market) }] }
@@ -437,6 +514,7 @@ export function PolarisFirstView({
           ...h,
           said: said(v.coll, PETH.symbol),
           tip: unread ? W.lastEventTip("pETH held", at) : W.collateralTip,
+          ...(live ? { tipFigures: collateralParts(live) } : {}),
         };
       case "debt":
         return {

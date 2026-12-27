@@ -4,8 +4,9 @@
 // CDP's touches, as one row (rails-ops TO-DO-ui-jobs 402; the model is
 // lib/polaris/psm-gap.ts). The shape is the note run row's on the shared shell
 // (components/shared/market-note-row.tsx, `NoteRunRow`): the kind in words
-// with the count, the gap's dates, and on the spine the pie glyph with
-// the share the closing touch wrote on its flanks. Opened: the two shares and
+// with the count, the gap's dates, and on the spine the share the closing
+// touch wrote, each side on its own line as an event's legs are; the pie glyph
+// where it wrote none. Opened: the two shares and
 // their net, each on the touch's own receipt, the count of trades, and the
 // pro-rata sentence with the market's read-more.
 
@@ -19,7 +20,7 @@ import { ledgerFieldProv } from "@/lib/polaris/event-provenance";
 import { psmGapNetProv } from "@/lib/polaris/market-note-provenance";
 import { polarisModal, POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { formatPeth } from "@/lib/polaris/figure-format";
+import { formatPeth, spineTiny } from "@/lib/polaris/figure-format";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { RATE_NOTE_T1, type PsmGapNote } from "@/lib/shared/market-note";
@@ -73,7 +74,8 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
       address: PETH.address,
       direction: note.collShare > 0 ? "right" : "left",
       value: Math.abs(note.collShare),
-      display: formatPeth(Math.abs(note.collShare)),
+      ...spineTiny(note.collShare),
+      side: "collateral",
     });
   if (note.debtShare !== 0)
     tokens.push({
@@ -81,7 +83,8 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
       address: stableAddr,
       direction: note.debtShare > 0 ? "left" : "right",
       value: Math.abs(note.debtShare),
-      display: formatNumber(Math.abs(note.debtShare)),
+      ...spineTiny(note.debtShare),
+      side: "debt",
     });
 
   const tradesProv: Provenance | null = note.ordinals
@@ -124,7 +127,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
       isLast={isLast}
       label={`${RATE_NOTE_T1.name}, ${W.psm_gap_head}, ${tradesWords}, ${collText} pETH and ${debtText} ${stable}, ${range}`}
       marker={{ attr: "data-market-note", value: note.id }}
-      spine={{ tokens, noteGlyph: "share" }}
+      spine={{ tokens, noteGlyph: "share", pill: { tone: "owner", words: W.psm_gap_head } }}
       header={
         // Under 640px the short words, so the caption keeps its count and dates.
         <span

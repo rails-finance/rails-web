@@ -23,6 +23,14 @@ export const POLARIS_FIRST_VIEW = {
   interest: "Interest since",
   stabilityGain: "Stability gain since",
   marketShare: "Share of the market's trades since",
+  reward: "Reward since",
+  /** The parts of "Not recorded yet", each in the stablecoin. */
+  builtUp: {
+    psm: "Share of the market's trades",
+    reward: "Reward",
+    interest: "Interest",
+    stabilityGain: "Stability gain",
+  },
   lastEventTip: (what: "pETH held" | "debt", on: string) =>
     `The ${what} after the last event, on ${on}. The live read did not answer, so what has built up since is not in it.`,
   ratioTip: "The collateral's value divided by the debt, as the market's contract works it out.",
@@ -33,6 +41,7 @@ export const POLARIS_FIRST_VIEW = {
   primaryRate: "Primary rate",
   secondaryRate: "Secondary rate",
   yearly: "A year at this rate",
+  reserveToDebt: "Market's reserve against its debt",
   drop: "Liquidates on a drop of",
   dropTip: (minimum: string) =>
     `How far the pETH price can fall before the collateral ratio reaches the ${minimum} minimum.`,
@@ -44,6 +53,11 @@ export const POLARIS_FIRST_VIEW = {
   equity: "Equity",
   equityTip: "The collateral's value at the market's pETH price, less the debt.",
   worth: "Collateral's value",
+  equityMove: (sinceOpen: boolean) => (sinceOpen ? "Change since it opened" : "Change since the last event"),
+  equityMoveTip: (sinceOpen: boolean) =>
+    `Its change since the ${sinceOpen ? "opening" : "last event"} compares the market's pETH price then with the price now.`,
+  fromPrice: "From the pETH price",
+  fromBuiltUp: "From what has built up",
   holding: "Against holding pETH",
   holdingTip: (stable: string) =>
     `Compared with keeping the pETH deposited: the pETH held, withdrawn and left as surplus, with the ${stable} borrowed less repaid and still owed, at today's price.`,

@@ -27,9 +27,10 @@ export const POLARIS_CHAIN_ID = SEPOLIA_CHAIN_ID;
  *  Sepolia (block 12,150,116, 21:56 UTC), so the state rests on the notice. */
 export const POLARIS_TESTNET_CLOSED: ProtocolLifecycle = {
   state: "closed",
+  word: "Testnet closed",
   at: 1_794_787_200,
   lead: "Polaris closed this testnet on",
-  rest: " and will redeploy it. Balances, positions and locks do not carry over to the new deployment; this deployment's history stays on Rails.",
+  rest: ". Its positions don't carry over to the new one; their history stays here.",
   source: {
     by: "Polaris",
     quote:

@@ -51,9 +51,9 @@ export function polarisShareCardModel(
   if (position.status === "open" && liveWindow) {
     const stable = position.stableSymbol;
     stats.push(
-      { label: `${polarisSinceLabel(liveWindow)}, the feed`, value: signedFigure(liveWindow.feed, stable) },
-      { label: "The protocol\u2019s legs", value: signedFigure(liveWindow.protocol, stable) },
-      { label: "Change in equity at the feed", value: signedFigure(liveWindow.total, stable) },
+      { label: `${polarisSinceLabel(liveWindow)}, the pETH price`, value: signedFigure(liveWindow.feed, stable) },
+      { label: "What has built up", value: signedFigure(liveWindow.protocol, stable) },
+      { label: "Change in equity", value: signedFigure(liveWindow.total, stable) },
     );
   } else if (position.status === "open") {
     if (position.coll > 0)

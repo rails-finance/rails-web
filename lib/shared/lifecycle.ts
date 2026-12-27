@@ -15,6 +15,8 @@ export type LifecycleState = "closing" | "closed";
 
 export interface ProtocolLifecycle {
   state: LifecycleState;
+  /** The tag's words, where "Closed" would read as the position's own state. */
+  word?: string;
   /** Unix seconds: the day the state took effect, 00:00 UTC where the source
    *  names only the day. */
   at: number;
@@ -34,6 +36,9 @@ export interface ProtocolLifecycle {
 }
 
 export const LIFECYCLE_WORD: Record<LifecycleState, string> = { closing: "Closing", closed: "Closed" };
+
+/** The tag's words. */
+export const lifecycleWord = (lc: ProtocolLifecycle) => lc.word ?? LIFECYCLE_WORD[lc.state];
 
 /** "16 Nov 2026". */
 export const lifecycleDay = (lc: ProtocolLifecycle) => formatDate(lc.at);

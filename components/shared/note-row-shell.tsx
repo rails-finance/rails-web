@@ -7,7 +7,7 @@
 // note states something that happened to the MARKET while the account did
 // nothing (components/shared/market-note-row.tsx). A live window states what
 // moved ONE position between its own last touch and now
-// (components/protocol/polaris/polaris-since-last-touch.tsx). Neither is an
+// (components/protocol/polaris/polaris-sp-loan-since-touch.tsx). Neither is an
 // event, and neither is counted as one; what they share is the geometry.
 //
 // That geometry is EventCard's outer geometry, deliberately: the same
@@ -69,7 +69,10 @@ export interface NoteRowShellProps {
   /** The spine's rate flank, on a rate note; token rows under the node, on a
    *  row that moved a share into the position (ui-jobs 402); who acted, for
    *  the node's badge (the protocol where unset, ui-jobs 408). */
-  spine?: Pick<SpineColumnProps, "rateSpan" | "rateMoves" | "rateTone" | "rateProv" | "tokens" | "actor" | "noteGlyph">;
+  spine?: Pick<
+    SpineColumnProps,
+    "rateSpan" | "rateMoves" | "rateTone" | "rateProv" | "tokens" | "actor" | "noteGlyph" | "pill"
+  >;
   /** When a note's change was: beside a pane the row is then a card of the
    *  list. Unset on a row that is no note, which opens in place. */
   when?: NoteWhen;

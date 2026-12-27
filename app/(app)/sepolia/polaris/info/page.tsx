@@ -97,8 +97,8 @@ const intro = (
         deposit also earns the market&apos;s stablecoin as yield.
       </li>
       <li>
-        The pool writes what changed only when the holder events the deposit. A deposit&apos;s page reads the rest from
-        the pool at the latest block: the deposit now, and the pETH and yield the next event would pay.{" "}
+        The pool writes what changed only at an event on the deposit. A deposit&apos;s page reads the rest from the pool
+        at the latest block: the deposit now, and the pETH and yield the next event would pay.{" "}
         <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
           See the deposits
         </Link>
