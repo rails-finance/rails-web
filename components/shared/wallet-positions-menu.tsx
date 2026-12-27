@@ -37,6 +37,8 @@ import { StatusDot } from "@/components/shared/status-dot";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
+import { HEADING_OPENER, HEADING_SHEET_QUERY, useHeadingPanels } from "@/components/shared/heading-panel";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { CHAINS, chainMeta, type ChainId } from "@/lib/shared/chains";
@@ -393,7 +395,7 @@ export function WalletProtocolRows({
         const body = (
           <>
             <ProtocolMark p={g.first} name={g.name} large={large} />
-            <span className="min-w-0 truncate" aria-hidden="true">
+            <span className={`min-w-0 ${large ? "" : "truncate"}`} aria-hidden="true">
               {g.name}
             </span>
             <span className={`flex shrink-0 items-center gap-1 ${large ? "" : "ml-auto pl-3"}`} aria-hidden="true">
@@ -594,6 +596,10 @@ export function WalletPositionsMenu({
 }) {
   const t = useWalletTrail({ wallet, page, search, searchedName, positions });
   const { settled, menu, crumb, keep } = t;
+  // In the wallet page's heading the count opens the address's panel, which
+  // leads with the same protocols.
+  const panels = useHeadingPanels();
+  const sheet = useMediaQuery(HEADING_SHEET_QUERY);
 
   // The page's own crumb on a wallet page the summary rows hold no row for.
   const pageOwn = page === "wallet" && !crumb && pageCrumb ? pageCrumb : null;
@@ -605,30 +611,48 @@ export function WalletPositionsMenu({
     );
 
   const trigger = menu?.trigger;
-  const dropdown = menu && (
-    <span className="flex shrink-0">
-      <ToolsMenu
-        variant="crumb"
-        label={`${trigger}: wallet menu`}
-        heading="Positions"
-        current={onDashboard}
-        hooks={{
-          "data-anatomy": "H13.2",
-          "data-wallet-positions-menu": "",
-          "data-wallet-elsewhere": menu.pageCounted ? "others" : "all",
-        }}
-        leading={(close) => <WalletProtocolRows t={t} close={close} />}
-        trigger={(open) => (
-          <span
-            className={`flex items-center gap-0.5 transition-colors ${open ? "text-foreground" : "text-rb-500 group-hover/crumb:text-foreground"}`}
-            data-wallet-positions-trigger=""
-          >
-            {trigger}
-          </span>
-        )}
-      />
-    </span>
-  );
+  const dropdown =
+    menu && panels && !sheet ? (
+      <button
+        type="button"
+        onClick={(e) => panels.toggle("address", e.currentTarget, e.detail === 0)}
+        {...HEADING_OPENER}
+        aria-expanded={panels.open === "address"}
+        aria-haspopup="menu"
+        aria-label={`${trigger}: wallet menu`}
+        aria-current={onDashboard ? "page" : undefined}
+        className={`relative -mx-1 flex h-5 shrink-0 cursor-pointer items-center rounded-md px-1 transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] ${panels.open === "address" ? "text-foreground" : "text-rb-500 hover:text-foreground"}`}
+        data-anatomy="H13.2"
+        data-wallet-positions-trigger=""
+      >
+        {trigger}
+      </button>
+    ) : (
+      menu && (
+        <span className="flex shrink-0">
+          <ToolsMenu
+            variant="crumb"
+            label={`${trigger}: wallet menu`}
+            heading="Positions"
+            current={onDashboard}
+            hooks={{
+              "data-anatomy": "H13.2",
+              "data-wallet-positions-menu": "",
+              "data-wallet-elsewhere": menu.pageCounted ? "others" : "all",
+            }}
+            leading={(close) => <WalletProtocolRows t={t} close={close} />}
+            trigger={(open) => (
+              <span
+                className={`flex items-center gap-0.5 transition-colors ${open ? "text-foreground" : "text-rb-500 group-hover/crumb:text-foreground"}`}
+                data-wallet-positions-trigger=""
+              >
+                {trigger}
+              </span>
+            )}
+          />
+        </span>
+      )
+    );
 
   // The protocol's mark at every width; the narrowed view spans chains and
   // draws no chain glyph.

@@ -691,6 +691,7 @@ export function WalletView({
             searchedName={searchedName}
             searchedTag={searchedCheck}
             narrowed={chosen != null}
+            positions={trail}
             lines={
               <>
                 {chosen ? (

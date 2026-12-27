@@ -68,19 +68,6 @@ export const START_CTA =
 
 export const CTRL_GHOST = "inline-flex items-center justify-center transition-colors cursor-pointer";
 
-/** A heading's tools (copy, save, links), each in a dark circle (Miles,
- *  14 Dec 2026): on a screen that can hover they wait unseen, keeping their
- *  room, and grow in one after another while the heading row (`HOVER_ROW`)
- *  is hovered or holds focus; on a touch screen they are in a menu
- *  (`TOUCH_ONLY`). The motion is `[data-head-tools]` in app/globals.css. */
-export const HOVER_ROW = "group/head";
-export const HOVER_TOOLS = "flex shrink-0 items-center gap-1.5 [@media(hover:none)]:hidden";
-/** On a touch screen the heading's tools live in a menu (the Trove page's
- *  Share, elsewhere a ⋯ beside the address): shown there only. */
-export const TOUCH_ONLY = "hidden [@media(hover:none)]:flex";
-export const HEAD_TOOL =
-  "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black text-white ring-1 ring-rb-700 hover:bg-rb-900 focus-ring";
-
 /** Idle in-place control: muted, gains a soft fill + foreground on hover. */
 export const CTRL_OFF = "text-rb-500 hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground";
 
@@ -326,7 +313,7 @@ export const PROFILE_CLEARANCE = "md:pr-10";
 /** A position page's heading sizes, shared by the wallet heading, the first
  *  view's heading and the back row: the facehash (or the protocol's icon)
  *  in px below md and from md, the same as a box's classes, its 21px gap to
- *  the words from md (`gapX` and `gap` change together) and the row's least
+ *  the words from md and the row's least
  *  height. */
 /** The site header's row from md (H2, components/nav/site-header.tsx): the
  *  Rails glyph (H15.1) and the profile control (H20) at the page's top
@@ -350,7 +337,6 @@ export const HEADING = {
   face: { phone: 32, wide: 40 },
   faceBox: "size-8 md:size-10",
   gapX: "md:gap-x-[21px]",
-  gap: "md:gap-[21px]",
   row: "min-h-[38px]",
   /** The wallet group's height from md, px, set on the heading as a CSS
    *  variable (`groupVars`) and read by `groupBox`. */
@@ -375,6 +361,9 @@ export const HEADING_PROTOCOL = {
   /** The address as its menu's trigger. */
   addressTrigger:
     "relative flex min-w-0 cursor-pointer items-center rounded-md text-xs md:text-[11px] text-rb-500 who:text-[13px] who:text-ink-body transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+  /** The wallet page's, at its h1's size and weight. */
+  nameTrigger:
+    "relative flex min-w-0 cursor-pointer items-center rounded-md text-foreground focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
   /** The protocol line, its mark and its name (Miles, 18 Dec 2026): from md
    *  the larger size, in the position heading's colour (22 Dec 2026); below
    *  md a step smaller, nested with the smaller facehash, following its
@@ -445,6 +434,14 @@ export const NEW_HEADING = {
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
   reserve: "[--stack-gap:0.25rem] min-h-6",
+} as const;
+
+/** The wallet page's heading rows (components/wallet/wallet-header.tsx): the
+ *  facehash and the name, `HEADING.face` in size, and the lines under the name. */
+export const WALLET_ROWS = {
+  who: `flex min-h-8 min-w-0 items-center gap-x-2 pr-14 text-foreground md:min-h-10 ${HEADING.gapX}`,
+  face: `flex ${HEADING.faceBox} shrink-0 items-center`,
+  lines: "relative flex min-w-0 flex-col gap-0.5 max-md:[--stack-gap:0.625rem] md:pl-[61px]",
 } as const;
 
 /** The stacked heading, px: the wallet row's place under the window's top, its

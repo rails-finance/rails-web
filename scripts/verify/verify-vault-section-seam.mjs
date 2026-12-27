@@ -585,7 +585,10 @@ for (const f of fixtures) {
     .first()
     .click({ timeout: 10_000 })
     .catch(() => {});
-  const toggle = page.locator("[data-wallet-menu]").getByText("Save wallet", { exact: true }).first();
+  const toggle = page
+    .locator(":is([data-wallet-menu], [data-address-panel])")
+    .getByText("Save wallet", { exact: true })
+    .first();
   const found = (await toggle.count()) > 0;
   check(
     `S4a·${f.label} the page's wallet menu carries a bookmark row`,

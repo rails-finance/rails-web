@@ -131,6 +131,13 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
   );
 }
 
+/** The wallet's protocols for the address menu: the panel's columns, or the
+ *  sheet's section. */
+export const positionsRows =
+  (t: WalletTrail) =>
+  (close: () => void, panel = false) =>
+    panel ? <PositionsColumns t={t} close={close} /> : <PositionsSection t={t} close={close} />;
+
 /** What the heading draws below the group. */
 type Title =
   | {
@@ -308,11 +315,7 @@ export function usePositionHeading({
       !!wallet &&
       (page === "event" ? position === "reading" : page === "position" && !(t.mapIsPage && t.map)),
     /** The wallet's other protocols, for the address menu. */
-    positionsRows:
-      sample && !sample.walletCounts
-        ? null
-        : (close: () => void, panel = false) =>
-            panel ? <PositionsColumns t={t} close={close} /> : <PositionsSection t={t} close={close} />,
+    positionsRows: sample && !sample.walletCounts ? null : positionsRows(t),
   };
 }
 

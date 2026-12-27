@@ -58,7 +58,8 @@ const OWNER_MENU = '[data-wallet-menu] button[aria-haspopup="menu"]';
 // Where the wallet is the page's heading, its name is the link and the menu
 // button shows on a touch screen only.
 const OWNER_LINK = "[data-wallet-menu] a[data-wallet-dashboard-link]";
-const OWNER_MENU_WALLET = '[data-wallet-menu] [role="menuitem"]:has-text("Wallet dashboard")';
+const OWNER_MENU_WALLET =
+  ':is([data-wallet-menu], [data-address-panel]) [role="menuitem"]:has-text("Wallet dashboard")';
 // Since fb80809a the menu carries the page it opened from as `?from=`, so
 // the wallet view can link back to its explorer.
 const WALLET_VIEW = /^\/wallet\/(0x[0-9a-f]{40})(?:\?from=([^&]*))?$/;

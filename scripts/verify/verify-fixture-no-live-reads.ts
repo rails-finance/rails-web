@@ -60,6 +60,7 @@ import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-p
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { ALCHEMIX_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/position-page-fixture";
+import { WALLET_PAGE_FIXTURE_NAMES } from "../../lib/wallet/wallet-page-fixture";
 import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
 import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
@@ -208,6 +209,11 @@ const listed: FixturePage[] = [
     url: `/ethereum/liquity-v2/map/${fileAddress("liquity-v2-rail-map", n) ?? MADE_UP}?fixture=${n}`,
   })),
   ...[...TROVE_FIXTURE_NAMES].flatMap(trovePages),
+  ...[...WALLET_PAGE_FIXTURE_NAMES].map((n) => ({
+    family: "wallet",
+    url: `/wallet/${fileAddress("wallet-page", n) ?? MADE_UP}?fixture=${n}`,
+    noted: false,
+  })),
   ...Object.entries(FORK_TROVE_FIXTURE_NAMES).flatMap(([fork, names]) => names.map((n) => forkTrovePage(fork, n))),
   ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
