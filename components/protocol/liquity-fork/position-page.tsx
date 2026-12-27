@@ -13,7 +13,6 @@ import {
 } from "@/hooks/useLiquityForkTrove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
-import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
@@ -173,7 +172,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    emptyLabel: t.tailFailed ? <IndexNotice className="" onRetry={t.retry} /> : undefined,
+    retryHistory: t.tailFailed ? t.retry : undefined,
     csvExportCeiling: INDEX_ROW_CEILING,
     // The event card's persist prefix: a landed card opens on its first mount.
     persistKeyPrefix: protocol,

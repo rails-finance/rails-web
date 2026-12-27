@@ -519,7 +519,7 @@ export default function FluidPositionView({
         poolShares={poolShares}
         flows={flows}
         tl={tl}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </LandingRowContext.Provider>
   );

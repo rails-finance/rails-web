@@ -574,9 +574,7 @@ export default function PwnLoanView({
             )}
             <ChainTruthTimeline
               loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
-              emptyLabel={
-                tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-              }
+              retryHistory={tailFailed ? () => setTailTry((n) => n + 1) : undefined}
               csvExportCeiling={INDEX_ROW_CEILING}
               // Matches `PwnEventCard`'s own `persistKey={`pwn:${event.id}`}` —
               // lets pinned mode (the per-event share route) force a landed

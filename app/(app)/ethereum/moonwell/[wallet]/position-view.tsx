@@ -390,7 +390,7 @@ export default function MoonwellPositionView({
         levels={levels}
         tl={tl}
         closed={closed}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </UnseenDebtProvider>
   );

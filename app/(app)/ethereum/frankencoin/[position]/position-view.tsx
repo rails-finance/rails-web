@@ -29,7 +29,6 @@ import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchFrankencoinChainPosition, type FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import {
   viewFromChain,
@@ -400,13 +399,8 @@ export default function FrankencoinPositionView({
       facts={pageFacts}
       flows={flows}
       tl={tl}
-      emptyLabel={
-        tailFailed ? (
-          <IndexNotice className="" onRetry={retryTail} />
-        ) : indexPending ? (
-          "Reading the event history…"
-        ) : undefined
-      }
+      retryHistory={tailFailed ? retryTail : undefined}
+      emptyLabel={indexPending ? "Reading the event history…" : undefined}
     />
   );
 }

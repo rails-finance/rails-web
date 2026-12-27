@@ -476,7 +476,7 @@ export default function CompoundPositionView({
         closed={closed}
         segments={segments}
         readFolderMembers={readFolderMembers}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
         notice={
           lineFilter.clear && boxFilter ? (
             <RailRouteFilterNotice

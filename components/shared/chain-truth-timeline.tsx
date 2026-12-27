@@ -182,7 +182,7 @@ import { eventPageHref, positionPathOf, subjectQueryOf } from "@/lib/shared/even
 import { EventPageContext, EventPageTitle } from "@/components/shared/event-page-aside";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { setCardOpen } from "@/lib/shared/card-open-store";
-import { IndexNotice } from "@/components/shared/index-notice";
+import { EmptyHistory, IndexNotice } from "@/components/shared/index-notice";
 import {
   TimelineSearchedNotice,
   timelineSearched,
@@ -473,12 +473,12 @@ export interface ChainTruthTimelineProps {
   countDetail?: string;
   /** Display-menu items (default CHAIN_TRUTH_DISPLAY_ITEMS). */
   displayItems?: TimelineDisplayItem[];
-  /** Message when the wallet has no events at all (vs filtered out). A page
-   *  whose history read did not answer passes the index notice here
-   *  (components/shared/index-notice.tsx, ui-jobs 461). */
+  /** Message when the wallet has no events at all (vs filtered out). A history
+   *  that was not read is `retryHistory`'s to say. */
   emptyLabel?: ReactNode;
-  /** Reads the history again. Passed only where its read failed, by a page
-   *  whose list can hold rows from another read all the same. */
+  /** Set where the history's read failed, and only there: reads it again. The
+   *  empty list then draws the index notice (ui-jobs 461), and no event is said
+   *  to be missing. The list can also hold rows from another read. */
   retryHistory?: () => void;
   /** Run-collapse specs, in match order (see RUN-COLLAPSE above). Hoist the
    *  array to module scope — a fresh identity per render recomputes the rows. */
@@ -651,7 +651,7 @@ export interface ChainTruthTimelineProps {
   pinnedRead?: "loading" | "failed";
   /** Why the pinned event is not found, where the family knows (a pETH
    *  account's Swap router trade that its ledger does not list): the notice's sentence in
-   *  place of "This event isn't among the events…". Unset, that sentence. */
+   *  place of the default sentence (notInNewest, TOO_LONG_NOT_LOADED). Unset, that sentence. */
   pinnedNotFound?: string;
   /** A row's event page where it lives on another position's page (the
    *  Liquity V2 redeemer page's rows are Troves' events). Unset, it is this
@@ -1057,7 +1057,7 @@ function ChainTruthTimelineBody({
   countTooltip,
   countDetail,
   displayItems = CHAIN_TRUTH_DISPLAY_ITEMS,
-  emptyLabel = "No transaction history available.",
+  emptyLabel,
   retryHistory,
   runs,
   folderRegister,
@@ -1492,6 +1492,10 @@ function ChainTruthTimelineBody({
     if (eventIdIn(window.location.pathname) !== landingId) return;
     if (tl.sortedEvents.some((e) => e.id === landingId)) startLanding(landingId);
   }, [landingId, landingNotFoundId, landingFailedId, tl.sortedEvents, startLanding]);
+  const emptyWords = <EmptyHistory retry={retryHistory} label={emptyLabel} />;
+  // A history that was not read cannot say the event is not in it, however the
+  // landing ended.
+  const unreadLanding = landingFailedId ?? (retryHistory ? landingNotFoundId : null);
 
   // Pinned mode: the route's id against the served list first. On a page that
   // serves folders, a member of one is not among the served events until
@@ -3217,16 +3221,17 @@ function ChainTruthTimelineBody({
             {notice}
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && (
+            {landingNotFoundId && !retryHistory && (
               <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
             )}
-            {landingFailedId && (
+            {/* With no row at all, the index notice below says it. */}
+            {unreadLanding && !(retryHistory && tl.totalCount === 0) && (
               <EventReadFailedNotice
                 again={() => {
                   if (retryHistory) return retryHistory();
                   placedLanding.current = null;
                   setLandingFailedId(null);
-                  setLandingWantedId(landingFailedId);
+                  setLandingWantedId(unreadLanding);
                 }}
               />
             )}
@@ -3404,7 +3409,7 @@ function ChainTruthTimelineBody({
                                     ? "All events filtered out: adjust the filters above to show some."
                                     : cut != null
                                       ? cutEmptyState(cut, rewind!.word)
-                                      : emptyLabel}
+                                      : emptyWords}
                     </div>
                     {rows.length === 0 && gapRows(gapsOver.get(0))}
                   </>

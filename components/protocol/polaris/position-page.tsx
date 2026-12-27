@@ -6,7 +6,6 @@
 
 import { useMemo } from "react";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
-import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
@@ -156,7 +155,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    emptyLabel: t.indexPending ? <IndexNotice className="" onRetry={t.retry} /> : undefined,
+    retryHistory: t.indexPending ? t.retry : undefined,
     persistKeyPrefix: "polaris",
     closed: view ? closed : undefined,
     tl: t.tl,

@@ -32,8 +32,9 @@ export const LANDING_ROUTES: readonly string[] = [
   "sepolia/polaris/[market]/[id]",
 ];
 
-/** Polaris's pages at the depth of its CDP's, which keep their event pages. */
-const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans)\//;
+/** Polaris's pages at the depth of its CDP's: two keep their event pages, and
+ *  the map has none. */
+const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans|map)\//;
 
 const LANDS = LANDING_ROUTES.map((route) => new RegExp(`^/${route.replace(/\[\w+\]/g, "[^/]+")}(/event/[^/]+)?/?$`));
 

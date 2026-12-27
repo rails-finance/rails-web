@@ -54,7 +54,6 @@ import {
 import { MARKET_NAME, POOL_BY_MARKET, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { V3PoolProvider } from "@/lib/aave-v3/pool-context";
 
-import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchAaveV3GroupedTimeline } from "@/lib/api/fetch-aave-v3-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import {
@@ -755,7 +754,6 @@ export default function AaveV3PositionDetail({
           placed={list?.placed}
           tooLong={seed.tooLong}
           readFolderMembers={readMembers}
-          emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
           retryHistory={read.tailFailed ? read.retryTail : undefined}
           notice={
             lineFilter.clear && boxFilter ? (

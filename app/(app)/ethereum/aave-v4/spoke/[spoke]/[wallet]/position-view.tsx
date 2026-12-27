@@ -215,7 +215,7 @@ export default function AaveV4PositionView({
         flows={flows}
         levels={levels}
         focus={focus}
-        emptyLabel={p.timelineState === "failed" ? <IndexNotice className="" onRetry={p.retry} /> : undefined}
+        retryHistory={p.timelineState === "failed" ? p.retry : undefined}
       />
     </UnseenDebtProvider>
   );

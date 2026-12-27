@@ -43,7 +43,6 @@ import {
   fetchSparkOraclePrices,
   type SparkPositionChainResponse,
 } from "@/lib/api/fetch-spark-position";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchSparkGroupedTimeline } from "@/lib/api/fetch-spark-timeline";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { useAskedRead } from "@/hooks/useAskedRead";
@@ -649,7 +648,6 @@ export default function SparkPositionDetail({
         placed={list?.placed}
         tooLong={seed.tooLong}
         readFolderMembers={readMembers}
-        emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
         retryHistory={read.tailFailed ? read.retryTail : undefined}
         notice={
           lineFilter.clear && boxFilter ? (

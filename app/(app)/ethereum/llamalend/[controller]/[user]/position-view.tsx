@@ -364,7 +364,7 @@ export default function LlamalendPositionView({
       flows={flows}
       levels={levels}
       tl={tl}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      retryHistory={tailFailed ? retryTail : undefined}
     />
   );
 }

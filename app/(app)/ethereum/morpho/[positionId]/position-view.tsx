@@ -48,7 +48,6 @@ import {
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchMorphoPosition, type MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
@@ -597,14 +596,13 @@ export default function MorphoPositionView({
         closed={liveView ? closed : !supplyOnly}
         segments={segments}
         readFolderMembers={readFolderMembers}
+        retryHistory={tailFailed ? retryTail : undefined}
         emptyLabel={
-          tailFailed ? (
-            <IndexNotice className="" onRetry={retryTail} />
-          ) : supplyOnly && !view ? (
-            morphoSupplyEventsLine()
-          ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (
-            morphoLiveUnreadLine()
-          ) : undefined
+          supplyOnly && !view
+            ? morphoSupplyEventsLine()
+            : !view && positionsLeg === "ready" && chainSettled && !chain
+              ? morphoLiveUnreadLine()
+              : undefined
         }
       />
     </UnseenDebtProvider>

@@ -565,7 +565,7 @@ export default function CompoundV2PositionView({
         placed={list?.placed}
         tooLong={tooLong}
         readFolderMembers={readMembers}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        retryHistory={tailFailed ? retryTail : undefined}
       />
     </UnseenDebtProvider>
   );

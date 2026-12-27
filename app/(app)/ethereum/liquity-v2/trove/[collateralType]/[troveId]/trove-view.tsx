@@ -905,7 +905,7 @@ export default function TroveView({
       }
       liquityEvents={liquityEvents}
       tl={tl}
-      historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
+      retryHistory={tailFailed ? () => void loadData() : undefined}
       timelineNotice={
         route.clear ? (
           <RailRouteFilterNotice

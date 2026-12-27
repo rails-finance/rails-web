@@ -3,6 +3,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { LANDING_ROUTES, eventIdIn, eventLands } from "../../lib/shared/event-landing.ts";
 
 const POSITION = "/ethereum/aave-v3/0x1111111111111111111111111111111111111111";
@@ -41,6 +42,8 @@ test("a route beside or below one on the list keeps its event page", () => {
     "/sepolia/polaris/stability-pool/usdp/7",
   ])
     assert.equal(eventLands(`${at}/event/0xab-1`), false, at);
+  // A page with no event has no position's title to name.
+  assert.equal(eventLands("/sepolia/polaris/map/0x11"), false);
 });
 
 test("the event is read from its address, decoded", () => {
@@ -49,4 +52,23 @@ test("the event is read from its address, decoded", () => {
   assert.equal(eventIdIn(`${POSITION}?at=0xab-1`), null);
   // A malformed escape is taken as it stands.
   assert.equal(eventIdIn(`${POSITION}/event/%E0%A4%A`), "%E0%A4%A");
+});
+
+// The timeline then draws the notice itself and says of no event that it is
+// missing. A notice passed as the empty words would leave it unaware.
+test("a page says its history was not read by retryHistory alone", () => {
+  const root = new URL("../../", import.meta.url).pathname;
+  const files = globSync(["app/**/*.tsx", "components/**/*.tsx"], { cwd: root });
+  const wrong = files.filter((f) => {
+    const src = readFileSync(root + f, "utf8");
+    const at = src.search(/^ *emptyLabel[=:]/m);
+    if (at < 0) return false;
+    // The prop's line, and the lines indented under it.
+    const [first, ...rest] = src.slice(at).replace(/^\n/, "").split("\n");
+    const indent = first.search(/\S/);
+    const end = rest.findIndex((l) => l.search(/\S/) <= indent);
+    return [first, ...rest.slice(0, end)].join("\n").includes("<IndexNotice");
+  });
+  assert.ok(files.length > 100);
+  assert.deepEqual(wrong, []);
 });

@@ -26,7 +26,6 @@ import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
@@ -509,13 +508,8 @@ export default function FxPositionView({
       focus={flows.focus}
       tl={tl}
       closed={view ? closed : undefined}
-      emptyLabel={
-        tailFailed ? (
-          <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
-        ) : view && fxEvents.length === 0 ? (
-          W.eventless
-        ) : undefined
-      }
+      retryHistory={tailFailed ? () => setTailTry((n) => n + 1) : undefined}
+      emptyLabel={view && fxEvents.length === 0 ? W.eventless : undefined}
     />
   );
 }

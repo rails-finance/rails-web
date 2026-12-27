@@ -56,8 +56,8 @@ export interface LiquityV2PositionPageProps {
   /** The loaded Liquity events, oldest first. */
   liquityEvents: BaseActivityEvent[];
   tl: TimelineEventsState;
-  /** The history read did not answer: drawn in place of "no events". */
-  historyNotice?: ReactNode;
+  /** Set where the history was not read: reads it again. */
+  retryHistory?: () => void;
   /** A statement over the first card: a map route's filter. */
   timelineNotice?: ReactNode;
   boundary: TimelineBoundary | null;
@@ -92,7 +92,7 @@ export function LiquityV2PositionPage({
   redemptions,
   liquityEvents,
   tl,
-  historyNotice,
+  retryHistory,
   timelineNotice,
   boundary,
   loadOlder,
@@ -194,7 +194,8 @@ export function LiquityV2PositionPage({
         boundary,
         loadOlder,
         runs: LIQUITY_TIMELINE_RUNS,
-        emptyLabel: historyNotice ?? troveWords("history_empty"),
+        emptyLabel: troveWords("history_empty"),
+        retryHistory,
         notice: timelineNotice,
         renderCard: (event, meta) =>
           isCollSurplusClaimEvent(event) ? (

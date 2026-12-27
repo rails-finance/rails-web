@@ -33,7 +33,6 @@ import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
@@ -679,7 +678,7 @@ export default function MakerVaultDetailView({
       liveNotesPending={liveNotesPending}
       segments={segments}
       readFolderMembers={readFolderMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      retryHistory={tailFailed ? retryTail : undefined}
     />
   );
 }

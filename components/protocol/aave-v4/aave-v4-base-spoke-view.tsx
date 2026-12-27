@@ -276,13 +276,8 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
           countDetail={countDetail}
           runs={AAVE_V4_TIMELINE_RUNS}
           displayItems={AAVE_V4_DISPLAY_ITEMS}
-          emptyLabel={
-            timelineState === "failed" ? (
-              <IndexNotice className="" onRetry={retry} />
-            ) : (
-              `No activity on the ${spokeName} spoke for this wallet.`
-            )
-          }
+          retryHistory={timelineState === "failed" ? retry : undefined}
+          emptyLabel={`No activity on the ${spokeName} spoke for this wallet.`}
           toolbarLeading={
             spokeDisplayEvents.length > 0 && !openUnknown ? (
               <TimelineActivityHeader events={spokeDisplayEvents} closed={positionClosed} />
