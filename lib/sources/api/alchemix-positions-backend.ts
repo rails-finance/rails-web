@@ -18,6 +18,7 @@
 // 10,000 and asks for filters instead of deep paging, so a page past that
 // returns the backend's own refusal rather than an empty list.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { apiSlot } from "@/lib/wallet/api-hop";
 import type { AlchemixPositionsResponse } from "@/types/api/alchemix";
@@ -40,9 +41,12 @@ export async function readAlchemixPositionsFromBackend(
   const base = process.env.RAILS_API_URL;
   if (!base) throw new Error("RAILS_API_URL environment variable is not set");
 
+  const qs = alchemixPositionsQuery(p);
+  if (p.chainId === 1) leaveOutContracts(qs);
+
   // Inside a wallet read, one slot of the api host's cap (lib/wallet/api-hop.ts).
   return apiSlot(async (): Promise<AlchemixPositionsRead> => {
-    const response = await fetch(`${base}/api/alchemix/positions?${alchemixPositionsQuery(p).toString()}`, {
+    const response = await fetch(`${base}/api/alchemix/positions?${qs.toString()}`, {
       ...createAuthFetchOptions({ signal }, readerIp),
       cache: "no-store",
     });

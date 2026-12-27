@@ -3,6 +3,7 @@
 // proxy's own query and a hop to the box, and answers what the route answers.
 // SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { COMPOUND_V2_KEYS_BY_SYMBOL, COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { buildCompoundV2PositionRows, type RawCompoundV2WalletRow } from "@/lib/sources/api/compound-v2-positions";
@@ -70,6 +71,7 @@ export async function readCompoundV2Positions(
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
   const stored = forwardStored(sp, qs);
 
+  leaveOutContracts(qs);
   const url = `${hop.baseUrl}/api/compound-v2/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
   if (!response.ok) {

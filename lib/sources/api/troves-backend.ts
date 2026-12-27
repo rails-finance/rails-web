@@ -12,6 +12,7 @@
 // once, so the proxy and the share route read the same wire the same way. The
 // proxy keeps its 400s — validation is a response, and belongs to the route.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import type { TrovesResponse } from "@/types/api/trove";
@@ -120,7 +121,9 @@ export async function readTrovesFromBackend(
   if (limit) backendParams.set("limit", limit);
   if (offset) backendParams.set("offset", offset);
 
-  const url = `${base}/api/troves${backendParams.toString() ? `?${backendParams.toString()}` : ""}`;
+  leaveOutContracts(backendParams);
+
+  const url = `${base}/api/troves?${backendParams.toString()}`;
   const response = await fetch(url, { ...createAuthFetchOptions({ signal }, readerIp), cache: "no-store" });
   if (!response.ok) {
     void response.body?.cancel().catch(() => undefined);

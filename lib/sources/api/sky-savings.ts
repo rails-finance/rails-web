@@ -4,6 +4,7 @@
 // hands back the envelope (asOf, gate, coverage) beside its data, because a
 // surface states no figure unless the gate passed.
 
+import { answeredEveryRow, leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import type {
   SkyFlowDay,
@@ -29,15 +30,19 @@ export interface SkyPositionsQuery {
 }
 
 export class SkyReadError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
-async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): Promise<T> {
+async function read<T>(
+  path: string,
+  readerIp?: string,
+  signal?: AbortSignal,
+  onAnswer?: (res: Response) => void,
+): Promise<T> {
   const base = process.env.RAILS_API_URL;
   if (!base) throw new Error("RAILS_API_URL environment variable is not set");
   const res = await fetch(`${base}/api/sky-savings${path}`, {
@@ -45,6 +50,7 @@ async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): P
     cache: "no-store",
   });
   if (!res.ok) throw new SkyReadError(res.status, `sky-savings ${path.split("?")[0]}: ${res.status} ${res.statusText}`);
+  onAnswer?.(res);
   return (await res.json()) as T;
 }
 
@@ -80,7 +86,7 @@ export async function readSkyPositions(
   q: SkyPositionsQuery,
   readerIp?: string,
   signal?: AbortSignal,
-): Promise<SkyPositionsPage> {
+): Promise<{ page: SkyPositionsPage; everyRow: boolean }> {
   const qs = new URLSearchParams();
   if (q.status) qs.set("status", q.status);
   if (q.sortBy) qs.set("sortBy", q.sortBy);
@@ -90,8 +96,15 @@ export async function readSkyPositions(
   if (q.maxTx != null) qs.set("maxTx", String(q.maxTx));
   if (q.limit != null) qs.set("limit", String(q.limit));
   if (q.offset != null) qs.set("offset", String(q.offset));
-  const raw = await read<SkyPositionsPage & { success: boolean }>(`/positions?${qs.toString()}`, readerIp, signal);
-  return {
+  leaveOutContracts(qs);
+  let everyRow = false;
+  const raw = await read<SkyPositionsPage & { success: boolean }>(
+    `/positions?${qs.toString()}`,
+    readerIp,
+    signal,
+    (res) => (everyRow = answeredEveryRow(res)),
+  );
+  const page = {
     data: raw.data ?? [],
     pagination: raw.pagination,
     excluded: raw.excluded ?? [],
@@ -99,6 +112,7 @@ export async function readSkyPositions(
     gate: raw.gate,
     coverage: raw.coverage,
   };
+  return { page, everyRow };
 }
 
 /** One holder's row, or null for an address with no sUSDS history. */

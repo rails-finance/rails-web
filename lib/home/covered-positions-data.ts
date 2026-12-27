@@ -65,6 +65,8 @@
 // per trove. Each row is a distinct position in the protocol's own terms — the
 // unit the protocol itself counts in, not one Rails imposes across them.
 
+import { answeredEveryRow, leaveOutContracts } from "@/lib/shared/listed-contracts";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { fetchWithRetry } from "@/lib/api/resilient-fetch";
 import type { CoveredPositions } from "./covered-positions";
@@ -191,13 +193,24 @@ function readTotal(json: TotalEnvelope): number | null {
  * coverage: their history IS complete, it is the index) and for a Base
  * listing whose backfill has reached the Sieve checkpoint.
  */
-type Leg = { total: number; pending: string | null };
+type Leg = { total: number; pending: string | null; everyRow: boolean };
 
-async function fetchTotal(id: string, path: string, status: string | null, signal: AbortSignal): Promise<Leg | null> {
+/** The Ethereum listings, which leave out the contracts that are not wallets
+ *  (lib/shared/listed-contracts.ts), so the count is of what they show. */
+const ETHEREUM_IDS = new Set(COUNTED_PROTOCOLS.filter((p) => p.chainId === MAINNET_CHAIN_ID).map((p) => p.id));
+
+async function fetchTotal(
+  id: string,
+  path: string,
+  status: string | null,
+  signal: AbortSignal,
+  everyRow = false,
+): Promise<Leg | null> {
   // limit=1 — only `total` is read; the row is the smallest page the API will
   // answer with and is discarded.
   const qs = new URLSearchParams({ limit: "1" });
   if (status) qs.set("status", status);
+  if (!everyRow && ETHEREUM_IDS.has(id)) leaveOutContracts(qs);
   const url = `${RAILS_API_URL}${path}${path.includes("?") ? "&" : "?"}${qs.toString()}`;
   try {
     // fetchWithRetry, not bare fetch: the all-or-nothing sum below means one
@@ -230,7 +243,7 @@ async function fetchTotal(id: string, path: string, status: string | null, signa
           ? `backfill at ${cov.backfillNextBlock} of ${typeof cov.backfillTo === "number" ? cov.backfillTo : "?"}`
           : `backfill not started (to ${typeof cov.backfillTo === "number" ? cov.backfillTo : "?"})`
         : null;
-    return { total, pending };
+    return { total, pending, everyRow: everyRow || answeredEveryRow(res) };
   } catch (err) {
     console.error(`covered-positions: ${id} ${path} [${status ?? "all-time"}] failed`, err);
     return null;
@@ -251,11 +264,19 @@ async function fetchTotal(id: string, path: string, status: string | null, signa
  * count.
  */
 async function fetchRosterCount(id: string, path: string, deadline: AbortSignal): Promise<RosterState> {
-  const [open, allTime] = await Promise.all([
+  let [open, allTime] = await Promise.all([
     countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal)),
     countLeg(deadline, (signal) => fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal)),
   ]);
   if (open === null || allTime === null) return null;
+  // The closed count is a difference, so both totals are over the same rows: where
+  // rails-server answered one of them with every row, the other is asked that way.
+  if (open.everyRow !== allTime.everyRow) {
+    if (open.everyRow)
+      allTime = await countLeg(deadline, (signal) => fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal, true));
+    else open = await countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal, true));
+    if (open === null || allTime === null) return null;
+  }
   // Both legs read the same coverage row; either saying "not yet" is enough.
   const pending = open.pending ?? allTime.pending;
   if (pending) return { pending };

@@ -8,6 +8,7 @@
 // pagination } envelope. A Base route's response also carries `coverage` —
 // how complete the lane is — which its page states.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
@@ -33,6 +34,9 @@ export interface CompoundProxyTarget {
    *  gate, not an assumption every route can honor a param another one
    *  added. */
   supportsSort?: boolean;
+  /** True for Ethereum, whose listing leaves out the contracts that are not
+   *  wallets (lib/shared/listed-contracts.ts). */
+  leavesOutContracts?: boolean;
 }
 
 interface PositionsRawResponse extends StoredAge {
@@ -71,6 +75,7 @@ export async function readCompoundPositions(
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
   const stored = forwardStored(sp, qs);
 
+  if (t.leavesOutContracts) leaveOutContracts(qs);
   const url = `${hop.baseUrl}${t.apiPrefix}/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
   if (!response.ok) {

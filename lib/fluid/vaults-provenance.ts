@@ -293,6 +293,6 @@ export const fluidOpenPositionsProv = (readAt: string, readAtText: string): Prov
   source: { timestamp: readAt },
   summary: `Open positions across every vault — Rails's index of Fluid positions on Ethereum, read ${readAtText}. A position is open while it holds collateral or debt: the server's last resolver read of the position (\`positionByNftId\`) decides where it has one, and the replay of the position's events where it has not. The positions listing's Status: Open counts by the same rule.`,
   contract: VAULT_RESOLVER_CONTRACT,
-  via: "Rails's server · /api/fluid/positions?status=open · total",
+  via: "Rails's server · /api/fluid/positions?status=open&contracts=hide · total",
   formula: "count of positions with collateral > 0 or debt > 0",
 });

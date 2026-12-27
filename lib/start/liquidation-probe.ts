@@ -16,9 +16,9 @@ const PROBE_TIMEOUT_MS = 4000;
 const REVALIDATE_SECONDS = 600;
 
 const BOX_ROUTE: Record<string, string> = {
-  asymmetry: "/api/asymmetry/troves",
+  asymmetry: "/api/asymmetry/troves?contracts=hide",
   basedollar: "/api/basedollar/troves",
-  ebisu: "/api/ebisu/troves",
+  ebisu: "/api/ebisu/troves?contracts=hide",
 };
 
 /** The explorer ids among `ids` whose listing was read and holds no liquidated position. */
@@ -29,11 +29,14 @@ export async function withoutLiquidations(ids: string[]): Promise<Set<string>> {
   const empty = await Promise.all(
     probed.map(async (id) => {
       try {
-        const res = await fetch(`${base}${BOX_ROUTE[id]}?status=liquidated&limit=1`, {
-          headers: createAuthHeaders(),
-          next: { revalidate: REVALIDATE_SECONDS },
-          signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-        });
+        const res = await fetch(
+          `${base}${BOX_ROUTE[id]}${BOX_ROUTE[id].includes("?") ? "&" : "?"}status=liquidated&limit=1`,
+          {
+            headers: createAuthHeaders(),
+            next: { revalidate: REVALIDATE_SECONDS },
+            signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+          },
+        );
         if (!res.ok) return null;
         const json = (await res.json()) as { data?: unknown[] };
         return Array.isArray(json.data) && json.data.length === 0 ? id : null;

@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildMoonwellPositionRows, type RawMoonwellWalletRow } from "@/lib/sources/api/moonwell-positions";
@@ -78,6 +79,7 @@ export async function readMoonwellPositions(
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
   const stored = forwardStored(sp, qs);
 
+  leaveOutContracts(qs);
   const url = `${hop.baseUrl}/api/moonwell/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
   if (!response.ok) {

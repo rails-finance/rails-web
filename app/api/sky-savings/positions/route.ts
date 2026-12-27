@@ -14,12 +14,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const page = await readSkyPositions(
+    const { page, everyRow } = await readSkyPositions(
       parseSkyPositionsQuery(request.nextUrl.searchParams),
       readerIpFromRequest(request),
       request.signal,
     );
-    return NextResponse.json({ success: true, ...page }, { headers: { "Cache-Control": LISTING_CACHE_CONTROL } });
+    return NextResponse.json(
+      { success: true, ...page },
+      { headers: { "Cache-Control": everyRow ? "no-store" : LISTING_CACHE_CONTROL } },
+    );
   } catch (error) {
     const status = error instanceof SkyReadError ? error.status : 500;
     const message = publicErrorMessage(error, "Failed to fetch positions");

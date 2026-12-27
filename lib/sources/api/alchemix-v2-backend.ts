@@ -7,6 +7,7 @@
 // The key is (lineKey, account). V2 is wallet-keyed, so the account is the
 // position, and an account on one line says nothing about the other.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import type { AlchemixV2PositionResponse, AlchemixV2PositionsResponse } from "@/types/api/alchemix";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -38,11 +39,9 @@ export function readAlchemixV2Positions(
   readerIp?: string,
   signal?: AbortSignal,
 ): Promise<AlchemixRead<AlchemixV2PositionsResponse>> {
-  return read<AlchemixV2PositionsResponse>(
-    `/api/alchemix/v2/positions?${alchemixV2Query(p).toString()}`,
-    readerIp,
-    signal,
-  );
+  const qs = alchemixV2Query(p);
+  leaveOutContracts(qs);
+  return read<AlchemixV2PositionsResponse>(`/api/alchemix/v2/positions?${qs.toString()}`, readerIp, signal);
 }
 
 export function readAlchemixV2Position(

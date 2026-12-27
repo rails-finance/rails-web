@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { apiSlot } from "@/lib/wallet/api-hop";
 import { buildFrankencoinPositionRows, type RawFrankencoinPositionRow } from "@/lib/sources/api/frankencoin-positions";
@@ -70,6 +71,7 @@ export async function readFrankencoinPositions(
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
 
+  leaveOutContracts(qs);
   const url = `${hop.baseUrl}/api/frankencoin/positions?${qs.toString()}`;
   // Inside a wallet read, one slot of the api host's cap (lib/wallet/api-hop.ts).
   const { response, raw } = await apiSlot(async () => {
