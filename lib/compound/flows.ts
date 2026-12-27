@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, unreadToday } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
 import {
   cometAbsorbValueNote,
@@ -290,6 +290,8 @@ export interface CompoundReplayed {
   /** The row states no balance after it and moved more base than the account
    *  held or owed before it: the move is counted whole, not split at zero. */
   whole?: true;
+  /** `whole` here or before it, with no balance stated since: `base` is not known. */
+  baseUnread?: true;
 }
 
 /** The per-row replay, in tokens. The base is replayed in its units, so
@@ -308,6 +310,7 @@ export function replayCompound(
   const abs = (v: bigint) => (v < ZERO ? -v : v);
   const tokens = (u: bigint) => Number(u) / 10 ** baseDecimals;
   let bal = ZERO;
+  let baseUnread = false;
   const coll = new Map<string, number>();
   const symbols = new Map<string, string>([[base, baseSymbol]]);
   const out: CompoundReplayed[] = [];
@@ -349,6 +352,7 @@ export function replayCompound(
     const whole =
       ev.isBase && ev.units.after == null && ((bal > ROUND && past < -ROUND) || (bal < -ROUND && past > ROUND));
     const after = ev.units.after ?? (whole ? ZERO : past);
+    baseUnread = ev.units.after == null && (whole || baseUnread);
     const gap = whole ? ZERO : after - act - bal;
     let interest = ev.baseUnsettled ? ZERO : ev.units.interest;
     let unlogged = gap - interest;
@@ -415,6 +419,7 @@ export function replayCompound(
       own: new Set(),
       unlogged: tokens(unlogged),
       ...(whole ? { whole: true as const } : {}),
+      ...(baseUnread ? { baseUnread: true as const } : {}),
     });
   }
   priceRows(out, base, store);
@@ -802,12 +807,19 @@ function compoundLeg(
 /** The growth factor of a balance `dt` seconds after its row, at `rate`. */
 const grow = (rate: number, dt: number) => 1 + rate * (Math.max(0, dt) / ONE_YEAR_S);
 
+/** Why a base balance has no figure. */
+const baseUnreadWords = (symbol: string) => `the ${symbol} balance after the last event by then was not read.`;
+
 /** Whether the position still holds or owes anything after a row. */
 export function holds(r: CompoundReplayed, dust: number): boolean {
-  if (Math.abs(r.base) > dust) return true;
+  if (r.baseUnread || Math.abs(r.base) > dust) return true;
   for (const v of r.coll.values()) if (v > DUST) return true;
   return false;
 }
+
+/** Whether the live read holds or owes anything. */
+const liveHolds = (l: NonNullable<CompoundFlowOptions["live"]>, dust: number): boolean =>
+  Math.abs(l.base) > dust || Object.values(l.coll).some((v) => v > DUST);
 
 /** The bars the replayed legs fill. */
 function bucketsOf(rp: CompoundFlowReplay): FlowBucket[] {
@@ -856,9 +868,26 @@ function flowRows(
       if (COLL_SIDE.has(l.bucket)) moved.coll = true;
       else moved.debt = true;
     }
+    // A base balance no row has stated has no figure, on each side it has been on.
+    const unread = (role: boolean) =>
+      r.baseUnread && role ? { unread: `No dollar figure: ${baseUnreadWords(o.baseSymbol)}` } : {};
     const balances: FlowEvent["balances"] = [
-      { asset: SUPPLY_ASSET, symbol: o.baseSymbol, side: "collateral", amount: Math.max(0, r.base), index: sIdx[i] },
-      { asset: DEBT_ASSET, symbol: o.baseSymbol, side: "debt", amount: Math.max(0, -r.base), index: bIdx[i] },
+      {
+        asset: SUPPLY_ASSET,
+        symbol: o.baseSymbol,
+        side: "collateral",
+        amount: Math.max(0, r.base),
+        index: sIdx[i],
+        ...unread(rp.roles.supply),
+      },
+      {
+        asset: DEBT_ASSET,
+        symbol: o.baseSymbol,
+        side: "debt",
+        amount: Math.max(0, -r.base),
+        index: bIdx[i],
+        ...unread(rp.roles.debt),
+      },
     ];
     if (!r.ev.isBase)
       balances.push({
@@ -948,7 +977,8 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
 
   const today = Math.floor(o.now / DAY_S);
   const last = replayed[replayed.length - 1];
-  const open = holds(last, dust);
+  const baseUnread = last.baseUnread === true && !o.live;
+  const open = o.live && last.baseUnread ? liveHolds(o.live, dust) : holds(last, dust);
   const firstDay = Math.floor(replayed[0].ev.ts / DAY_S);
   const endDay = open ? Math.max(today, Math.floor(last.ev.ts / DAY_S) + 1) : Math.floor(last.ev.ts / DAY_S) + 1;
   const li = replayed.length - 1;
@@ -1058,6 +1088,8 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
         ...(priceNow(t) > 0 && liveRow(t) ? { priced: liveRow(t)! } : { unpriced: true as const }),
       });
     }
+    if (baseUnread && roles.supply) assets.push(unreadToday("collateral", o.baseSymbol));
+    if (baseUnread && roles.debt) assets.push(unreadToday("debt", o.baseSymbol));
     if (nowSupply > dust) {
       const usd = nowSupply * priceNow(base);
       collUsd += usd;
@@ -1312,7 +1344,7 @@ function txGroups(replayed: CompoundReplayed[]): Map<string, CompoundReplayed[]>
 /** A side's assets once the event's transaction had run and just before it,
  *  in tokens, at the prices of the transaction's last row: what the card's
  *  ledger lands on (lib/shared/flow-focus.ts `eventAssetSum`). Null where the
- *  replay does not hold the event. */
+ *  replay does not hold the event, or the side's base balance was not read. */
 export function compoundSideBalances(
   rp: CompoundFlowReplay,
   eventId: string,
@@ -1325,6 +1357,7 @@ export function compoundSideBalances(
   const lastOf = tx[tx.length - 1];
   const firstIdx = replayedIndex(rp.replayed, tx[0].ev.id);
   const prior = firstIdx > 0 ? rp.replayed[firstIdx - 1] : null;
+  if ((lastOf.baseUnread || prior?.baseUnread) && (side === "debt" ? rp.roles.debt : rp.roles.supply)) return null;
   const after = sideAt(rp, lastOf, side);
   const before = sideAt(rp, prior, side);
   const symbols = [...new Set([...after, ...before].map((x) => x.symbol))];

@@ -351,3 +351,24 @@ test("a repayment past the known debt with no balance after it is counted whole"
     [1_020],
   );
 });
+
+test("a base balance no row has stated has no level, today's or the day's, until one states it", async () => {
+  const { stateAt } = await import("../../lib/shared/flows-timeline.ts");
+  const first = baseRow(0, 500_000, 500_000);
+  const held = (m, stop) => stateAt(m, stop).collateral.bar[0];
+  const noLive = { ...lender, live: undefined };
+  const m = buildFlowModel(compoundFlowTimeline([first, baseRow(30, -504_487, null)], noLive));
+  assert.equal(held(m, 29).unpriced, undefined);
+  for (const stop of [30, 60])
+    assert.match(held(m, stop).unseen, /^No dollar figure: the USDC balance .* was not read\.$/);
+  assert.deepEqual(held(m, m.liveStop).unread, ["USDC"]);
+  // The next row states the balance, and the live read stands on its own.
+  const after = buildFlowModel(
+    compoundFlowTimeline([first, baseRow(30, -504_487, null), baseRow(60, 100, 100)], {
+      ...lender,
+      live: { ...lender.live, base: 100 },
+    }),
+  );
+  assert.equal(held(after, 60).unpriced, undefined);
+  assert.equal(held(after, after.liveStop).value, 100);
+});

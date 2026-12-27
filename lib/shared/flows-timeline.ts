@@ -241,8 +241,10 @@ export interface FlowEvent {
   tx?: string;
   countsTx?: boolean;
   /** Token balances after the event, for the assets it touched; `index` is
-   *  the side's reserve index at the event, where the timeline carries indexes. */
-  balances: { asset: string; symbol: string; side: FlowSide; amount: number; index?: number }[];
+   *  the side's reserve index at the event, where the timeline carries indexes.
+   *  `unread`: the balance is not known after the event, and why, as a
+   *  sentence: its side has no figure until an event states it. */
+  balances: { asset: string; symbol: string; side: FlowSide; amount: number; index?: number; unread?: string }[];
   /** Prices the event carries, USD per token at its block. */
   prices: { asset: string; usd: number }[];
   /** Where the event's figures rest on something the page could not read: a
@@ -342,8 +344,10 @@ export interface FlowAssetHeld {
   /** The side's figure stands without it (`SmallHeld`). */
   without?: true;
   /** A balance the live read left out (`unreadToday`), at the live stop and on
-   *  each day after its side's last event. */
+   *  each day after its side's last event; or one no event has stated since
+   *  (`FlowEvent.balances`), with its sentence. */
   unread?: true;
+  unreadWhy?: string;
   /** At the live stop, a balance no live read states: why, in words that open
    *  after the asset's name. */
   estimated?: string;
@@ -1296,7 +1300,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
 
   // Held balances after the last active day, to see whether the slider runs on.
   const heldEnd = new Map<string, number>();
-  for (const d of days) for (const b of d.balances) heldEnd.set(`${b.side}:${b.asset}`, b.amount);
+  for (const d of days) for (const b of d.balances) heldEnd.set(`${b.side}:${b.asset}`, b.unread ? 1 : b.amount);
   const stillHeld = t.daysOnly?.open ?? [...heldEnd.values()].some((v) => v > 0);
   const liveStop = t.today != null && stillHeld ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
 
@@ -1338,7 +1342,10 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
       : null;
   };
 
-  const held = new Map<string, { symbol: string; side: FlowSide; amount: number; index?: number; day: number }>();
+  const held = new Map<
+    string,
+    { symbol: string; side: FlowSide; amount: number; index?: number; unread?: string; day: number }
+  >();
   const eventPrice = new Map<string, PriceAt>();
   const seriesCursor = new Map<string, { i: number }>();
   /** The asset's last price recorded by a stop, however old. */
@@ -1402,6 +1409,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         side: b.side,
         amount: b.amount,
         ...(b.index != null ? { index: b.index } : {}),
+        ...(b.unread ? { unread: b.unread } : {}),
         day: d.day,
       });
   };
@@ -1437,7 +1445,13 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
       p: PriceAt | undefined;
       grown?: FlowGrowth;
     }[] = [];
+    const unstated: FlowAssetHeld[] = [];
     for (const [key, recorded] of held) {
+      if (recorded.unread) {
+        unpricedHere[recorded.side].push(recorded.symbol);
+        unstated.push({ ...unreadToday(recorded.side, recorded.symbol), unreadWhy: recorded.unread });
+        continue;
+      }
       if (!(recorded.amount > 0)) continue;
       const asset = key.slice(key.indexOf(":") + 1);
       // Interest since the event that recorded it, where the indexes say.
@@ -1577,7 +1591,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
             : {}),
         ...(grown ? { grown } : {}),
       }));
-    heldAt.push(missing.length ? [...here, ...missing] : here);
+    heldAt.push(missing.length || unstated.length ? [...here, ...unstated, ...missing] : here);
     if (staleHere.length) stale.set(stop, staleHere);
     if (unsureHere.size) unsure.set(stop, [...unsureHere.values()]);
   }
@@ -2353,7 +2367,7 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
   // A past stop's held assets with their prices and blocks (ui-jobs 743).
   // A unit model's figures are its token's: its held segment carries no
   // dollar rows, only the assets with no price.
-  const heldOn = (side: FlowSide) => {
+  const heldOn = (side: FlowSide): Parameters<typeof sideState>[6] => {
     if (!isLive && !(stop >= 0 && m.heldAt[vi])) return undefined;
     const here = isLive ? m.liveHeld : m.heldAt[vi];
     const unpriced = isLive
@@ -2361,10 +2375,12 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       : (m.heldUnpriced?.get(vi)?.[side] ?? []);
     if (unitOf(m, side))
       return unpriced.length ? { rows: [], unpriced, ...(isLive ? { notRead: true as const } : {}) } : undefined;
+    const why = here.find((h) => h.side === side && h.unreadWhy)?.unreadWhy;
     return {
       rows: isLive ? here.filter((h) => m.liveStated.includes(h.side)) : here,
       unpriced,
       unread: here.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
+      ...(why ? { unseen: why } : {}),
       without: side === "debt" ? [] : isLive ? m.liveWithout : (m.heldWithout.get(vi) ?? []),
     };
   };

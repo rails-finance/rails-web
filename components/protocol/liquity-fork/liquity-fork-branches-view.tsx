@@ -337,7 +337,7 @@ function BranchCard({
               ? "This branch's remaining Troves are dormant with no debt left, so there is no total collateral ratio to state."
               : "No troves on this branch, so there is no total collateral ratio to state."
             : branch.priceUsd != null
-              ? "Whether a Trove is left on this branch was not read, so its total collateral ratio is not stated."
+              ? "No Trove is in this branch's sorted list, and its last dormant Trove (lastZombieTroveId) was not read, so its total collateral ratio is not stated."
               : "This branch's oracle didn't answer on this read, so its total collateral ratio is withheld rather than estimated."}
         </p>
       )}

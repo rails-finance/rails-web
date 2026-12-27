@@ -268,7 +268,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       // A swept row's base balance is the logged amounts' sum, short of its
       // interest: a side that holds the base states the event's move and no
       // balance, as the cells do.
-      const baseUnread = ctx.baseUnsettled === true && heldBase(b);
+      const baseUnread = (ctx.baseUnsettled === true || r.baseUnread === true) && heldBase(b);
 
       // The event's rows: each asset it moved on this side.
       const rows: SheetRow[] = hs
@@ -484,7 +484,11 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
 
     // ── Risk and Limits ──
     const unread = { none: COMPOUND_WORDS.sheet_unread };
-    const againstDebt = unseen ? restsOnUnseen(unseen.why) : owes ? unread : { none: COMPOUND_WORDS.sheet_no_debt };
+    const againstDebt = unseen
+      ? restsOnUnseen(unseen.why)
+      : owes || r.baseUnread
+        ? unread
+        : { none: COMPOUND_WORDS.sheet_no_debt };
     const posts = collHoldings.some((h) => h.after > DUST);
     const risk: SheetStat[] = [
       {
