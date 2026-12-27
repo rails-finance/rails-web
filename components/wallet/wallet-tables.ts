@@ -9,7 +9,7 @@ import { LIQUITY_V2_POSITIONS_TABLE } from "@/components/protocol/liquity/positi
 import { atRisk, stateOf } from "@/components/wallet/wallet-position-card";
 import { depositNowFromChain } from "@/lib/liquity-v2/sp-math";
 import type { LiquityV2DepositRow } from "@/lib/sources/api/liquity-v2-sp";
-import { LTV_LABEL } from "@/lib/liquity/ltv";
+import { fmtMaxLtv, LTV_LABEL } from "@/lib/liquity/ltv";
 import { formatDate } from "@/lib/date";
 import { isOff } from "@/lib/shared/feature-off";
 import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
@@ -144,7 +144,17 @@ export const WALLET_TABLES: readonly WalletTable[] = [
         },
         troveDebt,
       ],
-      risk: { label: LTV_LABEL, of: (p) => (p.riskFigure ? { text: p.riskFigure.value } : null) },
+      risk: {
+        label: LTV_LABEL,
+        // Each branch has its limit, so the sort is by how near a Trove is to its
+        // branch's and two branches' ratios may stand out of order.
+        of: (p) => {
+          const max = fmtMaxLtv(troveOf(p).row.collateralType);
+          return p.riskFigure
+            ? { text: p.riskFigure.value, title: max ? `Can be liquidated above ${max}.` : undefined }
+            : null;
+        },
+      },
       // Interest stops when a branch is shut down.
       measure: isOff(troves.measure)
         ? troves.measure

@@ -94,7 +94,7 @@ test("a protocol's page draws a table per kind of position, open rows before end
   // The figure the rows are sorted by, at 3, 1.05 and no longer held.
   assert.deepEqual(
     ["risky", "safe", "passed"].map(
-      (id) => /data-col="risk".*?<span>([^<]*)<\/span><\/td>/.exec(card("kinds", id))?.[1],
+      (id) => /data-col="risk".*?<span(?: title="[^"]*")?>([^<]*)<\/span><\/td>/.exec(card("kinds", id))?.[1],
     ),
     ["95.2%", "33.3%", "—"],
   );
