@@ -105,9 +105,17 @@ test("a group's balances in the asset the events miss read —, and another asse
 
 test("Aave V3: a row's own sheet states no debt summed from the events that miss one", () => {
   assert.deepEqual(got.group.row, [
-    { total: "Not read", moved: ["−43"], owed: ["7"] },
+    { total: "Dollar total not read for this row", moved: ["−43"], owed: ["7"] },
     { total: "—", moved: ["−43"], owed: ["—"] },
   ]);
+});
+
+test("Aave V3: a row's own sheet says its risk and limits were not read; a fee's row has neither", () => {
+  assert.deepEqual(got.group.rowPanels, [
+    ["risk", "health-factor", "Not read for this row"],
+    ["limits", "ltv", "Not read for this row"],
+  ]);
+  assert.deepEqual(got.group.feePanels, []);
 });
 
 test("a group's Overview lists the debts after it, and none of its events' moves", () => {
