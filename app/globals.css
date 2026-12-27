@@ -3665,7 +3665,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   position: absolute;
   inset: calc(var(--face-lost) / -2);
 }
-[data-heading-face] + * {
+[data-heading-face] + div {
   position: relative;
   left: calc(-8px * var(--stack-met, 0));
 }
