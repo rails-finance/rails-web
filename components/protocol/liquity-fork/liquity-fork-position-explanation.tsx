@@ -410,7 +410,7 @@ export function LiquityForkPositionExplanation({
       </span>,
     );
   } else if (hasDebt && chain.status === "active") {
-    bullets.push(<span key="queue">How much debt is redeemed before this Trove was not read.</span>);
+    bullets.push(<span key="queue">The debt redeemed before this Trove was not read.</span>);
   }
 
   if (chain.branchTcr != null) {

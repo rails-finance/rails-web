@@ -1344,12 +1344,21 @@ function txGroups(replayed: CompoundReplayed[]): Map<string, CompoundReplayed[]>
 /** A side's assets once the event's transaction had run and just before it,
  *  in tokens, at the prices of the transaction's last row: what the card's
  *  ledger lands on (lib/shared/flow-focus.ts `eventAssetSum`). Null where the
- *  replay does not hold the event, or the side's base balance was not read. */
+ *  replay does not hold the event. `baseUnread`: the base balance was not read
+ *  after the transaction, so `balances` leaves the base out and the side has no
+ *  total; or at the row before it, so the base's `before` is its balance after
+ *  less what the rows moved. A side with either has no ledger. */
 export function compoundSideBalances(
   rp: CompoundFlowReplay,
   eventId: string,
   side: FlowSide,
-): { balances: AssetBalance[]; held: number | null; heldBefore: number | null; moved: string[] } | null {
+): {
+  balances: AssetBalance[];
+  held: number | null;
+  heldBefore: number | null;
+  moved: string[];
+  baseUnread?: "after" | "before";
+} | null {
   const at = replayedIndex(rp.replayed, eventId);
   if (at < 0) return null;
   const r = rp.replayed[at];
@@ -1357,12 +1366,15 @@ export function compoundSideBalances(
   const lastOf = tx[tx.length - 1];
   const firstIdx = replayedIndex(rp.replayed, tx[0].ev.id);
   const prior = firstIdx > 0 ? rp.replayed[firstIdx - 1] : null;
-  if ((lastOf.baseUnread || prior?.baseUnread) && (side === "debt" ? rp.roles.debt : rp.roles.supply)) return null;
   const after = sideAt(rp, lastOf, side);
-  const before = sideAt(rp, prior, side);
+  const baseSym = rp.symbols.get(rp.base);
+  const baseUnread = lastOf.baseUnread ? "after" : prior?.baseUnread ? "before" : undefined;
+  const acts = tx.reduce((a, x) => a + (x.ev.isBase ? x.ev.delta : 0), 0);
+  const before = sideAt(rp, prior && baseUnread === "before" ? { ...prior, base: lastOf.base - acts } : prior, side);
   const symbols = [...new Set([...after, ...before].map((x) => x.symbol))];
   const balances: AssetBalance[] = [];
   for (const s of symbols) {
+    if (baseUnread === "after" && s === baseSym) continue;
     const a = after.find((x) => x.symbol === s);
     const b = before.find((x) => x.symbol === s);
     if (!((a?.amount ?? 0) > DUST) && !((b?.amount ?? 0) > DUST)) continue;
@@ -1379,16 +1391,15 @@ export function compoundSideBalances(
   }
   // Each balance as shown times its price as shown, summed; no figure where
   // a held balance has no price.
-  const held = sideCents(balances);
-  const heldBefore = sideCents(balances.map((x) => ({ amount: x.before, price: x.price })));
+  const held = baseUnread === "after" ? null : sideCents(balances);
+  const heldBefore = baseUnread ? null : sideCents(balances.map((x) => ({ amount: x.before, price: x.price })));
   // What the transaction moved, by the sheet's rule: the base by its rows'
   // acts, since interest changes it between events, and a collateral by balance.
-  const baseSym = rp.symbols.get(rp.base);
   const baseMoved = tx.some((x) => x.ev.isBase && Math.abs(x.ev.delta) > rp.dust);
   const moved = balances
     .filter((b) => (b.symbol === baseSym ? baseMoved : Math.abs(b.amount - b.before) > DUST))
     .map((b) => b.symbol);
-  return { balances, held, heldBefore, moved };
+  return { balances, held, heldBefore, moved, ...(baseUnread ? { baseUnread } : {}) };
 }
 
 /** What the Explanation counts. */

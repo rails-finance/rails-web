@@ -231,7 +231,7 @@ const aaveVaultTargetRateProv_ = (c: AaveVaultCoords, bps: number): Provenance =
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("targetRate()", c),
-  summary: `Target rate — ${bps} basis points${atBlock(c)}, which the card states as ${(bps / 100).toFixed(2)}%: the rate set on the vault. It is the setting at this block and forecasts nothing a holder earns.`,
+  summary: `Target rate — ${bps} basis points${atBlock(c)}, which the card states as ${(bps / 100).toFixed(2)}%: the rate set on the vault. It forecasts nothing a holder earns.`,
   contract: vaultContract(c),
   via: `${LANE} · targetRate() @ the pinned block`,
 });

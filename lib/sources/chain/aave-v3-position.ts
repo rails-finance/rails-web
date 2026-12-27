@@ -253,7 +253,8 @@ export async function readAaveV3PositionFromChain(
       if (emodeBitmap != null) {
         const [cfg, label] = (await Promise.all([
           readCat("getEModeCategoryCollateralConfig"),
-          readCat("getEModeCategoryLabel"),
+          // The name alone, which has a stand-in below.
+          readCat("getEModeCategoryLabel").catch(() => null),
         ])) as [{ ltv: number; liquidationThreshold: number } | null, string | null];
         if (!cfg) throw new Error(`eMode category ${userEModeId} was not read`);
         if (cfg.liquidationThreshold > 0) {

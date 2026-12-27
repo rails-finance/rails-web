@@ -145,3 +145,15 @@ test("only a revert on the bitmap getter reads an account by the pre-3.2 rule", 
     assert.equal((await readAaveV3PositionFromChain(HOLDER)).chainStale, true, failed.message);
   }
 });
+
+test("an e-mode whose label was not read keeps its parameters under its number", async () => {
+  chain({
+    ...ACCOUNT,
+    "getUserEMode(address)": word(1n),
+    "getEModeCategoryCollateralBitmap(uint8)": word(1n),
+    "getEModeCategoryCollateralConfig(uint8)": word(9000n, 9300n, 10100n),
+    "getEModeCategoryLabel(uint8)": { failed: { code: -32000, message: "request timed out" } },
+  });
+  const p = await readAaveV3PositionFromChain(HOLDER);
+  assert.deepEqual([p.chainStale, p.emode?.label, p.emode?.lt], [false, "eMode 1", 0.93]);
+});

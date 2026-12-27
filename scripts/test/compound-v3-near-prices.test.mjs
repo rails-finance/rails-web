@@ -362,6 +362,9 @@ test("a base balance no row has stated has no level, today's or the day's, until
   for (const stop of [30, 60])
     assert.match(held(m, stop).unseen, /^No dollar figure: the USDC balance .* was not read\.$/);
   assert.deepEqual(held(m, m.liveStop).unread, ["USDC"]);
+  // Named once on a day after the last event, where the day and today both lack it.
+  assert.deepEqual(held(m, 60).unread, ["USDC"]);
+  assert.deepEqual(held(m, 60).unpriced, ["USDC"]);
   // The next row states the balance, and the live read stands on its own.
   const after = buildFlowModel(
     compoundFlowTimeline([first, baseRow(30, -504_487, null), baseRow(60, 100, 100)], {
@@ -371,4 +374,15 @@ test("a base balance no row has stated has no level, today's or the day's, until
   );
   assert.equal(held(after, 60).unpriced, undefined);
   assert.equal(held(after, after.liveStop).value, 100);
+});
+
+test("a side whose base balance was not read has no total, and the base's before is worked back from the next", () => {
+  const rows = [baseRow(0, 500_000, 500_000), baseRow(30, -504_487, null), baseRow(60, 100, 150)];
+  const rp = compoundFlowReplay(rows, { ...lender, live: undefined });
+  const at = compoundSideBalances(rp, "b30", "collateral");
+  assert.deepEqual([at.baseUnread, at.balances, at.held, at.heldBefore], ["after", [], null, null]);
+  const next = compoundSideBalances(rp, "b60", "collateral");
+  assert.deepEqual([next.baseUnread, next.held, next.heldBefore], ["before", 150, null]);
+  assert.deepEqual([next.balances[0].before, next.balances[0].amount], [50, 150]);
+  assert.equal(compoundSideBalances(rp, "b0", "collateral").baseUnread, undefined);
 });

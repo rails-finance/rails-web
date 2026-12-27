@@ -377,8 +377,12 @@ export function PendlePositionCard({
       {entry.buys > 0 && entry.ptWeighted != null && holdsPt && (
         <p>
           This wallet bought {amountText(entry.ptBought, t.pt.decimals)} PT through Pendle&rsquo;s routers for{" "}
-          {amountText(entry.assetPaid, dec)} {asset}, an Effective Fixed APY{" "}
-          {fixedApyWithheld(entry.ptWeighted) ? fixedApyReason(entry.ptWeighted) : <>of {apyText(entry.ptWeighted)}</>}
+          {amountText(entry.assetPaid, dec)} {asset}
+          {!fixedApyWithheld(entry.ptWeighted)
+            ? `, an Effective Fixed APY of ${apyText(entry.ptWeighted)}`
+            : entry.ptWeighted > 0
+              ? `, an Effective Fixed APY ${fixedApyReason(entry.ptWeighted)}`
+              : ", amounts that give no Effective Fixed APY"}
           {p.apy.current != null && !zero ? `; the market prices PT at ${apyText(p.apy.current)} now` : ""}.
         </p>
       )}

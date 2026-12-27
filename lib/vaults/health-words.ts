@@ -154,7 +154,7 @@ export const WITHDRAWALS_UNREAD: Partial<Record<VaultFamily, string>> = {
 
 export const STEWARD_UNREAD: Partial<Record<VaultFamily, string>> = {
   sgho: "Its admin role is read on the vault's page, under Governance. Which addresses hold its yield manager role is not read.",
-  stata: "Aave's governance holds its roles, and Rails does not read them here.",
+  stata: "Rails does not read its roles here.",
   "maple-pool": "Rails does not read who runs a Maple pool yet.",
 };
 

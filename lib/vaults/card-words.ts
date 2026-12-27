@@ -131,7 +131,7 @@ export function aaveVaultCardContent(family: "sgho" | "stata" | "umbrella-stake"
       ? [
           {
             bold: "Target rate",
-            text: "the rate the index moves at; the contract stores it in basis points. It is a setting that can be changed.",
+            text: "the rate the index moves at; the contract stores it in basis points.",
           },
           {
             bold: "Two figures",

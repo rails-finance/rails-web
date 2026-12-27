@@ -268,7 +268,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       // A swept row's base balance is the logged amounts' sum, short of its
       // interest: a side that holds the base states the event's move and no
       // balance, as the cells do.
-      const baseUnread = (ctx.baseUnsettled === true || r.baseUnread === true) && heldBase(b);
+      const baseUnread = r.baseUnread === true || (ctx.baseUnsettled === true && heldBase(b));
 
       // The event's rows: each asset it moved on this side.
       const rows: SheetRow[] = hs
@@ -451,7 +451,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
 
       // The debt assets the account once owed and owes none of after the event.
       const repaid =
-        side === "debt" && b.after <= dust && rp.replayed.slice(0, i + 1).some((x) => x.base < -dust)
+        side === "debt" && !r.baseUnread && b.after <= dust && rp.replayed.slice(0, i + 1).some((x) => x.base < -dust)
           ? [baseSym]
           : undefined;
 

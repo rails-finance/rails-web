@@ -276,10 +276,14 @@ export function PendleEventCard({
           {row.impliedApy != null && (
             <li>
               {fixedApyWithheld(row.impliedApy) ? (
-                <>
-                  The PT in this trade cost almost nothing, so its Effective Fixed APY, {fixedApyReason(row.impliedApy)}
-                  , is not stated.
-                </>
+                row.impliedApy > 0 ? (
+                  <>
+                    The PT in this trade cost almost nothing, so its Effective Fixed APY,{" "}
+                    {fixedApyReason(row.impliedApy)}, is not stated.
+                  </>
+                ) : (
+                  <>The trade&rsquo;s amounts give no rate, so its Effective Fixed APY is not stated.</>
+                )
               ) : (
                 <>The PT in this trade was priced at an Effective Fixed APY of {apyText(row.impliedApy)}.</>
               )}{" "}

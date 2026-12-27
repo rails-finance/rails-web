@@ -1525,7 +1525,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           ...(grown ? { grown } : {}),
         })),
       );
-      unpricedHere.collateral = [];
+      unpricedHere.collateral = unstated.filter((a) => a.side === "collateral").map((a) => a.symbol);
       lines = lines.filter((l) => !noFigure.includes(l));
       coll = lines.reduce((a, l) => (l.h.side === "collateral" ? addCents(a, l.usd) : a), 0);
     }
@@ -1553,7 +1553,9 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     }
     // Only what was held at this stop can be repriced at the next.
     prevPrice = priceNow;
-    const missing = unreadLive.filter((a) => stop > (lastMove[a.side] ?? Infinity));
+    const missing = unreadLive.filter(
+      (a) => stop > (lastMove[a.side] ?? Infinity) && !unstated.some((u) => u.side === a.side && u.symbol === a.symbol),
+    );
     for (const a of missing) if (!unpricedHere[a.side].includes(a.symbol)) unpricedHere[a.side].push(a.symbol);
     valued.push({ collateral: coll, debt });
     if (unpricedHere.collateral.length || unpricedHere.debt.length) heldUnpriced.set(stop, unpricedHere);
