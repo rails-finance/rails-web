@@ -21,7 +21,8 @@ const word = (...v) =>
     v,
   );
 
-/** Every eth_call answered by selector from `answers`; one not named there reverts. */
+/** Every eth_call answered by selector from `answers`; one not named there reverts,
+ *  and `{ failed }` is the endpoint's own error. */
 function chain(answers) {
   const by = new Map(Object.entries(answers).map(([sig, v]) => [sel(sig), v]));
   const call = (data) => by.get(data.slice(0, 10)) ?? null;
@@ -37,6 +38,7 @@ function chain(answers) {
       return out(encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: results }));
     }
     const got = call(data);
+    if (got?.failed) return { jsonrpc: "2.0", id: req.id, error: got.failed };
     return got != null
       ? out(got)
       : { jsonrpc: "2.0", id: req.id, error: { code: 3, message: "execution reverted", data: "0x" } };
@@ -95,4 +97,40 @@ test("an Aave V3 account whose e-mode was not read is a failed read", async () =
   // A category the Pool names but whose parameters do not answer.
   chain({ ...ACCOUNT, "getUserEMode(address)": word(1n) });
   assert.equal((await readAaveV3PositionFromChain(HOLDER)).chainStale, true);
+});
+
+test("only a revert on the bitmap getter reads an account by the pre-3.2 rule", async () => {
+  const legacy = encodeAbiParameters(
+    [
+      {
+        type: "tuple",
+        components: [
+          { type: "uint16" },
+          { type: "uint16" },
+          { type: "uint16" },
+          { type: "address" },
+          { type: "string" },
+        ],
+      },
+    ],
+    [[9000, 9300, 10100, HOLDER, "Stable"]],
+  );
+  const inMode = { ...ACCOUNT, "getUserEMode(address)": word(1n), "getEModeCategoryData(uint8)": legacy };
+  chain(inMode);
+  const old = await readAaveV3PositionFromChain(HOLDER);
+  assert.deepEqual([old.chainStale, old.emode?.lt], [false, 0.93]);
+  // Some endpoints answer a revert with their own code and no data.
+  chain({
+    ...inMode,
+    "getEModeCategoryCollateralBitmap(uint8)": { failed: { code: -32000, message: "execution reverted" } },
+  });
+  assert.equal((await readAaveV3PositionFromChain(HOLDER)).emode?.lt, 0.93);
+  // The endpoint failed on a Pool that has the getter: the account is not read.
+  for (const failed of [
+    { code: -32603, message: "Internal error" },
+    { code: -32000, message: "request timed out" },
+  ]) {
+    chain({ ...inMode, "getEModeCategoryCollateralBitmap(uint8)": { failed } });
+    assert.equal((await readAaveV3PositionFromChain(HOLDER)).chainStale, true, failed.message);
+  }
 });

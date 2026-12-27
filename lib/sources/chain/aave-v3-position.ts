@@ -17,6 +17,7 @@
 
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi, getAddress } from "viem";
+import { answeredRevert } from "./revert";
 import { chainClient } from "./rpc";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { AAVE_V3_POOL, V3_LT_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
@@ -241,7 +242,12 @@ export async function readAaveV3PositionFromChain(
       ) =>
         client
           .readContract({ address: poolAddr, abi: EMODE_ABI, functionName: fn, args: [userEModeId], ...blockOpt })
-          .catch(() => null);
+          // Only a revert is the Pool's answer that it has no such getter; any
+          // other failure is a failed read.
+          .catch((err: unknown) => {
+            if (answeredRevert(err)) return null;
+            throw err;
+          });
 
       emodeBitmap = (await readCat("getEModeCategoryCollateralBitmap")) as bigint | null;
       if (emodeBitmap != null) {
@@ -552,7 +558,8 @@ async function chainCollateralSplitInputs(
           lt: (cfg.result as { liquidationThreshold: number }).liquidationThreshold / PRECISION_BPS,
           bitmap: bitmap.result as bigint,
         });
-      else if (legacy.status === "success")
+      // A bitmap that failed without a revert is unread, on any generation.
+      else if (bitmap.status === "failure" && answeredRevert(bitmap.error) && legacy.status === "success")
         emode.set(id, {
           lt: (legacy.result as { liquidationThreshold: number }).liquidationThreshold / PRECISION_BPS,
           bitmap: null,
