@@ -24,6 +24,7 @@ import { eventImage } from "@/lib/share/event-image";
 import { alchemixEventPageDescription } from "@/lib/alchemix/explorer";
 import { alchemixEventSentence } from "@/lib/alchemix/event-sentence";
 import { AlchemixPositionView } from "@/components/protocol/alchemix/position-view";
+import { RouteNotFound } from "@/components/shared/route-not-found";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -114,9 +115,19 @@ export async function AlchemixPositionPage({
     );
   }
   const tail = await loadAlchemistPositionTail(deployment.chainId, lineKey, tokenId);
-  // Only an ANSWERED backend with no such position reaches this. A read that
-  // failed leaves `missing` false, and the page renders what it has.
-  if (tail.missing || !tail.position || !tail.events) notFound();
+  // Only an ANSWERED backend with no such position is a 404.
+  if (tail.missing) notFound();
+  if (!tail.position || !tail.events)
+    return (
+      <RouteNotFound
+        session={deployment.session}
+        heading="This position could not be read just now"
+        backHref={deployment.basePath}
+        backLabel="Browse Alchemix positions"
+      >
+        The backend did not answer in time. The position may well exist; reloading the page reads it again.
+      </RouteNotFound>
+    );
 
   // The current figures, read at render. Best-effort and separate from the
   // tail: earmarked accrues every block, so this is where a CURRENT figure can

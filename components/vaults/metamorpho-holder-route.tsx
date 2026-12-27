@@ -70,10 +70,16 @@ import { vaultSharePriceProv } from "@/lib/morpho-base/vault-provenance";
 import { sectionPositionMetadata } from "@/lib/shared/page-metadata";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
 import { PAGE_LINK } from "@/lib/shared/ui-grammar";
-import { metaMorphoFactoryAddress, metaMorphoRosterEntry, type MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
+import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
+import {
+  loadMetaMorphoVaultRoster,
+  metaMorphoFactoryAddress,
+  metaMorphoRosterEntry,
+  type MetaMorphoChainId,
+} from "@/lib/metamorpho/vault-roster";
 import { metaMorphoSession } from "@/components/vaults/metamorpho-vault-route";
 import { resolveHolder } from "@/lib/morpho-base/vault-holder";
-import { metaMorphoVaultHref, metaMorphoVaultsListingHref } from "@/lib/vaults/routes";
+import { metaMorphoVaultHref, metaMorphoVaultRosterHref, metaMorphoVaultsListingHref } from "@/lib/vaults/routes";
 import { loadMorphoBaseVault, type MorphoBaseVaultResponse } from "@/lib/sources/chain/morpho-base-vault";
 import { loadMorphoBaseVaultTimelineWithTail } from "@/lib/sources/chain/morpho-base-vault-timeline";
 import { fetchVaultTail, putVaultTail } from "@/lib/api/fetch-vault-tail";
@@ -441,7 +447,17 @@ export async function MetaMorphoHolderRoute({ chainId, params }: Props & { chain
   // event's card beside the shared column, nothing else.
   const onEventPage = eventId != null;
   const address = vault.toLowerCase();
-  if (!(await metaMorphoRosterEntry(chainId, address))) notFound();
+  if (!(await metaMorphoRosterEntry(chainId, address))) {
+    const roster = await loadMetaMorphoVaultRoster(chainId);
+    if (roster.source === "served") notFound();
+    return (
+      <VaultRosterUnread
+        session={metaMorphoSession(chainId)}
+        backHref={metaMorphoVaultRosterHref(chainId)}
+        censusBlock={roster.censusBlock}
+      />
+    );
+  }
 
   const typed = decodeURIComponent(holder);
   const lookup = await resolveHolder(typed);

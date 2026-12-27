@@ -41,8 +41,14 @@ import { MorphoBaseVaultPage as MorphoBaseVaultPageView } from "@/components/vau
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { RailHeader } from "@/components/shared/rail-header";
 import { chainMeta } from "@/lib/shared/chains";
-import { metaMorphoFactoryAddress, metaMorphoRosterEntry, type MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
-import { metaMorphoVaultHref } from "@/lib/vaults/routes";
+import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
+import {
+  loadMetaMorphoVaultRoster,
+  metaMorphoFactoryAddress,
+  metaMorphoRosterEntry,
+  type MetaMorphoChainId,
+} from "@/lib/metamorpho/vault-roster";
+import { metaMorphoVaultHref, metaMorphoVaultRosterHref } from "@/lib/vaults/routes";
 import { loadMorphoBaseVault } from "@/lib/sources/chain/morpho-base-vault";
 import { loadVaultCensusRow } from "@/lib/vaults/census-read";
 import { loadVaultPageSeries } from "@/lib/vaults/yield-read";
@@ -98,7 +104,17 @@ export async function MetaMorphoVaultRoute({
 }: MetaMorphoVaultParams & { chainId: MetaMorphoChainId }) {
   const { vault } = await params;
   const address = vault.toLowerCase();
-  if (!(await metaMorphoRosterEntry(chainId, address))) notFound();
+  if (!(await metaMorphoRosterEntry(chainId, address))) {
+    const roster = await loadMetaMorphoVaultRoster(chainId);
+    if (roster.source === "served") notFound();
+    return (
+      <VaultRosterUnread
+        session={metaMorphoSession(chainId)}
+        backHref={metaMorphoVaultRosterHref(chainId)}
+        censusBlock={roster.censusBlock}
+      />
+    );
+  }
 
   // `?holder=` names a POSITION, and a position has a path. The form on this
   // page is a native GET, so this is where its submit lands; it is sent on to

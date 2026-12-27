@@ -55,13 +55,14 @@ import { computeVaultPositionEconomics } from "@/lib/aave-vaults/position-econom
 import { sectionPositionMetadata } from "@/lib/shared/page-metadata";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
-import { yearnVaultHref } from "@/lib/vaults/routes";
+import { yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
 import { resolveYearnVaultHolder } from "@/lib/yearn/vault-holder";
 import { loadYearnEthereumVault } from "@/lib/sources/chain/yearn-ethereum-vault";
 import type { YearnVaultResponse } from "@/lib/sources/chain/yearn-ethereum-vault";
 import { loadYearnEthereumVaultTimeline } from "@/lib/sources/chain/yearn-ethereum-vault-timeline";
 import { YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
-import { isYearnRosterVault, yearnRosterEntry } from "@/lib/yearn/vault-roster";
+import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
+import { isYearnRosterVault, loadYearnVaultRoster, yearnRosterEntry } from "@/lib/yearn/vault-roster";
 import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { VaultHealthSection } from "@/components/vaults/vault-health-section";
@@ -342,7 +343,11 @@ export default async function YearnVaultHoldingPage({ params }: Props) {
   const address = vault.toLowerCase();
   // Catalogue membership is the served set, exactly as on the factsheet: a miss
   // means "not in this census", never "not a Yearn V3 vault".
-  if (!(await isYearnRosterVault(address))) notFound();
+  if (!(await isYearnRosterVault(address))) {
+    const roster = await loadYearnVaultRoster();
+    if (roster.source === "served") notFound();
+    return <VaultRosterUnread session="yearn" backHref={yearnVaultRosterHref()} censusBlock={roster.censusBlock} />;
+  }
 
   const typed = decodeURIComponent(holder);
   const lookup = await resolveYearnVaultHolder(typed);
