@@ -64,11 +64,13 @@ const without = (o, k) => Object.fromEntries(Object.entries(o).filter(([n]) => n
 
 test("an escrow's value needs all three of the pool's totals", async () => {
   chain(POOL);
-  const [whole] = await resolveMapleCustodyHoldings(HOLDER);
+  const { holdings, unread } = await resolveMapleCustodyHoldings(HOLDER);
+  const [whole] = holdings;
+  assert.deepEqual(unread, []);
   assert.deepEqual([whole.shares, whole.exitValue, whole.supplyShare, whole.exitRate], [50, 55, 0.25, 1.1]);
   for (const k of ["totalAssets()", "unrealizedLosses()", "totalSupply()"]) {
     chain(without(POOL, k));
-    const [h] = await resolveMapleCustodyHoldings(HOLDER);
+    const [h] = (await resolveMapleCustodyHoldings(HOLDER)).holdings;
     assert.equal(h.shares, 50, k);
     assert.equal(h.exitValue, null, k);
     assert.equal(h.supplyShare, k === "totalSupply()" ? null : 0.25, k);
@@ -78,7 +80,7 @@ test("an escrow's value needs all three of the pool's totals", async () => {
 
 test("shares stay stated where the exit rate was not read", async () => {
   chain(without(POOL, "convertToExitAssets(uint256)"));
-  const [h] = await resolveMapleCustodyHoldings(HOLDER);
+  const [h] = (await resolveMapleCustodyHoldings(HOLDER)).holdings;
   assert.deepEqual([h.shares, h.exitValue, h.exitRate, h.raw.exitRate], [50, 55, null, null]);
 });
 
@@ -87,6 +89,15 @@ const ACCOUNT = {
   "getUserAccountData(address)": word(100n, 50n, 0n, 8000n, 7500n, 2n * 10n ** 18n),
   "getUserConfiguration(address)": word(0n),
 };
+
+test("a pool whose balance did not answer is named, and one read at zero is not", async () => {
+  chain(without(POOL, "balanceOf(address)"));
+  assert.deepEqual(await resolveMapleCustodyHoldings(HOLDER), { holdings: [], unread: ["syrupUSDC", "syrupUSDT"] });
+  chain({ ...POOL, "balanceOf(address)": word(0n) });
+  assert.deepEqual(await resolveMapleCustodyHoldings(HOLDER), { holdings: [], unread: [] });
+  test.mock.method(globalThis, "fetch", async () => new Response("", { status: 503 }));
+  assert.deepEqual((await resolveMapleCustodyHoldings(HOLDER)).unread, ["syrupUSDC", "syrupUSDT"]);
+});
 
 test("an Aave V3 account whose e-mode was not read is a failed read", async () => {
   chain({ ...ACCOUNT, "getUserEMode(address)": word(0n) });

@@ -73,7 +73,7 @@ import type { FolderMembersReader } from "@/lib/shared/folder-members";
 import { DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
-import { maplePoolOf } from "@/lib/maple/asset-catalog";
+import { MAPLE_POOLS, maplePoolOf } from "@/lib/maple/asset-catalog";
 import { poolExitRateProv } from "@/lib/maple/event-provenance";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
@@ -81,7 +81,8 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { getCcipEscrow, getProtocolContract, type GrowthepieLabel } from "@/lib/shared/known-infrastructure";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { MapleCustodyCard } from "@/components/protocol/maple/maple-custody-card";
-import type { MapleCustodyHolding } from "@/lib/sources/chain/maple-custody";
+import type { MapleCustody } from "@/lib/sources/chain/maple-custody";
+import { listWords } from "@/lib/shared/flows-sum";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { maplePositionToMarkdown } from "@/lib/maple/position-to-markdown";
@@ -147,17 +148,18 @@ export default function MaplePositionView({
   // lender: the listing leaves it out and the position card never renders for
   // it, so the page opens by saying what the address is.
   const protocolContract = getProtocolContract(wallet, MAINNET_CHAIN_ID);
-  const [custody, setCustody] = useState<MapleCustodyHolding[] | null>(null);
+  const [custody, setCustody] = useState<MapleCustody | null>(null);
 
   useEffect(() => {
     if (!wallet || !getCcipEscrow(wallet)) return;
     (async () => {
+      const notRead: MapleCustody = { holdings: [], unread: MAPLE_POOLS.map((p) => p.symbol) };
       try {
         const res = await fetch(`/api/chain/maple/custody?address=${wallet}`);
-        const data = res.ok ? await res.json() : { holdings: [] };
-        setCustody(Array.isArray(data.holdings) ? data.holdings : []);
+        const data = res.ok ? await res.json() : null;
+        setCustody(Array.isArray(data?.holdings) && Array.isArray(data?.unread) ? data : notRead);
       } catch {
-        setCustody([]); // RPC down — the identity card carries the page alone.
+        setCustody(notRead);
       }
     })();
   }, [wallet]);
@@ -502,8 +504,8 @@ export default function MaplePositionView({
   // The custody view — the factual page for a bridge escrow address. The
   // identity card states what the contract is and links the verified source;
   // the custody card beneath it carries what the escrow holds in the pool,
-  // every figure traced to its own chain read. When the chain read degrades,
-  // the identity card carries the page alone — no untraced figure renders.
+  // every figure traced to its own chain read, and a line names what was not
+  // read.
   if (infra) {
     return (
       <div className="py-8 space-y-6">
@@ -524,7 +526,14 @@ export default function MaplePositionView({
             transfers, with this escrow named as the counterparty.
           </p>
         </ContractIdentityCard>
-        {custody != null && custody.length > 0 && <MapleCustodyCard infra={infra} wallet={wallet} holdings={custody} />}
+        {custody != null && custody.holdings.length > 0 && (
+          <MapleCustodyCard infra={infra} wallet={wallet} holdings={custody.holdings} />
+        )}
+        {custody != null && custody.unread.length > 0 && (
+          <p className="text-sm text-rb-500" data-custody-unread="">
+            The {listWords(custody.unread)} this contract holds was not read. Reload to try again.
+          </p>
+        )}
         <ProvInspectorLayer />
       </div>
     );

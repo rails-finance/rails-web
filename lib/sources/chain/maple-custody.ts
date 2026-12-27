@@ -13,8 +13,8 @@
 // (lib/maple/exit-value.ts) — BigInt over the raw aggregates, never the
 // quantized one-share rate re-multiplied.
 //
-// Degrades to an empty array when RPC is unset/down — the custody card simply
-// does not render, and the infra identity card carries the page alone.
+// A pool whose balance did not answer is named in `unread`, every pool when RPC
+// is unset or down, and the page says so.
 //
 // Reads through rails-server's head routes first (headReadsClient), the chain
 // only where they cannot answer.
@@ -75,15 +75,23 @@ export interface MapleCustodyHolding {
 
 const toNum = (v: bigint, decimals: number): number => Number(v) / 10 ** decimals;
 
-/** The holder's per-pool custody holdings — only pools where the balance
- *  resolved AND is non-zero. Empty when RPC is unavailable. */
-export async function resolveMapleCustodyHoldings(holder: string): Promise<MapleCustodyHolding[]> {
+/** What an escrow holds: the pools it has shares in, and the share tokens
+ *  whose balance was not read. */
+export interface MapleCustody {
+  holdings: MapleCustodyHolding[];
+  unread: string[];
+}
+
+/** The holder's custody per pool; a pool read at zero is in neither list. */
+export async function resolveMapleCustodyHoldings(holder: string): Promise<MapleCustody> {
   const out: MapleCustodyHolding[] = [];
+  const unread: string[] = [];
+  const allUnread = (): MapleCustody => ({ holdings: [], unread: MAPLE_POOLS.map((p) => p.symbol) });
   let client: ReturnType<typeof alchemyClient>;
   try {
     client = headReadsClient("maple-custody");
   } catch {
-    return out; // ALCHEMY_URL unset — the identity card carries the page.
+    return allUnread(); // ALCHEMY_URL unset.
   }
 
   try {
@@ -115,6 +123,7 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
       const [balance, totalAssets, totalSupply, unrealizedLosses, exit] = res
         .slice(i * CALLS_PER_POOL, (i + 1) * CALLS_PER_POOL)
         .map(val);
+      if (balance == null) unread.push(p.symbol);
       if (balance == null || balance <= BigInt(0)) return;
       out.push({
         pool: p.key,
@@ -140,8 +149,8 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
       });
     });
   } catch {
-    return out;
+    return allUnread();
   }
 
-  return out;
+  return { holdings: out, unread };
 }

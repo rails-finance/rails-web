@@ -18,8 +18,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Not a known infrastructure address" }, { status: 404 });
   }
   try {
-    const holdings = await resolveMapleCustodyHoldings(address);
-    return NextResponse.json({ holdings });
+    return NextResponse.json(await resolveMapleCustodyHoldings(address));
   } catch (error) {
     console.error("Error loading Maple custody state from chain:", error);
     const message = publicErrorMessage(error, "Failed to load custody state");
