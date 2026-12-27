@@ -2,7 +2,7 @@
 // mapped with the family-agnostic `eventCardModel`. An event inside a group is
 // not among those rows, and falls back to the static roster card.
 
-import { asV3Market } from "@/lib/aave-v3/asset-catalog";
+import { AAVE_V3_MARKETS, DEFAULT_V3_MARKET } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3EventTail } from "@/lib/aave-v3/position-page-data";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
@@ -30,11 +30,13 @@ export default async function Image({ params }: Props) {
     unread: ADDRESS.test(raw) ? eventCardFromId(decoded, card) : null,
     load: async () => {
       if (!ADDRESS.test(raw)) return null;
-      // A plain `/…/event/<id>` unfurl carries no `?market=` — Core is what
-      // that link means, the same rule the position card's own image takes.
-      const event = (await loadAaveV3EventTail(wallet, asV3Market(null), false, decoded)).event?.event;
-      if (!event) return null;
-      return eventCardModel(event, card);
+      // The image's address carries no `?market=`, and the event is in one
+      // market alone: Core, else the others in turn.
+      for (const { key, name } of AAVE_V3_MARKETS) {
+        const event = (await loadAaveV3EventTail(wallet, key, false, decoded)).event?.event;
+        if (event) return eventCardModel(event, key === DEFAULT_V3_MARKET ? card : { ...card, market: name });
+      }
+      return null;
     },
   });
 }

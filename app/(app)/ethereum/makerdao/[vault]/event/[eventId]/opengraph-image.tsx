@@ -9,6 +9,7 @@
 // rather than by "the served window" is a later phase.
 
 import { loadMakerVaultTail } from "@/lib/makerdao/position-page-data";
+import { makerdaoOwedFlows } from "@/lib/makerdao/owed-flows";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventImage } from "@/lib/share/event-image";
@@ -39,7 +40,7 @@ export default async function Image({ params }: Props) {
       const tail = await loadMakerVaultTail(vault);
       const event = tail.events?.find((e) => e.id === decoded);
       if (!event) return null;
-      return eventCardModel(event, { session: "makerdao", subject: shortSubject(vault) });
+      return eventCardModel(makerdaoOwedFlows(event), { session: "makerdao", subject: shortSubject(vault) });
     },
   });
 }
