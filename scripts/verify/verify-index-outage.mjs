@@ -6,9 +6,10 @@
 // 200 and draw no error page (Next's or ours, `[data-page-error]`).
 //
 //   EXPECT=down  the server's RAILS_API_URL points at a closed port: each page
-//                draws the index notice (`[data-index-down]`) with its text.
-//                Use a dev server: `next start` serves the home page as built,
-//                with the api up, so it draws no notice and "home" fails falsely.
+//                draws the index notice (`[data-index-down]`) with its text,
+//                but the home page, which draws none (ui-jobs 1040): its
+//                directory's heading drops the position count, or keeps the
+//                count it was built with under `next start`.
 //   EXPECT=up    (default) the api answers: no page draws the notice.
 //
 // The listing and the position page draw the notice only after the client's
@@ -27,7 +28,7 @@ const WALLET = "0xc593352eefa7c45863525a3194870929fd6f5948";
 const PAGES = [
   ["position", `/ethereum/aave-v3/${WALLET}`, "The index did not answer. Retry"],
   ["listing", "/ethereum/aave-v3", "The index did not answer. Retry"],
-  ["home", "/", "The index did not answer. Retry"],
+  ["home", "/", null],
   ["wallet", `/wallet/${WALLET}`, "The index did not answer. Retry"],
   ["vaults", "/vaults", "The index did not answer; the figures below are read from the chain."],
   ...[
@@ -77,6 +78,7 @@ const SETTLE_MS = 20_000;
 const PAUSED = PAGES.filter(([, path]) => !shownRoute(path));
 if (PAUSED.length)
   console.log(pausedReason(`skipped ${PAUSED.length} page(s) (${PAUSED.map(([kind]) => kind).join(", ")})`));
+const HOME_HEADING = /^Explore ([1-9][\d,]* )?positions across .+ DeFi$/;
 const SHOWN_PAGES = PAGES.filter(([, path]) => shownRoute(path));
 
 const browser = await chromium.launch();
@@ -89,7 +91,7 @@ for (const [i, [kind, path, text]] of SHOWN_PAGES.entries()) {
   const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 120_000 });
   const status = res?.status() ?? 0;
   if (status !== 200) problems.push(`answered ${status}`);
-  if (EXPECT === "down") {
+  if (EXPECT === "down" && text) {
     await page.waitForSelector("[data-index-down]", { timeout: SETTLE_MS }).catch(() => {});
   } else {
     await page.waitForLoadState("networkidle", { timeout: SETTLE_MS }).catch(() => {});
@@ -99,7 +101,14 @@ for (const [i, [kind, path, text]] of SHOWN_PAGES.entries()) {
   // Next's dev overlay and its default error page both render the h1 class;
   // dev pages carry it in a style tag only, so the element count is the test.
   if (errorPage > 0) problems.push("drew an error page");
-  if (EXPECT === "down" && !notices.includes(text))
+  if (kind === "home") {
+    const heading = await page.$$eval("[data-home-directory-heading]", (els) =>
+      els.map((e) => e.textContent).join("|"),
+    );
+    if (!HOME_HEADING.test(heading)) problems.push(`the directory's heading reads ${JSON.stringify(heading)}`);
+    if (EXPECT === "down" && notices.length > 0) problems.push(`drew a notice: ${JSON.stringify(notices)}`);
+  }
+  if (EXPECT === "down" && text && !notices.includes(text))
     problems.push(`no notice "${text}" (saw ${JSON.stringify(notices)})`);
   if (EXPECT === "up" && notices.length > 0)
     problems.push(`drew the notice with the api up: ${JSON.stringify(notices)}`);
