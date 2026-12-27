@@ -1144,11 +1144,9 @@ await page.close();
 
 // ── 4. vault 16745 — the chain-confirmation demonstration ──────────────────
 
-// 118 rows against a 50-row window, so the window is grown before anything is
-// counted: at rest the page draws only the rate-step rows whose anchors fall
-// in the newest 50 rows, while the pill counts all of them. Note the order —
-// the wantNotes poll would spend its whole budget waiting for rows the window
-// is holding back. The live row, as on 28699, follows the fee now against the
+// 118 rows, which the page may draw in part, so the whole list is drawn before
+// any row is counted. The count is read first: it states every note, drawn or
+// not. The live row, as on 28699, follows the fee now against the
 // fee at the vault's last event, which its newest stretch ends at.
 const live16745 = (await api("/api/chain/makerdao/vault/16745")).state;
 const flatLive16745 = near(live16745.stabilityFeeApr * 100, STRETCHES_16745.at(-1)[3], 0.01);
@@ -1194,11 +1192,14 @@ check(
     (run16745?.members ?? []).some((m) => m.fromBlock === last16745.fromBlock && m.toBlock === last16745.toBlock),
   newest16745 ?? `not found in: ${hist16745.join(", ")}`,
 );
+const newestMerged = MERGED_16745.at(-1);
 const opened16745 = await openNotes(page16745);
 const newestText = run16745 ? noteText(opened16745, run16745.fromBlock, run16745.toBlock) : null;
 check(
-  "4c. that row reads 7.00% → 10.50% on the page — the confirmed fee at its last member's touch",
-  newestText != null && newestText.includes(ratePct(0.07)) && newestText.includes(ratePct(0.105)),
+  `4c. that row reads ${ratePct(newestMerged.fromPct / 100)} → ${ratePct(newestMerged.toPct / 100)} on the page — the confirmed fee at its last member's touch`,
+  newestText != null &&
+    newestText.includes(ratePct(newestMerged.fromPct / 100)) &&
+    newestText.includes(ratePct(newestMerged.toPct / 100)),
   newestText ? newestText.slice(0, 140) : "note not found once opened",
 );
 // The two-step run 15,582,694 → 19,214,177 (1.50% → 6.74%): the stat states the
