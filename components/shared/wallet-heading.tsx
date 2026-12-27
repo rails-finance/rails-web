@@ -459,6 +459,8 @@ function NewPositionHeading({
                   {title.menu}
                 </div>
               )}
+              {/* Where the share panel opens (tools-menu.tsx). */}
+              {title.kind === "position" && title.menu && <div data-heading-part="" />}
             </div>
           ) : h.reserve ? (
             <div

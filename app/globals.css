@@ -3319,19 +3319,19 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 }
 
 /* A figure too long for its flank on a timeline row (spine-column.tsx
-   `PillFlank`): the amount stays whole and in view. The token's name goes under
+   `PillFlank`; a rate's pill keeps its line): the amount stays whole and in view. The token's name goes under
    the amount where the two do not fit on one line. A left figure may reach 1rem
    past the row's edge first, inside the page's margin; from 640px a right one
    widens its own row's drawing, so the word stands clear of it. */
 .spine-row > .spine-cell .spine-pill-grid > :not(:nth-child(3n + 2)) > span {
   min-width: 0;
 }
-.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:has(> .text-xs) {
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:not([data-spine-rate]):has(> .text-xs) {
   display: block;
   line-height: 0.875rem;
   white-space: normal;
 }
-.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap > .text-xs {
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:not([data-spine-rate]) > .text-xs {
   display: inline-block;
   line-height: inherit;
 }
@@ -3669,6 +3669,13 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   position: relative;
   left: calc(-8px * var(--stack-met, 0));
 }
+/* The share panel, under the last row (components/shared/tools-menu.tsx). */
+[data-heading-part] {
+  position: absolute;
+  inset: 100% 0 auto;
+  --strip-l: var(--stack-l);
+  --strip-r: var(--stack-r);
+}
 [data-stack-run] {
   flex: none;
   height: var(--stack-run, 0px);
@@ -3792,6 +3799,30 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
 }
+/* A part open under either (components/shared/strip-part.tsx) stands on the
+   page's colour, and the bar over it turns solid with it; the line under the
+   bar moves to the part's foot. */
+[data-pane-strip][data-strip-open] > [data-strip-ground]::before,
+[data-header-compact] [data-heading-open] > [data-stack-ground].header-glass::before {
+  background-color: var(--glass-color);
+}
+[data-header-compact] [data-heading-open] > [data-stack-ground].header-glass::before {
+  border-color: transparent;
+}
+[data-part-ground] {
+  position: relative;
+}
+[data-part-ground]::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--strip-r, 0px) 1px var(--strip-l, 0px);
+  z-index: -1;
+  background-color: var(--glass-color);
+}
+[data-heading-part] [data-part-open]::before {
+  bottom: 0;
+  border-bottom: 1px solid var(--glass-edge);
+}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--glass-color);
@@ -3829,6 +3860,9 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+[data-heading-part] [data-strip-part-scroll] {
+  max-height: calc(100dvh - var(--header-stuck-h, 9rem) - 1rem);
 }
 body:has([data-event-dock]) [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);

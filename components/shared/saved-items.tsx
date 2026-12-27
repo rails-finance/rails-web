@@ -145,6 +145,7 @@ export function SavePositionRow({
       title={saved ? "Remove from saved" : `Save ${noun}`}
       subtitle={saved ? savedName(saved) : `Keep it in your saved ${noun}s`}
       item="save-position"
+      group="save"
       onClick={toggle}
     />
   );

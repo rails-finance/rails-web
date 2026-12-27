@@ -114,6 +114,7 @@ export function FirstViewMenuRows({
       {key && (
         <ToolsMenuItem
           icon={<Bookmark size={16} fill={saved ? "currentColor" : "none"} />}
+          group="save"
           title={saved ? "Saved" : `Save this ${said}`}
           subtitle={saved ? `Press to remove it from your saved ${said}s` : `Keep it in your saved ${said}s`}
           onClick={toggle}

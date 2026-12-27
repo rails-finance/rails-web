@@ -311,8 +311,8 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       put(f, "--stack-lift", `${lift}px`);
       put(r, "--stack-h", `${stack}px`);
       const { left, right } = r.getBoundingClientRect();
-      put(g, "--stack-l", `${-left}px`);
-      put(g, "--stack-r", `${right - root.clientWidth}px`);
+      put(r, "--stack-l", `${-left}px`);
+      put(r, "--stack-r", `${right - root.clientWidth}px`);
       place();
     };
     let frame = 0;

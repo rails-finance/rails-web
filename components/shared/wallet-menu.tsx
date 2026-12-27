@@ -72,6 +72,7 @@ export function WalletToolRows({ wallet, bookmark = true }: { wallet: string; bo
       {bookmark && (
         <ToolsMenuItem
           icon={<Bookmark size={16} fill={fav ? "currentColor" : "none"} />}
+          group="save"
           title={fav ? "Saved" : "Save wallet"}
           subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
           onClick={() => setFav(toggleBookmark(wallet, name))}
@@ -254,6 +255,7 @@ export function WalletMenu({
       {bookmark && (
         <ToolsMenuItem
           icon={<Bookmark size={16} fill={fav ? "currentColor" : "none"} />}
+          group="save"
           title={fav ? "Saved" : "Save wallet"}
           subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
           onClick={() => setFav(toggleBookmark(wallet, name))}

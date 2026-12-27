@@ -448,7 +448,7 @@ console.log("[the heading on a page with no strip]");
     if (width < 768) {
       check(got.free, `${at}: the heading does not stick`);
       check(
-        got.rows.every((y) => y <= 0) && got.profile <= 0,
+        got.rows.every((y) => y <= 0) && got.profile != null && got.profile <= 0,
         `${at}: the heading and the profile control have scrolled away (${got.rows}, ${got.profile})`,
       );
       check(got.spare <= 1, `${at}: no room is left under the page (${got.spare}px)`);

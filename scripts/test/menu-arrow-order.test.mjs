@@ -10,7 +10,8 @@ const positions = readFileSync(new URL("../../components/shared/wallet-positions
 
 test("moveFocus leaves out disabled and aria-disabled rows", () => {
   const body = tools.slice(tools.indexOf("export function moveFocus"), tools.indexOf("export function ToolsMenu("));
-  const selector = body.match(/querySelectorAll<HTMLElement>\(\s*'([^']+)'/)?.[1];
+  assert.match(body, /querySelectorAll<HTMLElement>\(MENU_ROWS\)/);
+  const selector = tools.match(/const MENU_ROWS =\s*'([^']+)'/)?.[1];
   assert.ok(selector, "selector found");
   for (const role of ["menuitem", "menuitemcheckbox"]) {
     const part = selector.split(", ").find((s) => s.startsWith(`[role="${role}"]`));

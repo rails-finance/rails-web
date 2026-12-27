@@ -894,9 +894,15 @@ function Sheet<F>({
     );
     const notes = new Set([shownDim, ...(openDim ? [openDim] : beside)].flatMap((d) => d?.panelNote ?? []));
     const count = (shownDim ? (wideType ? 2 : 1) : 0) + (rest ? 1 : 0) + (extra ? 1 : 0);
-    const columns = ["", "", "@lg:grid-cols-2", "@lg:grid-cols-2 @3xl:grid-cols-3", "@lg:grid-cols-2 @3xl:grid-cols-4"][
-      count
-    ];
+    // A long list in two columns takes two of three, and of four only where four
+    // hold its labels whole; until then what is beside it stacks in the third.
+    const columns = [
+      "",
+      "",
+      "@lg:grid-cols-2",
+      "@lg:grid-cols-2 @3xl:grid-cols-3",
+      "@lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4",
+    ][count];
     return createPortal(
       <div
         ref={panelRef}
@@ -913,7 +919,7 @@ function Sheet<F>({
         <div className={`grid gap-x-10 gap-y-5 ${columns}`}>
           {shownDim && <div className={`min-w-0 ${wideType ? "@3xl:col-span-2" : ""}`}>{optionsInPlace}</div>}
           {shownDim ? (
-            <div className="flex min-w-0 flex-col gap-5 @3xl:contents">
+            <div className={`flex min-w-0 flex-col gap-5 ${count === 4 ? "@5xl:contents" : "@3xl:contents"}`}>
               {rest && <div className="min-w-0">{rest}</div>}
               {extraSection}
             </div>
@@ -1553,11 +1559,21 @@ function SheetOption({
         </span>
       )}
       {opt.icon && <span className="shrink-0 flex items-center">{opt.icon}</span>}
-      <span className={`flex-1 truncate ${onOnly ? "pr-16" : ""}`}>
+      <span className={`flex-1 truncate ${onOnly ? "[@media(hover:none)]:pr-16" : ""}`}>
         {opt.label}
         {opt.suffix && <span className="ml-1.5 inline-flex align-middle">{opt.suffix}</span>}
       </span>
-      {opt.meta && <span className={`shrink-0 text-xs tabular-nums ${INK.secondary}`}>{opt.meta}</span>}
+      {opt.meta && (
+        <span
+          className={`shrink-0 text-xs tabular-nums ${INK.secondary} ${
+            onOnly && !last
+              ? "min-w-7 text-right transition-opacity [@media(hover:hover)]:group-has-[:focus-visible]/only:opacity-0 [@media(hover:hover)]:group-hover/only:opacity-0"
+              : ""
+          }`}
+        >
+          {opt.meta}
+        </span>
+      )}
     </button>
   );
   if (!onOnly) return row;
@@ -1565,12 +1581,13 @@ function SheetOption({
     <div className="group/only relative">
       {row}
       {!last && (
-        // Quiet until the row is hovered or focused; always there on touch.
+        // In the count's place while the row is hovered or focused, so the label
+        // has the row's room; always there on touch, beside the count.
         <button
           type="button"
           onClick={onOnly}
           aria-label={`Only ${opt.label}`}
-          className="absolute inset-y-0 right-11 rounded px-2 text-xs font-medium text-rb-500 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 group-focus-within/only:opacity-100 group-hover/only:opacity-100 [@media(hover:hover)]:opacity-0"
+          className="absolute inset-y-0 right-0 rounded text-xs [@media(hover:none)]:right-11 [@media(hover:none)]:px-2 font-medium text-rb-500 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 group-has-[:focus-visible]/only:opacity-100 group-hover/only:opacity-100 [@media(hover:hover)]:opacity-0"
           data-filter-sheet-only={opt.value}
         >
           Only
