@@ -101,12 +101,15 @@ const PAGES = [
 
 const { check, skip, end } = tally();
 
-/** Runs in the page: whether a position figure holds a number. One still
- *  waiting, or "—" where its read failed, holds none. */
+/** Runs in the page: whether a position figure's value holds a number. The
+ *  value is the figure's second child, after its label and the label's tip,
+ *  less any tip or screen-reader text inside it. One still waiting, or "—"
+ *  where its read failed, holds none. */
 const statesFigure = () =>
   [...document.querySelectorAll("[data-first-view-figure], [data-topline-figure], [data-card-head]")].some((el) => {
-    const label = el.getAttribute("data-first-view-figure") ?? el.getAttribute("data-topline-figure") ?? "";
-    return /\d/.test((el.textContent ?? "").replace(label, ""));
+    const value = el.children[1]?.cloneNode(true);
+    for (const x of value?.querySelectorAll('[role="tooltip"], .sr-only') ?? []) x.remove();
+    return /\d/.test(value?.textContent ?? "");
   });
 
 /** Load a page once, no click, and return its /api reads once the network has
