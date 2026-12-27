@@ -1845,7 +1845,9 @@ export function CombinedFlows({
             paneTab === "activity" &&
             createPortal(
               <div className="text-sm" data-pane-activity="" onMouseDown={holdSelection}>
-                {!over && <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />}
+                {(!over || model.activity?.reach) && (
+                  <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />
+                )}
                 {activityNode}
               </div>,
               activitySlot,

@@ -1,7 +1,7 @@
 "use client";
 
 // The Redemptions tab's three figures (ui-jobs 1233, a trial): the debt in
-// front of the Trove, and what the last seven days' redemptions took and how
+// front of the Trove, and what the last 30 days' redemptions took and how
 // high they reached.
 
 import { reachProv } from "./redemption-reach-prov";
@@ -16,7 +16,7 @@ import { shortDate } from "@/lib/shared/format-event";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatExact } from "@/lib/utils/format";
 
-const WEEK = 7;
+const WINDOW = 30;
 
 export function RedemptionReachHead({
   activity,
@@ -34,16 +34,16 @@ export function RedemptionReachHead({
   const reach = activity.reach;
   if (!reach) return null;
   const to = activity.to;
-  const week = activity.days.filter((d) => d.day > to - WEEK && d.day <= to);
-  const weekWord = `${shortDate((to - WEEK + 1) * 86_400)} to ${shortDate(to * 86_400)}`;
-  const redeemed = week.reduce((t, d) => t + d.amount, 0);
-  const calls = week.reduce((t, d) => t + d.count, 0);
-  const weekProv = {
-    ...activity.prov({ day: to, amount: redeemed, count: calls }, weekWord),
-    summary: `${activity.unit} redeemed on the ${collSymbol} branch from ${weekWord} (UTC), across every Trove on the branch: the sum of the _actualBoldAmount in the TroveManager's Redemption logs, before the redemption fee.`,
-    formula: "Σ _actualBoldAmount ÷ 10¹⁸ over the seven days' Redemption logs",
+  const recent = activity.days.filter((d) => d.day > to - WINDOW && d.day <= to);
+  const windowWord = `${shortDate((to - WINDOW + 1) * 86_400)} to ${shortDate(to * 86_400)}`;
+  const redeemed = recent.reduce((t, d) => t + d.amount, 0);
+  const calls = recent.reduce((t, d) => t + d.count, 0);
+  const windowProv = {
+    ...activity.prov({ day: to, amount: redeemed, count: calls }, windowWord),
+    summary: `${activity.unit} redeemed on the ${collSymbol} branch from ${windowWord} (UTC), across every Trove on the branch: the sum of the _actualBoldAmount in the TroveManager's Redemption logs, before the redemption fee. The count is the number of logs.`,
+    formula: "Σ _actualBoldAmount ÷ 10¹⁸ over the 30 days' Redemption logs",
   };
-  const high = reachOver(reach, to, WEEK);
+  const high = reachOver(reach, to, WINDOW);
   const { debtInFront, queueDebtTotal } = queue ?? {};
   const last = [...reach.days].filter(([, d]) => d.rate != null).sort((a, b) => b[0] - a[0])[0];
   return (
@@ -76,28 +76,37 @@ export function RedemptionReachHead({
         />
         <Figure
           figure={{
-            label: "Redeemed in 7 days",
+            label: "Redeemed in 30 days",
             tip: REACH_WORDS.redeemedTip,
             value: (
-              <Prov info={weekProv} value={String(redeemed)}>
-                {redeemed === 0 ? "0" : formatCompact(redeemed)} {activity.unit}
+              <Prov info={windowProv} value={String(redeemed)}>
+                {redeemed >= 1e5 && redeemed < 999_500
+                  ? `${Math.round(redeemed / 1e3)}K`
+                  : redeemed === 0
+                    ? "0"
+                    : formatCompact(redeemed)}{" "}
+                {activity.unit}
               </Prov>
             ),
             under:
-              calls === 0
-                ? `none since ${last ? shortDate(last[0] * 86_400) : "it opened"}`
-                : `${calls} ${calls === 1 ? activity.noun[0] : activity.noun[1]}`,
+              calls === 0 ? (
+                `none since ${last ? shortDate(last[0] * 86_400) : "it opened"}`
+              ) : (
+                <Prov info={windowProv} value={String(calls)}>
+                  {calls} {calls === 1 ? activity.noun[0] : activity.noun[1]}
+                </Prov>
+              ),
           }}
         />
         <Figure
           figure={{
-            label: "Highest rate reached",
-            tip: `Over the same 7 days. ${REACH_WORDS.reachedTip}`,
+            label: "Highest rate in 30 days",
+            tip: `Over the same 30 days. ${REACH_WORDS.reachedTip}`,
             value:
               high.rate == null ? (
                 "—"
               ) : (
-                <Prov info={reachProv(collSymbol, weekWord)} value={String(high.rate)}>
+                <Prov info={reachProv(collSymbol, windowWord)} value={String(high.rate)}>
                   {ratePct(high.rate)}
                 </Prov>
               ),
@@ -107,7 +116,7 @@ export function RedemptionReachHead({
                   ? "not read"
                   : high.zombies
                     ? REACH_WORDS.whyNone.zombies
-                    : "no redemption in 7 days"
+                    : "no redemption in 30 days"
                 : ownRate != null
                   ? `this Trove pays ${ratePct(ownRate)}`
                   : undefined,
