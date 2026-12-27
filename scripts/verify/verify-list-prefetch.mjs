@@ -53,7 +53,12 @@ if (!UPSTREAM) {
 let server = 0;
 let browserReads = 0;
 let stop = null;
-const upstream = new URL(UPSTREAM);
+// The value is never printed, and an uncaught error would print it.
+const upstream = URL.canParse(UPSTREAM) ? new URL(UPSTREAM) : null;
+if (!upstream) {
+  console.log("CRASH — UPSTREAM is not a URL");
+  process.exit(2);
+}
 const proxy = http.createServer((req, res) => {
   if (++server > SERVER_MOST) stop ??= `the server made more than ${SERVER_MOST} reads for one page`;
   if (stop) return void res.writeHead(503).end();
@@ -119,6 +124,11 @@ for (const [i, p] of PAGES.entries()) {
   if (rows.length < p.least) {
     check(`${p.name}: the list is drawn`, false, `${rows.length} links; ${counts}`);
     continue;
+  }
+  // The listing is read on every request; the Assets may come from Next's cache.
+  if (i === 0 && server === 0) {
+    unread = `the server's reads bypassed the proxy: start it with RAILS_API_URL at the proxy (${counts})`;
+    break;
   }
   if (prefetches === 0) {
     unread = `${p.name}: no link prefetched at all, as on a dev server (${counts})`;

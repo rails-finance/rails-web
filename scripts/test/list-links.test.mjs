@@ -14,7 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const ROW_PIECES = {
   "components/shared/chain-truth-listing.tsx": ["ListingRowLink"],
   "components/shared/data-table/data-table.tsx": ["DataTableRowLink", "RowCover"],
-  "components/shared/event-number-pill.tsx": ["EventNumberPill"],
+  "components/shared/event-number-pill.tsx": ["NumberPill"],
   "components/shared/positions-table.tsx": null,
   "components/protocol/morpho/morpho-wallet-page.tsx": null,
   "components/protocol/pendle/pendle-wallet-view.tsx": null,
@@ -23,7 +23,8 @@ const ROW_PIECES = {
 };
 
 /** Files whose looped links are few by nature: a header's sections, a page's
- *  chains, one position's other pages. A list of rows never goes here. */
+ *  chains, one position's other pages; or a page outside the firewall's rule
+ *  (/start). A list of positions, markets or assets never goes here. */
 const SHORT = new Set([
   "app/(site)/about/page.tsx",
   "app/(app)/start/[[...path]]/page.tsx",
@@ -70,6 +71,13 @@ function prefetching(file, src, pieces = []) {
   return out;
 }
 
+/** Whether the function `name` in `file` draws a ListLink. */
+function drawsListLink(file, name) {
+  const sf = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const fn = sf.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === name);
+  return /<ListLink\b/.test(fn?.getText() ?? "");
+}
+
 const files = ["app", "components", "lib"].flatMap((d) =>
   readdirSync(path.join(ROOT, d), { recursive: true })
     .filter((f) => f.endsWith(".tsx"))
@@ -100,8 +108,8 @@ test("no list's link prefetches", () => {
   assert.deepEqual(found, [], "use ListLink (components/shared/list-link.tsx)");
 });
 
-test("every shared row piece is where this test reads it, and each short list still prefetches", () => {
+test("every shared row piece draws a ListLink where this test reads it, and each short list still prefetches", () => {
   for (const [f, names] of Object.entries(ROW_PIECES))
-    for (const n of names ?? []) assert.match(read(f), new RegExp(`function ${n}\\b`), `${f}: ${n}`);
+    for (const n of names ?? []) assert.ok(drawsListLink(f, n), `${f}: ${n} draws no ListLink`);
   for (const f of SHORT) assert.ok(prefetching(f, read(f)).length > 0, `${f} has no looped link that prefetches`);
 });
