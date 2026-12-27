@@ -675,7 +675,7 @@ async function runFixture(f) {
 // ── H — the page ───────────────────────────────────────────────────────────
 
 async function runPage(f, got) {
-  const { chromium } = await import("playwright");
+  const { chromium } = await import("./lib/browser.mjs");
   const browser = await chromium.launch();
   const id = (s) => `${s} [${f.id}]`;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 } });

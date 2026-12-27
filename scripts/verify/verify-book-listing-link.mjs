@@ -20,6 +20,7 @@
 //
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-book-listing-link.mjs
 
+import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -80,7 +81,6 @@ const expectedOpen = inEscrow
   .map((l) => l.loanId);
 const expectedDefaulted = [...defaulted].sort((a, b) => (dueAt(b) ?? 0) - (dueAt(a) ?? 0)).map((l) => l.loanId);
 
-const { chromium } = await import("playwright");
 const browser = await chromium.launch({ channel: "chrome" });
 const book = await browser.newPage();
 await book.goto(BASE + BOOK, { waitUntil: "networkidle" });

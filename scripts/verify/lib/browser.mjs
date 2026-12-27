@@ -140,7 +140,8 @@ export async function watchContext(ctx, limits = limitsFromEnv(), stop = stopRun
   await gateContext(ctx, (req) => {
     const at = where(req.url());
     const { page, loads } = from(req);
-    if (loads) return open(page, at);
+    // Until the load lands, the page it leaves can still state its own address.
+    if (loads) return open(page, { ...at, leaves: views.get(page)?.path });
     const view = views.get(page);
     if (!view || at.origin !== view.origin || !at.path.startsWith("/api/")) return true;
     if (view.api.length >= limits.api) {
@@ -172,7 +173,8 @@ export async function watchContext(ctx, limits = limitsFromEnv(), stop = stopRun
         views.delete(null);
       }
       const view = views.get(page);
-      if (view && at.origin === view.origin && at.path !== view.path) open(page, at);
+      if (view && at.path === view.path) view.leaves = null;
+      else if (view && at.origin === view.origin && at.path !== view.leaves) open(page, at);
     });
   });
 }

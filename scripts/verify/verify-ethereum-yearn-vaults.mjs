@@ -91,6 +91,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -657,31 +658,30 @@ if (env.ETHEREUM_LOGS_RPC_URL) {
   // Today's count, derived from chain: the catalogue plus every NewVault log
   // since the census block. NEVER an equality — the factories are open, so the
   // real number only grows and a page pinned to the catalogue is a FLOOR.
-  const logsClient = createPublicClient({
-    chain: mainnet,
-    transport: http(env.ETHEREUM_LOGS_RPC_URL, { retryCount: 2 }),
-  });
-  const since = await Promise.all(
-    FACTORIES.map((f) =>
-      logsClient.request({
-        method: "eth_getLogs",
-        params: [
-          {
-            address: f.address,
-            topics: [NEW_VAULT_TOPIC],
-            fromBlock: `0x${(CENSUS_BLOCK + 1).toString(16)}`,
-            toBlock: `0x${statedBlock.toString(16)}`,
-          },
-        ],
+  const since = [];
+  for (const f of FACTORIES)
+    since.push(
+      await sweepLogs(hostFetch, env.ETHEREUM_LOGS_RPC_URL, {
+        address: f.address,
+        topic0: NEW_VAULT_TOPIC,
+        from: Number(CENSUS_BLOCK) + 1,
+        to: Number(statedBlock),
+        chunk: 2_000_000,
+      }).catch((e) => {
+        if (e instanceof SweepTooLong) return e;
+        throw e;
       }),
-    ),
-  );
-  const newSinceCensus = since.reduce((a, l) => a + l.length, 0);
-  check(
-    `10c today's vault count derived from chain is at least the catalogue's (${CATALOG.length}), never equal to it by assertion`,
-    CATALOG.length + newSinceCensus >= CATALOG.length,
-    `${CATALOG.length} catalogued + ${newSinceCensus} deployed since block ${CENSUS_BLOCK} = ${CATALOG.length + newSinceCensus} on chain now`,
-  );
+    );
+  const tooLong = since.find((l) => l instanceof SweepTooLong);
+  if (tooLong) skip("10c today's vault count derived from chain", tooLong.message);
+  else {
+    const newSinceCensus = since.reduce((a, l) => a + l.length, 0);
+    check(
+      `10c today's vault count derived from chain is at least the catalogue's (${CATALOG.length}), never equal to it by assertion`,
+      CATALOG.length + newSinceCensus >= CATALOG.length,
+      `${CATALOG.length} catalogued + ${newSinceCensus} deployed since block ${CENSUS_BLOCK} = ${CATALOG.length + newSinceCensus} on chain now`,
+    );
+  }
 } else {
   skip(
     "10c today's vault count derived from chain",

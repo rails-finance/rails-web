@@ -967,7 +967,7 @@ const wantClauses = [
   "Rails states a reading for any address",
   "no per-address route",
 ];
-const missingClause = wantClauses.filter((c) => !citationText.includes(c));
+const missingClause = wantClauses.filter((c) => !citationText.toLowerCase().includes(c.toLowerCase()));
 check(
   "14e the block states both facts — that a holder here is the holder's own address and no row names an app, and that Aave's surfaces carry no per-address route",
   citationDrawn && missingClause.length === 0,

@@ -41,8 +41,8 @@ import { chromium } from "./lib/browser.mjs";
 const BASE = process.env.BASE ?? "http://localhost:3000";
 let failures = 0;
 
-// The owner's link in a position page's heading (wallet-menu.tsx).
-const OWNER_LINK = "[data-wallet-menu] a[data-wallet-dashboard-link]";
+// The owner in a position page's heading: their name or address opens their menu (wallet-menu.tsx).
+const OWNER = "[data-wallet-menu] [data-wallet-address-trigger]";
 // Both listings page at 50 rows; anything at or above this is a populated
 // listing rather than a half-painted one.
 const MIN_LISTING_ROWS = 5;
@@ -163,29 +163,29 @@ const V2_ROW = "a[href*='/ethereum/liquity-v2/trove/']";
   const troveHrefs = await rows(page, "liquity-v2 listing rows", V2_ROW, "href", MIN_LISTING_ROWS);
   const troveHref = troveHrefs[0];
 
-  // Visit a trove detail page and grab its owner address off the heading's wallet link.
+  // Visit a trove detail page and grab its owner address off the heading.
   await page.goto(`${BASE}${troveHref}`, { waitUntil: "networkidle", timeout: 240_000 });
-  const ownerTrigger = page.locator(OWNER_LINK).first();
+  const ownerTrigger = page.locator(OWNER).first();
   const ownerBtnCount = await ownerTrigger
     .waitFor({ state: "attached", timeout: 60_000 })
-    .then(() => page.locator(OWNER_LINK).count())
+    .then(() => page.locator(OWNER).count())
     .catch(() => 0);
-  ok("liquity-v2: trove detail page links its owner", ownerBtnCount > 0, `${ownerBtnCount} matched`);
+  ok("liquity-v2: trove detail page names its owner", ownerBtnCount > 0, `${ownerBtnCount} matched`);
 
-  // The five checks below all hang off that link. Skipping them quietly when it
+  // The five checks below all hang off that address. Skipping them quietly when it
   // is missing is how this file could report "1 failure" for a rot that had
   // actually disabled most of its coverage, so the absence is stated as its own
   // finding and the arm ends.
   if (ownerBtnCount === 0) {
     console.log(
-      `[NO EVIDENCE] liquity-v2: no ${OWNER_LINK} on ${troveHref} — the in-app nav arm never ran.` +
-        " Re-read components/shared/wallet-menu.tsx for the current link before trusting this run.",
+      `[NO EVIDENCE] liquity-v2: no ${OWNER} on ${troveHref} — the in-app nav arm never ran.` +
+        " Re-read components/shared/wallet-menu.tsx for the current trigger before trusting this run.",
     );
     failures++;
   } else {
     const markerBefore = await page.evaluate(() => window.__verifyMarker || (window.__verifyMarker = Math.random()));
     const ownerAddress = ((await ownerTrigger.getAttribute("title")) ?? "").match(/0x[0-9a-fA-F]{40}/)?.[0];
-    ok("liquity-v2: the link names the owner's address", !!ownerAddress, String(ownerAddress));
+    ok("liquity-v2: the heading gives the owner's address", !!ownerAddress, String(ownerAddress));
     await page.evaluate(
       (href) => window.next.router.push(href),
       `/ethereum/liquity-v2?q=${(ownerAddress ?? "").toLowerCase()}`,

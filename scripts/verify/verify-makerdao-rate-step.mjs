@@ -1101,12 +1101,14 @@ try {
   console.log(`      (export copy failed: ${String(e).slice(0, 80)})`);
 }
 const tableRows = (m) => (m.match(/^\| \d+ \| /gm) ?? []).length;
+// The event table lists the newest 50 (MARKDOWN_EVENT_ROWS, lib/shared/markdown-history.ts).
+const tableWant = Math.min(tl28699.events.length, 50);
 check(
   `7. the export states "Market notes: ${notes28699}", lists ${notes28699} with receipts, and adds no row to the event table`,
   new RegExp(`\\*\\*Market notes:\\*\\*\\s*${notes28699}\\b`).test(md) &&
     (md.match(/^- Receipt: rate before/gm) ?? []).length === notes28699 &&
-    tableRows(md) === tl28699.events.length,
-  `table rows ${tableRows(md)} vs route ${tl28699.events.length}; receipts ${(md.match(/^- Receipt: rate before/gm) ?? []).length}`,
+    tableRows(md) === tableWant,
+  `table rows ${tableRows(md)} of ${tl28699.events.length} on the route, ${tableWant} expected; receipts ${(md.match(/^- Receipt: rate before/gm) ?? []).length}`,
 );
 // ── 7b. the THIRD member surface: the receipt's own step list ──────────────
 // The row's header states a span no member states, so the receipt has to hand
