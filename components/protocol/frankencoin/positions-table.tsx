@@ -4,7 +4,7 @@
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { listingTagId } from "@/lib/shared/position-name";
+import { hubTag, listingTagId } from "@/lib/shared/position-name";
 import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
 
 const collateral = (r: FrankencoinPositionSummary, amount: number | null): HeldAsset[] =>
@@ -14,7 +14,7 @@ const zchf = (amount: number): HeldAsset[] => (amount > 0 ? [{ symbol: "ZCHF", a
 export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositionSummary> = {
   caption: "Frankencoin positions",
   owner: (r) => r.owner,
-  tags: (r) => [listingTagId(r.position), `Hub ${r.hub.toUpperCase()}`],
+  tags: (r) => [listingTagId(r.position), hubTag(r.hub)],
   sides: [
     {
       label: CARD_VOCAB.collateral,

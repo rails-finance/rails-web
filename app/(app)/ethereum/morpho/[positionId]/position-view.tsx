@@ -74,7 +74,7 @@ import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoHasDebt } from "@/lib/morpho/position-legs";
 import { morphoRisk, useMorphoFlows } from "@/hooks/useMorphoFlows";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { lltvTag, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { morphoExports } from "@/components/protocol/morpho/morpho-export-menu";
 
@@ -496,7 +496,7 @@ export default function MorphoPositionView({
         vault: liveView?.vaultOwner,
         // The protocol menu leads with the owner's Morpho map.
         trail: morphoTrail(owner),
-        position: { market, id: user },
+        position: { market, id: user, term: lltvTag(liveView?.lltv ?? supplyOnly?.lltv) },
       }}
       assets={stripAssets}
       priceReason={ORACLE_USD_REASON.morpho}

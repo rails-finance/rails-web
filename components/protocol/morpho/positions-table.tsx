@@ -9,6 +9,7 @@ import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { lltvTag } from "@/lib/shared/position-name";
 import {
   NO_LATER_EVENT,
   NO_LIQUIDATIONS,
@@ -34,10 +35,7 @@ const loan = (r: MorphoPositionSummary, amount: number): HeldAsset[] =>
 const NO_DOLLARS = { none: "A Morpho market has no dollar price.", standard: "S41" } as const;
 
 /** The pair and the liquidation LTV: two markets can share a pair. */
-export const morphoPositionTags = (r: MorphoPositionSummary) => [
-  r.marketLabel,
-  r.lltv > 0 ? `LLTV ${Number((r.lltv * 100).toFixed(1))}%` : null,
-];
+export const morphoPositionTags = (r: MorphoPositionSummary) => [r.marketLabel, lltvTag(r.lltv)];
 
 export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
   caption: "Morpho Blue positions",

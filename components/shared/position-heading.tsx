@@ -176,7 +176,7 @@ type Title =
  *  market, and its noun and id where they are not the explorer's noun and
  *  the wallet's address. */
 export type HeadingPosition =
-  | { market?: string | null; noun?: string; id?: string | number | bigint }
+  | { market?: string | null; noun?: string; id?: string | number | bigint; term?: string | null }
   | "reading"
   | null;
 
@@ -233,6 +233,7 @@ function eventTitle(
     market: position.market,
     noun: position.noun ?? (p.session ? POSITION_NOUN[p.session] : "Position"),
     id: position.id ?? p.wallet,
+    term: position.term,
   });
   const query = subjectQueryOf(p.search);
   const tags = headingTags(name, p.wallet, p.session);
@@ -299,6 +300,7 @@ export function usePositionHeading({
       ) : (
         shown
       );
+    if (tag.part === "term") return shown;
     const tip = words?.id?.tip;
     const full = named?.full;
     return words?.id || full ? (

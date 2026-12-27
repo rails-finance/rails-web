@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 
 const {
   headingTags,
+  hubTag,
+  lltvTag,
   shortPositionId,
   headingPositionId,
   listingTagId,
@@ -208,6 +210,14 @@ test("a heading's tags: the listing's words and order, the noun said and not dra
   // A deposit, and an ID with no market, keep their noun.
   assert.deepEqual(words({ market: "GOLDp", noun: "Deposit", id: 7 }, "polaris"), ["GOLDp", "Deposit 7"]);
   assert.deepEqual(words({ noun: "Loan", id: 123 }, "pwn"), ["Loan 123"]);
+  // What else the listing tags follows, and the ID beside it drops its noun.
+  assert.deepEqual(words({ market: "wstETH / WETH", noun: "Position", id: W, term: lltvTag(0.945) }, "morpho"), [
+    "wstETH / WETH",
+    "LLTV 94.5%",
+  ]);
+  const hub = "0x9f0000000000000000000000000000000000beef";
+  assert.deepEqual(words({ noun: "Position", id: hub, term: hubTag("v2") }, "frankencoin"), ["0x9f00…beef", "Hub V2"]);
+  assert.equal(lltvTag(0), null);
   // An account keyed by the wallet is its market, and one word where it has none.
   assert.deepEqual(words({ market: "Core", noun: "Position", id: W }, "aave-v3"), ["Core"]);
   assert.equal(words({ noun: "Trove", id: W }, "liquity-v1"), null);

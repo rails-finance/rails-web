@@ -18,6 +18,9 @@ export interface PositionName {
   text: string;
   /** The whole id, where `id` is a cut of it. */
   full?: string;
+  /** What else the listing tags a position by ("LLTV 86%", "Hub V2"): drawn in
+   *  the heading and left out of `text`. */
+  term?: string;
 }
 
 /** The longest id written whole: a decimal of up to ten digits after "#"; a
@@ -54,6 +57,14 @@ export function listingTagId(raw: string | number | bigint): string {
   return shortPositionId(raw).replace(/^#/, "");
 }
 
+/** A Morpho market's liquidation LTV as its tag reads: "LLTV 86%", "LLTV 91.5%";
+ *  null for a market that lends against nothing. */
+export const lltvTag = (lltv: number | null | undefined): string | null =>
+  lltv ? `LLTV ${Number((lltv * 100).toFixed(1))}%` : null;
+
+/** A Frankencoin position's hub as its tag reads: "Hub V2". */
+export const hubTag = (hub: string): string => `Hub ${hub.toUpperCase()}`;
+
 /** A two-asset market, spaced the same way on every surface: "wstETH / USDC". */
 export function marketPair(a: string, b: string): string {
   return `${a} / ${b}`;
@@ -72,6 +83,7 @@ export function positionName(parts: {
   market?: string | null;
   noun: string;
   id: string | number | bigint;
+  term?: string | null;
 }): PositionName {
   const market = parts.market ? spacePair(parts.market) : undefined;
   const id = shortPositionId(parts.id);
@@ -83,6 +95,7 @@ export function positionName(parts: {
     id,
     text: market ? `${market} · ${head}` : head,
     ...(id.includes("…") && !whole.includes("…") ? { full: whole } : {}),
+    ...(parts.term ? { term: parts.term } : {}),
   };
 }
 
@@ -121,7 +134,7 @@ export function positionSegments(name: PositionName, wallet: string, chainName?:
 /** What a heading's tag reads: its words, the noun a screen reader hears before
  *  them, the whole ID where the words are a cut of it. */
 export interface HeadingTag {
-  part: "market" | "id";
+  part: "market" | "id" | "term";
   /** The noun, said and not drawn. */
   said?: string;
   text: string;
@@ -136,15 +149,17 @@ const ID_FIRST = new Set(["makerdao", "fluid", "fx", "frankencoin"]);
 const idLead = (explorer: string) => (explorer.startsWith("polaris") ? "ID " : "");
 
 /** The position's name as its heading tags it, in the listing's words and order:
- *  the market, and the ID without "#" or its noun. An ID with no market keeps its
- *  noun ("Loan 123"), and so does a deposit, whose IDs are not its explorer's
+ *  the market, the ID without "#" or its noun, and any further term. An ID that
+ *  stands alone keeps its noun ("Loan 123"), and so does a deposit, whose IDs are not its explorer's
  *  positions' ("GOLDp", "Deposit 7"). Null where the name is one word no listing
  *  tags: a pool's only account, or a wallet's one Trove. */
 export function headingTags(name: PositionName, wallet: string, explorer?: string): HeadingTag[] | null {
   const market: HeadingTag[] = name.market ? [{ part: "market", text: name.market, full: name.market }] : [];
-  if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase()) return market.length ? market : null;
+  const term: HeadingTag[] = name.term ? [{ part: "term", text: name.term, full: name.term }] : [];
+  if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase())
+    return market.length ? [...market, ...term] : null;
   const bare = (s: string) => s.replace(/^#/, "");
-  const drawn = !name.market || name.noun === "Deposit";
+  const drawn = (!name.market && !name.term) || name.noun === "Deposit";
   const lead = drawn ? `${name.noun} ` : idLead(explorer ?? "");
   const id: HeadingTag = {
     part: "id",
@@ -153,7 +168,7 @@ export function headingTags(name: PositionName, wallet: string, explorer?: strin
     ...(name.full ? { wide: lead + bare(headingPositionId(name.full)) } : {}),
     full: name.full ?? bare(name.id),
   };
-  return ID_FIRST.has(explorer ?? "") ? [id, ...market] : [...market, id];
+  return ID_FIRST.has(explorer ?? "") ? [id, ...market, ...term] : [...market, id, ...term];
 }
 
 /** A wallet summary row's crumb in the trail's protocol menu (H13.5; ui-jobs
