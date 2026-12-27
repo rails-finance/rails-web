@@ -19,6 +19,7 @@ import { readReceipt } from "@/lib/shared/figure-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ChevronDown } from "lucide-react";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -170,9 +171,9 @@ function hubHead(s: V4Stored, h: V4Hub, prices: Prices): ProductHead {
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
           {h.spokes.map((sp) => (
             <li key={sp.key}>
-              <Link href={spokeHref(s.d, sp.slug)} className={INLINE_LINK} data-hub-spoke={sp.slug}>
+              <ListLink href={spokeHref(s.d, sp.slug)} className={INLINE_LINK} data-hub-spoke={sp.slug}>
                 {sp.name}
-              </Link>
+              </ListLink>
             </li>
           ))}
         </ul>
@@ -269,9 +270,9 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
           return (
             <DataTableRow key={l.spokeKey} href={reserveHref(s.d, sp, l)} data-credit-line={l.spokeKey}>
               <DataTableCell rowHeader>
-                <Link href={reserveHref(s.d, sp, l)} className={INLINE_LINK} data-row-link="">
+                <ListLink href={reserveHref(s.d, sp, l)} className={INLINE_LINK} data-row-link="">
                   {l.spokeName}
-                </Link>
+                </ListLink>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
                 <Prov info={storedAmountProv("add cap", scope, c)}>{capText(l.addCap, a.symbol)}</Prov>
@@ -492,7 +493,7 @@ function Matrix({ s }: { s: V4Stored }) {
     const used = l.borrowed != null && l.drawCap && l.drawCap > 0 ? Math.min(1, l.borrowed / l.drawCap) : null;
     const sp = s.spokes.find((x) => x.slug === slug)!;
     return (
-      <Link
+      <ListLink
         key={`${l.underlying}`}
         href={reserveHref(s.d, sp, l)}
         className="inline-flex items-center gap-1 rounded-sm px-1 py-px text-[11px] tabular-nums text-foreground hover:underline"
@@ -512,7 +513,7 @@ function Matrix({ s }: { s: V4Stored }) {
             {pct1(used)}
           </Prov>
         ) : null}
-      </Link>
+      </ListLink>
     );
   };
   return (
@@ -527,9 +528,9 @@ function Matrix({ s }: { s: V4Stored }) {
         {spokes.map((sp) => (
           <DataTableRow key={sp.key} data-matrix-spoke={sp.slug}>
             <DataTableCell rowHeader className="whitespace-nowrap text-[13px]">
-              <Link href={spokeHref(s.d, sp.slug)} className={INLINE_LINK}>
+              <ListLink href={spokeHref(s.d, sp.slug)} className={INLINE_LINK}>
                 {sp.name}
-              </Link>
+              </ListLink>
             </DataTableCell>
             {hubs.map((h) => {
               const ls = sp.lines.filter((l) => l.hub === h);

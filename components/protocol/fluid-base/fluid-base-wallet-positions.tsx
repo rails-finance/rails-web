@@ -6,7 +6,7 @@
 //
 // SERVER-ONLY: the read uses the bearer token.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -53,7 +53,7 @@ export async function FluidBaseWalletPositions({ wallet: raw }: { wallet: string
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {all.map((p) => (
             <li key={p.id}>
-              <Link href={`${home}/position/${p.id}`} className={ROW} data-fluid-base-position-row={p.id}>
+              <ListLink href={`${home}/position/${p.id}`} className={ROW} data-fluid-base-position-row={p.id}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{FRONT_DOOR.row(p)}</span>
                   <span className="block text-xs text-rb-500">{FRONT_DOOR.rowSub(p)}</span>
@@ -62,7 +62,7 @@ export async function FluidBaseWalletPositions({ wallet: raw }: { wallet: string
                   className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                   aria-hidden="true"
                 />
-              </Link>
+              </ListLink>
             </li>
           ))}
         </ul>

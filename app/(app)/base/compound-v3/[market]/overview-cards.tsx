@@ -6,7 +6,7 @@
 // paging. The model is Arbitrum's overview
 // (app/(app)/arbitrum/compound-v3/[market]/overview-cards.tsx).
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { CompoundPositionCard, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_BASE_CHAIN_ID } from "@/lib/compound-base/asset-catalog";
@@ -57,8 +57,12 @@ export function CompoundBaseOverviewCards({
       <ScopeNote scoped={scoped} noun={["market", "markets"]} />
       {scoped.rows.map(({ key, href, view, live, baseAtChain }) => (
         <div key={key} data-overview-market={key}>
-          {/* Default prefetch; the reason is at `ListingRowLink` (components/shared/chain-truth-listing.tsx). */}
-          <Link href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
+          <ListLink
+            href={href}
+            className="group/listing-row block"
+            data-anatomy="N2"
+            onClick={() => markNavStart(href)}
+          >
             <CompoundPositionCard
               v={view}
               surface="listing"
@@ -69,7 +73,7 @@ export function CompoundBaseOverviewCards({
               peaks={false}
               pagePath={href}
             />
-          </Link>
+          </ListLink>
         </div>
       ))}
     </div>

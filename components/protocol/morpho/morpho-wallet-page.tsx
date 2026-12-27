@@ -23,6 +23,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 
 import { retryWhen } from "@/hooks/useOverBudgetRetry";
 import { MorphoPositionCard } from "@/components/protocol/morpho/morpho-position-card";
@@ -332,9 +333,7 @@ function SummaryRow({
   const href = d.positionHref(wallet, pos.marketId);
   const live = chain && !chain.chainStale ? chain : null;
   return (
-    // Default prefetch; the reason is at `ListingRowLink`
-    // (components/shared/chain-truth-listing.tsx).
-    <Link href={href} className="group/listing-row block">
+    <ListLink href={href} className="group/listing-row block">
       {!borrowerSide(pos) ? (
         live ? (
           <MorphoLenderOpenCard p={live} vault={vault} deployment={d} />
@@ -344,7 +343,7 @@ function SummaryRow({
       ) : (
         <MorphoPositionCard v={view} session={d.session} />
       )}
-    </Link>
+    </ListLink>
   );
 }
 

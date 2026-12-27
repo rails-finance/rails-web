@@ -4,7 +4,7 @@
 // surface, each a link to that position's page), open positions first, then
 // the markets it has left. Every figure is read at the block the answer names.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -121,14 +121,14 @@ function ListingCard({ p, w }: { p: PendlePosition; w: PendleWalletPositions }) 
     menu: null,
   };
   return (
-    <Link
+    <ListLink
       href={`${pendleWalletHref(w.wallet)}/${t.market.address}`}
       className="block"
       data-anatomy="N2"
       data-pendle-position-link={t.market.address}
     >
       <PositionCard slots={slots} />
-    </Link>
+    </ListLink>
   );
 }
 

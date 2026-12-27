@@ -3,7 +3,7 @@
 // The accounts of J3: one block per account (J3.2), its holdings on rows that
 // open their pages, each amount with its receipt. One receipts scope.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ArrowRight } from "lucide-react";
 import { Prov } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading, SectionMenu } from "@/components/shared/section-menu";
@@ -48,7 +48,7 @@ export function EulerWalletList({ w, home }: { w: EulerWalletRead; home: string 
                 .filter((r) => r.index === i)
                 .map((r) => (
                   <li key={`${r.vault}:${r.kind}`}>
-                    <Link
+                    <ListLink
                       href={`${home}/position/${r.account.toLowerCase()}/${r.vault.toLowerCase()}`}
                       className={ROW}
                       data-euler-row={`${i}:${r.vault}`}
@@ -68,7 +68,7 @@ export function EulerWalletList({ w, home }: { w: EulerWalletRead; home: string 
                         className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                         aria-hidden="true"
                       />
-                    </Link>
+                    </ListLink>
                   </li>
                 ))}
             </ul>
