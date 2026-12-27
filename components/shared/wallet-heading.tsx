@@ -37,6 +37,7 @@ import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
+import { HeadingPanelsProvider } from "@/components/shared/heading-panel";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
@@ -427,50 +428,50 @@ function NewPositionHeading({
     <>
       <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
       <HeadingStack>
-        <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
-          <span className="flex size-6 shrink-0 items-center" data-heading-face="">
-            {face}
-          </span>
-          {address}
-          {end}
-        </div>
-        <div className={NEW_HEADING.what} data-heading-what="">
-          {hasProtocol && (
-            <ProtocolTag
-              className={NEW_HEADING.protocol}
-              data-stack-row=""
-              data-protocol-line=""
-              data-heading-protocol={session}
-            >
-              <ProtocolMark h={h} className={NEW_HEADING.icon} />
-              <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
-                {h.name}
-              </span>
-            </ProtocolTag>
-          )}
-          {title ? (
-            <div className={NEW_HEADING.position} data-stack-row="" data-position-heading={title.kind}>
-              <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
-                {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
-                <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
-              </PositionTag>
-              {title.kind === "position" && title.menu && (
-                <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
-                  {title.menu}
-                </div>
-              )}
-              {/* Where the share panel opens (tools-menu.tsx). */}
-              {title.kind === "position" && title.menu && <div data-heading-part="" />}
-            </div>
-          ) : h.reserve ? (
-            <div
-              className={NEW_HEADING.reserve}
-              aria-hidden="true"
-              data-stack-row=""
-              data-position-heading-reserve=""
-            />
-          ) : null}
-        </div>
+        <HeadingPanelsProvider>
+          <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
+            <span className="flex size-6 shrink-0 items-center" data-heading-face="">
+              {face}
+            </span>
+            {address}
+            {end}
+          </div>
+          <div className={NEW_HEADING.what} data-heading-what="">
+            {hasProtocol && (
+              <ProtocolTag
+                className={NEW_HEADING.protocol}
+                data-stack-row=""
+                data-protocol-line=""
+                data-heading-protocol={session}
+              >
+                <ProtocolMark h={h} className={NEW_HEADING.icon} />
+                <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
+                  {h.name}
+                </span>
+              </ProtocolTag>
+            )}
+            {title ? (
+              <div className={NEW_HEADING.position} data-stack-row="" data-position-heading={title.kind}>
+                <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
+                  {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
+                  <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+                </PositionTag>
+                {title.kind === "position" && title.menu && (
+                  <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
+                    {title.menu}
+                  </div>
+                )}
+              </div>
+            ) : h.reserve ? (
+              <div
+                className={NEW_HEADING.reserve}
+                aria-hidden="true"
+                data-stack-row=""
+                data-position-heading-reserve=""
+              />
+            ) : null}
+          </div>
+        </HeadingPanelsProvider>
       </HeadingStack>
     </>
   );

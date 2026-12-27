@@ -153,11 +153,11 @@ const SLASH = (
 );
 
 /** The protocol's mark, named for screen readers and on hover. */
-function ProtocolMark({ p, name }: { p: WalletCountsPosition; name: string }) {
+function ProtocolMark({ p, name, large }: { p: WalletCountsPosition; name: string; large: boolean }) {
   const entry = protocolEntryOf(p);
   return (
     <span role="img" aria-label={name} title={name} className="flex shrink-0" data-wallet-protocol-name={name}>
-      <ProtocolIcon id={entry?.id ?? p.family} className="size-4 shrink-0" />
+      <ProtocolIcon id={entry?.id ?? p.family} className={`${large ? "size-6" : "size-4"} shrink-0`} />
     </span>
   );
 }
@@ -255,13 +255,14 @@ export function useWalletTrail({
   const crumbRef = useRef(onCrumb);
   crumbRef.current = onCrumb;
 
-  // A fixture page's wallet is made up: the read counts as failed, so no
-  // trail, and no request.
+  // A fixture page's wallet is made up: its fixture answers, or the read
+  // counts as failed, with no request.
   const fixture = usePageFixture() != null;
+  const sampleCounts = usePageFixture()?.walletCounts ?? null;
   useEffect(() => {
     if (handed || !valid || times === 0) return;
     if (fixture) {
-      setFetched({ address, counts: null });
+      setFetched({ address, counts: sampleCounts });
       return;
     }
     let live = true;
@@ -271,7 +272,7 @@ export function useWalletTrail({
     return () => {
       live = false;
     };
-  }, [address, handed, valid, fixture, times]);
+  }, [address, handed, valid, fixture, sampleCounts, times]);
 
   const read = fetched?.address === address ? fetched : null;
   const pick = trail?.positions;
@@ -357,7 +358,17 @@ export type WalletTrail = ReturnType<typeof useWalletTrail>;
 /** The positions menu's rows (H13.2): one per protocol across its chains
  *  (Miles, 27 Nov 2026, ui-jobs 856), its status dots, the page's ticked.
  *  The dashboard is in the address menu (C7) and the facehash. */
-export function WalletProtocolRows({ t, close }: { t: WalletTrail; close: () => void }) {
+export function WalletProtocolRows({
+  t,
+  close,
+  large = false,
+}: {
+  t: WalletTrail;
+  close: () => void;
+  /** The heading's panel, where the protocols lead. */
+  large?: boolean;
+}) {
+  const size = large ? "min-h-11 gap-2.5 text-lg font-semibold leading-6 text-ink-heading" : "text-sm text-foreground";
   if (!t.menu) return null;
   return (
     <>
@@ -381,16 +392,16 @@ export function WalletProtocolRows({ t, close }: { t: WalletTrail; close: () => 
         };
         const body = (
           <>
-            <ProtocolMark p={g.first} name={g.name} />
+            <ProtocolMark p={g.first} name={g.name} large={large} />
             <span className="min-w-0 truncate" aria-hidden="true">
               {g.name}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-1 pl-3" aria-hidden="true">
+            <span className={`flex shrink-0 items-center gap-1 ${large ? "" : "ml-auto pl-3"}`} aria-hidden="true">
               {tones.map((tone) => (
                 <StatusDot key={tone} tone={tone} />
               ))}
             </span>
-            {ticked ? <Tick /> : <span className="w-3.5 shrink-0" aria-hidden="true" />}
+            {ticked ? <Tick /> : large ? null : <span className="w-3.5 shrink-0" aria-hidden="true" />}
           </>
         );
         return current ? (
@@ -401,7 +412,7 @@ export function WalletProtocolRows({ t, close }: { t: WalletTrail; close: () => 
             aria-current="page"
             aria-label={label}
             tabIndex={-1}
-            className={`${ROW} text-sm text-foreground`}
+            className={`${ROW} ${size}`}
             {...hook}
           >
             {body}
@@ -413,7 +424,7 @@ export function WalletProtocolRows({ t, close }: { t: WalletTrail; close: () => 
             prefetch={false}
             role="menuitem"
             aria-label={label}
-            className={`${ROW_LINK} text-sm text-foreground`}
+            className={`${ROW_LINK} ${size}`}
             onClick={close}
             {...hook}
           >

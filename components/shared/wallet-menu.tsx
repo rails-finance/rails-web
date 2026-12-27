@@ -14,6 +14,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, Check, ChevronDown, Copy, Ellipsis, Search, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { Facehash } from "@/components/shared/facehash";
+import {
+  HEADING_OPENER,
+  HEADING_SHEET_QUERY,
+  HeadingPanelMenu,
+  PanelGroup,
+  useHeadingPanels,
+} from "@/components/shared/heading-panel";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -157,9 +164,9 @@ export function WalletMenu({
   /** The position heading's address: small and muted, the
    *  trigger of its menu at every width, no h1. */
   compact?: boolean;
-  /** Rows after the address's in the compact menu: the wallet's other
-   *  protocols (H13.2). */
-  extraRows?: (close: () => void) => ReactNode;
+  /** The wallet's protocols (H13.2): rows after the address's in the compact
+   *  menu, the first columns in the heading's panel. */
+  extraRows?: (close: () => void, panel?: boolean) => ReactNode;
   /** The reader points at the compact menu's trigger with a mouse, focuses
    *  it or presses it: what the rows need is read from here. */
   onReach?: () => void;
@@ -170,7 +177,7 @@ export function WalletMenu({
 }) {
   const router = useRouter();
   const inShare = useContext(WalletToolsInShare);
-  const [open, setOpen] = useState(false);
+  const [shown, setOpen] = useState(false);
   // The ⋯ keeps its place unseen until the page has hydrated and its card
   // ⋮ is known, then fades in where no menu carries the rows: a late
   // arrival, never a removal.
@@ -180,7 +187,14 @@ export function WalletMenu({
   const [copied, setCopied] = useState(false);
   const [fav, setFav] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  // The position heading's address opens the heading's panel (heading-panel.tsx),
+  // and a sheet below it.
+  const panels = useHeadingPanels();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const belowPanel = useMediaQuery(HEADING_SHEET_QUERY);
+  const isPhone = panels && compact ? belowPanel : phone;
+  const inPanel = compact && panels != null && !isPhone;
+  const open = inPanel ? panels.open === "address" : shown;
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
   // The page drops a searched name its reverse record names (compared
@@ -195,7 +209,7 @@ export function WalletMenu({
     pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet),
     searchedName,
   );
-  const close = () => setOpen(false);
+  const close = () => (inPanel ? panels.close() : setOpen(false));
 
   useEffect(() => {
     if (!bookmark) return;
@@ -212,7 +226,7 @@ export function WalletMenu({
   // Outside press and Escape close the dropdown; the sheet closes from its
   // scrim and Escape, and its rows are portalled outside `ref`.
   useEffect(() => {
-    if (!open || isPhone) return;
+    if (!open || isPhone || inPanel) return;
     const onPointer = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -225,7 +239,7 @@ export function WalletMenu({
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, isPhone]);
+  }, [open, isPhone, inPanel]);
 
   const copyAddress = () => {
     void navigator.clipboard.writeText(wallet).then(() => {
@@ -289,11 +303,15 @@ export function WalletMenu({
           />
         </span>
       ))}
-      {compact && extraRows?.(close)}
     </>
   );
 
-  const sheetOrPanel = isPhone ? (
+  const sheetOrPanel = inPanel ? (
+    <HeadingPanelMenu label="Address menu" columns="xl:has-[[data-panel-wide]]:grid-cols-4" data-address-panel="">
+      {extraRows?.(close, true)}
+      <PanelGroup title="Wallet">{rows}</PanelGroup>
+    </HeadingPanelMenu>
+  ) : isPhone ? (
     <MobileSheet
       label="Address menu"
       onClose={close}
@@ -301,6 +319,7 @@ export function WalletMenu({
     >
       <div role="menu" className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)]">
         {rows}
+        {compact && extraRows?.(close)}
       </div>
     </MobileSheet>
   ) : (
@@ -309,6 +328,7 @@ export function WalletMenu({
       role="menu"
     >
       {rows}
+      {compact && extraRows?.(close)}
     </div>
   );
 
@@ -327,8 +347,11 @@ export function WalletMenu({
             // to the trace (decision 0062 point 4).
             if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
             onReach?.();
+            // A key's press has no count.
+            if (inPanel) return panels.toggle("address", e.currentTarget, e.detail === 0);
             setOpen((v) => !v);
           }}
+          {...(inPanel ? HEADING_OPENER : {})}
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label={`${name ? `${name} · ` : ""}${wallet}${fav ? ", saved" : ""}: open the address menu`}

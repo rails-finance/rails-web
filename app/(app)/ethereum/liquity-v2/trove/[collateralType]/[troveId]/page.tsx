@@ -135,7 +135,13 @@ export default async function TrovePage({ params, searchParams }: Props) {
     <PageFixtureProvider
       value={
         fixture && fixtureName
-          ? { name: fixtureName, troveQueue: fixture.queue, shutdown: fixture.shutdown, branchCcr: fixture.branchCcr }
+          ? {
+              name: fixtureName,
+              troveQueue: fixture.queue,
+              shutdown: fixture.shutdown,
+              branchCcr: fixture.branchCcr,
+              walletCounts: fixture.walletCounts,
+            }
           : null
       }
     >

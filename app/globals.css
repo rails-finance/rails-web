@@ -3677,12 +3677,50 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   position: relative;
   left: calc(-8px * var(--stack-met, 0));
 }
-/* The share panel, under the last row (components/shared/tools-menu.tsx). */
+/* The heading's panel, under the last row (components/shared/heading-panel.tsx). */
 [data-heading-part] {
-  position: absolute;
-  inset: 100% 0 auto;
+  height: 0;
   --strip-l: var(--stack-l);
   --strip-r: var(--stack-r);
+}
+[data-heading-part] > div {
+  position: absolute;
+  inset: 0 0 auto;
+}
+/* The page under an open part (`PageVeil`, components/shared/strip-part.tsx): over
+   all but the part and the bars over it, whose buttons still answer. */
+[data-page-veil] {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background-color: color-mix(in srgb, var(--background) 30%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity var(--glass-ease);
+}
+[data-page-veil][data-lit] {
+  opacity: 1;
+}
+[data-page-veil][data-shut] {
+  pointer-events: none;
+}
+/* The feedback button is of the page while a part is open. */
+body:has([data-page-veil]:not([data-shut])) [data-feedback-button] {
+  z-index: 27;
+}
+[data-page-veil="strip"] {
+  z-index: 28;
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-page-veil] {
+    background-color: color-mix(in srgb, var(--background) 60%, transparent);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-page-veil] {
+    transition: none;
+  }
 }
 [data-stack-run] {
   flex: none;
@@ -4003,9 +4041,6 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
 /* An empty slot takes no gap. */
 [data-pane-foot] > [data-pane-slot]:empty {
   display: none;
-}
-body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
-  bottom: calc(var(--pane-base-h) + 0.75rem);
 }
 :root {
   --pane-foot-h: 3rem;

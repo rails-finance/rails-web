@@ -272,6 +272,8 @@ export interface PositionCardMenu {
 export interface PositionCardOutcome {
   /** "Closed", "Liquidated", "Fully redeemed"; coloured by the status tone. */
   word: string;
+  /** The column's label where the word is not an ending ("Status"). */
+  label?: string;
   /** Dated lines under the word; a line with no label is the date alone. */
   dates?: { label?: string; at: number }[];
   /** A line under the dates (a liquidated Trove's claimable surplus). */
@@ -847,7 +849,7 @@ function ClosedGrid({
         <PositionCardRow
           index={2}
           head="outcome"
-          label="Outcome"
+          label={outcome.label ?? "Outcome"}
           help={detail ? outcome.tip : undefined}
           explain={detail}
         >

@@ -4,6 +4,58 @@
   "source": "synthetic, from redeemed.json",
   "collateralType": "WETH",
   "troveId": "57228966341512061908985274207211512111162420314779418851212324383508694715833",
+  "_walletCounts": "Made up: the wallet's positions beside this Trove, for the address menu.",
+  "walletCounts": {
+    "address": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+    "positions": [
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "weth:57228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee:1",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+        "market": "Core"
+      },
+      {
+        "chain": "base",
+        "family": "aave-v3",
+        "positionId": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee:2",
+        "status": "closed",
+        "href": "/base/aave-v3/0x2306120ff6ad65c222e5cf27b703a7eb850145ee",
+        "market": "Base"
+      },
+      {
+        "chain": "ethereum",
+        "family": "sky-savings",
+        "positionId": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee:3",
+        "status": "open",
+        "href": "/ethereum/sky-savings/0x2306120ff6ad65c222e5cf27b703a7eb850145ee"
+      },
+      {
+        "chain": "ethereum",
+        "family": "lido",
+        "positionId": "0x2306120ff6ad65c222e5cf27b703a7eb850145ee:4",
+        "status": "open",
+        "href": "/ethereum/lido/0x2306120ff6ad65c222e5cf27b703a7eb850145ee"
+      }
+    ],
+    "families": [],
+    "total": 5,
+    "open": 4,
+    "closed": 1,
+    "moved": 0,
+    "chains": ["base", "ethereum"],
+    "readAt": 1,
+    "ms": 1
+  },
   "troves": {
     "success": true,
     "data": [

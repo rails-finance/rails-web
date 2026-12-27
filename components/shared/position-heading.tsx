@@ -46,8 +46,57 @@ import {
 } from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { PanelGroup } from "@/components/shared/heading-panel";
 import { TryAgain } from "@/components/shared/try-again";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
+
+/** What stands in the protocols' place until they are read, and where there are
+ *  none. */
+function PositionsLine({ t }: { t: WalletTrail }) {
+  return !t.settled ? (
+    <span role="status">Reading the wallet’s positions…</span>
+  ) : t.unread ? (
+    <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
+  ) : (
+    <span role="status">No other positions.</span>
+  );
+}
+
+/** The most protocols a column of the panel holds. */
+const PANEL_COLUMN = 6;
+
+/** The same protocols leading the heading's panel, larger, in as many columns as
+ *  they fill (Miles, 27 Dec 2026). */
+function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
+  const columns = t.menu ? Math.min(3, Math.ceil(t.groups.length / PANEL_COLUMN)) : 1;
+  return (
+    <PanelGroup title={HEADING_PROTOCOL.menuSectionWord} className={PANEL_SPAN[columns]}>
+      {t.menu ? (
+        <div
+          className={PANEL_FLOW[columns]}
+          data-panel-wide={columns === 3 ? "" : undefined}
+          data-anatomy="H13.2"
+          data-wallet-positions-menu=""
+          data-wallet-elsewhere={t.menu.pageCounted ? "others" : "all"}
+        >
+          <WalletProtocolRows t={t} close={close} large />
+        </div>
+      ) : (
+        <div
+          className={HEADING_PROTOCOL.menuLine}
+          data-anatomy="H13.2"
+          data-wallet-positions-line={!t.settled ? "reading" : t.unread ? "unread" : "none"}
+        >
+          <PositionsLine t={t} />
+        </div>
+      )}
+    </PanelGroup>
+  );
+}
+const PANEL_SPAN = ["", "", "col-span-2", "col-span-2 xl:col-span-3"];
+const PANEL_FLOW = ["", "", "columns-2 gap-x-10", "columns-2 gap-x-10 xl:columns-3"].map(
+  (c) => `${c} [&>*]:my-0! [&>*]:break-inside-avoid`,
+);
 
 /** The wallet's protocols as address-menu rows (H13.2), headed and ruled
  *  off from the address's rows; one line of words until they are read, and
@@ -61,13 +110,7 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
           {HEADING_PROTOCOL.menuSectionWord}
         </div>
         <div className={HEADING_PROTOCOL.menuLine}>
-          {!t.settled ? (
-            <span role="status">Reading the wallet’s positions…</span>
-          ) : t.unread ? (
-            <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
-          ) : (
-            <span role="status">No other positions.</span>
-          )}
+          <PositionsLine t={t} />
         </div>
       </section>
     );
@@ -172,7 +215,7 @@ export function usePositionHeading({
   const cardMenu = usePositionCardMenu();
   // An event page that hands no position takes its heading from the summary.
   const fromSummary = page === "event" && position === undefined;
-  const fixture = usePageFixture() != null;
+  const sample = usePageFixture();
   const t = useWalletTrail({ wallet: wallet ?? "", page, searchedName, trail, onAsk: !fromSummary });
   const entry = protocolForPathname(pathname);
   const row = t.crumb?.row ?? null;
@@ -265,7 +308,11 @@ export function usePositionHeading({
       !!wallet &&
       (page === "event" ? position === "reading" : page === "position" && !(t.mapIsPage && t.map)),
     /** The wallet's other protocols, for the address menu. */
-    positionsRows: fixture ? null : (close: () => void) => <PositionsSection t={t} close={close} />,
+    positionsRows:
+      sample && !sample.walletCounts
+        ? null
+        : (close: () => void, panel = false) =>
+            panel ? <PositionsColumns t={t} close={close} /> : <PositionsSection t={t} close={close} />,
   };
 }
 
