@@ -230,6 +230,7 @@
 //
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { openingSnapshot } from "./lib/opening-rows.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const WIRE_ONLY = process.argv.slice(2).includes("--wire-only");
@@ -972,11 +973,11 @@ async function runArm(arm, ctx) {
   //   the OMISSION   — how many events are inside folders and therefore absent;
   //   the NUMBERING  — rows numbered from 1, because a grouped page's rows are
   //                    not the history's last N and their places are unknown.
-  // A page opens on its newest rows and reads older ones by place, so what it
-  // leaves out is the members of the folders among those rows: the newest one,
-  // two, three … of the answer's. Where none of them is a folder its rows ARE
-  // the history's last N, and it says so, numbered by their places: right only
-  // where the answer holds no folder among those N events.
+  // What it leaves out is the members of the folders among the rows the page
+  // opened on, one number (lib/opening-rows.mjs). Where none of those rows is
+  // a folder they ARE the history's last N, and the heading says so, numbered
+  // by their places. A page whose read by place failed opens on the whole
+  // answer and is red here.
   const h3 = [];
   if (groupedExport.headTotal === null) h3.push(`grouped heading states no total — "${groupedExport.heading}"`);
   else if (groupedExport.headTotal !== grouped.totalEvents || groupedExport.headTotal !== flatExport.headTotal)
@@ -985,18 +986,23 @@ async function runArm(arm, ctx) {
         flatExport.headTotal ?? 0,
       )}, the position has ${fmt(grouped.totalEvents)}`,
     );
-  const newest = [...folders].sort((a, b) => b.ordinalLast - a.ordinalLast);
-  const tailFrom = grouped.totalEvents - (groupedExport.listed ?? 0) + 1;
-  const isTail =
-    groupedExport.claimsATail && groupedExport.listed > 0 && !newest.some((f) => f.ordinalLast >= tailFrom);
-  let inThese = 0;
-  const leftOut = newest.map((f) => (inThese += f.count));
-  if (!isTail && !leftOut.includes(groupedExport.notListed))
+  const opening = openingSnapshot(grouped);
+  const isTail = opening.inFolders === 0;
+  const tailFrom = grouped.totalEvents - opening.listed + 1;
+  if (groupedExport.listed !== opening.listed)
+    h3.push(
+      `grouped heading lists ${
+        groupedExport.listed === null ? "no count of" : fmt(groupedExport.listed)
+      } event(s), the page opened on ${fmt(opening.listed)} it can list`,
+    );
+  if ((groupedExport.notListed ?? 0) !== opening.inFolders)
     h3.push(
       `grouped heading names ${
         groupedExport.notListed === null ? "no" : fmt(groupedExport.notListed)
-      } event(s) inside collapsed groups, the answer holds ${fmt(inFolders)}`,
+      } event(s) inside collapsed groups, the rows the page opened on hold ${fmt(opening.inFolders)} (the whole answer ${fmt(inFolders)})`,
     );
+  if (isTail && !groupedExport.claimsATail)
+    h3.push(`grouped heading does not call its rows the last of the history — "${groupedExport.heading}"`);
   if (groupedExport.claimsATail && !isTail)
     h3.push(`grouped heading calls its rows a tail of the history — "${groupedExport.heading}"`);
   // A grouped page can hold NO listable row at all — every event inside a

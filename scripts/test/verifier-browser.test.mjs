@@ -129,6 +129,7 @@ test("a load counts once where the page it leaves states its address again befor
     res.setHeader("content-type", "text/html");
     const page = () => res.end(`<script>setInterval(() => history.replaceState(null, "", location.href), 20)</script>`);
     if (req.url === "/first") page();
+    else if (req.url === "/old") res.writeHead(307, { location: "/new" }).end();
     else setTimeout(page, 250);
   });
   host.treatAsOursForTest(new URL(site.origin).host);
@@ -145,13 +146,17 @@ test("a load counts once where the page it leaves states its address again befor
   // Once landed, a move back to the page it left is a view of its own.
   await page.evaluate(() => history.pushState(null, "", "/second"));
   await page.waitForTimeout(100);
+  // So is one back to it from where a redirect landed.
+  await page.goto(`${site.origin}/old`);
+  await page.evaluate(() => history.pushState(null, "", "/second"));
+  await page.waitForTimeout(100);
   await ctx.close();
   assert.deepEqual(
     readFileSync(log, "utf8")
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l).view),
-    ["/first", "/second", "/first", "/second"],
+    ["/first", "/second", "/first", "/second", "/old", "/second"],
   );
 });
 

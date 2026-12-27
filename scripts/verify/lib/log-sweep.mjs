@@ -3,8 +3,8 @@
 // A provider refuses a wide `eth_getLogs` in one of two ways: -32005 (its limit
 // on one answer, by range or by count) and -32602 with "Block range too large:
 // maximum 1500 blocks". A stated maximum is used from then on; without one the
-// refused range is halved. A -32602 that says nothing of a range is the
-// request's own fault, and throws.
+// refused range is halved. Either code without a word of a range or of too many
+// results is another refusal (a rate limit, a bad request), and throws.
 //
 // `limit` caps the requests one sweep may send. A sweep that would pass it
 // throws SweepTooLong before sending the rest, so a caller can report the
@@ -20,7 +20,7 @@ export function rangeRefusal(error) {
   if (error?.code !== -32005 && error?.code !== -32602) return null;
   const words = said(error);
   const max = /maximum (?:of )?([\d,]+) blocks|exceeds the ([\d,]+)-block limit/i.exec(words);
-  if (error.code === -32602 && !max && !/range/i.test(words)) return null;
+  if (!max && !/\brange\b|more than [\d,]+ (?:results|logs)/i.test(words)) return null;
   return { max: max ? Number((max[1] ?? max[2]).replace(/,/g, "")) : null };
 }
 

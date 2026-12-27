@@ -54,9 +54,11 @@ test("a sweep over its limit stops before the rest is sent", async () => {
   assert.equal(p.asked.length, 1);
 });
 
-test("another -32602 throws, and so does any other error", async () => {
+test("another refusal under the same codes throws, and so does any other error", async () => {
+  assert.equal(rangeRefusal({ code: -32005, message: "daily request count exceeded, request rate limited" }), null);
+  assert.ok(rangeRefusal({ code: -32005, message: "request violated the log range policy" }));
   assert.equal(rangeRefusal({ code: -32602, message: "invalid address" }), null);
-  for (const code of [-32602, -32000]) {
+  for (const code of [-32602, -32005, -32000]) {
     const p = provider(0, { code, message: "invalid address" });
     await assert.rejects(
       sweepLogs(p.fetcher, "u", { address: A, topic0: T, from: 1, to: 10, chunk: 10 }),

@@ -22,7 +22,7 @@
 //   R5  a vault the served roster has and the bake lacks answers 200 on its
 //       page (SKIP, named, when there is none)
 //
-// R2b and R2c are skipped, with the count, where the log provider's widest range
+// R1, R2b and R2c are skipped, with the count, where the log provider's widest range
 // would take more requests than one sweep may send (lib/log-sweep.mjs).
 //
 // Run:
@@ -30,7 +30,8 @@
 // Needs in .env.local (read, never printed): RAILS_API_URL + API_BEARER_TOKEN
 // (the box), BASE_BACKFILL_RPC_URL (Base whole-life eth_getLogs),
 // ETHEREUM_LOGS_RPC_URL (mainnet wide eth_getLogs) and ALCHEMY_URL (mainnet
-// eth_call). About ten log requests and three calls.
+// eth_call). Three calls, and up to 400 log requests a sweep: about ten in all
+// where the providers take wide ranges.
 
 import { hostFetch } from "./lib/host.mjs";
 import { SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
@@ -77,6 +78,15 @@ const n = (v) => Number(v).toLocaleString("en-US");
 const topicAddress = (t) => `0x${t.slice(26).toLowerCase()}`;
 
 const logs = (url, address, topic0, from, to, chunk) => sweepLogs(hostFetch, url, { address, topic0, from, to, chunk });
+/** Why a sweep was not made, where one is over its cap; null once `sweep` is done. */
+const unlessTooLong = (sweep) =>
+  sweep().then(
+    () => null,
+    (e) => {
+      if (e instanceof SweepTooLong) return e.message;
+      throw e;
+    },
+  );
 
 /** The baked rows, by the parse the sibling verifiers use. */
 function bakedMorpho() {
@@ -174,47 +184,52 @@ if (!BASE_SHOWN) {
   // Skipped: chain paused (printed at R0).
 } else if (morpho) {
   const own = new Map();
-  for (const f of morpho.factories) {
-    for (const l of await logs(
-      env.BASE_BACKFILL_RPC_URL,
-      f.address,
-      CREATE_METAMORPHO,
-      f.firstBlock,
-      morpho.rosterBlock,
-      50_000_000,
-    )) {
-      if (l.topics.length !== 4) continue;
-      own.set(topicAddress(l.topics[1]), {
-        factoryVersion: f.version,
-        factory: f.address,
-        createdBlock: parseInt(l.blockNumber, 16),
-        asset: topicAddress(l.topics[3]),
-      });
+  const tooLong = await unlessTooLong(async () => {
+    for (const f of morpho.factories) {
+      for (const l of await logs(
+        env.BASE_BACKFILL_RPC_URL,
+        f.address,
+        CREATE_METAMORPHO,
+        f.firstBlock,
+        morpho.rosterBlock,
+        50_000_000,
+      )) {
+        if (l.topics.length !== 4) continue;
+        own.set(topicAddress(l.topics[1]), {
+          factoryVersion: f.version,
+          factory: f.address,
+          createdBlock: parseInt(l.blockNumber, 16),
+          asset: topicAddress(l.topics[3]),
+        });
+      }
     }
-  }
-  const served = new Map(morpho.vaults.map((v) => [v.address, v]));
-  const missing = [...own.keys()].filter((a) => !served.has(a));
-  const extra = [...served.keys()].filter((a) => !own.has(a));
-  check(
-    "R1a the served Base set is this script's own CreateMetaMorpho sweep to the served block",
-    missing.length === 0 && extra.length === 0,
-    `own ${n(own.size)}, served ${n(served.size)}, missing ${missing.length}, extra ${extra.length}`,
-  );
-  const wrong = [...own].filter(([a, o]) => {
-    const s = served.get(a);
-    return (
-      s &&
-      (s.factory !== o.factory ||
-        s.factoryVersion !== o.factoryVersion ||
-        s.createdBlock !== o.createdBlock ||
-        s.asset !== o.asset)
-    );
   });
-  check(
-    "R1b every served Base vault's factory, version, creation block and asset are its own creation log's",
-    wrong.length === 0,
-    wrong.length ? `${wrong.length} differ, e.g. ${wrong[0][0]}` : `${n(own.size)} agree`,
-  );
+  if (tooLong) skip("R1a, R1b the served Base set against this script's own CreateMetaMorpho sweep", tooLong);
+  else {
+    const served = new Map(morpho.vaults.map((v) => [v.address, v]));
+    const missing = [...own.keys()].filter((a) => !served.has(a));
+    const extra = [...served.keys()].filter((a) => !own.has(a));
+    check(
+      "R1a the served Base set is this script's own CreateMetaMorpho sweep to the served block",
+      missing.length === 0 && extra.length === 0,
+      `own ${n(own.size)}, served ${n(served.size)}, missing ${missing.length}, extra ${extra.length}`,
+    );
+    const wrong = [...own].filter(([a, o]) => {
+      const s = served.get(a);
+      return (
+        s &&
+        (s.factory !== o.factory ||
+          s.factoryVersion !== o.factoryVersion ||
+          s.createdBlock !== o.createdBlock ||
+          s.asset !== o.asset)
+      );
+    });
+    check(
+      "R1b every served Base vault's factory, version, creation block and asset are its own creation log's",
+      wrong.length === 0,
+      wrong.length ? `${wrong.length} differ, e.g. ${wrong[0][0]}` : `${n(own.size)} agree`,
+    );
+  }
 } else {
   skip("R1 Base against its own sweep", "no served roster");
 }
@@ -254,7 +269,7 @@ if (yearn) {
     `${live.length} live, ${yearn.factories.length} served`,
   );
   const own = new Map();
-  const tooLong = await (async () => {
+  const tooLong = await unlessTooLong(async () => {
     for (const f of yearn.factories) {
       for (const l of await logs(
         env.ETHEREUM_LOGS_RPC_URL,
@@ -273,10 +288,6 @@ if (yearn) {
         });
       }
     }
-    return null;
-  })().catch((e) => {
-    if (e instanceof SweepTooLong) return e.message;
-    throw e;
   });
   if (tooLong) skip("R2b, R2c the served Yearn set against this script's own NewVault sweep", tooLong);
   else {
