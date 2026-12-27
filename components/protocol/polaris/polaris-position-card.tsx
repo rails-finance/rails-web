@@ -30,6 +30,7 @@
 // overlay — the cdpManager's own entire figures at head, the primary truth on
 // the detail page).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { polarisDebtUsd, polarisEquity, polarisPethUsd } from "@/lib/polaris/usd-receipt";
 import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -356,6 +357,7 @@ function CdpIdentity({ v }: { v: PolarisPositionView }) {
 /** The CDP's rows at the head of the card's ⋮: its number with a copy, its
  *  NFT, its holder's Polaris map (ui-jobs 942), and a link to this page. */
 export function CdpMenuRows({ v, close }: { v: PolarisPositionView; close: () => void }) {
+  const deployment = usePolarisDeployment();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -375,14 +377,14 @@ export function CdpMenuRows({ v, close }: { v: PolarisPositionView; close: () =>
         icon={<ImageIcon size={16} />}
         title="Position NFT"
         subtitle="Open it on Etherscan"
-        onClick={() => window.open(polarisCdpNftUrl(v.market, v.cdpId), "_blank", "noopener")}
+        onClick={() => window.open(polarisCdpNftUrl(deployment, v.market, v.cdpId), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={v.owner} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this position"
         subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(polarisPositionHref(v.market, v.cdpId)))}
+        onClick={() => copy("link", positionLink(polarisPositionHref(deployment, v.market, v.cdpId)))}
       />
     </>
   );

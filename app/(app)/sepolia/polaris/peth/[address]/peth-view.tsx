@@ -283,7 +283,7 @@ export default function PethView({
     if (onEventPage || !data || boxParamRead.current) return;
     boxParamRead.current = true;
     const box = boxFromParam(new URLSearchParams(window.location.search).get(BOX_PARAM));
-    const ids = box ? pethBoxTxs(data, box, pethRailContext(address)) : [];
+    const ids = box ? pethBoxTxs(data, box, pethRailContext(deployment, address)) : [];
     if (ids.length > 0) {
       setFilterTxs(ids);
       setBoxKey(box);
@@ -358,7 +358,7 @@ export default function PethView({
       return {
         rows: view.rows,
         name: pethPlaceName(hit.place, PETH_PLACE_NAMES),
-        href: `${polarisPethAccountHref(address)}?${q}#peth-timeline`,
+        href: `${polarisPethAccountHref(deployment, address)}?${q}#peth-timeline`,
         show: () => {
           hidePlacesExactly(view.hide);
           if (view.needsOlder) void loadRestRef.current();
@@ -381,8 +381,8 @@ export default function PethView({
           owner={{
             wallet: address,
             pending: false,
-            trail: polarisTrail(address),
-            menuItems: polarisOwnerMenuItems(address, undefined, false),
+            trail: polarisTrail(deployment, address),
+            menuItems: polarisOwnerMenuItems(deployment, address, undefined, false),
           }}
           tools={false}
         />
@@ -423,8 +423,8 @@ export default function PethView({
         owner={{
           wallet: address,
           pending: false,
-          trail: polarisTrail(address),
-          menuItems: polarisOwnerMenuItems(address, undefined, false),
+          trail: polarisTrail(deployment, address),
+          menuItems: polarisOwnerMenuItems(deployment, address, undefined, false),
         }}
         assets={stripAssets}
         tools={false}
@@ -494,7 +494,7 @@ export default function PethView({
           toolbarLeading={
             <TimelineActivityHeader events={events} closed={false} firstAt={firstAt} tenurePending={firstAt == null} />
           }
-          eventPage={(slot) => polarisPethEventPage({ ...slot, address, row: rowById.get(slot.event.id) })}
+          eventPage={(slot) => polarisPethEventPage(deployment, { ...slot, address, row: rowById.get(slot.event.id) })}
           renderCard={(event, meta) => {
             const r = rowById.get(event.id);
             if (!r) return null;

@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return positionMetadata({
       session: "polaris",
       subject: `#${rawId}`,
-      canonicalPath: `/sepolia/polaris/${rawMarket}/${rawId}`,
+      canonicalPath: `${DEPLOYMENT.basePath}/${rawMarket}/${rawId}`,
       image: "dynamic",
     });
   }
@@ -49,7 +49,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     session: "polaris",
     subject: `#${id}`,
     market: POLARIS_MARKET_CONFIG[market].stable.symbol,
-    canonicalPath: `${polarisPositionHref(market, id)}/event/${encodeURIComponent(decoded)}`,
+    canonicalPath: `${polarisPositionHref(DEPLOYMENT, market, id)}/event/${encodeURIComponent(decoded)}`,
     event: event ? { actionLabel: polarisEventHeading(event), timestamp: event.timestamp } : null,
     description: event ? polarisEventPageDescription(market, id, event.timestamp) : undefined,
   });

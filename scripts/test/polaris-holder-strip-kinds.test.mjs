@@ -33,6 +33,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 const { polarisHolderCardModel } = await import(ROOT + "lib/polaris/share-card.ts");
 
@@ -83,7 +84,7 @@ const loan = (id, status, weth) => ({
 });
 
 test("deposits and loans are counted beside the CDPs, each a separate leg", () => {
-  const s = polarisHolderStrip([cdp("1", "open"), cdp("2", "closed")], 2, board, 20, 0, "0x1", {
+  const s = polarisHolderStrip(POLARIS_2026_08, [cdp("1", "open"), cdp("2", "closed")], 2, board, 20, 0, "0x1", {
     deposits: { rows: [deposit("usdp", "4", "open", 300), deposit("usdp", "5", "closed")], total: 2 },
     loans: { rows: [loan("9", "open", 2)], total: 1 },
   });
@@ -108,7 +109,7 @@ test("deposits and loans are counted beside the CDPs, each a separate leg", () =
 });
 
 test("two pools' deposits stand side by side with no total", () => {
-  const s = polarisHolderStrip([], 0, board, 20, 0, "0x1", {
+  const s = polarisHolderStrip(POLARIS_2026_08, [], 0, board, 20, 0, "0x1", {
     deposits: { rows: [deposit("usdp", "4", "open", 300), deposit("goldp", "4", "open", 2)], total: 2 },
   });
   const leg = s.legs.find((l) => l.id === "deposit");
@@ -120,7 +121,9 @@ test("two pools' deposits stand side by side with no total", () => {
 
 test("a kind past one page states its count and no leg", () => {
   const rows = Array.from({ length: 20 }, (_, i) => loan(String(i), "open", 1));
-  const s = polarisHolderStrip([cdp("1", "open")], 1, board, 20, 0, "0x1", { loans: { rows, total: 25 } });
+  const s = polarisHolderStrip(POLARIS_2026_08, [cdp("1", "open")], 1, board, 20, 0, "0x1", {
+    loans: { rows, total: 25 },
+  });
   assert.match(s.countsLine, /It has 25 Floor Loans\.$/);
   assert.equal(
     s.legs.find((l) => l.id === "loan-debt"),
@@ -130,7 +133,7 @@ test("a kind past one page states its count and no leg", () => {
 });
 
 test("the share card's status word names the deposits and loans", () => {
-  const m = polarisHolderCardModel([cdp("1", "open"), cdp("2", "open")], 2, board, 20, "0x1…", {
+  const m = polarisHolderCardModel(POLARIS_2026_08, [cdp("1", "open"), cdp("2", "open")], 2, board, 20, "0x1…", {
     deposits: { rows: [deposit("usdp", "4", "open", 300)], total: 1 },
     loans: { rows: [loan("9", "closed")], total: 1 },
   });
@@ -147,7 +150,7 @@ test("a wallet past one page of CDPs keeps its deposits and loans counted", () =
     deposits: { rows: [deposit("usdp", "4", "open", 300)], total: 1 },
     loans: { rows: [loan("9", "closed")], total: 1 },
   };
-  const s = polarisHolderStrip(many, 25, board, 20, 0, "0x1", others);
+  const s = polarisHolderStrip(POLARIS_2026_08, many, 25, board, 20, 0, "0x1", others);
   assert.equal(s.truncated, true);
   assert.deepEqual(
     s.kinds.map((k) => [k.id, k.open, k.closed]),
@@ -157,6 +160,6 @@ test("a wallet past one page of CDPs keeps its deposits and loans counted", () =
     ],
   );
   assert.equal(s.note, "Totals are stated for wallets holding up to 20 positions; this wallet holds 25 positions.");
-  const m = polarisHolderCardModel(many, 25, board, 20, "0x1…", others);
+  const m = polarisHolderCardModel(POLARIS_2026_08, many, 25, board, 20, "0x1…", others);
   assert.equal(m.status, "25 Positions · 1 open deposit · 1 closed Floor Loan");
 });

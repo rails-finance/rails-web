@@ -36,6 +36,7 @@
 // sums with a CDP's debt. Two pools' deposits are two tokens, so they stand
 // side by side with no total. A kind past one page states its count and no leg.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { shownComposedPrice } from "@/lib/shared/shown-usd";
 import { POLARIS_NO_LIVE, POLARIS_XAU_FALLBACK, polarisPethUsdNote } from "./price-notes";
 import type { HolderKindCount, HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
@@ -213,6 +214,7 @@ function countsLine(
  *  listing asks for. `markets` is the board read — without it (or with a stale
  *  one) nothing here can be priced, and the caller does not mount the strip. */
 export function polarisHolderStrip(
+  d: PolarisDeployment,
   rows: PolarisPositionSummary[],
   total: number,
   markets: PolarisMarketsChainResponse,
@@ -231,7 +233,7 @@ export function polarisHolderStrip(
   // A protocol contract has no account page.
   const accountLink =
     wallet && !isPolarisProtocolAddress(wallet)
-      ? { accountLink: { href: polarisPethAccountHref(wallet), label: "pETH account" } }
+      ? { accountLink: { href: polarisPethAccountHref(d, wallet), label: "pETH account" } }
       : {};
   const kinds = other.counts.length ? { kinds: other.counts } : {};
   // A CDP the wallet passed on is not its holding: left out of the counts,

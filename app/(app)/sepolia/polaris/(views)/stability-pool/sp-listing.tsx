@@ -30,7 +30,7 @@ import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { polarisDepositHref, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisDepositHref } from "@/lib/polaris/routes";
 import {
   DEPOSIT_LIST_DEFAULTS,
   depositListDimensions,
@@ -76,6 +76,7 @@ export function SpListing(props: {
     return (
       <HolderStrip
         {...polarisHolderStrip(
+          deployment,
           c?.rows ?? [],
           c?.total ?? 0,
           markets,
@@ -99,7 +100,7 @@ export function SpListing(props: {
       }}
       title="Polaris Earn Pool deposits"
       noun="Deposits"
-      basePath={POLARIS_SP_PATH}
+      basePath={polarisPaths(deployment).deposits}
       identity={<RailHeader session="polaris" venue="subPage" stamp />}
       titleHidden
       countLine={depositCountLine}
@@ -107,7 +108,7 @@ export function SpListing(props: {
       sortOptions={depositSortOptions}
       searchPlaceholder="Address, ENS, or deposit number (usdp:40)"
       renderCard={polarisDepositListingCard}
-      hrefFor={(r) => polarisDepositHref(r.market, r.token_id)}
+      hrefFor={(r) => polarisDepositHref(deployment, r.market, r.token_id)}
       keyFor={polarisDepositKey}
       strategy={serverStrategy<PolarisDepositRow, PolarisDepositFilters>({
         dimensions: depositListDimensions(marketOptions),

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { listingMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
-import { polarisPositionHref, POLARIS_BASE_PATH } from "@/lib/polaris/routes";
+import { polarisPositionHref } from "@/lib/polaris/routes";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PolarisPositionPage as CdpPage } from "@/components/protocol/polaris/position-page";
 import { polarisFixtureEvents } from "@/lib/polaris/position-page-fixture";
@@ -44,7 +44,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return {
       ...listingMetadata({
         title: NOT_A_CDP_TITLE,
-        canonicalPath: POLARIS_BASE_PATH,
+        canonicalPath: DEPLOYMENT.basePath,
         description: NOT_A_CDP_DESCRIPTION,
       }),
       robots: { index: false, follow: true },
@@ -54,7 +54,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     session: "polaris",
     subject: `#${id ?? rawId}`,
     market: market ? POLARIS_MARKET_CONFIG[market].stable.symbol : undefined,
-    canonicalPath: market && id ? polarisPositionHref(market, id) : `/sepolia/polaris/${rawMarket}/${rawId}`,
+    canonicalPath:
+      market && id ? polarisPositionHref(DEPLOYMENT, market, id) : `${DEPLOYMENT.basePath}/${rawMarket}/${rawId}`,
     image: "dynamic",
   });
 }

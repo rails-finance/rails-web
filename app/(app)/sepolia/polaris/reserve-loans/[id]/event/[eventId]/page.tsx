@@ -21,13 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id: rawId, eventId } = await params;
   const id = normalizeCdpId(rawId);
   const named = { session: "polaris", subject: `#${id ?? rawId}`, noun: "Floor Loan" } as const;
-  if (!id) return positionMetadata({ ...named, canonicalPath: `/sepolia/polaris/reserve-loans/${rawId}` });
+  if (!id) return positionMetadata({ ...named, canonicalPath: `${DEPLOYMENT.basePath}/reserve-loans/${rawId}` });
   const decoded = decodeEventId(eventId);
   const data = await loadPolarisLoan(DEPLOYMENT, id);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...named,
-    canonicalPath: `${polarisLoanHref(id)}/event/${encodeURIComponent(decoded)}`,
+    canonicalPath: `${polarisLoanHref(DEPLOYMENT, id)}/event/${encodeURIComponent(decoded)}`,
     event: row ? { actionLabel: loanEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
     description: row
       ? loanEventPageDescription(id, Number(row.block_timestamp))

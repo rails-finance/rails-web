@@ -15,6 +15,8 @@
 // and the card says so (C22·polaris); the vault's share holders stay off the
 // explorer (decision 0014).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Image as ImageIcon, Link2 } from "lucide-react";
 import {
@@ -32,7 +34,7 @@ import { ListingTag } from "@/components/shared/listing-tag";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { polarisDepositHref, polarisDepositNftUrl, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisDepositHref, polarisDepositNftUrl } from "@/lib/polaris/routes";
 import { big, type DepositLifetime, type DepositNow } from "@/lib/polaris/sp-loan-math";
 import {
   spLiveProv,
@@ -86,6 +88,7 @@ export function DepositMenuRows({
   wallet?: string | null;
   close: () => void;
 }) {
+  const deployment = usePolarisDeployment();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -105,29 +108,23 @@ export function DepositMenuRows({
         icon={<ImageIcon size={16} />}
         title="Deposit NFT"
         subtitle="Open it on Etherscan"
-        onClick={() => window.open(polarisDepositNftUrl(row.market, row.token_id), "_blank", "noopener")}
+        onClick={() => window.open(polarisDepositNftUrl(deployment, row.market, row.token_id), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={wallet} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this deposit"
         subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(polarisDepositHref(row.market, row.token_id)))}
+        onClick={() => copy("link", positionLink(polarisDepositHref(deployment, row.market, row.token_id)))}
       />
     </>
   );
 }
 
-export function polarisDepositSlots({
-  row,
-  wallet,
-  surface = "detail",
-  lifetime,
-  now,
-  pending = false,
-  explanation,
-  receipts,
-}: PolarisDepositCardProps): PositionCardSlots {
+export function polarisDepositSlots(
+  deployment: PolarisDeployment,
+  { row, wallet, surface = "detail", lifetime, now, pending = false, explanation, receipts }: PolarisDepositCardProps,
+): PositionCardSlots {
   const detail = surface === "detail";
   const m = row.market;
   const stable = POLARIS_MARKET_CONFIG[m].stable;
@@ -178,7 +175,12 @@ export function polarisDepositSlots({
       identity:
         vault ??
         (row.holder ? (
-          <WalletPill wallet={row.holder} ensName={null} href={`${POLARIS_SP_PATH}?q=${row.holder}`} bookmark />
+          <WalletPill
+            wallet={row.holder}
+            ensName={null}
+            href={`${polarisPaths(deployment).deposits}?q=${row.holder}`}
+            bookmark
+          />
         ) : null),
       counters,
       name,
@@ -335,5 +337,5 @@ export function polarisDepositSlots({
 }
 
 export function PolarisDepositCard(props: PolarisDepositCardProps) {
-  return <PositionCard slots={polarisDepositSlots(props)} />;
+  return <PositionCard slots={polarisDepositSlots(usePolarisDeployment(), props)} />;
 }

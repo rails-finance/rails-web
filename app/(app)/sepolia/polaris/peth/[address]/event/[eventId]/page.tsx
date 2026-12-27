@@ -20,14 +20,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const address = pethAddressForMetadata(raw);
   const subject = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : decodeURIComponent(raw);
   const named = { session: "polaris", subject, noun: "pETH account" } as const;
-  if (!address) return positionMetadata({ ...named, canonicalPath: polarisPethAccountHref(decodeURIComponent(raw)) });
+  if (!address)
+    return positionMetadata({ ...named, canonicalPath: polarisPethAccountHref(DEPLOYMENT, decodeURIComponent(raw)) });
   const decoded = decodeEventId(eventId);
   const data = await loadPolarisPeth(DEPLOYMENT, address);
   const row =
     data && !isPethRefusal(data) ? (data.rows ?? []).find((r) => pethRowId(r) === decoded.toLowerCase()) : undefined;
   return eventMetadata({
     ...named,
-    canonicalPath: `${polarisPethAccountHref(address)}/event/${encodeURIComponent(decoded)}`,
+    canonicalPath: `${polarisPethAccountHref(DEPLOYMENT, address)}/event/${encodeURIComponent(decoded)}`,
     event: row ? { actionLabel: pethKindLabel(row.kind), timestamp: Number(row.block_timestamp ?? 0) } : null,
     description: PETH_ACCOUNT_DESCRIPTION,
     image: "explorer",
@@ -38,6 +39,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // timeline alone in its pinned mode (rails-ops reference/app-anatomy.md, P4).
 export default async function PolarisPethEventPage({ params }: Props) {
   const p = await params;
-  await pethAddressOf(p.address, `/event/${encodeURIComponent(decodeEventId(p.eventId))}`);
+  await pethAddressOf(DEPLOYMENT, p.address, `/event/${encodeURIComponent(decodeEventId(p.eventId))}`);
   return PolarisPethPage({ params: Promise.resolve(p) });
 }

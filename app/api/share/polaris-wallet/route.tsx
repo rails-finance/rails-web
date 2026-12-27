@@ -88,6 +88,7 @@ export async function GET(req: Request) {
       if (!page.ok || !deposits || !loans) return null;
 
       return polarisHolderCardModel(
+        POLARIS_2026_08,
         page.result.data,
         page.result.pagination.total,
         markets,

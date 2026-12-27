@@ -8,6 +8,7 @@
 // floor, the gap between them, and the two prices (ui-jobs 865). No profit or
 // loss, no percentage, no gain or loss colour (the equity-at-the-feed ruling).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Link2 } from "lucide-react";
 import {
@@ -43,6 +44,7 @@ export const PETH_UNREAD = {
 } as const;
 
 export function PethMenuRows({ address, close }: { address: string; close: () => void }) {
+  const deployment = usePolarisDeployment();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -63,7 +65,7 @@ export function PethMenuRows({ address, close }: { address: string; close: () =>
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this page"
         subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(polarisPethAccountHref(address)))}
+        onClick={() => copy("link", positionLink(polarisPethAccountHref(deployment, address)))}
       />
     </>
   );

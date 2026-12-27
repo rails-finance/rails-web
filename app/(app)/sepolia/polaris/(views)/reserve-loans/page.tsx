@@ -5,7 +5,7 @@
 import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { LoanListing } from "./loan-listing";
 import { fetchLoanPage, LOAN_LIST_DEFAULTS, loanListDimensions } from "@/lib/polaris/sp-loan-listing";
-import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -14,7 +14,7 @@ export const maxDuration = 30;
 
 export const metadata = listingMetadata({
   title: "Polaris Floor Loans",
-  canonicalPath: POLARIS_LOANS_PATH,
+  canonicalPath: polarisPaths(DEPLOYMENT).loans,
   description:
     "Every Polaris Floor Loan on the Sepolia testnet: WETH borrowed from the reserve against fpETH, with its collateral, debt and cost. Test tokens only.",
 });

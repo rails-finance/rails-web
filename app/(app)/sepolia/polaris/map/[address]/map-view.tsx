@@ -9,6 +9,7 @@
 // route's pop-up links to the account's timeline filtered to the route's
 // transactions, and each of them to its map (`?tx=`, ui-jobs 940).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { Suspense } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -29,6 +30,7 @@ export type MapViewState =
   | { kind: "unread" };
 
 export default function MapView({ address, state }: { address: string; state: MapViewState }) {
+  const deployment = usePolarisDeployment();
   const registry = useReceiptRegistry();
   return (
     <div className="py-8 space-y-6" data-polaris-map-page="">
@@ -38,9 +40,9 @@ export default function MapView({ address, state }: { address: string; state: Ma
         owner={{
           wallet: address,
           pending: false,
-          trail: polarisTrail(address),
+          trail: polarisTrail(deployment, address),
           // The pETH account, reachable when the summary read fails.
-          menuItems: polarisOwnerMenuItems(address, undefined, true, false),
+          menuItems: polarisOwnerMenuItems(deployment, address, undefined, true, false),
         }}
         // The recency alone over the map (ui-jobs 961).
         showPrices={false}

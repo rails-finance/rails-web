@@ -8,6 +8,7 @@
 // pool and the svpETH vault carries "N events →" (C24.1·polaris; ui-jobs
 // 872), which narrows the timeline to that place's rows on the Place axis.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { ListToggle } from "@/components/shared/list-disclosure";
@@ -206,6 +207,7 @@ export function PolarisPethPlaces({
    *  index states (CDPs, deposits, loans) are as of its last read. */
   storedAsOf?: boolean;
 }) {
+  const deployment = usePolarisDeployment();
   const registry = useReceiptRegistry();
   // Collapsed by its heading as the Lifetime flows panel is (F1), under the
   // explorer's key and this panel's name.
@@ -298,7 +300,11 @@ export function PolarisPethPlaces({
                 items={p.cdp?.items.map((c) => (
                   <>
                     {linkRow(
-                      <Link href={polarisPositionHref(c.market, c.id)} prefetch={false} className={INLINE_LINK}>
+                      <Link
+                        href={polarisPositionHref(deployment, c.market, c.id)}
+                        prefetch={false}
+                        className={INLINE_LINK}
+                      >
                         {POLARIS_MARKET_CONFIG[c.market].stable.symbol} CDP #{c.id}
                       </Link>,
                       <EventsLink
@@ -343,7 +349,11 @@ export function PolarisPethPlaces({
                 items={p.sp?.items.map((s) => (
                   <>
                     {linkRow(
-                      <Link href={polarisDepositHref(s.market, s.id)} prefetch={false} className={INLINE_LINK}>
+                      <Link
+                        href={polarisDepositHref(deployment, s.market, s.id)}
+                        prefetch={false}
+                        className={INLINE_LINK}
+                      >
                         {POLARIS_MARKET_CONFIG[s.market].stable.symbol} deposit #{s.id}
                       </Link>,
                       <EventsLink
@@ -380,7 +390,7 @@ export function PolarisPethPlaces({
                 items={p.loans?.items.map((l) => (
                   <>
                     {linkRow(
-                      <Link href={polarisLoanHref(l.id)} prefetch={false} className={INLINE_LINK}>
+                      <Link href={polarisLoanHref(deployment, l.id)} prefetch={false} className={INLINE_LINK}>
                         Floor Loan #{l.id}
                       </Link>,
                       <EventsLink events={events} match={(p) => p.kind === "loan" && p.id === l.id} />,

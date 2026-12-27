@@ -45,7 +45,7 @@ import {
 } from "@/components/protocol/polaris/polaris-sp-loan-flows-note";
 import { fetchPolarisLoanChain, type PolarisLoanChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { FPETH } from "@/lib/polaris/asset-catalog";
-import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { atFloor, big, loanLifetime, max0, units } from "@/lib/polaris/sp-loan-math";
@@ -197,13 +197,14 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             owner={{
               wallet: holder,
               pending: !chainSettled,
-              trail: polarisTrail(holder),
-              href: holder ? `${POLARIS_LOANS_PATH}?q=${holder}` : undefined,
+              trail: polarisTrail(deployment, holder),
+              href: holder ? `${polarisPaths(deployment).loans}?q=${holder}` : undefined,
               menuItems: polarisOwnerMenuItems(
+                deployment,
                 holder,
                 holder
                   ? {
-                      href: `${POLARIS_LOANS_PATH}?q=${holder}`,
+                      href: `${polarisPaths(deployment).loans}?q=${holder}`,
                       title: "Floor Loans",
                       subtitle: "The loans this wallet holds",
                     }
@@ -217,7 +218,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                   )
                 : undefined,
             }}
-            fallbackHref={POLARIS_LOANS_PATH}
+            fallbackHref={polarisPaths(deployment).loans}
             assets={stripAssets}
             closed={!open}
             tools={false}
@@ -271,7 +272,9 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 ? () => <PolarisLoanSinceTouchRow last={lastTouch} chain={chain} />
                 : undefined
             }
-            eventPage={(slot) => polarisLoanEventPage({ ...slot, loanId, holder, row: rowById.get(slot.event.id) })}
+            eventPage={(slot) =>
+              polarisLoanEventPage(deployment, { ...slot, loanId, holder, row: rowById.get(slot.event.id) })
+            }
             renderCard={(event, meta) => {
               const r = rowById.get(event.id);
               return r ? (

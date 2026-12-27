@@ -7,6 +7,7 @@
 //   • `polarisHolderCardModel` — a WALLET, from the holder strip's own adapter
 //     (the same one the wallet view mounts above its cards).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { POLARIS_FIRST_VIEW } from "@/lib/polaris/first-view-words";
 import type { PolarisPositionSummary, PolarisPositionStatus } from "@/lib/sources/api/polaris-positions";
 import type { PolarisMarketsChainResponse } from "@/lib/sources/chain/polaris-position";
@@ -99,6 +100,7 @@ export function polarisShareCardModel(
  *  labelling it the wallet's whole debt. A card that does not render says less
  *  than one that understates. */
 export function polarisHolderCardModel(
+  d: PolarisDeployment,
   rows: PolarisPositionSummary[],
   total: number,
   markets: PolarisMarketsChainResponse | null,
@@ -111,7 +113,7 @@ export function polarisHolderCardModel(
   others: PolarisOtherKinds = {},
 ): PositionCardModel | null {
   if (rows.length === 0 || !markets || markets.chainStale) return null;
-  return holderCardModel(polarisHolderStrip(rows, total, markets, perPage, 0, undefined, others), {
+  return holderCardModel(polarisHolderStrip(d, rows, total, markets, perPage, 0, undefined, others), {
     session: "polaris",
     subject,
     total,

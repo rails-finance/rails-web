@@ -78,10 +78,10 @@ test("the address menu keeps the pETH account and the map reachable without a tr
   const src = (f) => readFileSync(path.join(REPO, f), "utf8");
   assert.match(
     src("app/(app)/sepolia/polaris/map/[address]/map-view.tsx"),
-    /menuItems: polarisOwnerMenuItems\(address, undefined, true, false\)/,
+    /menuItems: polarisOwnerMenuItems\(deployment, address, undefined, true, false\)/,
   );
   assert.match(
     src("app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"),
-    /menuItems: polarisOwnerMenuItems\(address, undefined, false\)/,
+    /menuItems: polarisOwnerMenuItems\(deployment, address, undefined, false\)/,
   );
 });

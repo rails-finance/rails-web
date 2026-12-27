@@ -2,7 +2,7 @@
 // are .tsx and import through `@/`): Earn Pool deposit and Floor Loan rows as
 // timeline rows, printed as JSON.
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { OnChain } from "./family-links.providers.tsx";
 import { InTimeline } from "./spine-flank-caption.providers.tsx";
 import {

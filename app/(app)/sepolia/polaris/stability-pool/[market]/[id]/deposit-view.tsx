@@ -46,7 +46,7 @@ import {
 import { PolarisDepositSinceTouchRow } from "@/components/protocol/polaris/polaris-sp-loan-since-touch";
 import { fetchPolarisDepositChain, type PolarisDepositChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { big, depositLifetime, depositNow, depositNowFromChain, units } from "@/lib/polaris/sp-loan-math";
@@ -285,13 +285,14 @@ export default function DepositView({
               owner={{
                 wallet: holder,
                 pending: !chainSettled,
-                trail: polarisTrail(holder),
-                href: holder ? `${POLARIS_SP_PATH}?q=${holder}` : undefined,
+                trail: polarisTrail(deployment, holder),
+                href: holder ? `${polarisPaths(deployment).deposits}?q=${holder}` : undefined,
                 menuItems: polarisOwnerMenuItems(
+                  deployment,
                   holder,
                   holder
                     ? {
-                        href: `${POLARIS_SP_PATH}?q=${holder}`,
+                        href: `${polarisPaths(deployment).deposits}?q=${holder}`,
                         title: "Earn Pool deposits",
                         subtitle: "The deposits this wallet holds",
                       }
@@ -305,7 +306,7 @@ export default function DepositView({
                     )
                   : undefined,
               }}
-              fallbackHref={POLARIS_SP_PATH}
+              fallbackHref={polarisPaths(deployment).deposits}
               assets={stripAssets}
               closed={!open}
               tools={false}
@@ -388,7 +389,13 @@ export default function DepositView({
                     : undefined
                 }
                 eventPage={(slot) =>
-                  polarisDepositEventPage({ ...slot, market, tokenId, holder, row: rowById.get(slot.event.id) })
+                  polarisDepositEventPage(deployment, {
+                    ...slot,
+                    market,
+                    tokenId,
+                    holder,
+                    row: rowById.get(slot.event.id),
+                  })
                 }
                 renderCard={(event, meta) => {
                   const r = rowById.get(event.id);

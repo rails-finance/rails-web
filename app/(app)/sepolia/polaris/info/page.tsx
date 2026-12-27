@@ -4,10 +4,11 @@
 // in the Liquity V2 page's shape). It is also where the assets are explained:
 // the card's tooltips no longer carry it (ui-jobs 356).
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import Link from "next/link";
 import { ProtocolInfoShell } from "@/components/shared/protocol-info-page";
 import { infoMetadata } from "@/lib/shared/page-metadata";
-import { POLARIS_LOANS_PATH, POLARIS_MARKETS_PATH, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 
 export const metadata = infoMetadata("polaris");
@@ -76,7 +77,7 @@ const intro = (
     <ul className={UL}>
       <li>
         Puts the two markets side by side.{" "}
-        <Link href={POLARIS_MARKETS_PATH} className={INLINE_LINK}>
+        <Link href={polarisPaths(DEPLOYMENT).markets} className={INLINE_LINK}>
           See the markets view
         </Link>
         .
@@ -100,7 +101,7 @@ const intro = (
       <li>
         The pool writes what changed only at an event on the deposit. A deposit&apos;s page reads the rest from the pool
         at the latest block: the deposit now, and the pETH and yield the next event would pay.{" "}
-        <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
+        <Link href={polarisPaths(DEPLOYMENT).deposits} className={INLINE_LINK}>
           See the deposits
         </Link>
         .
@@ -117,7 +118,7 @@ const intro = (
       <li>
         The debt is a number of shares, and each fee the reserve charges raises the debt per share. A loan&apos;s page
         states its debt, its cost so far, and its collateral at the floor price beside the debt.{" "}
-        <Link href={POLARIS_LOANS_PATH} className={INLINE_LINK}>
+        <Link href={polarisPaths(DEPLOYMENT).loans} className={INLINE_LINK}>
           See the loans
         </Link>
         .

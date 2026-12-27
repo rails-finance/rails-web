@@ -13,7 +13,6 @@ import { PolarisListing } from "./polaris-listing";
 import { fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
 import { polarisListDimensions, POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";
-import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { holderListingMetadata, listingMetadata } from "@/lib/shared/page-metadata";
 import { parsePolarisSearch } from "@/lib/polaris/search";
@@ -38,7 +37,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const directory = listingMetadata({
     title: "Explore Polaris positions",
-    canonicalPath: POLARIS_BASE_PATH,
+    canonicalPath: DEPLOYMENT.basePath,
     description:
       "Every Polaris position on the Sepolia testnet: USDp and GOLDp loans against pETH, with collateral, debt and full history. Test tokens only.",
   });
@@ -55,7 +54,7 @@ export async function generateMetadata({
   return holderListingMetadata({
     session: "polaris",
     subject: ownerEns ?? holder,
-    canonicalPath: `${POLARIS_BASE_PATH}?q=${q}`,
+    canonicalPath: `${DEPLOYMENT.basePath}?q=${q}`,
     imagePath: `/api/share/polaris-wallet?q=${q}`,
   });
 }

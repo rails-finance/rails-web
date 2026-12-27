@@ -13,6 +13,9 @@
 // on an emptied branch states the withdrawal under its collateral gain
 // (ui-jobs 802).
 
+import type { ReactNode } from "react";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import Link from "next/link";
 import { PositionCardEdgeContext, type PositionCardEdge } from "@/components/shared/position-card-edge";
 import { PROTOCOLS, protocolForPathname } from "@/lib/shared/protocols";
@@ -120,6 +123,11 @@ const MORPHO_BASE_RECEIPTS = {
   }),
 };
 
+/** A Polaris card in its testnet's context, for the links it draws. */
+const onPolaris = (card: ReactNode) => (
+  <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>{card}</PolarisDeploymentProvider>
+);
+
 /** `state`: the position's branch shutdown as the card draws it
  *  (`walletBranchState`). */
 function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownState | null }) {
@@ -222,14 +230,14 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
       return <PwnPositionCard v={pwnView(card.row)} />;
     case "polaris-cdp":
       // The board gives the ratio; the wallet page states no Polaris dollars.
-      return (
+      return onPolaris(
         <PolarisPositionCard
           v={{ ...polarisView(card.row, card.markets, false), collUsd: null, debtUsd: null }}
           surface="listing"
-        />
+        />,
       );
     case "polaris-loan":
-      return (
+      return onPolaris(
         <PolarisLoanCard
           row={card.row}
           surface="listing"
@@ -239,10 +247,12 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
             collBlock: card.blocks.coll,
             debtBlock: card.blocks.debt,
           }}
-        />
+        />,
       );
     case "polaris-deposit":
-      return <PolarisDepositCard row={card.row} surface="listing" receipts={{ via: card.via, block: card.block }} />;
+      return onPolaris(
+        <PolarisDepositCard row={card.row} surface="listing" receipts={{ via: card.via, block: card.block }} />,
+      );
     case "morpho-arbitrum":
       return <ArbitrumReadCard row={card.row} family="morpho" />;
     case "spark":

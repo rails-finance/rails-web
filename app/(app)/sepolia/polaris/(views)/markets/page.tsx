@@ -13,7 +13,6 @@ import { polarisModal } from "@/lib/polaris/event-templates";
 import { loadPolarisMarketsFromChain } from "@/lib/sources/chain/polaris-position";
 import { loadPolarisBook } from "@/lib/sources/api/polaris-book";
 import { protocolForHref } from "@/lib/shared/protocols";
-import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 
 // Read live on every request: the stamp says "chain snapshot · block N", and
@@ -30,7 +29,7 @@ export const metadata = {
     "Polaris's two Sepolia markets side by side: collateral and debt, the algorithmic rate in force, mode and reserve ratio, the Earn Pools, and the price legs the protocol values pETH with.",
 };
 
-const PROTOCOL = protocolForHref(POLARIS_BASE_PATH)!;
+const PROTOCOL = protocolForHref(DEPLOYMENT.basePath)!;
 
 export default async function PolarisMarketsPage() {
   const [chain, book] = await Promise.all([loadPolarisMarketsFromChain(DEPLOYMENT), loadPolarisBook(DEPLOYMENT)]);

@@ -2,6 +2,8 @@
 // it (lib/polaris/rail-map-page.ts, through pethRailContext): rendered on the
 // server by polaris-rail-map.render.mjs. A .tsx file, so the view and its
 // receipts read the module instances the page does.
+import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import MapView from "@/app/(app)/sepolia/polaris/map/[address]/map-view";
@@ -28,9 +30,11 @@ export function RailPageTree({
   const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
   return (
     <AppRouterContext.Provider value={router as never}>
-      <PathnameContext.Provider value={polarisMapHref(address)}>
+      <PathnameContext.Provider value={polarisMapHref(POLARIS_2026_08, address)}>
         <SearchParamsContext.Provider value={search as never}>
-          <MapView address={address} state={railMapState(address, answer, tx)} />
+          <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>
+            <MapView address={address} state={railMapState(POLARIS_2026_08, address, answer, tx)} />
+          </PolarisDeploymentProvider>
         </SearchParamsContext.Provider>
       </PathnameContext.Provider>
     </AppRouterContext.Provider>

@@ -8,11 +8,12 @@
 // protocol menu leads with the Polaris map of the whole wallet. A failed
 // read draws no trail.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { Map as MapIcon } from "lucide-react";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
 import type { WalletCounts, WalletCountsPosition } from "@/lib/wallet/summary-counts";
 import { isPolarisProtocolAddress, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_BASE_PATH, polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
+import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu-item";
@@ -21,8 +22,12 @@ const stable = (m: string): string | undefined =>
   Object.hasOwn(POLARIS_MARKET_CONFIG, m) ? POLARIS_MARKET_CONFIG[m as PolarisMarket].stable.symbol : undefined;
 
 /** A Polaris row's kind, place in the list and name, from its page. */
-export function polarisTrailRow(href: string): { rank: number; market: string; id: string; label: string } | null {
-  const path = href.split("?")[0].slice(POLARIS_BASE_PATH.length);
+export function polarisTrailRow(
+  d: PolarisDeployment,
+  href: string,
+): { rank: number; market: string; id: string; label: string } | null {
+  if (!href.startsWith(`${d.basePath}/`)) return null;
+  const path = href.split("?")[0].slice(d.basePath.length);
   const sp = /^\/stability-pool\/([a-z]+)\/(\d+)$/.exec(path);
   if (sp)
     return {
@@ -45,7 +50,11 @@ export function polarisTrailRow(href: string): { rank: number; market: string; i
 }
 
 /** The wallet's Polaris positions as the trail lists them. */
-export function polarisTrailPositions(wallet: string, counts: WalletCounts | null): WalletCountsPosition[] | null {
+export function polarisTrailPositions(
+  d: PolarisDeployment,
+  wallet: string,
+  counts: WalletCounts | null,
+): WalletCountsPosition[] | null {
   if (!counts) return null;
   const w = wallet.toLowerCase();
   const account: WalletCountsPosition[] = isPolarisProtocolAddress(w)
@@ -56,14 +65,14 @@ export function polarisTrailPositions(wallet: string, counts: WalletCounts | nul
           family: "polaris",
           positionId: `peth:${w}`,
           status: "open",
-          href: polarisPethAccountHref(w),
+          href: polarisPethAccountHref(d, w),
           label: "pETH account",
           noLifecycle: true,
         },
       ];
   const rows = (counts?.uncounted ?? [])
     .filter((p) => p.chain === "sepolia" && p.family === "polaris" && p.href)
-    .map((p) => ({ p, row: polarisTrailRow(p.href!) }))
+    .map((p) => ({ p, row: polarisTrailRow(d, p.href!) }))
     .filter((x): x is { p: WalletCountsPosition; row: NonNullable<typeof x.row> } => x.row != null)
     .sort(
       (a, b) =>
@@ -75,22 +84,23 @@ export function polarisTrailPositions(wallet: string, counts: WalletCounts | nul
 
 const inputs = new Map<string, TrailInput>();
 
-/** The trail's inputs for a wallet on a Polaris page, one object per wallet. */
-export function polarisTrail(wallet: string | null | undefined): TrailInput | undefined {
+/** The trail's inputs for a wallet on a Polaris page, one object per testnet and wallet. */
+export function polarisTrail(d: PolarisDeployment, wallet: string | null | undefined): TrailInput | undefined {
   if (!wallet) return undefined;
   const w = wallet.toLowerCase();
-  let input = inputs.get(w);
+  const key = `${d.apiId}:${w}`;
+  let input = inputs.get(key);
   if (!input) {
     input = {
-      positions: (counts) => polarisTrailPositions(w, counts),
+      positions: (counts) => polarisTrailPositions(d, w, counts),
       map: {
         family: "polaris",
         title: POLARIS_MAP_MENU.title,
-        href: polarisMapHref(w),
+        href: polarisMapHref(d, w),
         icon: <MapIcon size={14} />,
       },
     };
-    inputs.set(w, input);
+    inputs.set(key, input);
   }
   return input;
 }

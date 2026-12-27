@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     session: "polaris",
     subject: `#${id ?? rawId}`,
     noun: "Floor Loan",
-    canonicalPath: id ? polarisLoanHref(id) : `/sepolia/polaris/reserve-loans/${rawId}`,
+    canonicalPath: id ? polarisLoanHref(DEPLOYMENT, id) : `${DEPLOYMENT.basePath}/reserve-loans/${rawId}`,
     description: () =>
       `A Rails replay of this Polaris Floor Loan on Sepolia: every event from the loans manager's events, with a receipt on every number. Test tokens only.`,
   });

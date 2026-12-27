@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx). The route names it by
 // market and number, as a number is only unique within its market.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
@@ -114,6 +115,7 @@ function pricesThen(ctx: PolarisContext, block: number): LatestPriceAsset[] | un
 }
 
 export function PolarisPositionPage(seed: PolarisCdpSeed) {
+  const deployment = usePolarisDeployment();
   const { market, cdpId } = seed;
   const t = usePolarisCdp(seed);
   const { view, chain, chainSettled, events, stable, flows } = t;
@@ -143,8 +145,8 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
         wallet,
         pending: t.loading,
         wrap: view ? polarisOwnerWrap(view) : undefined,
-        menuItems: polarisOwnerMenuItems(wallet),
-        trail: polarisTrail(wallet),
+        menuItems: polarisOwnerMenuItems(deployment, wallet),
+        trail: polarisTrail(deployment, wallet),
         position: named,
       }}
       assets={assets}

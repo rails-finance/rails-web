@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     session: "polaris",
     subject: address ? `${address.slice(0, 6)}…${address.slice(-4)}` : decodeURIComponent(raw),
     noun: "Polaris map",
-    canonicalPath: polarisMapHref(address ?? decodeURIComponent(raw)),
+    canonicalPath: polarisMapHref(DEPLOYMENT, address ?? decodeURIComponent(raw)),
     description: () => POLARIS_MAP_DESCRIPTION,
   });
 }
@@ -60,11 +60,11 @@ export default async function PolarisMapPage({ params, searchParams }: Props) {
     const one = Array.isArray(v) ? v[0] : v;
     if (one) keep.set(k, one);
   }
-  const address = await pethAddressOf(raw, keep.size ? `?${keep}` : "", polarisMapHref);
+  const address = await pethAddressOf(DEPLOYMENT, raw, keep.size ? `?${keep}` : "", polarisMapHref);
   const answer = await loadPolarisPeth(DEPLOYMENT, address);
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris map">
-      <MapView address={address} state={railMapState(address, answer, tx)} />
+      <MapView address={address} state={railMapState(DEPLOYMENT, address, answer, tx)} />
     </AimGate>
   );
 }

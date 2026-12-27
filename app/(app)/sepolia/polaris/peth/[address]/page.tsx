@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     session: "polaris",
     subject: address ? `${address.slice(0, 6)}…${address.slice(-4)}` : decodeURIComponent(raw),
     noun: "pETH account",
-    canonicalPath: polarisPethAccountHref(address ?? decodeURIComponent(raw)),
+    canonicalPath: polarisPethAccountHref(DEPLOYMENT, address ?? decodeURIComponent(raw)),
     description: () => PETH_ACCOUNT_DESCRIPTION,
   });
 }
@@ -46,7 +46,7 @@ const KEYS = [
 export default async function PolarisPethPage({ params }: Props) {
   // The event route (`event/[eventId]`) passes its params through.
   const { address: raw, eventId } = (await params) as { address: string; eventId?: string };
-  const address = await pethAddressOf(raw);
+  const address = await pethAddressOf(DEPLOYMENT, raw);
   const initial = await loadPolarisPeth(DEPLOYMENT, address);
   // On the event page, its transaction (the row's id) on the Polaris map,
   // built from this read as the map page's `?tx=` view builds it (ui-jobs
@@ -55,7 +55,7 @@ export default async function PolarisPethPage({ params }: Props) {
   const tx = eventId ? decodeEventId(eventId).toLowerCase() : null;
   const eventMap =
     tx && /^0x[0-9a-f]{64}$/.test(tx) && !isPethRefusal(initial) ? (
-      <PolarisEventMap state={pethEventMapState(address, initial, tx)} tx={tx} address={address} />
+      <PolarisEventMap state={pethEventMapState(DEPLOYMENT, address, initial, tx)} tx={tx} address={address} />
     ) : null;
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This pETH account">

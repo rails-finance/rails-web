@@ -608,6 +608,7 @@ export async function resolve(spec, ctx, next) {
 }
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 const { liquityV2HolderStrip } = await import(ROOT + "lib/liquity-v2/holder-strip.ts");
 
@@ -629,8 +630,8 @@ const board = {
 };
 const pRows = [row("usdp", "1", "open", 10, 30000), row("goldp", "2", "open", 2, 5), row("usdp", "3", "closed", 0, 0)];
 // The wallet the search names is an argument (lib/polaris/holder-strip.ts).
-const polaris = polarisHolderStrip(pRows, 3, board, 20, 0, "0x1");
-const polarisTruncated = polarisHolderStrip(pRows, 21, board, 20, 0, "0x1");
+const polaris = polarisHolderStrip(POLARIS_2026_08, pRows, 3, board, 20, 0, "0x1");
+const polarisTruncated = polarisHolderStrip(POLARIS_2026_08, pRows, 21, board, 20, 0, "0x1");
 
 const trove = (id, ct, coll, debt) => ({
   id, collateralType: ct, status: "open", isZombie: false,

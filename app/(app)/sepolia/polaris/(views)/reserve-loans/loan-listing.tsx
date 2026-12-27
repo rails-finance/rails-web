@@ -25,7 +25,7 @@ import { loanCountLine } from "@/lib/polaris/sp-loan-visibility";
 import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
-import { polarisLoanHref, POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisLoanHref } from "@/lib/polaris/routes";
 import {
   fetchLoanPage,
   LOAN_LIST_DEFAULTS,
@@ -62,6 +62,7 @@ export function LoanListing(props: {
     return (
       <HolderStrip
         {...polarisHolderStrip(
+          deployment,
           c?.rows ?? [],
           c?.total ?? 0,
           markets,
@@ -85,7 +86,7 @@ export function LoanListing(props: {
       }}
       title="Polaris Floor Loans"
       noun="Loans"
-      basePath={POLARIS_LOANS_PATH}
+      basePath={polarisPaths(deployment).loans}
       identity={<RailHeader session="polaris" venue="subPage" stamp />}
       titleHidden
       countLine={loanCountLine}
@@ -93,7 +94,7 @@ export function LoanListing(props: {
       sortOptions={LOAN_SORT_OPTIONS}
       searchPlaceholder="Address, ENS, or loan number"
       renderCard={polarisLoanListingCard}
-      hrefFor={(r) => polarisLoanHref(r.loan_id)}
+      hrefFor={(r) => polarisLoanHref(deployment, r.loan_id)}
       keyFor={(r) => r.loan_id}
       strategy={serverStrategy<PolarisLoanRow, PolarisLoanFilters>({
         dimensions: loanListDimensions(),

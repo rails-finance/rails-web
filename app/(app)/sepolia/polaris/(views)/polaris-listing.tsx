@@ -42,7 +42,6 @@ import {
   POLARIS_ITEMS_PER_PAGE,
   type PolarisListFilters,
 } from "@/lib/polaris/list-filter-dimensions";
-import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
 import {
   POLARIS_DEPOSIT_KIND,
@@ -150,12 +149,12 @@ export function PolarisListing({
       title="Polaris positions"
       noun="Positions"
       countLine={polarisCountLine}
-      basePath={POLARIS_BASE_PATH}
+      basePath={deployment.basePath}
       defaults={POLARIS_LIST_DEFAULTS}
       sortOptions={polarisSortOptions}
       searchPlaceholder="Address, ENS, or position number (usdp:34)"
       table={POLARIS_POSITIONS_TABLE}
-      hrefFor={polarisCdpHref}
+      hrefFor={(p) => polarisCdpHref(deployment, p)}
       keyFor={polarisCdpKey}
       strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
         // The valuation is external state, so the Size panel's source line
@@ -198,6 +197,7 @@ export function PolarisListing({
           loans !== undefined ? (
             <HolderStrip
               {...polarisHolderStrip(
+                deployment,
                 items,
                 total,
                 markets,

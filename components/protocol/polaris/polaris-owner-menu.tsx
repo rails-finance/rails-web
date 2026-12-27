@@ -5,6 +5,7 @@
 // address pill linked to before the menu took its place. The pETH account
 // page and the map page leave out the row that is the page.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { Coins, ListFilter, Map as MapIcon } from "lucide-react";
 import type { WalletMenuItem } from "@/components/shared/wallet-menu";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
@@ -12,6 +13,7 @@ import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu
 import { isPolarisProtocolAddress } from "@/lib/polaris/asset-catalog";
 
 export function polarisOwnerMenuItems(
+  d: PolarisDeployment,
   wallet: string | null | undefined,
   listing?: { href: string; title: string; subtitle: string },
   /** False on the pETH account page, which is that row. */
@@ -31,7 +33,7 @@ export function polarisOwnerMenuItems(
             icon: <Coins size={16} />,
             title: "pETH account",
             subtitle: "This wallet's pETH on Polaris",
-            href: polarisPethAccountHref(wallet),
+            href: polarisPethAccountHref(d, wallet),
           },
         ]
       : []),
@@ -42,7 +44,7 @@ export function polarisOwnerMenuItems(
             icon: <MapIcon size={16} />,
             title: POLARIS_MAP_MENU.title,
             subtitle: POLARIS_MAP_MENU.subtitle,
-            href: polarisMapHref(wallet),
+            href: polarisMapHref(d, wallet),
           },
         ]
       : []),

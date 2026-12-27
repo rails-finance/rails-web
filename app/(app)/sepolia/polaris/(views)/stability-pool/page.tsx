@@ -5,7 +5,7 @@
 import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { SpListing } from "./sp-listing";
 import { DEPOSIT_LIST_DEFAULTS, depositListDimensions, fetchDepositPage } from "@/lib/polaris/sp-loan-listing";
-import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -14,7 +14,7 @@ export const maxDuration = 30;
 
 export const metadata = listingMetadata({
   title: "Polaris Earn Pool deposits",
-  canonicalPath: POLARIS_SP_PATH,
+  canonicalPath: polarisPaths(DEPLOYMENT).deposits,
   description:
     "Every deposit in Polaris's USDp and GOLDp Earn Pools on the Sepolia testnet: what each has deposited, lost to liquidations and been paid in pETH and yield. Test tokens only.",
 });

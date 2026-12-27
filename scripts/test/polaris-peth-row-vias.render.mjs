@@ -3,6 +3,7 @@
 // receipts and of the card's ledger sums, by builder, over the fixture rows
 // and hand-made rows for the cases the fixtures lack; then every via the
 // rows' line cells, spine tokens and balance sheets carry, printed as JSON.
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { readFileSync } from "node:fs";
 import {
   pethLedgerSumProv,
@@ -173,7 +174,7 @@ const sweepRows = {
 };
 for (const [k, r] of Object.entries(sweepRows)) {
   walk(pethLineCells(r), `${k}.cells`, new Set());
-  walk(pethSpineTokens(r), `${k}.spine`, new Set());
+  walk(pethSpineTokens(POLARIS_2026_08, r), `${k}.spine`, new Set());
   walk(polarisPethSheet(r), `${k}.sheet`, new Set());
 }
 // The Swap router buy's sheet: its balances, its figures to date and this row's change.

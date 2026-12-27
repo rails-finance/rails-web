@@ -30,14 +30,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     noun: "Deposit",
   } as const;
   if (!market || !id) {
-    return positionMetadata({ ...named, canonicalPath: `/sepolia/polaris/stability-pool/${rawMarket}/${rawId}` });
+    return positionMetadata({ ...named, canonicalPath: `${DEPLOYMENT.basePath}/stability-pool/${rawMarket}/${rawId}` });
   }
   const decoded = decodeEventId(eventId);
   const data = await loadPolarisDeposit(DEPLOYMENT, market, id);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...named,
-    canonicalPath: `${polarisDepositHref(market, id)}/event/${encodeURIComponent(decoded)}`,
+    canonicalPath: `${polarisDepositHref(DEPLOYMENT, market, id)}/event/${encodeURIComponent(decoded)}`,
     event: row ? { actionLabel: spEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
     description: row
       ? depositEventPageDescription(market, id, Number(row.block_timestamp))

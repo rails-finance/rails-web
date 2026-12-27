@@ -32,7 +32,7 @@ import {
   liveSpPProv,
   liveTotalProv,
 } from "@/lib/polaris/live-provenance";
-import { POLARIS_BASE_PATH, POLARIS_LOANS_PATH, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { bookCountProv, openBookProv } from "@/lib/polaris/book-provenance";
 import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
@@ -84,15 +84,17 @@ function MarketCard({
   chain,
   book,
   block,
-  closed,
+  deployment,
 }: {
   chain: PolarisMarketChainState | null;
   book: PolarisMarketBook | null;
   /** The block the board's read stands at. */
   block: number | null;
-  /** Polaris has closed this testnet. */
-  closed: boolean;
+  deployment: PolarisDeployment;
 }) {
+  // A closed testnet (ui-jobs 621): a failed head read is expected, and the
+  // card points at the index's last state.
+  const closed = deployment.lifecycle?.state === "closed";
   // The market's collateral in dollars: the shown product at the composed
   // curve × ETH/USD price, the board's block named (ui-jobs 743).
   const collUsd = chain
@@ -348,7 +350,7 @@ function MarketCard({
           </p>
         )}
         <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
-          <Link href={`${POLARIS_BASE_PATH}?market=${market}`} className={FOOT_LINK}>
+          <Link href={`${deployment.basePath}?market=${market}`} className={FOOT_LINK}>
             Browse the {stable} positions
           </Link>
         </p>
@@ -366,8 +368,6 @@ export function PolarisMarketsView({
   chain: PolarisMarketsChainResponse;
   book: PolarisBook;
 }) {
-  // A closed testnet (ui-jobs 621): a failed head read is expected, and a
-  // card points at the index's last state.
   const closed = deployment.lifecycle?.state === "closed";
   const registry = useReceiptRegistry();
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
@@ -394,7 +394,7 @@ export function PolarisMarketsView({
         <div className="mt-3 grid gap-3 lg:grid-cols-2" {...scoped.listProps}>
           {scoped.rows.map((market) => (
             <MarketCard
-              closed={closed}
+              deployment={deployment}
               key={market}
               chain={chain.markets.find((m) => m.market === market) ?? null}
               block={chain.blockNumber > 0 ? chain.blockNumber : null}
@@ -418,11 +418,11 @@ export function PolarisMarketsView({
           rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
           enters defensive mode: borrowing, withdrawing and closing with debt are blocked, and a new position needs 150%
           to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
-          <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
+          <Link href={polarisPaths(deployment).deposits} className={INLINE_LINK}>
             Earn Pool
           </Link>
           . Floor Loans lend WETH against fpETH and are listed under{" "}
-          <Link href={POLARIS_LOANS_PATH} className={INLINE_LINK}>
+          <Link href={polarisPaths(deployment).loans} className={INLINE_LINK}>
             Floor Loans
           </Link>
           . fpETH is the floor part of pETH. Its price in WETH only rises, so a loan against it cannot be liquidated.
