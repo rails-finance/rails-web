@@ -26,6 +26,7 @@
 //   assert(proxy.rewrites > 0, "the injection actually fired");
 //   await proxy.close();
 import http from "node:http";
+import net from "node:net";
 
 /**
  * @param {object} opts
@@ -106,10 +107,23 @@ export async function startInjectingProxy({ target, rewrite, port = 0 }) {
     });
   });
 
+  // A dev server's page starts only once its websocket answers.
+  server.on("upgrade", (req, socket, head) => {
+    const up = net.connect(Number(upstream.port) || 80, upstream.hostname, () => {
+      const lines = Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`);
+      up.write(`${req.method} ${req.url} HTTP/1.1\r\n${lines.join("\r\n")}\r\n\r\n`);
+      if (head.length) up.write(head);
+      socket.pipe(up).pipe(socket);
+    });
+    up.on("error", () => socket.destroy());
+    socket.on("error", () => up.destroy());
+  });
+
   await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
   const bound = server.address();
   return {
-    origin: `http://127.0.0.1:${bound.port}`,
+    // `localhost`: a dev server refuses its scripts to a page on 127.0.0.1.
+    origin: `http://localhost:${bound.port}`,
     get rewrites() {
       return rewrites;
     },
