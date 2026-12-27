@@ -26,7 +26,7 @@ export interface FlowChange {
   /** The value after, printed. */
   to: string;
   /** A contract each side names, printed after its value and linked to the
-   *  explorer ("Semi-log, 0.5–35 % (0x8a71…b6f5)"); where the text is the
+   *  explorer ("Semi-log, 0.5–35% (0x8a71…b6f5)"); where the text is the
    *  short address, the side is the link alone. */
   fromLink?: FlowChangeLink;
   toLink?: FlowChangeLink;

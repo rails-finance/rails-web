@@ -147,7 +147,7 @@ const KIND_WORDS: Record<LlamalendPolicyKind, string> = {
 
 /** What each kind sets the rate from, for the receipt. */
 const KIND_SENTENCE: Record<LlamalendPolicyKind, string> = {
-  semilog: "a semi-log policy runs the rate from its minimum at 0 % utilisation to its maximum at 100 % on a log scale",
+  semilog: "a semi-log policy runs the rate from its minimum at 0% utilisation to its maximum at 100% on a log scale",
   secondary: "a secondary policy takes the crvUSD mint rate (its AMM's) and meets it at the target utilisation",
   susde: "an sUSDe-tracking policy takes sUSDe's yield and meets it at the target utilisation",
   ema: "a yield-tracking policy takes a vault's yield and meets it at the target utilisation",

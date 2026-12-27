@@ -20,7 +20,7 @@ import { LinkedAddress } from "@/components/shared/linked-address";
 import { formatRatio, useLiquityRatioColorClass } from "@/lib/shared/ratio-format";
 import type { RatioMode } from "@/lib/shared/preferences";
 import { fmtLtv, mcrInput, maxLtvInput, LTV_LIQUIDATION_PRICE_FORMULA } from "@/lib/liquity/ltv";
-import { fmtDebt, fmtColl, fmtUsdWhole, fmtAccrued, fmtRateNum } from "@/lib/liquity/figure-format";
+import { fmtDebt, fmtColl, fmtUsdWhole, fmtAccrued, fmtRate, fmtRateNum } from "@/lib/liquity/figure-format";
 import { Prov, type ProvInput, type Provenance, type ProvVerify } from "@/components/shared/provenance";
 import { usdAt } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
@@ -80,14 +80,6 @@ const fig = (text: EventFigure["text"], info?: Provenance, value?: string, n?: n
   value,
   n,
 });
-
-/** A rate as the cells write it: "4.12" and a spaced "%". */
-const rateText = (r: number) => (
-  <>
-    {fmtRateNum(r)}
-    <span className="ml-0.5">%</span>
-  </>
-);
 
 /** T2's cells, or why the event has none; and its balance sheet (ui-jobs
  *  330), where the event carries the Trove's state. */
@@ -575,12 +567,12 @@ export function useLiquityCells({
       value: {
         before:
           beforeInterestRate > 0 && beforeInterestRate !== rateAfter
-            ? fig(rateText(beforeInterestRate), rateBeforeProv)
+            ? fig(fmtRate(beforeInterestRate), rateBeforeProv)
             : undefined,
         ...(closeRow
           ? { closed: L2_WORDS.closed }
           : rateAfter > 0
-            ? { after: fig(rateText(rateAfter), rateP?.info, rateP?.value) }
+            ? { after: fig(fmtRate(rateAfter), rateP?.info, rateP?.value) }
             : { none: L2_WORDS.not_applicable }),
       },
       // The yearly cost qualifies the rate, so it takes the rate's tone. A

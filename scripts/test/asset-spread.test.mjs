@@ -86,13 +86,13 @@ test("a fixed price compares whatever block it was read at, and names its gap", 
 
 test("the limit and the words", () => {
   assert.equal(SPREAD_LIMIT, 0.01);
-  assert.equal(fmtSpread(0.008), "0.8 %");
-  assert.equal(fmtSpread(0.0466), "4.7 %");
-  assert.equal(fmtSpread(0.0002), "0.02 %");
-  assert.equal(fmtSpread(0.5358), "54 %");
-  assert.equal(fmtSpread(0.2), "20 %");
-  assert.equal(fmtSpread(0.01), "1 %");
-  assert.equal(fmtSpread(0), "0 %");
+  assert.equal(fmtSpread(0.008), "0.8%");
+  assert.equal(fmtSpread(0.0466), "4.7%");
+  assert.equal(fmtSpread(0.0002), "0.02%");
+  assert.equal(fmtSpread(0.5358), "54%");
+  assert.equal(fmtSpread(0.2), "20%");
+  assert.equal(fmtSpread(0.01), "1%");
+  assert.equal(fmtSpread(0), "0%");
 });
 
 test("on stored rounds two lines compare at one moment, whatever their blocks", () => {

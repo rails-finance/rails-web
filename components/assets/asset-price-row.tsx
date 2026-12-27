@@ -21,7 +21,7 @@ export function asOfWords(asOf: { ts: number; block: number }): string {
   return `as of ${roundTime(asOf.ts)}, block ${asOf.block.toLocaleString("en-US")}`;
 }
 
-/** The flag's mark ("2.1 % apart", "fixed price") and its sentence. */
+/** The flag's mark ("2.1% apart", "fixed price") and its sentence. */
 export function flagWords(f: RowFlag): { mark: string; text: string } {
   const parts: string[] = [];
   if (f.gap)

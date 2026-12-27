@@ -23,6 +23,8 @@ const got = JSON.parse(
 );
 const words = (html) =>
   html
+    // A sign that follows a number's markup directly stands against it.
+    .replace(/(?:<[^>]+>)+%/g, "%")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ")
@@ -39,7 +41,7 @@ const card = (state, id) => from(got[state], `data-wallet-position="${id}"`, "da
 const tile = (state) => words(from(got[state], 'data-wallet-tile="risk"', "<p"));
 
 /** The LTV a card prints, "—" where it states none. */
-const ltv = (state, id) => /LTV (?:LTV )?(—|[\d.]+ ?%)/.exec(words(card(state, id)))?.[1].replace(" ", "");
+const ltv = (state, id) => /LTV (?:LTV )?(—|[\d.]+%)/.exec(words(card(state, id)))?.[1];
 
 const SENTENCE =
   "Liquidation risk is not worked out for the Liquity V2 WETH Trove: its branch is shut down, and a liquidation there takes the contract's price, which this page does not read. It can still be liquidated.";
