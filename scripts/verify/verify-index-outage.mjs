@@ -7,6 +7,8 @@
 //
 //   EXPECT=down  the server's RAILS_API_URL points at a closed port: each page
 //                draws the index notice (`[data-index-down]`) with its text.
+//                Use a dev server: `next start` serves the home page as built,
+//                with the api up, so it draws no notice and "home" fails falsely.
 //   EXPECT=up    (default) the api answers: no page draws the notice.
 //
 // The listing and the position page draw the notice only after the client's
