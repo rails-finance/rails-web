@@ -52,13 +52,13 @@ export interface FluidThresholdHistory {
   pair: string;
   /** False for a smart vault, or while the table is not seeded. */
   covered: boolean;
-  /** The settings' scale: 1000, so 850 is 85.0 %. */
+  /** The settings' scale: 1000, so 850 is 85.0%. */
   scale: number;
   rows: FluidConfigRow[];
   thresholdChanges: number;
 }
 
-/** "85 %", "90.5 %". */
+/** "85%", "90.5%". */
 const thresholdWords = (fraction: number) => {
   const p = Math.round(fraction * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : Number.isInteger(p * 10) ? 1 : 2);

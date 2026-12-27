@@ -284,12 +284,12 @@ test("dolomite: the core's setter logs give the one premium step of a listed mar
   const weeth = all.filter((c) => c.name === "weETH margin premium");
   assert.deepEqual(
     weeth.map((c) => [c.block, c.from, c.to]),
-    [[24_384_982, "6.25 %", "3.66 %"]],
+    [[24_384_982, "6.25%", "3.66%"]],
   );
   const ratio = all.filter((c) => c.name === "Margin ratio");
   assert.deepEqual(
     ratio.map((c) => [c.block, c.from, c.to]),
-    [[22_778_154, "15 %", "17.65 %"]],
+    [[22_778_154, "15%", "17.65%"]],
   );
   // A market the account never used draws no marker.
   assert.equal(
@@ -298,7 +298,7 @@ test("dolomite: the core's setter logs give the one premium step of a listed mar
   );
 });
 
-test("dolomite override-step-0x0aaf: the line steps from 111.11 % to 117.65 % at the read that first shows the override gone", () => {
+test("dolomite override-step-0x0aaf: the line steps from 111.11% to 117.65% at the read that first shows the override gone", () => {
   const f = F.dolomite.find((x) => x.name === "override-step-0x0aaf")!;
   const picks = picksOf(f.events);
   const lines = picks.map((p) => +(1 + f.answers[String(p.blockNumber)].marginRatioForAccount).toFixed(4));
@@ -318,7 +318,7 @@ test("dolomite weeth-premium-0x6c26: weETH's premium step is a marker inside the
   const inLife = changesByDay(changes, first, Math.floor(f.events.at(-1)!.ts / DAY_S)).flatMap((d) => d.changes);
   assert.deepEqual(
     inLife.map((c) => [c.block, c.name, c.from, c.to]),
-    [[24_384_982, "weETH margin premium", "6.25 %", "3.66 %"]],
+    [[24_384_982, "weETH margin premium", "6.25%", "3.66%"]],
   );
   assert.match(inLife[0].prov.summary, /skips the premiums/);
   const lines = new Set(f.picks.map((b) => f.answers[String(b)].marginRatioForAccount));
@@ -362,6 +362,13 @@ const CF = JSON.parse(readFileSync(join(__dirname, "fixtures", "collateral-facto
   logs: Record<string, CometFactorLog | CTokenFactorLog>;
   positions: CfPosition[];
 };
+/** The captured markers' words. The captures were drawn when a percent stood
+ *  apart from its sign ("85 %"). */
+const drawnLabels = (markers: { label: string }[]) =>
+  markers
+    .map((m) => m.label)
+    .join(" | ")
+    .replace(/(\d) %/g, "$1%");
 const cfOf = (r: CfRead, key: string): number | undefined => {
   const v = r.answer.factors[key];
   return typeof v === "number" ? v : v?.liquidate;
@@ -405,8 +412,8 @@ test("compound v3: each upgrade's step is the Configurator's setting it carried,
   const usdc = CF.logs["ethereum:usdc"] as CometFactorLog;
   const steps = cometFactorSteps(usdc).map((s) => [s.block, s.asset, factorPct(s.from), factorPct(s.to)]);
   assert.deepEqual(steps.slice(0, 2), [
-    [19_317_537, "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599", "77 %", "85 %"],
-    [19_760_918, "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984", "81 %", "79 %"],
+    [19_317_537, "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599", "77%", "85%"],
+    [19_760_918, "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984", "81%", "79%"],
   ]);
   // Every step is an upgrade to an implementation the Configurator deployed.
   const deployed = new Set(usdc.configs.filter((c) => c.kind === "deploy").map((c) => c.impl));
@@ -442,7 +449,7 @@ test("compound v3: each upgrade's step is the Configurator's setting it carried,
   const tail = cometFactorSteps(synth).at(-1)!;
   assert.deepEqual(
     [tail.block, factorPct(tail.from), factorPct(tail.to), tail.sets[0].block],
-    [last.block + 50, "88 %", "80 %", last.block + 10],
+    [last.block + 50, "88%", "80%", last.block + 10],
   );
   // An upgrade to an implementation the Configurator did not build draws none.
   const stray: CometFactorLog = {
@@ -487,7 +494,7 @@ for (const p of CF.positions) {
       drawnDays,
       `${p.name}: marker days`,
     );
-    const labels = p.markers.map((m) => m.label).join(" | ");
+    const labels = drawnLabels(p.markers);
     for (const c of changes)
       assert.ok(labels.includes(`${c.from} → ${c.to}`), `${p.name}: ${c.name} ${c.from} → ${c.to}`);
     // The change blocks read: the reads less the picks.
@@ -652,7 +659,7 @@ test("aave: a listing, an LTV-only set and a block that ends where it began draw
         `listing ${l.asset} at ${l.block}`,
       );
     }
-  // Block 25,037,701 sets one reserve 75 % → 0.01 % → 75 % twice.
+  // Block 25,037,701 sets one reserve 75% → 0.01% → 75% twice.
   assert.ok(!all.some((c) => c.block === 25_037_701), "the round trip");
   // An account in no e-mode sees no category change.
   assert.ok(!all.some((c) => c.name.startsWith("E-Mode")));
@@ -757,7 +764,7 @@ test("aave on Base: a category change and a switch in one block are ordered by t
   const change = { block: 200, transactionIndex: 8, logIndex: 0 };
   assert.deepEqual(
     names(log(change), sw(5, 40)),
-    ["E-Mode “ETH correlated” liquidation threshold 93 % → 95 %"],
+    ["E-Mode “ETH correlated” liquidation threshold 93% → 95%"],
     "the switch's transaction came first",
   );
   // The answer before transactionIndex: the change's tx-local 0 against the switch's block-wide 40.
@@ -777,7 +784,7 @@ for (const p of AF.positions) {
       drawnDays,
       `${p.name}: marker days`,
     );
-    const labels = p.markers.map((m) => m.label).join(" | ");
+    const labels = drawnLabels(p.markers);
     for (const c of changes)
       assert.ok(labels.includes(`${c.name} ${c.from} → ${c.to}`), `${p.name}: ${c.name} ${c.from} → ${c.to}`);
     const reads = [...p.reads].sort((a, b) => a.block - b.block);
@@ -941,7 +948,7 @@ test("fx: a change between two events steps the line on its day and draws its ma
   const [first, last] = fxLife(p);
   const inLife = changesByDay(fxRatioChanges(log, "wstETH"), first, last).flatMap((d) => d.changes);
   assert.equal(inLife.length, 1, "one marker inside the life");
-  assert.equal(`${inLife[0].name} ${inLife[0].from} → ${inLife[0].to}`, "Liquidation line 95 % → 90 %");
+  assert.equal(`${inLife[0].name} ${inLife[0].from} → ${inLife[0].to}`, "Liquidation line 95% → 90%");
   assert.equal(inLife[0].day, Math.floor(gap.ts / DAY_S));
   assert.ok(inLife[0].prov.summary.includes("UpdateLiquidateRatios"));
   // The event reads as the chain would give them under this log.
@@ -966,15 +973,15 @@ test("fx: a change between two events steps the line on its day and draws its ma
   const gapDay = Math.floor(gap.ts / DAY_S);
   assert.ok(
     pts.some(([d, v]) => d === gapDay && v === 0.9),
-    "the line is 90 % on the change's day",
+    "the line is 90% on the change's day",
   );
   assert.ok(
     pts.some(([d, v]) => d < gapDay && v === 0.95),
-    "and 95 % before it",
+    "and 95% before it",
   );
   assert.ok(
     pts.filter(([d]) => d > gapDay).every(([, v]) => v === 0.9),
-    "and 90 % after it",
+    "and 90% after it",
   );
 });
 
@@ -1063,14 +1070,14 @@ for (const p of LL.positions) {
   });
 }
 
-test("llamalend 0x6bda: the WETH market's 6 % → 9.21 % is a marker, the position taking it at its next borrow", () => {
+test("llamalend 0x6bda: the WETH market's 6% → 9.21% is a marker, the position taking it at its next borrow", () => {
   const p = llPos("0x6bda");
   const inLife = llInLife(p);
   const liq = inLife.filter((c) => c.name === "Liquidation discount");
-  assert.deepEqual(liq.map(llWords), ["Liquidation discount 6 % → 9.21 %"]);
+  assert.deepEqual(liq.map(llWords), ["Liquidation discount 6% → 9.21%"]);
   assert.equal(liq[0].block, 23_989_153);
-  assert.match(liq[0].prov.summary, /took 9\.21 % at its event at block 25,926,904/);
-  assert.deepEqual(inLife.filter((c) => c.name === "Loan discount").map(llWords), ["Loan discount 9 % → 14.29 %"]);
+  assert.match(liq[0].prov.summary, /took 9\.21% at its event at block 25,926,904/);
+  assert.deepEqual(inLife.filter((c) => c.name === "Loan discount").map(llWords), ["Loan discount 9% → 14.29%"]);
   assert.deepEqual(
     inLife.filter((c) => c.name === "Rate policy replaced").map((c) => c.block),
     [24_290_603],
@@ -1080,25 +1087,25 @@ test("llamalend 0x6bda: the WETH market's 6 % → 9.21 % is a marker, the positi
   assert.ok(llamalendLifeHasDiscountChange(inLife, first, last));
 });
 
-test("llamalend 0x3722 and 0x37b1: the CRV market's 8 % → 12 %, taken at a later borrow on one and kept to the close on the other", () => {
+test("llamalend 0x3722 and 0x37b1: the CRV market's 8% → 12%, taken at a later borrow on one and kept to the close on the other", () => {
   const took = llInLife(llPos("0x3722"));
   assert.deepEqual(took.filter((c) => c.name !== "Rate policy replaced").map(llWords), [
-    "Loan discount 11 % → 20 %",
-    "Liquidation discount 8 % → 12 %",
-    "Loan discount 20 % → 50 %",
-    "Loan discount 50 % → 30 %",
+    "Loan discount 11% → 20%",
+    "Liquidation discount 8% → 12%",
+    "Loan discount 20% → 50%",
+    "Loan discount 50% → 30%",
   ]);
   assert.match(
     took.find((c) => c.name === "Liquidation discount")!.prov.summary,
-    /took 12 % at its event at block 24,378,240/,
+    /took 12% at its event at block 24,378,240/,
   );
   const kept = llInLife(llPos("0x37b1"));
   assert.deepEqual(
     kept.map(llWords),
-    ["Loan discount 11 % → 20 %", "Liquidation discount 8 % → 12 %"],
+    ["Loan discount 11% → 20%", "Liquidation discount 8% → 12%"],
     "the changes after the close draw none",
   );
-  assert.match(kept[1].prov.summary, /kept 8 % through the rest of this history/);
+  assert.match(kept[1].prov.summary, /kept 8% through the rest of this history/);
 });
 
 test("llamalend 0x1109: no set in the life draws no marker; a synthetic change inside it draws one", () => {
@@ -1137,23 +1144,23 @@ test("llamalend 0x1109: no set in the life draws no marker; a synthetic change i
   const inLife = llInLife(p, synthetic);
   assert.deepEqual(
     inLife.map(llWords),
-    ["Liquidation discount 6 % → 4.5 %"],
+    ["Liquidation discount 6% → 4.5%"],
     "the loan-only set after the close is outside the life",
   );
   assert.equal(inLife[0].day, Math.floor(mid.ts / DAY_S));
-  assert.match(inLife[0].prov.summary, /kept 6 % through the rest of this history/);
+  assert.match(inLife[0].prov.summary, /kept 6% through the rest of this history/);
   assert.ok(llamalendLifeHasDiscountChange(inLife, first, last));
 });
 
 test("llamalend 0x6bda: the policy swap in the life names each side's kind, setting and address", () => {
   const [c] = llInLife(llPos("0x6bda")).filter((x) => x.name === "Rate policy replaced");
-  assert.equal(c.from, "Aggregate, base 9.9 %");
-  assert.equal(c.to, "Aggregate, base 11.55 %");
+  assert.equal(c.from, "Aggregate, base 9.9%");
+  assert.equal(c.to, "Aggregate, base 11.55%");
   assert.equal(c.fromLink?.href, "https://etherscan.io/address/0x8c5a7f011f733fbb0a6c969c058716d5ce9bc933");
   assert.equal(c.toLink?.href, "https://etherscan.io/address/0x07491d124ddb3ef59a8938fcb3ee50f9fa0b9251");
   assert.equal(
     changeWords(c),
-    "Rate policy replaced Aggregate, base 9.9 % (0x8c5a…c933) → Aggregate, base 11.55 % (0x0749…9251)",
+    "Rate policy replaced Aggregate, base 9.9% (0x8c5a…c933) → Aggregate, base 11.55% (0x0749…9251)",
   );
   assert.deepEqual(
     c.prov.inputs?.map((i) => [i.label, i.contract?.address]),
@@ -1170,18 +1177,18 @@ test("llamalend: each policy kind on the fixture's markets reads by its main set
       .filter((x) => x.name === "Rate policy replaced")
       .map((x) => `${x.from} → ${x.to}`);
   assert.deepEqual(words("0x1e0165dbd2019441ab7927c018701f3138114d71"), [
-    "Semi-log, 0.1–55 % → Secondary, target 85 %",
-    "Secondary, target 85 % → Semi-log, 0.1–70 %",
-    "Semi-log, 0.1–70 % → Semi-log, 10–100 %",
+    "Semi-log, 0.1–55% → Secondary, target 85%",
+    "Secondary, target 85% → Semi-log, 0.1–70%",
+    "Semi-log, 0.1–70% → Semi-log, 10–100%",
   ]);
   assert.deepEqual(words("0xb536fea3a01c95dd09932440ec802a75410139d6"), [
-    "Semi-log, 1–40 % → sUSDe-tracking, target 85 %",
-    "sUSDe-tracking, target 80 % → Semi-log, 0–47.66 %",
-    "Semi-log, 0–47.66 % → Yield-tracking, target 85 %",
+    "Semi-log, 1–40% → sUSDe-tracking, target 85%",
+    "sUSDe-tracking, target 80% → Semi-log, 0–47.66%",
+    "Semi-log, 0–47.66% → Yield-tracking, target 85%",
   ]);
   assert.deepEqual(words("0xeda215b7666936ded834f76f3fbc6f323295110a"), [
-    "Semi-log, 1–80 % → Semi-log, 0.03–466.56 %",
-    "Semi-log, 0–293.3 % → Semi-log, 0 %",
+    "Semi-log, 1–80% → Semi-log, 0.03–466.56%",
+    "Semi-log, 0–293.3% → Semi-log, 0%",
   ]);
 });
 
@@ -1201,7 +1208,7 @@ test("llamalend: a policy whose kind was not told is its address alone, linked",
   const [c] = llamalendConfigChanges(blind, [], "test").filter((x) => x.name === "Rate policy replaced");
   assert.equal(c.from, "0x112e…af02");
   assert.equal(c.fromLink?.text, "0x112e…af02");
-  assert.equal(changeWords(c), "Rate policy replaced 0x112e…af02 → Secondary, target 85 % (0x319c…778f)");
+  assert.equal(changeWords(c), "Rate policy replaced 0x112e…af02 → Secondary, target 85% (0x319c…778f)");
 });
 
 // ── MakerDAO: the ilks' price feed changes ──────────────────────────────────

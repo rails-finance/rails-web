@@ -62,7 +62,7 @@ const usable = (log: FxRatioLog | null | undefined): log is FxRatioLog =>
 
 const sorted = (log: FxRatioLog) => [...log.sets].sort(logOrder);
 
-/** "95 %", "90.5 %". */
+/** "95%", "90.5%". */
 export const fxRatioWords = (fraction: number): string => {
   const p = Math.round(fraction * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : Number.isInteger(p * 10) ? 1 : 2);
@@ -133,7 +133,7 @@ const LINE_LETS: Record<FxRatioLine, string> = {
   rebalance: "Above it a keeper can rebalance a position's tick",
 };
 
-/** Each change to either line, as a marker ("Liquidation ratio 95 % → 90 %"). */
+/** Each change to either line, as a marker ("Liquidation ratio 95% → 90%"). */
 export function fxRatioChanges(log: FxRatioLog | null | undefined, poolName: string): FlowChange[] {
   if (!usable(log)) return [];
   return fxRatioSteps(log).map((s) => {

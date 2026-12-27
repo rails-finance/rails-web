@@ -41,15 +41,15 @@ export interface AaveReserveChangeRow {
   logIndexes: number[];
   asset: string;
   symbol: string;
-  /** What changed, e.g. "frozen; LTV 75 % → 0 %, liquidation threshold unchanged at 78 %". */
+  /** What changed, e.g. "frozen; LTV 75% → 0%, liquidation threshold unchanged at 78%". */
   words: string;
 }
 
 /** Basis points as the chart's markers print a factor: whole where whole,
- *  else two places ("78 %", "4.50 %"). */
+ *  else two places ("78%", "4.50%"). */
 export function bpsWords(bps: number): string {
   const p = Math.round(bps) / 100;
-  return `${p.toFixed(Number.isInteger(p) ? 0 : 2)} %`;
+  return `${p.toFixed(Number.isInteger(p) ? 0 : 2)}%`;
 }
 
 const order = (a: At, b: At) =>

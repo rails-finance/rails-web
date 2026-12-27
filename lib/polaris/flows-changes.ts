@@ -7,11 +7,8 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
-import { flowChange, type FlowChange } from "@/lib/shared/flows-changes";
+import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-
-/** A rate as the page's other figures print it: "2.41%". */
-const pctWords = (percent: number): string => `${percent.toFixed(2)}%`;
 
 export function polarisFlowChanges(events: readonly BaseActivityEvent[], stable: string): FlowChange[] {
   const market = Object.values(POLARIS_MARKET_CONFIG).find((m) => m.stable.symbol === stable);

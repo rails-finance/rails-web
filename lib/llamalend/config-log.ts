@@ -11,7 +11,7 @@
 //   value before a market's first set is the route's `before`, read at the
 //   block before it; each later set's is the set before it.
 // - A set that moved the liquidation discount is a marker ("Liquidation
-//   discount 6 % → 9.21 %"), one that moved the loan discount another, a new
+//   discount 6% → 9.21%"), one that moved the loan discount another, a new
 //   policy a third. A set that moved neither discount is not marked.
 // - The line does not step at a change. Health takes the liquidation discount
 //   stored on the position (`liquidation_discounts[user]`), which the
@@ -25,8 +25,8 @@
 //   includes.
 // - No setter logs the AMM's price oracle on any market, so none is marked.
 // - A policy is named by the kind rails-server read from its getters at the
-//   set block, and its main setting there ("Semi-log, 0.5–35 %", "Secondary,
-//   target 85 %"); each side carries its address linked to Etherscan, and a
+//   set block, and its main setting there ("Semi-log, 0.5–35%", "Secondary,
+//   target 85%"); each side carries its address linked to Etherscan, and a
 //   side whose kind was not told is the address alone. The setters on a policy
 //   (SetRates, SetParameters) are not read: its settings are the ones it held
 //   at the set.
@@ -125,7 +125,7 @@ export interface LlamalendConfigStep {
 const usable = (log: LlamalendConfigLog | null | undefined): log is LlamalendConfigLog =>
   log != null && Array.isArray(log.sets) && log.before != null;
 
-/** "6 %", "9.21 %", "3.5 %". */
+/** "6%", "9.21%", "3.5%". */
 export const llamalendPctWords = (fraction: number): string => {
   const p = Math.round(fraction * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : Number.isInteger(p * 10) ? 1 : 2);
@@ -158,14 +158,14 @@ const KIND_SENTENCE: Record<LlamalendPolicyKind, string> = {
   kinked: "a kinked policy meets its base rate at the target utilisation",
 };
 
-/** "0.5–35 %", or "0 %" where both ends print the same. */
+/** "0.5–35%", or "0%" where both ends print the same. */
 const rangeWords = (lo: number, hi: number) => {
   const a = llamalendPctWords(lo);
   const b = llamalendPctWords(hi);
-  return a === b ? a : `${a.replace(/ %$/, "")}–${b}`;
+  return a === b ? a : `${a.replace(/%$/, "")}–${b}`;
 };
 
-/** "Semi-log, 0.5–35 %", "Secondary, target 85 %", "Aggregate, base 11.55 %"; null where the kind was not told. */
+/** "Semi-log, 0.5–35%", "Secondary, target 85%", "Aggregate, base 11.55%"; null where the kind was not told. */
 export function llamalendPolicyWords(p: LlamalendPolicyInfo | null | undefined): string | null {
   if (!p?.kind) return null;
   const s = p.settings ?? {};
@@ -176,7 +176,7 @@ export function llamalendPolicyWords(p: LlamalendPolicyInfo | null | undefined):
   return s.targetUtilization != null ? `${name}, target ${llamalendPctWords(s.targetUtilization)}` : name;
 }
 
-/** The settings beyond the main one, for the receipt ("0.5× at 0 %, 3× at 100 %, plus 4 %"). */
+/** The settings beyond the main one, for the receipt ("0.5× at 0%, 3× at 100%, plus 4%"). */
 function policyDetailWords(p: LlamalendPolicyInfo): string | null {
   const s = p.settings ?? {};
   const x = (v: number) => `${Math.round(v * 100) / 100}×`;
@@ -186,8 +186,8 @@ function policyDetailWords(p: LlamalendPolicyInfo): string | null {
     if (s.targetDebtFraction != null) parts.push(`target PegKeeper debt ${llamalendPctWords(s.targetDebtFraction)}`);
     if (s.extraConst) parts.push(`plus ${llamalendPctWords(s.extraConst)}`);
   } else if (p.kind !== "semilog") {
-    if (s.lowRatio != null) parts.push(`${x(s.lowRatio)} at 0 %`);
-    if (s.highRatio != null) parts.push(`${x(s.highRatio)} at 100 %`);
+    if (s.lowRatio != null) parts.push(`${x(s.lowRatio)} at 0%`);
+    if (s.highRatio != null) parts.push(`${x(s.highRatio)} at 100%`);
     if (s.rateShift) parts.push(`plus ${llamalendPctWords(s.rateShift)}`);
   }
   return parts.length ? parts.join(", ") : null;

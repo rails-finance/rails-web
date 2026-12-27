@@ -5,7 +5,7 @@
 // (`NoteRowShell`'s T1 shape, as a rate note draws) with its own spine glyph,
 // the sliders, and the governance badge. One row per gap between two of the
 // account's events: a lone change states its words at rest ("WBTC collateral
-// factor 70 % → 60 %"); more read "Protocol changes" with their count and
+// factor 70% → 60%"); more read "Protocol changes" with their count and
 // dates. Opened, the days newest first and one line per change: its name, its value before and after inside the
 // receipt, each side's contract linked, and the transaction that made it.
 // Not an event of the account's, so no number, no ⋮ and no share link, and
@@ -51,7 +51,7 @@ export function ChangeSide({ value, link }: { value: string; link?: FlowChangeLi
   );
 }
 
-/** A change's values inside its receipt: "6 % → 9.21 %", or "set to …". */
+/** A change's values inside its receipt: "6% → 9.21%", or "set to …". */
 export function ChangeValues({ change: c }: { change: FlowChange }) {
   return (
     <Prov info={c.prov} value={c.to}>

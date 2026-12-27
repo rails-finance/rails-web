@@ -33,10 +33,10 @@ const at = (l, block) => llamalendLoanDiscountAt(model(l), block);
 
 test("before the first set, at it, between two and after the last", () => {
   const l = log([set(100, 0.11, 0.08), set(200, 0.2, 0.12)]);
-  assert.equal(at(l, 50).text, "9 %");
-  assert.equal(at(l, 100).text, "11 %");
-  assert.equal(at(l, 199).text, "11 %");
-  assert.equal(at(l, 900).text, "20 %");
+  assert.equal(at(l, 50).text, "9%");
+  assert.equal(at(l, 100).text, "11%");
+  assert.equal(at(l, 199).text, "11%");
+  assert.equal(at(l, 900).text, "20%");
   assert.equal(at(l, 50).info.source.block, 100);
   assert.equal(at(l, 900).info.source.block, 200);
 });
@@ -63,5 +63,5 @@ test("logs with no set of it leave the row out, as does a page with no flow mode
 
 test("before a set whose earlier value is untold it is unread", () => {
   assert.equal(at(log([set(100, 0.11, 0.08)], null), 50), "unread");
-  assert.equal(at(log([set(100, 0.11, 0.08)], null), 100).text, "11 %");
+  assert.equal(at(log([set(100, 0.11, 0.08)], null), 100).text, "11%");
 });

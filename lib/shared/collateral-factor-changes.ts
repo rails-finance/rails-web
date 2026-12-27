@@ -40,7 +40,7 @@ export type FactorChange = FlowChange & { asset: string };
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** "85 %", "89.50 %", "0.01 %": a factor as a percent, two places where it
+/** "85%", "89.50%", "0.01%": a factor as a percent, two places where it
  *  is not whole. */
 export const factorPct = (fraction: number): string => {
   const p = Math.round(fraction * 1e4) / 100;
