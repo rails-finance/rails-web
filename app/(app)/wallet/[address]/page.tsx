@@ -8,8 +8,9 @@
 // address draws a page saying so. `?from=<path>` is the explorer
 // page the reader came from (the wallet menu adds it): the empty state links
 // back to that explorer's listing.
-// `?protocol=<slug>` reads that protocol alone (ui-jobs 738), and is where a
-// wallet search on the Liquity V2 and fork listings lands. `?kind=` is the
+// The page draws one protocol (Miles, 27 Dec 2026). `?protocol=<slug>` names it;
+// a link without one opens the first in the heading's panel, chosen by the same
+// read, and the view puts it in the address bar. `?kind=` is the
 // Kind pill's selection, `?status=` the Status pill's. `?vault=` with
 // `?protocol=vaults` keeps one vault protocol's shares (ui-jobs 856).
 // `?ens=` is the name the reader searched, which the redirect from a name
@@ -108,10 +109,11 @@ export default async function WalletPage({ params, searchParams }: Props) {
   const fixture = fixtureFile
     ? await readWalletPageFixture(fixtureFile, address, walletProtocol(sp.get("protocol"))?.slug)
     : null;
+  const askedVault = sp.get("vault");
   if (fixtureFile && !fixture) notFound();
   if (fixture)
     return (
-      <PageFixtureProvider value={{ name: sp.get("fixture") ?? "" }}>
+      <PageFixtureProvider value={{ name: sp.get("fixture") ?? "", elsewhere: fixture.elsewhere }}>
         <WalletView
           address={address}
           ensName={fixture.ensName}
@@ -122,6 +124,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
           back={back}
           kinds={parseKinds(sp.get("kind") ?? undefined)}
           status={parseStatus(sp.get("status") ?? undefined)}
+          vault={isVaultRoot(askedVault) ? askedVault : undefined}
         />
       </PageFixtureProvider>
     );
@@ -130,22 +133,10 @@ export default async function WalletPage({ params, searchParams }: Props) {
   const named = walletProtocol(sp.get("protocol"))?.slug;
   // The page reads one Polaris testnet; the other's name chooses nothing.
   const protocol = named?.startsWith("polaris") && named !== POLARIS_LISTED.session ? undefined : named;
-  const vaultParam = sp.get("vault");
-  const vault = protocol === VAULT_SHARES_FAMILY && isVaultRoot(vaultParam) ? vaultParam : undefined;
+  const vault = protocol === VAULT_SHARES_FAMILY && isVaultRoot(askedVault) ? askedVault : undefined;
 
-  // The CoW row (W7) streams in after the page: started here, awaited by the
-  // view under its own Suspense, never by the page; not read where one
-  // protocol is chosen.
-  const cow = protocol ? null : readCowWalletEntry(address, ip);
-  const wallet = readWallet(address, ip, { protocol });
-  // The Liquidity section (W9) streams in like the CoW row: its owner routes start once the
-  // main read has settled, so the two never open their connections to the api together.
-  const liquidity = protocol
-    ? null
-    : wallet.then(
-        () => readWalletLiquidity(address, ip, pageStart),
-        () => readWalletLiquidity(address, ip, pageStart),
-      );
+  // With no protocol named, the read chooses the panel's first.
+  const wallet = readWallet(address, ip, protocol ? { protocol } : { first: true });
   // The reverse record names the h1, so the page waits on it; the searched
   // name's check does not hold the page, and its tag streams in (ui-jobs 904).
   const ens = readWalletEns(address, sp.get(SEARCHED_NAME_PARAM), resolveEnsNames, async (name) => {
@@ -154,6 +145,10 @@ export default async function WalletPage({ params, searchParams }: Props) {
     return to;
   });
   const [read, names] = await Promise.all([wallet, ens.names]);
+  // A wallet with no protocol to draw: the page is its CoW trades (W7) and its
+  // liquidity (W9), which stream in under their own Suspense.
+  const cow = read.protocol ? null : readCowWalletEntry(address, ip);
+  const liquidity = read.protocol ? null : readWalletLiquidity(address, ip, pageStart);
   return (
     <WalletView
       address={address}
@@ -162,7 +157,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
       read={read}
       cow={cow}
       liquidity={liquidity}
-      notRead={protocol ? [] : walletUnreadExplorers(address)}
+      notRead={read.protocol ? [] : walletUnreadExplorers(address)}
       back={back}
       kinds={parseKinds(sp.get("kind") ?? undefined)}
       status={parseStatus(sp.get("status") ?? undefined)}

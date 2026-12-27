@@ -18,11 +18,15 @@ import { heldUnder, hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { Suspense, use, useMemo, useState, useTransition, type ReactNode } from "react";
+import { Suspense, use, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { TipLabel } from "@/components/shared/tip-label";
-import { WalletHeader } from "@/components/wallet/wallet-header";
+import { WalletHeader, WalletProtocolHeader } from "@/components/wallet/wallet-header";
 import { WalletPositionsMenu } from "@/components/shared/wallet-positions-menu";
+import { NEW_HEADING } from "@/lib/shared/ui-grammar";
+import { PROTOCOLS } from "@/lib/shared/protocols";
+import { protocolEntryOf } from "@/lib/wallet/position-protocol";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
   VAULT_SHARES_FAMILY,
   sectionSlug,
@@ -39,6 +43,7 @@ import {
   WALLET_KINDS,
   WALLET_STATUSES,
   type WalletKind,
+  type WalletProtocol,
   type WalletStatus,
 } from "@/lib/wallet/wallet-filters";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
@@ -235,8 +240,11 @@ function Section({
   undrawn,
   notes,
   status,
+  titled,
 }: {
   s: WalletSection;
+  /** False on the protocol's own page, whose heading names it. */
+  titled: boolean;
   undrawn: Undrawn[];
   notes: string[];
   status?: WalletStatus;
@@ -253,7 +261,7 @@ function Section({
       data-anatomy="W3"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id={id} className={H2}>
+        <h2 id={id} className={titled ? H2 : "sr-only"}>
           {s.name}{" "}
           <span className="font-medium text-rb-500" data-prov-exempt="">
             {(s.positions.length + undrawn.reduce((n, u) => n + undrawnCount(u, status), 0)).toLocaleString("en-US")}
@@ -405,6 +413,11 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry
   );
 }
 
+/** `children` where the wallet has no CoW trade, which the page would list. */
+function WhenNoTrades({ cow, children }: { cow: Promise<CowWalletEntry | null>; children: ReactNode }) {
+  return use(cow) ? null : children;
+}
+
 const familyChain = (r: WalletFamilyRead) => `${r.name} on ${chainMeta(r.chain).name}`;
 
 /** An ENS name that resolves to no address: the page's heading names it and
@@ -435,9 +448,22 @@ export function WalletUnresolved({ name, back }: { name: string; back: { href: s
   );
 }
 
-/** The plain vault shares view's protocol crumb, under a neutral vault
- *  glyph: it spans MetaMorpho, Aave's vaults and Yearn V3 (ui-jobs 856). */
-const VAULTS_CRUMB = { key: "vaults", name: "Vaults", mark: <Vault className="size-3.5 shrink-0" /> };
+/** What the heading names: the protocol, one vault protocol, or the vault shares
+ *  of them all, under a neutral glyph. */
+function headed(chosen: WalletProtocol, vault: string | undefined, first: WalletCountsPosition | undefined) {
+  if (chosen.slug === VAULT_SHARES_FAMILY && !vault)
+    return {
+      name: "Vaults",
+      icon: null,
+      mark: <Vault className={`${NEW_HEADING.icon} text-ink-body`} aria-hidden="true" />,
+    };
+  const entry = first ? protocolEntryOf(first) : undefined;
+  const slug = vault ?? chosen.slug;
+  return {
+    name: (vault && vaultRootName(vault)) ?? chosen.name,
+    icon: entry?.id ?? PROTOCOLS.find((p) => p.slug === slug)?.id ?? slug,
+  };
+}
 
 /** A read with no trail (the summary did not answer): the trail draws none. */
 const NO_TRAIL: WalletCountsPosition[] = [];
@@ -453,7 +479,7 @@ export function WalletView({
   back,
   kinds: initialKinds = [],
   status: initialStatus,
-  vault,
+  vault: askedVault,
 }: {
   address: string;
   ensName: string | null;
@@ -487,6 +513,7 @@ export function WalletView({
   const searchedName = useSettledSearchedName(searchedCheck);
   // AIM (ui-jobs 557): the positions naming an AIM asset (lib/wallet/aim-assets.ts),
   // the reader's own wallet included.
+  const vault = askedVault ?? read.chosen?.vault;
   const positions = useMemo(
     () => (vault ? read.positions.filter((p) => vaultRootOf(p) === vault) : read.positions),
     [read.positions, vault],
@@ -495,18 +522,14 @@ export function WalletView({
   const scope = useAssetScope();
   const [kinds, setKinds] = useState<WalletKind[]>(initialKinds);
   const [status, setStatus] = useState<WalletStatus | undefined>(initialStatus);
-  // A protocol change reads the page again: the page stays and dims meanwhile.
-  const router = useRouter();
-  const [reading, startReading] = useTransition();
-  const navigate = (href: string) => startReading(() => router.push(href, { scroll: false }));
   const byKind = kinds.length > 0;
   const focused = scoped.on && !scoped.peek;
   const filtered = focused || byKind || status != null;
   const testnets = useIncludeTestnets();
   const chosen = walletProtocol(read.protocol);
   // With the switch off the testnet rows go, except under a protocol held on
-  // testnets alone, which was reached by its own link (ui-jobs 952).
-  const standing = testnetsStand(testnets, chosen?.slug, read.held);
+  // testnets alone that the link named (ui-jobs 952).
+  const standing = testnetsStand(testnets, read.chosen ? undefined : chosen?.slug, read.held);
   const visibleRows = standing ? scoped.rows : scoped.rows.filter((p) => !onTestnet(p));
   const kindStatus = (p: (typeof scoped.rows)[number], k: WalletKind[], s: WalletStatus | undefined) =>
     (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
@@ -551,12 +574,6 @@ export function WalletView({
     ).filter((u) => !focused || scope.chainOk(u.chain)),
   ];
   const undrawnTotal = undrawn.reduce((n, u) => n + undrawnCount(u, status), 0);
-  // On a `?vault=` view the Protocol pill counts that vault protocol's shares.
-  const held = heldUnder(
-    vault ? read.held.map((h) => (h.slug === "vaults" ? { ...h, positions: vaultShares.length } : h)) : read.held,
-    testnets,
-    chosen?.slug,
-  );
   // The lines a module states under its section, on a chain in focus.
   const notes = read.families.flatMap((r) => (r.note && (!focused || scope.chainOk(r.chain)) ? [r.note] : []));
   // The bands state a protocol's whole holding: drawn while no pill narrows it.
@@ -586,6 +603,29 @@ export function WalletView({
   const stamps = open.map((p) => p.readAt).filter((t): t is number => t != null);
   const oldest = stamps.length ? Math.min(...stamps) : undefined;
   const registry = useReceiptRegistry();
+  const stamp = oldest != null && (
+    <span className="ml-auto flex shrink-0 items-center">
+      <ReadStamp at={oldest} label="Updated" />
+    </span>
+  );
+  // The protocol's own positions, as the trail counts them; none on a testnet,
+  // which it leaves out.
+  const ours = trail.filter((p) => p.family === chosen?.slug && (!vault || vaultRootOf(p) === vault));
+  const here = `/wallet/${address}${chosen ? `?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}` : ""}`;
+  // A link with no protocol draws the first: the address bar says which.
+  const slug = chosen?.slug;
+  const hidden = hiddenLine != null;
+  useEffect(() => {
+    if (!slug || hidden || new URLSearchParams(window.location.search).get("protocol")) return;
+    // Once Next's router has taken the page's address.
+    const t = window.setTimeout(() => {
+      const to = new URL(window.location.href);
+      to.searchParams.set("protocol", slug);
+      if (vault) to.searchParams.set("vault", vault);
+      window.history.replaceState(window.history.state, "", to);
+    });
+    return () => window.clearTimeout(t);
+  }, [slug, vault, hidden]);
   // The trades are no position: drawn with neither Kind nor Status chosen.
   const trades = cow && !byKind && status == null && (
     <Suspense fallback={null}>
@@ -609,26 +649,27 @@ export function WalletView({
   );
   // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
   // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
-  const noPositions = (
-    <>
-      {!hiddenLine && (
-        <p className="text-sm text-foreground/80" data-wallet-reads="">
-          Rails found no positions for this wallet on the{" "}
-          <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-            protocols and chains it covers
-          </Link>
-          .
-        </p>
-      )}
-      {notRead.length > 0 && <NotReadLine explorers={notRead} />}
-    </>
+  const noPositions = cow && (
+    <Suspense fallback={null}>
+      <WhenNoTrades cow={cow}>
+        {!hiddenLine && (
+          <p className="text-sm text-foreground/80" data-wallet-reads="">
+            Rails found no positions for this wallet on the{" "}
+            <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+              protocols and chains it covers
+            </Link>
+            .
+          </p>
+        )}
+        {notRead.length > 0 && <NotReadLine explorers={notRead} />}
+      </WhenNoTrades>
+    </Suspense>
   );
-  const filterBar = held.length > 0 && (
+  const filterBar = (
     <WalletFilterBar
       address={address}
       protocol={read.protocol}
       vault={vault}
-      held={held}
       statuses={WALLET_STATUSES.map((s) => s.value).filter((s) =>
         visibleRows.some((p) => (s === "open") === (p.status === "open")),
       )}
@@ -639,14 +680,11 @@ export function WalletView({
       setStatus={setStatus}
       shown={all.length}
       countFor={(k, s) => narrow(k, s).length}
-      navigate={navigate}
     />
   );
   const body = (children: ReactNode) => (
     <div
-      className={`flex flex-col gap-7 transition-opacity ${reading ? "pointer-events-none opacity-50" : ""}`}
-      aria-busy={reading || undefined}
-      data-wallet-reading={reading ? "" : undefined}
+      className="flex flex-col gap-7"
       // What the filter bar narrows: its open panel sets this back.
       data-filters-results=""
     >
@@ -685,63 +723,31 @@ export function WalletView({
             }),
           )}
         >
-          <WalletHeader
-            address={address}
-            ensName={ensName}
-            searchedName={searchedName}
-            searchedTag={searchedCheck}
-            narrowed={chosen != null}
-            positions={trail}
-            lines={
-              <>
-                {chosen ? (
-                  // Narrowed to one protocol, the line is the trail (H13.4): the
-                  // positions menu, then the protocol as the page; under
-                  // Focus, the scope's line under it (ui-jobs 856).
-                  <>
-                    <WalletPositionsMenu
-                      wallet={address}
-                      page="wallet"
-                      search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
-                      searchedName={searchedName}
-                      positions={trail}
-                      // The vault shares alone are no summary row's protocol:
-                      // their crumb is the page (ui-jobs 856).
-                      pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
-                    />
-                    {focused && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-                  </>
-                ) : focused ? (
-                  <ScopeNote scoped={scoped} noun={["position", "positions"]} />
-                ) : (
-                  // The dashboard's line is the positions menu, the trail's
-                  // first crumb, as the current page, built from this read's
-                  // trail: the stored positions and the ones read at visit,
-                  // so it counts the cards drawn (H13.2; ui-jobs 856).
-                  trail.length > 0 && (
-                    <div className="flex" data-wallet-count={trail.length}>
-                      <WalletPositionsMenu
-                        wallet={address}
-                        page="wallet"
-                        search=""
-                        searchedName={searchedName}
-                        onDashboard
-                        positions={trail}
-                      />
-                    </div>
-                  )
-                )}
-                {scoped.on && scoped.peek && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-              </>
-            }
-            end={
-              oldest != null && (
-                <span className="ml-auto flex shrink-0 items-center">
-                  <ReadStamp at={oldest} label="Updated" />
-                </span>
-              )
-            }
-          />
+          {chosen ? (
+            <WalletProtocolHeader
+              address={address}
+              ensName={ensName}
+              searchedName={searchedName}
+              searchedTag={searchedCheck}
+              positions={trail}
+              partial={read.trailPartial}
+              protocol={headed(chosen, vault, ours[0])}
+              counted={read.error ? null : ours.length > 0 ? ours : positions}
+              path={here}
+              note={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+              end={stamp}
+            />
+          ) : (
+            <WalletHeader
+              address={address}
+              ensName={ensName}
+              searchedName={searchedName}
+              searchedTag={searchedCheck}
+              positions={trail}
+              lines={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+              end={stamp}
+            />
+          )}
 
           {read.error ? (
             <>
@@ -860,7 +866,7 @@ export function WalletView({
               {filterBar}
               {body(
                 <>
-                  {open.some((p) => !onTestnet(p)) && (
+                  {!chosen && open.some((p) => !onTestnet(p)) && (
                     <Totals sections={sections} filtered={filtered} unanswered={blocking} />
                   )}
                   {sections.map((s) => (
@@ -870,6 +876,7 @@ export function WalletView({
                       undrawn={undrawn.filter((u) => u.family === s.slug)}
                       notes={notes.filter((n) => n.family === s.slug).map((n) => n.line)}
                       status={status}
+                      titled={!chosen}
                     />
                   ))}
                   {undrawnOnly.map(([slug, name]) => (

@@ -91,7 +91,7 @@ function readCounts(address: string): Promise<WalletCounts | null> {
 type Row = ReturnType<typeof walletProtocolRows<WalletCountsPosition>>[number];
 
 const ROW = "mx-1 my-0.5 flex min-h-9 items-center gap-2 rounded-lg px-3 py-1.5 text-left";
-const ROW_LINK = `${ROW} transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] dark:hover:bg-[rgba(196,205,217,0.08)] dark:focus-visible:bg-[rgba(196,205,217,0.08)]`;
+export const PANEL_ROW_LINK = `${ROW} transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] dark:hover:bg-[rgba(196,205,217,0.08)] dark:focus-visible:bg-[rgba(196,205,217,0.08)]`;
 /** The positions a protocol row lists before "N more". */
 const POSITIONS_SHOWN = 5;
 type SummaryTone = "open" | "muted" | "danger";
@@ -204,7 +204,11 @@ function protocolGroups(rows: Row[], address: string) {
         href: r.listing,
       });
   }
-  return [...groups.values()];
+  // A protocol with one position opens it; with several, the wallet's page there.
+  return [...groups.values()].map((g) => {
+    const only = g.positions.length === 1 ? g.positions[0].href : null;
+    return only ? { ...g, href: only } : g;
+  });
 }
 
 /** The order and words of the status dots on a protocol row. */
@@ -231,6 +235,8 @@ export function useWalletTrail({
   onCrumb,
   trail,
   onAsk = false,
+  partial,
+  onAskAgain,
 }: {
   wallet: string;
   page?: TrailPage;
@@ -241,6 +247,10 @@ export function useWalletTrail({
   trail?: TrailInput;
   /** The summary is read once `ask` is called. */
   onAsk?: boolean;
+  /** The reads the handed positions are without. */
+  partial?: string[];
+  /** Reads the handed positions again. */
+  onAskAgain?: () => void;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -342,9 +352,11 @@ export function useWalletTrail({
     keep,
     settled,
     ask,
-    askAgain,
+    askAgain: handed && onAskAgain ? onAskAgain : askAgain,
     /** No answer, or a part of one that lists nothing else. */
     unread: !handed && read != null && (!read.counts || (menu == null && read.counts.partial != null)),
+    /** The reads the listed positions are without, by what they read. */
+    partial: partial ?? read?.counts?.partial ?? NO_PARTIAL,
     menu,
     crumb,
     map,
@@ -360,6 +372,8 @@ export function useWalletTrail({
     eventPosition: derived?.eventOf ?? null,
   };
 }
+
+const NO_PARTIAL: string[] = [];
 
 export type WalletTrail = ReturnType<typeof useWalletTrail>;
 
@@ -390,7 +404,7 @@ export function WalletProtocolRows({
         const label = tones.length
           ? `${g.name}: ${andWords(tones.map((tone) => TONE_WORD[tone]))} ${noun}`
           : `${g.name}: ${g.positions.length.toLocaleString("en-US")} ${noun}`;
-        const current = g.rows.some((x) => t.here(x.key));
+        const current = g.rows.some((x) => t.here(x.key)) || (g.positions.length === 1 && t.isPageRow(g.positions[0]));
         const ticked = current || g.rows.some((x) => x.page);
         const hook = {
           "data-wallet-protocol-row": g.key,
@@ -432,7 +446,7 @@ export function WalletProtocolRows({
             prefetch={false}
             role="menuitem"
             aria-label={label}
-            className={`${ROW_LINK} ${size}`}
+            className={`${PANEL_ROW_LINK} ${size}`}
             onClick={close}
             {...hook}
           >
@@ -445,7 +459,7 @@ export function WalletProtocolRows({
 }
 
 /** A row's size in the heading's panel, and in a menu. */
-const rowSize = (large: boolean) =>
+export const rowSize = (large: boolean) =>
   large ? "min-h-11 gap-2.5 text-lg font-semibold leading-6 text-ink-heading" : "text-sm text-foreground";
 
 /** The protocol menu's rows (H13.5): the protocol's map first where it has
@@ -497,7 +511,7 @@ export function ProtocolPositionRows({
               href={protocolMap.href}
               prefetch={false}
               role="menuitem"
-              className={`${ROW_LINK} ${size}`}
+              className={`${PANEL_ROW_LINK} ${size}`}
               onClick={close}
               data-wallet-trail-map=""
             >
@@ -562,7 +576,7 @@ export function ProtocolPositionRows({
             prefetch={false}
             role="menuitem"
             title={p.noLifecycle ? undefined : STATUS_WORD[p.status]}
-            className={`${ROW_LINK} ${size}`}
+            className={`${PANEL_ROW_LINK} ${size}`}
             onClick={close}
             {...hook}
           >
@@ -575,7 +589,7 @@ export function ProtocolPositionRows({
           href={t.keep(crumb.row.listing)}
           prefetch={false}
           role="menuitem"
-          className={`${ROW_LINK} text-sm text-[var(--text-link)]`}
+          className={`${PANEL_ROW_LINK} text-sm text-[var(--text-link)]`}
           onClick={close}
           data-wallet-positions-more={more}
         >

@@ -9,6 +9,7 @@ import {
   VAULT_SHARES_FAMILY,
   vaultRootName,
   vaultRootOf,
+  walletProtocolRows,
   type MenuProtocol,
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
@@ -41,6 +42,22 @@ export function menuProtocolOf(p: WalletCountsPosition, address: string): MenuPr
         ? walletProtocolHref(address, p.family)
         : listingHrefForWallet(entry.session, address),
   };
+}
+
+/** The protocol a link to the wallet with none named opens: the panel's first
+ *  row the wallet page draws. Null for a wallet with no such position. */
+export function firstProtocol(
+  positions: WalletCountsPosition[],
+  address: string,
+): { protocol: string; vault?: string } | null {
+  const rows = walletProtocolRows(
+    positions,
+    () => false,
+    (p) => menuProtocolOf(p, address),
+    "",
+  );
+  const lead = rows.find((r) => walletProtocol(r.first.family))?.first;
+  return lead ? { protocol: lead.family, vault: vaultRootOf(lead) } : null;
 }
 
 /** A summary row's name in the positions menu (H13.5; ui-jobs 856):

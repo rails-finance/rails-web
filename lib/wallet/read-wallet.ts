@@ -79,6 +79,7 @@ import {
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
 import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
+import { firstProtocol } from "@/lib/wallet/position-protocol";
 import { countsOf, summaryPositions, trailWithVisited } from "@/lib/wallet/trail-counts";
 import { publicErrorMessage } from "@/lib/api/public-error";
 import { POLARIS_DEPLOYMENTS, POLARIS_LISTED } from "@/lib/polaris/deployments";
@@ -697,6 +698,13 @@ function heldOf(rows: WalletSummaryRow[], visited: WalletPosition[] = []): Walle
   }).filter((p) => p.positions > 0);
 }
 
+/** A wallet whose positions are all on a testnet, which the counts leave out:
+ *  the protocol of the first. */
+const firstTestnet = (rows: WalletSummaryRow[]): { protocol: string; vault?: string } | null => {
+  const slug = heldOf(rows)[0]?.slug;
+  return slug ? { protocol: slug } : null;
+};
+
 /** The chosen protocol's part of the reads at visit: its positions, its
  *  modules' entries and its failures. */
 function narrowVisit(v: VisitRead, protocol: string): VisitRead {
@@ -709,6 +717,14 @@ function narrowVisit(v: VisitRead, protocol: string): VisitRead {
   };
 }
 
+/** What a wallet read covers: every protocol; `protocol`'s alone; or, with
+ *  `first`, the protocol that leads the heading's panel (`firstProtocol`), a
+ *  testnet's where the wallet holds no other. */
+export interface WalletReadScope {
+  protocol?: string;
+  first?: true;
+}
+
 /** `protocol`: read that protocol's families alone (ui-jobs 738); the summary
  *  route still answers every row and still reads every launched module at
  *  visit, so the pill names the others. Every request it makes to the api host shares the page's cap (lib/wallet/api-hop.ts),
@@ -716,12 +732,12 @@ function narrowVisit(v: VisitRead, protocol: string): VisitRead {
 export function readWalletUncached(
   address: string,
   readerIp?: string,
-  opts: { protocol?: string } = {},
+  opts: WalletReadScope = {},
 ): Promise<WalletRead> {
   return inWalletRead(() => readWalletInScope(address, readerIp, opts), Date.now() + WALLET_BUDGET_MS);
 }
 
-async function readWalletInScope(address: string, readerIp: string | undefined, opts: { protocol?: string }) {
+async function readWalletInScope(address: string, readerIp: string | undefined, asked: WalletReadScope) {
   const t0 = Date.now();
   const deadline = t0 + WALLET_BUDGET_MS;
   // The presence check runs beside the summary read; the visit modules wait for it.
@@ -739,12 +755,11 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
       serverMs: Date.now() - t0,
       ms: Date.now() - t0,
       error: publicErrorMessage(err),
-      protocol: opts.protocol,
+      protocol: asked.protocol,
       held: [],
     };
   }
   const serverMs = Date.now() - t0;
-  const reading = opts.protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === opts.protocol) : WALLET_FAMILIES;
   // The families read at visit start here, once the summary and the listing
   // reads have settled, beside the stored families' head reads. A narrowed
   // read still reads every launched module, since no stored row names their
@@ -759,6 +774,16 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
     Math.max(500, deadline - Date.now()),
     readerIp,
   );
+  const stored = (await trailCounts(address, summary, t0)).positions;
+  // The protocol a link with none opens: the panel's first. Its order takes the
+  // positions read at visit, waited for only where a module reads any.
+  const first =
+    asked.first && !asked.protocol
+      ? (firstProtocol(trailWithVisited(stored, (await visits).positions, slugOf), address) ??
+        firstTestnet(summary.rows))
+      : null;
+  const opts = { protocol: asked.protocol ?? first?.protocol };
+  const reading = opts.protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === opts.protocol) : WALLET_FAMILIES;
   const groups = reading
     .map((f) => ({
       f,
@@ -810,6 +835,7 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
       unanswered: { family: f.summaryFamily, what, ...total },
     });
   }
+  const missing = [...summary.listingFailed.map((x) => x.what), ...visitedAll.failed];
   return {
     address,
     positions,
@@ -826,7 +852,9 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
     held,
     // The stored positions, then the ones read at visit (H13.2): the
     // dashboard counts the cards it draws; the position pages stay stored-only.
-    trail: trailWithVisited((await trailCounts(address, summary, t0)).positions, visitedAll.positions, slugOf),
+    trail: trailWithVisited(stored, visitedAll.positions, slugOf),
+    ...(missing.length ? { trailPartial: missing } : {}),
+    ...(first ? { chosen: first.vault ? { vault: first.vault } : {} } : {}),
     ...(failed.length || visited.failed.length ? { partial: [...failed.map((x) => x.what), ...visited.failed] } : {}),
   };
 }
@@ -844,15 +872,15 @@ const slugOf = (id: ChainId): WalletCountsChain | undefined => {
 // asking together share the read.
 const cache = new Map<string, { at: number; read: Promise<WalletRead> }>();
 
-export function readWallet(address: string, readerIp?: string, opts: { protocol?: string } = {}): Promise<WalletRead> {
-  const key = `${address.toLowerCase()}:${opts.protocol ?? ""}`;
+export function readWallet(address: string, readerIp?: string, opts: WalletReadScope = {}): Promise<WalletRead> {
+  const key = `${address.toLowerCase()}:${opts.protocol ?? (opts.first ? "first" : "")}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < WALLET_CACHE_MS) return hit.read;
   const read = readWalletUncached(address.toLowerCase(), readerIp, opts);
   cache.set(key, { at: Date.now(), read });
   // A failed summary read, or one missing a listing read, is not kept.
   void read.then((r) => {
-    if (r.error || r.partial) cache.delete(key);
+    if (r.error || r.partial || r.trailPartial) cache.delete(key);
   });
   if (cache.size > 500) {
     for (const [k, v] of cache) if (Date.now() - v.at >= WALLET_CACHE_MS) cache.delete(k);

@@ -47,20 +47,33 @@ import {
 import { chainMeta } from "@/lib/shared/chains";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { PanelGroup } from "@/components/shared/heading-panel";
+import { ElsewhereRows } from "@/components/shared/elsewhere-rows";
 import { TryAgain } from "@/components/shared/try-again";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
-/** What stands in the protocols' place until they are read, and where there are
- *  none. */
+/** What stands in the protocols' place until they are read, or where they could
+ *  not be. */
 function PositionsLine({ t }: { t: WalletTrail }) {
   return !t.settled ? (
     <span role="status">Reading the wallet’s positions…</span>
-  ) : t.unread ? (
-    <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
   ) : (
-    <span role="status">No other positions.</span>
+    <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
   );
 }
+
+/** What the wallet holds outside those protocols, once they are read. */
+const elsewhere = (t: WalletTrail, close: () => void, large: boolean) =>
+  t.settled &&
+  !t.unread && (
+    <ElsewhereRows
+      address={t.address}
+      close={close}
+      large={large}
+      missing={t.partial}
+      askMissing={t.askAgain}
+      alone={!t.menu}
+    />
+  );
 
 /** The most protocols a column of the panel holds. */
 const PANEL_COLUMN = 6;
@@ -81,7 +94,7 @@ function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
         >
           <WalletProtocolRows t={t} close={close} large />
         </div>
-      ) : (
+      ) : t.settled && !t.unread ? null : (
         <div
           className={HEADING_PROTOCOL.menuLine}
           data-anatomy="H13.2"
@@ -90,6 +103,7 @@ function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
           <PositionsLine t={t} />
         </div>
       )}
+      {elsewhere(t, close, true)}
     </PanelGroup>
   );
 }
@@ -109,9 +123,13 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         <div className={HEADING_PROTOCOL.menuSection} aria-hidden="true">
           {HEADING_PROTOCOL.menuSectionWord}
         </div>
-        <div className={HEADING_PROTOCOL.menuLine}>
-          <PositionsLine t={t} />
-        </div>
+        {t.settled && !t.unread ? (
+          elsewhere(t, close, false)
+        ) : (
+          <div className={HEADING_PROTOCOL.menuLine}>
+            <PositionsLine t={t} />
+          </div>
+        )}
       </section>
     );
   return (
@@ -127,6 +145,7 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         {HEADING_PROTOCOL.menuSectionWord}
       </div>
       <WalletProtocolRows t={t} close={close} />
+      {elsewhere(t, close, false)}
     </div>
   );
 }

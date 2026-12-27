@@ -355,6 +355,12 @@ export interface WalletRead {
    *  dashboard counts the cards it draws. The position pages count the
    *  stored positions alone. */
   trail?: WalletCountsPosition[];
+  /** The reads the trail is missing, whatever protocol the read is narrowed
+   *  to: the heading's panel names them. */
+  trailPartial?: string[];
+  /** The read chose `protocol`, the first in the heading's panel, and `vault`
+   *  where that is one vault protocol's shares. */
+  chosen?: { vault?: string };
   /** The listing reads that did not answer, by what they read: the answer
    *  is part of the wallet, states no wallet total and is not kept. */
   partial?: string[];

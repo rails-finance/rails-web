@@ -166,8 +166,9 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the heading replaces Back");
     assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
+    // Its one Aave V3 account opens; a protocol with several, the wallet's page there.
     assert.deepEqual(cdp.positionsMenu, [
-      `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
+      `Aave V3 -> /ethereum/aave-v3/${W}`,
       `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
       `Polaris -> /wallet/${W}?protocol=polaris`,
     ]);
@@ -398,7 +399,15 @@ test("the address menu says it is reading, that nothing else is there, or that t
   try {
     const js = await bundle("wallet-trail.dom.tsx");
     const summary = `/api/chain/wallet/${TRAIL_WALLET}/summary`;
-    const json = { [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY };
+    const json = {
+      [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
+      [`/api/chain/wallet/${BARE_WALLET}/elsewhere`]: { rows: [], unread: [], notRead: [] },
+      [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
+        rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
+        unread: ["Balancer V3 on Ethereum"],
+        notRead: [{ id: "pendle", name: "Pendle", href: `/ethereum/pendle/${TRAIL_WALLET}` }],
+      },
+    };
     const { page } = await openPage(browser, { html, js, json });
     // Held open until the test lets the first answer go.
     let release;
@@ -416,10 +425,23 @@ test("the address menu says it is reading, that nothing else is there, or that t
     json[summary] = TRAIL_SUMMARY;
     await line(page).getByRole("button", { name: "Try again" }).click();
     await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+    // After the protocols: what no wallet table lists, what did not answer, and
+    // the explorers no read covers. The dashboard row is gone, its places listed.
+    const elsewhere = page.locator("[role=menu] [data-wallet-elsewhere-rows]");
+    await page.waitForSelector('[data-wallet-elsewhere-rows="1"]');
+    assert.equal(
+      await elsewhere.locator("[data-wallet-elsewhere-row]").getAttribute("href"),
+      `/ethereum/cow/${TRAIL_WALLET}`,
+    );
+    assert.match(
+      await elsewhere.innerText(),
+      /Balancer V3 on Ethereum could not be read\.[\s\S]*Not read here: Pendle\./,
+    );
+    assert.equal(await page.locator("[role=menu]").getByText("Wallet dashboard").count(), 0);
     await page.evaluate(() => window.probe.render("aave-bare"));
     await page.locator("[data-wallet-address-trigger]").click();
-    await page.waitForSelector('[data-wallet-positions-line="none"]');
-    assert.match(await line(page).innerText(), /No other positions\./);
+    await page.waitForSelector('[data-wallet-elsewhere-rows="0"]');
+    assert.match(await elsewhere.innerText(), /No other positions\./);
   } finally {
     await browser.close();
   }
