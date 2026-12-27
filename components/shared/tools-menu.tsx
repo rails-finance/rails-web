@@ -270,10 +270,10 @@ export function ToolsMenu({
   const card = variant === "card" || eventMenu || crumb;
   const isPhone = useMediaQuery(PHONE_QUERY);
   const belowPanel = useMediaQuery(HEADING_SHEET_QUERY);
-  const sheet = card && (glyph ? belowPanel : isPhone);
   // The heading's share button opens the heading's panel, which has its own keys
   // and presses (heading-panel.tsx).
   const panels = useHeadingPanels();
+  const sheet = card && (glyph || (crumb && panels) ? belowPanel : isPhone);
   const inPanel = !!glyph && panels != null && !sheet;
   const [places, setPlaces] = useState<SharePlaces | null>(null);
   const open = inPanel ? panels.open === "share" : shown;

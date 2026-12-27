@@ -2,8 +2,8 @@
 
 // The wallet view's trail (H13.4; ui-jobs 856, Miles 25–27 Nov 2026):
 // "5 positions › [mark] Aave V3", an ordered list of crumbs between thin
-// chevron dividers, each crumb muted until hovered or open. Its menus are
-// `ToolsMenu` variant `crumb` (a dropdown, a sheet below sm). A position
+// chevron dividers, each crumb muted until hovered or open. From 768px its
+// menus open the heading's panel (heading-panel.tsx), below that a sheet. A position
 // page draws the same menus from the position heading (position-heading.tsx),
 // off `useWalletTrail` and the two row lists here.
 //
@@ -37,7 +37,13 @@ import { StatusDot } from "@/components/shared/status-dot";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { HEADING_OPENER, HEADING_SHEET_QUERY, useHeadingPanels } from "@/components/shared/heading-panel";
+import {
+  HEADING_OPENER,
+  HEADING_SHEET_QUERY,
+  HeadingPanelMenu,
+  PanelGroup,
+  useHeadingPanels,
+} from "@/components/shared/heading-panel";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -370,7 +376,7 @@ export function WalletProtocolRows({
   /** The heading's panel, where the protocols lead. */
   large?: boolean;
 }) {
-  const size = large ? "min-h-11 gap-2.5 text-lg font-semibold leading-6 text-ink-heading" : "text-sm text-foreground";
+  const size = rowSize(large);
   if (!t.menu) return null;
   return (
     <>
@@ -438,10 +444,24 @@ export function WalletProtocolRows({
   );
 }
 
+/** A row's size in the heading's panel, and in a menu. */
+const rowSize = (large: boolean) =>
+  large ? "min-h-11 gap-2.5 text-lg font-semibold leading-6 text-ink-heading" : "text-sm text-foreground";
+
 /** The protocol menu's rows (H13.5): the protocol's map first where it has
  *  one, then its positions across its chains, the page's first among the
  *  five shown, then "N more". */
-export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () => void }) {
+export function ProtocolPositionRows({
+  t,
+  close,
+  large = false,
+}: {
+  t: WalletTrail;
+  close: () => void;
+  /** The heading's panel. */
+  large?: boolean;
+}) {
+  const size = rowSize(large);
   const { crumb, protocolPositions, protocolMap, mapIsPage, isPageRow, address } = t;
   if (!crumb) return null;
   const shown = [...protocolPositions.filter(isPageRow), ...protocolPositions.filter((p) => !isPageRow(p))]
@@ -466,7 +486,7 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
               aria-disabled="true"
               aria-current="page"
               tabIndex={-1}
-              className={`${ROW} text-sm text-foreground`}
+              className={`${ROW} ${size}`}
               data-wallet-trail-map=""
             >
               {mapBody}
@@ -477,7 +497,7 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
               href={protocolMap.href}
               prefetch={false}
               role="menuitem"
-              className={`${ROW_LINK} text-sm text-foreground`}
+              className={`${ROW_LINK} ${size}`}
               onClick={close}
               data-wallet-trail-map=""
             >
@@ -529,7 +549,7 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
             aria-current={isPageRow(p) ? "page" : undefined}
             tabIndex={-1}
             title={p.noLifecycle ? undefined : STATUS_WORD[p.status]}
-            className={`${ROW} text-sm text-foreground`}
+            className={`${ROW} ${size}`}
             {...hook}
           >
             {body}
@@ -542,7 +562,7 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
             prefetch={false}
             role="menuitem"
             title={p.noLifecycle ? undefined : STATUS_WORD[p.status]}
-            className={`${ROW_LINK} text-sm text-foreground`}
+            className={`${ROW_LINK} ${size}`}
             onClick={close}
             {...hook}
           >
@@ -565,6 +585,10 @@ export function ProtocolPositionRows({ t, close }: { t: WalletTrail; close: () =
     </>
   );
 }
+
+/** A crumb that opens the heading's panel. */
+const PANEL_CRUMB =
+  "relative -mx-1 flex h-5 shrink-0 cursor-pointer items-center rounded-md px-1 transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']";
 
 export function WalletPositionsMenu({
   wallet,
@@ -621,7 +645,7 @@ export function WalletPositionsMenu({
         aria-haspopup="menu"
         aria-label={`${trigger}: wallet menu`}
         aria-current={onDashboard ? "page" : undefined}
-        className={`relative -mx-1 flex h-5 shrink-0 cursor-pointer items-center rounded-md px-1 transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] ${panels.open === "address" ? "text-foreground" : "text-rb-500 hover:text-foreground"}`}
+        className={`${PANEL_CRUMB} ${panels.open === "address" ? "text-foreground" : "text-rb-500 hover:text-foreground"}`}
         data-anatomy="H13.2"
         data-wallet-positions-trigger=""
       >
@@ -675,7 +699,32 @@ export function WalletPositionsMenu({
   );
 
   const protocolMenu =
-    crumb && t.protocolMenu ? (
+    crumb && t.protocolMenu && panels && !sheet ? (
+      <span className="flex shrink-0" data-wallet-trail-protocol={crumb.row.key} data-wallet-protocol-menu="">
+        <button
+          type="button"
+          onClick={(e) => panels.toggle("protocol", e.currentTarget, e.detail === 0)}
+          {...HEADING_OPENER}
+          aria-expanded={panels.open === "protocol"}
+          aria-haspopup="menu"
+          aria-label={`${crumb.row.name} positions`}
+          aria-current={crumb.current ? "page" : undefined}
+          className={`${PANEL_CRUMB} gap-1 ${panels.open === "protocol" ? "text-foreground" : "text-rb-500 hover:text-foreground"}`}
+          data-anatomy="H13.5"
+        >
+          {protocolBody}
+        </button>
+        {panels.open === "protocol" && (
+          <HeadingPanelMenu label={`${crumb.row.name} positions`} data-protocol-panel="">
+            <PanelGroup title={`${crumb.row.name} positions`}>
+              <div className="[&>*]:my-0!">
+                <ProtocolPositionRows t={t} close={panels.close} large />
+              </div>
+            </PanelGroup>
+          </HeadingPanelMenu>
+        )}
+      </span>
+    ) : crumb && t.protocolMenu ? (
       <span className="flex shrink-0">
         <ToolsMenu
           variant="crumb"
