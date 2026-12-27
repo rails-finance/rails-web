@@ -36,25 +36,11 @@ import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { chainClient } from "./rpc";
 import { POLARIS_CHAIN_ID, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
-import { MEDIANISER_STATE_CALLS, decodeMedianiserState } from "@/lib/polaris/medianiser-state";
-import { BOARD_FNS, CDP_FNS, polarisBoardCalls, polarisPositionCalls } from "./polaris-calls";
+import { chainOk, n18, polarisCdpRead, polarisPriceRead, type ChainResult } from "@/lib/polaris/cdp-chain-read";
+import { MEDIANISER_STATE_CALLS } from "@/lib/polaris/medianiser-state";
+import { BOARD_FNS, polarisBoardCalls, polarisPositionCalls } from "./polaris-calls";
 
-type Res = { status: string; result?: unknown };
-const ok = <T>(r: Res | undefined): T | null => (r?.status === "success" && r.result != null ? (r.result as T) : null);
-
-const E18 = 1e18;
-const n18 = (v: bigint | null | undefined): number => (v == null ? 0 : Number(v) / E18);
-const raw = (v: bigint | null | undefined): string => (v == null ? "0" : v.toString());
-
-/** getICR answers 0 for a closed CDP and the uint256 maximum when the entire
- *  debt is zero or below; both are "no ratio", never a figure. Any other
- *  answer is the ratio, however large: the page states a ratio over its
- *  ceiling in words (lib/polaris/ratio-format.ts) rather than dropping it. */
-function icrOf(v: bigint | null): number | null {
-  if (v == null || v === BigInt(0)) return null;
-  const f = Number(v) / E18;
-  return Number.isFinite(f) && f < 1e30 ? f : null;
-}
+const raw = (v: bigint): string => v.toString();
 
 function stub(market: PolarisMarket, cdpId: string): PolarisChainResponse {
   return {
@@ -83,60 +69,22 @@ function stub(market: PolarisMarket, cdpId: string): PolarisChainResponse {
     mintRedeemDebtChange: 0,
     mintRedeemDebtChangeRaw: "0",
     icr: null,
-    icrRaw: "0",
+    icrRaw: null,
     gasCompDeposit: 0,
     lastTouchTime: 0,
-    interestRate: 0,
-    primaryRate: 0,
-    secondaryRate: 0,
-    defensiveMode: false,
-    reserveToDebtRatio: 0,
-    mcr: 0,
-    defensiveMcr: 0,
+    interestRate: null,
+    primaryRate: null,
+    secondaryRate: null,
+    defensiveMode: null,
+    reserveToDebtRatio: null,
+    mcr: null,
+    defensiveMcr: null,
     price: null,
     chainStale: true,
   };
 }
 
-/** The price legs for one market, from one multicall's results. */
-function priceLegs(
-  market: PolarisMarket,
-  pf: Res[],
-  curveRes: Res,
-  ethRes: Res,
-  xauRes: Res | undefined,
-  ethState: Res[],
-  xauState: Res[] | null,
-): PolarisPriceLegs {
-  const pethInDebt = ok<bigint>(pf[0]);
-  const ethInDebt = ok<bigint>(pf[1]);
-  const curve = ok<bigint>(curveRes);
-  const ethUsd = ok<bigint>(ethRes);
-  const xauUsd = market === "goldp" ? ok<bigint>(xauRes) : null;
-  return {
-    pethInDebt: n18(pethInDebt),
-    pethInDebtRaw: raw(pethInDebt),
-    ethInDebt: n18(ethInDebt),
-    curve: n18(curve),
-    curveRaw: raw(curve),
-    ethUsd: n18(ethUsd),
-    ethUsdRaw: raw(ethUsd),
-    xauUsd: xauUsd != null ? n18(xauUsd) : null,
-    ethState: decodeMedianiserState(ethState),
-    xauState: market === "goldp" && xauState ? decodeMedianiserState(xauState) : null,
-    pethUsd: n18(curve) * n18(ethUsd),
-  };
-}
-
-const slice4 = (res: Res[], at: number): Res[] => res.slice(at, at + MEDIANISER_STATE_CALLS);
-
-interface CdpStruct {
-  coll: bigint;
-  debt: bigint;
-  gasCompDeposit: bigint;
-  lastTouchTime: number | bigint;
-  isOpen: boolean;
-}
+const slice4 = (res: ChainResult[], at: number) => res.slice(at, at + MEDIANISER_STATE_CALLS);
 
 /**
  * Read one CDP live at head. Returns a `chainStale` stub on RPC failure so the
@@ -161,79 +109,9 @@ export async function loadPolarisPositionFromChain(
       allowFailure: true,
       blockNumber: head.number,
       contracts: calls.contracts,
-    })) as Res[];
+    })) as ChainResult[];
 
-    const cdp = ok<CdpStruct>(res[0]);
-    // No struct means the manager did not answer — a stub, never invented state.
-    if (cdp == null) return stub(market, cdpId);
-    const entireDebt = ok<bigint>(res[1]);
-    const entireColl = ok<bigint>(res[2]);
-    const accruedInterest = ok<bigint>(res[3]);
-    const accruedStables = ok<bigint>(res[4]);
-    const bcTokenGain = ok<bigint>(res[5]);
-    const mrColl = ok<bigint>(res[6]);
-    const mrDebt = ok<bigint>(res[7]);
-    const icr = ok<bigint>(res[8]);
-    const m = CDP_FNS.length;
-    const interestRate = ok<bigint>(res[m]);
-    const primaryRate = ok<bigint>(res[m + 1]);
-    const secondaryRate = ok<bigint>(res[m + 2]);
-    const defensive = ok<boolean>(res[m + 3]) ?? false;
-    const reserveToDebt = ok<bigint>(res[m + 4]);
-    const mcr = ok<bigint>(res[m + 5]);
-    const defensiveMcr = ok<bigint>(res[m + 6]);
-    const owner = ok<string>(res[m + 7]);
-    const p = calls.price;
-    const at = calls.state;
-    const price = priceLegs(
-      market,
-      [res[p], res[p + 1]],
-      res[p + 2],
-      res[p + 3],
-      res[p + 4],
-      slice4(res, at.eth),
-      at.xau != null ? slice4(res, at.xau) : null,
-    );
-
-    return {
-      market,
-      cdpId,
-      blockNumber: Number(head.number),
-      blockTimestamp: Number(head.timestamp),
-      owner: owner ? owner.toLowerCase() : null,
-      isOpen: cdp.isOpen,
-      recordedColl: n18(cdp.coll),
-      recordedCollRaw: raw(cdp.coll),
-      recordedDebt: n18(cdp.debt),
-      recordedDebtRaw: raw(cdp.debt),
-      entireColl: n18(entireColl),
-      entireCollRaw: raw(entireColl),
-      entireDebt: n18(entireDebt),
-      entireDebtRaw: raw(entireDebt),
-      accruedInterest: n18(accruedInterest),
-      accruedInterestRaw: raw(accruedInterest),
-      accruedStables: n18(accruedStables),
-      accruedStablesRaw: raw(accruedStables),
-      bcTokenGain: n18(bcTokenGain),
-      bcTokenGainRaw: raw(bcTokenGain),
-      mintRedeemCollChange: n18(mrColl),
-      mintRedeemCollChangeRaw: raw(mrColl),
-      mintRedeemDebtChange: n18(mrDebt),
-      mintRedeemDebtChangeRaw: raw(mrDebt),
-      icr: icrOf(icr),
-      icrRaw: raw(icr),
-      gasCompDeposit: n18(cdp.gasCompDeposit),
-      lastTouchTime: Number(cdp.lastTouchTime),
-      interestRate: n18(interestRate),
-      primaryRate: n18(primaryRate),
-      secondaryRate: n18(secondaryRate),
-      defensiveMode: defensive,
-      reserveToDebtRatio: n18(reserveToDebt),
-      mcr: n18(mcr),
-      defensiveMcr: n18(defensiveMcr),
-      price,
-      chainStale: false,
-    };
+    return polarisCdpRead(market, cdpId, head, res, calls) ?? stub(market, cdpId);
   } catch {
     return stub(market, cdpId);
   }
@@ -319,7 +197,7 @@ async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsCha
     const { contracts, layout } = polarisBoardCalls(d);
     const [blockNumber, res] = await Promise.all([
       client.getBlockNumber().then(Number),
-      client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
+      client.multicall({ allowFailure: true, contracts }) as Promise<ChainResult[]>,
     ]);
     // Each figure the board shows comes from one of a market's first calls: its
     // getters, its pool's two reads and its price calls (XAU/USD on GOLDp only).
@@ -330,17 +208,19 @@ async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsCha
     const shown = (market: PolarisMarket) => BOARD_FNS.length + 2 + (market === "goldp" ? 5 : 4);
     if (
       POLARIS_MARKETS.some((market, i) =>
-        res.slice(layout.starts[i], layout.starts[i] + shown(market)).some((r) => ok(r) == null),
+        res.slice(layout.starts[i], layout.starts[i] + shown(market)).some((r) => chainOk(r) == null),
       )
     )
       return staleBoard();
     const markets = POLARIS_MARKETS.map((market, i) => {
       const at = (j: number) => res[layout.starts[i] + j];
+      // Every call read here answered: the check above.
+      const figure = (r: ChainResult) => r.result as bigint;
       const b = BOARD_FNS.length;
-      const totalColl = ok<bigint>(at(b - 2));
-      const totalDebt = ok<bigint>(at(b - 1));
-      const spDeposits = ok<bigint>(at(b));
-      const spP = ok<bigint>(at(b + 1));
+      const totalColl = figure(at(b - 2));
+      const totalDebt = figure(at(b - 1));
+      const spDeposits = figure(at(b));
+      const spP = figure(at(b + 1));
       const p = b + 2;
       return {
         market,
@@ -348,25 +228,22 @@ async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsCha
         totalCollRaw: raw(totalColl),
         totalDebt: n18(totalDebt),
         totalDebtRaw: raw(totalDebt),
-        interestRate: n18(ok<bigint>(at(0))),
-        primaryRate: n18(ok<bigint>(at(1))),
-        secondaryRate: n18(ok<bigint>(at(2))),
-        defensiveMode: ok<boolean>(at(3)) ?? false,
-        reserveToDebtRatio: n18(ok<bigint>(at(4))),
-        mcr: n18(ok<bigint>(at(5))),
-        defensiveMcr: n18(ok<bigint>(at(6))),
+        interestRate: n18(figure(at(0))),
+        primaryRate: n18(figure(at(1))),
+        secondaryRate: n18(figure(at(2))),
+        defensiveMode: at(3).result as boolean,
+        reserveToDebtRatio: n18(figure(at(4))),
+        mcr: n18(figure(at(5))),
+        defensiveMcr: n18(figure(at(6))),
         spDeposits: n18(spDeposits),
         spDepositsRaw: raw(spDeposits),
         spP: raw(spP),
-        price: priceLegs(
+        price: polarisPriceRead(
           market,
-          [at(p), at(p + 1)],
-          at(p + 2),
-          at(p + 3),
-          at(p + 4),
+          [0, 1, 2, 3, 4].map((i) => at(p + i)),
           slice4(res, layout.eth),
           slice4(res, layout.xau),
-        ),
+        ) as PolarisPriceLegs,
       };
     });
     return { blockNumber, markets, chainStale: false };

@@ -116,7 +116,12 @@ export function polarisPositionCalls(d: PolarisDeployment, market: PolarisMarket
     ...(market === "goldp" ? stateCalls(d.contracts.core.xauUsdMedianiser) : []),
   ];
   const price = CDP_FNS.length + MARKET_FNS.length + 1;
-  return { contracts, price, state: positionStateOffsets(price, priceCalls(d, market).length, market === "goldp") };
+  return {
+    contracts,
+    market: CDP_FNS.length,
+    price,
+    state: positionStateOffsets(price, priceCalls(d, market).length, market === "goldp"),
+  };
 }
 
 /** The board's multicall: each market's getters, pool reads and price calls,

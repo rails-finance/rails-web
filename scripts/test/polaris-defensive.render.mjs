@@ -66,6 +66,32 @@ process.stdout.write(
       events: [],
       generatedAt: new Date(Date.UTC(2026, 11, 10)),
     }),
+    // A market getter that failed arrives as null (ui-jobs 936).
+    unread: (() => {
+      const chain = {
+        ...DEFENSIVE_CHAIN,
+        interestRate: null,
+        primaryRate: null,
+        secondaryRate: null,
+        defensiveMode: null,
+        reserveToDebtRatio: null,
+        mcr: null,
+        defensiveMcr: null,
+        price: { ...DEFENSIVE_CHAIN.price, curve: null, ethUsd: null, pethUsd: null },
+      };
+      const view = viewFromChain(chain);
+      return {
+        collUsd: view.collUsd,
+        card: render(h(PolarisPositionCard, { v: view, exports: null })),
+        notice: render(h(PolarisPositionNotice, { v: view, chain, chainSettled: true, late: false })),
+        markdown: polarisPositionToMarkdown({
+          view,
+          chain,
+          events: [],
+          generatedAt: new Date(Date.UTC(2026, 11, 10)),
+        }),
+      };
+    })(),
     mcrReceipt: liveMcrProv(true, "usdp"),
     modeReceipt: liveModeProv("usdp"),
   }),

@@ -155,7 +155,8 @@ export interface PolarisPositionView {
    *  card marks it one. */
   icr: number | null;
   mcr: number | null;
-  defensiveMode: boolean;
+  /** Null where the mode was not read. */
+  defensiveMode: boolean | null;
   /** The market-board read the ratio needs has not answered yet — the ratio
    *  slot holds a bar rather than a dash. Never true once it has settled,
    *  answered or not. */
@@ -884,8 +885,8 @@ function usdOf(
   coll: number,
   debt: number,
   price: {
-    curve: number;
-    ethUsd: number;
+    curve: number | null;
+    ethUsd: number | null;
     xauUsd: number | null;
     xauState?: MedianiserState | null;
     ethState?: MedianiserState | null;
@@ -893,18 +894,19 @@ function usdOf(
   block: number | null,
   via: string,
 ): Pick<PolarisPositionView, "collUsd" | "collUsdProv" | "debtUsd" | "debtUsdProv"> {
-  const c = price
-    ? polarisPethUsd({
-        what: "Collateral in USD",
-        coll,
-        amountNote: "the CDP's pETH collateral",
-        curve: price.curve,
-        ethUsd: price.ethUsd,
-        ethState: price.ethState,
-        block,
-        via,
-      })
-    : null;
+  const c =
+    price?.curve != null && price.ethUsd != null
+      ? polarisPethUsd({
+          what: "Collateral in USD",
+          coll,
+          amountNote: "the CDP's pETH collateral",
+          curve: price.curve,
+          ethUsd: price.ethUsd,
+          ethState: price.ethState,
+          block,
+          via,
+        })
+      : null;
   const d = price ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, xauState: price.xauState, block, via }) : null;
   return {
     collUsd: c?.usd ?? null,
@@ -971,7 +973,7 @@ export function viewFromSummary(
     recordedDebt: null,
     icr: priced && board ? (s.coll * board.price.pethInDebt) / s.debt : null,
     mcr: floorMcr,
-    defensiveMode: board?.defensiveMode ?? false,
+    defensiveMode: board?.defensiveMode ?? null,
     pricePending: pending,
     pending: null,
     pethInDebt: null,

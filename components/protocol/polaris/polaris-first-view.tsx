@@ -92,6 +92,8 @@ const FIGURES = [
 
 const whole = (f: number) => `${Math.round(f * 100)}%`;
 const pct2 = (f: number) => `${(f * 100).toFixed(2)}%`;
+/** A figure of the live read, or the dash where its call failed. */
+const orDash = (f: number | null, text: (f: number) => string) => (f == null ? "—" : text(f));
 const signed = (n: number, unit: string) => `${n < 0 ? "−" : "+"}${formatCompact(Math.abs(n))} ${unit}`;
 
 /** An amount as the summary says it; the headline above carries the receipt. */
@@ -242,13 +244,17 @@ export function PolarisFirstView({
                 : {}),
             };
       case W.rate:
-        if (missing || !live) return none(W.unread);
+        if (missing || !live || live.interestRate == null) return none(W.unread);
         return {
           ...f,
           tip: live.recordedDebt > 0 ? W.rateTip : W.rateNoneTip,
           tipFigures: [
-            { label: W.primaryRate, value: pct2(live.primaryRate), info: liveRateProv("primary", market) },
-            { label: W.secondaryRate, value: pct2(live.secondaryRate), info: liveRateProv("secondary", market) },
+            { label: W.primaryRate, value: orDash(live.primaryRate, pct2), info: liveRateProv("primary", market) },
+            {
+              label: W.secondaryRate,
+              value: orDash(live.secondaryRate, pct2),
+              info: liveRateProv("secondary", market),
+            },
             ...(live.recordedDebt > 0
               ? [
                   {
@@ -260,13 +266,13 @@ export function PolarisFirstView({
               : []),
             {
               label: W.reserveToDebt,
-              value: `${(live.reserveToDebtRatio * 100).toFixed(1)}%`,
+              value: orDash(live.reserveToDebtRatio, (f) => `${(f * 100).toFixed(1)}%`),
               info: liveReserveRatioProv(market),
             },
           ],
         };
       case W.drop: {
-        if (!live || !line || line.state === "none") return none(why);
+        if (!live || live.mcr == null || !line || line.state === "none") return none(why);
         if (line.state === "other-minimum")
           return none(W.dropOtherTip(pct2(line.mcr), whole(POLARIS_LIQUIDATION_RATIO)));
         if (line.state === "past")

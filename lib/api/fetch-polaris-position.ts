@@ -45,6 +45,13 @@ export interface PolarisPriceLegs {
   pethUsd: number;
 }
 
+/** One CDP's price legs: each null where its call failed, and no legs at all
+ *  without the feed's price. The board's are whole: a failed one makes the
+ *  board stale. */
+export type PolarisPriceRead = Pick<PolarisPriceLegs, "pethInDebt" | "pethInDebtRaw"> & {
+  [K in Exclude<keyof PolarisPriceLegs, "pethInDebt" | "pethInDebtRaw">]: PolarisPriceLegs[K] | null;
+};
+
 export interface PolarisChainResponse {
   market: PolarisMarket;
   cdpId: string;
@@ -80,23 +87,23 @@ export interface PolarisChainResponse {
   /** getICR(id) as a fraction (1.75 = 175%); null when the contract answers 0
    *  (no debt, or closed) or a sentinel beyond any real ratio. */
   icr: number | null;
-  icrRaw: string;
+  icrRaw: string | null;
   /** gasCompDeposit — the pETH escrowed at open for a liquidator. */
   gasCompDeposit: number;
   lastTouchTime: number;
 
   /** getInterestRate() = primary + secondary, fractions (0.0986 = 9.86%/yr). */
-  interestRate: number;
-  primaryRate: number;
-  secondaryRate: number;
-  defensiveMode: boolean;
+  interestRate: number | null;
+  primaryRate: number | null;
+  secondaryRate: number | null;
+  defensiveMode: boolean | null;
   /** getReserveToDebtRatio(), fraction. */
-  reserveToDebtRatio: number;
+  reserveToDebtRatio: number | null;
   /** MCR() and DEFENSIVE_MODE_MCR(), fractions (1.15, 1.5). */
-  mcr: number;
-  defensiveMcr: number;
+  mcr: number | null;
+  defensiveMcr: number | null;
 
-  price: PolarisPriceLegs | null;
+  price: PolarisPriceRead | null;
 
   /** True when the RPC read failed and this is an empty stub. */
   chainStale: boolean;

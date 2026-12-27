@@ -53,7 +53,8 @@ export const POLARIS_DEFENSIVE_FLOOR_NOTE = "defensive mode";
  *  ("Minimum ratio 115% · defensive mode"). */
 export function polarisFloorWords(
   mcr: number,
-  defensive: boolean,
+  /** Null where the mode was not read: no mode is stated. */
+  defensive: boolean | null,
 ): { floor: string; mode: string | null; text: string } {
   const floor = `Minimum ratio ${Number((mcr * 100).toFixed(1))}%`;
   const mode = defensive ? POLARIS_DEFENSIVE_FLOOR_NOTE : null;

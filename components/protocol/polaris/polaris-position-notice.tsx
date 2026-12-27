@@ -86,18 +86,23 @@ export function PolarisPositionNotice({
   if (v.status === "open") {
     if (chain) {
       const past = polarisLiquidationLine({ icr: chain.icr, mcr: chain.mcr, pethInDebt: null }).state === "past";
-      if (past)
+      if (past && chain.mcr != null)
         caution.push({
           id: "below",
           node: positionNodes("below", {
             mcr: <Prov info={liveMcrProv(chain.defensiveMode, chain.market)}>{whole(chain.mcr)}</Prov>,
           }),
         });
+      if (chain.defensiveMode == null) lines.push({ id: "mode-unread", node: positionNodes("mode_unread") });
       if (chain.defensiveMode)
         lines.push({
           id: "defensive",
           node: positionNodes("mode_defensive", {
-            defensive: <Prov info={liveDefensiveMcrProv(chain.market)}>{whole(chain.defensiveMcr)}</Prov>,
+            defensive: (
+              <Prov info={liveDefensiveMcrProv(chain.market)}>
+                {chain.defensiveMcr != null ? whole(chain.defensiveMcr) : "—"}
+              </Prov>
+            ),
           }),
         });
       const owed = polarisDebtOwed(chain.entireDebt);

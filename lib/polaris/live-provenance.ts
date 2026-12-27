@@ -294,7 +294,7 @@ export function polarisAnnualCostProv(market: PolarisMarket): Provenance {
 
 /** MCR() — the minimum collateral ratio, the floor in every mode. In
  *  defensive mode the receipt cites DEFENSIVE_MODE_MCR() as the open gate. */
-export function liveMcrProv(defensive: boolean, market: PolarisMarket, board = false): Provenance {
+export function liveMcrProv(defensive: boolean | null, market: PolarisMarket, board = false): Provenance {
   return {
     kind: "chain",
     pclass: "state",

@@ -62,9 +62,12 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
   const { blockNumber } = chain;
   const stableUsd = market === "usdp" ? 1 : xauUsd;
   return [
-    { ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) },
-    { symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) },
-    ...(ethUsd > 0
+    // A price whose call failed has no row.
+    ...(curve != null ? [{ ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) }] : []),
+    ...(curve != null && ethUsd != null
+      ? [{ symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) }]
+      : []),
+    ...(ethUsd != null && ethUsd > 0
       ? [
           {
             symbol: "ETH",

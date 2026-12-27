@@ -74,6 +74,8 @@ export interface PolarisPositionMarkdownArgs {
 }
 
 const pct = (f: number): string => `${num(f * 100, 2)}%`;
+/** A figure of the live read, or the words where its call failed. */
+const orNotRead = (f: number | null, text: (f: number) => string): string => (f == null ? "not read" : text(f));
 /** A signed native amount, the real minus and an explicit plus. */
 const sAmt = (n: number): string => `${n < 0 ? "−" : "+"}${amt(Math.abs(n))}`;
 /** Two places always — a derived premium reads as a measurement, and never
@@ -149,23 +151,26 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     lines.push(`## Live chain state (Sepolia block ${live.blockNumber})`);
     lines.push("");
     lines.push(
-      `- **Interest rate in force:** ${pct(live.interestRate)} per year (${pct(live.primaryRate)} primary + ${pct(live.secondaryRate)} safety)`,
+      `- **Interest rate in force:** ${orNotRead(live.interestRate, (r) => `${pct(r)} per year`)} (${orNotRead(live.primaryRate, pct)} primary + ${orNotRead(live.secondaryRate, pct)} safety)`,
     );
     // The same projection the card's Costs figure states, on the same base —
     // the RECORDED debt, which is what the contract accrues on. Naming the
     // base in the line itself is what stops a reader recomputing it against
     // the entire debt printed a few lines above and calling this wrong.
-    if (live.recordedDebt > 0)
+    if (live.recordedDebt > 0 && live.interestRate != null)
       lines.push(
         `- **Interest cost at this rate:** ~${amt(live.recordedDebt * live.interestRate)} ${stable} per year, on the debt as recorded (recorded debt × rate)`,
       );
     // MCR is the minimum in every mode; DEFENSIVE_MODE_MCR gates opens only. A
-    // ratio whose read failed arrives as 0 and its clause is left out.
+    // ratio whose read failed is null and its clause is left out.
     const whole = (f: number): string => `${Number((f * 100).toFixed(1))}%`;
-    const minimum = live.mcr > 0 ? ` — minimum ratio ${whole(live.mcr)}` : "";
-    const opening = live.defensiveMcr > 0 ? `, and a new position needs ${whole(live.defensiveMcr)} to open` : "";
+    const minimum = live.mcr != null && live.mcr > 0 ? ` — minimum ratio ${whole(live.mcr)}` : "";
+    const opening =
+      live.defensiveMcr != null && live.defensiveMcr > 0
+        ? `, and a new position needs ${whole(live.defensiveMcr)} to open`
+        : "";
     lines.push(
-      `- **Market mode:** ${live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
+      `- **Market mode:** ${live.defensiveMode == null ? `not read${minimum}` : live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${orNotRead(live.reserveToDebtRatio, (r) => num(r, 3))}`,
     );
     if (live.accruedInterest > 0) lines.push(`- **Interest not recorded yet:** ${amt(live.accruedInterest)} ${stable}`);
     if (live.accruedStables > 0)
@@ -187,7 +192,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     }
     if (live.price) {
       lines.push(
-        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${num(live.price.curve, 4)} ETH per pETH × ETH/USD ${usd(live.price.ethUsd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
+        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${orNotRead(live.price.curve, (c) => `${num(c, 4)} ETH per pETH`)} × ETH/USD ${orNotRead(live.price.ethUsd, usd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
       );
       if (live.entireColl > 0) {
         // The card's figure: from the shown rows (ui-jobs 743).
@@ -443,12 +448,13 @@ function missingRateNotes(
   if (!open) return out;
   // The page's live-note gate (position-view.tsx): a fresh head read of an
   // open position, with a price.
-  const answered = chain != null && !chain.chainStale && chain.isOpen && chain.price != null;
+  const answered =
+    chain != null && !chain.chainStale && chain.isOpen && chain.price != null && chain.primaryRate != null;
   if (!answered) out.push("The live read was unavailable, so this snapshot carries no live rate note.");
   else if (rated.length > 0 && !liveNotes.some((n) => n.kind === "rate-step"))
     out.push(
       `At the latest block ${chain.blockNumber.toLocaleString("en-US")} the market's primary rate is ` +
-        `${formatRatePercent(chain.primaryRate)} per year, unchanged to two places since this position's last event.`,
+        `${formatRatePercent(chain.primaryRate as number)} per year, unchanged to two places since this position's last event.`,
     );
   return out;
 }

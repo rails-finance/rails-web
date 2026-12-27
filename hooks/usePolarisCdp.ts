@@ -187,7 +187,7 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
   );
   // The rate now against the last event's, on an open CDP.
   const liveNotes = useMemo<MarketNote[]>(() => {
-    if (!chain?.isOpen || !chain.price) return [];
+    if (!chain?.isOpen || !chain.price || chain.primaryRate == null) return [];
     const note = liveRateStepNote(tl.sortedEvents, rateKey, {
       rate: chain.primaryRate,
       block: chain.blockNumber,

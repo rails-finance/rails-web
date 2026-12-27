@@ -125,3 +125,13 @@ test("the export and the receipts name MCR() as the floor", () => {
   assert.match(R.mcrReceipt.summary, /DEFENSIVE_MODE_MCR\(\) \(150%\)/);
   assert.match(R.modeReceipt.summary, /borrowing, withdrawing and closing with debt are blocked/);
 });
+
+test("a market figure that was not read is said to be, and none reads as zero", () => {
+  const { collUsd, card, notice, markdown } = R.unread;
+  assert.equal(collUsd, null);
+  assert.match(notice, /Whether the market is in defensive mode was not read\./);
+  assert.match(markdown, /Interest rate in force:\*\* not read \(not read primary \+ not read safety\)/);
+  assert.match(markdown, /Market mode:\*\* not read; reserve-to-debt ratio not read/);
+  assert.match(markdown, /bonding curve not read × ETH\/USD not read/);
+  for (const said of [text(card), text(notice), markdown]) assert.doesNotMatch(said, /(?<![\d.])0(\.0+)?%|\$0\b|NaN|null/);
+});
