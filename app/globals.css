@@ -189,6 +189,7 @@
      pair — see the `@utility` block below. Light values here; dark overrides in
      `html.dark`. canvas = `--background`, overlay = `--surface-overlay`. */
   --surface-raised: rgb(255 255 255); /* cards, panels, inputs, active in-place control */
+  --page-button: var(--color-rb-200); /* a page button's fill under the pointer (PAGE_BUTTON_HOVER) */
   --surface-sunken: var(--color-rb-200); /* segmented tracks, inset chips, recessed wells */
   --edge-row-line: var(--color-rb-200); /* the hairline between the house table's rows (D1) */
   --edge-raised: rgb(236 236 236); /* a hairline on a raised ground: the card's rule, a cell's rules */
@@ -552,6 +553,7 @@ html.dark {
      surfaces it sits beside (back button, pills, open dropdown) instead of
      rendering a step darker via the override. */
   --surface-raised: rgb(21 25 33); /* = rb-800 (inlined) */
+  --page-button: color-mix(in srgb, var(--color-rb-500) 30%, transparent);
   --surface-sunken: rgb(15 16 23); /* = rb-900 (inlined) */
   --edge-row-line: rgb(41 46 60); /* a step lighter than the canvas */
   --edge-raised: rgb(35 40 52);
@@ -1509,6 +1511,15 @@ body {
     color: var(--text-muted-hover);
     background: var(--surface-hover);
   }
+}
+
+/* The pane's help button, one of the page's buttons (PAGE_BUTTON_HOVER). */
+[data-event-pane] .btn-icon {
+  border-radius: 9999px;
+}
+[data-event-pane] .btn-icon:hover {
+  color: var(--foreground);
+  background: var(--page-button);
 }
 
 /* Dropdown / popover containers */
@@ -3536,26 +3547,29 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 
 /* The site header (components/nav/site-header.tsx): a row `--site-bar-h`
-   tall at the page's top, which rises `--site-rise` and then sticks, on glass
+   tall at the page's top, under a notice strip where one stands, which rises `--site-rise` and then sticks, on glass
    with its hairline once stuck. It is sticky in a frame that ends at the
-   first sticky head in the content (`--site-run`, the head's top in the page),
-   so that head pushes it off; with none the frame runs the whole page. Below
+   first sticky head in the content (`--site-run`, the way from the row's place
+   to the head), so that head pushes it off; with none the frame runs the whole page. Below
    md a spacer holds the row's place in the flow; from md the column leaves
    its first 61px free for it. */
 :root {
   --site-bar-h: 70px;
   --site-rise: 8px;
+  /* The page column's side padding (components/nav/page-shell.tsx). */
+  --page-edge: 1rem;
   --site-stuck-h: calc(var(--site-bar-h) - var(--site-rise));
   scroll-padding-top: var(--site-stuck-h);
 }
 @media (min-width: 768px) {
   :root {
     --site-bar-h: 61px;
+    --page-edge: 1.5rem;
   }
 }
 [data-site-header-frame] {
   position: absolute;
-  inset: 0 0 auto;
+  inset: auto 0;
   z-index: 40;
   height: var(--site-run, 100%);
   pointer-events: none;
@@ -3576,7 +3590,92 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
+/* The home page's column keeps the phone's padding at every width. */
+[data-site-home] {
+  --page-edge: 1rem;
+}
+/* The profile control stays when the site header's row leaves: it is sticky in
+   a frame of its own, to where a docking strip begins (`--profile-run`), and
+   as tall as the heading's stack, so the strip pushes both off at once. */
+[data-profile-frame] {
+  position: absolute;
+  inset: auto 0;
+  z-index: 40;
+  height: var(--profile-run, 100%);
+  pointer-events: none;
+}
+/* Its open menu stands over every layer of the page. */
+[data-profile-frame]:has([data-profile-menu]) {
+  z-index: var(--z-popover);
+}
+[data-profile-stick] {
+  position: sticky;
+  top: calc(-1 * var(--site-rise));
+  height: max(var(--site-bar-h), calc(var(--header-stuck-h, 0px) + var(--site-rise)));
+}
+/* The position heading's rows (HeadingStack, components/shared/header-band.tsx). */
+[data-heading-stack] {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: calc(-1 * var(--stack-run, 0px));
+  pointer-events: none;
+}
+[data-stack-ground],
+[data-stack-row] {
+  position: sticky;
+  z-index: 30;
+  flex: none;
+}
+[data-stack-ground] {
+  top: 0;
+  height: var(--stack-h, 0px);
+  margin-inline: var(--stack-l, 0px) var(--stack-r, 0px);
+}
+[data-stack-row] {
+  top: var(--stack-top, 0px);
+  margin-block: calc(var(--stack-gap, 0px) - var(--stack-lift, 0px)) var(--stack-rest, 0px);
+}
+/* On a phone's page with no strip the heading and the profile control scroll
+   with the page (HeadingStack). */
+[data-heading-free] :is([data-stack-ground], [data-stack-row]) {
+  position: relative;
+  top: auto;
+}
+[data-heading-free] [data-profile-frame] {
+  height: var(--site-run, 100%);
+}
+[data-stack-row],
+[data-header-compact] [data-stack-ground] {
+  pointer-events: auto;
+}
+/* The facehash's box stays 24px and the drawing in it shrinks, so the row keeps
+   its height; what follows it moves in with no effect on the flow. */
+[data-heading-face] {
+  --face-lost: calc(8px * var(--stack-met, 0));
+}
+[data-heading-face] svg {
+  width: calc(24px - var(--face-lost));
+  height: calc(24px - var(--face-lost));
+}
+[data-heading-face] a {
+  position: relative;
+}
+[data-heading-face] a::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--face-lost) / -2);
+}
+[data-heading-face] + div {
+  position: relative;
+  left: calc(-8px * var(--stack-met, 0));
+}
+[data-stack-run] {
+  flex: none;
+  height: var(--stack-run, 0px);
+  margin-top: calc(-1 * var(--stack-lift, 0px));
+}
 /* A notice can stand over the heading, under the band's top. */
+[data-stack-ground].header-glass::before,
 [data-header-band="fixed"].header-glass::before {
   background-color: transparent;
 }
@@ -3599,11 +3698,14 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   height: 38px;
   pointer-events: auto;
 }
+/* The drawn marks stand on the content's edges (`--page-edge`): the glyph 5px
+   inside its box, the chevron 7px inside the button's, so both press areas
+   reach past the edge. */
 [data-brand-corner] {
-  left: 11px;
+  left: calc(var(--page-edge) - 5px);
 }
 [data-profile-corner] {
-  right: 1rem;
+  right: calc(var(--page-edge) - 7px);
   gap: 0.5rem;
 }
 @media (min-width: 768px) {
@@ -3614,19 +3716,15 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   [data-profile-corner] {
     top: 15px;
   }
-  [data-brand-corner] {
-    left: 19px;
-  }
-  [data-profile-corner] {
-    right: 0.875rem;
-  }
 }
-/* From 1400px the centred page leaves a margin, and the Rails glyph stands in
-   it, its box ending 12px short of the content. */
-@media (min-width: 1400px) {
+/* From 1440px the glyph leaves the column for the window's corner, its mark
+   24px in at every width. */
+@media (min-width: 1440px) {
+  [data-site-header] > div {
+    max-width: none;
+  }
   [data-brand-corner] {
-    left: auto;
-    right: calc(100% - 12px);
+    left: calc(1.5rem - 5px);
   }
 }
 
@@ -3643,9 +3741,10 @@ html[data-header-fixed][data-pane-page] {
 html[data-header-fixed][data-pane-docked] {
   scroll-padding-top: 0;
 }
-/* The site header's controls and the profile menu stand inside that padding:
+/* The site header's controls, the heading's and the profile menu stand inside
+   that padding:
    with it, each focus they take would scroll the page. */
-html:has([data-profile-menu], [data-site-header] :focus) {
+html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [data-stack-row]) :focus) {
   scroll-padding-top: 0;
 }
 /* The header and the docked strip on glass. The ground is a layer of its own
@@ -3676,11 +3775,19 @@ html:has([data-profile-menu], [data-site-header] :focus) {
   inset-inline: var(--strip-l, 0px) var(--strip-r, 0px);
   background-color: transparent;
 }
-:is([data-header-compact] .header-glass, .header-glass-on, [data-site-stuck] [data-site-header])::before,
+:is(
+  [data-header-compact] .header-glass,
+  .header-glass-on,
+  [data-site-stuck]:not([data-site-led]) [data-site-header]
+)::before,
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) > [data-strip-ground]::before {
   background-color: var(--glass);
   border-color: var(--glass-edge);
   backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+}
+/* The strip takes the top from the heading: no line runs over its words. */
+[data-header-compact][data-stack-leaving] .header-glass[data-stack-ground]::before {
+  border-color: transparent;
 }
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
@@ -3781,7 +3888,7 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   flex: 0 0 100%;
   min-width: 0;
   padding: 1rem var(--pane-pad);
-  border: 1px solid var(--edge-raised);
+  border: var(--pane-edge);
   border-radius: var(--pane-radius);
   background-color: var(--pane-ground);
   scroll-snap-align: start;
@@ -3862,9 +3969,11 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-foot-h: 3rem;
   /* With the tabs over it. */
   --pane-base-h: 7.25rem;
-  /* The ground of the pane's cards, their corners, their room at the sides, and
-     the room round them. */
+  /* The ground of the pane's cards, their border, their corners, their room at
+     the sides, and the room round them. The timeline's chosen row wears the
+     ground, the border and the corners too. */
   --pane-ground: var(--surface-raised);
+  --pane-edge: 1px solid var(--edge-raised);
   --pane-radius: 1.5rem;
   --pane-pad: 1.25rem;
   --pane-gap: 0.75rem;
@@ -4032,16 +4141,21 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   }
 }
 /* The line stands one closed row under the docked strip, and the row before
-   the place stands whole between them. */
+   the place stands whole between them. The list's first row rests
+   `--pane-room` down. */
 :root {
   --pane-duck: 4.5rem;
+  --pane-room: var(--pane-duck);
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
-/* Beside the pane, the synced list's first row is level with its card, under
-   the date and the event's word (event-pane.tsx). */
+/* Beside the pane, two places: at rest the first row's word is level with the
+   pane's title; docked, the frame of the row at the line has its top on the
+   pane's card, one line of title over it (Miles, 27 Dec 2026). The first row
+   stays chosen until the next one reaches the line. */
 @media (min-width: 768px) {
   :root {
-    --pane-duck: 5.5rem;
+    --pane-duck: 6.5625rem;
+    --pane-room: 1.625rem;
   }
 }
 /* That room, whose height pane-scroll.tsx reads. */
@@ -4054,7 +4168,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 }
 /* The list has that room over it. */
 [data-pane-list] [data-spine-list] {
-  margin-top: var(--pane-duck);
+  margin-top: var(--pane-room);
 }
 /* A list that scrolls free has no line to clear: the frame of its first row,
    5px over the row, takes half a pixel off to stand level with the pane. */
@@ -4244,41 +4358,36 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
 :is(.pane-row[data-pane-at], [data-pane-list="free"] .pane-row) > .pane-row-title {
   color: var(--foreground);
 }
-[data-pane-list="sync"] .pane-row:not([data-pane-at]):hover > .pane-row-title {
-  color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
-}
 /* Where the scroll chooses, a row off the place reads quietly, its figures
    too. */
 [data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell,
 [data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell .text-foreground {
   color: var(--pane-quiet);
 }
-/* Where a press chooses, the hovered and the chosen row take the dividers'
-   colour as a fill under the drawing, and what covers the spine takes it as its
-   ground; the chosen row wears a border, on its dividers. */
-[data-pane-list="free"] .pane-row:is(:hover, [data-pane-at]) {
-  --spine-ground: var(--timeline-row);
+/* The chosen row stands on the pane's card: its ground under the drawing, its
+   border on the row's dividers, its corners. What covers the spine takes the
+   ground. A row under the pointer takes the border alone (Miles, 27 Dec
+   2026). */
+[data-pane-list] .pane-row[data-pane-at] {
+  --spine-ground: var(--pane-ground);
 }
-[data-pane-list="free"] .pane-row:is(:hover, [data-pane-at])::before {
-  content: "";
+/* Under the drawing, so the spine runs on across it. */
+[data-pane-list] .pane-row::before {
   position: absolute;
   z-index: -1;
-  inset: calc(-0.25rem - 1px) 0;
-  border-radius: 1rem;
-  background-color: var(--timeline-row);
+  inset: calc(-0.25rem - 0.5px) 0;
+  border: var(--pane-edge);
+  border-radius: var(--pane-radius);
   pointer-events: none;
 }
-[data-pane-list="free"] .pane-row::after {
+[data-pane-list] .pane-row[data-pane-at]::before {
   content: "";
-  position: absolute;
-  z-index: 1;
-  inset: calc(-0.25rem - 1px) 0;
-  border: 1.5px solid transparent;
-  border-radius: 1rem;
-  pointer-events: none;
+  background-color: var(--spine-ground);
 }
-[data-pane-list="free"] .pane-row[data-pane-at]::after {
-  border-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+@media (hover: hover) {
+  [data-pane-list] .pane-row:hover::before {
+    content: "";
+  }
 }
 /* A row that is no event (the cooldown, a market note) centres its drawing
    and its caption on the line's x. */
@@ -4334,7 +4443,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   position: absolute;
   top: calc(-0.25rem - 0.5px);
   left: calc(var(--card-pad) + var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r) + var(--pane-word-gap));
-  right: 1rem;
+  right: var(--pane-radius);
   height: 1px;
   background-color: var(--timeline-row);
   pointer-events: none;

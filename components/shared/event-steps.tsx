@@ -152,7 +152,7 @@ function Step({
       onPointerLeave={release}
       // A held touch opens no menu.
       onContextMenu={(e) => (press.current || spent.current) && e.preventDefault()}
-      className={`focus-ring relative inline-flex size-7 shrink-0 touch-manipulation select-none items-center justify-center rounded-full bg-rb-200 text-foreground [&>svg]:opacity-70 transition-colors [-webkit-touch-callout:none] after:absolute after:-inset-2 after:content-[''] dark:bg-rb-500/30 pointer-coarse:size-8 ${
+      className={`focus-ring relative inline-flex size-7 shrink-0 touch-manipulation select-none items-center justify-center rounded-full bg-[var(--page-button)] text-foreground [&>svg]:opacity-70 transition-colors [-webkit-touch-callout:none] after:absolute after:-inset-2 after:content-[''] pointer-coarse:size-8 ${
         goes
           ? "cursor-pointer hover:bg-rb-300 hover:[&>svg]:opacity-100 dark:hover:bg-rb-500/50"
           : "cursor-default opacity-40"

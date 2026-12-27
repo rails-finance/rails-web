@@ -7,7 +7,7 @@
 // always shows, muted.
 //
 // Liquity V2 (the story Trove), whose page stands a pane beside its timeline:
-// no position card, the card menu opened from the position heading's ⋯; a row
+// no position card, the card menu opened from the position heading's share button; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
 // chevron. A PWN loan, whose cards open in place: the Lifetime flows
@@ -201,7 +201,7 @@ const headerLayout = (card) =>
 
 // ── 1. Liquity V2's page at 1280, a pointer that hovers ───────────
 // The page draws no position card; the card's ⋮ (C17)
-// opens from the position heading's ⋯. The card's parts are read on Aave V3
+// opens from the position heading's share button. The card's parts are read on Aave V3
 // in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
 if (inPart(TROVE)) {
   const { ctx, page, errors } = await open(1280, TROVE);
@@ -217,7 +217,7 @@ if (inPart(TROVE)) {
     }))
     .catch(() => null);
   check(
-    "1b. the card ⋮ (C17) opens from the position heading's ⋯",
+    "1b. the card menu (C17) opens from the position heading's share button",
     !!menuPlace && menuPlace.button && menuPlace.anatomy === "C17",
     JSON.stringify(menuPlace),
   );
@@ -225,7 +225,7 @@ if (inPart(TROVE)) {
   // ([data-card-row-toggle]); 322/330 made every card line a stat (C18) and
   // retired the toggle with the card chevron (C9, ui-jobs 295).
 
-  // The ⋯ opens the card menu. Pressed until it does: a press before
+  // The share button opens the card menu. Pressed until it does: a press before
   // hydration is lost with no trace.
   const menuRows = page.locator('[data-position-heading-menu] [data-card-menu] [role="menu"]').first();
   let menuOpen = false;
@@ -239,7 +239,7 @@ if (inPart(TROVE)) {
       .then(() => true)
       .catch(() => false);
   }
-  check("1g. a press on the heading's ⋯ opens the card menu", menuOpen);
+  check("1g. a press on the heading's share button opens the card menu", menuOpen);
   // ui-jobs 530: C17 carries "Save position" after the identity rows, before
   // the exports and the provenance row.
   const c17Rows = await menuRows
@@ -250,7 +250,7 @@ if (inPart(TROVE)) {
   const saveAt = c17Rows.findIndex((t) => t === "save-position" || /^Saved?( this Trove)?(?=[A-Z]|$)/.test(t));
   const exportAt = c17Rows.findIndex((t) => /^Copy (position|account)/i.test(t));
   check(
-    "1g2. the card ⋮ carries Save position before the exports",
+    "1g2. the card menu carries Save position before the exports",
     saveAt > 0 && saveAt < exportAt,
     JSON.stringify(c17Rows),
   );

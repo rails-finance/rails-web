@@ -113,6 +113,7 @@ export function DepositMenuRows({
         icon={<ImageIcon size={16} />}
         title="Deposit NFT"
         subtitle="Open it on Etherscan"
+        opensPage
         onClick={() => window.open(polarisDepositNftUrl(deployment, row.market, row.token_id), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={wallet} close={close} />

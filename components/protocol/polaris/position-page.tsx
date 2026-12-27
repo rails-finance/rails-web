@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx). The route names it by
 // market and number, as a number is only unique within its market.
 
+import { SavePositionRow } from "@/components/shared/saved-items";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
@@ -204,11 +205,17 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
   };
   const focus = flows.read !== "failed" ? flows.focus : null;
 
+  const identityText = () => positionTitle("Polaris", named);
   const menu = view && (
     <DetailMenu
       pill={{ noun: named.noun }}
       menu={{
-        leading: (close) => <CdpMenuRows v={view} close={close} />,
+        leading: (close) => (
+          <>
+            <SavePositionRow identityText={identityText} name={positionName(named).text} />
+            <CdpMenuRows v={view} close={close} />
+          </>
+        ),
         exports: polarisExports(deployment, {
           view,
           chain,
@@ -219,7 +226,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
           csvFilename: `polaris-${market}-${cdpId}-activity.csv`,
         }),
       }}
-      identityText={() => positionTitle("Polaris", named)}
+      identityText={identityText}
       name={positionName(named).text}
     />
   );

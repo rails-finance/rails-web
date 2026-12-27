@@ -105,6 +105,7 @@ export function LoanMenuRows({
         icon={<ImageIcon size={16} />}
         title="Loan NFT"
         subtitle="Open it on Etherscan"
+        opensPage
         onClick={() => window.open(polarisLoanNftUrl(deployment, row.loan_id), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={wallet} close={close} />

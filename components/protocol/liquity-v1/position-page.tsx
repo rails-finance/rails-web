@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx): one life of a wallet's
 // Trove, the latest or the one `?epoch=` names.
 
+import { SavePositionRow } from "@/components/shared/saved-items";
 import type { ReactNode } from "react";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
@@ -36,6 +37,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -145,9 +147,12 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
       pill={{ noun: named.noun }}
       menu={{
         leading: () => (
-          <LiquityV1TroveLinkRow
-            pagePath={`/ethereum/liquity-v1/${wallet}${view.epoch != null ? `?epoch=${view.epoch}` : ""}`}
-          />
+          <>
+            <SavePositionRow identityText={identityText} name={positionName(named).text} noun={named.noun} />
+            <LiquityV1TroveLinkRow
+              pagePath={`/ethereum/liquity-v1/${wallet}${view.epoch != null ? `?epoch=${view.epoch}` : ""}`}
+            />
+          </>
         ),
         exports: liquityV1Exports({
           wallet,
@@ -184,6 +189,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
             priceAssets={closing?.assets ?? assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}
+            readAt={blockTimeOf(chain)}
             menu={menu}
             flow={flows.held}
           />

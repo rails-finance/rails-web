@@ -293,6 +293,7 @@ export function CompoundV2FirstView({
                     ? chain.collateralCapacityUsd / cv
                     : 0,
                 blockNumber: chain.blockNumber,
+                head: chain.head,
               }
             : null,
           unpriced,

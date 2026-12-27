@@ -38,6 +38,7 @@ export function TroveMenuRows({
           icon={<ImageIcon size={16} />}
           title="Trove NFT"
           subtitle={`Open it on ${nftSiteName(nftUrl)}`}
+          opensPage
           onClick={() => window.open(nftUrl, "_blank", "noopener")}
         />
       )}
@@ -51,7 +52,7 @@ export function TroveMenuRows({
   );
 }
 
-/** The rows of the first view's ⋯ menu (`FirstViewMenuRows`): the Trove's
+/** The rows of the first view's share menu (`FirstViewMenuRows`): the Trove's
  *  status, ID and save, its NFT, and the page's link. */
 export function TroveHeadingMenuRows({
   wallet,
@@ -89,6 +90,7 @@ export function TroveHeadingMenuRows({
           icon={<ImageIcon size={16} />}
           title="Trove NFT"
           subtitle={`Open it on ${nftSiteName(nftUrl)}`}
+          opensPage
           onClick={() => window.open(nftUrl, "_blank", "noopener")}
         />
       )}

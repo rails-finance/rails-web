@@ -49,9 +49,10 @@ let open = false;
 let openAt: "search" | "chooser" = "search";
 let trigger: HTMLElement | null = null;
 /** The glyph's place as the panel opens, so the panel's close lands on it:
- *  the header bar's 16px padding until it is measured, and the default left
- *  where the glyph stands farther in than the panel's top row reaches. */
-const LAUNCHER = { top: 16, left: 11, reach: 64 };
+ *  the header bar's 16px padding until it is measured. Where the glyph stands
+ *  farther in than the panel's top row reaches (the centred column of a wide
+ *  window), the mark lines up with the panel's words, 20px in. */
+const LAUNCHER = { top: 16, left: 15, reach: 64 };
 let launcherTop = LAUNCHER.top;
 let launcherLeft = LAUNCHER.left;
 const listeners = new Set<() => void>();

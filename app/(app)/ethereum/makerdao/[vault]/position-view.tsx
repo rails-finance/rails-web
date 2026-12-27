@@ -13,7 +13,7 @@
 
 import { formatUnitsExact } from "@/lib/utils/format";
 import { useReportPositionRead } from "@/components/shared/position-read";
-import { readOfHeadAnswer } from "@/lib/shared/position-read";
+import { blockTimeOf, readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
@@ -622,6 +622,7 @@ export default function MakerVaultDetailView({
       ilkAt={vaultHistory.ilkAt}
       priceAssets={closed ? (closing?.assets ?? []) : priceAssets}
       pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+      readAt={cardView.atBlock === chainState?.atBlock ? blockTimeOf(chainState) : null}
       menu={
         <DetailMenu
           pill={{ noun }}

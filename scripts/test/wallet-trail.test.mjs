@@ -1,7 +1,7 @@
 // The wallet heading's protocol row is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
 // with no protocol menu (H13.5: the name is plain text) and
-// the ⋯ pill's positions (H13.2), drawn in a
+// the address menu's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
 // Chromium, a failure with REQUIRE_BROWSER=1.
@@ -18,8 +18,13 @@ const SNAPSHOT = path.join(REPO, "scripts/fixtures/wallet-trail/header-snapshots
 
 const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
 
-/** The markup with React's generated ids made stable. */
-const stable = (s) => s.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/«r[0-9a-z]+»/g, "«r»");
+/** The markup with React's generated ids made stable, and the heights the
+ *  heading's stack measures in the browser left out. */
+const stable = (s) =>
+  s
+    .replace(/_r_[0-9a-z]+_/g, "_r_")
+    .replace(/«r[0-9a-z]+»/g, "«r»")
+    .replace(/ style="--stack-[^"]*"/g, "");
 
 /** The pill's trigger and the protocol name's: the menus the row opens. */
 const MENUS = [
@@ -181,7 +186,11 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
 
     const map = await trailText(page, "polaris-map");
     assert.deepEqual(map.crumbs, ["Polaris", "Polaris map"]);
-    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "a map page's heading draws no ⋯");
+    assert.equal(
+      await page.locator("[data-position-heading-menu]").count(),
+      0,
+      "a map page's heading draws no share button",
+    );
     assert.equal(map.back, 0);
     assert.equal(map.protocolMenu, undefined, "no protocol menu");
 
@@ -201,7 +210,7 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     await page.waitForSelector("[data-position-wallet-row]");
     await page.waitForTimeout(300);
     assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no protocol menu");
-    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "no ⋯");
+    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "no share button");
     assert.equal(await page.locator("[data-back-row] button").count(), 0, "no Back");
     assert.equal(await page.locator("[data-wallet-facehash-link]").count(), 1, "the facehash links the dashboard");
     await page.evaluate(() => window.probe.render(null));
@@ -251,7 +260,8 @@ test("a first view's row reads its name by the card's rule: the same segments, n
         .map((c) => c.replace(/ID\. The ID, explained/g, "").replace(/(\S+)\. \1, explained/g, ""));
     const trove = await after("liquity-first");
     assert.deepEqual(trove, await after("liquity"));
-    assert.match(trove[0], /^WETH · \d{6}…\d{4}$/, "the collateral and the ID cut 6…4");
+    // The markup holds both cuts; the page shows one, by its width.
+    assert.match(trove[0], /^WETH · \d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
     assert.deepEqual(await after("aave-first"), await after("aave"));
     assert.deepEqual(await after("aave-first"), ["Core"]);
     // Sky's card and first view name the account by its savings token.
@@ -282,7 +292,10 @@ test("an event page's heading names its position from the page's own read, linke
     };
     const { TROVE } = await import("./wallet-trail.cases.ts");
     const W = TRAIL_WALLET;
-    assert.deepEqual((await heading("event-trove")).out, ["WETH · 224125…2759", `/base/basedollar/weth/${TROVE}`]);
+    assert.deepEqual((await heading("event-trove")).out, [
+      "WETH · 224125…27592241250000…00002759",
+      `/base/basedollar/weth/${TROVE}`,
+    ]);
     // The loan is kept, the list's order is not.
     assert.deepEqual((await heading("event-loan")).out, ["Loan 20", `/ethereum/pwn/${W}?loan=20`]);
     // An event's address that opens the position's page has the position's heading.

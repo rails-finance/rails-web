@@ -202,9 +202,10 @@ export function FilterPillReserve({ name }: { name: string }) {
 export const PANEL_OPEN_DIM =
   "transition-opacity group-data-[filters-open]/toolbar:pointer-events-none group-data-[filters-open]/toolbar:opacity-40";
 
-/** A control of the docked strip's row: its mark alone on the strip's ground. */
+/** A control of the docked strip's row: its mark alone on the strip's ground,
+ *  with the page buttons' hover (`PAGE_BUTTON_HOVER`). */
 export const STRIP_BUTTON =
-  "border-transparent! bg-transparent! hover:bg-foreground/10! aria-expanded:bg-foreground/10!";
+  "border-transparent! bg-transparent! hover:bg-[var(--page-button)]! aria-expanded:bg-[var(--page-button)]!";
 
 /** A round icon button of the toolbar row, in the neutral pill's tone: 44px
  *  on a phone, 40px from sm (the search, the Filters button, the resting

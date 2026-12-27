@@ -35,24 +35,14 @@ import {
 } from "@/lib/shared/ui-grammar";
 import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
-import { DockLine, HeaderBand } from "@/components/shared/header-band";
+import { HeaderBand, HeadingStack } from "@/components/shared/header-band";
 import {
   PositionTitle,
   ProtocolMark,
@@ -403,11 +393,11 @@ export interface PositionOwner {
 /** The position heading on position and event pages (Miles's mock, 26 Dec 2026;
  *  `NEW_HEADING`): the wallet row ("who"): the facehash, the address with its
  *  menu, its kind; then "what": the protocol's mark and name as the title and
- *  the position's name beneath it, its ⋯ at the line's end. The facehash, the
+ *  the position's name beneath it, its share button at the line's end. The facehash, the
  *  protocol's mark and the position line share one left edge, the figures'.
- *  The wallet row scrolls away with the site header (the marker before it
- *  ends the site header's run there); protocol and position dock as one line
- *  (`DockLine`). On a position page the h1 names both; on an event page the
+ *  As the page scrolls the three stick one under another and stay so until the
+ *  timeline's strip pushes them off (`HeadingStack`); the marker before them
+ *  ends the site header's run there. On a position page the h1 names both; on an event page the
  *  position line links back to the position and the event's title is the
  *  h1. */
 function NewPositionHeading({
@@ -426,27 +416,6 @@ function NewPositionHeading({
   address: ReactNode;
   end: ReactNode;
 }) {
-  const watch = useRef<HTMLDivElement>(null);
-  // Docked, the line's ⋯ is the one reached; the position line's, scrolled
-  // away, leaves the Tab order and the screen reader's reach.
-  const [isDocked, setDocked] = useState(false);
-  // Focus on one ⋯, or in the menu it holds open, moves to the other ⋯ when
-  // its line goes.
-  const lineMenu = useRef<HTMLDivElement>(null);
-  const dockMenu = useRef<HTMLSpanElement>(null);
-  const carry = useRef(false);
-  const onDock = useCallback((on: boolean) => {
-    const from = on ? lineMenu.current : dockMenu.current;
-    // A menu draws in a portal: its open trigger (`aria-expanded`) stands
-    // for the focus inside it.
-    carry.current = !!from && (from.contains(document.activeElement) || !!from.querySelector('[aria-expanded="true"]'));
-    setDocked(on);
-  }, []);
-  useLayoutEffect(() => {
-    if (!carry.current) return;
-    carry.current = false;
-    (isDocked ? dockMenu : lineMenu).current?.querySelector("button")?.focus({ preventScroll: true });
-  }, [isDocked]);
   const title = h.title;
   const hasProtocol = !!h.icon && !!h.label;
   // The h1 is the position line, naming the protocol for a screen reader;
@@ -454,66 +423,53 @@ function NewPositionHeading({
   const protocolIsH1 = page !== "event" && !title && hasProtocol;
   const ProtocolTag = protocolIsH1 ? "h1" : "div";
   const PositionTag = title && title.kind !== "event" ? "h1" : "div";
-  const docked = (
-    <div className={NEW_HEADING.dock}>
-      <ProtocolMark h={h} className={NEW_HEADING.dockIcon} />
-      <span className="flex min-w-0 items-baseline whitespace-pre">
-        {hasProtocol && <span className={NEW_HEADING.dockProtocol}>{h.label}</span>}
-        {title && (
-          <span className={NEW_HEADING.dockPosition} data-dock-words="">
-            {hasProtocol && NEW_HEADING.dockJoin}
-            {title.kind === "position" ? title.said : <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />}
-          </span>
-        )}
-      </span>
-      {title?.kind === "position" && title.menu && (
-        <span ref={dockMenu} className="flex shrink-0">
-          {title.menu}
-        </span>
-      )}
-    </div>
-  );
   return (
     <>
       <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
-      <div className={NEW_HEADING.who} data-heading-who="">
-        {face}
-        {address}
-        {end}
-      </div>
-      <div ref={watch} className={NEW_HEADING.what} data-heading-what="">
-        {hasProtocol && (
-          <ProtocolTag className={NEW_HEADING.protocol} data-protocol-line="" data-heading-protocol={session}>
-            <ProtocolMark h={h} className={NEW_HEADING.icon} />
-            <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
-              {h.name}
-            </span>
-          </ProtocolTag>
-        )}
-        {title ? (
-          <div className={NEW_HEADING.position} data-position-heading={title.kind}>
-            <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
-              {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
-              <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
-            </PositionTag>
-            {title.kind === "position" && title.menu && (
-              <div
-                ref={lineMenu}
-                className="flex h-7 shrink-0 items-center"
-                inert={isDocked}
-                data-position-heading-menu=""
-              >
-                {title.menu}
-              </div>
-            )}
-          </div>
-        ) : h.reserve ? (
-          <div className={NEW_HEADING.reserve} aria-hidden="true" data-position-heading-reserve="" />
-        ) : null}
-      </div>
-      <DockLine watch={watch} height={NEW_HEADING.dockPx} onDock={onDock}>
-        {docked}
-      </DockLine>
+      <HeadingStack>
+        <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
+          <span className="flex size-6 shrink-0 items-center" data-heading-face="">
+            {face}
+          </span>
+          {address}
+          {end}
+        </div>
+        <div className={NEW_HEADING.what} data-heading-what="">
+          {hasProtocol && (
+            <ProtocolTag
+              className={NEW_HEADING.protocol}
+              data-stack-row=""
+              data-protocol-line=""
+              data-heading-protocol={session}
+            >
+              <ProtocolMark h={h} className={NEW_HEADING.icon} />
+              <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
+                {h.name}
+              </span>
+            </ProtocolTag>
+          )}
+          {title ? (
+            <div className={NEW_HEADING.position} data-stack-row="" data-position-heading={title.kind}>
+              <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
+                {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
+                <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+              </PositionTag>
+              {title.kind === "position" && title.menu && (
+                <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
+                  {title.menu}
+                </div>
+              )}
+            </div>
+          ) : h.reserve ? (
+            <div
+              className={NEW_HEADING.reserve}
+              aria-hidden="true"
+              data-stack-row=""
+              data-position-heading-reserve=""
+            />
+          ) : null}
+        </div>
+      </HeadingStack>
     </>
   );
 }
@@ -546,8 +502,8 @@ export function PositionWalletHeading({
   // A wallet is its address menu (ui-jobs 271); a vault or a page that links
   // the address elsewhere (PWN's other side) keeps the pill.
   const plain = !owner.vault && (!owner.href || (owner.menuItems?.length ?? 0) > 0);
-  // The address draws its menu at every width; the card's ⋮ or the first
-  // view's ⋯ carries its copy and save on a touch screen as well.
+  // The address draws its menu at every width; the card's ⋮ or the
+  // share menu carries its copy and save on a touch screen as well.
   usePublishHeadingWallet(owner.wallet, bookmark);
   const menuWallet = useMemo(
     () => (owner.wallet ? { wallet: owner.wallet, bookmark } : null),

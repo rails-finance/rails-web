@@ -58,6 +58,7 @@ import { earlierTimes, type LatestLife } from "@/lib/shared/latest-life";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { LidoLendPositionSide } from "@/lib/shared/types/event-shape";
 import { formatExact } from "@/lib/utils/format";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -448,6 +449,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     endedSummary: () => (status === "open" ? null : endedSummary(side, life, status, m, p.lastTimestamp)),
     foot: {
       readBlock: open ? (live?.market.blockNumber ?? null) : null,
+      readAt: blockTimeOf(live?.market),
       prices: { assets: priceAssets, subject: POSITION_NOUN["lido-lend"] },
     },
   });

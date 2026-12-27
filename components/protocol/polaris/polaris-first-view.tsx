@@ -78,6 +78,7 @@ import { fallText } from "@/lib/shared/price-fall";
 import { shortPositionId } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -554,6 +555,7 @@ export function PolarisFirstView({
       ),
     foot: {
       readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
       prices: { assets: priceAssets, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
     },
   });

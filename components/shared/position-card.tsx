@@ -50,7 +50,7 @@
 import { useFirstViewDefault } from "@/components/shared/first-view/default";
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Ellipsis } from "lucide-react";
+import { Share } from "lucide-react";
 import {
   PositionCardStripSlot,
   useHeadingWallet,
@@ -909,18 +909,18 @@ export function DetailMenu({
   name?: string;
   ended?: SavedLink["ended"];
   /** Opened from the heading in place of the ⋮: its trigger or the
-   *  position heading's ⋯ (`crumb.pill`), its name and the rows before
+   *  position heading's share button (`crumb.pill`), its name and the rows before
    *  the card's. */
   crumb?: CardMenuCrumb;
-  /** The Trove page's first view (Miles, 15 Dec 2026): a ⋯ in a dark pill
+  /** The Trove page's first view (Miles, 15 Dec 2026): a share button
    *  after the position's ID, named for `pill.noun` ("Trove menu"); the
    *  family's rows carry the address's and the position's copy and save. */
   pill?: { noun: string };
 }) {
   useSavedEndedRefresh(ended);
   useSavedNameRefresh(name);
-  // On a touch screen the heading's address first, its ⋯ gone (Miles, "one
-  // menu", 14 Dec 2026); the Trove's ⋯ carries its own.
+  // On a touch screen the heading's address first, its menu gone (Miles, "one
+  // menu", 14 Dec 2026); the Trove's share menu carries its own.
   const walletRows = useWalletMenuRows(useHeadingWallet());
   // "Save position" after the family's identity rows, before the exports
   // (ui-jobs 530).
@@ -933,11 +933,11 @@ export function DetailMenu({
   ))!;
   const variant = crumb && !crumb.pill ? "crumb" : "card";
   const exports = featureOn(menu.exports);
-  const ellipsis = <Ellipsis className="size-4" aria-hidden="true" />;
+  const share = { glyph: <Share className="size-3.5" aria-hidden="true" />, label: "Share and export" };
   const pillProps = pill
-    ? { glyph: ellipsis, label: `${pill.noun} menu`, heading: pill.noun }
+    ? { ...share, heading: pill.noun }
     : crumb?.pill
-      ? { glyph: ellipsis, label: crumb.label, heading: crumb.pill }
+      ? { ...share, heading: crumb.pill }
       : { label: crumb?.label };
   // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
@@ -1045,7 +1045,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   const edge = useContext(PositionCardEdgeContext);
   const quietTips = useContext(QuietTipsContext);
   // Where the position heading names this card's position, its ⋮ menu opens
-  // from the row's ⋯ pill. The menu renders in the heading,
+  // from the row's share button. The menu renders in the heading,
   // so it takes the card's receipts scope, edge and tips with it.
   usePublishPositionCardMenu(
     cardId,

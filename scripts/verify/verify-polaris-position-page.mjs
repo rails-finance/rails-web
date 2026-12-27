@@ -5,7 +5,7 @@
 // the backend; the rest read the page's saved samples (lib/polaris-samples.mjs)
 // and work each figure out from the sample's raw chain read and log rows.
 //
-//   (a) The position menu copies the CDP number and opens the CDP NFT on
+//   (a) The heading's share menu copies the CDP number and opens the CDP NFT on
 //       Etherscan; the heading's number says the position is an NFT. Live: a
 //       listing row names the market and number and carries neither button.
 //   (b) Live: the NFT's Etherscan URL answers a real page. Etherscan answers
@@ -119,14 +119,14 @@ const browser = await chromium.launch();
 if (inPart("fixtures")) {
   const ctx = await sampleContext(browser);
 
-  // ── (a) the position menu ────────────────────────────────────────────────
+  // ── (a) the heading's share menu ─────────────────────────────────────────
   for (const name of ["sample", "gold"]) {
     const s = polarisSample(name);
     const page = await ctx.newPage();
     // Before any script runs, so a press's address is recorded and no tab opens.
     await stubWindowOpen(page);
     await page.goto(`${BASE}${s.path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
-    const menuBtn = page.getByRole("button", { name: /^Position menu|: position menu/ }).first();
+    const menuBtn = page.getByRole("button", { name: "Share and export", exact: true }).first();
     const item = (re) => page.getByRole("menuitem", { name: re }).first();
     const row = new RegExp(`^Position #${s.id}`);
     const ensureMenu = async () => {
@@ -138,7 +138,7 @@ if (inPart("fixtures")) {
     await ensureMenu();
     const copyRow = new RegExp(`^Position #${s.id}.*Copy the position number`);
     check(
-      `a1. ${name}: the position menu offers "Position #${s.id}, Copy the position number"`,
+      `a1. ${name}: the share menu offers "Position #${s.id}, Copy the position number"`,
       (await item(copyRow).count()) > 0,
     );
     if ((await item(row).count()) > 0) {
@@ -158,7 +158,7 @@ if (inPart("fixtures")) {
     }
     await ensureMenu();
     const nft = item(/^Position NFT.*Open it on Etherscan/);
-    if (check(`a4. ${name}: the position menu offers "Position NFT, Open it on Etherscan"`, (await nft.count()) > 0)) {
+    if (check(`a4. ${name}: the share menu offers "Position NFT, Open it on Etherscan"`, (await nft.count()) > 0)) {
       await nft.click();
       await page.waitForTimeout(300);
       const opened = await page.evaluate(() => window.__opened ?? []);

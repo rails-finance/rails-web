@@ -249,7 +249,10 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
       text: document.body.innerText,
       head: document.querySelector("[data-position-heading]")?.innerText ?? "",
       summary: (document.querySelector("[data-first-view-summary]")?.textContent ?? "").replace(/\s+/g, " ").trim(),
-      foot: document.querySelector("[data-first-view-foot]")?.innerText ?? "",
+      // The info bar's block, whichever reading it shows, or its bare number.
+      block:
+        document.querySelector("[data-first-view-foot] [data-read-block]")?.getAttribute("data-read-block") ??
+        (document.querySelector("[data-first-view-foot]")?.innerText ?? "").split("\n")[0].replaceAll(",", "").trim(),
       last: document.querySelector(`${FLOWS} [data-flow-strip]`)?.getAttribute("aria-valuetext") ?? "",
       gate: document.querySelector("[data-sky-gate]") != null,
       // A lone change is one row; a run's row counts its changes (ui-jobs 399).
@@ -265,11 +268,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     FLOWS,
   );
   check(`${name} page: no refusal while the gate passes`, !got.gate);
-  check(
-    `${name} page: states the sealed block`,
-    got.foot.split("\n")[0].trim() === grouped(pos.asOf.block),
-    got.foot.split("\n")[0],
-  );
+  check(`${name} page: states the sealed block`, got.block === String(pos.asOf.block), got.block);
   check(`${name} page: balance is the api's exact shares`, got.shares === exact(pos.data.shares.raw), `${got.shares}`);
   check(
     `${name} page: interest earned is the api's exact figure`,

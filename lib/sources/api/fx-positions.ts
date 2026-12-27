@@ -48,6 +48,9 @@ export interface FxPositionSummary {
     debtRatio: number | null;
     /** Head block the sweep read at, or the event's. */
     block: number | null;
+    /** When the sweep's block was made, unix seconds; absent from a server
+     *  before it, and on an event's figures. */
+    blockTime?: number;
     /** The figures are the newest event's getPosition, later than the sweep
      *  (lib/fx/latest-view.ts); absent on the sweep's. */
     basis?: "event";
@@ -113,6 +116,8 @@ export interface RawFxPositionRow {
   chain_owner: string | null;
   chain_closed: boolean | null;
   chain_block: string | null;
+  /** The sweep block's time, unix seconds; absent from a server before it. */
+  chain_block_ts?: string | null;
   /** Timeline route only (the listing route omits it — no marking there). */
   owner_is_contract?: boolean | null;
   pool_oracle_price: string | null;
@@ -156,6 +161,7 @@ export function toFxSummary(r: RawFxPositionRow): FxPositionSummary {
       debtsRaw: r.chain_raw_debts,
       debtRatio: num(r.chain_debt_ratio),
       block: r.chain_block != null ? Number(r.chain_block) : null,
+      ...(r.chain_block_ts != null ? { blockTime: Number(r.chain_block_ts) } : {}),
       collUsd: settledColls != null && oraclePrice != null ? settledColls * oraclePrice : null,
     },
     impliedDebt: { amount: impliedDebt, raw: r.implied_debt },

@@ -378,6 +378,7 @@ export function CdpMenuRows({ v, close }: { v: PolarisPositionView; close: () =>
         icon={<ImageIcon size={16} />}
         title="Position NFT"
         subtitle="Open it on Etherscan"
+        opensPage
         onClick={() => window.open(polarisCdpNftUrl(deployment, v.market, v.cdpId), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={v.owner} close={close} />

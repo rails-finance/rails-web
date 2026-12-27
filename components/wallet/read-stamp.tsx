@@ -9,7 +9,7 @@
 // The age reads "1 min" with no "ago": the glyph carries the meaning, and the
 // accessible name keeps the full words (ui-jobs 429).
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from "react";
 import { Box, CalendarClock } from "lucide-react";
 import { BlockClockIcon } from "@/components/icons/block-clock-icon";
 import { CTRL_GHOST } from "@/lib/shared/ui-grammar";
@@ -29,6 +29,7 @@ export function ReadStamp({
   at,
   label = "Read",
   inLink = false,
+  bar = false,
 }: {
   block?: number;
   at?: number;
@@ -36,19 +37,29 @@ export function ReadStamp({
   label?: string;
   /** Inside a card's link: a press toggles the reading and does not open the card. */
   inLink?: boolean;
+  /** On a position page's info bar: the bar's type size, drawn from the
+   *  server's render on, and a phone's press area. */
+  bar?: boolean;
 }) {
   const [reading, setReading] = useState<Reading>("age");
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
+  const [now, setNow] = useState<number | null>(() => (bar ? Date.now() : null));
+  const [mounted, setMounted] = useState(false);
+  // Before the first paint after hydration: the choice kept and this clock.
+  useLayoutEffect(() => {
     setReading(storedReading());
     setNow(Date.now());
+    setMounted(true);
+  }, []);
+  useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
   // A reading the read cannot give falls to the next one it can.
   const can = (r: Reading) => (r === "block" ? block != null : at != null);
   const shown = can(reading) ? reading : nextReading(reading, can);
-  // The age waits for the mount: the server's clock is not the reader's.
+  // The age waits for the mount, since the server's clock is not the reader's;
+  // the bar's shows from the server's render, and the mount draws it anew, since
+  // hydration keeps the server's words.
   const age = at != null && now != null ? compactAge(Math.max(0, now / 1000 - at)) : null;
   const blockText = block != null ? block.toLocaleString("en-US") : null;
   const text = shown === "age" ? age : shown === "block" ? blockText : at != null ? stampTime(at) : null;
@@ -72,11 +83,26 @@ export function ReadStamp({
       data-prov-exempt=""
       data-read-block={block}
       onClick={toggle}
-      aria-label={`${label} ${[age ? `${age} ago` : null, blockText ? `at block ${blockText}` : null].filter(Boolean).join(", ")}`}
-      className={`${CTRL_GHOST} h-7 gap-1.5 rounded-sm text-[11px] tabular-nums text-rb-500 hover:text-foreground focus-ring`}
+      aria-label={`${label} ${[mounted && age ? `${age} ago` : null, blockText ? `at block ${blockText}` : null].filter(Boolean).join(", ")}`}
+      title={bar ? label : undefined}
+      className={`${CTRL_GHOST} gap-1.5 rounded-sm tabular-nums text-rb-500 hover:text-foreground focus-ring ${
+        bar
+          ? "relative text-xs after:absolute after:-inset-x-2 after:-top-7 after:bottom-0 after:content-[''] sm:after:-inset-y-1.5"
+          : "h-7 text-[11px]"
+      }`}
     >
-      <Icon size={12} aria-hidden />
-      <span aria-hidden>{text}</span>
+      <Icon size={bar ? 14 : 12} aria-hidden />
+      <span
+        key={mounted ? "here" : "served"}
+        aria-hidden
+        suppressHydrationWarning
+        className={bar ? "grid text-left" : undefined}
+      >
+        {text}
+        {/* The widest reading holds the place, so neither the kept choice nor
+            a press moves the prices beside it. */}
+        {bar && at != null && <span className="invisible h-0 overflow-hidden">{stampTime(at)}</span>}
+      </span>
     </button>
   );
 }

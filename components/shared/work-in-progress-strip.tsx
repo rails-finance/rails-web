@@ -8,7 +8,7 @@
 // the one thing the nav would otherwise have told them: this is not finished
 // yet, and here is where the launch will be announced.
 //
-// MOUNTED ONCE, in the root layout, under the header. It reads the pathname
+// MOUNTED ONCE, in the root layout, over the header. It reads the pathname
 // and asks the roster whether that route is unlaunched, so it cannot miss a
 // route the way a per-page banner can — and a route added under an unlaunched
 // explorer tomorrow carries it without an edit. On every launched route it

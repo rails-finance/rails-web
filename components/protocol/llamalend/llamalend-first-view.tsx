@@ -53,6 +53,7 @@ import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { shortAddr } from "@/lib/shared/format-event";
 import { formatExact } from "@/lib/utils/format";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -364,6 +365,7 @@ export function LlamalendFirstView({
     },
     foot: {
       readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
       prices: { assets: priceAssets, pending: open && chainPending, subject: POSITION_NOUN.llamalend },
     },
   });

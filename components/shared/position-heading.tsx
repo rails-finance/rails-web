@@ -7,11 +7,11 @@
 // (lib/shared/ui-grammar.ts).
 //
 // The protocol's name is plain text, with no menu and no link. The
-// heading is the position's name, with no status dot, and its ⋯ (the card's
-// ⋮, or the first view's ⋯) at the line's end. An event page's heading is its
+// heading is the position's name, with no status dot, and its share button (the card's
+// ⋮, or the first view's) at the line's end. An event page's heading is its
 // position's name, linking back to it, from what the page read
 // (`PositionOwner.position`); a map page's is the map's title, with
-// no ⋯; a page with no position name draws none. The wallet's other
+// no share button; a page with no position name draws none. The wallet's other
 // protocols (H13.2) are rows of the address menu (`positionsRows`).
 //
 // The words come from the position card strip's store: a first view's
@@ -37,7 +37,13 @@ import { POSITION_NOUN, protocolForPathname } from "@/lib/shared/protocols";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
-import { positionCrumb, positionName, positionSegments } from "@/lib/shared/position-name";
+import {
+  headingPositionId,
+  type PositionName,
+  positionCrumb,
+  positionName,
+  positionSegments,
+} from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { TryAgain } from "@/components/shared/try-again";
@@ -92,7 +98,7 @@ type Title =
       said: string;
       menu: ReactNode;
     }
-  | { kind: "event"; text: string; href: string }
+  | { kind: "event"; text: ReactNode; href: string }
   | { kind: "map"; text: string }
   | null;
 
@@ -103,6 +109,22 @@ export type HeadingPosition =
   | { market?: string | null; noun?: string; id?: string | number | bigint }
   | "reading"
   | null;
+
+/** A piece of the name that ends in its id: the short form on a phone, the
+ *  longer one from 768px (`headingPositionId`), the whole id on hover. */
+function HeadingId({ text, name }: { text: string; name: PositionName }) {
+  if (!name.full || !text.endsWith(name.id)) return <>{text}</>;
+  const lead = text.slice(0, -name.id.length);
+  return (
+    <span title={name.full}>
+      {lead}
+      <span className="md:hidden">{name.id}</span>
+      <span className="max-md:hidden" data-heading-id="">
+        {headingPositionId(name.full)}
+      </span>
+    </span>
+  );
+}
 
 /** An event page's heading: its position's name, as the position's own page
  *  names it, linking back there. */
@@ -118,7 +140,7 @@ function eventTitle(
   const query = subjectQueryOf(p.search);
   return {
     kind: "event",
-    text: positionCrumb(name, p.wallet, p.chainName),
+    text: <HeadingId text={positionCrumb(name, p.wallet, p.chainName)} name={name} />,
     href: `${positionPathOf(p.pathname)}${query ? `?${query}` : ""}`,
   };
 }
@@ -169,18 +191,29 @@ export function usePositionHeading({
   const named = words ? words.name : card?.name;
   const chainName = words ? (entry ? chainMeta(entry.chainId).name : undefined) : card?.chainName;
   const pieces = named && wallet ? positionSegments(named, wallet, chainName) : [];
-  const tipped = (s: string, i: number): ReactNode =>
-    words?.market && named?.market === s ? (
-      <Tipped tip={words.market.tip} label={words.market.label}>
-        {s}
-      </Tipped>
-    ) : words?.id && i === pieces.length - 1 && named && s.endsWith(named.id) ? (
-      <Tipped tip={words.id.tip} label={words.id.label}>
-        {s}
+  const tipped = (s: string, i: number): ReactNode => {
+    if (words?.market && named?.market === s)
+      return (
+        <Tipped tip={words.market.tip} label={words.market.label}>
+          {s}
+        </Tipped>
+      );
+    if (i !== pieces.length - 1 || !named || !s.endsWith(named.id)) return s;
+    const tip = words?.id?.tip;
+    const full = named.full;
+    const shown = <HeadingId text={s} name={named} />;
+    return words?.id || full ? (
+      // A press gives the whole id with the tip's words.
+      <Tipped
+        tip={full && !(typeof tip === "string" && tip.includes(full)) ? [tip, full].filter(Boolean).join(" ") : tip}
+        label={words?.id?.label ?? named.noun}
+      >
+        {shown}
       </Tipped>
     ) : (
-      s
+      shown
     );
+  };
 
   const title: Title =
     page === "event" && position !== undefined
@@ -291,7 +324,7 @@ export function ProtocolName({ h, asTitle }: { h: PositionHeadingModel; asTitle:
   );
 }
 
-/** The position's heading under the group: the page's h1, its ⋯ at the end
+/** The position's heading under the group: the page's h1, its share button at the end
  *  and no status dot (Miles, 18 Dec 2026). One element in every stage: from
  *  md it scrolls up and docks on a line under the group (header-band.tsx).
  *  An event page's links to its position and is no h1: the event's title

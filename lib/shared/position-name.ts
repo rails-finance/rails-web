@@ -16,6 +16,8 @@ export interface PositionName {
   id: string;
   /** "WETH · Trove 165712…6943", or "Position 0x3df8…67da" with no market. */
   text: string;
+  /** The whole id, where `id` is a cut of it. */
+  full?: string;
 }
 
 /** The longest id written whole: a decimal of up to ten digits after "#"; a
@@ -34,6 +36,17 @@ export function shortPositionId(raw: string | number | bigint): string {
   if (/^\d+$/.test(s)) return s.length <= WHOLE_DIGITS ? `#${s}` : cut(s);
   if (/^0x[0-9a-fA-F]+$/.test(s) && s.length > WHOLE_DIGITS) return cut(s);
   return s;
+}
+
+/** The longest id a position's heading writes whole from 768px. */
+const HEADING_WHOLE = 24;
+
+/** The id as a position's heading draws it from 768px: whole up to 24
+ *  characters, a longer one its first ten and last eight (Miles, 27 Dec 2026).
+ *  Below that width, and on every other surface, `shortPositionId`. */
+export function headingPositionId(raw: string): string {
+  if (raw.length > HEADING_WHOLE) return `${raw.slice(0, 10)}…${raw.slice(-8)}`;
+  return /^\d+$/.test(raw) ? `#${raw}` : raw;
 }
 
 /** The id as a listing tag draws it, after the icon that stands for "#". */
@@ -63,7 +76,14 @@ export function positionName(parts: {
   const market = parts.market ? spacePair(parts.market) : undefined;
   const id = shortPositionId(parts.id);
   const head = `${parts.noun} ${id}`;
-  return { ...(market ? { market } : {}), noun: parts.noun, id, text: market ? `${market} · ${head}` : head };
+  const whole = String(parts.id).trim().replace(/^#/, "");
+  return {
+    ...(market ? { market } : {}),
+    noun: parts.noun,
+    id,
+    text: market ? `${market} · ${head}` : head,
+    ...(id.includes("…") && !whole.includes("…") ? { full: whole } : {}),
+  };
 }
 
 /** A position's tab title (Miles, 17 Nov 2026, "tab as menu"): the explorer in

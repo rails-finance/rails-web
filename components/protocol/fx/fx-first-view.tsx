@@ -354,6 +354,7 @@ export function FxOverview({
     },
     foot: {
       readBlock: closed ? null : v.settled.block,
+      readAt: v.settled.blockTime ?? events.find((e) => e.blockNumber === v.settled.block)?.timestamp,
       prices: {
         assets: priceAssets,
         pending: !closed && !reads.prices.settled,

@@ -50,6 +50,7 @@ import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { isFrankencoinEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -296,6 +297,7 @@ export function FrankencoinFirstView({
     },
     foot: {
       readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
       prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN.frankencoin },
     },
   });

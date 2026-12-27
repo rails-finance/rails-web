@@ -339,7 +339,7 @@ const PAGE_TOP = 32;
 
 /** Where an app page's first row starts from md, px from the page's top:
  *  8px under the header row (page-shell.tsx pushes the column
- *  `APP_FIRST_ROW - PAGE_TOP` down, `md:mt-[29px]`). */
+ *  `APP_FIRST_ROW - PAGE_TOP` down, and 8px more below 1440px). */
 const APP_FIRST_ROW = HEADER_ROW.top + HEADER_ROW.height + 8;
 
 /** The wallet group's height from md, px: the address line over the
@@ -383,7 +383,7 @@ export const HEADING_PROTOCOL = {
     "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-600 dark:text-rb-300 md:text-2xl md:leading-8",
   icon: "size-5 shrink-0 md:size-6",
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
-   *  2026), its ⋯ at the line's end. */
+   *  2026), its share button at the line's end. */
   titleGap: "mt-12",
   /** The same gap in `scroll`, which header-band.tsx closes with the
    *  page (`--header-title-gap`). */
@@ -418,6 +418,9 @@ export const INK = {
   semibold: "font-semibold",
 } as const;
 
+/** The wallet row's text size, which the position line shares (Miles, 27 Dec 2026). */
+const HEADING_SMALL = "text-[13px]";
+
 /** The position heading's classes (`NewPositionHeading`, components/shared/wallet-heading.tsx). */
 export const NEW_HEADING = {
   /** On a phone the header stands in the page's flow, 70px tall, and the
@@ -425,44 +428,45 @@ export const NEW_HEADING = {
    *  comes up to sit under the logo row, as it does from md. */
   lift: "max-md:-mt-9",
   /** The wallet row: the facehash, the address and its kind. */
-  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]",
+  /** Its right end is the profile control's, which stands level with it once
+   *  stuck. */
+  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-14 " + HEADING_SMALL,
   face: 24,
   address: "text-ink-body",
-  /** The protocol line and the position line. */
-  what: "mt-5 flex min-w-0 flex-col items-start md:mt-6",
+  /** The protocol line and the position line; each keeps its gap from the row
+   *  above (`--stack-gap`) until it sticks under it. */
+  what: "contents [&>*:first-child]:[--stack-gap:1.25rem] md:[&>*:first-child]:[--stack-gap:1.5rem]",
   protocol:
     "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
   icon: "size-7 shrink-0 md:size-8",
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
-  position: "mt-1 flex min-w-0 items-start gap-x-3 text-[17px] leading-7 text-ink-body md:text-lg",
+  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-[3px] leading-6 text-ink-body " + HEADING_SMALL,
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
-  reserve: "mt-1 min-h-7",
-  /** The docked line: about half of today's 110px band. */
-  dockPx: 56,
-  dock: "flex h-14 min-w-0 items-center gap-x-2 text-[17px] leading-6",
-  dockIcon: "size-5 shrink-0",
-  /** The protocol keeps its name up to half the window (a `vw` bound: a
-   *  percentage here would resolve against the words' width); the
-   *  position's name is cut first, only where the line has no room, and the
-   *  ⋯ after them never. */
-  dockProtocol: "max-w-[50vw] shrink-0 truncate font-semibold tracking-[-0.01em] text-ink-heading",
-  dockPosition: "min-w-0 truncate text-ink-body",
-  /** Between the protocol and the position on the docked line: held
-   *  spaces, which the truncated span would otherwise drop. */
-  dockJoin: "\u00a0·\u00a0",
+  reserve: "[--stack-gap:0.25rem] min-h-6",
 } as const;
 
-/** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
- *  glyph; the heading's ⋯): 24px tall with a 44px press area, no border,
- *  its dark ground only under the pointer, on keyboard focus and while open
- *  (Miles, 18 Dec 2026). */
-export const ELLIPSIS_PILL = {
-  base: "relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
-  rest: "bg-transparent text-rb-500 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white dark:text-rb-400 dark:hover:text-white dark:focus-visible:text-white",
-  open: "bg-black text-white",
-} as const;
+/** The stacked heading, px: the wallet row's place under the window's top, its
+ *  24px facehash centred on the profile control, and the ground under the last
+ *  row. */
+export const HEADING_STACK = { top: 15, bottom: 10 } as const;
+
+/** The hover of a button that acts on the page, in the site header, the
+ *  heading, the timeline's bar and the pane: no ground at rest, then one soft
+ *  fill and full ink under the pointer and while its menu is open (Miles, 27
+ *  Dec 2026). A circle round a lone icon, a pill round an icon with words or a
+ *  chevron. The step buttons rest on this fill. */
+export const PAGE_BUTTON_HOVER = "hover:bg-[var(--page-button)] hover:text-foreground";
+/** The same, held while the button's menu is open. */
+export const PAGE_BUTTON_ON = "bg-[var(--page-button)] text-foreground";
+
+/** The heading's share button (components/shared/tools-menu.tsx, a `card` menu
+ *  with a glyph): a 24px circle round a 14px icon, the address's kind icon in
+ *  size and in its gap from the words, with a 44px press area that starts at
+ *  the words' end. */
+export const SHARE_BUTTON =
+  "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:-left-[3px] after:-right-[17px] after:content-['']";
 
 /** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
 export const PROFILE_GLYPH = "size-5";

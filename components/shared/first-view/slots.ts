@@ -59,7 +59,7 @@ export interface FirstViewHeading {
   name?: PositionName;
   /** The status the menu's header states; `null` for a live position. */
   status: PositionCardStatus | null;
-  /** The ⋯ after the ID (`DetailMenu` with `pill`). */
+  /** The share button after the ID (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }
 
@@ -244,6 +244,9 @@ export interface FirstViewHistory {
  *  the left, the activity counters at the right. */
 export interface FirstViewFoot {
   readBlock: number | null;
+  /** When that block was made, unix seconds, where the family's answer says so
+   *  (`blockTimeOf`); else the page's served read may (`useReadBlockTime`). */
+  readAt?: number | null;
   /** `at`: a closed position's prices at its closing row, drawn muted.
    *  `pending`: the page is still reading them, on a family whose prices can
    *  land after the first draw. */

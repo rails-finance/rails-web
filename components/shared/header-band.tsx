@@ -33,21 +33,13 @@
 // it (`html[data-header-fixed]` in app/globals.css). Below md the band stands on a page whose strip docks, and
 // moves the same way; on any other page a phone's heading scrolls with it.
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
   HEADER_BAND,
   HEADER_SCROLL,
   HEADER_STAGE_NAMES,
   HEADER_STAGES,
+  HEADING_STACK,
   type HeaderStage,
 } from "@/lib/shared/ui-grammar";
 
@@ -258,108 +250,145 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   );
 }
 
-/** The position heading's docked line (ui-jobs 1193; `NEW_HEADING`,
- *  lib/shared/ui-grammar.ts). The heading scrolls with the page; once
- *  `watch`, its last line, has gone under the line's height, the line comes
- *  in at the window's top on the glass, so nothing in the page moves. On a
- *  page whose strip docks the line is sticky in a run that ends where the
- *  strip begins, so the strip pushes it off, as it does `HeaderBand`. The
- *  line's content takes `watch`'s left edge and width. */
-export function DockLine({
-  watch,
-  height,
-  onDock,
-  children,
-}: {
-  watch: RefObject<HTMLElement | null>;
-  height: number;
-  /** Told when the line is about to dock or leave, before either side's
-   *  controls change hands. */
-  onDock?: (docked: boolean) => void;
-  children: ReactNode;
-}) {
+/** How far under the stack the strip is when the stack's line fades, px. */
+const LEAVING = 48;
+
+/** The last of the first row's way to the top, over which it takes its stuck
+ *  form (`--stack-met`, 0 to 1), px. */
+const MEETING = 24;
+
+/** The position heading's rows, which stack as the page scrolls (Miles, 27 Dec
+ *  2026): each `data-stack-row` sticks under the one before it as it meets it,
+ *  at its own size, and the whole stack leaves together, pushed off by the
+ *  strip that docks. On a page with no such strip the stack stays from 768px;
+ *  on a phone nothing would take it away again, so there the rows, and the
+ *  profile control with them (`data-heading-free` on the root), scroll with
+ *  the page. While the page's placeholder stands a strip can still come, and
+ *  the rows stick.
+ *
+ *  Every row is sticky in one run that ends where the strip begins, so the
+ *  browser moves them with the scroll. A row's bottom margin is the stack still
+ *  to come under it, so all of them reach the run's end at once; the next row
+ *  takes that margin back. The run's length past the rows is a filler the page
+ *  takes back too, so the rows stand in the flow as the server drew them. The
+ *  glass is one ground behind the stack, drawn once the page passes under the
+ *  last row (`data-header-compact` on the heading's root). The first row's
+ *  facehash goes from 24px to 16px as the row meets the top, tied to the scroll
+ *  (Miles, 27 Dec 2026), within a row that keeps its height. */
+export function HeadingStack({ children }: { children: ReactNode }) {
   const panePage = usePanePage();
   const run = useRef<HTMLDivElement>(null);
-  const [docked, setDocked] = useState(false);
-  const [box, setBox] = useState<Box | null>(null);
-  const tell = useRef(onDock);
-  useEffect(() => {
-    tell.current = onDock;
-  }, [onDock]);
-  const was = useRef(false);
+  const ground = useRef<HTMLDivElement>(null);
+  const filler = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const el = watch.current;
-    if (!el) return;
+    const r = run.current;
+    const g = ground.current;
+    const f = filler.current;
+    if (!r || !g || !f) return;
     const root = document.documentElement;
-    let ends = NaN;
-    const end = () => {
-      const r = run.current;
-      const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
-      const strip = dock?.nextElementSibling;
-      const from = r?.offsetParent;
-      if (!r || !dock || !strip || !from) return;
-      const y = window.scrollY;
-      const to = dock.getBoundingClientRect().bottom + y + (parseFloat(getComputedStyle(strip).marginTop) || 0);
-      const { left, top } = from.getBoundingClientRect();
-      r.style.left = `${-left}px`;
-      r.style.width = `${root.clientWidth}px`;
-      if (Math.abs(to - ends) < 0.5) return;
-      ends = to;
-      r.style.top = `${-(top + y)}px`;
-      r.style.height = `${to}px`;
+    const head = r.closest<HTMLElement>(ROOT);
+    let stack = 0;
+    /** Sets a style only where it changes, so the observer settles. */
+    const put = (el: HTMLElement, name: string, value: string) => {
+      if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+    };
+    const measure = () => {
+      const rows = [...r.querySelectorAll<HTMLElement>("[data-stack-row]")];
+      const heights = rows.map((row) => row.getBoundingClientRect().height);
+      stack = HEADING_STACK.top + heights.reduce((a, b) => a + b, 0) + HEADING_STACK.bottom;
+      let top: number = HEADING_STACK.top;
+      // What the row before it (first the ground) left under itself.
+      let lift = stack;
+      rows.forEach((row, i) => {
+        const rest = stack - top - heights[i];
+        put(row, "--stack-top", `${top}px`);
+        put(row, "--stack-lift", `${lift}px`);
+        put(row, "--stack-rest", `${rest}px`);
+        top += heights[i];
+        lift = rest;
+      });
+      put(f, "--stack-lift", `${lift}px`);
+      put(r, "--stack-h", `${stack}px`);
+      const { left, right } = r.getBoundingClientRect();
+      put(g, "--stack-l", `${-left}px`);
+      put(g, "--stack-r", `${right - root.clientWidth}px`);
+      place();
     };
     let frame = 0;
+    let length = NaN;
+    const wide = window.matchMedia(WIDE);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const place = () => {
       frame = 0;
-      end();
-      const r = el.getBoundingClientRect();
-      setBox((was) => (was && was.left === r.left && was.width === r.width ? was : { left: r.left, width: r.width }));
-      const next = r.bottom <= height;
-      if (next !== was.current) {
-        was.current = next;
-        tell.current?.(next);
-        setDocked(next);
+      const free = !panePage && !wide.matches && !document.querySelector("[data-page-cover]");
+      root.toggleAttribute("data-heading-free", free);
+      if (free) {
+        put(root, "--header-stuck-h", "0px");
+        put(r, "--stack-met", "0");
+        // A run measured while it stuck would leave room under a shorter page.
+        put(r, "--stack-run", "0px");
+        length = NaN;
+        head?.removeAttribute("data-header-compact");
+        return;
       }
+      put(root, "--header-stuck-h", `${stack}px`);
+      const first = r.querySelector<HTMLElement>("[data-stack-row]");
+      if (first) {
+        const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - HEADING_STACK.top) / MEETING));
+        put(r, "--stack-met", `${still.matches ? Math.floor(met + 0.02) : Number(met.toFixed(3))}`);
+      }
+      const from = f.getBoundingClientRect().top;
+      const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
+      const strip = dock?.nextElementSibling;
+      const to =
+        dock && strip
+          ? dock.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(strip).marginTop) || 0)
+          : document.body.getBoundingClientRect().bottom;
+      const next = Math.max(0, to - from);
+      if (!(Math.abs(next - length) < 0.5)) {
+        length = next;
+        r.style.setProperty("--stack-run", `${next}px`);
+      }
+      // The page starts to pass under the stack.
+      head?.toggleAttribute("data-header-compact", from < stack - HEADING_STACK.bottom);
+      // The strip is about to push the stack off: its line goes first.
+      head?.toggleAttribute("data-stack-leaving", !!strip && to < stack + LEAVING);
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(place);
     };
-    place();
-    const seen = new ResizeObserver(soon);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(r);
     seen.observe(document.body);
-    window.addEventListener("resize", soon);
+    window.addEventListener("resize", measure);
     window.addEventListener("scroll", soon, { passive: true });
     root.dataset.headerFixed = "";
-    root.style.setProperty("--header-stuck-h", `${height}px`);
+    const cover = document.querySelector("[data-page-cover]");
+    const lifted = new MutationObserver(() => {
+      if (!cover?.isConnected) place();
+    });
+    if (cover?.parentElement) lifted.observe(cover.parentElement, { childList: true });
     return () => {
       seen.disconnect();
+      lifted.disconnect();
       if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("resize", soon);
+      window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", soon);
+      root.removeAttribute("data-heading-free");
       delete root.dataset.headerFixed;
       root.style.removeProperty("--header-stuck-h");
+      head?.removeAttribute("data-header-compact");
+      head?.removeAttribute("data-stack-leaving");
     };
-  }, [watch, height, panePage]);
+  }, [panePage]);
 
-  const line = (
-    <div
-      className={`${panePage ? HEADER_BAND.pushed : HEADER_BAND.band} header-glass ${docked ? "header-glass-on" : ""} transition-[opacity,translate] duration-200 motion-reduce:transition-none ${
-        docked ? "opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
-      }`}
-      style={{ height }}
-      aria-hidden={!docked}
-      inert={!docked}
-      data-dock-line={docked ? "on" : "off"}
-    >
-      <div style={{ marginLeft: box?.left ?? 0, width: box?.width ?? "100%" }}>{children}</div>
+  return (
+    <div ref={run} data-heading-stack="">
+      <div ref={ground} aria-hidden="true" className="header-glass" data-stack-ground="" />
+      {children}
+      <div ref={filler} aria-hidden="true" data-stack-run="" />
     </div>
-  );
-  return panePage ? (
-    <div ref={run} className={HEADER_BAND.run}>
-      {line}
-    </div>
-  ) : (
-    line
   );
 }
