@@ -77,7 +77,6 @@
           "label": "LTV"
         },
         "liquidatable": true,
-        "debtRate": 0.055,
         "shutdown": null
       },
       {
@@ -152,7 +151,6 @@
           "label": "LTV"
         },
         "liquidatable": false,
-        "debtRate": 0.031,
         "shutdown": null
       },
       {
@@ -227,7 +225,6 @@
           "label": "LTV"
         },
         "liquidatable": false,
-        "debtRate": 0.005,
         "shutdown": null
       },
       {
@@ -504,7 +501,6 @@
           "label": "LTV"
         },
         "liquidatable": false,
-        "debtRate": 0.0412,
         "shutdown": null
       },
       {

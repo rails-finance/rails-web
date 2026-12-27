@@ -55,7 +55,6 @@ function trove({ family, familyName, card, id, ratio, minimum, debtUsd }) {
     buffer: 1 - minimum / ratio,
     riskFigure: { value: `${(ratio * 100).toFixed(1)}% CR`, label: `liquidates below ${minimum * 100}%` },
     liquidatable: ratio < minimum,
-    debtRate: 0.05,
   };
 }
 

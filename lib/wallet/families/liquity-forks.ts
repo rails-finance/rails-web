@@ -138,7 +138,6 @@ function forkModule<R, S extends ForkSummary>(spec: ForkSpec<R, S>): FamilyModul
                   }
                 : undefined,
             liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
-            debtRate: s.debt > 0 ? s.interestRate / 100 : undefined,
             headRead: "read",
             // The price read states no block; the Trove's figures are its last event's.
             readAt: now(),

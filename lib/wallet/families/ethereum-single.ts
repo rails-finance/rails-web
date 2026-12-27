@@ -47,13 +47,11 @@ import type { TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoHasCollateralRaw, morphoHasDebt, morphoHasSupply } from "@/lib/morpho/position-legs";
-import { morphoApy } from "@/lib/morpho/terms";
 import { morphoCardAtHead, storedMorphoCard } from "./morpho-card";
 import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountText, historyBase, opt, plural, storeStamp } from "@/lib/wallet/summary-row";
 import { formerHoldOf, movedHistory } from "@/lib/wallet/moved-row";
-import { makerWalletDebtRate } from "@/lib/sources/chain/makerdao-fee";
 import type { FamilyModule, HeadResult } from "./module";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -205,9 +203,6 @@ export const morphoEthereum: FamilyModule = {
         buffer: live.ltv != null && live.lltv > 0 ? 1 - live.ltv / live.lltv : undefined,
         riskFigure: live.ltv != null ? { value: `${pct(live.ltv)} LTV`, label: `LLTV ${pct(live.lltv)}` } : undefined,
         liquidatable: live.healthy === false,
-        // The Borrow APY, as the position card states it (ui-jobs 909). The
-        // Debt tile averages it once this row carries debtUsd (ui-jobs 645).
-        debtRate: morphoApy(live.borrowApr) ?? undefined,
         dustUsd: dollarLoan ? live.collateralValue : undefined,
         headRead: "read",
         readAtBlock: live.blockNumber,
@@ -309,8 +304,6 @@ export const makerdao: FamilyModule = {
               }
             : undefined,
         liquidatable: cr != null && st.matRatio != null ? cr < st.matRatio : undefined,
-        // Compounded, as the vault pages state it (Miles, 29 Nov 2026; ui-jobs 897).
-        debtRate: makerWalletDebtRate(st),
         headRead: "read",
         readAtBlock: st.atBlock,
         readAt: st.blockTimestamp,
@@ -380,7 +373,6 @@ export const fluid: FamilyModule = {
           label: `liquidation threshold ${pct(live.liquidationThreshold)}`,
         },
         liquidatable: live.ratio > live.liquidationThreshold,
-        debtRate: live.borrowRatePct != null ? live.borrowRatePct / 100 : undefined,
         headRead: "read",
         readAtBlock: live.blockNumber,
         // The resolver states its block and no time: the stamp is the read's.
@@ -490,7 +482,6 @@ export const liquityV2: FamilyModule = {
           buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
           riskFigure: cr != null ? { value: fmtLtv(ltvPct(cr * 100)!), label: LTV_LABEL } : undefined,
           liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
-          debtRate: t.debt.current > 0 ? t.metrics.interestRate / 100 : undefined,
           headRead: "read",
           // The price read states no block; the Trove's figures are its last event's.
           readAt: now(),

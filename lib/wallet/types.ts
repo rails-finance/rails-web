@@ -261,13 +261,6 @@ export interface WalletPosition {
   /** It can be liquidated and this page cannot say how close it is: it is
    *  named with the reason (lib/wallet/trove-shutdown.ts, `unstatedRiskLine`). */
   riskUnstated?: true;
-  /** The debt's yearly rate as a fraction, where the family has one, which
-   *  the Debt tile weights by `debtUsd`. A yearly rate the protocol stores is
-   *  handed as stored; a per-second rate is handed times the seconds in a
-   *  year, uncompounded. A family whose pages state a compounded rate hands
-   *  that: MakerDAO's fee, p^yr − 1 (ui-jobs 897); SparkLend's per-reserve
-   *  APY and Morpho's Borrow APY (ui-jobs 909). */
-  debtRate?: number;
   /** Collateral in dollars for the dust floor of the risk sort (open point
    *  5), where only a rank can be had: Morpho's collateral valued in a dollar
    *  stablecoin loan token. Ranks, never displayed. */

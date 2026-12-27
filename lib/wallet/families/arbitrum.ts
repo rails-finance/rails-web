@@ -65,8 +65,6 @@ export const aaveV3Arbitrum: FamilyModule = {
   storedOnVisit: true,
   async shape(summary) {
     return rowsOf(summary, readAaveAnswer).map(({ row, r }): WalletPosition => {
-      const raw = r.card as { reserves?: { hasBorrow?: boolean; borrowApr?: number }[] };
-      const borrowed = (raw.reserves ?? []).filter((x) => x.hasBorrow);
       const base = {
         chain: ARBITRUM_CHAIN_ID as ChainId,
         family: "aave-v3",
@@ -87,7 +85,6 @@ export const aaveV3Arbitrum: FamilyModule = {
         buffer: hf == null ? undefined : bufferFromHealth(hf),
         riskFigure: hf == null ? undefined : { value: `${hfLabelV3(hf)} HF`, label: "Health factor" },
         liquidatable: hf != null && hf < 1,
-        debtRate: borrowed.length === 1 ? borrowed[0].borrowApr : undefined,
         headRead: "stored",
         ...stamp(row),
       };

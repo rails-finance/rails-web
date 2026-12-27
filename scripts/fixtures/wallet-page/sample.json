@@ -142,7 +142,6 @@
           "label": "LTV"
         },
         "liquidatable": false,
-        "debtRate": 0.0412,
         "shutdown": null
       },
       {

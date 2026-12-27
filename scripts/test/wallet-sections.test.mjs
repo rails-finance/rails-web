@@ -262,7 +262,6 @@ const forkTrove = (family, collateralType, collateral, extra = {}) =>
     buffer: 0.2,
     riskFigure: { value: "146.1% CR", label: "liquidates below 120%" },
     liquidatable: false,
-    debtRate: 0.048,
     ...extra,
   });
 const ebisuState = (c) => branchShutdownState(recordedShutdown("ebisu", c), null);
@@ -273,12 +272,11 @@ const liveAnswer = (shutDown) => ({
   source: { contract: "ActivePool", address: "0x0", call: "ActivePool.shutdownTime()", block: 26_400_000 },
 });
 
-test("a Trove on an emptied branch: no ratio, buffer, rate or collateral dollars; the band's Recorded collateral", () => {
+test("a Trove on an emptied branch: no ratio, buffer or collateral dollars; the band's Recorded collateral", () => {
   const t = shutDownTrove(forkTrove("ebisu", "stcUSD", 14404.93), ebisuState("stcUSD"));
   assert.equal(t.buffer, undefined);
   assert.equal(t.riskFigure, undefined);
   assert.equal(t.liquidatable, undefined);
-  assert.equal(t.debtRate, undefined);
   assert.equal(t.collateralUsd, undefined);
   assert.equal(t.debtUsd, 100);
   // The deposits carry their branch's state too, for their cards; they are no Troves.
@@ -356,7 +354,6 @@ test("a shut-down fork Trove that can still be liquidated keeps its rank and its
     shutLive,
   );
   assert.deepEqual([shut.buffer, shut.riskFigure.value, shut.liquidatable], [-0.02, "117.6% CR", true]);
-  assert.equal(shut.debtRate, undefined);
   const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
   assert.equal(unstatedRiskLine([shut, live]), null);
 });
