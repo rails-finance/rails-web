@@ -1145,7 +1145,7 @@ function centsRest(
   } else {
     const lineCents = centsOf(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
     const cents = centsOf(held - lineCents);
-    if (roundAway(cents) !== 0)
+    if (Math.abs(cents) >= 0.005)
       out.push({
         key: seg.key,
         label: "Market move",

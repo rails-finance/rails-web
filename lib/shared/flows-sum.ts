@@ -169,10 +169,19 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars || st.now, unit), seg: held } };
 }
 
-/** Whether the balancing item has a row: a price move from a dollar up as
- *  printed, and any other remainder (a debt's interest) from a cent. */
-const restDrawn = (label: string, cents: number): boolean =>
-  label.startsWith("Market move") ? roundAway(cents) !== 0 : Math.abs(cents) >= 0.005;
+const printsCents = (v: number): boolean => Math.abs(v) >= 0.005 && Math.abs(v) < 0.5;
+
+/** Whether a market move of `cents` has a row beside `lines` and their
+ *  `total`: always from half a dollar up. A smaller one is left out where every
+ *  figure prints in whole dollars and those add to the printed total within
+ *  $1, on a side of $10 or more, or closed; else it has its row from a cent,
+ *  so a reader adding the rows up is not left short (ui-jobs 1215). */
+export function marketDrawn(cents: number, lines: readonly number[], total: number, unit?: FlowUnit): boolean {
+  if (roundAway(cents) !== 0) return true;
+  if (unit || Math.abs(cents) < 0.005) return false;
+  if ((total > 0 && total < 10) || [...lines, total].some(printsCents)) return true;
+  return Math.abs(lines.reduce((a, v) => a + roundAway(v), 0) - roundAway(total)) > 1;
+}
 
 /** The side's sum in cents (ui-jobs 743): each line the sum of its legs'
  *  cents, printed to the dollar; a line holding an unpriced leg draws no
@@ -247,7 +256,15 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         amount: NO_FIGURE,
         none: market.none,
       });
-    else if (restDrawn(rest.label, market.cents))
+    else if (
+      rest.label.startsWith("Market move")
+        ? marketDrawn(
+            market.cents,
+            raw.map((l) => l.cents ?? 0),
+            total,
+          )
+        : Math.abs(market.cents) >= 0.005
+    )
       raw.push({
         key: rest.key,
         label: rest.label,
