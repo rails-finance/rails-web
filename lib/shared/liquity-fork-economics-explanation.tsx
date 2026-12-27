@@ -118,7 +118,7 @@ export function liquityForkEconomicsExplanation(
             {fig(repaidAmt, repaidUsd, valued, debtSym)} repaid
           </>
         )}
-        {` over the trove's life, including interest and any upfront fees applied at each touch.`}
+        {` over the trove's life, including interest and any upfront fees applied at each event.`}
       </span>,
     );
   }

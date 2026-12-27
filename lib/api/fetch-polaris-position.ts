@@ -13,6 +13,8 @@
 //
 // Every figure ships as a scaled number beside its raw integer string.
 
+import { polarisChainUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 
@@ -42,6 +44,12 @@ export interface PolarisPriceLegs {
    *  divides by XAU/USD to reach its own unit. */
   pethUsd: number;
 }
+
+/** One CDP's price legs, each null where its call failed. The board's are
+ *  whole: a failed one makes the board stale. */
+export type PolarisPriceRead = {
+  [K in keyof PolarisPriceLegs]: PolarisPriceLegs[K] | null;
+};
 
 export interface PolarisChainResponse {
   market: PolarisMarket;
@@ -78,35 +86,37 @@ export interface PolarisChainResponse {
   /** getICR(id) as a fraction (1.75 = 175%); null when the contract answers 0
    *  (no debt, or closed) or a sentinel beyond any real ratio. */
   icr: number | null;
-  icrRaw: string;
+  icrRaw: string | null;
   /** gasCompDeposit — the pETH escrowed at open for a liquidator. */
   gasCompDeposit: number;
   lastTouchTime: number;
 
   /** getInterestRate() = primary + secondary, fractions (0.0986 = 9.86%/yr). */
-  interestRate: number;
-  primaryRate: number;
-  secondaryRate: number;
-  defensiveMode: boolean;
+  interestRate: number | null;
+  primaryRate: number | null;
+  secondaryRate: number | null;
+  defensiveMode: boolean | null;
   /** getReserveToDebtRatio(), fraction. */
-  reserveToDebtRatio: number;
+  reserveToDebtRatio: number | null;
   /** MCR() and DEFENSIVE_MODE_MCR(), fractions (1.15, 1.5). */
-  mcr: number;
-  defensiveMcr: number;
+  mcr: number | null;
+  defensiveMcr: number | null;
 
-  price: PolarisPriceLegs | null;
+  price: PolarisPriceRead | null;
 
   /** True when the RPC read failed and this is an empty stub. */
   chainStale: boolean;
 }
 
-export async function fetchPolarisChainPosition(p: {
-  market: PolarisMarket;
-  cdpId: string;
-  baseUrl?: string;
-}): Promise<PolarisChainResponse> {
-  const qs = new URLSearchParams({ market: p.market, id: p.cdpId });
-  const url = `${p.baseUrl ?? ""}/api/chain/polaris/position?${qs.toString()}`;
+export async function fetchPolarisChainPosition(
+  d: PolarisDeployment,
+  p: {
+    market: PolarisMarket;
+    cdpId: string;
+    baseUrl?: string;
+  },
+): Promise<PolarisChainResponse> {
+  const url = polarisChainUrl(d, "position", { market: p.market, id: p.cdpId }, p.baseUrl);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`fetchPolarisChainPosition failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as PolarisChainResponse;

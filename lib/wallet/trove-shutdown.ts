@@ -90,8 +90,8 @@ export function troveCollateral(p: WalletPosition): { symbol: string; amount: nu
 
 const tipOf = (one: boolean) =>
   one
-    ? "What each open Trove records as of its last touch. The branch is shut down and its pool has held 0 of this collateral since the admin withdrew it."
-    : "What each open Trove records as of its last touch. The branches are shut down and their pools have held 0 of this collateral since the admin withdrew it.";
+    ? "What each open Trove records as of its last event. The branch is shut down and its pool has held 0 of this collateral since the admin withdrew it."
+    : "What each open Trove records as of its last event. The branches are shut down and their pools have held 0 of this collateral since the admin withdrew it.";
 
 /** "A", "A and B", "A, B and C". */
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -164,7 +164,7 @@ export function recordedCollateralLeg(
       prov: {
         kind: "chain",
         pclass: "indexed",
-        summary: `All the ${first} the wallet's open Troves record — the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last touch are not in it.${said}`,
+        summary: `All the ${first} the wallet's open Troves record — the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last event are not in it.${said}`,
         via,
       },
     };
@@ -182,7 +182,7 @@ export function recordedCollateralLeg(
     prov: {
       kind: "chain",
       pclass: "indexed",
-      summary: `The wallet's open Troves' recorded collateral, branch by branch — the sum of each Trove's collateral on its branch, from the index. The branches hold different tokens, so they carry no total. Redistribution gains since each Trove's last touch are not in it.${said}`,
+      summary: `The wallet's open Troves' recorded collateral, branch by branch — the sum of each Trove's collateral on its branch, from the index. The branches hold different tokens, so they carry no total. Redistribution gains since each Trove's last event are not in it.${said}`,
       via,
     },
   };

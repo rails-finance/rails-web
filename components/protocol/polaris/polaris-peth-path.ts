@@ -7,6 +7,7 @@
 // "Mark pETH account links" is on. The cards pass the owner only where the owner sent
 // the transaction, so the wallet that moved the tokens is the account linked.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { polarisPethEventHref } from "@/lib/polaris/routes";
@@ -21,12 +22,13 @@ export function usePethAccountPath(
   txHash: string,
   into: boolean,
 ): SpineAmountLink | undefined {
+  const deployment = usePolarisDeployment();
   const ens = useEnsName(owner ?? null);
   const { showPethAccountLinks } = useTimelineDisplay();
   if (!owner) return undefined;
   const name = ens ?? short(owner);
   return {
-    href: polarisPethEventHref(owner, txHash),
+    href: polarisPethEventHref(deployment, owner, txHash),
     tip: `${into ? "Came from" : "Went to"} ${name}'s pETH account →`,
     marked: showPethAccountLinks,
   };

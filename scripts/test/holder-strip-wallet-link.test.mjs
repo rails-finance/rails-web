@@ -34,6 +34,7 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { walletPageHref, WALLET_PROTOCOLS } = await import(ROOT + "lib/wallet/wallet-filters.ts");
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 const { liquityV2HolderStrip } = await import(ROOT + "lib/liquity-v2/holder-strip.ts");
 const { liquityV1HolderStrip } = await import(ROOT + "lib/liquity-v1/holder-strip.ts");
@@ -83,12 +84,12 @@ test("a protocol the wallet page reads links it; one it leaves out does not", ()
 });
 
 test("each listing adapter names its protocol, and links the wallet page", () => {
-  const polaris = polarisHolderStrip([cdp("1", "open"), cdp("2", "open")], 2, board, 20, 0, W);
+  const polaris = polarisHolderStrip(POLARIS_2026_08, [cdp("1", "open"), cdp("2", "open")], 2, board, 20, 0, W);
   assert.equal(polaris.protocol, "polaris");
   assert.equal(walletPageHref(polaris.protocol, polaris.wallet), `/wallet/${W}`);
   // Past one page too.
   const many = Array.from({ length: 20 }, (_, i) => cdp(String(i), "open"));
-  const slice = polarisHolderStrip(many, 30, board, 20, 0, W);
+  const slice = polarisHolderStrip(POLARIS_2026_08, many, 30, board, 20, 0, W);
   assert.equal(slice.truncated, true);
   assert.equal(walletPageHref(slice.protocol, slice.wallet), `/wallet/${W}`);
 

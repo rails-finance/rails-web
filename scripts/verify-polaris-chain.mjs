@@ -241,7 +241,7 @@ if (FIXTURES_MODE) {
   const baseline = JSON.parse(readFileSync(join(FIXTURES_DIR, "baseline-counts.json"), "utf8"));
   watermark = BigInt(baseline.pinnedBlock);
 } else {
-  markets = await api("/api/polaris/markets");
+  markets = await api("/api/polaris/markets?deployment=sepolia-2026-08");
   const scanned = markets.markets.map((m) => BigInt(m.last_scanned_block));
   watermark = scanned.reduce((a, b) => (a < b ? a : b));
   check(
@@ -316,7 +316,7 @@ if (FIXTURES_MODE) {
   for (const id of Object.keys(bRows)) bRows[id].sort((a, b) => a.blk - b.blk || a.li - b.li);
 } else {
   for (const id of FIXTURE_CDPS) {
-    const tl = await api(`/api/polaris/timeline?market=usdp&id=${id}`);
+    const tl = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=${id}`);
     bRows[id] = tl.rows
       .filter((r) => r.event_type === "cdp_updated")
       .map((r) => ({

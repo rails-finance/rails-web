@@ -10,6 +10,8 @@
 // the debt, both in WETH (C23·polaris). A listing row states the index's
 // figures: the collateral, the debt at the stored index, the cost.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Image as ImageIcon, Link2 } from "lucide-react";
 import {
@@ -28,7 +30,7 @@ import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
 import { FPETH, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
-import { polarisLoanHref, polarisLoanNftUrl, POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisLoanHref, polarisLoanNftUrl } from "@/lib/polaris/routes";
 import { big, type LoanLifetime } from "@/lib/polaris/sp-loan-math";
 import {
   loanAtFloorProv,
@@ -83,6 +85,7 @@ export function LoanMenuRows({
   wallet?: string | null;
   close: () => void;
 }) {
+  const deployment = usePolarisDeployment();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -102,14 +105,14 @@ export function LoanMenuRows({
         icon={<ImageIcon size={16} />}
         title="Loan NFT"
         subtitle="Open it on Etherscan"
-        onClick={() => window.open(polarisLoanNftUrl(row.loan_id), "_blank", "noopener")}
+        onClick={() => window.open(polarisLoanNftUrl(deployment, row.loan_id), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={wallet} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this loan"
         subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(polarisLoanHref(row.loan_id)))}
+        onClick={() => copy("link", positionLink(polarisLoanHref(deployment, row.loan_id)))}
       />
     </>
   );
@@ -118,16 +121,10 @@ export function LoanMenuRows({
 const W = POLARIS_WETH;
 const F = FPETH;
 
-export function polarisLoanSlots({
-  row,
-  wallet,
-  surface = "detail",
-  lifetime,
-  now,
-  pending = false,
-  explanation,
-  receipts,
-}: PolarisLoanCardProps): PositionCardSlots {
+export function polarisLoanSlots(
+  deployment: PolarisDeployment,
+  { row, wallet, surface = "detail", lifetime, now, pending = false, explanation, receipts }: PolarisLoanCardProps,
+): PositionCardSlots {
   const detail = surface === "detail";
   const closed = row.status === "closed";
   const name = positionName({ noun: "Floor Loan", id: row.loan_id });
@@ -194,7 +191,12 @@ export function polarisLoanSlots({
       status,
       heads,
       identity: row.holder ? (
-        <WalletPill wallet={row.holder} ensName={null} href={`${POLARIS_LOANS_PATH}?q=${row.holder}`} bookmark />
+        <WalletPill
+          wallet={row.holder}
+          ensName={null}
+          href={`${polarisPaths(deployment).loans}?q=${row.holder}`}
+          bookmark
+        />
       ) : null,
       counters,
       name,
@@ -352,5 +354,5 @@ export function polarisLoanSlots({
 }
 
 export function PolarisLoanCard(props: PolarisLoanCardProps) {
-  return <PositionCard slots={polarisLoanSlots(props)} />;
+  return <PositionCard slots={polarisLoanSlots(usePolarisDeployment(), props)} />;
 }

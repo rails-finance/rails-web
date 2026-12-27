@@ -103,7 +103,7 @@ console.log(`BASE ${BASE}\n`);
 
 // ── 0. the route's own rows, fetched independently ──────────────────────────
 
-const usdp8 = await api(`/api/polaris/timeline?market=${PINNED.market}&id=${PINNED.id}`);
+const usdp8 = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=${PINNED.market}&id=${PINNED.id}`);
 const pinnedEvent = usdp8.events.find((e) => e.id === PINNED.eventKey);
 check(
   "0. the pinned event is on usdp/8's own route, at the pinned block",
@@ -122,7 +122,7 @@ console.log(
   `(info) usdp/8: ${nonTransferUsdp8.length} non-transfer rows, ${unfilledUsdp8.length} unfilled (price_at_block_filled: false)`,
 );
 
-const goldp8 = await api(`/api/polaris/timeline?market=goldp&id=8`);
+const goldp8 = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=goldp&id=8`);
 const nonTransferGoldp8 = goldp8.events.filter((e) => e.context.data.eventType !== "transfer");
 
 // ── the browser ──────────────────────────────────────────────────────────

@@ -42,13 +42,20 @@ export function makerdaoEventTitle(event: BaseActivityEvent): EventTitle {
   const isAdjust = ctx.eventType === "frob" && !isOpen;
   const perAxis = isOpen || isAdjust;
   const debtSymbol = ilkDebtSymbol(ctx.ilk);
-  const debt = ctx.debtChange != null ? Number(ctx.debtChange) || 0 : dart;
+  // No rate at the block: the DAI that moved is not known. An open states its
+  // collateral alone; an adjust keeps its words, "Deposit & Repay", which name
+  // the debt's side too.
+  if (dart !== 0 && ctx.debtChange == null && !isOpen) return makeEventTitle(event, event.actionLabel, []);
   const title = makeEventTitle(event, isOpen ? "Open" : event.actionLabel, [
     dink !== 0
       ? { value: dink, symbol: ctx.collateralSymbol, label: perAxis ? (dink > 0 ? "Deposit" : "Withdraw") : undefined }
       : null,
-    dart !== 0
-      ? { value: debt, symbol: debtSymbol, label: perAxis ? (dart > 0 ? "Generate" : "Repay") : undefined }
+    dart !== 0 && ctx.debtChange != null
+      ? {
+          value: Number(ctx.debtChange),
+          symbol: debtSymbol,
+          label: perAxis ? (dart > 0 ? "Generate" : "Repay") : undefined,
+        }
       : null,
   ]);
   return isAdjust && title.amounts.length > 0 ? { ...title, kind: "" } : title;

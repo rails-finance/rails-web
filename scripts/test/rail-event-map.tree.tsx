@@ -4,6 +4,8 @@
 // `pethEventMapState` (the page's), each with `?tx=` the event's transaction. Rendered on
 // the server by rail-event-map.render.mjs. A .tsx file, so the section reads
 // the module instances the pages do.
+import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { LiquityEventMap } from "@/components/protocol/liquity/liquity-event-map";
@@ -56,10 +58,12 @@ export function PolarisEventMapTree({
   answer: PolarisPethResponse | null;
   tx: string;
 }) {
-  const state = pethEventMapState(address, answer, tx);
+  const state = pethEventMapState(POLARIS_2026_08, address, answer, tx);
   return (
     <Shell path={`/sepolia/polaris/peth/${address}/event/${tx}`}>
-      <PolarisEventMap state={state} tx={tx} address={address} />
+      <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>
+        <PolarisEventMap state={state} tx={tx} address={address} />
+      </PolarisDeploymentProvider>
     </Shell>
   );
 }

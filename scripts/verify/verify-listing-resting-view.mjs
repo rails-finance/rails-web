@@ -666,8 +666,8 @@ if (wants("Polaris")) {
     );
 
   // ── fixtures, read from the API ───────────────────────────────────────────
-  const openApi = await api("/api/polaris/positions?status=open&limit=1");
-  const allApi = await api("/api/polaris/positions?limit=1");
+  const openApi = await api("/api/polaris/positions?deployment=sepolia-2026-08&status=open&limit=1");
+  const allApi = await api("/api/polaris/positions?deployment=sepolia-2026-08&limit=1");
   const openTotal = openApi.pagination?.total;
   info(label("fixtures"), `open total ${openTotal}, every status ${allApi.pagination?.total}`);
 
@@ -680,7 +680,7 @@ if (wants("Polaris")) {
     for (const row of candidates.data ?? []) {
       const addr = row.owner ?? row.lastOwner ?? null;
       if (!addr) continue;
-      const held = await api(`/api/polaris/positions?wallet=${addr}&limit=100`);
+      const held = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${addr}&limit=100`);
       const total = held.pagination?.total ?? 0;
       const ended = (held.data ?? []).filter((r) => r.status === "closed" || r.status === "liquidated");
       if (total > 0 && total <= PER_PAGE && ended.length > 0) {
@@ -690,8 +690,12 @@ if (wants("Polaris")) {
     return null;
   }
 
-  const closedHolder = await pickHolder("/api/polaris/positions?market=usdp&status=closed&limit=50");
-  const liqHolder = await pickHolder("/api/polaris/positions?market=usdp&status=liquidated&limit=50");
+  const closedHolder = await pickHolder(
+    "/api/polaris/positions?deployment=sepolia-2026-08&market=usdp&status=closed&limit=50",
+  );
+  const liqHolder = await pickHolder(
+    "/api/polaris/positions?deployment=sepolia-2026-08&market=usdp&status=liquidated&limit=50",
+  );
 
   // ── 1-4. the bare directory ──────────────────────────────────────────────
   const bare = await openListing(context, `${BASE}/sepolia/polaris`);
@@ -700,7 +704,8 @@ if (wants("Polaris")) {
   const barePills = await readPills(bare, ROWS);
   const bareChips = await readChips(bare);
 
-  const openAfterBare = (await api("/api/polaris/positions?status=open&limit=1")).pagination?.total;
+  const openAfterBare = (await api("/api/polaris/positions?deployment=sepolia-2026-08&status=open&limit=1")).pagination
+    ?.total;
   check(
     label("1. the bare directory's total is the API's open total"),
     withinIndex(bareTotal.total, openTotal, openAfterBare),
@@ -762,7 +767,7 @@ if (wants("Polaris")) {
   // ── 5e-g. a CDP-number search relaxes it too ─────────────────────────────
   const closedId = closedHolder?.row?.cdpId ?? null;
   if (closedId) {
-    const idApi = await api(`/api/polaris/positions?id=${closedId}`);
+    const idApi = await api(`/api/polaris/positions?deployment=sepolia-2026-08&id=${closedId}`);
     const idTotal = idApi.pagination?.total ?? 0;
     const byId = await openListing(context, `${BASE}/sepolia/polaris?q=${closedId}`);
     const idRows = await readRows(byId);
@@ -815,7 +820,8 @@ if (wants("Polaris")) {
 
   // ── 6. Status is one choice: Closed, then Open again ─────────────────────
   // Closed asks the route for closed and liquidated together.
-  const polarisTotal = async (q) => (await api(`/api/polaris/positions?${q}&limit=1`)).pagination?.total;
+  const polarisTotal = async (q) =>
+    (await api(`/api/polaris/positions?deployment=sepolia-2026-08&${q}&limit=1`)).pagination?.total;
   await checkStatusChoice({
     url: `${BASE}/sepolia/polaris`,
     label,

@@ -15,9 +15,10 @@
 //   • loan: the manager's loans(id) (fpCollateral, shares), getLoanDebt(id),
 //     debtPerShare(); the loan NFT's ownerOf; the bonding curve's floorPrice().
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { getAddress, parseAbi } from "viem";
 import { chainClient } from "./rpc";
-import { POLARIS_CHAIN_ID, POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { POLARIS_CHAIN_ID, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisDepositChain, PolarisLoanChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { depositHeadFigures, loanHeadFigures, type ChainResult } from "@/lib/polaris/sp-loan-chain-read";
 
@@ -43,10 +44,11 @@ const CURVE_ABI = parseAbi(["function floorPrice() view returns (uint256)"]);
 type Res = ChainResult;
 
 export async function loadPolarisDepositFromChain(
+  d: PolarisDeployment,
   market: PolarisMarket,
   tokenId: string,
 ): Promise<PolarisDepositChain> {
-  const cfg = POLARIS_MARKET_CONFIG[market];
+  const cfg = d.contracts.markets[market];
   const pool = getAddress(cfg.stabilityPool);
   const id = BigInt(tokenId);
   const stub: PolarisDepositChain = {
@@ -95,8 +97,8 @@ export async function loadPolarisDepositFromChain(
   }
 }
 
-export async function loadPolarisLoanFromChain(loanId: string): Promise<PolarisLoanChain> {
-  const manager = getAddress(POLARIS_CORE.reserveLoansManager);
+export async function loadPolarisLoanFromChain(d: PolarisDeployment, loanId: string): Promise<PolarisLoanChain> {
+  const manager = getAddress(d.contracts.core.reserveLoansManager);
   const id = BigInt(loanId);
   const stub: PolarisLoanChain = {
     loanId,
@@ -120,8 +122,8 @@ export async function loadPolarisLoanFromChain(loanId: string): Promise<PolarisL
         { address: manager, abi: MANAGER_ABI, functionName: "loans", args: [id] },
         { address: manager, abi: MANAGER_ABI, functionName: "getLoanDebt", args: [id] },
         { address: manager, abi: MANAGER_ABI, functionName: "debtPerShare" },
-        { address: getAddress(POLARIS_CORE.reserveLoansNft), abi: NFT_ABI, functionName: "ownerOf", args: [id] },
-        { address: getAddress(POLARIS_CORE.bondingCurve), abi: CURVE_ABI, functionName: "floorPrice" },
+        { address: getAddress(d.contracts.core.reserveLoansNft), abi: NFT_ABI, functionName: "ownerOf", args: [id] },
+        { address: getAddress(d.contracts.core.bondingCurve), abi: CURVE_ABI, functionName: "floorPrice" },
       ] as const,
     })) as Res[];
     const figures = loanHeadFigures(res);

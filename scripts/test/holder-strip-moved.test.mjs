@@ -32,6 +32,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 const { liquityV2HolderStrip } = await import(ROOT + "lib/liquity-v2/holder-strip.ts");
 
@@ -91,14 +92,21 @@ test("Polaris: 15 held and 10 moved over a page of 20 is a slice, stated as 15 h
     ...Array.from({ length: 12 }, (_, i) => row(String(i), "open")),
     ...Array.from({ length: 8 }, (_, i) => row(`m${i}`, "open", true)),
   ];
-  const s = polarisHolderStrip(page, 25, board, 20, 10);
+  const s = polarisHolderStrip(POLARIS_2026_08, page, 25, board, 20, 10);
   assert.equal(s.truncated, true);
   assert.equal(s.countsLine, "This wallet holds 15 positions.");
   assert.match(s.note, /this wallet holds 15 positions\./);
 });
 
 test("Polaris: a whole answer leaves the moved CDPs out of the counts", () => {
-  const s = polarisHolderStrip([row("1", "open"), row("2", "closed"), row("3", "open", true)], 3, board, 20, 1);
+  const s = polarisHolderStrip(
+    POLARIS_2026_08,
+    [row("1", "open"), row("2", "closed"), row("3", "open", true)],
+    3,
+    board,
+    20,
+    1,
+  );
   assert.equal(s.truncated, false);
   assert.deepEqual(s.counts, { open: 1, closed: 1, liquidated: 0 });
 });
@@ -118,7 +126,7 @@ test("Liquity V2: the same truncation on the answer's total", () => {
 
 // ── ui-jobs 737: the band's receipts and its link ─────────────────────────
 test("Polaris's dollar receipts say they are a testnet figure, at the board's block", () => {
-  const s = polarisHolderStrip([row("1", "open"), row("2", "open")], 2, board, 20, 0, "0xabc");
+  const s = polarisHolderStrip(POLARIS_2026_08, [row("1", "open"), row("2", "open")], 2, board, 20, 0, "0xabc");
   const coll = s.legs.find((l) => l.id === "collateral");
   assert.match(coll.figure.usdProv.summary, /A Sepolia testnet figure: a test dollar\./);
   assert.match(coll.figure.usdProv.summary, /at block 1/);

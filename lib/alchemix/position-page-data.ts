@@ -22,8 +22,8 @@
 // SEEDING IS WHOLE OR NOT AT ALL, the rule `loadTroveTail` sets next door: a
 // summary that arrived beside a FAILED timeline would render an empty history
 // as a settled fact, with nothing left to correct it. A failed read returns the
-// empty tail and the client fetches for itself; only an ANSWERED backend with
-// no such position is `missing`, and that is a 404.
+// empty tail and the page says the position could not be read; only an ANSWERED
+// backend with no such position is `missing`, and that is a 404.
 //
 // The live read is separate and best-effort by the same logic: it is not part
 // of the tail, so its failure voids only its own slot, which then says the
@@ -50,8 +50,8 @@ const TIMELINE_LIMIT = TIMELINE_WINDOW_ROWS;
 
 // Bound the server wait. A force-dynamic page whose backend read runs long
 // would hold the render until the platform kills it with a function-timeout
-// 503; abandoning the read and handing the client an unseeded view is a
-// degraded first paint rather than no page. Same budget as the trove loader.
+// 503; an abandoned read is a page that says the position could not be read.
+// Same budget as the trove loader.
 const TAIL_FETCH_TIMEOUT_MS = 8000;
 
 /** The live read gets a shorter budget than the tail. It is a chain call behind
@@ -120,8 +120,8 @@ export const loadAlchemistPositionTail = cache(
         return EMPTY_TAIL;
       }
       // Whole or nothing. A timeline that ANSWERED with no rows seeds fine; one
-      // that failed forfeits the seed, so the client fetches under its own
-      // skeleton rather than the page stating an empty history as settled.
+      // that failed forfeits the seed, so the page says the position could not be
+      // read rather than stating an empty history as settled.
       if (!timelineRead.ok) {
         console.error(`alchemix timeline: ${lineKey}/${tokenId} -> ${timelineRead.status} ${timelineRead.statusText}`);
         return EMPTY_TAIL;
@@ -137,7 +137,7 @@ export const loadAlchemistPositionTail = cache(
         missing: false,
       };
     } catch (err) {
-      console.error("alchemix position: the tail read failed; the client will fetch", err);
+      console.error("alchemix position: the tail read failed; the page says so", err);
       return EMPTY_TAIL;
     } finally {
       clearTimeout(timer);

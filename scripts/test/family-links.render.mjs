@@ -5,7 +5,7 @@
 // LinkedValue leaves alone; the others render a linked value.
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { OnChain, OnEventPage } from "./family-links.providers.tsx";
 import { ProseSentenceText } from "@/components/protocol/liquity/event-prose-render";
 import { LiquityV2RedemptionCard } from "@/components/protocol/liquity/redeemer-event-card";

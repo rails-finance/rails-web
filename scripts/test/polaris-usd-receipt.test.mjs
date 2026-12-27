@@ -111,6 +111,7 @@ test("a missing price draws no figure", () => {
   assert.equal(polarisEquity({ market: "usdp", coll: 1, debt: 1, pethInDebt: null, block: BLOCK }), null);
 });
 
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 
 test("the holder strip and the card give the same position the same collateral cents", () => {
@@ -130,7 +131,7 @@ test("the holder strip and the card give the same position the same collateral c
     ],
   };
   const row = { market: "usdp", cdpId: "1", status: "open", coll: 0.0349341234, debt: 31.65, formerHold: false };
-  const strip = polarisHolderStrip([row], 1, markets, 100);
+  const strip = polarisHolderStrip(POLARIS_2026_08, [row], 1, markets, 100);
   const stripUsd = strip.legs.find((l) => l.id === "collateral").figure.usd;
   const card = polarisPethUsd({
     what: "x",

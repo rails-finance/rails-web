@@ -37,10 +37,10 @@ const DEPOSIT_VIA = "GET /api/liquity-v1/stability-pool?wallet=…";
 const STAKE_VIA = "GET /api/liquity-v1/staking?wallet=…";
 
 const LEG_TIP = {
-  collateral: "As of each open Trove's last touch. Redistribution gains since then are left out.",
-  debt: "As of each open Trove's last touch. Redistributed debt since then is left out.",
-  deposit: "As of the deposit's last touch. Liquidations since then have not been taken out.",
-  stake: "The LQTY staked; it moves only at the staker's touches.",
+  collateral: "As of each open Trove's last event. Redistribution gains since then are left out.",
+  debt: "As of each open Trove's last event. Redistributed debt since then is left out.",
+  deposit: "As of the deposit's last deposit, withdrawal or claim. Liquidations since then have not been taken out.",
+  stake: "The LQTY staked; it moves only when the staker stakes or unstakes.",
 } as const;
 
 const DEPOSIT_KIND = { id: "deposit", noun: ["deposit", "deposits"] as [string, string] };
@@ -140,7 +140,7 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.collateral,
       figure: { amount: coll, tokens: [{ symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS }], usd: null },
       prov: sumProv(
-        "All the ETH the wallet's open Troves hold: the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last touch are not in it.",
+        "All the ETH the wallet's open Troves hold: the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last event are not in it.",
         `${TROVES_VIA} · Σ collateral over the open rows`,
         TROVE_MANAGER,
         "Σ collateral over the wallet's open Troves",
@@ -156,7 +156,7 @@ export function liquityV1HolderStrip(
         {
           token: DEBT_SYMBOL,
           amount: debt,
-          amountNote: "Σ debt of the wallet's open Troves, each as of its last touch",
+          amountNote: "Σ debt of the wallet's open Troves, each as of its last event",
           price: 1,
           face: true,
           priceNote: "LUSD's $1 face: the protocol redeems 1 LUSD for $1 of ETH",
@@ -172,7 +172,7 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.debt,
       figure: { amount: debt, tokens: [{ symbol: DEBT_SYMBOL }], usd: receipt.usd, usdProv: receipt.prov },
       prov: sumProv(
-        "All the LUSD the wallet's open Troves owe: the sum of each Trove's debt, from the index. Liquity V1 charges no interest; redistributed debt since each Trove's last touch is not in it.",
+        "All the LUSD the wallet's open Troves owe: the sum of each Trove's debt, from the index. Liquity V1 charges no interest; redistributed debt since each Trove's last event is not in it.",
         `${TROVES_VIA} · Σ debt over the open rows`,
         TROVE_MANAGER,
         "Σ debt over the wallet's open Troves",
@@ -190,10 +190,10 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.deposit,
       figure: { amount: deposit, tokens: [{ symbol: DEBT_SYMBOL }], usd: null },
       prov: sumProv(
-        "The LUSD the wallet's deposit held at its last touch, from the index. Liquidations since then burn part of it; the deposit's page reads the pool at the latest block.",
+        "The LUSD the wallet's deposit held at its last deposit, withdrawal or claim, from the index. Liquidations since then burn part of it; the deposit's page reads the pool at the latest block.",
         `${DEPOSIT_VIA} · deposit`,
         POOL,
-        "deposit at the last touch",
+        "deposit at the last deposit, withdrawal or claim",
       ),
     });
   }
@@ -208,10 +208,10 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.stake,
       figure: { amount: stake, tokens: [{ symbol: "LQTY" }], usd: null },
       prov: sumProv(
-        "The LQTY the wallet has staked, from the index: the stake its last touch left, which LQTYStaking's stakes(staker) holds until the next.",
+        "The LQTY the wallet has staked, from the index: the stake its last event left, which LQTYStaking's stakes(staker) holds until the next.",
         `${STAKE_VIA} · stake`,
         STAKING,
-        "stake at the last touch",
+        "stake at the last event",
       ),
     });
   }

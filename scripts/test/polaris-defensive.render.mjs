@@ -13,6 +13,7 @@ import {
 } from "@/components/protocol/polaris/polaris-position-card";
 import { PolarisPositionNotice } from "@/components/protocol/polaris/polaris-position-notice";
 import { PolarisMarketsView } from "@/components/protocol/polaris/polaris-markets-view";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { polarisPositionToMarkdown } from "@/lib/polaris/position-to-markdown";
 import { liveMcrProv, liveModeProv } from "@/lib/polaris/live-provenance";
 import { DEFENSIVE_BOARD, DEFENSIVE_BOOK, DEFENSIVE_CHAIN, DEFENSIVE_SUMMARY } from "./polaris-defensive.fixture.mjs";
@@ -42,7 +43,9 @@ process.stdout.write(
     card: render(h(PolarisPositionCard, { v: detail, exports: null })),
     row: render(h(PolarisPositionCard, { v: row, surface: "listing" })),
     notice: render(h(PolarisPositionNotice, { v: detail, chain: DEFENSIVE_CHAIN, chainSettled: true, late: false })),
-    markets: render(h(PolarisMarketsView, { chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK })),
+    markets: render(
+      h(PolarisMarketsView, { deployment: POLARIS_2026_08, chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK }),
+    ),
     markdown: polarisPositionToMarkdown({
       view: detail,
       chain: DEFENSIVE_CHAIN,
@@ -52,6 +55,7 @@ process.stdout.write(
     // A failed DEFENSIVE_MODE_MCR() / MCR() read arrives as 0.
     marketsNoGate: render(
       h(PolarisMarketsView, {
+        deployment: POLARIS_2026_08,
         chain: { ...DEFENSIVE_BOARD, markets: DEFENSIVE_BOARD.markets.map((m) => ({ ...m, defensiveMcr: 0 })) },
         book: DEFENSIVE_BOOK,
       }),
@@ -62,6 +66,42 @@ process.stdout.write(
       events: [],
       generatedAt: new Date(Date.UTC(2026, 11, 10)),
     }),
+    // A market getter that failed arrives as null (ui-jobs 936).
+    unread: (() => {
+      const chain = {
+        ...DEFENSIVE_CHAIN,
+        interestRate: null,
+        primaryRate: null,
+        secondaryRate: null,
+        defensiveMode: null,
+        reserveToDebtRatio: null,
+        mcr: null,
+        defensiveMcr: null,
+        price: { ...DEFENSIVE_CHAIN.price, curve: null, ethUsd: null, pethUsd: null },
+      };
+      const view = viewFromChain(chain);
+      return {
+        collUsd: view.collUsd,
+        card: render(h(PolarisPositionCard, { v: view, exports: null })),
+        notice: render(h(PolarisPositionNotice, { v: view, chain, chainSettled: true, late: false })),
+        markdown: polarisPositionToMarkdown({
+          view,
+          chain,
+          events: [],
+          generatedAt: new Date(Date.UTC(2026, 11, 10)),
+        }),
+      };
+    })(),
+    // The feed's price failed; the curve's and ETH's answered.
+    noFeed: (() => {
+      const chain = { ...DEFENSIVE_CHAIN, price: { ...DEFENSIVE_CHAIN.price, pethInDebt: null } };
+      const view = viewFromChain(chain);
+      return {
+        collUsd: view.collUsd,
+        equity: view.equity,
+        markdown: polarisPositionToMarkdown({ view, chain, events: [], generatedAt: new Date(Date.UTC(2026, 11, 10)) }),
+      };
+    })(),
     mcrReceipt: liveMcrProv(true, "usdp"),
     modeReceipt: liveModeProv("usdp"),
   }),

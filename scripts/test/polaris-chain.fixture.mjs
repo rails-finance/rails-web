@@ -70,10 +70,11 @@ const block = {
 /** Mock the stub host as an endpoint answering `eth_chainId` with `chainId`.
  *  In a Multicall3 aggregate3, a call to an address `codeless` names (every
  *  address, by default) succeeds with empty return data, as an address with
- *  no code answers, and any other call answers ONES. Any other eth_call
+ *  no code answers, one whose place in the aggregate `failed` names reverts,
+ *  and any other call answers ONES. Any other eth_call
  *  answers empty data. Returns the methods
  *  the host was asked, in order. */
-export function mockSepoliaHost(t, chainId, { codeless = () => true } = {}) {
+export function mockSepoliaHost(t, chainId, { codeless = () => true, failed = () => false } = {}) {
   const seen = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (String(url) !== SEPOLIA_URL) throw new Error(`unexpected fetch ${url}`);
@@ -89,8 +90,8 @@ export function mockSepoliaHost(t, chainId, { codeless = () => true } = {}) {
         result = encodeFunctionResult({
           abi: multicall3Abi,
           functionName: "aggregate3",
-          result: args[0].map(({ target }) => ({
-            success: true,
+          result: args[0].map(({ target }, i) => ({
+            success: !failed(i),
             returnData: codeless(target.toLowerCase()) ? "0x" : ONES,
           })),
         });
@@ -108,6 +109,11 @@ export function mockSepoliaHost(t, chainId, { codeless = () => true } = {}) {
 export async function polarisReads() {
   const route = await import(ROOT + "app/api/chain/polaris/markets/route.ts");
   const { loadPolarisPositionFromChain } = await import(ROOT + "lib/sources/chain/polaris-position.ts");
-  const res = await route.GET();
-  return { status: res.status, markets: await res.json(), position: await loadPolarisPositionFromChain("usdp", "1") };
+  const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
+  const res = await route.GET({ nextUrl: new URL("http://x/?deployment=" + POLARIS_2026_08.apiId) });
+  return {
+    status: res.status,
+    markets: await res.json(),
+    position: await loadPolarisPositionFromChain(POLARIS_2026_08, "usdp", "1"),
+  };
 }

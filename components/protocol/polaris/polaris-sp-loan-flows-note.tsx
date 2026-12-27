@@ -18,13 +18,13 @@ export function PolarisDepositFlowsNote({ stable }: { stable: string }): ReactNo
         and the yield claimed, is the deposit.
       </p>
       <p>
-        The pETH bar: the pETH the pool paid in for the burned {stable}, less claimed, is the pETH the next event pays
-        out.
+        The pETH bar: the pETH the pool paid in for the burned {stable}, less claimed, is the pETH the next deposit,
+        withdrawal or claim pays out.
       </p>
       <p>
-        The pool writes a deposit only at an event on it, and a liquidation reaches it at the next one. Between events
-        each figure stands as the last event left it. Today each bar adds what the pool has done since then: the{" "}
-        {stable} burned, the yield and the pETH pending.
+        The pool writes a deposit only when its holder deposits, withdraws or claims, and a liquidation reaches it at
+        the next of those. Between them each figure stands as the last one left it. Today each bar adds what the pool
+        has done since then: the {stable} burned, the yield and the pETH pending.
       </p>
     </div>
   );
@@ -37,7 +37,7 @@ export function polarisDepositFlowsContent(stable: string): LearnMoreContent {
     stepsHeading: "How it's built:",
     steps: [
       `${stable}: deposited, plus the yield paid in, less withdrawn, burned by liquidations and the yield claimed, is the deposit.`,
-      "pETH: paid in by liquidations, less claimed, is the pETH the next event pays out.",
+      "pETH: paid in by liquidations, less claimed, is the pETH the next deposit, withdrawal or claim pays out.",
     ],
     detailsHeading: "Key concepts:",
     details: [

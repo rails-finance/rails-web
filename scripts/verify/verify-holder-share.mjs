@@ -207,7 +207,7 @@ const POLARIS_STATIC = rel(polarisDirectory.ogImage);
 const polarisStaticBytes = (await readImage(POLARIS_STATIC)).bytes;
 info("P0. the explorer's static roster card", `${POLARIS_STATIC}, ${polarisStaticBytes.length} bytes`);
 
-const pShareUrl = `/api/share/polaris-wallet?q=${POLARIS_WALLET}`;
+const pShareUrl = `/api/share/polaris-wallet?q=${POLARIS_WALLET}&deployment=sepolia-2026-08`;
 const pWalletUrl = `/sepolia/polaris?q=${POLARIS_WALLET}`;
 const pMeta = await readMeta(pWalletUrl);
 
@@ -257,7 +257,7 @@ for (const [name, q] of [
   check(`C1. ${name} keeps the static roster card`, rel(meta.ogImage) === POLARIS_STATIC, rel(meta.ogImage));
 }
 for (const q of [BOTH_MARKETS_ID, NONSENSE_ENS]) {
-  const img = await readImage(`/api/share/polaris-wallet?q=${encodeURIComponent(q)}`);
+  const img = await readImage(`/api/share/polaris-wallet?q=${encodeURIComponent(q)}&deployment=sepolia-2026-08`);
   check(
     `C2. the share route answers q=${q} with the static card, at 200 — never a failure a scraper would blank`,
     img.status === 200 && img.contentType === "image/png" && img.bytes.equals(polarisStaticBytes),
@@ -330,8 +330,8 @@ check(
 // read. Nothing about the expected values comes out of the code under test.
 console.log("\n── the figures, at the card models ──────────────────────────────");
 
-const board = await api("/api/chain/polaris/markets");
-const pWallet = await api(`/api/polaris/positions?wallet=${POLARIS_WALLET}&limit=50`);
+const board = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+const pWallet = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${POLARIS_WALLET}&limit=50`);
 const pRows = pWallet.data ?? [];
 const pTotal = pWallet.pagination?.total ?? 0;
 
@@ -423,6 +423,7 @@ export async function resolve(spec, ctx, next) {
 }
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderCardModel } = await import(ROOT + "lib/polaris/share-card.ts");
 const { liquityV2HolderCardModel } = await import(ROOT + "lib/liquity/share-card.ts");
 
@@ -433,12 +434,12 @@ const oracle = ${JSON.stringify(oracle)};
 
 const strip = (m) => (m ? { headline: m.headline, subject: m.subject, status: m.status ?? null, stats: m.stats, session: m.session } : null);
 console.log("RESULT " + JSON.stringify({
-  polaris: strip(polarisHolderCardModel(pRows, ${pTotal}, board, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
+  polaris: strip(polarisHolderCardModel(POLARIS_2026_08, pRows, ${pTotal}, board, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
   // The same rows with the wallet's total forced past one page — a slice is not
   // an aggregate, so the card must state the count and nothing else.
-  polarisTruncated: strip(polarisHolderCardModel(pRows, 21, board, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
-  polarisNoBoard: strip(polarisHolderCardModel(pRows, ${pTotal}, null, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
-  polarisEmpty: strip(polarisHolderCardModel([], 0, board, 20, "0x0000…0000")),
+  polarisTruncated: strip(polarisHolderCardModel(POLARIS_2026_08, pRows, 21, board, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
+  polarisNoBoard: strip(polarisHolderCardModel(POLARIS_2026_08, pRows, ${pTotal}, null, 20, ${JSON.stringify(short(POLARIS_WALLET))})),
+  polarisEmpty: strip(polarisHolderCardModel(POLARIS_2026_08, [], 0, board, 20, "0x0000…0000")),
   v2: strip(liquityV2HolderCardModel(vRows, ${vTotal}, oracle, 20, ${JSON.stringify(short(V2_WALLET))})),
   v2Truncated: strip(liquityV2HolderCardModel(vRows, 21, oracle, 20, ${JSON.stringify(short(V2_WALLET))})),
   v2NoPrices: strip(liquityV2HolderCardModel(vRows, ${vTotal}, null, 20, ${JSON.stringify(short(V2_WALLET))})),

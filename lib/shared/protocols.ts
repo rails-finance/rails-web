@@ -19,7 +19,7 @@ import type { ProtocolType } from "@/lib/shared/protocol-types";
 import { CHAINS, MAINNET_CHAIN_ID, isShownChain, type ChainId, type ChainMeta } from "@/lib/shared/chains";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
-import { POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { walletProtocolHref, WALLET_SEARCH_FAMILIES } from "@/lib/wallet/wallet-filters";
 
 /** A roster entry as it is written down. `href` is NOT here: it is derived from
@@ -934,10 +934,10 @@ const SPECS: ProtocolSpec[] = [
     brand: 211.5,
     type: "cdp",
     tags: ["CDP", "Stablecoin"],
-    // The closing's date is the catalog's record (lib/polaris/asset-catalog.ts,
-    // POLARIS_TESTNET_CLOSED; ui-jobs 621).
+    // The closing's date is the deployment's record (lib/polaris/deployments.ts;
+    // ui-jobs 621).
     desc: "Polaris on the Sepolia testnet, closed on 16 Nov 2026: USDp and GOLDp minted against pETH, every position from the market's events, liquidations absorbed by Earn Pools",
-    lifecycle: POLARIS_TESTNET_CLOSED,
+    lifecycle: POLARIS_2026_08.lifecycle,
     subPages: [
       { segment: "markets", label: "Markets overview", tab: "Markets" },
       { segment: "stability-pool", label: "Earn Pool deposits", tab: "Earn Pool" },

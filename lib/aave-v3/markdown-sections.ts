@@ -62,7 +62,7 @@ export function protocolChangesSection(
   const out = [
     "## Protocol changes",
     "",
-    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first touch, oldest first.`,
+    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first event, oldest first.`,
     "",
     "| Date | Reserve | Change | Receipt |",
     "|------|---------|--------|---------|",

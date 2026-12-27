@@ -117,7 +117,7 @@ const MENU_LABELS = ["Sync timeline", "Group like events", "Mark pETH account li
 // ── the routes, read at run time ────────────────────────────────────────────
 const byTime = (a, b) => a.blockNumber - b.blockNumber || a.timestamp - b.timestamp;
 const rowsOf = async (market, id) => {
-  const t = await api(`/api/polaris/timeline?market=${market}&id=${id}`);
+  const t = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=${market}&id=${id}`);
   return [...t.events].sort(byTime);
 };
 const rows8 = await rowsOf("usdp", "8");

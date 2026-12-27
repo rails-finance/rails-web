@@ -1,6 +1,7 @@
 // The Polaris rail map's context (ui-jobs 938): the deployment's names from
 // the asset catalog, and the links its pop-ups make.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import {
   FPETH,
   PETH,
@@ -33,8 +34,8 @@ const HELD = {
  *  contracts, the account timeline filtered to a route (`?box=`), one
  *  transaction's event page, and each place's page. The account page reads the same context to resolve a
  *  route's `?box=` key (`pethBoxTxs`). */
-export function pethRailContext(address: string): RailContext {
-  const base = polarisPethAccountHref(address);
+export function pethRailContext(d: PolarisDeployment, address: string): RailContext {
+  const base = polarisPethAccountHref(d, address);
   const by = <T>(f: (m: PolarisMarket) => T) => Object.fromEntries(POLARIS_MARKETS.map((m) => [m, f(m)]));
   return {
     tokens: {
@@ -64,8 +65,8 @@ export function pethRailContext(address: string): RailContext {
       })),
     },
     timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
-    eventHref: (tx) => polarisPethEventHref(address, tx),
-    placeHref: pethPlaceHref,
+    eventHref: (tx) => polarisPethEventHref(d, address, tx),
+    placeHref: (p) => pethPlaceHref(d, p),
     receipts: {
       held: (token, block) => pethHeadProv(HELD[token], block),
       token: (symbol, address, block) => pethTokenHeldProv(symbol, address, block),

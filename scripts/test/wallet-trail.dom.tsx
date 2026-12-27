@@ -3,6 +3,7 @@
 // the app router's contexts, with a probe card that publishes the page's
 // position name as a detail card does. `probe.render(name)` draws one case;
 // the summary read (/api/chain/wallet/<address>/summary) is the test's route.
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { createElement as h, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -82,7 +83,7 @@ export interface TrailCase {
 
 function Page({ c, extra }: { c: TrailCase; extra?: ReactNode }) {
   const search = useMemo(() => new URLSearchParams(c.search ?? ""), [c.search]);
-  const owner = c.polaris ? { ...c.owner, trail: polarisTrail(c.owner.wallet) } : c.owner;
+  const owner = c.polaris ? { ...c.owner, trail: polarisTrail(POLARIS_2026_08, c.owner.wallet) } : c.owner;
   return h(
     AppRouterContext.Provider,
     { value: router as never },

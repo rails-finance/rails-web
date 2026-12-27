@@ -4,12 +4,13 @@
 // number and its holder, then the shared rows. The page reads the row the
 // timeline holds for the event; the title is the row's kind and what it moved.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { formatDateLong } from "@/lib/date";
 import { FPETH, PETH, POLARIS_MARKET_CONFIG, POLARIS_WETH, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_LOANS_PATH, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { big, units } from "@/lib/polaris/sp-loan-math";
 import { spEventLabel } from "@/lib/polaris/sp-event-prose";
 import { loanEventLabel } from "@/lib/polaris/loan-event-prose";
@@ -115,14 +116,10 @@ export interface PolarisDepositEventPageInput extends EventPageSlot {
   row: PolarisDepositEventRow | undefined;
 }
 
-export function polarisDepositEventPage({
-  market,
-  tokenId,
-  holder,
-  row,
-  event,
-  ...slot
-}: PolarisDepositEventPageInput): EventPageContract {
+export function polarisDepositEventPage(
+  d: PolarisDeployment,
+  { market, tokenId, holder, row, event, ...slot }: PolarisDepositEventPageInput,
+): EventPageContract {
   const stable = POLARIS_MARKET_CONFIG[market].stable.symbol;
   return {
     heading: row ? spEventLabel(row) : event.actionLabel,
@@ -130,7 +127,7 @@ export function polarisDepositEventPage({
     facts: [
       { key: "pool", label: WORDS.pool, value: `${stable} Earn Pool` },
       { key: "deposit", label: WORDS.deposit, value: tokenId, mono: true, copy: WORDS.copy_deposit },
-      ...holderFact(holder, POLARIS_SP_PATH),
+      ...holderFact(holder, polarisPaths(d).deposits),
     ],
     ...slot,
     blockNumber: event.blockNumber,
@@ -146,20 +143,17 @@ export interface PolarisLoanEventPageInput extends EventPageSlot {
   row: PolarisLoanEventRow | undefined;
 }
 
-export function polarisLoanEventPage({
-  loanId,
-  holder,
-  row,
-  event,
-  ...slot
-}: PolarisLoanEventPageInput): EventPageContract {
+export function polarisLoanEventPage(
+  d: PolarisDeployment,
+  { loanId, holder, row, event, ...slot }: PolarisLoanEventPageInput,
+): EventPageContract {
   return {
     heading: row ? loanEventLabel(row) : event.actionLabel,
     title: row ? loanEventTitle(event, row) : makeEventTitle(event, event.actionLabel, []),
     facts: [
       { key: "market", label: WORDS.market, value: WORDS.reserve },
       { key: "loan", label: WORDS.loan, value: loanId, mono: true, copy: WORDS.copy_loan },
-      ...holderFact(holder, POLARIS_LOANS_PATH),
+      ...holderFact(holder, polarisPaths(d).loans),
     ],
     ...slot,
     blockNumber: event.blockNumber,

@@ -410,8 +410,8 @@ export function redistArrivalProv(
       verify: changeVerify(coords),
       summary:
         leg === "debt"
-          ? `Debt (${sym}) passed to this Trove from a liquidated Trove on the branch, applied at this touch.`
-          : `Collateral (${sym}) passed to this Trove with that debt, applied at this touch.`,
+          ? `Debt (${sym}) passed to this Trove from a liquidated Trove on the branch, applied at this event.`
+          : `Collateral (${sym}) passed to this Trove with that debt, applied at this event.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: `${streamVia()} · ${originSumSeg(
         {
@@ -472,7 +472,7 @@ export function collChangeProv(
         ? actOnly
           ? ctx.operation === "adjustTrove"
             ? `Collateral (${collSym}) the owner added or took out in this operation.`
-            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated Trove's collateral applied at the same touch is stated apart.`
+            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated Trove's collateral applied at the same event is stated apart.`
           : `Collateral (${collSym}) moved by this operation — the amount this operation added or took out, plus any share of a liquidated Trove's collateral passed to this Trove.`
         : `Collateral (${collSym}) moved by this operation — the balance the contract logged after this event, minus the balance it logged at the Trove's previous change.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },

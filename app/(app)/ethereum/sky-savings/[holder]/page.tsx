@@ -24,10 +24,11 @@ import { chainRead } from "@/lib/shared/position-read";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
-import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
+import { lookUpEnsAddress } from "@/lib/ens/resolve-ens";
 import { loadSkyPosition } from "@/lib/sky-savings/position-page-data";
 import { readSkyFixture, skyFixturePath } from "@/lib/sky-savings/position-page-fixture";
-import { skyPositionHref } from "@/lib/sky-savings/constants";
+import { SKY_BASE_PATH, skyPositionHref } from "@/lib/sky-savings/constants";
+import { RouteNotFound } from "@/components/shared/route-not-found";
 import { skyDaysFromEvents } from "@/lib/sky-savings/flows";
 import { gateRefusal } from "@/lib/sky-savings/types";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
@@ -61,8 +62,20 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   const typed = decodeURIComponent(raw).trim();
   if (!ADDRESS.test(typed)) {
     if (typed.toLowerCase().endsWith(".eth")) {
-      const address = await resolveEnsAddress(typed);
+      const { address, failed } = await lookUpEnsAddress(typed);
       if (address) redirect(skyPositionHref(address));
+      // A lookup that did not answer cannot say the name holds no sUSDS.
+      if (failed)
+        return (
+          <RouteNotFound
+            session="sky-savings"
+            heading="This name could not be looked up just now"
+            backHref={SKY_BASE_PATH}
+            backLabel="Browse Sky Savings positions"
+          >
+            ENS did not answer for {typed}. Reloading the page asks again.
+          </RouteNotFound>
+        );
     }
     notFound();
   }

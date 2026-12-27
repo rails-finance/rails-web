@@ -50,4 +50,7 @@ export const PROV_PREFERENCE_OFF: Readonly<Record<string, string>> = {
   "/sepolia/polaris/map/[address]": FROZEN,
   "/sepolia/polaris/peth/[address]": FROZEN,
   "/sepolia/polaris/peth/[address]/event/[eventId]": FROZEN,
+  "/sepolia/polaris-testnet/map/[address]": FROZEN,
+  "/sepolia/polaris-testnet/peth/[address]": FROZEN,
+  "/sepolia/polaris-testnet/peth/[address]/event/[eventId]": FROZEN,
 };

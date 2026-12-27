@@ -118,6 +118,14 @@ const RAY = BigInt(10) ** BigInt(27);
 /** What the Vat says the vault owes: art (wad) × rate (ray) ÷ 1e27, in wad. */
 const owed = (art: bigint, rate: bigint): bigint => (art * rate) / RAY;
 
+/** The debt a row added or cleared, signed, in wad; null with no rate at its
+ *  block. */
+function debtMoved(artAfter: bigint | null, dart: bigint, rateRay: string | null | undefined): bigint | null {
+  if (artAfter == null || rateRay == null) return null;
+  const rate = BigInt(rateRay);
+  return rate > ZERO ? owed(artAfter, rate) - owed(artAfter - dart, rate) : null;
+}
+
 /** The row's debt in the debt token (DAI, or USDS on a LockStake urn): after
  *  the event, the change it made, and the stability fee accrued since the
  *  urn's previous row. Every figure is art × rate at a block, so it matches
@@ -131,13 +139,13 @@ function debtFigures(
   rateRay: string | null | undefined,
   prevRateRay: string | null | undefined,
 ): { debtAfter?: string; debtChange?: string; interestSincePrevious?: string } {
-  if (artAfter == null || rateRay == null) return {};
+  const change = debtMoved(artAfter, dart, rateRay);
+  if (artAfter == null || rateRay == null || change == null) return {};
   const rate = BigInt(rateRay);
-  if (rate <= ZERO) return {};
   const artBefore = artAfter - dart;
   const out: { debtAfter?: string; debtChange?: string; interestSincePrevious?: string } = {
     debtAfter: fmtWad(owed(artAfter, rate)),
-    debtChange: fmtWad(owed(artAfter, rate) - owed(artBefore, rate)),
+    debtChange: fmtWad(change),
   };
   if (prevRateRay != null && artBefore > ZERO) {
     const interest = owed(artBefore, rate) - owed(artBefore, BigInt(prevRateRay));
@@ -184,7 +192,17 @@ function labelFor(
   return { actionType: "frob", actionLabel: label };
 }
 
-function flowsFor(dink: bigint, dart: bigint, collateralSymbol: string, ilk: string): AssetFlow[] {
+/** What a row moved. Its debt is the DAI (or USDS) owed that it added or
+ *  cleared, `debtChange`; `dart` is that debt before the stability fee, which
+ *  no reader of a flow may state as DAI. With no rate at the block the amount
+ *  is not known, and the flow says so. */
+function flowsFor(
+  dink: bigint,
+  dart: bigint,
+  debtChange: bigint | null,
+  collateralSymbol: string,
+  ilk: string,
+): AssetFlow[] {
   const flows: AssetFlow[] = [];
   if (dink !== ZERO) {
     const mag = dink < ZERO ? -dink : dink;
@@ -201,7 +219,8 @@ function flowsFor(dink: bigint, dart: bigint, collateralSymbol: string, ilk: str
     // DAI for CdpManager vaults, USDS for LockStake urns — same Vat unit,
     // different join mints the ERC-20 (asset-catalog ilkDebtMeta).
     const debt = ilkDebtMeta(ilk);
-    const mag = dart < ZERO ? -dart : dart;
+    const moved = debtChange ?? dart;
+    const mag = moved < ZERO ? -moved : moved;
     flows.push({
       token: debt.address,
       tokenSymbol: debt.symbol,
@@ -209,6 +228,7 @@ function flowsFor(dink: bigint, dart: bigint, collateralSymbol: string, ilk: str
       amount: mag.toString(),
       amountFormatted: numWad(mag),
       direction: dart > ZERO ? "out" : "in",
+      ...(debtChange == null ? { decimalsUnread: true as const } : {}),
     });
   }
   return flows;
@@ -253,6 +273,7 @@ export function buildMakerTimeline(resp: RawMakerTimelineResponse): MakerTimelin
     const dink = BigInt(r.dink);
     const dart = BigInt(r.dart);
     const eventType: MakerDAOEventType = r.src;
+    const artAfter = r.art_after != null ? BigInt(r.art_after) : null;
     const isOpen = (r.is_open ?? (wholeHistory && idx === 0)) && eventType === "frob";
     const { actionType, actionLabel } = labelFor(eventType, dink, dart, isOpen, ilkDebtMeta(r.ilk).symbol);
     const sym = collateralSymbol ?? ilkToCollateralSymbol(r.ilk);
@@ -266,10 +287,10 @@ export function buildMakerTimeline(resp: RawMakerTimelineResponse): MakerTimelin
       dink: fmtWad(dink),
       dart: fmtWad(dart),
       inkAfter: r.ink_after != null ? fmtWad(BigInt(r.ink_after)) : undefined,
-      artAfter: r.art_after != null ? fmtWad(BigInt(r.art_after)) : undefined,
+      artAfter: artAfter != null ? fmtWad(artAfter) : undefined,
       rateAtBlock: r.rate_at_block ?? undefined,
       ...(r.prev_rate_at_block != null ? { previousRateAtBlock: r.prev_rate_at_block } : {}),
-      ...debtFigures(r.art_after != null ? BigInt(r.art_after) : null, dart, r.rate_at_block, r.prev_rate_at_block),
+      ...debtFigures(artAfter, dart, r.rate_at_block, r.prev_rate_at_block),
       isOpen,
       // The acting parties, present only on two-fact external frobs (the
       // route pre-filters). The card derives third-party marking from these.
@@ -303,7 +324,7 @@ export function buildMakerTimeline(resp: RawMakerTimelineResponse): MakerTimelin
       wallet,
       actionType,
       actionLabel,
-      flows: flowsFor(dink, dart, sym, r.ilk),
+      flows: flowsFor(dink, dart, debtMoved(artAfter, dart, r.rate_at_block), sym, r.ilk),
       etherscanUrl: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", r.tx_hash),
       context: { protocol: "makerdao", data: context },
     };

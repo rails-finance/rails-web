@@ -10,7 +10,7 @@
 // origin/preview 577e83d72 to capture fixtures/polaris-peth/shape1-before.json.
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { OnChain, OnEventPage } from "./family-links.providers.tsx";
 import { InTimeline } from "./spine-flank-caption.providers.tsx";
 import { PETH_NAMES, PolarisPethEventCard } from "@/components/protocol/polaris/polaris-peth-event-card";

@@ -13,6 +13,7 @@
 // alone, in its pinned mode, as the CDP page does; an operation older than the
 // rows the page holds is not found there.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useParams } from "next/navigation";
 import { FlowHuesContext, PAID_IN_HUES } from "@/components/shared/lifetime-flows-tip";
@@ -42,10 +43,11 @@ import {
   PolarisDepositFlowsNote,
   polarisDepositFlowsContent,
 } from "@/components/protocol/polaris/polaris-sp-loan-flows-note";
+import { spActNoun } from "@/lib/polaris/sp-event-prose";
 import { PolarisDepositSinceTouchRow } from "@/components/protocol/polaris/polaris-sp-loan-since-touch";
 import { fetchPolarisDepositChain, type PolarisDepositChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { big, depositLifetime, depositNow, depositNowFromChain, units } from "@/lib/polaris/sp-loan-math";
@@ -80,6 +82,7 @@ export default function DepositView({
   initial: PolarisDepositTimelineResponse | null;
 }) {
   const stable = POLARIS_MARKET_CONFIG[market].stable;
+  const deployment = usePolarisDeployment();
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [chain, setChain] = useState<PolarisDepositChain | null>(null);
@@ -92,7 +95,7 @@ export default function DepositView({
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readPolarisSpLoans<PolarisDepositTimelineResponse>("stability-pool/timeline", {
+    readPolarisSpLoans<PolarisDepositTimelineResponse>(deployment, "stability-pool/timeline", {
       market,
       id: tokenId,
       order: "desc",
@@ -103,7 +106,7 @@ export default function DepositView({
     return () => {
       cancelled = true;
     };
-  }, [initial, market, tokenId]);
+  }, [initial, deployment, market, tokenId]);
 
   const row = data?.position ?? null;
   const open = row?.status === "open";
@@ -116,14 +119,14 @@ export default function DepositView({
       return;
     }
     let cancelled = false;
-    fetchPolarisDepositChain(market, tokenId)
+    fetchPolarisDepositChain(deployment, market, tokenId)
       .then((c) => !cancelled && !c.chainStale && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
       cancelled = true;
     };
-  }, [open, market, tokenId]);
+  }, [open, deployment, market, tokenId]);
 
   // The whole life, oldest first: the first read where it held every row,
   // else one read of up to WHOLE_LIFE_READ; past that, the day rows.
@@ -137,7 +140,7 @@ export default function DepositView({
     if (firstRows == null || firstWhole) return;
     if (total > WHOLE_LIFE_READ) {
       let cancelled = false;
-      readPolarisSpLoans<PolarisDepositDaysResponse>("stability-pool/flows/daily", { market, id: tokenId })
+      readPolarisSpLoans<PolarisDepositDaysResponse>(deployment, "stability-pool/flows/daily", { market, id: tokenId })
         .then((d) => {
           if (cancelled) return;
           setLifeDays(d.days);
@@ -149,7 +152,7 @@ export default function DepositView({
       };
     }
     let cancelled = false;
-    readPolarisSpLoans<PolarisDepositTimelineResponse>("stability-pool/timeline", {
+    readPolarisSpLoans<PolarisDepositTimelineResponse>(deployment, "stability-pool/timeline", {
       market,
       id: tokenId,
       order: "asc",
@@ -164,7 +167,7 @@ export default function DepositView({
     return () => {
       cancelled = true;
     };
-  }, [firstRows, firstWhole, total, market, tokenId]);
+  }, [firstRows, firstWhole, total, deployment, market, tokenId]);
   const wholeAsc = useMemo(
     () => (firstWhole && firstRows ? [...firstRows].reverse() : lifeRows),
     [firstWhole, firstRows, lifeRows],
@@ -283,13 +286,14 @@ export default function DepositView({
               owner={{
                 wallet: holder,
                 pending: !chainSettled,
-                trail: polarisTrail(holder),
-                href: holder ? `${POLARIS_SP_PATH}?q=${holder}` : undefined,
+                trail: polarisTrail(deployment, holder),
+                href: holder ? `${polarisPaths(deployment).deposits}?q=${holder}` : undefined,
                 menuItems: polarisOwnerMenuItems(
+                  deployment,
                   holder,
                   holder
                     ? {
-                        href: `${POLARIS_SP_PATH}?q=${holder}`,
+                        href: `${polarisPaths(deployment).deposits}?q=${holder}`,
                         title: "Earn Pool deposits",
                         subtitle: "The deposits this wallet holds",
                       }
@@ -303,7 +307,7 @@ export default function DepositView({
                     )
                   : undefined,
               }}
-              fallbackHref={POLARIS_SP_PATH}
+              fallbackHref={polarisPaths(deployment).deposits}
               assets={stripAssets}
               closed={!open}
               tools={false}
@@ -381,12 +385,19 @@ export default function DepositView({
                           toAt={chain.blockTimestamp}
                           headBlock={chain.blockNumber}
                           sinceOpen={sinceOpen}
+                          act={spActNoun(lastTouch)}
                         />
                       )
                     : undefined
                 }
                 eventPage={(slot) =>
-                  polarisDepositEventPage({ ...slot, market, tokenId, holder, row: rowById.get(slot.event.id) })
+                  polarisDepositEventPage(deployment, {
+                    ...slot,
+                    market,
+                    tokenId,
+                    holder,
+                    row: rowById.get(slot.event.id),
+                  })
                 }
                 renderCard={(event, meta) => {
                   const r = rowById.get(event.id);

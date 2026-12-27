@@ -47,6 +47,7 @@ try {
         'export { fetchSpPage as fetchV1SpPage, SP_LIST_DEFAULTS as V1_SP_DEFAULTS } from "@/lib/liquity-v1/sp-listing";',
         'export { fetchStakePage, ST_LIST_DEFAULTS } from "@/lib/liquity-v1/staking-listing";',
         'export { fetchSpPage as fetchV2SpPage, SP_LIST_DEFAULTS as V2_SP_DEFAULTS } from "@/lib/liquity-v2/sp-listing";',
+        'export { POLARIS_2026_08 } from "@/lib/polaris/deployments";',
         'export { fetchDepositPage, fetchLoanPage, DEPOSIT_LIST_DEFAULTS, LOAN_LIST_DEFAULTS } from "@/lib/polaris/sp-loan-listing";',
         'export { rosterWalletKind, rosterWalletHref, vaultMatchesQuery } from "@/lib/vaults/roster-wallet";',
       ].join("\n"),
@@ -224,14 +225,14 @@ const FAMILIES = [
     path: null,
     param: "wallet",
     defaults: () => m.LOAN_LIST_DEFAULTS,
-    page: (f, h = {}) => m.fetchLoanPage(f, 1, h),
+    page: (f, h = {}) => m.fetchLoanPage(m.POLARIS_2026_08, f, 1, h),
   },
   {
     name: "Polaris deposits",
     path: null,
     param: "wallet",
     defaults: () => m.DEPOSIT_LIST_DEFAULTS,
-    page: (f, h = {}) => m.fetchDepositPage(f, 1, h),
+    page: (f, h = {}) => m.fetchDepositPage(m.POLARIS_2026_08, f, 1, h),
   },
 ];
 

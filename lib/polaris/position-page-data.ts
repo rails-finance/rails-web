@@ -10,6 +10,7 @@
 // explicit PENDING state — the loader returning nothing puts the client back
 // exactly where it was.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { cache } from "react";
 import { loadPositionTail } from "@/lib/shared/position-tail-page-data";
 import { fetchPolarisPositionSummary } from "@/lib/api/fetch-polaris-positions";
@@ -52,9 +53,9 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
  * fabricated id; if that ever matters, memoise the verdict per (market, id)
  * the way the market board is memoised in lib/sources/chain/polaris-position.
  */
-async function neverMinted(market: PolarisMarket, cdpId: string): Promise<boolean> {
+async function neverMinted(d: PolarisDeployment, market: PolarisMarket, cdpId: string): Promise<boolean> {
   try {
-    const chain = await loadPolarisPositionFromChain(market, cdpId);
+    const chain = await loadPolarisPositionFromChain(d, market, cdpId);
     if (chain.chainStale) return false;
     return !chain.isOpen && chain.entireColl === 0 && chain.entireDebt === 0 && chain.owner == null;
   } catch {
@@ -64,7 +65,7 @@ async function neverMinted(market: PolarisMarket, cdpId: string): Promise<boolea
   }
 }
 
-export const loadPolarisPositionTail = cache(async (market: PolarisMarket, cdpId: string) => {
+export const loadPolarisPositionTail = cache(async (d: PolarisDeployment, market: PolarisMarket, cdpId: string) => {
   // The shared loader cannot distinguish the index's 404 from its 500 — both
   // reject, and both become the empty tail. So the 404 is caught HERE and
   // recorded, and an empty history is handed on in its place; every other
@@ -72,10 +73,10 @@ export const loadPolarisPositionTail = cache(async (market: PolarisMarket, cdpId
   let timelineMissing = false;
   const tail = await loadPositionTail<PolarisPositionSummary | null>({
     label: "polaris",
-    readPositions: (baseUrl, headers) => fetchPolarisPositionSummary(market, cdpId, baseUrl, headers),
+    readPositions: (baseUrl, headers) => fetchPolarisPositionSummary(d, market, cdpId, baseUrl, headers),
     readTimeline: async (baseUrl, headers) => {
       try {
-        return await fetchPolarisTimeline(market, cdpId, { baseUrl, headers });
+        return await fetchPolarisTimeline(d, market, cdpId, { baseUrl, headers });
       } catch (err) {
         if (err instanceof PolarisTimelineHttpError && err.status === 404) {
           timelineMissing = true;
@@ -86,7 +87,7 @@ export const loadPolarisPositionTail = cache(async (market: PolarisMarket, cdpId
     },
   });
   if (timelineMissing) {
-    const missing = tail.positions == null && (await neverMinted(market, cdpId));
+    const missing = tail.positions == null && (await neverMinted(d, market, cdpId));
     // Not a 404, so this is a real CDP the index has not caught up with — a
     // mint from the last few minutes. Hand back the UNSEEDED tail the page
     // received for it before this rule existed: `events: null` is what puts

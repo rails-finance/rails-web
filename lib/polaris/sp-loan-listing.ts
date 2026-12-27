@@ -10,6 +10,7 @@
 // it on All. Deposit and Gain sorts appear once a market is
 // chosen: the two pools' deposits are different tokens.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { RECENT_ACTIVITY_LABEL, type SortOption } from "@/components/shared/filter-bar/sort-control";
 import type { BaseListFilters, SerializableDimension } from "@/lib/shared/list-filter";
@@ -160,6 +161,7 @@ async function holderOf(q: string, hop: Hop): Promise<string | undefined | null>
 }
 
 export async function fetchDepositPage(
+  d: PolarisDeployment,
   filters: PolarisDepositFilters,
   page: number,
   hop: Hop = {},
@@ -195,6 +197,7 @@ export async function fetchDepositPage(
   const answers = await Promise.all(
     markets.map((m) =>
       readPolarisSpLoans<PolarisDepositListResponse>(
+        d,
         "stability-pool",
         { ...params, market: m, id: parsed.cdpId },
         opts,
@@ -208,6 +211,7 @@ export async function fetchDepositPage(
 }
 
 export async function fetchLoanPage(
+  d: PolarisDeployment,
   filters: PolarisLoanFilters,
   page: number,
   hop: Hop = {},
@@ -218,6 +222,7 @@ export async function fetchLoanPage(
   const { minTx, maxTx } = transactionBounds(filters.tx);
   const limit = hop.limit ?? SP_LOAN_ITEMS_PER_PAGE;
   const r = await readPolarisSpLoans<PolarisLoanListResponse>(
+    d,
     "reserve-loans",
     {
       wallet,
