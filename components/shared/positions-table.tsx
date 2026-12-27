@@ -23,7 +23,6 @@
 
 import type { ReactNode } from "react";
 import {
-  DATA_TABLE_PILL,
   DataTable,
   DataTableBody,
   DataTableCell,
@@ -36,6 +35,7 @@ import { Facehash } from "@/components/shared/facehash";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
 import { MountedAge } from "@/components/shared/mounted-age";
+import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
 import { useEnsName } from "@/lib/ens/use-ens-names";
@@ -326,13 +326,13 @@ function Name({
         {name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word)}
       </DataTableRowLink>
       {pills.map((t) => (
-        <span
+        <PositionTag
           key={t.word}
           title={t.tip}
-          className={`${DATA_TABLE_PILL} ${t.word.length > SHORT_TAG ? "min-w-0 truncate lg:max-w-32" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
+          className={t.word.length > SHORT_TAG ? "min-w-0 truncate lg:max-w-32" : "shrink-0"}
         >
           {t.word}
-        </span>
+        </PositionTag>
       ))}
       {/* On a phone the status and the age close the first line, in place of their cells. */}
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 lg:hidden">

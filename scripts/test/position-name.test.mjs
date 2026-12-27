@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const {
+  headingTags,
   shortPositionId,
   headingPositionId,
   listingTagId,
@@ -191,4 +192,23 @@ test("a vault share reads by its share symbol (ui-jobs 862)", () => {
   assert.equal(summaryPositionCrumb(row(), w), "Holding");
   // The holder card's name gives the same crumb.
   assert.equal(positionCrumb(positionName({ market: "steakUSDC", noun: "Holding", id: w }), w), "steakUSDC");
+});
+
+test("a heading's tags: the listing's words and order, the noun said and not drawn", () => {
+  const W = "0x3df8000000000000000000000000000000006 7da".replace(" ", "");
+  const words = (parts, explorer) => headingTags(positionName(parts), W, explorer)?.map((t) => t.text) ?? null;
+  const long = "57228966341512061908985274207211512111162420314779418851212324383508694715833";
+  const [branch, id] = headingTags(positionName({ market: "WETH", noun: "Trove", id: long }), W, "liquity-v2");
+  assert.deepEqual(
+    [branch.text, id.text, id.wide, id.said, id.full],
+    ["WETH", "572289…5833", "5722896634…94715833", "Trove", long],
+  );
+  assert.deepEqual(words({ market: "ETH-A", noun: "Vault", id: 31951 }, "makerdao"), ["31951", "ETH-A"]);
+  assert.deepEqual(words({ market: "GOLDp", noun: "Position", id: 20 }, "polaris"), ["GOLDp", "ID 20"]);
+  // A deposit, and an ID with no market, keep their noun.
+  assert.deepEqual(words({ market: "GOLDp", noun: "Deposit", id: 7 }, "polaris"), ["GOLDp", "Deposit 7"]);
+  assert.deepEqual(words({ noun: "Loan", id: 123 }, "pwn"), ["Loan 123"]);
+  // An account keyed by the wallet is its market, and one word where it has none.
+  assert.deepEqual(words({ market: "Core", noun: "Position", id: W }, "aave-v3"), ["Core"]);
+  assert.equal(words({ noun: "Trove", id: W }, "liquity-v1"), null);
 });

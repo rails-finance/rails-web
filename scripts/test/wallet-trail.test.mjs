@@ -174,7 +174,7 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     // position is listed, not counted.
     assert.equal(liquity.elsewhere, "others");
     assert.equal(cdp.elsewhere, "all");
-    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDp · Position #93277"]);
+    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDpID 93277"]);
     assert.equal(cdp.back, 0, "the heading replaces Back");
     assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
     // Its one Aave V3 account opens; a protocol with several, the wallet's page there.
@@ -273,7 +273,7 @@ test("a first view's row reads its name by the card's rule: the same segments, n
     const trove = await after("liquity-first");
     assert.deepEqual(trove, await after("liquity"));
     // The markup holds both cuts; the page shows one, by its width.
-    assert.match(trove[0], /^WETH · \d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
+    assert.match(trove[0], /^WETH\d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
     assert.deepEqual(await after("aave-first"), await after("aave"));
     assert.deepEqual(await after("aave-first"), ["Core"]);
     // Sky's card and first view name the account by its savings token.
@@ -305,7 +305,7 @@ test("an event page's heading names its position from the page's own read, linke
     const { TROVE } = await import("./wallet-trail.cases.ts");
     const W = TRAIL_WALLET;
     assert.deepEqual((await heading("event-trove")).out, [
-      "WETH · 224125…27592241250000…00002759",
+      "WETH · Trove 224125…27592241250000…00002759",
       `/base/basedollar/weth/${TROVE}`,
     ]);
     // The loan is kept, the list's order is not.

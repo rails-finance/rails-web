@@ -118,6 +118,44 @@ export function positionSegments(name: PositionName, wallet: string, chainName?:
   return name.market ? [name.market, head] : [head];
 }
 
+/** What a heading's tag reads: its words, the noun a screen reader hears before
+ *  them, the whole ID where the words are a cut of it. */
+export interface HeadingTag {
+  part: "market" | "id";
+  /** The noun, said and not drawn. */
+  said?: string;
+  text: string;
+  /** From 768px, the longer form of an ID (`headingPositionId`). */
+  wide?: string;
+  full: string;
+}
+
+/** The explorers whose listing tags the ID before the market. */
+const ID_FIRST = new Set(["makerdao", "fluid", "fx", "frankencoin"]);
+/** What an explorer's listing writes before the ID. */
+const ID_LEAD: Record<string, string> = { polaris: "ID ", "polaris-testnet": "ID " };
+
+/** The position's name as its heading tags it, in the listing's words and order:
+ *  the market, and the ID without "#" or its noun. An ID with no market keeps its
+ *  noun ("Loan 123"), and so does a deposit, whose IDs are not its explorer's
+ *  positions' ("GOLDp", "Deposit 7"). Null where the name is one word no listing
+ *  tags: a pool's only account, or a wallet's one Trove. */
+export function headingTags(name: PositionName, wallet: string, explorer?: string): HeadingTag[] | null {
+  const market: HeadingTag[] = name.market ? [{ part: "market", text: name.market, full: name.market }] : [];
+  if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase()) return market.length ? market : null;
+  const bare = (s: string) => s.replace(/^#/, "");
+  const drawn = !name.market || name.noun === "Deposit";
+  const lead = drawn ? `${name.noun} ` : (ID_LEAD[explorer ?? ""] ?? "");
+  const id: HeadingTag = {
+    part: "id",
+    ...(drawn ? {} : { said: name.noun }),
+    text: lead + bare(name.id),
+    ...(name.full ? { wide: lead + bare(headingPositionId(name.full)) } : {}),
+    full: name.full ?? bare(name.id),
+  };
+  return ID_FIRST.has(explorer ?? "") ? [id, ...market] : [...market, id];
+}
+
 /** A wallet summary row's crumb in the trail's protocol menu (H13.5; ui-jobs
  *  856): `positionCrumb` from the row's market, its family's noun and the id
  *  its `positionId` holds besides the market. An id that holds the wallet

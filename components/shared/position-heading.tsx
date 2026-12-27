@@ -22,7 +22,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Tipped } from "@/components/shared/first-view/first-view";
@@ -38,13 +38,14 @@ import type { SessionProtocol } from "@/lib/shared/sessions";
 import { positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import {
-  headingPositionId,
-  type PositionName,
+  headingTags,
+  type HeadingTag,
   positionCrumb,
   positionName,
   positionSegments,
 } from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
+import { PositionTag } from "@/components/shared/position-tag";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { PanelGroup } from "@/components/shared/heading-panel";
 import { ElsewhereRows } from "@/components/shared/elsewhere-rows";
@@ -179,18 +180,45 @@ export type HeadingPosition =
   | "reading"
   | null;
 
-/** A piece of the name that ends in its id: the short form on a phone, the
- *  longer one from 768px (`headingPositionId`), the whole id on hover. */
-function HeadingId({ text, name }: { text: string; name: PositionName }) {
-  if (!name.full || !text.endsWith(name.id)) return <>{text}</>;
-  const lead = text.slice(0, -name.id.length);
+/** A position's tags in its heading, as the listing draws them (Miles, 27 Dec
+ *  2026): the row's 13px text, down to the listing's 11px as the heading sticks. An
+ *  ID is its short form on a phone, the longer one from 768px, the whole on hover.
+ *  `tip` wraps a tag's words in what explains them; `linked`, a link's hover. */
+function HeadingTags({
+  tags,
+  linked = false,
+  tip = (_, words) => words,
+}: {
+  tags: HeadingTag[];
+  linked?: boolean;
+  tip?: (tag: HeadingTag, words: ReactNode) => ReactNode;
+}) {
   return (
-    <span title={name.full}>
-      {lead}
-      <span className="md:hidden">{name.id}</span>
-      <span className="max-md:hidden" data-heading-id="">
-        {headingPositionId(name.full)}
-      </span>
+    <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      {tags.map((t, i) => (
+        <PositionTag
+          key={t.part}
+          size="text-[length:calc(13px-2px*var(--stack-met,0))] leading-4"
+          className={`min-w-0 [overflow-wrap:anywhere] ${linked ? "transition-colors group-hover/position:bg-rb-300 dark:group-hover/position:bg-white/15" : ""}`}
+          title={t.full}
+          data-heading-tag={t.part}
+        >
+          {(i > 0 || t.said) && <span className="sr-only">{`${i > 0 ? " · " : ""}${t.said ? `${t.said} ` : ""}`}</span>}
+          {tip(
+            t,
+            t.wide ? (
+              <>
+                <span className="md:hidden">{t.text}</span>
+                <span className="max-md:hidden" data-heading-id="">
+                  {t.wide}
+                </span>
+              </>
+            ) : (
+              t.text
+            ),
+          )}
+        </PositionTag>
+      ))}
     </span>
   );
 }
@@ -207,9 +235,10 @@ function eventTitle(
     id: position.id ?? p.wallet,
   });
   const query = subjectQueryOf(p.search);
+  const tags = headingTags(name, p.wallet, p.session);
   return {
     kind: "event",
-    text: <HeadingId text={positionCrumb(name, p.wallet, p.chainName)} name={name} />,
+    text: tags ? <HeadingTags tags={tags} linked /> : positionCrumb(name, p.wallet, p.chainName),
     href: `${positionPathOf(p.pathname)}${query ? `?${query}` : ""}`,
   };
 }
@@ -260,22 +289,23 @@ export function usePositionHeading({
   const named = words ? words.name : card?.name;
   const chainName = words ? (entry ? chainMeta(entry.chainId).name : undefined) : card?.chainName;
   const pieces = named && wallet ? positionSegments(named, wallet, chainName) : [];
-  const tipped = (s: string, i: number): ReactNode => {
-    if (words?.market && named?.market === s)
-      return (
+  const tags = named && wallet ? headingTags(named, wallet, session ?? entry?.id) : null;
+  const tipped = (tag: HeadingTag, shown: ReactNode): ReactNode => {
+    if (tag.part === "market")
+      return words?.market ? (
         <Tipped tip={words.market.tip} label={words.market.label}>
-          {s}
+          {shown}
         </Tipped>
+      ) : (
+        shown
       );
-    if (i !== pieces.length - 1 || !named || !s.endsWith(named.id)) return s;
     const tip = words?.id?.tip;
-    const full = named.full;
-    const shown = <HeadingId text={s} name={named} />;
+    const full = named?.full;
     return words?.id || full ? (
       // A press gives the whole id with the tip's words.
       <Tipped
         tip={full && !(typeof tip === "string" && tip.includes(full)) ? [tip, full].filter(Boolean).join(" ") : tip}
-        label={words?.id?.label ?? named.noun}
+        label={words?.id?.label ?? named!.noun}
       >
         {shown}
       </Tipped>
@@ -305,12 +335,7 @@ export function usePositionHeading({
             ? {
                 kind: "position",
                 said: pieces.join(HEADING_PROTOCOL.join),
-                text: pieces.map((s, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && HEADING_PROTOCOL.join}
-                    {tipped(s, i)}
-                  </Fragment>
-                )),
+                text: tags ? <HeadingTags tags={tags} tip={tipped} /> : pieces.join(HEADING_PROTOCOL.join),
                 menu: words
                   ? words.menu
                   : cardMenu && card
