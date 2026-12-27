@@ -193,7 +193,7 @@ export function usePublishPositionCardName(
 ): string {
   const store = useContext(PositionCardStripContext);
   const id = useId();
-  const text = name?.text;
+  const text = name && [name.text, name.term].join(" ");
   // Seeded in render: the heading renders above the card, so the server's
   // paint knows which card the trail names (ui-jobs 856).
   if (store && name && store.seed.name == null) store.seed.name = id;

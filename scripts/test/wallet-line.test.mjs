@@ -49,12 +49,6 @@ const protocolOf = (p) => {
 const menu = (positions, path) =>
   walletProtocolMenu(positions, (p) => rowIsPage(p.href, path, ""), protocolOf, DASHBOARD);
 
-test("the trigger counts every position, singular at one", () => {
-  const rows = [pos("aave-v3", "open", 1), pos("aave-v3", "closed", 2), pos("liquity-v2", "liquidated", 3)];
-  assert.equal(menu(rows, "/ethereum/aave-v3/1").trigger, "3 positions");
-  assert.equal(menu([pos("aave-v3", "closed", 2)], "/elsewhere").trigger, "1 position");
-});
-
 test("nothing besides the page's position draws nothing", () => {
   assert.equal(menu([], "/x"), null);
   assert.equal(menu([pos("aave-v3", "open", 1)], "/ethereum/aave-v3/1"), null);
@@ -137,7 +131,6 @@ test("a position with a null href is no page; its row links to the listing or th
   assert.equal(alone.pageCounted, true);
   assert.equal(alone.rows.find((r) => r.name === "Liquity V2").listing, `/ethereum/liquity-v2?q=${W}`);
   const unlisted = menu([noPage("morpho", 1)], "/x");
-  assert.equal(unlisted.trigger, "1 position");
   assert.equal(unlisted.rows[0].listing, DASHBOARD);
   assert.equal(unlisted.rows[0].page, false);
 });

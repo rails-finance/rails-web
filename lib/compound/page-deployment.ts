@@ -85,7 +85,7 @@ export interface CompoundPageDeployment {
   /** The card's receipts for a market, by whether its last row was read at
    *  the chain. */
   vocab: (baseAtChain: boolean) => CompoundTowerVocabulary;
-  /** The Compound V3 map the wallet heading's trail links (H13.5), by its
+  /** The Compound V3 map the heading's share menu links (C17), by its
    *  chain; unset, none. */
   railMap?: "base" | "arbitrum";
   /** The chain and capture the card's receipts name; Base leaves it unset. */

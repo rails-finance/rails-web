@@ -8,7 +8,12 @@ import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import { listingTagId } from "@/lib/shared/position-name";
-import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_REDEMPTIONS_OR_LIQUIDATIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 interface ForkTrove {
   id: string;
@@ -24,6 +29,8 @@ interface ForkTrove {
   owner: string | null;
   lastOwner: string | null;
   lastActivityAt: number;
+  txCount: number;
+  redemptionCount: number;
 }
 
 const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ symbol, address: null, amount }] : []);
@@ -79,6 +86,8 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
       of: (t) => (t.status === "open" ? { text: `${t.interestRate.toFixed(2)}%` } : null),
     },
     status: (t) => (fork.dormant(t) ? { ...POSITION_STATUS.dormant, word: dormant } : POSITION_STATUS[t.status]),
+    transactions: transactionCount((t) => t.txCount, NO_REDEMPTIONS_OR_LIQUIDATIONS),
+    redemptions: (t) => t.redemptionCount,
     pastLiquidations: { none: "A liquidation ends a Trove, so an open one has none.", standard: "S23" },
     lastActivity: (t) => t.lastActivityAt,
     changedSince: NO_LATER_EVENT,

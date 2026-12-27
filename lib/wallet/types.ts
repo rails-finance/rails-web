@@ -224,7 +224,7 @@ export interface WalletPosition {
    *  family (`vaultRootOfCensus`; ui-jobs 863): its wallet section and its
    *  `?vault=` view. Read through `vaultRootOf`. */
   vault?: string;
-  /** The market or branch the position sits in, for the risk tile and the
+  /** The market or branch the position sits in, for the
    *  History table ("Core", "WETH"). */
   market?: string;
   positionId: string;
@@ -253,21 +253,15 @@ export interface WalletPosition {
   /** The dollars' legs where they come from more than one source (a
    *  deposit's $1 face and its gain at a price feed): each a receipt row. */
   usdParts?: UsdPart[];
-  /** The family's own risk figure, for the tile. */
-  riskFigure?: { value: string; label: string };
+  /** How near the position is to liquidation, in its card's words: "Health
+   *  factor", "LTV". `limit` says where it can be liquidated. */
+  riskFigure?: { value: string; label: string; limit?: string };
   /** The family's own verdict that the position can be liquidated now
    *  (Compound's isLiquidatable, a health factor under 1). */
   liquidatable?: boolean;
   /** It can be liquidated and this page cannot say how close it is: it is
    *  named with the reason (lib/wallet/trove-shutdown.ts, `unstatedRiskLine`). */
   riskUnstated?: true;
-  /** The debt's yearly rate as a fraction, where the family has one, which
-   *  the Debt tile weights by `debtUsd`. A yearly rate the protocol stores is
-   *  handed as stored; a per-second rate is handed times the seconds in a
-   *  year, uncompounded. A family whose pages state a compounded rate hands
-   *  that: MakerDAO's fee, p^yr − 1 (ui-jobs 897); SparkLend's per-reserve
-   *  APY and Morpho's Borrow APY (ui-jobs 909). */
-  debtRate?: number;
   /** Collateral in dollars for the dust floor of the risk sort (open point
    *  5), where only a rank can be had: Morpho's collateral valued in a dollar
    *  stablecoin loan token. Ranks, never displayed. */
@@ -315,9 +309,7 @@ export interface WalletFamilyRead {
   error?: string;
   /** A listing read that did not answer (read-wallet.ts, readListingRows):
    *  the protocol's slug and what it would have read ("Liquity V1 Troves"). */
-  /** `total: false` where the read cannot hold a position the wallet total
-   *  needs: a fork's deposit read for a wallet holding nothing on that fork. */
-  unanswered?: { family: string; what: string; total?: false };
+  unanswered?: { family: string; what: string };
   /** Positions the family read and the page does not draw (a module's
    *  `drawLimit`): the protocol's slug and how many open and closed. */
   undrawn?: { family: string; open: number; closed: number };
@@ -348,15 +340,21 @@ export interface WalletRead {
    *  Protocol pill: a narrowed read still offers the others. `testnet`: every
    *  one of its rows and positions is on a testnet ("Include testnets", ui-jobs 952). */
   held: { slug: string; name: string; positions: number; testnet: boolean }[];
-  /** Every counted position of the wallet as the heading's trail reads it
-   *  (H13.4; ui-jobs 856), whatever protocol the read is narrowed to: the
+  /** Every counted position of the wallet as the heading's menu reads it
+   *  (H13.2; ui-jobs 856), whatever protocol the read is narrowed to: the
    *  /summary route's positions, by the same rule (`countsFromSummary`),
    *  then each position read at visit (`trailWithVisited`), so the
    *  dashboard counts the cards it draws. The position pages count the
    *  stored positions alone. */
   trail?: WalletCountsPosition[];
+  /** The reads the trail is missing, whatever protocol the read is narrowed
+   *  to: the heading's panel names them. */
+  trailPartial?: string[];
+  /** The read chose `protocol`, the first in the heading's panel, and `vault`
+   *  where that is one vault protocol's shares. */
+  chosen?: { vault?: string };
   /** The listing reads that did not answer, by what they read: the answer
-   *  is part of the wallet, states no wallet total and is not kept. */
+   *  is part of the wallet and is not kept. */
   partial?: string[];
 }
 

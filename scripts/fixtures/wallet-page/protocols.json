@@ -1,0 +1,3548 @@
+{
+  "_note": "Made-up positions of one wallet, a protocol at a time, for the tables its page draws. No figure is a real account's.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "status": "open",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "core",
+            "status": "open",
+            "chainHfStale": true,
+            "supplyAssetCount": 2,
+            "debtAssetCount": 2,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1798142378,
+            "lastBlockNumber": 26702300,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 1,
+            "lastLiquidationAt": null,
+            "txCount": 15,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "120000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "25000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "210000000000"
+              },
+              {
+                "symbol": "GHO",
+                "address": "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f",
+                "decimals": 18,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "31000000000000000000000"
+              }
+            ],
+            "peakReserves": [],
+            "priceByAddress": {
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceBlock": 26723900,
+            "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Core",
+        "collateralUsd": 396000,
+        "debtUsd": 241000,
+        "usdSource": "Aave V3 Core oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.36",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.26470588235294124,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:prime",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=prime",
+        "status": "open",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "prime",
+            "status": "open",
+            "chainHfStale": true,
+            "supplyAssetCount": 1,
+            "debtAssetCount": 1,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1797623978,
+            "lastBlockNumber": 26659100,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "txCount": 21,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [
+              {
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "supplyBalanceRaw": "40000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "42500000000000000000"
+              }
+            ],
+            "peakReserves": [],
+            "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceBlock": 26723900,
+            "notCollateral": []
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Prime",
+        "collateralUsd": 162400,
+        "debtUsd": 140250,
+        "usdSource": "Aave V3 Core oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "0.98",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": -0.020408163265306145,
+        "liquidatable": true
+      },
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:etherfi",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=etherfi",
+        "status": "closed",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "etherfi",
+            "status": "closed",
+            "chainHfStale": true,
+            "supplyAssetCount": 0,
+            "debtAssetCount": 0,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": null,
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1786305578,
+            "lastBlockNumber": 25715900,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "txCount": 152,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [],
+            "peakReserves": [
+              {
+                "symbol": "weETH",
+                "address": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+                "decimals": 18,
+                "supplyBalanceRaw": "310000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "400000000000"
+              }
+            ],
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580
+            },
+            "priceBlock": 26723900,
+            "notCollateral": []
+          }
+        },
+        "headRead": "none",
+        "market": "EtherFi",
+        "history": {
+          "closedAt": 1786305578,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+            "marketLabel": "wstETH / USDC",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "wstETH",
+            "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 85,
+              "amountRaw": "85000000000000000000"
+            },
+            "borrowed": {
+              "amount": 214000,
+              "amountRaw": "214000000000"
+            },
+            "currentDebt": {
+              "amount": 214000
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1798055978,
+              "txCount": 7,
+              "eventCount": 8
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / USDC",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "62.0%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 86.0%."
+        },
+        "buffer": 0.2790697674418604,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+            "marketLabel": "WBTC / USDT",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "WBTC",
+            "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+            "loanSymbol": "USDT",
+            "loanToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "collateral": {
+              "amount": 4.2,
+              "amountRaw": "420000000"
+            },
+            "borrowed": {
+              "amount": 361000,
+              "amountRaw": "361000000000"
+            },
+            "currentDebt": {
+              "amount": 361000
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1798315178,
+              "txCount": 4,
+              "eventCount": 5
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC / USDT",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "87.7%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 86.0%."
+        },
+        "buffer": -0.019767441860465196,
+        "liquidatable": true
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "6464646464646464646464646464646464646464646464646464646464646464",
+            "marketLabel": "sUSDe / USDC",
+            "lltv": 0.915,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "sUSDe",
+            "collateralToken": "0x9d39a5de30e57443bff2a8307a4256c8797a3497",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "borrowed": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "currentDebt": {
+              "amount": 0
+            },
+            "borrowSharesRaw": "0",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1795809578,
+              "txCount": 33,
+              "eventCount": 34
+            },
+            "supply": {
+              "amount": 52000,
+              "index": {
+                "atHead": true,
+                "readAt": null
+              }
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "sUSDe / USDC",
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a",
+            "marketLabel": "cbBTC / USDC",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "cbBTC",
+            "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 1.1,
+              "amountRaw": "110000000"
+            },
+            "borrowed": {
+              "amount": 40250,
+              "amountRaw": "40250000000"
+            },
+            "currentDebt": {
+              "amount": 40250
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1797883178,
+              "txCount": 9,
+              "eventCount": 10
+            }
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "cbBTC / USDC"
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "xc5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "liquidated",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+            "marketLabel": "weETH / WETH",
+            "lltv": 0.945,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "weETH",
+            "collateralToken": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+            "loanSymbol": "WETH",
+            "loanToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "borrowed": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "currentDebt": {
+              "amount": 0
+            },
+            "borrowSharesRaw": "0",
+            "peak": {
+              "collateral": 210,
+              "borrowed": 188
+            },
+            "status": "liquidated",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1790193578,
+              "txCount": 98,
+              "eventCount": 99
+            }
+          }
+        },
+        "headRead": "none",
+        "market": "weETH / WETH",
+        "history": {
+          "closedAt": 1790193578,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:main",
+        "href": "/ethereum/aave-v4/main/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Main",
+            "spoke": "0x1111111111111111111111111111111111111111",
+            "status": "open",
+            "chainHfStale": false,
+            "healthFactor": 2.14,
+            "reserves": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "60000000000000000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 3300,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "supplyBalanceRaw": "12000000000000000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 4060,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "92000000000",
+                "usdPrice": 1,
+                "priceBlock": 26723860
+              }
+            ],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1798228778
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "market": "Main",
+        "collateralUsd": 246720,
+        "debtUsd": 92000,
+        "usdSource": "Aave V4 oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723860,
+        "riskFigure": {
+          "value": "2.14",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.5327102803738317,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:bluechip",
+        "href": "/ethereum/aave-v4/bluechip/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Bluechip",
+            "spoke": "0x1212121212121212121212121212121212121212",
+            "status": "open",
+            "chainHfStale": false,
+            "healthFactor": 1.09,
+            "reserves": [
+              {
+                "symbol": "cbBTC",
+                "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+                "decimals": 8,
+                "supplyBalanceRaw": "150000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 98000,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "USDT",
+                "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "101000000000",
+                "usdPrice": 1,
+                "priceBlock": 26723860
+              }
+            ],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797364778
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "market": "Bluechip",
+        "collateralUsd": 147000.0,
+        "debtUsd": 101000,
+        "usdSource": "Aave V4 oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723860,
+        "riskFigure": {
+          "value": "1.09",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.0825688073394496,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:ethena",
+        "href": "/ethereum/aave-v4/ethena/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Ethena",
+            "spoke": "0x1313131313131313131313131313131313131313",
+            "status": "closed",
+            "chainHfStale": false,
+            "healthFactor": null,
+            "reserves": [],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1792353578
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "none",
+        "market": "Ethena",
+        "history": {
+          "closedAt": 1792353578,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0xc3d688b66703497daa19211eedff47f25384cdc3:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cUSDCv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cUSDCv3",
+            "marketLabel": "cUSDCv3",
+            "comet": "0xc3d688b66703497daa19211eedff47f25384cdc3",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "base": {
+              "symbol": "USDC",
+              "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount": 182000,
+              "amountRaw": "182000000000"
+            },
+            "side": "borrow",
+            "current": {
+              "amount": -182000,
+              "side": "borrow",
+              "block": 26723870
+            },
+            "collateral": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "amount": 70
+              },
+              {
+                "symbol": "WBTC",
+                "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+                "amount": 0.9
+              }
+            ],
+            "peak": {
+              "collateral": [],
+              "lentBase": 0,
+              "borrowedBase": 0
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1797969578,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 98000
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "cUSDCv3",
+        "collateralUsd": 319200,
+        "debtUsd": 182000,
+        "usdSource": "Compound V3 Comet prices",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.44",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.3055555555555556,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0xa17581a9e3356d9a858b789d68b4d866e593ae94:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cWETHv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cWETHv3",
+            "marketLabel": "cWETHv3",
+            "comet": "0xa17581a9e3356d9a858b789d68b4d866e593ae94",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "base": {
+              "symbol": "WETH",
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount": 14.2,
+              "amountRaw": "14200000000000000000"
+            },
+            "side": "lend",
+            "current": {
+              "amount": 14.2,
+              "side": "lend",
+              "block": 26723870
+            },
+            "collateral": [],
+            "peak": {
+              "collateral": [],
+              "lentBase": 0,
+              "borrowedBase": 0
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1795550378,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "cWETHv3",
+        "collateralUsd": 0,
+        "debtUsd": 0,
+        "usdSource": "Compound V3 Comet prices",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cUSDTv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cUSDTv3",
+            "marketLabel": "cUSDTv3",
+            "comet": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "base": {
+              "symbol": "USDT",
+              "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "side": "flat",
+            "current": null,
+            "collateral": [],
+            "peak": {
+              "collateral": [
+                {
+                  "symbol": "wstETH",
+                  "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                  "amount": 55
+                }
+              ],
+              "lentBase": 0,
+              "borrowedBase": 120000
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1781121578,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xdac17f958d2ee523a2206206994597c13d831ec7": 1
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "none",
+        "market": "cUSDTv3",
+        "history": {
+          "closedAt": 1781121578,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "compound-v2",
+        "familyName": "Compound V2",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v2/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "compound-v2",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "ceth",
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "amount": 31,
+                "current": 31,
+                "tokens": true,
+                "rateBlock": 26723900
+              }
+            ],
+            "borrows": [
+              {
+                "market": "cdai",
+                "symbol": "DAI",
+                "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+                "decimals": 18,
+                "amount": 40100,
+                "current": 40100,
+                "tokens": true
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 1,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "collateralUsd": 102300,
+        "debtUsd": 40100,
+        "usdSource": "Compound V2 Comptroller's oracle, debt at the wallet's last event in each market",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "spark",
+        "familyName": "SparkLend",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/spark/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "spark",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "wsteth",
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "amount": 95,
+                "current": 95,
+                "tokens": true,
+                "rateBlock": 26723900
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 12000,
+                "current": 12000,
+                "tokens": true,
+                "rateBlock": 26723900
+              }
+            ],
+            "borrows": [
+              {
+                "market": "dai",
+                "symbol": "DAI",
+                "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+                "decimals": 18,
+                "amount": 187000,
+                "current": 187000,
+                "tokens": true
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "notCollateral": [],
+            "chainHfStale": true
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 397700,
+        "debtUsd": 187000,
+        "usdSource": "SparkLend oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.69",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.40828402366863903,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "9412",
+        "href": "/ethereum/fluid/9412",
+        "status": "open",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "9412",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": "wstETH",
+            "borrowSymbol": "USDC",
+            "supplyPoolPair": null,
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "64.2",
+            "debtNet": "131400",
+            "settled": {
+              "supply": "64.2",
+              "borrow": "131400",
+              "updatedBlock": 26723880
+            },
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797883178,
+            "peakCol": "0",
+            "peakDebt": "0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / USDC",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "50.4%",
+          "label": "Debt to collateral ratio",
+          "limit": "Can be liquidated above 85.0%."
+        },
+        "buffer": 0.4070588235294117,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "17243",
+        "href": "/ethereum/fluid/17243",
+        "status": "open",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "17243",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": null,
+            "borrowSymbol": "USDT",
+            "supplyPoolPair": ["wstETH", "WETH"],
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "18.75",
+            "debtNet": "47100",
+            "settled": {
+              "supply": "18.75",
+              "borrow": "47100",
+              "updatedBlock": 26723880
+            },
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1798228778,
+            "peakCol": "0",
+            "peakDebt": "0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "None / USDT",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "87.1%",
+          "label": "Debt to collateral ratio",
+          "limit": "Can be liquidated above 95.0%."
+        },
+        "buffer": 0.0831578947368421,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "6120",
+        "href": "/ethereum/fluid/6120",
+        "status": "closed",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "6120",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": "WBTC",
+            "borrowSymbol": "USDC",
+            "supplyPoolPair": null,
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "0",
+            "debtNet": "0",
+            "settled": null,
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1788206378,
+            "peakCol": "2.4",
+            "peakDebt": "88000"
+          }
+        },
+        "headRead": "none",
+        "market": "WBTC / USDC",
+        "history": {
+          "closedAt": 1788206378,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "31245",
+        "href": "/ethereum/makerdao/31245",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "31245",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-C",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 410,
+              "amountRaw": "410000000000000000000",
+              "symbol": "WETH",
+              "valueUsd": 1353000
+            },
+            "debt": {
+              "dai": 502000,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 3300
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1796673578
+            },
+            "lse": false,
+            "lseIndex": null
+          },
+          "chain": {
+            "cdpId": "31245",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-C",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ink": 410,
+            "art": 502000,
+            "rate": 1,
+            "debtDai": 502000,
+            "priceUsd": 3300,
+            "collateralUsd": 1353000,
+            "atBlock": 26723900,
+            "matRatio": 1.7,
+            "lse": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "ETH-C",
+        "collateralUsd": 1353000,
+        "debtUsd": 502000,
+        "usdSource": "MakerDAO OSM price, debt in DAI",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "269.5%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 170%."
+        },
+        "buffer": 0.36925351071692536,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "30118",
+        "href": "/ethereum/makerdao/30118",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "30118",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WSTETH-A",
+            "collateralSymbol": "wstETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 55,
+              "amountRaw": "55000000000000000000",
+              "symbol": "wstETH",
+              "valueUsd": 223300
+            },
+            "debt": {
+              "dai": 148500,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 4060
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1798142378
+            },
+            "lse": false,
+            "lseIndex": null
+          },
+          "chain": {
+            "cdpId": "30118",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WSTETH-A",
+            "collateralSymbol": "wstETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ink": 55,
+            "art": 148500,
+            "rate": 1,
+            "debtDai": 148500,
+            "priceUsd": 4060,
+            "collateralUsd": 223300,
+            "atBlock": 26723900,
+            "matRatio": 1.5,
+            "lse": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WSTETH-A",
+        "collateralUsd": 223300,
+        "debtUsd": 148500,
+        "usdSource": "MakerDAO OSM price, debt in DAI",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "150.4%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 150%."
+        },
+        "buffer": 0.0024630541871921707,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "29077",
+        "href": "/ethereum/makerdao/29077",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "29077",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-A",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 12,
+              "amountRaw": "12000000000000000000",
+              "symbol": "WETH",
+              "valueUsd": 39600
+            },
+            "debt": {
+              "dai": null,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 3300
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1796673578
+            },
+            "lse": false,
+            "lseIndex": null
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "ETH-A"
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "18222",
+        "href": "/ethereum/makerdao/18222",
+        "status": "closed",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "18222",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WBTC-A",
+            "collateralSymbol": "WBTC",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0",
+              "symbol": "WBTC",
+              "valueUsd": null
+            },
+            "debt": {
+              "dai": 0,
+              "artRaw": "0"
+            },
+            "peak": {
+              "collateral": 3.1,
+              "debtDai": 101000
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 98000
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1763841578
+            },
+            "lse": false,
+            "lseIndex": null
+          }
+        },
+        "headRead": "none",
+        "market": "WBTC-A",
+        "history": {
+          "closedAt": 1763841578,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "dolomite",
+        "familyName": "Dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "status": "open",
+        "card": {
+          "kind": "dolomite",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "ceth",
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "amount": 22,
+                "current": 22,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "marketId": 1
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 3100,
+                "current": 3100,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "marketId": 1
+              }
+            ],
+            "borrows": [
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 28800,
+                "current": 28800,
+                "tokens": true,
+                "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "marketId": 1,
+                "rateBlock": 26723900
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "accountNumber": "0",
+            "accountLabel": "Account 0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 75700,
+        "debtUsd": 28800,
+        "usdSource": "Dolomite's getMarketPrice at the head block",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "dolomite",
+        "familyName": "Dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "status": "open",
+        "card": {
+          "kind": "dolomite",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "wsteth",
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "amount": 6,
+                "current": 6,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "marketId": 1
+              }
+            ],
+            "borrows": [],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 1,
+            "borrowCount": 0,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "accountNumber": "87142273507301491546594869769469556221191943811042234974226220181932990285269",
+            "accountLabel": "Account 871422"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 24360,
+        "debtUsd": 0,
+        "usdSource": "Dolomite's getMarketPrice at the head block",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "moonwell",
+        "familyName": "Moonwell",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/moonwell/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "moonwell",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "ceth",
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "amount": 9.5,
+                "current": 9.5,
+                "tokens": true,
+                "rateBlock": 26723900
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 4000,
+                "current": 4000,
+                "tokens": true,
+                "rateBlock": 26723900
+              }
+            ],
+            "borrows": [
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 11200,
+                "current": 11200,
+                "tokens": true
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "collateralUsd": 35350.0,
+        "debtUsd": 11200,
+        "usdSource": "Moonwell Comptroller's oracle, debt at the wallet's last event in each market",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-2",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=2",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "epoch": 2,
+            "status": "open",
+            "collateral": 210,
+            "debt": 305000,
+            "collateralRaw": "210000000000000000000",
+            "debtRaw": "305000000000000000000000",
+            "peakCollateral": 0,
+            "peakDebt": 0,
+            "lastActivityAt": 1797451178,
+            "lastBlockNumber": 26644700,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "txCount": 6,
+            "liquidationCount": 0,
+            "redemptionCount": 2,
+            "closedByRedemption": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Trove",
+        "kind": "troves",
+        "collateralUsd": 693000,
+        "debtUsd": 305000,
+        "usdSource": "the Liquity V1 PriceFeed, debt in LUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "227.2%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 110%."
+        },
+        "buffer": 0.5158730158730158,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1",
+        "status": "closed",
+        "card": {
+          "kind": "liquity-v1",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "epoch": 1,
+            "status": "closed",
+            "collateral": 0,
+            "debt": 0,
+            "collateralRaw": "0",
+            "debtRaw": "0",
+            "peakCollateral": 48,
+            "peakDebt": 61000,
+            "lastActivityAt": 1745697578,
+            "lastBlockNumber": 22331900,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "txCount": 6,
+            "liquidationCount": 0,
+            "redemptionCount": 0,
+            "closedByRedemption": false
+          }
+        },
+        "headRead": "none",
+        "market": "Trove",
+        "history": {
+          "closedAt": 1745697578,
+          "txCount": 5
+        },
+        "kind": "troves"
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1-deposit",
+          "row": {
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "front_end": "0x0000000000000000000000000000000000000000",
+            "deposit_raw": "82000000000000000000000",
+            "deposited_raw": "90000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "8000000000000000000000",
+            "eth_gain_raw": "2400000000000000000",
+            "lqty_gain_raw": "1450000000000000000000",
+            "first_block": "1",
+            "first_timestamp": "1772481578",
+            "last_block": "26714900",
+            "last_timestamp": "1796327978",
+            "last_tx_hash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "op_count": 5,
+            "tx_count": 5
+          },
+          "head": {
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723900,
+            "blockTimestamp": 1798401578,
+            "compoundedRaw": "80400000000000000000000",
+            "recordedRaw": "82000000000000000000000",
+            "ethGainRaw": "520000000000000000",
+            "lqtyGainRaw": "31000000000000000000",
+            "priceRaw": "3300000000000000000000",
+            "priceStale": false,
+            "totalDepositsRaw": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Stability Pool",
+        "kind": "deposits",
+        "collateralUsd": 82116,
+        "debtUsd": 0,
+        "usdSource": "LUSD's $1 face and the Liquity V1 PriceFeed",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 80400,
+            "pclass": "state",
+            "source": "LUSD's $1 face"
+          },
+          {
+            "label": "ETH gain",
+            "usd": 1716,
+            "pclass": "oracle",
+            "source": "the Liquity V1 PriceFeed"
+          },
+          {
+            "label": "LQTY",
+            "usd": null,
+            "source": "not valued"
+          }
+        ]
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v1/staking/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1-stake",
+          "row": {
+            "staker": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "stake_raw": "41000000000000000000000",
+            "staked_raw": "41000000000000000000000",
+            "unstaked_raw": "0",
+            "lusd_gain_raw": "310000000000000000000",
+            "eth_gain_raw": "200000000000000000",
+            "first_block": "1",
+            "first_timestamp": "1755201578",
+            "last_block": "2",
+            "last_timestamp": "1781985578",
+            "last_tx_hash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "op_count": 3,
+            "tx_count": 3
+          },
+          "head": {
+            "staker": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723900,
+            "blockTimestamp": 1798401578,
+            "stakeRaw": "41000000000000000000000",
+            "lusdGainRaw": "212400000000000000000",
+            "ethGainRaw": "81000000000000000",
+            "totalStakedRaw": null,
+            "priceRaw": "3300000000000000000000",
+            "priceStale": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Staking",
+        "kind": "stakes",
+        "collateralUsd": 479.7,
+        "debtUsd": 0,
+        "usdSource": "LUSD's $1 face and the Liquity V1 PriceFeed",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "usdParts": [
+          {
+            "label": "LUSD fees",
+            "usd": 212.4,
+            "pclass": "state",
+            "source": "LUSD's $1 face"
+          },
+          {
+            "label": "ETH fees",
+            "usd": 267.3,
+            "pclass": "oracle",
+            "source": "the Liquity V1 PriceFeed"
+          },
+          {
+            "label": "LQTY",
+            "usd": null,
+            "source": "not valued"
+          }
+        ]
+      },
+      {
+        "chain": 1,
+        "family": "ebisu",
+        "familyName": "Ebisu",
+        "positionId": "weETH:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/ebisu/trove/weETH/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "ebisu",
+          "row": {
+            "id": "11128966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "open",
+            "isZombie": false,
+            "collateralType": "weETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 40,
+            "debt": 61000,
+            "collateralRaw": "40000000000000000000",
+            "debtRaw": "61000000000000000000000",
+            "peakCollateral": 40,
+            "peakDebt": 61000,
+            "collateralUsd": 143200,
+            "collateralRatio": 2.3475409836065575,
+            "interestRate": 5.2,
+            "lastActivityAt": 1797796778,
+            "txCount": 6,
+            "redemptionCount": 0,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "weETH Trove",
+        "kind": "troves",
+        "debtUsd": 61000,
+        "usdSource": "Ebisu branch price feed, debt in ebUSD",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "shutdown": {
+          "at": 1787265479,
+          "record": {
+            "by": "admin",
+            "shutdown": {
+              "at": 1787265479,
+              "tx": "0xcf1dc077db5a5139e9b0c58ef0726882260e3d1f1c0dfb43b84deaf55894514a",
+              "block": 25799370
+            },
+            "withdrawal": {
+              "at": 1792550111,
+              "tx": "0x66f27bc34cf779d9fc2d0da56a80883990b166d871b41d24ba6fd77ea40f53b9",
+              "block": 26238016
+            }
+          },
+          "live": null,
+          "disagree": false
+        }
+      },
+      {
+        "chain": 1,
+        "family": "ebisu",
+        "familyName": "Ebisu",
+        "positionId": "sUSDe:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/ebisu/trove/sUSDe/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "ebisu",
+          "row": {
+            "id": "22228966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "open",
+            "isZombie": false,
+            "collateralType": "sUSDe",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 52000,
+            "debt": 41000,
+            "collateralRaw": "52000000000000000000000",
+            "debtRaw": "41000000000000000000000",
+            "peakCollateral": 52000,
+            "peakDebt": 41000,
+            "collateralUsd": 62920.0,
+            "collateralRatio": 1.5346341463414634,
+            "interestRate": 5.2,
+            "lastActivityAt": 1797796778,
+            "txCount": 6,
+            "redemptionCount": 1,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "sUSDe Trove",
+        "kind": "troves",
+        "debtUsd": 41000,
+        "usdSource": "Ebisu branch price feed, debt in ebUSD",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "shutdown": {
+          "at": 1787265479,
+          "record": {
+            "by": "admin",
+            "shutdown": {
+              "at": 1787265479,
+              "tx": "0xcf1dc077db5a5139e9b0c58ef0726882260e3d1f1c0dfb43b84deaf55894514a",
+              "block": 25799370
+            },
+            "withdrawal": {
+              "at": 1792550111,
+              "tx": "0x66f27bc34cf779d9fc2d0da56a80883990b166d871b41d24ba6fd77ea40f53b9",
+              "block": 26238016,
+              "pool": "0x83a095a74839ad88c24e77f1e9a54baaa7ff5157",
+              "amount": "1987.507296796691221496"
+            },
+            "reverts": ["repayBold", "withdrawColl", "closeTrove"]
+          },
+          "live": null,
+          "disagree": false
+        }
+      },
+      {
+        "chain": 1,
+        "family": "ebisu",
+        "familyName": "Ebisu",
+        "positionId": "weETH:77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/ebisu/trove/weETH/77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "card": {
+          "kind": "ebisu",
+          "row": {
+            "id": "77728966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "closed",
+            "isZombie": false,
+            "collateralType": "weETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 0,
+            "debt": 0,
+            "collateralRaw": "0",
+            "debtRaw": "0",
+            "peakCollateral": 80,
+            "peakDebt": 91500.0,
+            "collateralUsd": null,
+            "collateralRatio": null,
+            "interestRate": 5.2,
+            "lastActivityAt": 1785441578,
+            "txCount": 6,
+            "redemptionCount": 0,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "none",
+        "market": "weETH Trove",
+        "history": {
+          "closedAt": 1785441578,
+          "txCount": 5
+        },
+        "kind": "troves"
+      },
+      {
+        "chain": 1,
+        "family": "ebisu",
+        "familyName": "Ebisu",
+        "positionId": "weETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/ebisu/stability-pool/weETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "fork-deposit",
+          "fork": "ebisu",
+          "row": {
+            "collateral_type": "weETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "18000000000000000000000",
+            "deposited_raw": "21000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "0",
+            "coll_gain_raw": "1200000000000000000",
+            "yield_gain_raw": "340000000000000000000",
+            "tx_count": 4,
+            "op_count": 4,
+            "first_timestamp": "1772481578",
+            "last_timestamp": "1796327978",
+            "last_block": "26723900"
+          }
+        },
+        "headRead": "none",
+        "readAt": 1798401578,
+        "market": "weETH Stability Pool",
+        "kind": "deposits",
+        "shutdown": {
+          "at": 1787265479,
+          "record": {
+            "by": "admin",
+            "shutdown": {
+              "at": 1787265479,
+              "tx": "0xcf1dc077db5a5139e9b0c58ef0726882260e3d1f1c0dfb43b84deaf55894514a",
+              "block": 25799370
+            },
+            "withdrawal": {
+              "at": 1792550111,
+              "tx": "0x66f27bc34cf779d9fc2d0da56a80883990b166d871b41d24ba6fd77ea40f53b9",
+              "block": 26238016
+            }
+          },
+          "live": null,
+          "disagree": false
+        }
+      },
+      {
+        "chain": 1,
+        "family": "ebisu",
+        "familyName": "Ebisu",
+        "positionId": "sUSDe:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/ebisu/stability-pool/sUSDe/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "fork-deposit",
+          "fork": "ebisu",
+          "row": {
+            "collateral_type": "sUSDe",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "deposit_raw": "0",
+            "deposited_raw": "21000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "0",
+            "coll_gain_raw": "1200000000000000000",
+            "yield_gain_raw": "340000000000000000000",
+            "tx_count": 4,
+            "op_count": 4,
+            "first_timestamp": "1772481578",
+            "last_timestamp": "1775937578",
+            "last_block": "26723900"
+          }
+        },
+        "headRead": "none",
+        "market": "sUSDe Stability Pool",
+        "history": {
+          "closedAt": 1775937578,
+          "txCount": 5
+        },
+        "kind": "deposits"
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "ysyBOLD:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/asymmetry/trove/ysyBOLD/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "asymmetry",
+          "row": {
+            "id": "11128966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "open",
+            "isZombie": false,
+            "collateralType": "ysyBOLD",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 90000,
+            "debt": 71000,
+            "collateralRaw": "90000000000000000000000",
+            "debtRaw": "71000000000000000000000",
+            "peakCollateral": 90000,
+            "peakDebt": 71000,
+            "collateralUsd": 98100.0,
+            "collateralRatio": 1.3816901408450704,
+            "interestRate": 5.2,
+            "lastActivityAt": 1797796778,
+            "txCount": 6,
+            "redemptionCount": 0,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "ysyBOLD Trove",
+        "kind": "troves",
+        "collateralUsd": 98100.0,
+        "debtUsd": 71000,
+        "usdSource": "Asymmetry branch price feed, debt in USDaf",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "72.4%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
+        },
+        "buffer": 0.2038735983690111,
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "tBTC:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/asymmetry/trove/tBTC/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "asymmetry",
+          "row": {
+            "id": "22228966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "open",
+            "isZombie": false,
+            "collateralType": "tBTC",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 2.1,
+            "debt": 120000,
+            "collateralRaw": "2100000000000000000",
+            "debtRaw": "120000000000000000000000",
+            "peakCollateral": 2.1,
+            "peakDebt": 120000,
+            "collateralUsd": 204750.0,
+            "collateralRatio": 1.70625,
+            "interestRate": 5.2,
+            "lastActivityAt": 1797796778,
+            "txCount": 6,
+            "redemptionCount": 1,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "tBTC Trove",
+        "kind": "troves",
+        "collateralUsd": 204750.0,
+        "debtUsd": 120000,
+        "usdSource": "Asymmetry branch price feed, debt in USDaf",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "58.6%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 86.96%."
+        },
+        "buffer": 0.32600732600732607,
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "scrvUSD:33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/asymmetry/trove/scrvUSD/33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "asymmetry",
+          "row": {
+            "id": "33328966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "open",
+            "isZombie": false,
+            "collateralType": "scrvUSD",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 30000,
+            "debt": 27400,
+            "collateralRaw": "30000000000000000000000",
+            "debtRaw": "27400000000000000000000",
+            "peakCollateral": 30000,
+            "peakDebt": 27400,
+            "collateralUsd": 31800.0,
+            "collateralRatio": 1.1605839416058394,
+            "interestRate": 5.2,
+            "lastActivityAt": 1797796778,
+            "txCount": 6,
+            "redemptionCount": 2,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "scrvUSD Trove",
+        "kind": "troves",
+        "collateralUsd": 31800.0,
+        "debtUsd": 27400,
+        "usdSource": "Asymmetry branch price feed, debt in USDaf",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "86.2%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
+        },
+        "buffer": 0.05220125786163521,
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "ysyBOLD:77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/asymmetry/trove/ysyBOLD/77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "card": {
+          "kind": "asymmetry",
+          "row": {
+            "id": "77728966341512061908985274207211512111162420314779418851212324383508694715833",
+            "status": "closed",
+            "isZombie": false,
+            "collateralType": "ysyBOLD",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerEns": null,
+            "collateral": 0,
+            "debt": 0,
+            "collateralRaw": "0",
+            "debtRaw": "0",
+            "peakCollateral": 180000,
+            "peakDebt": 106500.0,
+            "collateralUsd": null,
+            "collateralRatio": null,
+            "interestRate": 5.2,
+            "lastActivityAt": 1785441578,
+            "txCount": 6,
+            "redemptionCount": 0,
+            "liquidationCount": 0,
+            "isBatched": false
+          }
+        },
+        "headRead": "none",
+        "market": "ysyBOLD Trove",
+        "history": {
+          "closedAt": 1785441578,
+          "txCount": 5
+        },
+        "kind": "troves"
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "ysyBOLD:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/asymmetry/stability-pool/ysyBOLD/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "fork-deposit",
+          "fork": "asymmetry",
+          "row": {
+            "collateral_type": "ysyBOLD",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "18000000000000000000000",
+            "deposited_raw": "21000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "0",
+            "coll_gain_raw": "1200000000000000000",
+            "yield_gain_raw": "340000000000000000000",
+            "tx_count": 4,
+            "op_count": 4,
+            "first_timestamp": "1772481578",
+            "last_timestamp": "1796327978",
+            "last_block": "26723900"
+          }
+        },
+        "headRead": "none",
+        "readAt": 1798401578,
+        "market": "ysyBOLD Stability Pool",
+        "kind": "deposits"
+      },
+      {
+        "chain": 1,
+        "family": "asymmetry",
+        "familyName": "Asymmetry",
+        "positionId": "tBTC:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/asymmetry/stability-pool/tBTC/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "fork-deposit",
+          "fork": "asymmetry",
+          "row": {
+            "collateral_type": "tBTC",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "deposit_raw": "0",
+            "deposited_raw": "21000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "0",
+            "coll_gain_raw": "1200000000000000000",
+            "yield_gain_raw": "340000000000000000000",
+            "tx_count": 4,
+            "op_count": 4,
+            "first_timestamp": "1772481578",
+            "last_timestamp": "1775937578",
+            "last_block": "26723900"
+          }
+        },
+        "headRead": "none",
+        "market": "tBTC Stability Pool",
+        "history": {
+          "closedAt": 1775937578,
+          "txCount": 5
+        },
+        "kind": "deposits"
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6161616161616161616161616161616161616161:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6161616161616161616161616161616161616161/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6161616161616161616161616161616161616161",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "wstETH / crvUSD",
+            "collateralSymbol": "wstETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 30,
+            "collateralRaw": "30000000000000000000",
+            "debt": 71000,
+            "debtRaw": "71000000000000000000000",
+            "stateBasis": "chain",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": 0.412,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 121800,
+            "debtUsd": 71000,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1797969578
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / crvUSD",
+        "collateralUsd": 121800,
+        "debtUsd": 71000,
+        "usdSource": "LlamaLend AMM price oracle, debt in crvUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "41.2%",
+          "label": "Health",
+          "limit": "Can be liquidated below 0%."
+        },
+        "buffer": 0.29178470254957506,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6262626262626262626262626262626262626262:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6262626262626262626262626262626262626262/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6262626262626262626262626262626262626262",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "WETH / crvUSD",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 11.4,
+            "collateralRaw": "11400000000000000000",
+            "debt": 48900,
+            "debtRaw": "48900000000000000000000",
+            "stateBasis": "chain",
+            "converted": 15200,
+            "convertedRaw": "15200000000000000000000",
+            "inSoftLiq": true,
+            "healthFull": 0.021,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 52820.0,
+            "debtUsd": 48900,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1798315178
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WETH / crvUSD",
+        "collateralUsd": 52820.0,
+        "debtUsd": 48900,
+        "usdSource": "LlamaLend AMM price oracle, debt in crvUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "2.1%",
+          "label": "Health",
+          "limit": "Can be liquidated below 0%."
+        },
+        "buffer": 0.020568070519098924,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6363636363636363636363636363636363636363:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6363636363636363636363636363636363636363/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6363636363636363636363636363636363636363",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "WBTC / crvUSD",
+            "collateralSymbol": "WBTC",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 0.4,
+            "collateralRaw": "400000000000000000",
+            "debt": 18000,
+            "debtRaw": "18000000000000000000000",
+            "stateBasis": "index",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": null,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 39200.0,
+            "debtUsd": 18000,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1797623978
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "WBTC / crvUSD"
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6464646464646464646464646464646464646464:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6464646464646464646464646464646464646464/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6464646464646464646464646464646464646464",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "sUSDe / crvUSD",
+            "collateralSymbol": "sUSDe",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "closed",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 0,
+            "collateralRaw": "0",
+            "debt": 0,
+            "debtRaw": "0",
+            "stateBasis": "chain",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": null,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": null,
+            "debtUsd": 0,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1790798378
+          }
+        },
+        "headRead": "none",
+        "market": "sUSDe / crvUSD",
+        "history": {
+          "closedAt": 1790798378,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-2101",
+        "href": "/ethereum/fx/wsteth/2101",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "2101",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 24.8,
+              "collsRaw": null,
+              "debts": 50100,
+              "debtsRaw": null,
+              "debtRatio": 0.6121700879765396,
+              "block": 26723800,
+              "collUsd": 81840.0
+            },
+            "impliedDebt": {
+              "amount": 50100,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1798055978,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH",
+        "readAtBlock": 26723800
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wbtc-377",
+        "href": "/ethereum/fx/wbtc/377",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wbtc",
+            "poolSymbol": "WBTC",
+            "normalizedSymbol": "WBTC",
+            "positionId": "377",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 0.62,
+              "collsRaw": null,
+              "debts": 38200,
+              "debtsRaw": null,
+              "debtRatio": 0.6287030941408822,
+              "block": 26723800,
+              "collUsd": 60760.0
+            },
+            "impliedDebt": {
+              "amount": 38200,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 98000,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1797019178,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC",
+        "readAtBlock": 26723800
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-2240",
+        "href": "/ethereum/fx/wsteth/2240",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "2240",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": null,
+              "collsRaw": null,
+              "debts": null,
+              "debtsRaw": null,
+              "debtRatio": null,
+              "block": null,
+              "collUsd": null
+            },
+            "impliedDebt": {
+              "amount": 0,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1798401578,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "none",
+        "readAt": 1798401578,
+        "market": "wstETH",
+        "notRead": true
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-1502",
+        "href": "/ethereum/fx/wsteth/1502",
+        "status": "closed",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "1502",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 0,
+              "collsRaw": null,
+              "debts": 0,
+              "debtsRaw": null,
+              "debtRatio": null,
+              "block": 26723800,
+              "collUsd": 0
+            },
+            "impliedDebt": {
+              "amount": 0,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1792699178,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "none",
+        "market": "wstETH",
+        "history": {
+          "closedAt": 1792699178,
+          "txCount": 5
+        }
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7272727272727272727272727272727272727272",
+        "href": "/ethereum/frankencoin/0x7272727272727272727272727272727272727272",
+        "status": "open",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7272727272727272727272727272727272727272",
+            "hub": "v2",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "collateral": 19,
+            "minted": 34500,
+            "liqPrice": null,
+            "peakCollateral": 20,
+            "peakMinted": 36000,
+            "status": "open",
+            "challengeCount": 0,
+            "challengeSucceededCount": 0,
+            "everChallenged": false,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1794945578,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WETH",
+        "readAtBlock": 26723400
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7171717171717171717171717171717171717171",
+        "href": "/ethereum/frankencoin/0x7171717171717171717171717171717171717171",
+        "status": "open",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7171717171717171717171717171717171717171",
+            "hub": "v2",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+            "collateralSymbol": "WBTC",
+            "collateralDecimals": 18,
+            "collateral": 1.35,
+            "minted": 82000,
+            "liqPrice": null,
+            "peakCollateral": 1.35,
+            "peakMinted": 82000,
+            "status": "open",
+            "challengeCount": 1,
+            "challengeSucceededCount": 0,
+            "everChallenged": true,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1797364778,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC",
+        "readAtBlock": 26723400
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7373737373737373737373737373737373737373",
+        "href": "/ethereum/frankencoin/0x7373737373737373737373737373737373737373",
+        "status": "closed",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7373737373737373737373737373737373737373",
+            "hub": "v1",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0x5052d3cc819f53116641e89b96ff4cd1ee80b182",
+            "collateralSymbol": "WFPS",
+            "collateralDecimals": 18,
+            "collateral": 0,
+            "minted": 0,
+            "liqPrice": null,
+            "peakCollateral": 12000,
+            "peakMinted": 0,
+            "status": "denied",
+            "challengeCount": 0,
+            "challengeSucceededCount": 0,
+            "everChallenged": false,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1771617578,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "none",
+        "market": "WFPS",
+        "history": {
+          "closedAt": 1771617578,
+          "txCount": 5
+        }
+      }
+    ],
+    "families": [
+      {
+        "id": "aave-v3",
+        "name": "Aave V3",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "morpho",
+        "name": "Morpho Blue",
+        "chain": 1,
+        "positions": 5,
+        "open": 4,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "aave-v4",
+        "name": "Aave V4",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "compound-v3",
+        "name": "Compound V3",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "compound-v2",
+        "name": "Compound V2",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "spark",
+        "name": "SparkLend",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "fluid",
+        "name": "Fluid",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "makerdao",
+        "name": "MakerDAO",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "dolomite",
+        "name": "Dolomite",
+        "chain": 1,
+        "positions": 2,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "moonwell",
+        "name": "Moonwell",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "liquity-v1",
+        "name": "Liquity V1",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "ebisu",
+        "name": "Ebisu",
+        "chain": 1,
+        "positions": 5,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "asymmetry",
+        "name": "Asymmetry",
+        "chain": 1,
+        "positions": 6,
+        "open": 4,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "llamalend",
+        "name": "LlamaLend",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "fx",
+        "name": "f(x) Protocol",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      },
+      {
+        "id": "frankencoin",
+        "name": "Frankencoin",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      }
+    ],
+    "total": 52,
+    "readAt": 1798401578,
+    "serverMs": 10,
+    "ms": 300,
+    "held": [
+      {
+        "slug": "aave-v3",
+        "name": "Aave V3",
+        "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "morpho",
+        "name": "Morpho Blue",
+        "positions": 5,
+        "testnet": false
+      },
+      {
+        "slug": "aave-v4",
+        "name": "Aave V4",
+        "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "compound-v3",
+        "name": "Compound V3",
+        "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "compound-v2",
+        "name": "Compound V2",
+        "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "spark",
+        "name": "SparkLend",
+        "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "fluid",
+        "name": "Fluid",
+        "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "makerdao",
+        "name": "MakerDAO",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "dolomite",
+        "name": "Dolomite",
+        "positions": 2,
+        "testnet": false
+      },
+      {
+        "slug": "moonwell",
+        "name": "Moonwell",
+        "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "liquity-v1",
+        "name": "Liquity V1",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "ebisu",
+        "name": "Ebisu",
+        "positions": 5,
+        "testnet": false
+      },
+      {
+        "slug": "asymmetry",
+        "name": "Asymmetry",
+        "positions": 6,
+        "testnet": false
+      },
+      {
+        "slug": "llamalend",
+        "name": "LlamaLend",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "fx",
+        "name": "f(x) Protocol",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "frankencoin",
+        "name": "Frankencoin",
+        "positions": 3,
+        "testnet": false
+      }
+    ],
+    "trail": [
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "market": "Core"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:prime",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=prime",
+        "market": "Prime"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:etherfi",
+        "status": "closed",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=etherfi",
+        "market": "EtherFi"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WBTC / USDT"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "sUSDe / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cbBTC / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "xc5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "liquidated",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "weETH / WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:main",
+        "status": "open",
+        "href": "/ethereum/aave-v4/main/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Main"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:bluechip",
+        "status": "open",
+        "href": "/ethereum/aave-v4/bluechip/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Bluechip"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:ethena",
+        "status": "closed",
+        "href": "/ethereum/aave-v4/ethena/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Ethena"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0xc3d688b66703497daa19211eedff47f25384cdc3:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/compound-v3/cUSDCv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cUSDCv3"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0xa17581a9e3356d9a858b789d68b4d866e593ae94:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/compound-v3/cWETHv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cWETHv3"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/compound-v3/cUSDTv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cUSDTv3"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v2",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/compound-v2/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "spark",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/spark/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "9412",
+        "status": "open",
+        "href": "/ethereum/fluid/9412",
+        "market": "wstETH / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "17243",
+        "status": "open",
+        "href": "/ethereum/fluid/17243",
+        "market": "None / USDT"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "6120",
+        "status": "closed",
+        "href": "/ethereum/fluid/6120",
+        "market": "WBTC / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "31245",
+        "status": "open",
+        "href": "/ethereum/makerdao/31245",
+        "market": "ETH-C"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "30118",
+        "status": "open",
+        "href": "/ethereum/makerdao/30118",
+        "market": "WSTETH-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "29077",
+        "status": "open",
+        "href": "/ethereum/makerdao/29077",
+        "market": "ETH-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "18222",
+        "status": "closed",
+        "href": "/ethereum/makerdao/18222",
+        "market": "WBTC-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "status": "open",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0"
+      },
+      {
+        "chain": "ethereum",
+        "family": "dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "status": "open",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269"
+      },
+      {
+        "chain": "ethereum",
+        "family": "moonwell",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/moonwell/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-2",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=2",
+        "market": "Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "status": "closed",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1",
+        "market": "Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/staking/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Staking"
+      },
+      {
+        "chain": "ethereum",
+        "family": "ebisu",
+        "positionId": "weETH:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/ebisu/trove/weETH/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "weETH Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "ebisu",
+        "positionId": "sUSDe:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/ebisu/trove/sUSDe/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "sUSDe Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "ebisu",
+        "positionId": "weETH:77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "href": "/ethereum/ebisu/trove/weETH/77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "weETH Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "ebisu",
+        "positionId": "weETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/ebisu/stability-pool/weETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "weETH Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "ebisu",
+        "positionId": "sUSDe:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/ebisu/stability-pool/sUSDe/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "sUSDe Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "ysyBOLD:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/asymmetry/trove/ysyBOLD/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "ysyBOLD Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "tBTC:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/asymmetry/trove/tBTC/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "tBTC Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "scrvUSD:33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/asymmetry/trove/scrvUSD/33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "scrvUSD Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "ysyBOLD:77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "href": "/ethereum/asymmetry/trove/ysyBOLD/77728966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "ysyBOLD Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "ysyBOLD:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/asymmetry/stability-pool/ysyBOLD/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "ysyBOLD Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "asymmetry",
+        "positionId": "tBTC:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/asymmetry/stability-pool/tBTC/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "tBTC Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6161616161616161616161616161616161616161:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6161616161616161616161616161616161616161/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6262626262626262626262626262626262626262:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6262626262626262626262626262626262626262/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WETH / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6363636363636363636363636363636363636363:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6363636363636363636363636363636363636363/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WBTC / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6464646464646464646464646464646464646464:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/llamalend/0x6464646464646464646464646464646464646464/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "sUSDe / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-2101",
+        "status": "open",
+        "href": "/ethereum/fx/wsteth/2101",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wbtc-377",
+        "status": "open",
+        "href": "/ethereum/fx/wbtc/377",
+        "market": "WBTC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-2240",
+        "status": "open",
+        "href": "/ethereum/fx/wsteth/2240",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-1502",
+        "status": "closed",
+        "href": "/ethereum/fx/wsteth/1502",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7272727272727272727272727272727272727272",
+        "status": "open",
+        "href": "/ethereum/frankencoin/0x7272727272727272727272727272727272727272",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7171717171717171717171717171717171717171",
+        "status": "open",
+        "href": "/ethereum/frankencoin/0x7171717171717171717171717171717171717171",
+        "market": "WBTC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7373737373737373737373737373737373737373",
+        "status": "closed",
+        "href": "/ethereum/frankencoin/0x7373737373737373737373737373737373737373",
+        "market": "WFPS"
+      }
+    ]
+  },
+  "cow": null,
+  "liquidity": null
+}

@@ -1,10 +1,9 @@
-// The wallet page's filters (ui-jobs 738): the Protocol pill and the
-// position-kind pill, as URL params `protocol` and `kind`. With one protocol
-// chosen the page reads that protocol alone (lib/wallet/read-wallet.ts,
+// The wallet page's filters (ui-jobs 738): the position-kind and status pills,
+// as URL params `kind` and `status`, and the protocol the page is for
+// (`protocol`), which it reads alone (lib/wallet/read-wallet.ts,
 // `readWallet(…, { protocol })`). Client-safe: no reads.
 
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
-import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { WalletSummaryRow } from "@/lib/wallet/summary-row";
 
 export type WalletKind = "troves" | "deposits" | "stakes" | "loans" | "vaults";
@@ -228,31 +227,6 @@ export interface WalletPillFilters extends BaseListFilters {
   protocol?: string;
   kinds: string[];
   status?: string;
-}
-
-/** One protocol the wallet holds, for the Protocol pill. */
-export interface WalletProtocolCount {
-  slug: string;
-  name: string;
-  positions: number;
-}
-
-export function protocolDimension<F extends WalletPillFilters>(held: WalletProtocolCount[]): SerializableDimension<F> {
-  const options: FilterOptionDef[] = held.map((h) => ({
-    value: h.slug,
-    label: h.name,
-    meta: h.positions.toLocaleString("en-US"),
-  }));
-  return {
-    id: "protocol",
-    label: "Protocol",
-    group: "Protocol",
-    cardinality: "single",
-    param: "protocol",
-    options,
-    get: (f) => (f.protocol ? [f.protocol] : []),
-    set: (f, values) => ({ ...f, protocol: values[0] }),
-  };
 }
 
 export function kindDimension<F extends WalletPillFilters>(kinds: WalletKind[]): SerializableDimension<F> {

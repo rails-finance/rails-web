@@ -62,6 +62,7 @@ const reserves = [
   },
 ];
 const lending = {
+  txCount: 12_345,
   liquidationCount: 128,
   lastActivityAt: at,
   stored: { supplyUsd: AMOUNT, debtUsd: AMOUNT },
@@ -71,6 +72,8 @@ const lending = {
   peakBorrows: stable,
 };
 const trove = {
+  txCount: 12_345,
+  redemptionCount: 1_234,
   id: ID,
   collateral: AMOUNT,
   debt: AMOUNT,
@@ -93,7 +96,7 @@ const morpho = {
   borrowed: { amount: AMOUNT },
   peak: { collateral: AMOUNT, borrowed: AMOUNT },
   everLiquidated: true,
-  activity: { lastTs: at },
+  activity: { lastTs: at, txCount: 12_345, eventCount: 12_473 },
 };
 const maker = {
   cdpId: "28496",
@@ -104,7 +107,7 @@ const maker = {
   debt: { dai: AMOUNT, artRaw: "1" },
   peak: { collateral: AMOUNT, debtDai: AMOUNT },
   everLiquidated: true,
-  activity: { lastEventAt: at },
+  activity: { lastEventAt: at, txCount: 12_345 },
 };
 
 type Status = "open" | "liquidated";
@@ -164,6 +167,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     status,
     lastLifeLiquidated: true,
     liquidationCount: 128,
+    txCount: 12_345,
     lastActivityAt: at,
     nftId: "17243",
     supplyPoolPair: ["wstETH", "ETH"],
@@ -184,6 +188,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     peakCollateral: AMOUNT,
     peakMinted: AMOUNT,
     challengeCount: 128,
+    txCount: 12_345,
     lastActivityAt: at,
   })),
   fx: table(FX_POSITIONS_TABLE, (owner, status) => ({
@@ -196,14 +201,14 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     normalizedSymbol: "stETH",
     settled: { colls: AMOUNT, debts: AMOUNT, debtRatio: 0.7234, collUsd: AMOUNT },
     oracle: { priceBlock: 1 },
-    activity: { lastTs: at },
+    activity: { lastTs: at, txCount: 12_345, eventCount: 12_473 },
   })),
   "liquity-v1": table(LIQUITY_V1_POSITIONS_TABLE, (wallet, status) => ({
     ...trove,
     ...lending,
     wallet,
     status,
-    redemptionCount: 94,
+    redemptionCount: 1_234,
   })),
   "liquity-v2": table(LIQUITY_V2_POSITIONS_TABLE, (movedTo, status) => ({
     id: ID,
@@ -213,7 +218,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     collateral: { symbol: "wstETH", amount: AMOUNT, peakAmount: AMOUNT },
     debt: { current: AMOUNT, peak: AMOUNT },
     metrics: { interestRate: 12.55 },
-    activity: { lastActivityAt: at },
+    activity: { lastActivityAt: at, transactionCount: "13579", redemptionCount: 1_234 },
   })),
   llamalend: table(LLAMALEND_POSITIONS_TABLE, (user, status) => ({
     ...lending,
@@ -281,6 +286,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     collUsd: AMOUNT,
     debtUsd: AMOUNT,
     lastTs: at,
+    txCount: 12_345,
   })),
   spark: table(SPARK_POSITIONS_TABLE, (wallet, status) => ({ ...lending, wallet, status })),
 };

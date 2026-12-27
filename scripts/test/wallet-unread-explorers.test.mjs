@@ -94,6 +94,8 @@ test("the page names the explorers no read takes, linked at the wallet (shown ch
     [
       { id: "fluid-base", name: "Fluid on Base", href: `/base/fluid/${W.toLowerCase()}` },
       { id: "lido", name: "Lido", href: `/ethereum/lido/${W.toLowerCase()}` },
+      // Indexed, and on its own wallet page alone.
+      { id: "pendle", name: "Pendle", href: `/ethereum/pendle/${W.toLowerCase()}` },
     ].filter(onChain),
   );
 });
@@ -113,7 +115,7 @@ test("an unlaunched explorer is not named", () => {
   protocolForSession("fluid-base").unlaunched = true;
   assert.deepEqual(
     withoutModules(UNREAD, () => walletUnreadExplorers(W)).map((e) => e.id),
-    ["lido"],
+    ["lido", "pendle"],
   );
 });
 

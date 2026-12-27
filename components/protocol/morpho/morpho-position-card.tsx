@@ -19,7 +19,7 @@
 // at the oracle in the loan token, and Debt, already in the loan token,
 // carries no line.
 
-import { positionName } from "@/lib/shared/position-name";
+import { lltvTag, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ListingTag } from "@/components/shared/listing-tag";
@@ -720,7 +720,12 @@ export function useMorphoCardSlots({
       ? h
       : { ...h, labelTip: h.id === "debt" ? HEAD_TIP.debt : HEAD_TIP.collateral };
   // The position's name (ui-jobs 703): the market pair and the owner.
-  const name = positionName({ market: v.marketLabel, noun: POSITION_NOUN[session], id: v.owner });
+  const name = positionName({
+    market: v.marketLabel,
+    noun: POSITION_NOUN[session],
+    id: v.owner,
+    term: lltvTag(v.lltv),
+  });
   const common = {
     status,
     heads: detail ? heads.map(tipped) : heads,

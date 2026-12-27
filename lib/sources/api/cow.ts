@@ -146,11 +146,19 @@ const WALLET_VIEW_COW_MS = 3000;
  *  no trade, or the read fails or runs past its budget; the view then draws
  *  no CoW row. */
 export async function readCowWalletEntry(wallet: string, readerIp?: string): Promise<CowWalletEntry | null> {
+  return (await readCowWallet(wallet, readerIp)).entry;
+}
+
+/** The same, telling a wallet with no trade from a read that failed. */
+export async function readCowWallet(
+  wallet: string,
+  readerIp?: string,
+): Promise<{ entry: CowWalletEntry | null; failed: boolean }> {
   try {
     const { summary, asOf } = await readCowTokens(wallet, readerIp, AbortSignal.timeout(WALLET_VIEW_COW_MS), false);
-    return summary.trades > 0 ? { summary, asOf } : null;
+    return { entry: summary.trades > 0 ? { summary, asOf } : null, failed: false };
   } catch {
-    return null;
+    return { entry: null, failed: true };
   }
 }
 

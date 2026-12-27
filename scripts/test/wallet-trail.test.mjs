@@ -1,6 +1,6 @@
 // The wallet heading's protocol row is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
-// with no protocol menu (H13.5: the name is plain text) and
+// with no protocol menu (the name is plain text) and
 // the address menu's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
@@ -47,6 +47,10 @@ async function capture(page, name) {
     }
     await page.locator(sel).click();
     await page.waitForSelector(key === "positionsMenu" ? "[role=menu] [data-wallet-positions-menu]" : "[role=menu]");
+    if (key === "positionsMenu")
+      await page.waitForSelector(
+        '[role=menu] [data-wallet-elsewhere-rows]:not([data-wallet-elsewhere-rows="reading"])',
+      );
     out[key] = stable(await page.locator("[role=menu]").evaluate((e) => e.outerHTML));
     await page.keyboard.press("Escape");
     await page.waitForSelector("[role=menu]", { state: "detached" });
@@ -63,7 +67,14 @@ test("the Liquity V2 and Aave V3 headings, their wallet group, position heading 
     const { page } = await openPage(browser, {
       html,
       js,
-      json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
+      json: {
+        [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
+        [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
+          rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
+          unread: [],
+          notRead: [],
+        },
+      },
     });
     const got = { liquity: await capture(page, "liquity"), aave: await capture(page, "aave") };
     assert.match(got.liquity.heading, /data-position-heading="position"/);
@@ -163,11 +174,12 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     // position is listed, not counted.
     assert.equal(liquity.elsewhere, "others");
     assert.equal(cdp.elsewhere, "all");
-    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDp · Position #93277"]);
+    assert.deepEqual(cdp.crumbs, ["Polaris", "GOLDpID 93277"]);
     assert.equal(cdp.back, 0, "the heading replaces Back");
     assert.equal(cdp.protocolMenu, undefined, "no protocol menu");
+    // Its one Aave V3 account opens; a protocol with several, the wallet's page there.
     assert.deepEqual(cdp.positionsMenu, [
-      `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
+      `Aave V3 -> /ethereum/aave-v3/${W}`,
       `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
       `Polaris -> /wallet/${W}?protocol=polaris`,
     ]);
@@ -261,7 +273,7 @@ test("a first view's row reads its name by the card's rule: the same segments, n
     const trove = await after("liquity-first");
     assert.deepEqual(trove, await after("liquity"));
     // The markup holds both cuts; the page shows one, by its width.
-    assert.match(trove[0], /^WETH · \d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
+    assert.match(trove[0], /^WETH\d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
     assert.deepEqual(await after("aave-first"), await after("aave"));
     assert.deepEqual(await after("aave-first"), ["Core"]);
     // Sky's card and first view name the account by its savings token.
@@ -293,7 +305,7 @@ test("an event page's heading names its position from the page's own read, linke
     const { TROVE } = await import("./wallet-trail.cases.ts");
     const W = TRAIL_WALLET;
     assert.deepEqual((await heading("event-trove")).out, [
-      "WETH · 224125…27592241250000…00002759",
+      "WETH · Trove 224125…27592241250000…00002759",
       `/base/basedollar/weth/${TROVE}`,
     ]);
     // The loan is kept, the list's order is not.
@@ -304,6 +316,36 @@ test("an event page's heading names its position from the page's own read, linke
     assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
     // While the page reads the market, the line is held for it.
     assert.deepEqual(await heading("event-reading"), { out: null, held: 1 });
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a wallet's page in one protocol names the protocol and counts what it holds there", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, { html, js, json: {} });
+    const heading = async (name) => {
+      await page.evaluate((n) => window.probe.render(n), name);
+      await page.waitForSelector("[data-protocol-line]");
+      const out = {
+        h1: await page.locator("h1").allTextContents(),
+        shares: await page.locator("[data-position-heading=wallet] [data-position-heading-menu] button").count(),
+        rows: await page.locator("[data-stack-row]").count(),
+      };
+      await page.evaluate(() => window.probe.render(null));
+      return out;
+    };
+    const held = await heading("wallet-held");
+    assert.deepEqual([held.h1, held.shares], [["Pendle: 3 positions · 2 open"], 1]);
+    // No count known: the protocol is the page's h1, and no line is held for one.
+    const unread = await heading("wallet-unread");
+    assert.deepEqual([unread.h1, unread.shares], [["Uniswap V3"], 0]);
+    assert.equal(unread.rows, held.rows - 1);
+    // Base hands no count, and keeps the wallet group.
+    assert.equal((await heading("wallet-group")).rows, 0);
   } finally {
     await browser.close();
   }
@@ -398,7 +440,15 @@ test("the address menu says it is reading, that nothing else is there, or that t
   try {
     const js = await bundle("wallet-trail.dom.tsx");
     const summary = `/api/chain/wallet/${TRAIL_WALLET}/summary`;
-    const json = { [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY };
+    const json = {
+      [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
+      [`/api/chain/wallet/${BARE_WALLET}/elsewhere`]: { rows: [], unread: [], notRead: [] },
+      [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
+        rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
+        unread: ["Balancer V3 on Ethereum"],
+        notRead: [{ id: "pendle", name: "Pendle", href: `/ethereum/pendle/${TRAIL_WALLET}` }],
+      },
+    };
     const { page } = await openPage(browser, { html, js, json });
     // Held open until the test lets the first answer go.
     let release;
@@ -416,10 +466,23 @@ test("the address menu says it is reading, that nothing else is there, or that t
     json[summary] = TRAIL_SUMMARY;
     await line(page).getByRole("button", { name: "Try again" }).click();
     await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+    // After the protocols: what no wallet table lists, what did not answer, and
+    // the explorers no read covers. The dashboard row is gone, its places listed.
+    const elsewhere = page.locator("[role=menu] [data-wallet-elsewhere-rows]");
+    await page.waitForSelector('[data-wallet-elsewhere-rows="1"]');
+    assert.equal(
+      await elsewhere.locator("[data-wallet-elsewhere-row]").getAttribute("href"),
+      `/ethereum/cow/${TRAIL_WALLET}`,
+    );
+    assert.match(
+      await elsewhere.innerText(),
+      /Balancer V3 on Ethereum could not be read\.[\s\S]*Not read here: Pendle\./,
+    );
+    assert.equal(await page.locator("[role=menu]").getByText("Wallet dashboard").count(), 0);
     await page.evaluate(() => window.probe.render("aave-bare"));
     await page.locator("[data-wallet-address-trigger]").click();
-    await page.waitForSelector('[data-wallet-positions-line="none"]');
-    assert.match(await line(page).innerText(), /No other positions\./);
+    await page.waitForSelector('[data-wallet-elsewhere-rows="0"]');
+    assert.match(await elsewhere.innerText(), /No other positions\./);
   } finally {
     await browser.close();
   }

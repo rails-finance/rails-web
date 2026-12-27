@@ -63,7 +63,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
 import { formatDate } from "@/lib/date";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
-import { positionName } from "@/lib/shared/position-name";
+import { lltvTag, positionName } from "@/lib/shared/position-name";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
@@ -527,7 +527,7 @@ export function MorphoSupplyFirstView({
         noun,
         heading: {
           ...marketHeading(label, menu),
-          name: positionName({ market: label, noun, id: chain.user }),
+          name: positionName({ market: label, noun, id: chain.user, term: lltvTag(chain.lltv) }),
           status: null,
         },
         glance: null,

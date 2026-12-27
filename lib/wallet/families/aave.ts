@@ -3,16 +3,13 @@
 // listing row, built from the summary row's `card` by the family's listing
 // builder. The head read is
 // the Pool's getUserAccountData for each open account (the health factor and
-// the oracle dollars the position page reads) and the debt's rate from each
-// borrowed reserve's getReserveData. It is asked of rails-server first
+// the oracle dollars the position page reads). It is asked of rails-server first
 // (/api/at-block/aave-v3/position, one answer per market, every market on a
 // chain at the chain's block B), waiting apiMs; the accounts
 // it does not answer are read in one Multicall at one block, as before.
 
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi } from "viem";
-import { aprToApy } from "@/lib/aave-family/apy";
-import { weightedRate } from "@/lib/wallet/weighted-rate";
 import { buildAaveV3PositionRows, type RawV3WalletRow } from "@/lib/sources/api/aave-v3-positions";
 import {
   buildSparkPositionRows,
@@ -58,11 +55,9 @@ import type { FamilyModule, HeadResult } from "./module";
 
 const POOL_ABI = parseAbi([
   "function getUserAccountData(address user) view returns (uint256 totalCollateralBase, uint256 totalDebtBase, uint256 availableBorrowsBase, uint256 currentLiquidationThreshold, uint256 ltv, uint256 healthFactor)",
-  "function getReserveData(address asset) view returns ((uint256 configuration, uint128 liquidityIndex, uint128 currentLiquidityRate, uint128 variableBorrowIndex, uint128 currentVariableBorrowRate, uint128 currentStableBorrowRate, uint40 lastUpdateTimestamp, uint16 id, address aTokenAddress, address stableDebtTokenAddress, address variableDebtTokenAddress, address interestRateStrategyAddress, uint128 accruedToTreasury, uint128 unbacked, uint128 isolationModeTotalDebt))",
 ]);
 /** The base currency of every V3 Pool here: 8-decimal USD. */
 const PRECISION_BASE = 1e8;
-const RAY = 1e27;
 const UINT_MAX = (BigInt(1) << BigInt(256)) - BigInt(1);
 
 /** "76.1 WETH +2": the largest leg by amount and how many more. */
@@ -97,38 +92,25 @@ interface AccountRead {
 }
 
 /**
- * One Multicall at one block over every open account's getUserAccountData
- * and every borrowed reserve's getReserveData, per Pool. Returns the reads by
- * `${pool}:${wallet}`, the rates by `${pool}:${reserve}`, and the block.
+ * One Multicall at one block over every open account's getUserAccountData.
+ * Returns the reads by `${pool}:${wallet}`, and the block.
  */
 async function readPools(
   chainId: ChainId,
   accounts: { pool: string; wallet: string }[],
-  reserves: { pool: string; reserve: string }[],
-): Promise<{ block: number; at: number; accounts: Map<string, AccountRead>; rates: Map<string, number> }> {
+): Promise<{ block: number; at: number; accounts: Map<string, AccountRead> }> {
   const client = chainClient(chainId);
   const head = await client.getBlock();
   const blockNumber = head.number;
-  const contracts = [
-    ...accounts.map(
-      (a) =>
-        ({
-          address: a.pool as `0x${string}`,
-          abi: POOL_ABI,
-          functionName: "getUserAccountData",
-          args: [a.wallet as `0x${string}`],
-        }) as const,
-    ),
-    ...reserves.map(
-      (r) =>
-        ({
-          address: r.pool as `0x${string}`,
-          abi: POOL_ABI,
-          functionName: "getReserveData",
-          args: [r.reserve as `0x${string}`],
-        }) as const,
-    ),
-  ];
+  const contracts = accounts.map(
+    (a) =>
+      ({
+        address: a.pool as `0x${string}`,
+        abi: POOL_ABI,
+        functionName: "getUserAccountData",
+        args: [a.wallet as `0x${string}`],
+      }) as const,
+  );
   const results = await client.multicall({ contracts, allowFailure: true, blockNumber });
   const out = new Map<string, AccountRead>();
   accounts.forEach((a, i) => {
@@ -142,28 +124,19 @@ async function readPools(
       debtUsd: Number(debt) / PRECISION_BASE,
     });
   });
-  const rates = new Map<string, number>();
-  reserves.forEach((r, j) => {
-    const res = results[accounts.length + j];
-    if (res.status !== "success") return;
-    const data = res.result as { currentVariableBorrowRate: bigint };
-    rates.set(`${r.pool}:${r.reserve}`, Number(data.currentVariableBorrowRate) / RAY);
-  });
-  return { block: Number(blockNumber), at: Number(head.timestamp), accounts: out, rates };
+  return { block: Number(blockNumber), at: Number(head.timestamp), accounts: out };
 }
 
 /** One account's figures as the route answers them. */
-function fromServer(f: AaveV3HeadFigures): { account: AccountRead; rates: Map<string, number> } {
-  return {
-    account: { hf: f.healthFactor, collateralUsd: f.totalCollateralUsd, debtUsd: f.totalDebtUsd },
-    rates: new Map(f.reserves.map((r) => [r.address.toLowerCase(), r.borrowApr])),
-  };
-}
+const fromServer = (f: AaveV3HeadFigures): AccountRead => ({
+  hf: f.healthFactor,
+  collateralUsd: f.totalCollateralUsd,
+  debtUsd: f.totalDebtUsd,
+});
 
-/** One Pool's account read: the figures, the borrowed reserves' rates, the block and its time. */
+/** One Pool's account read: the figures, the block and its time. */
 interface PoolRead {
   account?: AccountRead;
-  rateOf: (reserve: string) => number | undefined;
   block: number;
   at: number;
 }
@@ -171,42 +144,39 @@ interface PoolRead {
 /**
  * The head read for a wallet's accounts on one chain: rails-server's answer
  * per market first, then one Multicall at one block for every account it did
- * not answer. `reserves` names each account's borrowed reserves.
+ * not answer.
  */
 async function readAccounts(
   chainId: ChainId,
   wallet: string,
-  accounts: { pool: string; reserves: string[] }[],
+  pools: string[],
   signal: AbortSignal,
   apiMs: number,
 ): Promise<{ byPool: Map<string, PoolRead>; reads: number }> {
   const byPool = new Map<string, PoolRead>();
   const served = await Promise.all(
-    accounts.map(async (a) => {
-      const market = serverMarketOf(a.pool, chainId);
+    pools.map(async (pool) => {
+      const market = serverMarketOf(pool, chainId);
       if (!market) return null;
       return serverAaveV3HeadFigures(market, wallet, { timeoutMs: apiMs, signal }).catch(() => null);
     }),
   );
-  const rest: typeof accounts = [];
-  accounts.forEach((a, i) => {
+  const rest: string[] = [];
+  pools.forEach((pool, i) => {
     const f = served[i];
-    if (!f) return void rest.push(a);
-    const { account, rates } = fromServer(f);
-    byPool.set(a.pool, { account, rateOf: (x) => rates.get(x), block: f.blockNumber, at: f.head.blockTime });
+    if (!f) return void rest.push(pool);
+    byPool.set(pool, { account: fromServer(f), block: f.blockNumber, at: f.head.blockTime });
   });
   let reads = served.filter(Boolean).length;
   if (rest.length > 0) {
     const r = await readPools(
       chainId,
-      rest.map((a) => ({ pool: a.pool, wallet })),
-      rest.flatMap((a) => a.reserves.map((reserve) => ({ pool: a.pool, reserve }))),
+      rest.map((pool) => ({ pool, wallet })),
     );
     reads += 1;
-    for (const a of rest) {
-      byPool.set(a.pool, {
-        account: r.accounts.get(`${a.pool}:${wallet}`),
-        rateOf: (x) => r.rates.get(`${a.pool}:${x}`),
+    for (const pool of rest) {
+      byPool.set(pool, {
+        account: r.accounts.get(`${pool}:${wallet}`),
         block: r.block,
         at: r.at,
       });
@@ -215,13 +185,7 @@ async function readAccounts(
   return { byPool, reads };
 }
 
-function applyAccount(
-  p: WalletPosition,
-  a: AccountRead | undefined,
-  block: number,
-  at: number,
-  rate?: number,
-): WalletPosition {
+function applyAccount(p: WalletPosition, a: AccountRead | undefined, block: number, at: number): WalletPosition {
   if (!a) return { ...p, headRead: "failed" };
   return {
     ...p,
@@ -229,9 +193,11 @@ function applyAccount(
     debtUsd: a.debtUsd,
     usdOwnOracle: true,
     buffer: a.hf == null ? undefined : bufferFromHealth(a.hf),
-    riskFigure: a.hf == null ? undefined : { value: `${hfLabelV3(a.hf)} HF`, label: "Health factor" },
+    riskFigure:
+      a.hf == null
+        ? undefined
+        : { value: hfLabelV3(a.hf), label: "Health factor", limit: "Can be liquidated below 1." },
     liquidatable: a.hf != null && a.hf < 1,
-    debtRate: a.debtUsd > 0 ? rate : undefined,
     headRead: "read",
     readAtBlock: block,
     readAt: at,
@@ -306,21 +272,8 @@ function aaveLane(lane: "ethereum" | "base"): FamilyModule {
       const rowOf = (p: WalletPosition) => (p.card as { row: AaveV3PositionRow }).row;
       const wallet = address.toLowerCase();
       // One account per market: the wallet page reads one address.
-      const borrowed = new Map<string, Set<string>>();
-      for (const p of read) {
-        const pool = poolOf(rowOf(p));
-        const set = borrowed.get(pool) ?? new Set<string>();
-        for (const x of rowOf(p).reserves)
-          if (scaled(x.debtBalanceRaw, x.decimals) > 0) set.add(x.address.toLowerCase());
-        borrowed.set(pool, set);
-      }
-      const r = await readAccounts(
-        chain,
-        wallet,
-        [...borrowed].map(([pool, set]) => ({ pool, reserves: [...set] })),
-        signal,
-        apiMs,
-      );
+      const pools = [...new Set(read.map((p) => poolOf(rowOf(p))))];
+      const r = await readAccounts(chain, wallet, pools, signal, apiMs);
       return {
         reads: r.reads,
         positions: open.map((p) => {
@@ -328,9 +281,7 @@ function aaveLane(lane: "ethereum" | "base"): FamilyModule {
           const row = rowOf(p);
           const got = r.byPool.get(poolOf(row));
           if (!got) return { ...p, headRead: "failed" };
-          const legs = row.reserves.map((x) => ({ address: x.address, amount: scaled(x.debtBalanceRaw, x.decimals) }));
-          const rate = weightedRate(legs, row.priceByAddress, got.rateOf);
-          return applyAccount(p, got.account, got.block, got.at, rate);
+          return applyAccount(p, got.account, got.block, got.at);
         }),
       };
     },
@@ -417,14 +368,7 @@ export const spark: FamilyModule = {
   async head(open, address, signal, apiMs, ctx): Promise<HeadResult> {
     if (open.length === 0) return { positions: open, reads: 0 };
     const rowOf = (p: WalletPosition) => (p.card as { kind: "spark"; row: SparkRow }).row;
-    const reserves = [...new Set(open.flatMap((p) => rowOf(p).borrows.map((b) => b.address.toLowerCase())))];
-    const r = await readAccounts(
-      MAINNET_CHAIN_ID,
-      address.toLowerCase(),
-      [{ pool: SPARK_POOL, reserves }],
-      signal,
-      apiMs,
-    );
+    const r = await readAccounts(MAINNET_CHAIN_ID, address.toLowerCase(), [SPARK_POOL], signal, apiMs);
     const got = r.byPool.get(SPARK_POOL);
     // The stored cards holding scaled sums, and the indices shape read for them.
     const scaledCards = new Map(
@@ -440,13 +384,7 @@ export const spark: FamilyModule = {
         const card = scaledCards.get(p.positionId);
         // Where the head read answered, the amounts accrue to its block's time.
         const row = card && got.account ? accrueSparkRow(rowOf(p), card, indices, got.at) : rowOf(p);
-        // A borrow drawn "Not read" leaves the debt's weights unknown. Each
-        // reserve's rate is compounded before the average, as the position
-        // page states SparkLend's borrow APY (ui-jobs 611, 909).
-        const rate = row.borrows.some((b) => b.amountUnread)
-          ? undefined
-          : weightedRate(row.borrows, row.priceByAddress, (x) => aprToApy(got.rateOf(x)) ?? undefined);
-        const next = applyAccount(p, got.account, got.block, got.at, rate);
+        const next = applyAccount(p, got.account, got.block, got.at);
         return card && got.account ? { ...next, card: { kind: "spark", row } } : next;
       }),
     };
@@ -501,27 +439,14 @@ export const seamless: FamilyModule = {
   async head(open, address, signal, apiMs): Promise<HeadResult> {
     const read = open.filter((p) => !p.notRead);
     if (read.length === 0) return { positions: open, reads: 0 };
-    const rowOf = (p: WalletPosition) => (p.card as { row: AaveV3PositionRow }).row;
-    const reserves = new Set<string>();
-    for (const p of read)
-      for (const x of rowOf(p).reserves)
-        if (scaled(x.debtBalanceRaw, x.decimals) > 0) reserves.add(x.address.toLowerCase());
-    const r = await readAccounts(
-      BASE_CHAIN_ID,
-      address.toLowerCase(),
-      [{ pool: SEAMLESS_POOL_KEY, reserves: [...reserves] }],
-      signal,
-      apiMs,
-    );
+    const r = await readAccounts(BASE_CHAIN_ID, address.toLowerCase(), [SEAMLESS_POOL_KEY], signal, apiMs);
     const got = r.byPool.get(SEAMLESS_POOL_KEY);
     return {
       reads: r.reads,
       positions: open.map((p) => {
         if (p.notRead) return p;
         if (!got) return { ...p, headRead: "failed" };
-        const row = rowOf(p);
-        const legs = row.reserves.map((x) => ({ address: x.address, amount: scaled(x.debtBalanceRaw, x.decimals) }));
-        return applyAccount(p, got.account, got.block, got.at, weightedRate(legs, row.priceByAddress, got.rateOf));
+        return applyAccount(p, got.account, got.block, got.at);
       }),
     };
   },

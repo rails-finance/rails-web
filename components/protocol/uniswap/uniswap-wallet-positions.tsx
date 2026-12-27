@@ -78,6 +78,18 @@ export async function UniswapWalletPositions({
       <header className="mb-5">
         <DetailTopRow
           walletPage
+          // Base and Arbitrum keep the wallet group.
+          held={
+            chainId === 1
+              ? {
+                  positions:
+                    answer.kind === "ok" && !answer.data.truncated && !(version === "v4" && v4Unread)
+                      ? mine.map(() => ({ status: "open" }))
+                      : null,
+                  path: `${home}/${wallet}`,
+                }
+              : undefined
+          }
           session={session}
           fallbackHref={home}
           showStamp={false}

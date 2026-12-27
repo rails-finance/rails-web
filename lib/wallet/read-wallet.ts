@@ -72,6 +72,7 @@ import { SP_DEPLOYMENTS } from "@/lib/liquity-v2/sp-deployment";
 import { countedRow, withBudget, type WalletSummaryAnswer, type WalletSummaryRow } from "@/lib/wallet/summary-row";
 import type { HeadRead, WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
 import {
+  isVaultRoot,
   VAULT_SHARES_FAMILY,
   vaultRootOfCensus,
   type WalletCounts,
@@ -79,6 +80,7 @@ import {
   type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
 import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
+import { firstProtocol } from "@/lib/wallet/position-protocol";
 import { countsOf, summaryPositions, trailWithVisited } from "@/lib/wallet/trail-counts";
 import { publicErrorMessage } from "@/lib/api/public-error";
 import { POLARIS_DEPLOYMENTS, POLARIS_LISTED } from "@/lib/polaris/deployments";
@@ -95,7 +97,7 @@ import {
 } from "@/lib/wallet/presence";
 import { chainClient } from "@/lib/sources/chain/rpc";
 import { apiHop, inChain, inWalletRead } from "@/lib/wallet/api-hop";
-import { kindOfRow, WALLET_PROTOCOLS } from "@/lib/wallet/wallet-filters";
+import { kindOfRow, WALLET_PROTOCOLS, walletProtocol } from "@/lib/wallet/wallet-filters";
 
 /** The whole read's budget, the summary route's time included. */
 export const WALLET_BUDGET_MS = 8000;
@@ -288,10 +290,11 @@ export interface UnreadExplorer {
   href: string;
 }
 
-/** The launched explorers with no index that no wallet read covers (decision 0073 point 4): a
- *  roster entry with `history: "none"` that no switched-on family or visit module and no liquidity
- *  source reads, in roster order, each linked to its wallet route at `address`. Read at each call, so an
- *  entry joins at its launch and leaves with the change that reads it. */
+/** The launched explorers no wallet read covers (decision 0073 point 4): a roster
+ *  entry that no switched-on family or visit module and no liquidity source reads,
+ *  and no listing of the wallet page covers, in roster order, each linked to its
+ *  wallet route at `address`. Read at each call, so an entry joins at its launch
+ *  and leaves with the change that reads it. */
 export function walletUnreadExplorers(address: string): UnreadExplorer[] {
   const read = new Set<string>([
     ...WALLET_FAMILIES.filter(moduleOnWallet).map((f) => f.id),
@@ -300,22 +303,23 @@ export function walletUnreadExplorers(address: string): UnreadExplorer[] {
     ...LIQUIDITY_SOURCES.flatMap((s) => s.explorers),
   ]);
   const wallet = address.toLowerCase();
-  return PROTOCOLS.filter(
-    (p) => isShownChain(p.chainId) && !p.unlaunched && p.history === "none" && !read.has(p.id),
-  ).map((p) => ({
-    id: p.id,
-    name: explorerName(p),
-    href: `${p.href}/${wallet}`,
-  }));
+  // An indexed explorer is covered where the wallet page or CoW's row lists it:
+  // Pendle's positions are on its own wallet page alone.
+  const listed = (p: (typeof PROTOCOLS)[number]) =>
+    p.history !== "none" && (walletProtocol(p.slug) != null || isVaultRoot(p.slug) || p.slug === "cow");
+  return PROTOCOLS.filter((p) => isShownChain(p.chainId) && !p.unlaunched && !listed(p) && !read.has(p.id)).map(
+    (p) => ({
+      id: p.id,
+      name: explorerName(p),
+      href: `${p.href}/${wallet}`,
+    }),
+  );
 }
 
 /** A listing read that did not answer, or answered part of the wallet: its
- *  module's part of the answer says so, and no total stands while it does. */
+ *  module's part of the answer says so, and its section states no total. */
 export interface ListingFailure {
   module: FamilyModule;
-  /** The read stops the wallet total only where the wallet holds a position
-   *  on the module's family (the forks' deposit reads). */
-  heldOnly?: boolean;
   /** What could not be read, for the page's line ("Liquity V1 Troves"). */
   what: string;
   error: string;
@@ -335,7 +339,6 @@ type ListingPage = { rows: WalletSummaryRow[]; total: number };
 interface ListingRead {
   module: FamilyModule;
   what: string;
-  heldOnly?: boolean;
   read: (signal: AbortSignal) => Promise<ListingPage>;
 }
 type Listing = { rows: WalletSummaryRow[]; failed: ListingFailure[] };
@@ -387,7 +390,6 @@ function listingReads(address: string, readerIp?: string): ListingRead[] {
       return {
         module,
         what: `${dep.name} Stability Pool deposits`,
-        heldOnly: true,
         read: async (signal: AbortSignal) => {
           const r = await readLiquityV2Sp<LiquityV2DepositListResponse<string>>("stability-pool", list, {
             ...hop,
@@ -448,7 +450,6 @@ export async function readListingRows(
       failed.push({
         module: reads[i].module,
         what: reads[i].what,
-        heldOnly: reads[i].heldOnly,
         error: publicErrorMessage(s.reason),
       });
   });
@@ -697,6 +698,13 @@ function heldOf(rows: WalletSummaryRow[], visited: WalletPosition[] = []): Walle
   }).filter((p) => p.positions > 0);
 }
 
+/** A wallet whose positions are all on a testnet, which the counts leave out:
+ *  the protocol of the first. */
+const firstTestnet = (rows: WalletSummaryRow[]): { protocol: string; vault?: string } | null => {
+  const slug = heldOf(rows)[0]?.slug;
+  return slug ? { protocol: slug } : null;
+};
+
 /** The chosen protocol's part of the reads at visit: its positions, its
  *  modules' entries and its failures. */
 function narrowVisit(v: VisitRead, protocol: string): VisitRead {
@@ -709,6 +717,14 @@ function narrowVisit(v: VisitRead, protocol: string): VisitRead {
   };
 }
 
+/** What a wallet read covers: every protocol; `protocol`'s alone; or, with
+ *  `first`, the protocol that leads the heading's panel (`firstProtocol`), a
+ *  testnet's where the wallet holds no other. */
+export interface WalletReadScope {
+  protocol?: string;
+  first?: true;
+}
+
 /** `protocol`: read that protocol's families alone (ui-jobs 738); the summary
  *  route still answers every row and still reads every launched module at
  *  visit, so the pill names the others. Every request it makes to the api host shares the page's cap (lib/wallet/api-hop.ts),
@@ -716,12 +732,12 @@ function narrowVisit(v: VisitRead, protocol: string): VisitRead {
 export function readWalletUncached(
   address: string,
   readerIp?: string,
-  opts: { protocol?: string } = {},
+  opts: WalletReadScope = {},
 ): Promise<WalletRead> {
   return inWalletRead(() => readWalletInScope(address, readerIp, opts), Date.now() + WALLET_BUDGET_MS);
 }
 
-async function readWalletInScope(address: string, readerIp: string | undefined, opts: { protocol?: string }) {
+async function readWalletInScope(address: string, readerIp: string | undefined, asked: WalletReadScope) {
   const t0 = Date.now();
   const deadline = t0 + WALLET_BUDGET_MS;
   // The presence check runs beside the summary read; the visit modules wait for it.
@@ -739,12 +755,11 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
       serverMs: Date.now() - t0,
       ms: Date.now() - t0,
       error: publicErrorMessage(err),
-      protocol: opts.protocol,
+      protocol: asked.protocol,
       held: [],
     };
   }
   const serverMs = Date.now() - t0;
-  const reading = opts.protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === opts.protocol) : WALLET_FAMILIES;
   // The families read at visit start here, once the summary and the listing
   // reads have settled, beside the stored families' head reads. A narrowed
   // read still reads every launched module, since no stored row names their
@@ -759,14 +774,34 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
     Math.max(500, deadline - Date.now()),
     readerIp,
   );
-  const groups = reading
-    .map((f) => ({
-      f,
-      rows: summary.rows.filter((r) => takesRow(f, r)),
-    }))
-    .filter((g) => g.rows.length > 0);
-  const settled = await Promise.allSettled(groups.map((g) => readFamily(g.f, g.rows, address, deadline, readerIp)));
+  const stored = (await trailCounts(address, summary, t0)).positions;
+  // The protocol a link with none opens: the panel's first. Its order takes the
+  // positions read at visit, waited for only where a module reads any.
+  // The stored positions' first is read meanwhile, and stands unless one read at
+  // visit comes before it.
+  const choosing = asked.first && !asked.protocol;
+  const firstOf = (positions: WalletCountsPosition[]) =>
+    choosing ? (firstProtocol(positions, address) ?? firstTestnet(summary.rows)) : null;
+  const readFamilies = (protocol: string | undefined) => {
+    const groups = (protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === protocol) : WALLET_FAMILIES)
+      .map((f) => ({
+        f,
+        rows: summary.rows.filter((r) => takesRow(f, r)),
+      }))
+      .filter((g) => g.rows.length > 0);
+    return {
+      protocol,
+      groups,
+      settled: Promise.allSettled(groups.map((g) => readFamily(g.f, g.rows, address, deadline, readerIp))),
+    };
+  };
+  const early = readFamilies(asked.protocol ?? firstOf(stored)?.protocol);
   const visitedAll = await visits;
+  const first = firstOf(trailWithVisited(stored, visitedAll.positions, slugOf));
+  const opts = { protocol: asked.protocol ?? first?.protocol };
+  const reading = early.protocol === opts.protocol ? early : readFamilies(opts.protocol);
+  const { groups } = reading;
+  const settled = await reading.settled;
   const held = heldOf(summary.rows, visitedAll.positions);
   const visited = opts.protocol ? narrowVisit(visitedAll, opts.protocol) : visitedAll;
   const families: WalletFamilyRead[] = [];
@@ -794,9 +829,7 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
   families.push(...visited.families);
   // A listing read that did not answer: its module's part says so.
   const failed = summary.listingFailed.filter((x) => !opts.protocol || x.module.summaryFamily === opts.protocol);
-  for (const { module: f, what, error, heldOnly } of failed) {
-    // A fork's deposit read stops the total only for a wallet holding on that fork.
-    const total = heldOnly && !held.some((h) => h.slug === f.summaryFamily) ? { total: false as const } : {};
+  for (const { module: f, what, error } of failed) {
     families.push({
       id: f.id,
       name: f.name,
@@ -807,9 +840,10 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
       ms: serverMs,
       reads: 0,
       error,
-      unanswered: { family: f.summaryFamily, what, ...total },
+      unanswered: { family: f.summaryFamily, what },
     });
   }
+  const missing = [...summary.listingFailed.map((x) => x.what), ...visitedAll.failed];
   return {
     address,
     positions,
@@ -826,7 +860,9 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
     held,
     // The stored positions, then the ones read at visit (H13.2): the
     // dashboard counts the cards it draws; the position pages stay stored-only.
-    trail: trailWithVisited((await trailCounts(address, summary, t0)).positions, visitedAll.positions, slugOf),
+    trail: trailWithVisited(stored, visitedAll.positions, slugOf),
+    ...(missing.length ? { trailPartial: missing } : {}),
+    ...(first ? { chosen: first.vault ? { vault: first.vault } : {} } : {}),
     ...(failed.length || visited.failed.length ? { partial: [...failed.map((x) => x.what), ...visited.failed] } : {}),
   };
 }
@@ -844,15 +880,22 @@ const slugOf = (id: ChainId): WalletCountsChain | undefined => {
 // asking together share the read.
 const cache = new Map<string, { at: number; read: Promise<WalletRead> }>();
 
-export function readWallet(address: string, readerIp?: string, opts: { protocol?: string } = {}): Promise<WalletRead> {
-  const key = `${address.toLowerCase()}:${opts.protocol ?? ""}`;
+export function readWallet(address: string, readerIp?: string, opts: WalletReadScope = {}): Promise<WalletRead> {
+  const key = `${address.toLowerCase()}:${opts.protocol ?? (opts.first ? "first" : "")}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < WALLET_CACHE_MS) return hit.read;
   const read = readWalletUncached(address.toLowerCase(), readerIp, opts);
   cache.set(key, { at: Date.now(), read });
+  const at = Date.now();
   // A failed summary read, or one missing a listing read, is not kept.
   void read.then((r) => {
-    if (r.error || r.partial) cache.delete(key);
+    if (r.error || r.partial || r.trailPartial) cache.delete(key);
+    // The page then puts the protocol in its address: that link has its answer.
+    else if (r.chosen && r.protocol) {
+      const { chosen, ...named } = r;
+      void chosen;
+      cache.set(`${address.toLowerCase()}:${r.protocol}`, { at, read: Promise.resolve(named) });
+    }
   });
   if (cache.size > 500) {
     for (const [k, v] of cache) if (Date.now() - v.at >= WALLET_CACHE_MS) cache.delete(k);

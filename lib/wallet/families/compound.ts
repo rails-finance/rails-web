@@ -96,7 +96,7 @@ function lane(name: "ethereum" | "base"): FamilyModule {
         positions: open.map((p): WalletPosition => {
           const s = (p.card as { row: CompoundPositionSummary }).row;
           const live = wallet.positions.find((x) => x.comet.toLowerCase() === s.comet.toLowerCase());
-          const { collateralUsd, debtUsd, borrowed } = cometHeadUsd(live, wallet.ethUsd);
+          const { collateralUsd, debtUsd } = cometHeadUsd(live, wallet.ethUsd);
           const hf = live?.healthFactor ?? null;
           return {
             ...p,
@@ -105,9 +105,14 @@ function lane(name: "ethereum" | "base"): FamilyModule {
             usdOwnOracle: true,
             buffer: bufferFromHealth(hf),
             riskFigure:
-              hf != null ? { value: `${hf >= 100 ? ">100" : hf.toFixed(2)} HF`, label: "Health factor" } : undefined,
+              hf != null
+                ? {
+                    value: hf >= 100 ? ">100" : hf.toFixed(2),
+                    label: "Health factor",
+                    limit: "Can be liquidated below 1.",
+                  }
+                : undefined,
             liquidatable: live ? live.isLiquidatable : undefined,
-            debtRate: live && borrowed > 0 ? live.borrowApr : undefined,
             headRead: "read",
             readAtBlock: wallet.blockNumber,
             readAt: at,

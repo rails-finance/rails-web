@@ -30,6 +30,12 @@ const measure = () => {
   };
 };
 
+/** The families whose rows count redemptions, and of those the ones with an
+ *  interest rate too: they have no room for the transaction count, and the
+ *  redemptions wait for 1280. */
+const FULL = new Set(["asymmetry", "ebisu", "liquity-v2"]);
+const REDEEMED = new Set(["asymmetry", "ebisu", "liquity-v1", "liquity-v2"]);
+
 test("every positions table fits a phone, with its longest names", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("Chromium does not start here");
@@ -58,6 +64,40 @@ test("every positions table fits a phone, with its longest names", async (t) => 
       assert.match(m.text, /18 days/);
       if (m.over > 0 || m.cut.length || m.past.length)
         wrong.push({ name, width, over: m.over, cut: m.cut, past: m.past.slice(0, 4) });
+    }
+  }
+  assert.deepEqual(wrong, []);
+
+  // Wider, the count joins from 1280 and the redemptions from 1024, the row
+  // stays inside the page, and an ID's short form shows whole.
+  for (const [width, counts] of [
+    [1024, false],
+    [1280, true],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of names) {
+      await page.evaluate((n) => window.probe.render(n), name);
+      await page.waitForFunction(() => document.querySelector("[data-wallet-label=name]"));
+      const m = await page.evaluate(() => {
+        const cell = (col) => document.querySelector(`td[data-col="${col}"]`);
+        return {
+          over: document.querySelector("[data-positions-table] table").getBoundingClientRect().right - innerWidth + 16,
+          tall: Math.max(...[...document.querySelectorAll("tbody > tr")].map((r) => r.offsetHeight)),
+          count: cell("transactions")?.checkVisibility() ? cell("transactions").innerText : null,
+          cutId: [...document.querySelectorAll("tbody [data-position-tag]")]
+            .filter((e) => /^\S{4,6}…\S{4}$/.test(e.innerText) && e.scrollWidth > e.clientWidth)
+            .map((e) => e.innerText),
+          redemptions: cell("redemptions")?.checkVisibility() ? cell("redemptions").innerText : null,
+        };
+      });
+      if (process.env.TABLE_SHOTS) await page.screenshot({ path: `${process.env.TABLE_SHOTS}/${name}-${width}.png` });
+      assert.equal(m.count, counts && !FULL.has(name) ? "12,345" : null, `${name} at ${width}`);
+      assert.equal(
+        m.redemptions,
+        REDEEMED.has(name) && (counts || !FULL.has(name)) ? "1,234" : null,
+        `${name} at ${width}`,
+      );
+      if (m.over > 0 || m.tall > 72 || m.cutId.length) wrong.push({ name, width, ...m });
     }
   }
   assert.deepEqual(wrong, []);

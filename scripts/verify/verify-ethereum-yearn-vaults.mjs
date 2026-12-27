@@ -56,7 +56,7 @@
 //      bookends are absent — a production build renders none)
 //
 // ── THE FIXTURES ARE PINNED STATE, AND A CHANGE IS A FAILURE ──────────
-// F1 endorsed + funded, F2 unendorsed + funded, F3 the newest release, F4
+// F1 endorsed + funded, F2 unendorsed + funded, F3 a 3.1.0 vault, F4
 // endorsed + empty, F5 three vaults under one name. Pinned 2026-09-19 at block
 // 26,014,133. If F1 loses its endorsement or F4 takes a deposit, section 12
 // goes red and stays red: a person re-pins the fixture, and this script never
@@ -221,7 +221,7 @@ const LIVE_RELEASE_REGISTRY = "0x0377b4daDDA86C89A0091772B79ba67d0E5F7198";
 // ── the fixtures, pinned 2026-09-19 at block 26,014,133 ─────────────────────
 const F1 = "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204"; // "USDC-1 yVault", 3.0.2, endorsed + funded
 const F2 = "0x7b5a0182e400b241b317e781a4e9dedfc1429822"; // "Katana Pre-Deposit USDC", 3.0.4, unendorsed + funded
-const F3 = "0xfac55fafd0b55bfb8dd41f735efcc195ada9891f"; // "Flex WETH yVault", 3.1.0 — the newest release
+const F3 = "0xfac55fafd0b55bfb8dd41f735efcc195ada9891f"; // "Flex WETH yVault", 3.1.0
 const F4 = "0x2478d5997324e8b47e9ff870166dba8d2e461993"; // "yPT-eETH-Karak", endorsed + empty
 const F5 = [
   "0xdcba6f240bb7e8ea00f23a4f970b29d22ddd860e",
@@ -702,12 +702,16 @@ check(
   `head of the token is ${usdcGroup[0]?.address}`,
 );
 // The served roster can name a factory before it has made a vault (3.1.1, seen
-// 3 Nov 2026), so "newest" is the newest release a catalogued vault carries.
-const newestMade = FACTORIES.filter((f) => CATALOG.some((r) => r.factory?.apiVersion === f.apiVersion)).at(-1);
+// 3 Nov 2026), so the catalogue's releases are the ones its vaults carry.
+const inOrder = (list) => [...new Set(list)].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+const releasesNamed = inOrder(rows.map((r) => r.release ?? "none"));
+const releasesHeld = inOrder(CATALOG.map((r) => r.factory.apiVersion));
 check(
-  "12d F3 (Flex WETH yVault) is on the roster at the newest release a catalogued vault carries",
-  Boolean(f3) && f3.release === newestMade?.apiVersion,
-  f3 ? `release ${f3.release}, newest with a vault ${newestMade?.apiVersion}` : "row absent",
+  "12d the releases the page names are the ones the catalogue holds, and F3 (Flex WETH yVault) is on the roster at its own",
+  releasesNamed.join() === releasesHeld.join() &&
+    Boolean(f3) &&
+    f3.release === CATALOG_BY_ADDRESS.get(F3)?.factory.apiVersion,
+  `page ${releasesNamed.join(", ")}; catalogue ${releasesHeld.join(", ")}; ${f3 ? `F3 at ${f3.release}` : "F3's row absent"}`,
 );
 check(
   "12e F4 (yPT-eETH-Karak) is endorsed and empty — behind the toggle, badge still shown when revealed",

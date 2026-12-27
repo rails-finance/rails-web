@@ -1,7 +1,7 @@
 // lib/wallet/families/fx.ts: an open f(x) row whose wallet_positions card has no
 // boundary read (no units; rails-server mig 525) is shaped not read, as an Aave
 // V3 Base account the chain has not been read for. Its card states no figure,
-// its section states no total and the wallet total leaves it out; the head read
+// its section states no total; the head read
 // fills it where the listing's sweep has read the position. A row with units is
 // shaped as before. The listing route is a stubbed fetch; the modules import
 // through `@/`, resolved as wallet-visit-families.test.mjs does. Run: npm test
@@ -37,7 +37,7 @@ process.env.RAILS_API_URL = "http://box.test";
 process.env.API_BEARER_TOKEN = "test-token";
 
 const { fx } = await import("../../lib/wallet/families/fx.ts");
-const { walletSections, walletTotal, unreadAtHead } = await import("../../lib/wallet/wallet-sections.ts");
+const { walletSections, unreadAtHead } = await import("../../lib/wallet/wallet-sections.ts");
 
 const W = "0x2222222222222222222222222222222222222222";
 
@@ -140,7 +140,7 @@ test("an open f(x) row with units is shaped as before", async () => {
   assert.equal(p.card.row.settled.block, 26100000);
 });
 
-test("a section holding a not-read f(x) row states no total, and the wallet total leaves it out", async () => {
+test("a section holding a not-read f(x) row states no total", async () => {
   const [p] = await fx.shape([row("7", false)]);
   const s = walletSections([priced, p], { bands: true });
   const sec = s.find((x) => x.slug === "fx");
@@ -153,21 +153,14 @@ test("a section holding a not-read f(x) row states no total, and the wallet tota
     sec.open.map((x) => x.positionId),
     ["wsteth-7"],
   );
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.figure.usd, 1000);
-  assert.equal(coll.of, 1);
-  assert.equal(coll.leaves, "Leaves out f(x) Protocol (not read at the chain head).");
-  assert.equal(walletTotal(s, "debt").figure.usd, 100);
 });
 
-test("a read f(x) row keeps its section outside the dollar totals as a section with no dollars", async () => {
+test("a section of a read f(x) row states no dollar total", async () => {
   const [p] = await fx.shape([row("8", true)]);
   const s = walletSections([priced, { ...p, headRead: "read" }], { bands: true });
   const sec = s.find((x) => x.slug === "fx");
   assert.equal(sec.band.note, undefined);
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.figure.usd, 1000);
-  assert.equal(coll.leaves, "Leaves out f(x) Protocol (no dollars).");
+  assert.equal(sec.collateral, undefined);
 });
 
 const answer = (rows) => {

@@ -95,7 +95,7 @@ export const llamalend: FamilyModule = {
           // health(user, true) is a margin over the debt, h = value / debt − 1;
           // the collateral can fall by h / (1 + h) before it reaches 0. A rank only.
           buffer: h != null && h > -1 ? h / (1 + h) : undefined,
-          riskFigure: h != null ? { value: `${pct(h)} health`, label: "liquidates below 0%" } : undefined,
+          riskFigure: h != null ? { value: pct(h), label: "Health", limit: "Can be liquidated below 0%." } : undefined,
           liquidatable: s.liquidatable ?? undefined,
           headRead: "read",
           readAtBlock: s.priceBlock ?? head ?? undefined,

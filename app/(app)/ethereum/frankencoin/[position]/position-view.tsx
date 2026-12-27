@@ -45,7 +45,7 @@ import { FrankencoinPositionNotice } from "@/components/protocol/frankencoin/fra
 import { FrankencoinPositionPage } from "@/components/protocol/frankencoin/position-page";
 import { DetailMenu } from "@/components/shared/position-card";
 import { frankencoinChallenges } from "@/lib/frankencoin/challenges";
-import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { hubTag, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { FrankencoinFixtureReads } from "@/lib/frankencoin/position-page-fixture";
 import { useFrankencoinFlows } from "@/hooks/useFrankencoinFlows";
@@ -315,7 +315,11 @@ export default function FrankencoinPositionView({
     <DetailTopRow
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="frankencoin"
-      owner={{ wallet: view?.owner, pending: loading, position: named }}
+      owner={{
+        wallet: view?.owner,
+        pending: loading,
+        position: { noun, id: position, term: view && hubTag(view.hub) },
+      }}
       assets={stripAssets}
       priceReason={ORACLE_USD_REASON.frankencoin}
       closed={view != null && view.status !== "open"}

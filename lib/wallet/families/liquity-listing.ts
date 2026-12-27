@@ -112,7 +112,11 @@ export const liquityV1: FamilyModule = {
         buffer: cr != null ? 1 - c.mcr / cr : undefined,
         riskFigure:
           cr != null
-            ? { value: `${(cr * 100).toFixed(1)}% CR`, label: `liquidates below ${(c.mcr * 100).toFixed(0)}%` }
+            ? {
+                value: `${(cr * 100).toFixed(1)}%`,
+                label: "Collateral ratio",
+                limit: `Can be liquidated below ${(c.mcr * 100).toFixed(0)}%.`,
+              }
             : undefined,
         liquidatable: cr != null ? cr < c.mcr : undefined,
         headRead: "read",

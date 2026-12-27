@@ -8,7 +8,14 @@ import type { AaveV4SpokePositionRow, AaveV4SpokeReserveSummary } from "@/lib/ap
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { holdsNothingOnChain, scaleChainBalance } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const NO_PEAK = { none: "The index holds an ended position's peaks in dollars alone.", standard: "S3" } as const;
 
@@ -65,6 +72,8 @@ export const AAVE_V4_POSITIONS_TABLE: PositionsTableParts<AaveV4SpokePositionRow
     const open = r.chainHfStale ? r.status === "open" : !holdsNothingOnChain(r.reserves);
     return POSITION_STATUS[open ? "open" : r.liquidationCount > 0 ? "liquidated" : "closed"];
   },
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,

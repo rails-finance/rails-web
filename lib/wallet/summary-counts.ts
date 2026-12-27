@@ -38,6 +38,18 @@ export interface WalletCountsPosition {
   noLifecycle?: boolean;
 }
 
+/** "4 positions", and how many are open where some have ended. A position with no
+ *  lifecycle (Polaris's pETH account) has no status to count. */
+export function positionsLine(positions: readonly Pick<WalletCountsPosition, "status" | "noLifecycle">[]): string {
+  const n = positions.length;
+  const said = `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
+  const open = positions.filter((p) => p.status === "open").length;
+  if (open === n || positions.some((p) => p.noLifecycle)) return said;
+  return n === 1
+    ? `${said} · closed`
+    : `${said} · ${open === 0 ? "all closed" : `${open.toLocaleString("en-US")} open`}`;
+}
+
 export interface WalletCountsFamily {
   chain: WalletCountsChain;
   family: string;
@@ -111,7 +123,6 @@ export function rowIsPage(href: string | null, pathname: string, search: string)
 export const WALLET_COUNTS_SCOPE = "Counts mainnet positions; the Sepolia testnet is not counted.";
 
 /** "1 position", "5 positions": the positions menu's trigger. */
-const positionCount = (n: number): string => `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
 
 /** A position's protocol on its chain, as the roster names it: its name, its
  *  place in the roster, and its listing searched by the wallet (null where
@@ -212,8 +223,8 @@ export interface WalletProtocolRow<P extends WalletCountsPosition> {
 
 /** One row per protocol and chain the wallet holds positions in (each vault
  *  protocol its own, `menuKey`), those with an open position first, each
- *  group in roster order. The positions menu (H13.2) and the trail's
- *  protocol crumb (H13.4) read them. */
+ *  group in roster order. The positions menu (H13.2) and the
+ *  heading's protocol (H13) read them. */
 export function walletProtocolRows<P extends WalletCountsPosition>(
   positions: P[],
   isPage: (p: P) => boolean,
@@ -247,21 +258,20 @@ export function walletProtocolRows<P extends WalletCountsPosition>(
 }
 
 /** The positions menu under the wallet heading (H13.2; Miles 17 Nov 2026,
- *  ui-jobs 701): the trigger and `walletProtocolRows`. Null when the wallet
+ *  ui-jobs 701): `walletProtocolRows`. Null when the wallet
  *  holds nothing besides the page's position. */
 export function walletProtocolMenu<P extends WalletCountsPosition>(
   positions: P[],
   isPage: (p: P) => boolean,
   protocolOf: (p: P) => MenuProtocol | undefined,
   dashboard: string,
-  /** The positions the trigger counts, where some listed are not counted
+  /** The positions counted, where some listed are not
    *  (a page's testnet positions); all of them by default. */
   counted: number = positions.length,
-): { trigger: string; rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
+): { rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
   const page = positions.filter(isPage);
   if (positions.length === page.length || counted === 0) return null;
   return {
-    trigger: positionCount(counted),
     rows: walletProtocolRows(positions, isPage, protocolOf, dashboard),
     // The counted prefix alone: a listed, uncounted page (Polaris's) is not
     // among the count.
@@ -284,7 +294,7 @@ export function hrefIsPage(href: string, pathname: string, search: string): bool
   return true;
 }
 
-/** The trail's protocol crumb (H13.4): the row of the page's protocol, where
+/** The heading's protocol (H13): the row of the page's protocol, where
  *  it links, and whether it is the page. On a position or an event page it
  *  links where the menu's row does: the protocol's listing searched by the
  *  wallet, or, where the row's one position is a page above this one (Morpho

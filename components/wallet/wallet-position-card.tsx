@@ -361,7 +361,7 @@ function branchOf(c: WalletCard): { protocol: string; branch: string } | null {
 
 /** The branch state the card draws: the wallet read's, else the catalog's
  *  record (a head read that failed or timed out). */
-const stateOf = (p: WalletPosition): BranchShutdownState | null => {
+export const stateOf = (p: WalletPosition): BranchShutdownState | null => {
   const b = branchOf(p.card);
   return b ? walletBranchState(b.protocol, b.branch, p.status, p.shutdown) : null;
 };

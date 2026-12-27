@@ -19,6 +19,7 @@ import {
   usePublishPositionCardName,
   usePublishProtocolRowWords,
 } from "@/components/shared/position-card-strip";
+import type { HeldHere } from "@/components/shared/position-heading";
 import type { PositionOwner } from "@/components/shared/wallet-heading";
 import { positionName, type PositionName } from "@/lib/shared/position-name";
 import type { SessionProtocol } from "@/lib/shared/sessions";
@@ -77,6 +78,9 @@ export interface TrailCase {
   polaris?: boolean;
   /** The probe card's name; none on a page with no card. */
   card?: { market?: string; noun: string; id: string; chainName?: string };
+  /** A wallet's page in one protocol, and what it says it holds there. */
+  walletPage?: boolean;
+  held?: HeldHere;
   /** A first view's words in the card's place. */
   firstView?: FirstViewCase;
 }
@@ -99,7 +103,15 @@ function Page({ c, extra }: { c: TrailCase; extra?: ReactNode }) {
           h(
             PositionCardStripProvider,
             null,
-            h(DetailTopRow, { session: c.session, wallet: c.owner.wallet, owner, tools: false, card: true }),
+            h(DetailTopRow, {
+              walletPage: c.walletPage,
+              held: c.held,
+              session: c.session,
+              wallet: c.owner.wallet,
+              owner,
+              tools: false,
+              card: true,
+            }),
             c.card
               ? h(ProbeCard, {
                   name: positionName({ market: c.card.market, noun: c.card.noun, id: c.card.id }),

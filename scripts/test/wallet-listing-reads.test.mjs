@@ -265,17 +265,6 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
   }
 });
 
-test("a fork's failed deposit read is marked to stop only a wallet holding on that fork", async () => {
-  v2sp = "ok";
-  ebisuSp = "fail";
-  const r = await readListingRows(W, signal());
-  ebisuSp = [];
-  assert.deepEqual(
-    r.failed.map((f) => [f.what, f.heldOnly]),
-    [["Ebisu Stability Pool deposits", true]],
-  );
-});
-
 test("a listing that fails is named; the others' rows stand", async () => {
   v2sp = "fail";
   const r = await readListingRows(W, signal());

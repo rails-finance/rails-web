@@ -7,7 +7,14 @@ import type { HeldAsset, PositionsTableParts } from "@/components/shared/positio
 import { ETHEREUM_CARD_DEPLOYMENT } from "@/lib/aave-v3/card-deployment";
 import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_MEASURE, POSITION_STATUS, STORED_VALUE_WORDS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  STORED_VALUE_WORDS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const side =
   (raw: "supplyBalanceRaw" | "debtBalanceRaw") =>
@@ -46,6 +53,8 @@ export const AAVE_V3_POSITIONS_TABLE: PositionsTableParts<AaveV3PositionRow> = {
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: {

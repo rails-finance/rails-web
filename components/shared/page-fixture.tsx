@@ -21,6 +21,7 @@ import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
 import type { ReachAnswer } from "@/lib/liquity-v2/redemption-reach";
 import type { WalletCounts } from "@/lib/wallet/summary-counts";
+import type { WalletElsewhere } from "@/lib/wallet/elsewhere";
 
 export interface PageFixture {
   /** The fixture's name: its file's, or the made-up address's. */
@@ -48,6 +49,9 @@ export interface PageFixture {
   /** What the wallet's summary read answers (useWalletTrail). Unset, the address
    *  menu lists no positions. */
   walletCounts?: WalletCounts;
+  /** What the panel's read of liquidity and trades answers (ElsewhereRows).
+   *  Unset, it lists none. */
+  elsewhere?: WalletElsewhere;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);

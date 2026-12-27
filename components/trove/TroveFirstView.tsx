@@ -203,7 +203,11 @@ function queueFigures(
         "debt-in-front",
         troveWords("first_view_debt_in_front"),
         debtInFront == null ? null : (
-          <Prov info={troveDebtInFrontProv(collSymbol)} value={formatExact(debtInFront)} symbol={debtSymbol}>
+          <Prov
+            info={troveDebtInFrontProv(collSymbol, trovesAhead)}
+            value={formatExact(debtInFront)}
+            symbol={debtSymbol}
+          >
             {debtInFront === 0 ? "0" : formatCompact(debtInFront)} {debtSymbol}
           </Prov>
         ),
@@ -214,7 +218,7 @@ function queueFigures(
       "troves-in-front",
       troveWords("first_view_troves_in_front"),
       trovesAhead == null ? null : (
-        <Prov info={troveTrovesAheadProv(collSymbol)} value={String(trovesAhead)}>
+        <Prov info={troveTrovesAheadProv(collSymbol, trovesAhead)} value={String(trovesAhead)}>
           {trovesAhead.toLocaleString("en-US")}
         </Prov>
       ),

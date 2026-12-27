@@ -17,7 +17,7 @@
 // stored.
 //
 // The census value is a stored figure at the census block: its rows are
-// `headRead: "stored"`, which keeps them out of the section and wallet totals
+// `headRead: "stored"`, which keeps them out of the section totals
 // (rule 743, wallet-sections.ts).
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";

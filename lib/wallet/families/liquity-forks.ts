@@ -32,6 +32,7 @@ import { BASEDOLLAR_BRANCHES, resolveBranch as basedollarBranch } from "@/lib/ba
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import type { WalletCard, WalletPosition } from "@/lib/wallet/types";
 import { amountText, historyBase, plural, scaled, storeStamp, type WalletSummaryRow } from "@/lib/wallet/summary-row";
+import { familyRatioPct, fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { LiquityV2DepositRow } from "@/lib/sources/api/liquity-v2-sp";
 import type { FamilyModule, HeadResult } from "./module";
 import { walletBranchShutdowns, withShutdowns } from "./branch-shutdown";
@@ -54,6 +55,7 @@ interface ForkSpec<R, S extends ForkSummary> {
 const now = () => Math.floor(Date.now() / 1000);
 
 function forkModule<R, S extends ForkSummary>(spec: ForkSpec<R, S>): FamilyModule {
+  const terms = liquityFamilyTerms(spec.kind);
   const cardOf = (row: S) => ({ kind: spec.kind, row }) as WalletCard;
   return {
     id: spec.kind,
@@ -131,14 +133,17 @@ function forkModule<R, S extends ForkSummary>(spec: ForkSpec<R, S>): FamilyModul
             usdOwnOracle: collateralUsd != null,
             buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
             riskFigure:
-              cr != null
+              cr != null && cr > 0
                 ? {
-                    value: `${(cr * 100).toFixed(1)}% CR`,
-                    label: mcr != null ? `liquidates below ${(mcr * 100).toFixed(0)}%` : "Collateral ratio",
+                    value: fmtLtv(familyRatioPct(terms, cr * 100)!),
+                    label: terms.ratio,
+                    limit:
+                      mcr != null
+                        ? `Can be liquidated ${terms.ltv ? "above" : "below"} ${fmtLtv(familyRatioPct(terms, mcr * 100)!, 2)}.`
+                        : undefined,
                   }
                 : undefined,
             liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
-            debtRate: s.debt > 0 ? s.interestRate / 100 : undefined,
             headRead: "read",
             // The price read states no block; the Trove's figures are its last event's.
             readAt: now(),

@@ -1,28 +1,26 @@
 "use client";
 
-// The wallet view (rails-ops decisions/0050-one-wallet-across-protocols-and-chains.md,
-// steps 2 and 3; ui-jobs 738): the wallet's header, the filter bar (W8), the
-// totals row over the protocols (W2), then one section per protocol the
-// wallet holds (W3): the listing's holder band (N7) over that protocol's
-// cards, open by risk, then closed newest first; then the wallet's CoW trades
-// as one row (W7, from rails-server's CoW tokens route). Every position figure
-// comes from /api/chain/wallet/<address> (lib/wallet/read-wallet.ts); the
-// sections and totals are lib/wallet/wallet-sections.ts. The rulings of 21
-// October stand: a ten-dollar floor on the risk sort, a total sums only
-// dollars at the protocol's own oracle, an unread Aave V3 Base account is
-// shown with a "not read" mark, and every wallet, a sink included, is drawn
-// the same with one line naming its count.
+// The wallet page (rails-ops decisions/0050-one-wallet-across-protocols-and-chains.md;
+// ui-jobs 738; one protocol a page, Miles, 27 Dec 2026): the position page's heading
+// with the wallet's position count, the filter bar (W8), then the protocol's
+// section (W3): the listing's holder band (N7) over its cards, open by risk, then
+// closed newest first. A wallet with no protocol to draw lists its CoW trades as
+// one row (W7) and its liquidity positions (W9). Every position figure comes from
+// /api/chain/wallet/<address> (lib/wallet/read-wallet.ts); the section is
+// lib/wallet/wallet-sections.ts. The rulings of 21 October stand: a ten-dollar floor
+// on the risk sort, a total sums only dollars at the protocol's own oracle, an
+// unread Aave V3 Base account is shown with a "not read" mark, and every wallet, a
+// sink included, is drawn the same with one line naming its count.
 
 import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
-import { heldUnder, hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
+import { hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { Suspense, use, useMemo, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { TipLabel } from "@/components/shared/tip-label";
-import { WalletHeader } from "@/components/wallet/wallet-header";
-import { WalletPositionsMenu } from "@/components/shared/wallet-positions-menu";
+import { INLINE_LINK, NEW_HEADING } from "@/lib/shared/ui-grammar";
+import { Suspense, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { WalletHeader, WalletProtocolHeader } from "@/components/wallet/wallet-header";
+import { PROTOCOLS } from "@/lib/shared/protocols";
+import { protocolEntryOf } from "@/lib/wallet/position-protocol";
 import {
   VAULT_SHARES_FAMILY,
   sectionSlug,
@@ -39,14 +37,18 @@ import {
   WALLET_KINDS,
   WALLET_STATUSES,
   type WalletKind,
+  type WalletProtocol,
   type WalletStatus,
 } from "@/lib/wallet/wallet-filters";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletLookup } from "@/components/shared/wallet-lookup";
 import { StartHereLine } from "@/components/start/start-here-line";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { WalletPositionCard, atRisk } from "@/components/wallet/wallet-position-card";
+import { inOrder } from "@/components/wallet/tables/parts";
+import { WALLET_TABLES, walletTableOf } from "@/components/wallet/wallet-tables";
+import { PositionsTable } from "@/components/shared/positions-table";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import {
   DataTable,
@@ -58,28 +60,22 @@ import {
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
-import { formatCompactUsd } from "@/lib/shared/format-compact";
-import { formatUsdValue } from "@/lib/utils/format";
+import { namesElsewhere } from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
 import type { CowWalletEntry } from "@/lib/cow/types";
-import type { WalletFamilyRead, WalletRead } from "@/lib/wallet/types";
-import { Vault } from "lucide-react";
+import type { WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
+import { ArrowDown, Vault } from "lucide-react";
 import {
-  closestToLiquidation,
-  countsDollars,
   DUST_USD,
-  unreadAtHead,
-  walletNet,
+  isDust,
   walletSections,
-  walletTotal,
   andList,
   onTestnet,
   undrawnCount,
   undrawnLine,
   type WalletSection,
-  type WalletTotal,
 } from "@/lib/wallet/wallet-sections";
 import { unstatedRiskLine } from "@/lib/wallet/trove-shutdown";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
@@ -95,155 +91,65 @@ import {
 import type { WalletLiquidity } from "@/lib/wallet/types";
 import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 
-const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:border-rb-700/40";
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
-/** The Debt tile's rate: each family hands a yearly rate
- *  (WalletPosition.debtRate); MakerDAO and SparkLend hand theirs compounded,
- *  as their pages state them (ui-jobs 897, 909). Morpho on Ethereum hands its
- *  Borrow APY too, and joins the average once it states debt dollars (ui-jobs
- *  645). */
-const RATE_TIP =
-  "The borrow rates of positions with debt as yearly rates, averaged by debt. MakerDAO's fee and SparkLend's borrow APY are compounded; a per-second rate is multiplied out to a year. Each protocol's page states its rate in its documented form.";
-
-const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function Tile({ label, value, sub, anatomy }: { label: string; value: ReactNode; sub?: ReactNode; anatomy: string }) {
-  return (
-    <div className={TILE} data-wallet-tile={anatomy}>
-      <div className="text-xs font-semibold uppercase tracking-wide text-rb-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{value}</div>
-      {sub && <div className="mt-1 text-xs text-rb-500">{sub}</div>}
-    </div>
-  );
-}
-
-/** A total's figure, compact, with its receipt; a dash where there is none. */
-function Figure({ f }: { f: { usd: number; prov: Provenance } | null }) {
-  if (!f) return <span data-prov-exempt="">—</span>;
-  return (
-    <Prov info={f.prov} value={formatUsdValue(f.usd)}>
-      <span>{formatCompactUsd(f.usd)}</span>
-    </Prov>
-  );
-}
-
-/** "across 3 protocols"; nothing where there is no wallet total. */
-const across = (t: WalletTotal | null) => (t?.figure ? `across ${plural(t.of, "protocol")}` : undefined);
-
-/** The wallet's totals (W2): each figure the sum of the protocol sections'
- *  figures below it, with its receipt; the sections it leaves out named
- *  under the row (`walletTotal`). */
-function Totals({
-  sections,
-  filtered,
-  unanswered,
-}: {
-  sections: WalletSection[];
-  filtered: boolean;
-  /** What the listing reads that did not answer read. */
-  unanswered: string[];
-}) {
-  const coll = walletTotal(sections, "collateral", unanswered);
-  const debt = walletTotal(sections, "debt", unanswered);
-  const net = walletNet(coll, debt);
-  // Each reason a total is absent, or what it leaves out, said once under the row.
-  const gaps = [...new Set([coll?.gap, debt?.gap].filter((g): g is string => g != null))];
-  const leaves = [...new Set([coll?.leaves, debt?.leaves].filter((g): g is string => g != null))];
-  // The rate reads over the sections the totals sum.
-  const owing = sections
-    .filter((s) => !s.testnet && s.collateral != null && s.debt != null)
-    .flatMap((s) => s.open)
-    .filter((p) => countsDollars(p) && !unreadAtHead(p) && (p.debtUsd ?? 0) > 0);
-  const rated = owing.filter((p) => p.debtRate != null);
-  const ratedUsd = rated.reduce((s, p) => s + p.debtUsd!, 0);
-  const rate = ratedUsd > 0 ? rated.reduce((s, p) => s + p.debtUsd! * p.debtRate!, 0) / ratedUsd : null;
-  const closest = closestToLiquidation(sections);
-  const unstated = unstatedRiskLine(sections.filter((s) => !s.testnet).flatMap((s) => s.open));
-  return (
-    <section aria-label="Totals" data-wallet-tiles="" data-anatomy="W2">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile anatomy="collateral" label="Collateral" value={<Figure f={coll?.figure ?? null} />} sub={across(coll)} />
-        <Tile
-          anatomy="debt"
-          label="Debt"
-          value={<Figure f={debt?.figure ?? null} />}
-          sub={
-            debt?.figure?.usd === 0 ? (
-              "no debt"
-            ) : rate == null || !debt?.figure ? undefined : (
-              <>
-                <TipLabel text="yearly rate" tip={RATE_TIP} /> {pct(rate)}
-                {rated.length < owing.length && ` on ${rated.length} of ${owing.length} with debt`}
-              </>
-            )
-          }
-        />
-        <Tile anatomy="net" label="Net" value={<Figure f={net} />} sub="collateral − debt" />
-        <Tile
-          anatomy="risk"
-          label="Closest to liquidation"
-          value={<span data-prov-exempt="">{closest?.riskFigure?.value ?? "—"}</span>}
-          sub={
-            closest
-              ? [closest.familyName, closest.market, chainMeta(closest.chain).name].filter(Boolean).join(" · ")
-              : undefined
-          }
-        />
-      </div>
-      {unstated && (
-        <p className="mt-2 text-xs text-rb-500" data-wallet-risk-unstated="">
-          {unstated}
-        </p>
-      )}
-      {gaps.length > 0 ? (
-        gaps.map((g) => (
-          <p key={g} className="mt-2 text-xs text-rb-500" data-wallet-total-gap="">
-            {g}
-          </p>
-        ))
-      ) : (
-        <p className="mt-2 text-xs text-rb-500">
-          {filtered
-            ? "The positions shown"
-            : leaves.length > 0
-              ? "Each protocol’s total below that states both figures"
-              : "Each protocol’s total below"}
-          , summed in dollars at the sources each receipt names.
-          {leaves.map((l) => (
-            <span key={l} data-wallet-total-leaves="">
-              {" "}
-              {l}
-            </span>
-          ))}
-        </p>
-      )}
-    </section>
-  );
-}
 
 /** A family's positions the read did not draw (a module's draw limit; the
  *  vault shares, ui-jobs 783), with its chain. */
 type Undrawn = NonNullable<WalletFamilyRead["undrawn"]> & { chain: ChainId };
 
+/** What the rows are sorted by, with the listing's sort arrow. */
+const Sorted = ({ children }: { children: ReactNode }) => (
+  <span className="inline-flex items-center gap-1 text-xs text-rb-500" data-wallet-sorted="">
+    <ArrowDown className="size-3.5" aria-hidden="true" />
+    <span>{children}</span>
+  </span>
+);
+
 /** One protocol's section (W3): its name, the listing's band (N7) where it
- *  holds two positions or more, then its cards, open by risk, then closed
- *  newest first; under them, how many more the read did not draw. */
+ *  holds two positions or more, then a table per kind of position
+ *  (wallet-tables.ts) or the kind's cards, open by risk, then closed newest
+ *  first; under them, how many more the read did not draw. */
 function Section({
   s,
   undrawn,
   notes,
   status,
+  titled,
 }: {
   s: WalletSection;
+  /** False on the protocol's own page, whose heading names it. */
+  titled: boolean;
   undrawn: Undrawn[];
   notes: string[];
   status?: WalletStatus;
 }) {
-  const atRiskCount = s.open.filter(atRisk).length;
   const unstated = unstatedRiskLine(s.open);
   const id = `wallet-section-${s.slug}`;
+  const tables = WALLET_TABLES.map((t) => ({
+    ...t,
+    rows: inOrder(
+      s.positions.filter((p) => walletTableOf(p) === t),
+      t.owes,
+    ),
+  })).filter((t) => t.rows.length > 0);
+  const cards = s.positions.filter((p) => !walletTableOf(p));
+  /** The sort's name over a group of rows, where the read ranked any of them. */
+  const sorted = (rows: WalletPosition[]) => {
+    const open = rows.filter((p) => p.status === "open");
+    const risky = open.filter(atRisk).length;
+    const dust = open.filter((p) => !p.notRead && isDust(p)).length;
+    return (
+      open.length > 1 &&
+      open.some((p) => p.buffer != null) && (
+        <Sorted>
+          Riskiest first{risky > 0 ? ` · ${risky} at risk` : ""}
+          {dust > 0 ? ` · ${plural(dust, "position")} under $${DUST_USD} last` : ""}
+        </Sorted>
+      )
+    );
+  };
   return (
     <section
       aria-labelledby={id}
@@ -253,18 +159,13 @@ function Section({
       data-anatomy="W3"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id={id} className={H2}>
+        <h2 id={id} className={titled ? H2 : "sr-only"}>
           {s.name}{" "}
           <span className="font-medium text-rb-500" data-prov-exempt="">
             {(s.positions.length + undrawn.reduce((n, u) => n + undrawnCount(u, status), 0)).toLocaleString("en-US")}
           </span>
         </h2>
-        {s.open.length > 1 && (
-          <span className="text-xs text-rb-500">
-            Riskiest first{atRiskCount > 0 ? ` · ${atRiskCount} at risk` : ""}
-            {s.dust > 0 ? ` · ${plural(s.dust, "position")} under $${DUST_USD} last` : ""}
-          </span>
-        )}
+        {sorted(cards)}
       </div>
       <HolderStrip scoped {...s.band} />
       {unstated && (
@@ -272,11 +173,45 @@ function Section({
           {unstated}
         </p>
       )}
-      <div className="flex flex-col gap-3">
-        {s.positions.map((p) => (
-          <WalletPositionCard key={`${p.chain}:${p.family}:${p.positionId}`} position={p} />
-        ))}
-      </div>
+      {tables.length > 0 && (
+        <div className="flex flex-col gap-7">
+          {tables.map((t) => (
+            <section key={t.kind} aria-labelledby={`${id}-${t.kind}`} data-wallet-table={t.kind}>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                <h3 id={`${id}-${t.kind}`} className={H2}>
+                  {t.heading}{" "}
+                  <span className="font-medium text-rb-500" data-prov-exempt="">
+                    {t.rows.length.toLocaleString("en-US")}
+                  </span>
+                </h3>
+                {t.owes
+                  ? t.rows.filter((p) => p.status === "open").length > 1 && <Sorted>Largest debt first</Sorted>
+                  : sorted(t.rows)}
+              </div>
+              <PositionsTable
+                rows={t.rows}
+                parts={t.parts}
+                wallet
+                hrefFor={(p) => p.href}
+                keyFor={(p) => `${p.chain}:${p.family}:${p.positionId}`}
+                hooksFor={(p) => ({
+                  "data-wallet-position": p.positionId,
+                  "data-family": p.family,
+                  "data-chain": chainMeta(p.chain).name.toLowerCase(),
+                  "data-head-read": p.headRead,
+                })}
+              />
+            </section>
+          ))}
+        </div>
+      )}
+      {cards.length > 0 && (
+        <div className={`flex flex-col gap-3 ${tables.length > 0 ? "mt-7" : ""}`}>
+          {cards.map((p) => (
+            <WalletPositionCard key={`${p.chain}:${p.family}:${p.positionId}`} position={p} />
+          ))}
+        </div>
+      )}
       {undrawn.map((u) => {
         // As the heading's count, the Status pill's positions alone.
         const n = undrawnCount(u, status);
@@ -405,6 +340,11 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry
   );
 }
 
+/** `children` where the wallet has no CoW trade, which the page would list. */
+function WhenNoTrades({ cow, children }: { cow: Promise<CowWalletEntry | null>; children: ReactNode }) {
+  return use(cow) ? null : children;
+}
+
 const familyChain = (r: WalletFamilyRead) => `${r.name} on ${chainMeta(r.chain).name}`;
 
 /** An ENS name that resolves to no address: the page's heading names it and
@@ -435,9 +375,22 @@ export function WalletUnresolved({ name, back }: { name: string; back: { href: s
   );
 }
 
-/** The plain vault shares view's protocol crumb, under a neutral vault
- *  glyph: it spans MetaMorpho, Aave's vaults and Yearn V3 (ui-jobs 856). */
-const VAULTS_CRUMB = { key: "vaults", name: "Vaults", mark: <Vault className="size-3.5 shrink-0" /> };
+/** What the heading names: the protocol, one vault protocol, or the vault shares
+ *  of them all, under a neutral glyph. */
+function headed(chosen: WalletProtocol, vault: string | undefined, first: WalletCountsPosition | undefined) {
+  if (chosen.slug === VAULT_SHARES_FAMILY && !vault)
+    return {
+      name: "Vaults",
+      icon: null,
+      mark: <Vault className={`${NEW_HEADING.icon} text-ink-body`} aria-hidden="true" />,
+    };
+  const entry = first ? protocolEntryOf(first) : undefined;
+  const slug = vault ?? chosen.slug;
+  return {
+    name: (vault && vaultRootName(vault)) ?? chosen.name,
+    icon: entry?.id ?? PROTOCOLS.find((p) => p.slug === slug)?.id ?? slug,
+  };
+}
 
 /** A read with no trail (the summary did not answer): the trail draws none. */
 const NO_TRAIL: WalletCountsPosition[] = [];
@@ -453,7 +406,8 @@ export function WalletView({
   back,
   kinds: initialKinds = [],
   status: initialStatus,
-  vault,
+  vault: askedVault,
+  linked = null,
 }: {
   address: string;
   ensName: string | null;
@@ -476,6 +430,8 @@ export function WalletView({
    *  (`vaultRootOf`), the trail's MetaMorpho, Aave vaults or Yearn V3 row
    *  (ui-jobs 856). */
   vault?: string;
+  /** `?protocol=` as the link has it. */
+  linked?: string | null;
   /** The explorer the reader came from, for the empty state's link back. */
   back: { href: string; name: string } | null;
   /** The launched explorers no wallet read takes (`walletUnreadExplorers`); empty where one
@@ -487,6 +443,7 @@ export function WalletView({
   const searchedName = useSettledSearchedName(searchedCheck);
   // AIM (ui-jobs 557): the positions naming an AIM asset (lib/wallet/aim-assets.ts),
   // the reader's own wallet included.
+  const vault = askedVault ?? read.chosen?.vault;
   const positions = useMemo(
     () => (vault ? read.positions.filter((p) => vaultRootOf(p) === vault) : read.positions),
     [read.positions, vault],
@@ -495,18 +452,14 @@ export function WalletView({
   const scope = useAssetScope();
   const [kinds, setKinds] = useState<WalletKind[]>(initialKinds);
   const [status, setStatus] = useState<WalletStatus | undefined>(initialStatus);
-  // A protocol change reads the page again: the page stays and dims meanwhile.
-  const router = useRouter();
-  const [reading, startReading] = useTransition();
-  const navigate = (href: string) => startReading(() => router.push(href, { scroll: false }));
   const byKind = kinds.length > 0;
   const focused = scoped.on && !scoped.peek;
   const filtered = focused || byKind || status != null;
   const testnets = useIncludeTestnets();
   const chosen = walletProtocol(read.protocol);
   // With the switch off the testnet rows go, except under a protocol held on
-  // testnets alone, which was reached by its own link (ui-jobs 952).
-  const standing = testnetsStand(testnets, chosen?.slug, read.held);
+  // testnets alone that the link named (ui-jobs 952).
+  const standing = testnetsStand(testnets, read.chosen ? undefined : chosen?.slug, read.held);
   const visibleRows = standing ? scoped.rows : scoped.rows.filter((p) => !onTestnet(p));
   const kindStatus = (p: (typeof scoped.rows)[number], k: WalletKind[], s: WalletStatus | undefined) =>
     (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
@@ -551,20 +504,12 @@ export function WalletView({
     ).filter((u) => !focused || scope.chainOk(u.chain)),
   ];
   const undrawnTotal = undrawn.reduce((n, u) => n + undrawnCount(u, status), 0);
-  // On a `?vault=` view the Protocol pill counts that vault protocol's shares.
-  const held = heldUnder(
-    vault ? read.held.map((h) => (h.slug === "vaults" ? { ...h, positions: vaultShares.length } : h)) : read.held,
-    testnets,
-    chosen?.slug,
-  );
   // The lines a module states under its section, on a chain in focus.
   const notes = read.families.flatMap((r) => (r.note && (!focused || scope.chainOk(r.chain)) ? [r.note] : []));
   // The bands state a protocol's whole holding: drawn while no pill narrows it.
   // The listing reads that did not answer (read-wallet.ts, readListingRows).
   const unanswered = read.families.flatMap((r) => (r.unanswered ? [r.unanswered] : []));
   const missing = unanswered.map((u) => u.what);
-  // The reads that stop the wallet total (`total: false` stops none).
-  const blocking = unanswered.filter((u) => u.total !== false).map((u) => u.what);
   const sections = walletSections(all, { bands: !filtered, unanswered, address });
   // A vault protocol whose shares the trail counts and the read draws none
   // of (each past its chain's draw limit): its section is its name, its
@@ -586,6 +531,33 @@ export function WalletView({
   const stamps = open.map((p) => p.readAt).filter((t): t is number => t != null);
   const oldest = stamps.length ? Math.min(...stamps) : undefined;
   const registry = useReceiptRegistry();
+  const stamp = oldest != null && (
+    <span className="ml-auto flex shrink-0 items-center">
+      <ReadStamp at={oldest} label="Updated" />
+    </span>
+  );
+  // The protocol's own positions, as the trail counts them; none on a testnet,
+  // which it leaves out.
+  const ours = trail.filter((p) => p.family === chosen?.slug && (!vault || vaultRootOf(p) === vault));
+  const here = `/wallet/${address}${chosen ? `?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}` : ""}`;
+  // A link naming no protocol the page draws opens the first: the address bar
+  // says which, or names none where there is none. A failed read keeps the
+  // link's for Try again.
+  const slug = chosen?.slug;
+  const kept = hiddenLine != null || read.error != null;
+  useEffect(() => {
+    const named = new URLSearchParams(window.location.search).get("protocol");
+    if (kept || (named ?? undefined) === slug) return;
+    // Once Next's router has taken the page's address.
+    const t = window.setTimeout(() => {
+      const to = new URL(window.location.href);
+      if (slug) to.searchParams.set("protocol", slug);
+      else to.searchParams.delete("protocol");
+      if (vault) to.searchParams.set("vault", vault);
+      window.history.replaceState(window.history.state, "", to);
+    });
+    return () => window.clearTimeout(t);
+  }, [slug, vault, kept]);
   // The trades are no position: drawn with neither Kind nor Status chosen.
   const trades = cow && !byKind && status == null && (
     <Suspense fallback={null}>
@@ -609,26 +581,27 @@ export function WalletView({
   );
   // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
   // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
-  const noPositions = (
-    <>
-      {!hiddenLine && (
-        <p className="text-sm text-foreground/80" data-wallet-reads="">
-          Rails found no positions for this wallet on the{" "}
-          <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-            protocols and chains it covers
-          </Link>
-          .
-        </p>
-      )}
-      {notRead.length > 0 && <NotReadLine explorers={notRead} />}
-    </>
+  const noPositions = cow && (
+    <Suspense fallback={null}>
+      <WhenNoTrades cow={cow}>
+        {!hiddenLine && (
+          <p className="text-sm text-foreground/80" data-wallet-reads="">
+            Rails found no positions for this wallet on the{" "}
+            <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+              protocols and chains it covers
+            </Link>
+            .
+          </p>
+        )}
+        {notRead.length > 0 && <NotReadLine explorers={notRead} />}
+      </WhenNoTrades>
+    </Suspense>
   );
-  const filterBar = held.length > 0 && (
+  const filterBar = (
     <WalletFilterBar
       address={address}
       protocol={read.protocol}
       vault={vault}
-      held={held}
       statuses={WALLET_STATUSES.map((s) => s.value).filter((s) =>
         visibleRows.some((p) => (s === "open") === (p.status === "open")),
       )}
@@ -639,14 +612,11 @@ export function WalletView({
       setStatus={setStatus}
       shown={all.length}
       countFor={(k, s) => narrow(k, s).length}
-      navigate={navigate}
     />
   );
   const body = (children: ReactNode) => (
     <div
-      className={`flex flex-col gap-7 transition-opacity ${reading ? "pointer-events-none opacity-50" : ""}`}
-      aria-busy={reading || undefined}
-      data-wallet-reading={reading ? "" : undefined}
+      className="flex flex-col gap-7"
       // What the filter bar narrows: its open panel sets this back.
       data-filters-results=""
     >
@@ -685,63 +655,32 @@ export function WalletView({
             }),
           )}
         >
-          <WalletHeader
-            address={address}
-            ensName={ensName}
-            searchedName={searchedName}
-            searchedTag={searchedCheck}
-            narrowed={chosen != null}
-            positions={trail}
-            lines={
-              <>
-                {chosen ? (
-                  // Narrowed to one protocol, the line is the trail (H13.4): the
-                  // positions menu, then the protocol as the page; under
-                  // Focus, the scope's line under it (ui-jobs 856).
-                  <>
-                    <WalletPositionsMenu
-                      wallet={address}
-                      page="wallet"
-                      search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
-                      searchedName={searchedName}
-                      positions={trail}
-                      // The vault shares alone are no summary row's protocol:
-                      // their crumb is the page (ui-jobs 856).
-                      pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
-                    />
-                    {focused && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-                  </>
-                ) : focused ? (
-                  <ScopeNote scoped={scoped} noun={["position", "positions"]} />
-                ) : (
-                  // The dashboard's line is the positions menu, the trail's
-                  // first crumb, as the current page, built from this read's
-                  // trail: the stored positions and the ones read at visit,
-                  // so it counts the cards drawn (H13.2; ui-jobs 856).
-                  trail.length > 0 && (
-                    <div className="flex" data-wallet-count={trail.length}>
-                      <WalletPositionsMenu
-                        wallet={address}
-                        page="wallet"
-                        search=""
-                        searchedName={searchedName}
-                        onDashboard
-                        positions={trail}
-                      />
-                    </div>
-                  )
-                )}
-                {scoped.on && scoped.peek && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-              </>
-            }
-            end={
-              oldest != null && (
-                <span className="ml-auto flex shrink-0 items-center">
-                  <ReadStamp at={oldest} label="Updated" />
-                </span>
-              )
-            }
-          />
+          {chosen ? (
+            <WalletProtocolHeader
+              address={address}
+              ensName={ensName}
+              searchedName={searchedName}
+              searchedTag={searchedCheck}
+              positions={trail}
+              partial={read.trailPartial}
+              protocol={headed(chosen, vault, ours[0])}
+              counted={read.error ? null : ours.length > 0 ? ours : positions}
+              path={here}
+              asks={namesElsewhere(linked)}
+              note={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+              end={stamp}
+            />
+          ) : (
+            <WalletHeader
+              address={address}
+              ensName={ensName}
+              searchedName={searchedName}
+              searchedTag={searchedCheck}
+              positions={trail}
+              lines={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+              end={stamp}
+            />
+          )}
 
           {read.error ? (
             <>
@@ -860,9 +799,6 @@ export function WalletView({
               {filterBar}
               {body(
                 <>
-                  {open.some((p) => !onTestnet(p)) && (
-                    <Totals sections={sections} filtered={filtered} unanswered={blocking} />
-                  )}
                   {sections.map((s) => (
                     <Section
                       key={s.slug}
@@ -870,6 +806,7 @@ export function WalletView({
                       undrawn={undrawn.filter((u) => u.family === s.slug)}
                       notes={notes.filter((n) => n.family === s.slug).map((n) => n.line)}
                       status={status}
+                      titled={!chosen}
                     />
                   ))}
                   {undrawnOnly.map(([slug, name]) => (
@@ -912,7 +849,7 @@ export function WalletView({
           )}
           {unread.length > 0 && (
             <p className="text-xs text-rb-500" data-wallet-unread={unread.map((r) => r.id).join(",")}>
-              Not read at head: {unread.map(familyChain).join(", ")}. Their cards show the stored figures.
+              Not read now: {unread.map(familyChain).join(", ")}. The page shows their stored figures.
             </p>
           )}
         </div>

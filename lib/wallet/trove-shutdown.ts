@@ -26,7 +26,7 @@ import {
 import { formatNumber } from "@/lib/utils/format";
 import type { WalletPosition } from "@/lib/wallet/types";
 
-/** The position with its branch's state: on a shut-down branch no rate, and a
+/** The position with its branch's state: on a shut-down branch a
  *  risk only where it can still be liquidated and this page has the price the
  *  contract takes; on an emptied pool no collateral dollars. A null state (a
  *  live branch) sets `shutdown: null` and changes nothing else; an undefined one
@@ -39,7 +39,6 @@ export function shutDownTrove(p: WalletPosition, state: BranchShutdownState | nu
   const shut: WalletPosition = {
     ...p,
     shutdown: state,
-    debtRate: undefined,
     ...(liquidates && !marketPriced ? {} : { buffer: undefined, riskFigure: undefined, liquidatable: undefined }),
     ...(liquidates && marketPriced && p.debtUsd !== 0 ? { riskUnstated: true as const } : {}),
   };

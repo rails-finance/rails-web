@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID, chainShownUnder, shownUnderTestnets } from "../../lib/shared/chains.ts";
-import { heldUnder, hiddenTestnetLine, holdsTestnetsAlone, testnetsStand } from "../../lib/wallet/wallet-testnets.ts";
+import { hiddenTestnetLine, holdsTestnetsAlone, testnetsStand } from "../../lib/wallet/wallet-testnets.ts";
 
 test("a chain shows under the switch: a mainnet always, a testnet while it is on", () => {
   assert.equal(chainShownUnder(true, MAINNET_CHAIN_ID), true);
@@ -49,23 +49,6 @@ test("testnet rows stand with the switch on, or under a protocol held on testnet
   assert.equal(testnetsStand(false, "aave-v3", HELD), false);
   assert.equal(testnetsStand(false, "polaris", HELD), true, "a direct link still lists them");
   assert.equal(testnetsStand(false, "uniswap", HELD), false, "a protocol not held stands for nothing");
-});
-
-test("the Protocol pill drops a testnet-only protocol while the switch is off, the chosen one kept", () => {
-  assert.deepEqual(heldUnder(HELD, true, undefined), HELD);
-  assert.deepEqual(
-    heldUnder(HELD, false, undefined).map((h) => h.slug),
-    ["aave-v3"],
-  );
-  // The narrowed view ?protocol=aave-v3: the list still names Polaris, and the pill drops it.
-  assert.deepEqual(
-    heldUnder(HELD, false, "aave-v3").map((h) => h.slug),
-    ["aave-v3"],
-  );
-  assert.deepEqual(
-    heldUnder(HELD, false, "polaris").map((h) => h.slug),
-    ["aave-v3", "polaris"],
-  );
 });
 
 test("the hidden line says it once, in the singular for one position", () => {

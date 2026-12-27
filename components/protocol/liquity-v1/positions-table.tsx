@@ -5,7 +5,13 @@ import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-posi
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_MEASURE,
+  NO_LATER_EVENT,
+  NO_REDEMPTIONS_OR_LIQUIDATIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const held = (symbol: string, amount: number, address: string | null = null): HeldAsset[] =>
   amount > 0 ? [{ symbol, address, amount }] : [];
@@ -41,11 +47,10 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
       peak: { label: CARD_VOCAB.peakDebt, held: (r) => held("LUSD", r.peakDebt) },
     },
   ],
-  measure: {
-    label: "Redemptions",
-    of: (r) => ({ text: r.redemptionCount.toLocaleString("en-US") }),
-  },
+  measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.closedByRedemption && r.status === "closed" ? "redeemed" : r.status],
+  transactions: transactionCount((r) => r.txCount, NO_REDEMPTIONS_OR_LIQUIDATIONS),
+  redemptions: (r) => r.redemptionCount,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,
