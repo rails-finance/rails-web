@@ -11,6 +11,9 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { MorphoRosterUnread } from "@/components/protocol/morpho/morpho-roster-unread";
+import { MORPHO_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
+import { morphoRosterUnread } from "@/lib/sources/chain/morpho-roster";
 import { MorphoLoanTokenPage } from "@/lib/morpho/roster";
 import { loadMorphoMarketsFromChain } from "@/lib/sources/chain/morpho-markets";
 import { loanTokenViewData } from "@/lib/morpho/markets-shape";
@@ -44,6 +47,8 @@ export default async function MorphoLoanTokenRoute({ params }: Params) {
   const data = await load();
   const g = data.groups.find((x) => x.loanToken.toLowerCase() === token);
   if (!g) {
+    if (await morphoRosterUnread(MORPHO_DEPLOYMENT))
+      return <MorphoRosterUnread what="loan token" censusBlock={MORPHO_DEPLOYMENT.censusBlock} />;
     if (!data.chainStale) notFound();
     return (
       <p className="py-12 text-center text-sm text-rb-500">

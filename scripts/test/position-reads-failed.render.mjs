@@ -24,7 +24,9 @@ const status = Number(process.argv[2]);
 // No read leaves this process, whatever the environment names.
 for (const k of Object.keys(process.env)) if (/_URL$|RPC|_KEY$|_TOKEN$/.test(k)) delete process.env[k];
 for (const k of ["RAILS_API_URL", "ALCHEMY_URL", "ENS_RPC_URL"]) process.env[k] = "http://127.0.0.1:1";
-globalThis.fetch = async () => new Response("{}", { status, headers: { "content-type": "application/json" } });
+// At 200 the body is an empty list of the markets created since the census.
+const body = status === 200 ? '{"markets":[],"indexedTo":null}' : "{}";
+globalThis.fetch = async () => new Response(body, { status, headers: { "content-type": "application/json" } });
 console.error = console.warn = () => {};
 // A read a page starts and does not wait for.
 process.on("unhandledRejection", () => {});

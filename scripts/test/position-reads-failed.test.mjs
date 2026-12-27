@@ -63,7 +63,31 @@ const PAGES = [
   ["yearn/vaults/[vault]/[holder]", { vault: V, holder: W }],
 ];
 
-const run = (status) =>
+// The pages of one market, vault or pool. The ids are in no list this build carries.
+const ID = `0x${"3".repeat(64)}`;
+const MARKETS = [
+  ["morpho/markets/[loanToken]", { loanToken: V }],
+  ["morpho/markets/[loanToken]/[marketId]", { loanToken: V, marketId: ID }],
+  ["llamalend/markets/[controller]", { controller: V }],
+  ["fluid/vaults/[vault]", { vault: "999" }],
+  ["pendle/markets/[market]", { market: V }],
+  ["aave-v3/markets/[asset]", { asset: V }],
+  ["aave-v3/vaults/[vault]", { vault: V }],
+  ["aave-v4/markets/[spoke]", { spoke: "unknown" }],
+  ["aave-v4/markets/[spoke]/[asset]", { spoke: "unknown", asset: V }],
+  ["spark/markets/[asset]", { asset: V }],
+  ["compound-v2/markets/[asset]", { asset: V }],
+  ["moonwell/markets/[asset]", { asset: V }],
+  ["compound-v3/markets/[comet]", { comet: "usdc" }],
+  ["fx/pools/[pool]", { pool: "wsteth" }],
+  ["makerdao/ilks/[ilk]", { ilk: "UNKNOWN-A" }],
+  // One page for every explorer's assets.
+  ["morpho/assets/[token]", { token: V }],
+];
+// Their lists are in the build, so a miss is an answer.
+const BUILT_IN = ["lido-lend/markets/[marketId]", "maple/pools/[pool]", "ipor-fusion/vaults/[vault]"];
+
+const run = (status, pages = PAGES) =>
   JSON.parse(
     execFileSync(
       process.execPath,
@@ -73,7 +97,7 @@ const run = (status) =>
         "tsconfig.json",
         "scripts/test/position-reads-failed.render.mjs",
         String(status),
-        JSON.stringify(PAGES),
+        JSON.stringify(pages),
       ],
       { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 24 },
     )
@@ -117,4 +141,22 @@ test("a backend that answered with no such position is still 'not found'", () =>
     "uniswap-v3/position/[id]",
   ])
     assert.ok(gone.has(r), r);
+});
+
+test("no market's page answers 'not found' where every read failed, and the list holds each", () => {
+  const routes = globSync("app/(app)/ethereum/**/page.tsx", { cwd: REPO })
+    .map((f) => path.dirname(path.relative("app/(app)/ethereum", f)))
+    .filter(
+      (r) => /(^|\/)(markets|ilks|pools)\/\[/.test(r) || /^(ipor-fusion|aave-v3|fluid)\/vaults\/\[vault\]$/.test(r),
+    );
+  const held = [...MARKETS.map(([r]) => r), ...BUILT_IN];
+  assert.deepEqual(routes.filter((r) => !held.includes(r)).sort(), []);
+  assert.deepEqual(
+    run(500, MARKETS).filter(([, did]) => did !== "page"),
+    [],
+  );
+});
+
+test("a Morpho market in neither list is 'not found' where the newer markets were read", () => {
+  assert.deepEqual(run(200, [MARKETS[1]]), [[MARKETS[1][0], "not found"]]);
 });
