@@ -156,8 +156,7 @@ const andWords = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** What a trail reads from the summary answer (or the positions handed in):
- *  the positions menu (H13.2), the page's protocol crumb and its menu
- *  (H13.5). The wallet view's trail and the position heading (position-heading.tsx)
+ *  the positions menu (H13.2) and the page's protocol (H13). The wallet view's trail and the position heading (position-heading.tsx)
  *  draw from it. */
 export function useWalletTrail({
   wallet,

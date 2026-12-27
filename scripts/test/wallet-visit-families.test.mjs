@@ -91,6 +91,41 @@ const lidoAnswer = (wstethBalance) => ({
 });
 const LIDO = lidoAnswer("3000000000000000000");
 
+/** A stored Aave V3 account, whose page reads the chain. */
+const storedRow = {
+  chain: "ethereum",
+  family: "aave-v3",
+  positionId: W,
+  owner: W,
+  market: null,
+  status: "open",
+  collateral: null,
+  debt: null,
+  collateralUsd: null,
+  debtUsd: null,
+  usdSource: null,
+  peakCollateral: null,
+  peakDebt: null,
+  openedAt: null,
+  closedAt: null,
+  lastActivityAt: null,
+  txCount: 1,
+  liquidationCount: 0,
+  readBlock: 1,
+  readAt: null,
+  href: `/ethereum/aave-v3/${W}`,
+  card: {
+    wallet: W,
+    market: "core",
+    status: "open",
+    reserves: [],
+    peakReserves: [],
+    lastActivityAt: 0,
+    liquidationCount: 0,
+  },
+  writtenAt: "2026-11-24T00:00:00Z",
+};
+
 // ── The backend, by route ────────────────────────────────────────────────
 
 const FLUID_ROUTE = "/api/at-block/fluid-base/positions";
@@ -119,8 +154,13 @@ const reset = (opts = {}) => {
   for (const s of opts.held ?? []) VISIT_HELD_OFF.add(s);
   answers = { fluid: FLUID, lido: LIDO, euler: 502 };
   summaryDelay = 0;
+  visitDelay = 0;
+  summaryRows = [];
 };
 let summaryDelay = 0;
+/** How long a read at visit takes, and the stored rows the summary answers. */
+let visitDelay = 0;
+let summaryRows = [];
 /** Each request's start and end, in order, with its path. */
 let events = [];
 let urls = [];
@@ -139,7 +179,7 @@ globalThis.fetch = async (input) => {
   };
   if (/^\/api\/wallet\/[^/]+\/positions$/.test(path)) {
     await pause(summaryDelay);
-    return end(json({ address: W, rows: [], total: 0, open: 0, closed: 0, limit: 500, offset: 0 }));
+    return end(json({ address: W, rows: summaryRows, total: 0, open: 0, closed: 0, limit: 500, offset: 0 }));
   }
   if (path === "/api/liquity-v1/positions") {
     await pause(summaryDelay);
@@ -151,6 +191,7 @@ globalThis.fetch = async (input) => {
   }
   const at = AT_BLOCK[path];
   if (at) {
+    await pause(visitDelay);
     const a = at();
     return end(typeof a === "number" ? json({ error: "read_failed" }, a) : json(a));
   }
@@ -176,9 +217,8 @@ test.after(() => {
   PAUSED_CHAINS.splice(0, PAUSED_CHAINS.length, ...PAUSED);
 });
 
-const { readWalletUncached, walletFamiliesLine, walletVisitLine, WALLET_VISIT_FAMILIES, presenceDeps } = await import(
-  "../../lib/wallet/read-wallet.ts"
-);
+const { readWallet, readWalletUncached, walletFamiliesLine, walletVisitLine, WALLET_VISIT_FAMILIES, presenceDeps } =
+  await import("../../lib/wallet/read-wallet.ts");
 const { readVisitFamilies } = await import("../../lib/wallet/families/visit.ts");
 const { fluidBase } = await import("../../lib/wallet/families/fluid-base.ts");
 const { lido } = await import("../../lib/wallet/families/lido.ts");
@@ -325,6 +365,31 @@ test("the reads start only once the summary and the listing reads have settled",
   const lastSummaryEnd = events.findLastIndex((e) => e.at === "end" && !e.path.startsWith("/api/at-block/"));
   assert.ok(lastSummaryEnd >= 0);
   assert.ok(firstVisit > lastSummaryEnd, "every summary and listing request ended before the first read at visit");
+});
+
+test("a link naming no protocol reads the stored first's chain beside the reads at visit", async () => {
+  reset();
+  summaryRows = [storedRow];
+  visitDelay = 60;
+  events = [];
+  const read = await readWalletUncached(W, undefined, { first: true });
+  assert.equal(read.protocol, "aave-v3");
+  const visitEnd = events.findIndex((e) => e.at === "end" && e.path === LIDO_ROUTE);
+  const head = events.findIndex((e) => e.at === "start" && /aave/.test(e.path));
+  assert.ok(head >= 0, "the first protocol's own read was made");
+  assert.ok(head < visitEnd, "it started before the reads at visit answered");
+});
+
+test("a link naming no protocol leaves its answer for the link it becomes", async () => {
+  reset({ launched: ["lido"] });
+  const first = await readWallet(W, undefined, { first: true });
+  assert.equal(first.protocol, "lido");
+  assert.ok(first.chosen);
+  urls = [];
+  const named = await readWallet(W, undefined, { protocol: "lido" });
+  assert.deepEqual(urls, [], "no second read");
+  assert.equal(named.chosen, undefined);
+  assert.deepEqual(named.positions, first.positions);
 });
 
 // ── The page's answer ────────────────────────────────────────────────────

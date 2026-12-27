@@ -171,8 +171,7 @@ export function headingTags(name: PositionName, wallet: string, explorer?: strin
   return ID_FIRST.has(explorer ?? "") ? [id, ...market, ...term] : [...market, id, ...term];
 }
 
-/** A wallet summary row's crumb in the trail's protocol menu (H13.5; ui-jobs
- *  856): `positionCrumb` from the row's market, its family's noun and the id
+/** A wallet summary row's name for a position (ui-jobs 856): `positionCrumb` from the row's market, its family's noun and the id
  *  its `positionId` holds besides the market. An id that holds the wallet
  *  ("0x…:core", "<market>-0x…", "<comet>:0x…") is the wallet's, and with no
  *  market named the other hex id in it names the market, so a wallet's

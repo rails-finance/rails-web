@@ -104,7 +104,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
             last: (p) => stake(p).stake_raw,
             total: (p) => stake(p).staked_raw,
             peak: { label: "Staked", title: "Everything staked while it was open." },
-            value: { none: "No LQTY price is read.", standard: "S41" },
+            value: { none: "No LQTY price was read.", standard: "S41" },
           }),
         },
         pending({

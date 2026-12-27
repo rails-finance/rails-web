@@ -81,3 +81,8 @@ export function walletElsewhere(
   if (cow.failed) unread.push("CoW trades");
   return { rows, unread, notRead };
 }
+
+/** A `?protocol=` naming an explorer whose positions or trades this read holds
+ *  and no wallet table does. */
+export const namesElsewhere = (slug: string | null | undefined): boolean =>
+  slug != null && /^(uniswap|balancer|cow)(-|$)/.test(slug);

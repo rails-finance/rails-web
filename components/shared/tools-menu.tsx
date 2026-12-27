@@ -228,9 +228,8 @@ export function ToolsMenu({
   /** The `crumb` menu's trigger classes in place of the trail's small
    *  crumb (the position heading's protocol name). */
   triggerClass?: string;
-  /** The wrapper's hooks in place of the card menu's: the trail's
-   *  positions and protocol menus (H13.2, H13.5), the position heading's
-   *  positions pill. */
+  /** The wrapper's hooks in place of the card menu's: the
+   *  positions menu (H13.2). */
   hooks?: Record<string, string>;
   /** Rows above the export shapes (the card's ID, NFT and page link), handed
    *  the menu's close like `children`. */

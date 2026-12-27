@@ -24,7 +24,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
       value: { none: "Frankencoin reads no price: each owner declares one, in ZCHF.", standard: "S41" },
       peak: {
         label: CARD_VOCAB.peakCollateral,
-        held: (r) => (r.peakCollateral == null ? [] : collateral(r, r.peakCollateral)),
+        held: (r) => (r.peakCollateral == null ? null : collateral(r, r.peakCollateral)),
       },
     },
     {
@@ -33,7 +33,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
       empty: "No debt",
       held: (r) => zchf(r.minted),
       value: { none: "The debt is counted in ZCHF, which Frankencoin does not price.", standard: "S42" },
-      peak: { label: CARD_VOCAB.peakDebt, held: (r) => zchf(r.peakMinted ?? 0) },
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => (r.peakMinted == null ? null : zchf(r.peakMinted)) },
     },
   ],
   measure: {

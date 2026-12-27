@@ -60,6 +60,7 @@ import {
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
+import { namesElsewhere } from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
@@ -191,7 +192,7 @@ function Section({
                 rows={t.rows}
                 parts={t.parts}
                 wallet
-                hrefFor={(p) => p.href ?? "#"}
+                hrefFor={(p) => p.href}
                 keyFor={(p) => `${p.chain}:${p.family}:${p.positionId}`}
                 hooksFor={(p) => ({
                   "data-wallet-position": p.positionId,
@@ -406,6 +407,7 @@ export function WalletView({
   kinds: initialKinds = [],
   status: initialStatus,
   vault: askedVault,
+  linked = null,
 }: {
   address: string;
   ensName: string | null;
@@ -428,6 +430,8 @@ export function WalletView({
    *  (`vaultRootOf`), the trail's MetaMorpho, Aave vaults or Yearn V3 row
    *  (ui-jobs 856). */
   vault?: string;
+  /** `?protocol=` as the link has it. */
+  linked?: string | null;
   /** The explorer the reader came from, for the empty state's link back. */
   back: { href: string; name: string } | null;
   /** The launched explorers no wallet read takes (`walletUnreadExplorers`); empty where one
@@ -536,20 +540,24 @@ export function WalletView({
   // which it leaves out.
   const ours = trail.filter((p) => p.family === chosen?.slug && (!vault || vaultRootOf(p) === vault));
   const here = `/wallet/${address}${chosen ? `?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}` : ""}`;
-  // A link with no protocol draws the first: the address bar says which.
+  // A link naming no protocol the page draws opens the first: the address bar
+  // says which, or names none where there is none. A failed read keeps the
+  // link's for Try again.
   const slug = chosen?.slug;
-  const hidden = hiddenLine != null;
+  const kept = hiddenLine != null || read.error != null;
   useEffect(() => {
-    if (!slug || hidden || new URLSearchParams(window.location.search).get("protocol")) return;
+    const named = new URLSearchParams(window.location.search).get("protocol");
+    if (kept || (named ?? undefined) === slug) return;
     // Once Next's router has taken the page's address.
     const t = window.setTimeout(() => {
       const to = new URL(window.location.href);
-      to.searchParams.set("protocol", slug);
+      if (slug) to.searchParams.set("protocol", slug);
+      else to.searchParams.delete("protocol");
       if (vault) to.searchParams.set("vault", vault);
       window.history.replaceState(window.history.state, "", to);
     });
     return () => window.clearTimeout(t);
-  }, [slug, vault, hidden]);
+  }, [slug, vault, kept]);
   // The trades are no position: drawn with neither Kind nor Status chosen.
   const trades = cow && !byKind && status == null && (
     <Suspense fallback={null}>
@@ -658,6 +666,7 @@ export function WalletView({
               protocol={headed(chosen, vault, ours[0])}
               counted={read.error ? null : ours.length > 0 ? ours : positions}
               path={here}
+              asks={namesElsewhere(linked)}
               note={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
               end={stamp}
             />
@@ -840,7 +849,7 @@ export function WalletView({
           )}
           {unread.length > 0 && (
             <p className="text-xs text-rb-500" data-wallet-unread={unread.map((r) => r.id).join(",")}>
-              Not read at head: {unread.map(familyChain).join(", ")}. The page shows their stored figures.
+              Not read now: {unread.map(familyChain).join(", ")}. The page shows their stored figures.
             </p>
           )}
         </div>

@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { walletElsewhere } from "../../lib/wallet/elsewhere.ts";
+import { namesElsewhere, walletElsewhere } from "../../lib/wallet/elsewhere.ts";
 
 const A = "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a";
 const src = (o) => ({
@@ -73,4 +73,10 @@ test("a read that did not answer is named, whatever stopped it", () => {
   const e = walletElsewhere(A, { ms: 1, positions: [], sources }, { entry: null, failed: true }, []);
   assert.deepEqual(e.rows, []);
   assert.deepEqual(e.unread, ["Uniswap V3 and V4 on Ethereum", "Balancer V3 on Ethereum", "CoW trades"]);
+});
+
+test("a link names one of the panel's explorers, or a protocol the page draws", () => {
+  for (const slug of ["uniswap-v3", "uniswap-v4", "balancer-v3", "cow"]) assert.equal(namesElsewhere(slug), true, slug);
+  for (const slug of ["aave-v3", "compound-v3", "bogus", "", null, undefined])
+    assert.equal(namesElsewhere(slug), false, String(slug));
 });

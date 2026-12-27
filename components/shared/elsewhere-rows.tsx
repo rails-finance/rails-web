@@ -3,8 +3,8 @@
 // The heading's panel after the wallet's protocols: what the wallet holds that
 // no wallet table lists (lib/wallet/elsewhere.ts), a row each, and what could not be
 // read. It asks as it draws, once per address, and says so while it reads; the
-// wallet page asks once it has drawn (`askElsewhere`), so the rows are there by the
-// time the panel opens.
+// wallet page asks once it has drawn (`askElsewhere`) where the wallet has no
+// protocol above them, or its link names one of their explorers.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";

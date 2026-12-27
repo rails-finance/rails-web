@@ -1,6 +1,6 @@
 // The wallet heading's protocol row is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
-// with no protocol menu (H13.5: the name is plain text) and
+// with no protocol menu (the name is plain text) and
 // the address menu's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable

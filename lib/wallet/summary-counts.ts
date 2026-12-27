@@ -223,8 +223,8 @@ export interface WalletProtocolRow<P extends WalletCountsPosition> {
 
 /** One row per protocol and chain the wallet holds positions in (each vault
  *  protocol its own, `menuKey`), those with an open position first, each
- *  group in roster order. The positions menu (H13.2) and the trail's
- *  protocol crumb (H13.4) read them. */
+ *  group in roster order. The positions menu (H13.2) and the
+ *  heading's protocol (H13) read them. */
 export function walletProtocolRows<P extends WalletCountsPosition>(
   positions: P[],
   isPage: (p: P) => boolean,
@@ -294,7 +294,7 @@ export function hrefIsPage(href: string, pathname: string, search: string): bool
   return true;
 }
 
-/** The trail's protocol crumb (H13.4): the row of the page's protocol, where
+/** The heading's protocol (H13): the row of the page's protocol, where
  *  it links, and whether it is the page. On a position or an event page it
  *  links where the menu's row does: the protocol's listing searched by the
  *  wallet, or, where the row's one position is a page above this one (Morpho
