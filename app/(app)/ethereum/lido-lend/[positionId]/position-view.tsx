@@ -7,7 +7,7 @@
 // parts are drawn by components/protocol/lido-lend/position-page.tsx.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { lidoLendTrail } from "@/components/protocol/lido-lend/lido-lend-trail";
 import { LidoLendFirstView, LidoLendHeadingMenuRows } from "@/components/protocol/lido-lend/lido-lend-first-view";
@@ -54,7 +54,7 @@ export default function LidoLendPositionView({
   fixturePrices?: LidoLendFixturePrices;
 }) {
   const { market, account, position: served, timeline } = data;
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const events = useMemo(() => (timeline?.events ?? []).filter(isLidoLendEvent) as LidoLendEvent[], [timeline]);
   const total = timeline?.totalEvents ?? events.length;
   const tl = useTimelineEvents(events, {

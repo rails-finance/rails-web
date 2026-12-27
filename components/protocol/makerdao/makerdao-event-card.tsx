@@ -192,6 +192,8 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
     // The event page's title is the Explanation's first sentence (rails-ops
     // decision 0045, "Ruled since"); the pane there opens on the second.
     explainer: {
+      // The explanation leaves the new owner unnamed.
+      party: ctx.eventType === "give" ? head.clauses : undefined,
       body: (
         <MakerDAOEventExplainer
           ctx={ctx}

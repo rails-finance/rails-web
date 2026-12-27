@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
@@ -57,10 +58,10 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
   const t = useLiquityV1Trove(seed);
   const { view, chain, live, surplus, events, historyWindow, closingTx, priceNow, flows } = t;
   const rawEventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = rawEventId != null;
+  const onEventPage = useOnEventPage();
   // An event page's full redemption: its title states the ETH left over, from
   // the read its card makes too.
-  const pinnedId = rawEventId != null ? decodeEventId(rawEventId) : null;
+  const pinnedId = onEventPage && rawEventId != null ? decodeEventId(rawEventId) : null;
   const pinned = events.find((e) => e.id === pinnedId && redemptionSplit(e.context.data)?.full);
   const pinnedSurplus = useLiquityV1Surplus(pinned?.txHash, wallet);
   const closed = view != null && view.status !== "open";

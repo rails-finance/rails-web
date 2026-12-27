@@ -72,13 +72,13 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           opening: null,
           grouped: null,
           place: null,
+          round: null,
           ...(fixture.life
             ? openingOfEvents(fixture.life.filter(isCompoundV2Event), LONG_OPENS_ON, compoundV2OpeningFlows)
             : {}),
           days: null,
           tooLong: false,
           positionsFailed: false,
-          life: null,
         }
       : eventId
         ? loadCompoundV2EventTail(wallet, grouped, decodeEventId(eventId))
@@ -109,8 +109,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           initialGrouped={tail.grouped}
           initialPlace={tail.place}
           initialDays={tail.days}
-          initialLife={tail.life}
-          eventFailed={"eventFailed" in tail && tail.eventFailed === true}
+          initialRound={tail.round}
           tooLong={tail.tooLong}
           initialPositionsFailed={tail.positionsFailed}
           fixtureChain={fixture ? fixture.chain : undefined}

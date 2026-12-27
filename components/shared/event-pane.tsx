@@ -79,6 +79,7 @@ export type PaneSlot =
   | "scrubber"
   | "title"
   | "party"
+  | "copies"
   | "chart"
   | "activity"
   | "explanation"
@@ -225,6 +226,8 @@ export interface EventPane {
   /** Puts an event's row at the line, for a link that landed on it, and holds
    *  it there while the page above settles. */
   land: (eventId: string) => void;
+  /** Chooses an event by its id, wherever the timeline keeps it. */
+  choose: (eventId: string) => void;
   get: () => PaneState;
   /** `tab` asks for a tab. */
   set: (patch: Partial<Omit<PaneState, "asked">>) => void;
@@ -288,6 +291,7 @@ function createPane(still = false): EventPane {
     seekCard: () => {},
     step: () => {},
     land: () => {},
+    choose: () => {},
     get: () => state,
     set: (patch) => {
       const asked = patch.tab ?? state.asked;
@@ -980,6 +984,7 @@ export function StandingSlot() {
  *  block and its share button at the left, which a run has none of, and its
  *  number at the right. What does not fit goes to a second line. */
 function PaneFoot() {
+  const pane = useEventPane();
   const at = useEventPaneState((s) => s.at);
   const chainId = useChainId();
   return (
@@ -1006,6 +1011,7 @@ function PaneFoot() {
         </span>
       )}
       {at?.href && <ShareEvent key={at.href} href={at.href} />}
+      {pane && at?.href && <Slot name="copies" pane={pane} />}
       <PlaceCount className="ml-auto" />
     </div>
   );

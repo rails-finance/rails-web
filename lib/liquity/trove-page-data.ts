@@ -164,10 +164,18 @@ export const loadTroveTail = cache(async (collateralType: string, troveId: strin
 /** The server's page size: the timeline route serves at most this many rows a read. */
 const HISTORY_PAGE = 1_000;
 
+/** What an event's address opens on: the whole history, or the tail where the
+ *  rest was not read. */
+export const loadTroveEventTail = cache(async (collateralType: string, troveId: string): Promise<TroveTail> => {
+  const history = await loadTroveHistory(collateralType, troveId);
+  const tail = await loadTroveTail(collateralType, troveId);
+  return history === tail ? tail : { ...history, totalEvents: null, hasMore: false };
+});
+
 /**
- * The event page's read (`event/[eventId]`): the tail, and where its timeline
+ * The read of one event: the tail, and where its timeline
  * page stopped short (`hasMore`), the rest of the history in pages of 1,000,
- * as the trove page's Lifetime flows read does. The card's ledgers replay the
+ * as the trove page's Lifetime flows read does. The event's Markdown replays the
  * whole history, and the backend serves no event without it. `totalEvents`
  * and `hasMore` stay the tail's, so the event's number is the trove page's.
  * Shares `loadTroveTail`'s per-request cache with `generateMetadata`.

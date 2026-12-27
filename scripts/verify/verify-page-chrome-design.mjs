@@ -22,6 +22,7 @@
 import { readFileSync } from "node:fs";
 import { chromium, pageShown } from "./lib/browser.mjs";
 import { openPaneTab } from "./lib/event-pane.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 
 const BASE = (process.env.BASE || "http://localhost:3000").replace(/\/$/, "");
 const trove = (name) => {
@@ -161,12 +162,10 @@ check(
   y1 > y0 + 400 && s1.row === s0.row && s1.pane === s0.pane && s0.pane != null,
   `scroll ${y0} → ${y1}; ${JSON.stringify(s0)} → ${JSON.stringify(s1)}`,
 );
-const display = page.locator('button[title="Choose what the timeline shows"]:visible').first();
 const toggleSync = async () => {
-  await display.click();
-  // Beside a pane the options open on the docked strip (FilterDropdown `strip`).
-  await page.locator("button:visible", { hasText: "Sync timeline" }).first().click();
-  await page.keyboard.press("Escape");
+  const display = await openTimelineDisplay(page);
+  await display?.item("Sync timeline").click();
+  await display?.close();
   await page.waitForTimeout(300);
 };
 await toggleSync();

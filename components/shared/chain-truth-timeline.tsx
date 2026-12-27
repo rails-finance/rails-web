@@ -195,6 +195,7 @@ import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { useLandingEvent } from "@/hooks/useOnEventPage";
 import { decodeEventId } from "@/lib/shared/page-metadata";
+import { eventIdIn } from "@/lib/shared/event-landing";
 import { cancelTimer, restartTimer, type TimerClock } from "@/lib/shared/restart-timer";
 import {
   eventsWithin,
@@ -274,6 +275,10 @@ const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
  *  page cannot tell whether the event is this account's. */
 const TOO_LONG_NOT_LOADED =
   "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
+
+/** The same on a page that loads only the newest rows of a longer history. */
+const notInNewest = (n: number) =>
+  `This event couldn\u2019t be found among the newest ${n.toLocaleString("en-US")} events Rails has served for this position.`;
 
 /** An event, pinned or landed on, that the page's read could not return. */
 function EventReadFailedNotice({ again }: { again?: () => void }) {
@@ -1468,6 +1473,14 @@ function ChainTruthTimelineBody({
     // list and is idempotent once the id has resolved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landingWantedId, tl.sortedEvents, tl.reach, folders.enabled, landingTries]);
+  // Rows the page adds from a read of their own (an account's e-mode changes)
+  // can come after the event was given up on. The page lands on it then, while
+  // the address still names it.
+  useEffect(() => {
+    if (!landingId || landingNotFoundId !== landingId) return;
+    if (eventIdIn(window.location.pathname) !== landingId) return;
+    if (tl.sortedEvents.some((e) => e.id === landingId)) startLanding(landingId);
+  }, [landingId, landingNotFoundId, tl.sortedEvents, startLanding]);
 
   // Pinned mode: the route's id against the served list first. On a page that
   // serves folders, a member of one is not among the served events until
@@ -1537,6 +1550,13 @@ function ChainTruthTimelineBody({
   const dateRange = tl.dateRange;
   const pane = useEventPane();
   const paneHere = pane != null;
+  useEffect(() => {
+    if (!pane) return;
+    pane.choose = startLanding;
+    return () => {
+      pane.choose = () => {};
+    };
+  }, [pane, startLanding]);
   // The days the scrubber keeps at full strength under a filter.
   const found = useMemo(() => {
     if (!paneHere || !tl.isFiltered) return null;
@@ -1725,6 +1745,8 @@ function ChainTruthTimelineBody({
     [tl.historyWindow, tl.sortedEvents],
   );
   const effectiveBoundary = placed ? null : boundary === undefined ? windowBoundary : boundary;
+  const notFoundWords =
+    notLoaded ?? (effectiveBoundary || (!placed && tl.olderCount > 0) ? notInNewest(tl.servedEventCount) : undefined);
   // The download is offered only where the export exists and can be whole:
   // the total must be known (a window's opening balance in hand) and within
   // the arm's one-answer ceiling.
@@ -2922,7 +2944,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notFoundWords} />
         );
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
@@ -2991,7 +3013,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notFoundWords} />
         )}
       </div>
     );
@@ -3184,7 +3206,9 @@ function ChainTruthTimelineBody({
             {notice}
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notLoaded} />}
+            {landingNotFoundId && (
+              <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
+            )}
             {landingFailedId && (
               <EventReadFailedNotice
                 again={() => {

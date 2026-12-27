@@ -15,7 +15,7 @@
 
 import { fxAnchorOf } from "@/lib/fx/usd-receipt";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { Image as ImageIcon } from "lucide-react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -361,7 +361,7 @@ export default function FxPositionView({
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column (ui-jobs 236); the summary, flows and panels stay on the
   // position page.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
 
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports: PositionCardExports | null = cardView

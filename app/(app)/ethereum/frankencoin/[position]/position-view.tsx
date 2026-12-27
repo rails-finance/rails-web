@@ -16,7 +16,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -108,7 +108,7 @@ export default function FrankencoinPositionView({
   if (fixtureReads) answerFrankencoinEventReads(position, fixtureReads);
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   // The chain lane — the position's own slots at head, the page's primary
   // truth. It draws the overview on its own; the index enriches it.
   const { chain, settled: chainSettled } = useLivePosition<FrankencoinChainResponse>({

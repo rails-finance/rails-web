@@ -15,7 +15,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -99,7 +99,7 @@ export default function LlamalendPositionView({
 }: LlamalendPositionViewProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const [view, setView] = useState<LlamalendView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );

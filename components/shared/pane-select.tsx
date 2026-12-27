@@ -263,8 +263,14 @@ export function usePaneSelect<R>({
       const r = target();
       if (!r || away) return;
       const { top, bottom } = view();
-      if (r.top >= top && r.bottom <= bottom) return;
       const room = bottom - top;
+      // A link's event stands mid-window with the pane whole beside it.
+      if (landed && pane.get().place === "side") {
+        const by = Math.max(r.top - top - (room - r.height) / 2, undock());
+        if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
+        return;
+      }
+      if (r.top >= top && r.bottom <= bottom) return;
       // Back at today from further down, the list stands at its top and the pane
       // whole beside it.
       const top0 = chosen == null && before == null && !unread && r.top < top ? undock() : null;

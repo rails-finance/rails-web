@@ -12,7 +12,7 @@ import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { aaveV4UnlistedDebts } from "@/lib/aave-v4/unlisted-debt";
 import { type ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { AaveV4FirstView, AaveV4HeadingMenuRows } from "@/components/protocol/aave-v4/aave-v4-first-view";
 import { AaveV4PositionNotice } from "@/components/protocol/aave-v4/aave-v4-position-notice";
 import { AaveV4PositionPage } from "@/components/protocol/aave-v4/position-page";
@@ -53,7 +53,7 @@ export default function AaveV4PositionView({
   const { wallet, spokeName, spokeSlug } = input;
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const p = useAaveV4SpokePosition(input);
   const { activeCard, activeGroup, chainPosition, positionsLeg, oracleRead, historyComplete, stripAssets } = p;
   const { closed, openUnknown } = { closed: activeCard?.isClosed ?? false, openUnknown: activeCard?.openUnknown };

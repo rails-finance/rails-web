@@ -23,7 +23,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
@@ -112,7 +112,7 @@ export default function DolomitePositionView({
 }: DolomitePositionViewProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const [view, setView] = useState<DolomitePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );

@@ -6,7 +6,7 @@
 // (alchemist-position-view.tsx).
 
 import { useMemo } from "react";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import {
   alchemixEnded,
   AlchemixFirstView,
@@ -34,7 +34,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
   const { deployment, lineKey, tokenId, position, v2History = null } = props;
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const asking = useLevelsAsked();
   const state = useAlchemistPosition({ ...props, levelsAsked: asking.asked });
   const { live, livePending, flows, sym, mytSymbol } = state;

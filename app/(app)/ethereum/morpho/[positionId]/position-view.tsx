@@ -17,7 +17,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -124,7 +124,7 @@ export default function MorphoPositionView({
 }: MorphoPositionViewProps) {
   // The event route: the sub-nav and the event's card in page mode with the
   // shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );

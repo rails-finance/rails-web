@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { samePlace } from "@/components/shared/note-cards";
-import { eventIdIn } from "@/lib/shared/event-landing";
+import { eventIdIn, POSITION_TITLE } from "@/lib/shared/event-landing";
 import { positionPathOf } from "@/lib/shared/event-page-href";
 
 /** What the timeline says where it could not land on the event. */
@@ -18,10 +18,33 @@ export const LANDING_MISSED = "[data-event-not-found], [data-pinned-read-failed]
 function leaveEvent() {
   const { pathname, search, hash } = window.location;
   const to = positionPathOf(pathname);
-  if (to !== pathname) window.history.replaceState(window.history.state, "", `${to}${search}${hash}`);
+  if (to === pathname) return;
+  window.history.replaceState(window.history.state, "", `${to}${search}${hash}`);
+  window.dispatchEvent(new Event(ADDRESS_LEFT));
+}
+const ADDRESS_LEFT = "rails:event-address-left";
+
+/** The tab's title goes with the address: the event's, or the position's. */
+function useTabTitle(landing: boolean): void {
+  useEffect(() => {
+    const position = document.querySelector<HTMLMetaElement>(`meta[name="${POSITION_TITLE}"]`)?.content;
+    if (!landing || !position) return;
+    const event = document.title;
+    const name = () => {
+      document.title = eventIdIn(window.location.pathname) != null ? event : position;
+    };
+    name();
+    window.addEventListener("popstate", name);
+    window.addEventListener(ADDRESS_LEFT, name);
+    return () => {
+      window.removeEventListener("popstate", name);
+      window.removeEventListener(ADDRESS_LEFT, name);
+    };
+  }, [landing]);
 }
 
 export function useEventAddress(id: string | null, waiting: boolean): void {
+  useTabTitle(id != null);
   const pane = useEventPane();
   const landed = useEventPaneState((s) => id != null && s.landed === id);
   // As the page shows: the event over the screen where the pane has no room

@@ -6,7 +6,7 @@
 // written in its route's `trove-view.tsx`.
 
 import type { ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import {
   useLiquityForkTrove,
   type LiquityForkTroveReads,
@@ -92,7 +92,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   const t = useLiquityForkTrove(fork, seed);
   const after = useForkReadAfter(debtSymbol);
   const { view, chain, shutdown, surplus, flows, events, folders, opening, historyWindow } = t;
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
 
   const holder = view?.owner ?? view?.lastOwner ?? null;
   const symbol = view?.collateralType ?? collateralType;

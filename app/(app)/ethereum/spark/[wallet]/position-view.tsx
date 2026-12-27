@@ -27,7 +27,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
-import { useParams } from "next/navigation";
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
@@ -145,7 +145,7 @@ export default function SparkPositionDetail({
 }: SparkPositionDetailProps) {
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; the overview and the strip stay off it.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = useOnEventPage();
   const [view, setView] = useState<SparkPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );

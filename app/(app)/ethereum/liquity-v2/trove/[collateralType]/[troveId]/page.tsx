@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
-import { loadTroveTail } from "@/lib/liquity/trove-page-data";
+import { loadTroveEventTail, loadTroveTail } from "@/lib/liquity/trove-page-data";
 import { indexReadAt } from "@/lib/shared/position-read-server";
 import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -21,7 +21,9 @@ import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
 interface Props {
-  params: Promise<{ collateralType: string; troveId: string }>;
+  /** `eventId` on an event's address (`event/[eventId]`), which opens this page
+   *  on that event. */
+  params: Promise<{ collateralType: string; troveId: string; eventId?: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
    *  (ui-jobs 947). `?fixture=<name>`: on a preview or in local dev, the
    *  Trove's tail from scripts/fixtures/liquity-v2-trove-page.
@@ -67,7 +69,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function TrovePage({ params, searchParams }: Props) {
-  const { collateralType, troveId } = await params;
+  const { collateralType, troveId, eventId } = await params;
   const query = await searchParams;
 
   // The index head beside the tail: the block the card states (ui-jobs 512);
@@ -81,12 +83,12 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // Under a fixture the stamp states the fixture's newest block and its time.
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The address opens on the position page and `?view=first` on the first
-  // view, which is ignored where maps are held. Passing `true` swaps them.
+  // view, which is ignored where maps are held and on an event's address. Passing `true` swaps them.
   const maps = positionMapsShown("liquity-v2");
-  const view = positionView(maps ? query?.view : undefined, false, { at: query?.at, box: query?.box });
+  const view = positionView(maps && !eventId ? query?.view : undefined, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
-    fixture ?? loadTroveTail(collateralType, troveId),
+    fixture ?? (eventId ? loadTroveEventTail : loadTroveTail)(collateralType, troveId),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
     // A route's transactions filter the full page's timeline alone.
     detail ? loadLiquityRouteTxs(query, null, troveId) : null,

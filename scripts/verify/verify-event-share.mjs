@@ -131,17 +131,35 @@ const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR ?? path.join(os.tmpdir(), "rai
 // exercises the not-found notice's "View the transaction on Etherscan" link.
 const FAKE_ID = "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:999999";
 
+/** `SAMPLES=1`: each landing family against its saved sample
+ *  (scripts/check-shared-pages.mjs), every live read of the browser's refused.
+ *  The images, the sheets and the raw Markdown route read live, and are left
+ *  out by name. */
+const SAMPLES = process.env.SAMPLES === "1";
+const SAMPLE_OF = new Map(
+  [
+    ...(await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
+      .split("const NOT_YET")[0]
+      .matchAll(/^  "ethereum\/([^/"]+)[^"]*": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
+  ].map(([, name, fixture]) => [name, fixture]),
+);
+const SAMPLE_FAMILIES = [...SAMPLE_OF.keys()].join(",");
+/** The families this file names in no block below. */
+const SAMPLE_ONLY = ["alchemix", "lido-lend", "sky-savings"];
+
 // A comma-separated allowlist for a development run over a subset of the
 // families below (e.g. `FAMILIES=ebisu,seamless node scripts/verify/…`) — the
 // full call list at the bottom always stays uncommented; this is how a build
 // agent runs only its own batch while developing.
-const FAMILIES_FILTER = process.env.FAMILIES
-  ? new Set(
-      process.env.FAMILIES.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    )
-  : null;
+const FAMILIES_FILTER =
+  process.env.FAMILIES || process.env.SAMPLES === "1"
+    ? new Set(
+        (process.env.FAMILIES || SAMPLE_FAMILIES)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+    : null;
 
 // The pinned page's copy-view check (a family's position card carrying the
 // Explanation pane's "Copy a link to this view" on its event route) is
@@ -204,6 +222,10 @@ let failures = 0;
 let skipped = 0;
 /** Families whose run threw once and was retried — named in the verdict. */
 const retriedFamilies = [];
+const skipLive = (what) => {
+  skipped++;
+  console.log(`SKIP  ${what} — reads live, left out on the samples`);
+};
 const check = (name, cond, detail = "") => {
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (!cond) failures++;
@@ -242,6 +264,11 @@ async function open(width, url) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  if (SAMPLES)
+    await page.route(
+      (u) => /^\/api\/|\.md$/.test(u.pathname) || u.origin !== new URL(BASE).origin,
+      (r) => (new URL(r.request().url()).searchParams.get("fixture") ? r.continue() : r.abort()),
+    );
   await page.goto(url, NAV);
   await page
     .waitForFunction(() => !document.querySelector("[data-ctrl-waking]"), null, { timeout: 120000 })
@@ -375,7 +402,30 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
 
 /** The families whose event address opens the position's page with the event
  *  chosen (lib/shared/event-landing.ts, ui-jobs 1204). */
-const LANDS = new Set(["aave-v3"]);
+const LANDS = new Set([
+  "aave-v3",
+  "aave-v4",
+  "alchemix",
+  "asymmetry",
+  "compound-v2",
+  "compound-v3",
+  "dolomite",
+  "dolomite-closed",
+  "ebisu",
+  "fluid",
+  "frankencoin",
+  "fx",
+  "lido-lend",
+  "liquity-v1",
+  "liquity-v2",
+  "llamalend",
+  "llamalend-closed",
+  "makerdao",
+  "moonwell",
+  "morpho",
+  "sky-savings",
+  "spark",
+]);
 
 /** That page: the event chosen beside the timeline, or over a phone's screen;
  *  its address on the share button; and the position's address once another
@@ -1491,6 +1541,7 @@ async function verifySheetSubject(name, s) {
 
 /** The sheet checks of one family, gated by FAMILIES like the sweep. */
 async function verifySheet(name) {
+  if (SAMPLES) return;
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
   if (PAUSED_FAMILIES.has(name)) return;
   console.log(`\n── ${name}: the event sheet (ui-jobs 330) ──────────────`);
@@ -1607,6 +1658,10 @@ async function verifyFamilyOnce(
   { listingPath, rowHrefRe, skip, subjectHref, eventImage = "dynamic", linkFrom = "menu" },
 ) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return null;
+  if (SAMPLES) {
+    subjectHref = SAMPLE_OF.get(name);
+    if (!subjectHref) return null;
+  }
   // A family whose route is built but cannot be exercised end to end yet
   // states why here rather than being left out of the table; the run reports
   // it as skipped, never as passed.
@@ -1761,48 +1816,53 @@ async function verifyFamilyOnce(
   // static card here is what stops that absence from becoming an unfurl with
   // no card at all, which is what a `"dynamic"` metadata on an imageless route
   // produces.
-  const { ctx: imgCtx, page: imgPage } = await open(1280, link);
-  const ogUrl = await ogImageUrl(imgPage);
-  check(`${name}: og:image meta present`, !!ogUrl, ogUrl);
-  if (ogUrl && eventImage === "explorer") {
-    check(
-      `${name}: the event route advertises its explorer's static card`,
-      /\/og\/explore-[a-z0-9-]+\.png$/.test(new URL(ogUrl, BASE).pathname),
-      ogUrl,
-    );
-  } else if (ogUrl) {
-    const abs = ogUrl.startsWith("http") ? ogUrl : `${BASE}${ogUrl}`;
-    const found = await fetchImage(abs);
-    check(`${name}: found image 200`, found.status === 200, String(found.status));
-    check(`${name}: found image is image/png`, found.contentType.includes("image/png"), found.contentType);
-    check(
-      `${name}: found image cache-control is immutable`,
-      found.cacheControl.includes("immutable"),
-      found.cacheControl,
-    );
-    await mkdir(SCREENSHOT_DIR, { recursive: true });
-    await writeFile(path.join(SCREENSHOT_DIR, `${name}-event-og.png`), found.bytes);
-  }
-  await imgCtx.close();
+  const query = new URL(rowHref, BASE).search;
+  const fakeEventPath = `${positionPath}/event/${encodeURIComponent(FAKE_ID)}${query}`;
+  if (SAMPLES) skipLive(`${name}: the event's image`);
+  else await verifyImages();
+  async function verifyImages() {
+    const { ctx: imgCtx, page: imgPage } = await open(1280, link);
+    const ogUrl = await ogImageUrl(imgPage);
+    check(`${name}: og:image meta present`, !!ogUrl, ogUrl);
+    if (ogUrl && eventImage === "explorer") {
+      check(
+        `${name}: the event route advertises its explorer's static card`,
+        /\/og\/explore-[a-z0-9-]+\.png$/.test(new URL(ogUrl, BASE).pathname),
+        ogUrl,
+      );
+    } else if (ogUrl) {
+      const abs = ogUrl.startsWith("http") ? ogUrl : `${BASE}${ogUrl}`;
+      const found = await fetchImage(abs);
+      check(`${name}: found image 200`, found.status === 200, String(found.status));
+      check(`${name}: found image is image/png`, found.contentType.includes("image/png"), found.contentType);
+      check(
+        `${name}: found image cache-control is immutable`,
+        found.cacheControl.includes("immutable"),
+        found.cacheControl,
+      );
+      await mkdir(SCREENSHOT_DIR, { recursive: true });
+      await writeFile(path.join(SCREENSHOT_DIR, `${name}-event-og.png`), found.bytes);
+    }
+    await imgCtx.close();
 
-  const fakeEventPath = `${positionPath}/event/${encodeURIComponent(FAKE_ID)}`;
-  const { ctx: fakeImgCtx, page: fakeImgPage } = await open(1280, `${BASE}${fakeEventPath}`);
-  const fakeOgUrl = await ogImageUrl(fakeImgPage);
-  await fakeImgCtx.close();
-  // An imageless route advertises the same static card whatever the id, so
-  // "found vs fallback" is not a distinction it can draw.
-  if (eventImage === "explorer") {
-    check(`${name}: fabricated-id page carries the same static card`, !!fakeOgUrl && fakeOgUrl === ogUrl, fakeOgUrl);
-  } else if (check(`${name}: fabricated-id page also carries an og:image`, !!fakeOgUrl, fakeOgUrl)) {
-    const abs = fakeOgUrl.startsWith("http") ? fakeOgUrl : `${BASE}${fakeOgUrl}`;
-    const fallback = await fetchImage(abs);
-    check(`${name}: fallback image 200`, fallback.status === 200, String(fallback.status));
-    check(`${name}: fallback image is image/png`, fallback.contentType.includes("image/png"), fallback.contentType);
-    check(
-      `${name}: fallback image cache-control is NOT immutable`,
-      !fallback.cacheControl.includes("immutable"),
-      fallback.cacheControl,
-    );
+    const { ctx: fakeImgCtx, page: fakeImgPage } = await open(1280, `${BASE}${fakeEventPath}`);
+    const fakeOgUrl = await ogImageUrl(fakeImgPage);
+    await fakeImgCtx.close();
+    // An imageless route advertises the same static card whatever the id, so
+    // "found vs fallback" is not a distinction it can draw.
+    if (eventImage === "explorer") {
+      check(`${name}: fabricated-id page carries the same static card`, !!fakeOgUrl && fakeOgUrl === ogUrl, fakeOgUrl);
+    } else if (check(`${name}: fabricated-id page also carries an og:image`, !!fakeOgUrl, fakeOgUrl)) {
+      const abs = fakeOgUrl.startsWith("http") ? fakeOgUrl : `${BASE}${fakeOgUrl}`;
+      const fallback = await fetchImage(abs);
+      check(`${name}: fallback image 200`, fallback.status === 200, String(fallback.status));
+      check(`${name}: fallback image is image/png`, fallback.contentType.includes("image/png"), fallback.contentType);
+      check(
+        `${name}: fallback image cache-control is NOT immutable`,
+        !fallback.cacheControl.includes("immutable"),
+        fallback.cacheControl,
+      );
+    }
   }
 
   // ── Check 4: following "View in timeline", which a landing family's address
@@ -1815,7 +1875,7 @@ async function verifyFamilyOnce(
   // absent, so this waits for the notice rather than for 400 ms — the same
   // reason `verifyPinnedPage` waits for its card. A page that never draws it
   // still fails, 60 s later, on the assertion below.
-  const NOTICE = /isn.t among the events Rails has served for this position/;
+  const NOTICE = /isn.t among the events Rails has served for this position|couldn.t be found among the newest/;
   await nfPage
     .getByText(NOTICE)
     .first()
@@ -2123,7 +2183,7 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
       .waitForFunction(
         (chosen) =>
           document.querySelector(chosen) != null ||
-          /isn.t among the events Rails has served/.test(document.body.innerText),
+          /isn.t among the events Rails has served|couldn.t be found among the newest/.test(document.body.innerText),
         lands ? "[data-pane-selected]" : "[data-event-id]",
         { timeout: 90000 },
       )
@@ -2226,55 +2286,53 @@ const liquityV2Subject = await verifyFamily("liquity-v2", {
 await verifyLiquityMarkdown(liquityV2Subject);
 await verifySheet("liquity-v2");
 
-/** Liquity V2's raw Markdown per event (ui-jobs 287): `<event page>.md`
- *  answers 200 `text/markdown`, `noindex`, the page as its canonical `Link`,
- *  and the body Copy for LLM puts on the clipboard; an unknown id answers 404.
- *  The event page's one menu, the ⋮ at the card's top right (the design rounds
- *  of 6 Nov 2026), holds Copy link, the explorer, View as Markdown (a new tab,
- *  at the route) and Copy for LLM; a copy row
- *  confirms in place. The View in timeline tile beside it is the one way to
- *  the timeline; the page draws no T1 and so no number pill. The facts table
- *  has the Time row and the Transaction row with its copy. Neither the card's nor the page's
- *  Explanation carries the hash. For the event the family's checks above
- *  read. */
+/** Liquity V2's raw Markdown per event (ui-jobs 287): `<event's address>.md`
+ *  answers 200 `text/markdown`, `noindex`, the event's address as its canonical
+ *  `Link`, and the body Copy for LLM puts on the clipboard; an unknown id
+ *  answers 404. The menu beside the share button at the pane's foot holds View
+ *  as Markdown (a new tab, at the route) and Copy for LLM, which confirms in
+ *  place. Neither the card's nor the pane's explanation carries the hash. For
+ *  the event the family's checks above read. */
 async function verifyLiquityMarkdown(subject) {
   if (!subject) return;
   const name = "liquity-v2";
   const { positionPath, decodedId, link } = subject;
   const pagePath = new URL(link).pathname;
   const mdPath = `${pagePath}.md`;
-  const res = await hostFetch(`${BASE}${mdPath}`);
-  const body = await res.text();
-  check(`${name}: ${mdPath.slice(-24)} answers 200`, res.status === 200, String(res.status));
-  check(
-    `${name}: Markdown route's content type is text/markdown; charset=utf-8`,
-    (res.headers.get("content-type") ?? "") === "text/markdown; charset=utf-8",
-    res.headers.get("content-type") ?? "",
-  );
-  check(
-    `${name}: Markdown route says X-Robots-Tag: noindex`,
-    (res.headers.get("x-robots-tag") ?? "") === "noindex",
-    res.headers.get("x-robots-tag") ?? "",
-  );
-  check(
-    `${name}: Markdown route's Link names the event page as canonical`,
-    (res.headers.get("link") ?? "") === `<${BASE}${pagePath}>; rel="canonical"`,
-    res.headers.get("link") ?? "",
-  );
-  check(`${name}: Markdown body opens with the context header`, body.startsWith("# Liquity V2 · "), body.slice(0, 60));
-  const fake = await hostFetch(`${BASE}${positionPath}/event/${encodeURIComponent(FAKE_ID)}.md`);
-  check(`${name}: an unknown event's Markdown answers 404`, fake.status === 404, String(fake.status));
+  const body = SAMPLES ? skipLive(`${name}: the Markdown route`) : await verifyMarkdownRoute();
+  async function verifyMarkdownRoute() {
+    const res = await hostFetch(`${BASE}${mdPath}`);
+    const body = await res.text();
+    check(`${name}: ${mdPath.slice(-24)} answers 200`, res.status === 200, String(res.status));
+    check(
+      `${name}: Markdown route's content type is text/markdown; charset=utf-8`,
+      (res.headers.get("content-type") ?? "") === "text/markdown; charset=utf-8",
+      res.headers.get("content-type") ?? "",
+    );
+    check(
+      `${name}: Markdown route says X-Robots-Tag: noindex`,
+      (res.headers.get("x-robots-tag") ?? "") === "noindex",
+      res.headers.get("x-robots-tag") ?? "",
+    );
+    check(
+      `${name}: Markdown route's Link names the event page as canonical`,
+      (res.headers.get("link") ?? "") === `<${BASE}${pagePath}>; rel="canonical"`,
+      res.headers.get("link") ?? "",
+    );
+    check(
+      `${name}: Markdown body opens with the context header`,
+      body.startsWith("# Liquity V2 · "),
+      body.slice(0, 60),
+    );
+    const fake = await hostFetch(`${BASE}${positionPath}/event/${encodeURIComponent(FAKE_ID)}.md`);
+    check(`${name}: an unknown event's Markdown answers 404`, fake.status === 404, String(fake.status));
+    return body;
+  }
 
-  // The event's ⋮ at the card's top right: View in timeline, Copy
-  // transaction hash, then the page's rows (ui-jobs 535). Inspect provenance
-  // left it in ui-jobs 625.
-  const TRIGGER = "[data-event-page-card] [data-event-head-menu] [data-event-menu] > button";
-  const MENU = '[data-event-menu] [role="menu"]';
-  const COPY_LLM = `${MENU} [data-menu-item="copy-for-llm"]`;
-  const COPY_LINK_BTN = `${MENU} [data-menu-item="copy-link"]`;
-  const VIEW_MD = `${MENU} [data-menu-item="view-markdown"]`;
-  const COPY_HASH = '[data-event-page-facts] [data-copy-fact="transaction"]';
-  const WANT = ["view-timeline", "copy-hash", "copy-link", "view-explorer", "view-markdown", "copy-for-llm"];
+  const TRIGGER = "[data-pane-foot] [data-event-menu] > button";
+  const ITEMS = "[data-event-menu] [data-menu-item]";
+  const COPY_LLM = '[data-menu-item="copy-for-llm"]';
+  const VIEW_MD = '[data-menu-item="view-markdown"]';
   const TX_ID = /^(0x[0-9a-f]{64})/i.exec(decodedId)?.[1]?.toLowerCase() ?? null;
   {
     const { ctx, page, errors } = await open(1280, link);
@@ -2285,113 +2343,45 @@ async function verifyLiquityMarkdown(subject) {
       .catch(() => {});
     // The menu opens on a press; before hydration a press is lost, so it is
     // pressed until the rows show.
-    const openMenu = async () => {
-      for (let i = 0; i < 20 && !(await page.locator(COPY_LINK_BTN).count()); i++) {
-        await page.click(TRIGGER, { timeout: 5000 }).catch(() => {});
-        await page.waitForSelector(COPY_LINK_BTN, { timeout: 1500 }).catch(() => {});
-      }
-    };
-    await openMenu();
-    const items = await page.$$eval(`${MENU} [data-menu-item]`, (els) =>
-      els.map((e) => e.getAttribute("data-menu-item")),
-    );
+    for (let i = 0; i < 20 && !(await page.locator(VIEW_MD).count()); i++) {
+      await page.click(TRIGGER, { timeout: 5000 }).catch(() => {});
+      await page.waitForSelector(VIEW_MD, { timeout: 1500 }).catch(() => {});
+    }
+    const items = await page.$$eval(ITEMS, (els) => els.map((e) => e.getAttribute("data-menu-item")));
     check(
-      `${name} event page: the ⋮ holds its rows in order, View in timeline first`,
-      JSON.stringify(items) === JSON.stringify(WANT),
+      `${name} pane: the foot's menu holds View as Markdown and Copy for LLM`,
+      JSON.stringify(items) === JSON.stringify(["view-markdown", "copy-for-llm"]),
       JSON.stringify(items),
-    );
-    const timelineLinks = await page.locator("[data-event-id] a[href*='?at=']").count();
-    check(`${name} event page: one timeline link`, timelineLinks === 1, `${timelineLinks} found`);
-    const timelineHref = await page.locator(IN_TIMELINE).first().getAttribute("href");
-    check(
-      `${name} event page: View in timeline goes to the ?at= landing`,
-      timelineHref === `${positionPath}?at=${encodeURIComponent(decodedId)}`,
-      timelineHref ?? "",
     );
     const row = page.locator(VIEW_MD).first();
     const href = await row.getAttribute("href").catch(() => null);
     const target = await row.getAttribute("target").catch(() => null);
-    check(`${name} event page: View as Markdown links to the route`, href === mdPath, href ?? "");
-    check(`${name} event page: View as Markdown opens a new tab`, target === "_blank", target ?? "");
-    const menus = await page.locator("[data-event-menu]").count();
-    check(`${name} event page: one event menu`, menus === 1, `${menus} found`);
-    const t1 = await page.locator('[data-event-id] [data-anatomy="T1"]').count();
-    check(`${name} event page: the card draws no T1`, t1 === 0, `${t1} found`);
-    // Hydration: the buttons are in the server's HTML; a click before React
-    // attaches is lost, so the copy is pressed until it confirms.
-    let copiedLink = null;
-    for (let i = 0; i < 20 && copiedLink == null; i++) {
-      copiedLink = await page
-        .click(COPY_LINK_BTN, { timeout: 5000 })
-        .then(() => page.waitForSelector(`${COPY_LINK_BTN}[data-copied]`, { timeout: 1500 }))
-        .then(() => page.evaluate(() => navigator.clipboard.readText()))
-        .catch(() => null);
-    }
-    check(`${name} event page: Copy link copies the page's URL`, copiedLink === link, copiedLink ?? "no copy");
-    await page.keyboard.press("Escape");
-    const copiedHash = await page
-      .click(COPY_HASH, { timeout: 5000 })
-      .then(() => page.waitForSelector(`${COPY_HASH}[aria-label="Copied"]`, { timeout: 1500 }))
-      .then(() => page.evaluate(() => navigator.clipboard.readText()))
-      .catch(() => null);
     check(
-      `${name} event page: the Transaction row's copy copies the event's hash`,
-      !!copiedHash && /^0x[0-9a-f]{64}$/i.test(copiedHash) && (!TX_ID || copiedHash.toLowerCase() === TX_ID),
-      copiedHash ?? "no copy",
+      `${name} pane: View as Markdown links to the route`,
+      new URL(href ?? "", BASE).pathname === mdPath,
+      href ?? "",
     );
-    const factHash = await page
-      .locator("[data-event-page-facts] [data-tx-hash]")
-      .first()
-      .evaluate((el) => ({
-        text: el.textContent,
-        title: el.getAttribute("title"),
-        th: el.closest("tr")?.querySelector("th")?.textContent,
-      }))
-      .catch(() => null);
-    check(
-      `${name} event page: the facts table's Transaction row holds the full hash`,
-      !!factHash &&
-        factHash.th === "Transaction" &&
-        /^0x[0-9a-f]{64}$/i.test(factHash.text ?? "") &&
-        factHash.title === factHash.text,
-      JSON.stringify(factHash),
-    );
-    // The event page stands the explanation (T3) open above the sheet.
-    const pageT3 = await page.locator('[data-anatomy="T3"]').count();
-    const pageT3Hash = await page.locator('[data-anatomy="T3"] [data-tx-hash]').count();
-    check(
-      `${name} event page: the explanation stands open and carries no hash`,
-      pageT3 > 0 && pageT3Hash === 0,
-      `${pageT3} T3, ${pageT3Hash} hash found`,
-    );
-    const time = await page
-      .locator('[data-event-page-facts] [data-fact="time"] td')
-      .first()
-      .textContent()
-      .catch(() => null);
-    check(
-      `${name} event page: the facts table states the event's time`,
-      /^\d{1,2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2} UTC$/.test(time ?? ""),
-      time ?? "none",
-    );
-    await openMenu();
+    check(`${name} pane: View as Markdown opens a new tab`, target === "_blank", target ?? "");
     const copied = await page
       .click(COPY_LLM, { timeout: 10000 })
       .then(() => page.waitForSelector(`${COPY_LLM}[data-copied]`, { timeout: 20000 }))
       .then(() => page.evaluate(() => navigator.clipboard.readText()))
       .catch(() => null);
     check(
-      `${name} event page: Copy for LLM copies the route's body`,
-      copied === body,
-      copied == null ? "no copy" : `${copied.length} vs ${body.length} characters`,
+      `${name} pane: Copy for LLM copies the event's Markdown`,
+      body == null ? copied?.startsWith("# Liquity V2 · ") === true : copied === body,
+      copied == null ? "no copy" : `${copied.length} vs ${body?.length ?? "no"} characters`,
     );
-    check(`${name} event page: no page error`, errors.length === 0, errors.join("; "));
+    check(`${name} pane: no page error`, errors.length === 0, errors.join("; "));
     await ctx.close();
   }
   {
     // The timeline: the event's hash is always at the pane's foot, and
     // Display has no switch for it.
-    const { ctx, page, errors } = await open(1280, `${BASE}${positionPath}?at=${encodeURIComponent(decodedId)}`);
+    const at = new URL(link);
+    at.pathname = positionPath;
+    at.searchParams.set("at", decodedId);
+    const { ctx, page, errors } = await open(1280, at.href);
     check(`${name} timeline: the event is selected in the pane`, await selectRow(page, decodedId, { timeout: 120000 }));
     await page.waitForTimeout(1500);
     check(`${name} timeline: no page error`, errors.length === 0, errors.join("; "));
@@ -2424,6 +2414,8 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
 }
+
+for (const name of SAMPLES ? SAMPLE_ONLY : []) await verifyFamily(name, { linkFrom: "pane" });
 
 // ── sweep batch a ────────────────────────────────────────────────────────
 await verifyFamily("compound-v3", {
@@ -2538,6 +2530,7 @@ await verifyFamily("morpho", {
   // Anchored to the (market, user) id shape so it doesn't also catch the
   // listing's own `/ethereum/morpho/markets` link.
   rowHrefRe: /^\/ethereum\/morpho\/(0x)?[a-fA-F0-9]{64}-0x[a-fA-F0-9]{40}/,
+  linkFrom: "pane",
 });
 await verifyFamily("aave-v4", {
   listingPath: "/ethereum/aave-v4",
@@ -3010,6 +3003,6 @@ if (retriedFamilies.length)
   console.log(
     `\n\u27f3 ${retriedFamilies.length} retried: ${retriedFamilies.join(", ")} — green, but not on the first attempt`,
   );
-if (skipped) console.log(`\n${skipped} sheet check(s) skipped by a subject's flags (SKIP lines above)`);
+if (skipped) console.log(`\n${skipped} check(s) skipped (SKIP lines above)`);
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

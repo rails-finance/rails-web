@@ -380,8 +380,11 @@ export function useMakerFlows(p: MakerFlowsInput): {
   const viewedUnread =
     read === "done" && !asking && replayed?.find((r) => r.ev.id === p.viewed)?.priceAt.unread === true;
   const focus = useMemo<FlowFocusValue>(
-    () => (viewedUnread ? { ...tied, unread: { why: "The daily prices did not load.", again: askAgain } } : tied),
-    [tied, viewedUnread, askAgain],
+    () =>
+      viewedUnread
+        ? { ...tied, unread: { why: "The daily prices did not load.", again: askAgain, event: p.viewed } }
+        : tied,
+    [tied, viewedUnread, askAgain, p.viewed],
   );
   const prices = useMemo<MakerFlowPrices | null>(
     () => (replayed ? new Map(replayed.map((r) => [r.ev.id, { price: r.price, at: r.priceAt }])) : null),

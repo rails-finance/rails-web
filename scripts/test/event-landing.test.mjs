@@ -3,7 +3,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eventIdIn, eventLands } from "../../lib/shared/event-landing.ts";
+import { LANDING_ROUTES, eventIdIn, eventLands } from "../../lib/shared/event-landing.ts";
 
 const POSITION = "/ethereum/aave-v3/0x1111111111111111111111111111111111111111";
 
@@ -14,6 +14,31 @@ test("an event's address lands on the position page where its family has joined"
   assert.equal(eventLands("/ethereum/aave-v3"), false);
   assert.equal(eventLands("/base/aave-v3/0x11/event/0xab-1"), false);
   assert.equal(eventLands(null), false);
+});
+
+test("every route on the list lands, by the event's address and the position's", () => {
+  for (const route of LANDING_ROUTES) {
+    const at = `/${route.replace(/\[\w+\]/g, "x1")}`;
+    assert.equal(eventLands(`${at}/event/0xab-1`), true, at);
+    assert.equal(eventLands(at), true, at);
+    assert.equal(eventLands(`${at}/event/0xab-1/opengraph-image`), false, at);
+  }
+});
+
+test("a route beside or below one on the list keeps its event page", () => {
+  for (const at of [
+    "/ethereum/aave-v3/vaults/0x11/0x22",
+    "/ethereum/alchemix/transmuter/eth-alusd/7",
+    "/ethereum/alchemix/v2/eth-alusd/0x11",
+    "/ethereum/ebisu/stability-pool/weETH/0x11",
+    "/ethereum/liquity-v1/stability-pool/0x11",
+    "/ethereum/liquity-v1/staking/0x11",
+    "/ethereum/liquity-v2/stability-pool/WETH/0x11",
+    "/ethereum/morpho/vaults/0x11/0x22",
+    "/ethereum/cow/0x11",
+    "/sepolia/polaris/usdp/8",
+  ])
+    assert.equal(eventLands(`${at}/event/0xab-1`), false, at);
 });
 
 test("the event is read from its address, decoded", () => {

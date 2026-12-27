@@ -405,8 +405,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     );
   const focus = useMemo<FlowFocusValue>(
     () =>
-      priceUnread ? { ...tied, unread: { why: "The prices at this event did not load.", again: askViewed } } : tied,
-    [tied, priceUnread, askViewed],
+      priceUnread
+        ? { ...tied, unread: { why: "The prices at this event did not load.", again: askViewed, event: viewed } }
+        : tied,
+    [tied, priceUnread, askViewed, viewed],
   );
   const asksFor = cometAsksFor(p.deployment, COMPOUND_PRICE_READS);
   return {

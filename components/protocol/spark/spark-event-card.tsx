@@ -190,6 +190,17 @@ export function SparkEventCard({
   // The timeline's head is words (decision 0045); the event page's card keeps
   // the head its title states.
   const page = useContext(EventPageContext) != null;
+  const head = sparkHeadSpec({
+    mode: page ? "title" : "row",
+    actionLabel: event.actionLabel,
+    ctx,
+    txHash: event.txHash,
+    blockNumber: event.blockNumber,
+    externalBy: extBy ?? undefined,
+    wallet: event.wallet,
+    flows: event.flows,
+    feeOf,
+  });
   const slots: EventCardSlots = {
     event: {
       id: event.id,
@@ -200,17 +211,7 @@ export function SparkEventCard({
       number: eventNumber,
     },
     spine,
-    head: sparkHeadSpec({
-      mode: page ? "title" : "row",
-      actionLabel: event.actionLabel,
-      ctx,
-      txHash: event.txHash,
-      blockNumber: event.blockNumber,
-      externalBy: extBy ?? undefined,
-      wallet: event.wallet,
-      flows: event.flows,
-      feeOf,
-    }),
+    head,
     caption: page ? event.actionLabel : sparkT1Caption(ctx, feeOf),
     // A transfer received: the sender acted (ui-jobs 304).
     actor: { by: extBy ?? undefined, byOwner: isTransfer && kind === "transfer_in" ? false : undefined },
@@ -253,6 +254,8 @@ export function SparkEventCard({
     // none, so the row states no owner-paid gas.
     price: { gas: null, prices: body.prices },
     explainer: {
+      // The explanation leaves the other account unnamed.
+      party: isTransfer ? head.clauses : undefined,
       body: (
         <SparkEventExplainer
           ctx={ctx}
