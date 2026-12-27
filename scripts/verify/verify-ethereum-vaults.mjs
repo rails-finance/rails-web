@@ -689,8 +689,9 @@ check(
 // 6 and 7c. This check names the one figure those do not cover — the block —
 // so the assertion is explicit rather than a side effect.
 // ui-jobs 771: the roster prints no block (its read stamp shows the age); the
-// block is printed beside the catalogue count on the vaults info page, read
-// through the same five-minute cache, so it is the roster's block or a later one.
+// block is printed beside the catalogue count on the vaults info page. Both pages
+// read one five-minute cache that answers with its old entry while it refreshes, so
+// the info page's block may be before or after the roster's.
 const infoText = (await (await hostFetch(`${BASE}${ROSTER}/info`)).text())
   .replace(/<!--.*?-->/g, "")
   .replace(/<[^>]+>/g, "")
@@ -699,7 +700,7 @@ const infoBlockText = infoText.match(/name \d+ vaults at block ([\d,]+)/)?.[1] ?
 const infoBlock = Number(infoBlockText.replace(/,/g, ""));
 check(
   "9  the block is printed in en-US, not in the runtime's locale",
-  infoBlock >= statedBlock && infoBlockText === infoBlock.toLocaleString("en-US"),
+  infoBlock > 0 && infoBlockText === infoBlock.toLocaleString("en-US"),
   `info page prints "${infoBlockText}"; the roster read ${statedBlock}`,
 );
 

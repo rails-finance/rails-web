@@ -265,7 +265,10 @@ async function readCards(url) {
   const chips = await page.locator("[aria-label^='Remove '][aria-label$=' filter']").evaluateAll((els) =>
     els.map((b) => ({
       dim: (b.getAttribute("aria-label") ?? "").replace(/^Remove | filter$/g, ""),
-      text: (b.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      // The label and the value are two spans, with a gap and no colon between.
+      text: [...(b.parentElement?.querySelectorAll("[data-pill-open] > span") ?? [])]
+        .map((s) => (s.textContent ?? "").replace(/\s+/g, " ").trim())
+        .join(" "),
     })),
   );
   await page.close();
@@ -628,7 +631,7 @@ for (const chainId of [8453, 1].filter(
   const sizeChip = domSize.chips.find((c) => c.dim === "Size");
   check(
     `V4${tag}d the Size chip prints its bracket`,
-    sizeChip?.text === "Size: $1,000 or more",
+    sizeChip?.text === "Size $1,000 or more",
     `chip "${sizeChip?.text ?? "(none)"}"`,
   );
 
