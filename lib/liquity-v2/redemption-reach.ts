@@ -31,7 +31,7 @@ function dayOfIso(s: string): number | null {
 /** A day with a redemption, as the route answers it. */
 export interface ReachRow {
   day: string;
-  bold: number;
+  bold: string;
   operations: number;
   troves: number;
   leftOut: { zombies: number; urgent: number; unread: number };
@@ -41,12 +41,13 @@ export interface ReachRow {
 }
 
 export interface ReachTop {
-  ratePct: number;
+  /** Its annual interest rate, 1e18 = 100%. */
+  rate: string;
   troveId: string;
   transactionHash: string;
   logIndex: number;
   /** The BOLD redeemed from that Trove. */
-  bold: number;
+  bold: string;
 }
 
 /** BOLD's price at a completed UTC day's end: the day, dollars, the block. */
@@ -116,7 +117,7 @@ export function redemptionReach(
     days.set(
       day,
       r.highest
-        ? { rate: r.highest.ratePct, why: null, zombies, top: r.highest }
+        ? { rate: Number(r.highest.rate) / 1e16, why: null, zombies, top: r.highest }
         : { rate: null, why: r.noRate ?? "unread", zombies },
     );
   }

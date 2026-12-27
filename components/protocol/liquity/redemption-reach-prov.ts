@@ -1,8 +1,9 @@
 // The receipt of a highest rate reached (ui-jobs 1233).
 
+import { formatUnits } from "viem";
 import type { Provenance } from "@/components/shared/provenance";
 import type { ReachTop } from "@/lib/liquity-v2/redemption-reach";
-import { formatExact } from "@/lib/utils/format";
+import { formatExactDecimal } from "@/lib/utils/format";
 
 export const reachProv = (branch: string, word: string, top?: ReachTop): Provenance => ({
   kind: "chain-derived",
@@ -14,10 +15,15 @@ export const reachProv = (branch: string, word: string, top?: ReachTop): Provena
   ...(top?.transactionHash
     ? {
         inputs: [
-          { label: "highest rate", value: `${top.ratePct}%`, kind: "chain" as const, pclass: "indexed" as const },
+          {
+            label: "highest rate",
+            value: `${formatUnits(BigInt(top.rate), 16)}%`,
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+          },
           {
             label: "BOLD redeemed from that Trove",
-            value: formatExact(top.bold),
+            value: formatExactDecimal(top.bold),
             kind: "chain" as const,
             pclass: "indexed" as const,
           },

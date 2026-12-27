@@ -43,7 +43,7 @@ export function RedemptionReachHead({
   const calls = recent.reduce((t, d) => t + d.count, 0);
   const windowProv = {
     ...activity.prov({ day: to, amount: redeemed, count: calls }, windowWord),
-    summary: `${activity.unit} redeemed on the ${collSymbol} branch from ${windowWord} (UTC), across every Trove on the branch: the sum of the _actualBoldAmount in the TroveManager's Redemption logs, before the redemption fee. The count is the number of logs.`,
+    summary: `${activity.unit} redeemed on the ${collSymbol} branch. From ${windowWord} (UTC), across every Trove on the branch, the sum of the _actualBoldAmount in the TroveManager's Redemption logs, before the redemption fee. The count is the number of logs.`,
     formula: "Σ _actualBoldAmount ÷ 10¹⁸ over the 30 days' Redemption logs",
   };
   const high = reachOver(reach, to, WINDOW);

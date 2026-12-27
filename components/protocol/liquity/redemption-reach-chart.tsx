@@ -672,21 +672,22 @@ const OWN_RATE_PROV: Provenance = {
   kind: "chain-derived",
   pclass: "indexed",
   summary:
-    "This Trove's annual interest rate at the end of the day (UTC): its own, or its delegate's while it had one.",
+    "This Trove's rate at the day's end. The annual interest rate at the end of the day (UTC), its delegate's while it had one.",
   formula: "the rate after the Trove's last event by the day's end",
   contract: { name: "TroveManager" },
 };
 const TAKEN_PROV: Provenance = {
   kind: "chain-derived",
   pclass: "indexed",
-  summary: "The debt redemptions cleared from this Trove on the day (UTC).",
+  summary: "Debt redeemed from this Trove. What redemptions cleared on the day (UTC).",
   formula: "Σ −_debtChangeFromOperation over the Trove's redeemCollateral operations that day",
   contract: { name: "TroveManager" },
 };
 const PRICE_PROV: Provenance = {
   kind: "chain-derived",
   pclass: "indexed",
-  summary: "BOLD's price in USDC at the end of the day (UTC): the Curve BOLD/USDC pool's last trade.",
+  summary:
+    "BOLD's price at the day's end. In USDC, from the Curve BOLD/USDC pool's last trade by the end of the day (UTC).",
   formula: "last_price(0) at the day's newest stored block",
   via: "rails-server · /api/liquity-v2/bold-prices/daily",
 };

@@ -8,7 +8,7 @@ const at = (s) => Date.parse(`${s}Z`) / 1000;
 const row = (d, ratePct, zombies = 0, noRate = null) => ({
   day: d,
   leftOut: { zombies, urgent: 0, unread: 0 },
-  highest: noRate ? null : { ratePct },
+  highest: noRate ? null : { rate: `${ratePct * 100}00000000000000` },
   noRate,
 });
 const events = [
@@ -42,7 +42,7 @@ const reach = redemptionReach(
 
 test("a day's highest rate, or the reason it has none", () => {
   const why = (d) => reachAt(reach, day(d));
-  assert.deepEqual(why("2025-01-03"), { rate: 3, why: null, zombies: 0, top: { ratePct: 3 } });
+  assert.deepEqual(why("2025-01-03"), { rate: 3, why: null, zombies: 0, top: { rate: "30000000000000000" } });
   assert.deepEqual(why("2025-01-04"), { rate: null, why: "zombies", zombies: 2 });
   assert.equal(why("2025-01-05").rate, null);
   assert.equal(why("2025-01-05").why, "unread");
