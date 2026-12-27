@@ -479,7 +479,7 @@ export function livePethInDebtProv(
         : `pETH's price in ${stable} — the market's own PriceFeed ${readAt(block)} (previewPrice(), the view twin of the getPrice() the manager calls): the bonding curve's pETH-in-ETH price × ETH/USD ÷ XAU/USD, so the unit is troy ounces of gold. The price the ICR is judged at. A Sepolia testnet feed, and a test figure.`,
     contract: feed(market),
     via: `${board ? BOARD_VIA : LANE_VIA} · previewPrice() @ ${readVia(block)} (÷ 1e18)`,
-    formula: market === "usdp" ? "currentPrice × ETH/USD" : "currentPrice × ETH/USD ÷ XAU/USD",
+    formula: market === "usdp" ? "curve × ETH/USD" : "curve × ETH/USD ÷ XAU/USD",
     inputs: [
       { label: "curve", kind: "chain", pclass: "oracle", note: "bondingCurve.currentPrice() — pETH in ETH" },
       {

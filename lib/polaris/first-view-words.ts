@@ -51,7 +51,7 @@ export const POLARIS_FIRST_VIEW = {
   dropOtherTip: (mcr: string, known: string) =>
     `The market gives ${mcr} as its minimum ratio. The liquidation check was read at ${known}, so this figure is not shown.`,
   dropPrice: "Liquidates at",
-  dropPriceThen: "At the last event",
+  dropPriceThen: "Liquidation price at the last event",
   priceNow: "pETH price now",
   equity: "Equity",
   equityTip: "The collateral's value at the market's pETH price, less the debt.",

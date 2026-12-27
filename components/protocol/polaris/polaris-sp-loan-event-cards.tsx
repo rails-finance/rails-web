@@ -13,6 +13,7 @@ import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-
 import { txCell } from "@/components/shared/event-tx-cell";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { FPETH, PETH, POLARIS_CHAIN_ID, POLARIS_MARKET_CONFIG, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
+import { spineLink, spineTiny } from "@/lib/polaris/figure-format";
 import { big, exactUnits, feeAtTouch, units } from "@/lib/polaris/sp-loan-math";
 import { touchProv, loanIndexProv } from "@/lib/polaris/sp-loan-provenance";
 import { spEventLabel, spEventSentences } from "@/lib/polaris/sp-event-prose";
@@ -113,7 +114,8 @@ export function PolarisDepositEventCard({
       value: units(bcClaimed),
       verb: "claimed",
       side: "paid-in",
-      ...(pethPath ? { amountLink: pethPath } : {}),
+      ...spineTiny(units(bcClaimed)),
+      ...spineLink(pethPath, -units(bcClaimed)),
     });
   if (gainClaimed > ZERO)
     tokens.push({
@@ -253,7 +255,8 @@ export function PolarisLoanEventCard({
       value: units(c > ZERO ? c : -c),
       verb: c > ZERO ? "deposited" : "returned",
       side: "collateral",
-      ...(pethPath ? { amountLink: pethPath } : {}),
+      ...spineTiny(units(c)),
+      ...spineLink(pethPath, units(c)),
     });
   if (d !== ZERO)
     tokens.push({

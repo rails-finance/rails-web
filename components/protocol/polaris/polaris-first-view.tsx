@@ -64,6 +64,7 @@ import {
   polarisAnnualCostProv,
 } from "@/lib/polaris/live-provenance";
 import { atLastEvent, sinceLastEventProvs } from "@/lib/polaris/since-last-event-provenance";
+import { formatPolarisRatio } from "@/lib/polaris/ratio-format";
 import { polarisProtocolLegs, type PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { polarisSurplusCreditProv } from "@/lib/polaris/surplus-claim";
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
@@ -234,7 +235,7 @@ export function PolarisFirstView({
                     tipFigures: [
                       { label: W.minimum, value: whole(minimum), info: liveMcrProv(live.defensiveMode, market) },
                       ...(then
-                        ? [{ label: W.recorded, value: `${(then.ratio * 100).toFixed(1)}%`, info: then.ratioProv }]
+                        ? [{ label: W.recorded, value: formatPolarisRatio(then.ratio), info: then.ratioProv }]
                         : []),
                     ],
                   }

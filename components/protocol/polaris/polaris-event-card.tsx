@@ -24,7 +24,7 @@ import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { polarisEventProse, polarisSentByOther, polarisT1Caption, polarisT1Words } from "@/lib/polaris/event-prose";
 import { polarisLiquidationDeltas } from "@/lib/polaris/liquidation-legs";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { spineTiny } from "@/lib/polaris/figure-format";
+import { spineLink, spineTiny } from "@/lib/polaris/figure-format";
 import { polarisHeadSpec } from "./polaris-event-header";
 import { polarisEventBody } from "./polaris-event-detail";
 import {
@@ -86,8 +86,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         value: Math.abs(dColl),
         ...spineTiny(dColl),
         side: "collateral",
-        // A tiny amount's words fill the flank: its link draws no border.
-        ...(pethPath ? { amountLink: spineTiny(dColl).display ? { ...pethPath, marked: false } : pethPath } : {}),
+        ...spineLink(pethPath, dColl),
       },
     });
   if (isTouch && dDebt !== 0)

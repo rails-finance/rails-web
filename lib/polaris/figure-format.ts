@@ -3,6 +3,7 @@
 // leave several USDp of collateral unstated. A magnitude too small for four
 // decimals keeps formatNumber's non-zero rule.
 
+import { fmtSpine } from "@/lib/shared/spine-format";
 import { formatNumber, numberText } from "@/lib/utils/format";
 
 export const formatPeth = (value: number): string => {
@@ -14,3 +15,13 @@ export const formatPeth = (value: number): string => {
  *  the row's words off their column, and the row's sheet states them. */
 export const spineTiny = (value: number): { display?: string } =>
   Math.abs(value) < 0.0001 ? { display: "<0.0001" } : {};
+
+/** An amount's link on the spine. One leaving the position with six characters
+ *  or more fills its flank to the row's frame, so its link draws no border. */
+export const spineLink = <L extends { marked?: boolean }>(link: L | undefined, moved: number): { amountLink?: L } =>
+  !link
+    ? {}
+    : {
+        amountLink:
+          moved < 0 && (spineTiny(moved).display ?? fmtSpine(-moved)).length >= 6 ? { ...link, marked: false } : link,
+      };

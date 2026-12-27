@@ -6,7 +6,6 @@ import type { Provenance } from "@/components/shared/provenance";
 import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisHeadFallbackNote } from "@/lib/polaris/price-notes";
 import type { PolarisProtocolLegKey, PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
-import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 
 const XAU_LEG = "XAU/USD medianiser";
@@ -35,7 +34,7 @@ function feedLegInputs(w: PolarisSinceLastTouch, market: "usdp" | "goldp") {
     .filter(([, a, b]) => a != null && b != null)
     .map(([label, a, b]) => ({
       label,
-      value: `${formatCompact(a as number)} → ${formatCompact(b as number)}`,
+      value: `${formatExact(a as number)} → ${formatExact(b as number)}`,
       kind: "chain-derived" as const,
       pclass: "oracle" as const,
       note: `a leg of previewPrice(); the feed's move is not apportioned between the legs${headFallback(w, label)}`,
@@ -51,11 +50,11 @@ export function sinceLastEventProvs(
     kind: "chain-derived",
     pclass: "oracle",
     summary:
-      `What the market's price feed did to the collateral. The figure this position stated at its last event. The position's stated ` +
+      `What the market's price feed did to the collateral. The position's stated ` +
       `collateral does not change between events, so this is the whole of the feed's effect: the pETH price in ` +
       `${stable} at the end of the event's block (the oracle-at-block lane's previewPrice()) against the same feed ` +
       `read at the head block, times the collateral the chain recorded at that event.`,
-    formula: "coll (at the event) × (previewPrice now − previewPrice at the event)",
+    formula: "collateral × (pETH now − pETH at the event)",
     inputs: [
       {
         label: "collateral at the event",
@@ -101,7 +100,7 @@ export function sinceLastEventProvs(
             `This position's net PSM share. Its pro-rata share of every PSM mint and redemption since that event, valued ` +
             `at the feed now; its two sides can move in opposite directions. The docs call these the peg-defence fees. ` +
             `It is ${pendingNote}.`,
-          formula: "mintRedeemCollChange × price − mintRedeemDebtChange",
+          formula: "net PSM share, collateral side × pETH now − net PSM share, debt side",
           inputs: [
             {
               label: "net PSM share, collateral side",
@@ -127,7 +126,7 @@ export function sinceLastEventProvs(
           summary:
             `This position's pETH reward. The pETH the protocol has distributed to it in proportion to its debt since ` +
             `that event, valued at the feed now. The docs call it the pETH yield to minters. It is ${pendingNote}.`,
-          formula: "bcTokenGain × price",
+          formula: "pETH reward × pETH now",
           inputs: [
             {
               label: "pETH reward",
@@ -144,7 +143,7 @@ export function sinceLastEventProvs(
           kind: "chain",
           pclass: "state",
           summary: `Interest charged. The interest accrued on the debt since that event, ${pendingNote}.`,
-          formula: "− accruedInterest",
+          formula: "− interest charged",
           inputs: [
             {
               label: "interest charged",
@@ -160,7 +159,7 @@ export function sinceLastEventProvs(
           kind: "chain",
           pclass: "state",
           summary: `The stability gain. The Health Rate's credit against the debt since that event, ${pendingNote}.`,
-          formula: "accruedStables",
+          formula: "stability gain",
           inputs: [
             {
               label: "stability gain",
@@ -180,7 +179,7 @@ export function sinceLastEventProvs(
       `The whole change in this position's equity at the feed since its ${w.sinceOpen ? "open" : "last event"}. The feed's ` +
       `effect plus the protocol's legs. The holder did nothing inside this window, so no other cause exists. Equity ` +
       `here is a valuation at a block.`,
-    formula: "(entireColl × price now − entireDebt) − (coll × price at the event − debt)",
+    formula: "equity now − equity at the event",
     inputs: [
       {
         label: "equity at the event",
@@ -233,7 +232,7 @@ export function atLastEvent(
       kind: "chain-derived",
       pclass: "oracle",
       summary: `Collateral ratio at the last event. The collateral that event wrote times the market's pETH price in ${stable} at its block, over the debt it wrote.`,
-      formula: "coll × pETH price ÷ debt",
+      formula: "collateral × pETH at the event ÷ debt",
       contract,
       inputs: [
         coll,
