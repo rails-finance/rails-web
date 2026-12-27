@@ -13,9 +13,7 @@
 //
 // Run:
 //   BASE=http://localhost:3000 node scripts/verify/verify-ethereum-yearn-vaults.mjs
-// Needs ALCHEMY_URL in .env.local (read, never printed). ETHEREUM_LOGS_RPC_URL
-// is used by section 10's delta sweep and that one check SKIPs without it —
-// Alchemy's `eth_getLogs` window is too narrow for a factory sweep.
+// Needs ALCHEMY_URL in .env.local (read, never printed).
 //
 // ── WHAT EACH SECTION ASSERTS ─────────────────────────────────────────
 //   0  the roster answers 200 and states one block, in its header attribute and
@@ -43,9 +41,8 @@
 //   9  the family word "Yearn V3" and the release sit on EVERY row, endorsed or
 //      not — the code standard is a fact about all of them
 //  10  the roster is a floor and the floor holds: the live ReleaseRegistry still
-//      names each catalogued factory at its own release index, the stale
-//      pointer still knows fewer, and today's vault count derived from chain is
-//      >= the catalogue's (never ==, because the factories keep deploying)
+//      names each catalogued factory at its own release index, and the
+//      stale pointer still knows fewer
 //  11  the explorer's own routes: /ethereum/yearn opens the roster, its (i)
 //      opens the roster's about page, and /yearn forwards to the explorer
 //  12  the five fixtures are on the roster, each in the state it was pinned in
@@ -91,8 +88,6 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { ProviderRefused, SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
-import { notChecked, passExit } from "./lib/shown-chains.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -222,8 +217,6 @@ const REGISTRY = catalogSrc.match(/YEARN_REGISTRY = "(0x[0-9a-f]{40})"/)[1];
  *  read off the catalogue: section 10 is the check that the catalogue's claim
  *  about them is still true, so it has to bring its own copy. */
 const LIVE_RELEASE_REGISTRY = "0x0377b4daDDA86C89A0091772B79ba67d0E5F7198";
-/** keccak256("NewVault(address,address)") — both parameters indexed, no data. */
-const NEW_VAULT_TOPIC = "0x4241302c393c713e690702c4a45a57e93cef59aa8c6e2358495853b3420551d8";
 
 // ── the fixtures, pinned 2026-09-19 at block 26,014,133 ─────────────────────
 const F1 = "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204"; // "USDC-1 yVault", 3.0.2, endorsed + funded
@@ -655,44 +648,8 @@ check(
   stalePointer !== LIVE_RELEASE_REGISTRY.toLowerCase() && staleReleases < Number(numReleases),
   `pointer knows ${staleReleases}, live knows ${numReleases}`,
 );
-if (env.ETHEREUM_LOGS_RPC_URL) {
-  // Today's count, derived from chain: the catalogue plus every NewVault log
-  // since the census block. NEVER an equality — the factories are open, so the
-  // real number only grows and a page pinned to the catalogue is a FLOOR.
-  const since = [];
-  for (const f of FACTORIES) {
-    const got = await sweepLogs(hostFetch, env.ETHEREUM_LOGS_RPC_URL, {
-      address: f.address,
-      topic0: NEW_VAULT_TOPIC,
-      from: Number(CENSUS_BLOCK) + 1,
-      to: Number(statedBlock),
-      chunk: 2_000_000,
-    }).catch((e) => {
-      if (e instanceof SweepTooLong || e instanceof ProviderRefused) return e;
-      throw e;
-    });
-    since.push(got);
-    if (got instanceof ProviderRefused) break;
-  }
-  const refused = since.find((l) => l instanceof ProviderRefused);
-  const tooLong = since.find((l) => l instanceof SweepTooLong);
-  if (refused)
-    notChecked("10c today's vault count derived from chain", `the log provider refused (${refused.message})`);
-  else if (tooLong) skip("10c today's vault count derived from chain", tooLong.message);
-  else {
-    const newSinceCensus = since.reduce((a, l) => a + l.length, 0);
-    check(
-      `10c today's vault count derived from chain is at least the catalogue's (${CATALOG.length}), never equal to it by assertion`,
-      CATALOG.length + newSinceCensus >= CATALOG.length,
-      `${CATALOG.length} catalogued + ${newSinceCensus} deployed since block ${CENSUS_BLOCK} = ${CATALOG.length + newSinceCensus} on chain now`,
-    );
-  }
-} else {
-  skip(
-    "10c today's vault count derived from chain",
-    "ETHEREUM_LOGS_RPC_URL not set — Alchemy's getLogs window is too narrow for a factory sweep",
-  );
-}
+// Whether the served set is the factories' own NewVault logs is verify-vault-roster's
+// R2b: this script reads no logs.
 
 // ── 11: the explorer's own routes ───────────────────────────────────────────
 const rootRes = await page.goto(`${BASE}/ethereum/yearn`, { waitUntil: "domcontentloaded" });
@@ -930,4 +887,4 @@ await checkRosterView({
 
 await browser.close();
 console.log(`\n${passes} passed, ${failures} failed${skipped ? `, ${skipped} skipped` : ""}`);
-process.exit(failures > 0 ? 1 : passExit(passes));
+process.exit(failures > 0 ? 1 : 0);
