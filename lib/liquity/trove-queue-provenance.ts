@@ -12,6 +12,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { TROVE_MANAGER } from "@/lib/liquity/event-provenance";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
 
 // State: a view at the latest block, which Rails's backend calls. One via
@@ -20,12 +21,13 @@ const DIF_VIA = "MultiTroveGetter.getDebtPerInterestRateAscending() at the lates
 
 /** Receipt for the debt-in-front figure — the branch debt redeemed before
  *  this Trove is touched. */
-export function troveDebtInFrontProv(collateralType: string): Provenance {
+export function troveDebtInFrontProv(collateralType: string, trovesAhead: number | null): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
     summary: `Debt in front — the combined BOLD debt, interest included, of the other ${collateralType} Troves that pay this Trove's interest rate or less, and of the branch's last dormant Trove (lastZombieTroveId) when it has debt. A redemption takes that dormant Trove first, then the lowest-rate Troves, so it works through this debt on its way to this Trove.`,
-    formula: "Σ entireDebt of same-branch Troves at rate ≤ this Trove's + lastZombieTroveId's entireDebt",
+    formula: "Σ entireDebt of the Troves in front",
+    inputs: sumRows({ events: trovesAhead, of: "Troves", within: "one read" }),
     contract: { name: "MultiTroveGetter" },
     via: DIF_VIA,
   };
@@ -33,12 +35,13 @@ export function troveDebtInFrontProv(collateralType: string): Provenance {
 
 /** Receipt for the Troves in front count — the queue behind the debt-in-front
  *  figure. */
-export function troveTrovesAheadProv(collateralType: string): Provenance {
+export function troveTrovesAheadProv(collateralType: string, trovesAhead: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
     summary: `Troves in front — the number of other ${collateralType} Troves that pay this Trove's interest rate or less, and the branch's last dormant Trove when it has debt. A redemption reaches them first.`,
-    formula: "count of same-branch Troves at rate ≤ this Trove's, + 1 for lastZombieTroveId with debt",
+    formula: "count(Troves in front)",
+    inputs: sumRows({ events: trovesAhead, of: "Troves", within: "one read" }),
     contract: { name: "MultiTroveGetter" },
     via: DIF_VIA,
   };

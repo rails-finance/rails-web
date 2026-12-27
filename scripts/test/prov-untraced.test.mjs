@@ -12,6 +12,7 @@ registerAppResolver();
 const { untracedInputs } = await import("../../lib/shared/prov-untraced.ts");
 const F = await import("../../lib/shared/flows-timeline-provenance.ts");
 const E = await import("../../lib/liquity/economics-provenance.ts");
+const Q = await import("../../lib/liquity/trove-queue-provenance.ts");
 
 // The receipt's leaves: its inputs less the block and tx chips (classifyValue).
 const untraced = (p) =>
@@ -297,4 +298,18 @@ test("the places a figure is cut to are no operand, and a decimals operand still
   assert.deepEqual(untraced({ formula: cut, inputs: rows }), []);
   assert.deepEqual(untraced({ formula: cut, inputs: rows.slice(1) }), ["fee", "gap"]);
   assert.deepEqual(untraced({ formula: "raw ÷ 10^decimals", inputs: [{ label: "raw" }] }), ["decimals"]);
+});
+
+test("a Trove's place in the redemption queue states how many Troves it adds", () => {
+  for (const p of [Q.troveDebtInFrontProv("WETH", 1204), Q.troveTrovesAheadProv("WETH", 1204)]) {
+    assert.deepEqual(untraced(p), []);
+    assert.deepEqual(
+      p.inputs.map((i) => [i.label, i.value]),
+      [
+        ["Troves added", "1,204"],
+        ["all in", "one read"],
+      ],
+    );
+  }
+  assert.equal(Q.troveDebtInFrontProv("WETH", null).inputs[0].value, "—");
 });
