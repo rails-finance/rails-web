@@ -226,4 +226,29 @@ export const WALLET_TRAIL_CASES = {
     eventId: "0xabc-1",
     owner: { wallet: TRAIL_WALLET },
   },
+  // A wallet's page in one protocol: its positions counted, the count not
+  // known, and a page that hands none and keeps the wallet group.
+  "wallet-held": {
+    session: "pendle",
+    pathname: `/ethereum/pendle/${TRAIL_WALLET}`,
+    walletPage: true,
+    held: {
+      positions: [{ status: "open" }, { status: "closed" }, { status: "open" }],
+      path: `/ethereum/pendle/${TRAIL_WALLET}`,
+    },
+    owner: { wallet: TRAIL_WALLET },
+  },
+  "wallet-unread": {
+    session: "uniswap-v3",
+    pathname: `/ethereum/uniswap-v3/${TRAIL_WALLET}`,
+    walletPage: true,
+    held: { positions: null, path: `/ethereum/uniswap-v3/${TRAIL_WALLET}` },
+    owner: { wallet: TRAIL_WALLET, filterProtocol: null },
+  },
+  "wallet-group": {
+    session: "uniswap-v3-base",
+    pathname: `/base/uniswap-v3/${TRAIL_WALLET}`,
+    walletPage: true,
+    owner: { wallet: TRAIL_WALLET, filterProtocol: null, chain: 8453 },
+  },
 } as const;

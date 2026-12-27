@@ -7,7 +7,14 @@ import { polarisStable, polarisTokens } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisStoredFallbackNote } from "@/lib/polaris/price-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, passedOn, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  passedOn,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const held = (token: { symbol: string; address: string }, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: token.symbol, address: token.address, amount }] : [];
@@ -53,6 +60,8 @@ export const polarisPositionsTable = (d: PolarisDeployment): PositionsTableParts
   ],
   measure: NO_MEASURE,
   status: (p) => POSITION_STATUS[p.status],
+  transactions: transactionCount((p) => p.txCount),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: { none: "A liquidation ends a CDP, so an open one has none.", standard: "S23" },
   lastActivity: (p) => p.lastTs,
   changedSince: NO_LATER_EVENT,

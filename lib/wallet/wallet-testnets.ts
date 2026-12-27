@@ -1,10 +1,10 @@
 // "Include testnets" on the wallet page (rails-ops ui-jobs 952): which
-// Protocol pills and rows stand while the switch is off, and the line that
+// rows stand while the switch is off, and the line that
 // says what it hid. `testnet` on a held protocol is set where the read builds
 // it (lib/wallet/read-wallet.ts `heldOf`): every row and position it counts is
 // on a testnet, so a narrowed view keeps the flag. A protocol of that kind that
 // the reader chose (`?protocol=polaris`, the target of a Polaris row) is a
-// direct link, so it keeps its rows and its pill.
+// direct link, so it keeps its rows.
 
 interface Held {
   slug: string;
@@ -15,12 +15,6 @@ interface Held {
 export function testnetsStand(include: boolean, chosen: string | undefined, held: Held[]): boolean {
   if (include) return true;
   return chosen != null && held.some((h) => h.slug === chosen && h.testnet);
-}
-
-/** The Protocol pill's options: a protocol held on testnets alone goes while
- *  the switch is off, unless it is the chosen one. */
-export function heldUnder<H extends Held>(held: H[], include: boolean, chosen: string | undefined): H[] {
-  return include ? held : held.filter((h) => !h.testnet || h.slug === chosen);
 }
 
 /** The line under the wallet where the switch hid rows: "2 Sepolia positions

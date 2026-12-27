@@ -29,6 +29,18 @@ export async function BalancerWalletPositions({ chainId, wallet: raw }: { chainI
         <header className="mb-5">
           <DetailTopRow
             walletPage
+            // Base and Arbitrum keep the wallet group.
+            held={
+              chainId === 1
+                ? {
+                    positions:
+                      answer.kind === "ok" && !answer.data.truncated
+                        ? answer.data.positions.map(() => ({ status: "open" }))
+                        : null,
+                    path: `${home}/${wallet}`,
+                  }
+                : undefined
+            }
             session={session}
             fallbackHref={home}
             showStamp={false}

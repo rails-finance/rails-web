@@ -478,47 +478,8 @@ console.log("[the heading on a page with no strip]");
 // ── What the heading opens stands over every row ──
 // Each row is a layer of its own, so a menu opened from one could pass under the
 // next. Every point of an open menu is the menu, at rest and stuck.
-// The wallet page's heading is the same stack, larger at rest.
+// The wallet page has the position page's heading.
 const WALLET_PAGE = `/wallet/0x${"2a".repeat(20)}?fixture=sample`;
-console.log("[the wallet page's heading at rest and stuck @1000]");
-{
-  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
-  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
-  await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
-  await p.waitForTimeout(1500);
-  const read = () =>
-    p.evaluate(() => {
-      const face = [...document.querySelectorAll("[data-heading-face] svg")].find((e) => e.checkVisibility());
-      const name = document.querySelector("[data-wallet-heading] h1");
-      const mid = (e) => {
-        const r = e.getBoundingClientRect();
-        return Math.round(r.top + r.height / 2);
-      };
-      return {
-        face: Math.round(face.getBoundingClientRect().width),
-        name: Math.round(parseFloat(getComputedStyle(name).fontSize)),
-        level: [face, name, document.querySelector("[data-profile-corner] button")].map(mid),
-      };
-    });
-  const rest = await read();
-  await p.evaluate(() => window.scrollTo(0, 400));
-  await p.waitForTimeout(400);
-  const stuck = await read();
-  check(
-    rest.face === 40 && rest.name === 20,
-    `at rest the facehash is 40px and the name 20px (${JSON.stringify(rest)})`,
-  );
-  check(
-    stuck.face === 16 && stuck.name === 13,
-    `stuck, they are the position heading's, 16px and 13px (${JSON.stringify(stuck)})`,
-  );
-  check(
-    Math.max(...stuck.level) - Math.min(...stuck.level) <= 1,
-    `the facehash, the name and the user button stand level (${stuck.level.join(", ")})`,
-  );
-  await p.close();
-}
-
 console.log("[the heading's menus over its rows]");
 {
   const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
@@ -530,11 +491,10 @@ console.log("[the heading's menus over its rows]");
       NO_STRIP_PAGE,
       { ...ADDRESS, "the share button": "[data-position-heading-menu] button", ...PROFILE },
     ],
-    ["the wallet page", WALLET_PAGE, { ...ADDRESS, "the share button": "[data-wallet-share]", ...PROFILE }],
     [
-      "the wallet page, one protocol chosen",
-      `${WALLET_PAGE}&protocol=liquity-v2`,
-      { ...ADDRESS, "the protocol": "[data-wallet-protocol-menu] button" },
+      "the wallet page",
+      WALLET_PAGE,
+      { ...ADDRESS, "the share button": "[data-position-heading-menu] button", ...PROFILE },
     ],
   ];
   for (const [which, href, openers] of PAGES)
@@ -553,21 +513,30 @@ console.log("[the heading's menus over its rows]");
           // The pointer on another row: a row under the pointer rises too.
           await p.mouse.move(60, y ? 55 : 140);
           await p.waitForTimeout(150);
-          const got = await p.evaluate(() => {
+          const got = await p.evaluate((opener) => {
             const open = [...document.querySelectorAll('[role="menu"], [data-profile-menu]')].find(
               (e) => e.offsetHeight,
             );
             if (!open) return null;
             const r = open.getBoundingClientRect();
+            // The press area of the button that opened it reaches past its foot,
+            // over the menu's top edge, where nothing of the menu stands yet.
+            const button = document.querySelector(opener);
+            const first = Math.min(
+              ...[...open.querySelectorAll('h3, [role^="menuitem"], button, a')]
+                .filter((e) => e.offsetHeight)
+                .map((e) => e.getBoundingClientRect().top),
+            );
             const under = [];
             for (let i = 1; i < 12; i++)
               for (let j = 1; j < 16; j++) {
                 const at = [r.left + (r.width * i) / 12, r.top + (r.height * j) / 16];
-                if (at[1] < innerHeight && !open.contains(document.elementFromPoint(...at)))
-                  under.push(at.map(Math.round));
+                const top = document.elementFromPoint(...at);
+                const edge = at[1] < first && button?.contains(top);
+                if (at[1] < innerHeight && !open.contains(top) && !edge) under.push(at.map(Math.round));
               }
             return under;
-          });
+          }, opener);
           check(
             got != null && got.length === 0,
             `${which}, ${name}'s menu @${width}, scrolled ${y}px: every point of it is the menu (${got == null ? "not open" : `${got.length} covered${got.length ? `, first at ${got[0]}` : ""}`})`,

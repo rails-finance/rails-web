@@ -23,7 +23,6 @@
 
 import type { ReactNode } from "react";
 import {
-  DATA_TABLE_PILL,
   DataTable,
   DataTableBody,
   DataTableCell,
@@ -32,12 +31,15 @@ import {
   DataTableRow,
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
+import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
 import { MountedAge } from "@/components/shared/mounted-age";
+import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
+import { TipLabel } from "@/components/shared/tip-label";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { markNavStart } from "@/lib/perf/settle-marks";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
@@ -67,8 +69,9 @@ export interface PositionsTableSide<T> {
     title: string | ((row: T) => string);
     missing: string | ((row: T) => string);
   }>;
-  /** What an ended position held at its height, under the side's peak name. */
-  peak: Feature<{ label: string; held: (row: T) => HeldAsset[] }>;
+  /** What an ended position held at its height, under the side's peak name; null
+   *  where the row does not record it. */
+  peak: Feature<{ label: string; title?: string; held: (row: T) => HeldAsset[] | null }>;
 }
 
 /** The holding, and the words that name it, since the column's heading does not
@@ -81,8 +84,12 @@ export interface PositionsTableAlone {
 export interface PositionsTableStatus {
   word: string;
   tone: DotTone;
+  /** What the word leaves out (where a passed-on position went). */
+  tip?: string;
   /** The position holds nothing now, so its sides are its peaks. */
   ended: boolean;
+  /** Why an ended position's peaks are left out, where its row has them. */
+  peaksLeftOut?: string;
   /** The position's figures did not load, so an empty side says nothing of
    *  what it holds. */
   unread?: boolean;
@@ -99,15 +106,25 @@ export interface PositionsTableParts<T> {
   owner: (row: T) => string | null;
   /** What tells the holder's positions apart: a market, a vault's number. */
   tags: Feature<(row: T) => (PositionsTableTag | null | undefined | false)[]>;
+  /** What names a row with no tag on its holder's own page ("Trove"). */
+  noun?: string;
   sides: readonly [PositionsTableSide<T>, PositionsTableSide<T>];
   /** What an open position whose figures loaded holds where both its sides are
    *  empty (what a Morpho borrower supplies), drawn in the first side's place;
    *  null where it holds nothing else. A protocol that lists no such position
    *  leaves it out. */
   alone?: (row: T) => PositionsTableAlone | null;
+  /** How near an open position is to liquidation, where the table's rows are
+   *  sorted by it (the wallet page): a listing holds no current price. */
+  risk?: { label: string; of: (row: T) => { text: string; title?: string } | null };
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
   measure: Feature<{ label: string; of: (row: T) => { text: string; title?: string } | null }>;
+  /** How many times the position was used, under a heading that names what is
+   *  counted; its tip says what the count leaves out. Null draws "—". */
+  transactions: Feature<{ label: string; tip?: string; of: (row: T) => number | null | undefined }>;
+  /** Redemptions against the position: null draws "—" and none a blank. */
+  redemptions: Feature<(row: T) => number | null | undefined>;
   status: (row: T) => PositionsTableStatus;
   /** Past liquidations of a position still open: a count, or true where the
    *  index holds only that there was one. */
@@ -128,7 +145,7 @@ const usdCompact = new Intl.NumberFormat("en-US", {
 });
 
 /** "19.65K USDC", or "— USDC" where the amount did not load. */
-function heldText({ amount, symbol }: HeldAsset): string {
+export function heldText({ amount, symbol }: HeldAsset): string {
   if (amount == null) return `— ${symbol}`;
   return `${amount > 0 && amount < TINY_AMOUNT_FLOOR ? formatTinyNonZero(amount) : compact.format(amount)} ${symbol}`;
 }
@@ -176,6 +193,7 @@ function SideCells<T>({
   col,
   status,
   alone,
+  recorded,
 }: {
   row: T;
   side: PositionsTableSide<T>;
@@ -184,6 +202,8 @@ function SideCells<T>({
   /** Set on a row that holds this alone: the first side draws it, and a phone
    *  leaves the second out. */
   alone: PositionsTableAlone | null;
+  /** The row records a peak on one of its sides. */
+  recorded: boolean;
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
@@ -192,13 +212,26 @@ function SideCells<T>({
   const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;
   const unstated = ended || status.unread;
+  // Why an empty side of a row that is not open and read is a dash. A position
+  // held something once, so one with no peak on either side has none recorded.
+  const noFigure = ended
+    ? (status.peaksLeftOut ??
+      (!recorded || !peak
+        ? "An ended position's highest amounts are not recorded here."
+        : peak.held(row)
+          ? "There was none."
+          : "Not recorded here."))
+    : status.unread
+      ? "Not loaded."
+      : undefined;
   const usd = valued?.of(row);
 
   let value: ReactNode = null;
   const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
   const missing = typeof valued?.missing === "function" ? valued.missing(row) : valued?.missing;
   if (lone) value = <span data-alone="">{lone.words}</span>;
-  else if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
+  else if (ended)
+    value = <span title={peak?.title ?? "The highest balance this position recorded in each asset."}>{label}</span>;
   else if (valued)
     value = (
       <span
@@ -219,16 +252,14 @@ function SideCells<T>({
         className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0!`}
       >
         {held.length === 0 ? (
-          <span className="text-rb-500">
+          <span className="text-rb-500" title={noFigure}>
             <span aria-hidden className={unstated ? undefined : "max-lg:hidden"}>
               —
             </span>
             <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
               {unstated ? label : side.empty}
             </span>
-            <span className="sr-only">
-              {ended ? `${label}: none recorded` : status.unread ? `${label}: not loaded` : "none"}
-            </span>
+            <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "None"}</span>
           </span>
         ) : (
           <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
@@ -270,18 +301,52 @@ function SideCells<T>({
   );
 }
 
-function MeasureCell({ label, figure }: { label: string; figure: { text: string; title?: string } | null }) {
+function MeasureCell({
+  label,
+  figure,
+  col = "measure",
+  half = false,
+}: {
+  label: string;
+  figure: { text: string; title?: string } | null;
+  col?: "measure" | "risk";
+  /** Two such figures share a phone's line. */
+  half?: boolean;
+}) {
   return (
     <DataTableCell
       label={label}
       valign="middle"
-      data-col="measure"
+      data-col={col}
       data-dt-stack-hidden={figure ? undefined : ""}
-      className="whitespace-nowrap tabular-nums max-lg:basis-full max-lg:text-xs max-lg:text-rb-500"
+      className={`whitespace-nowrap tabular-nums max-lg:text-xs max-lg:text-rb-500 ${half ? "max-lg:basis-[calc(50%-6px)]" : "max-lg:basis-full"}`}
     >
       <span aria-hidden className="lg:hidden">{`${label} `}</span>
       <span title={figure?.title}>{figure?.text ?? "—"}</span>
     </DataTableCell>
+  );
+}
+
+/** The count is the first column to go as the table narrows; a phone draws
+ *  neither it nor the redemptions. */
+const COUNT_FROM = "max-xl:hidden";
+
+const REDEMPTIONS = "Redemptions";
+const count = (n: number) => n.toLocaleString("en-US");
+const countText = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? "—" : count(n));
+
+/** The card's redemption triangle and count, blank where there were none. */
+function Redemptions({ n }: { n: number | null | undefined }) {
+  if (n == null) return "—";
+  if (n === 0) return <span className="sr-only">None</span>;
+  return (
+    <span
+      className="inline-flex items-center gap-1 text-caution-400"
+      title={`Redeemed against ${count(n)} time${n === 1 ? "" : "s"}`}
+    >
+      <Icon name="triangle" size={12} />
+      <span className="font-semibold">{count(n)}</span>
+    </span>
   );
 }
 
@@ -290,8 +355,9 @@ function PastLiquidations({ n }: { n: number | boolean }) {
   return n ? <LiquidatedBadge count={n === true ? undefined : n} /> : null;
 }
 
-/** A tag this short shows whole ("LLTV 94.5%"); a longer one gives way. */
-const SHORT_TAG = 10;
+/** A tag this short shows whole ("LLTV 94.5%", an ID as "572289…5833"); a
+ *  longer one gives way. */
+const SHORT_TAG = 11;
 
 const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -302,37 +368,57 @@ function Name({
   status,
   past,
   at,
+  wallet,
+  noun = "Position",
 }: {
   owner: string | null;
   tags: { word: string; tip: string }[];
-  href: string;
+  /** None on a row with no page: the name is text. */
+  href: string | undefined;
   status: PositionsTableStatus;
   past: number | boolean;
   at: number | null;
+  /** On the holder's own page: the tags alone name the row. */
+  wallet: boolean;
+  noun?: string;
 }) {
   const name = useEnsName(owner);
-  const pills = owner ? tags : tags.slice(1);
+  const pills = wallet || owner ? tags : tags.slice(1);
+  // Three short tags take a second line where one does not hold them.
+  const wraps = pills.length > 2 && pills.every((t) => t.word.length <= SHORT_TAG);
+  const drawn = pills.map((t) => (
+    <PositionTag
+      key={t.word}
+      title={t.tip}
+      className={t.word.length > SHORT_TAG ? "min-w-0 truncate lg:max-w-32" : "shrink-0"}
+    >
+      {t.word}
+    </PositionTag>
+  ));
+  const link = {
+    title: name ? `${name} · ${owner}` : (owner ?? undefined),
+    className: wallet ? "flex min-w-0 flex-wrap items-center gap-2" : name || !owner ? "min-w-0 truncate" : "shrink-0",
+    "data-wallet-label": name ? "name" : owner ? "address" : undefined,
+  };
+  const label = wallet
+    ? drawn.length > 0
+      ? drawn
+      : noun
+    : (name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word));
   return (
     // A phone's line takes what fits of these whole, and the rest wrap under it.
-    <span className="flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap">
+    <span
+      className={`flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
+    >
       {owner && <Facehash address={owner} size={20} />}
-      <DataTableRowLink
-        href={href}
-        title={name ? `${name} · ${owner}` : (owner ?? undefined)}
-        className={name || !owner ? "min-w-0 truncate" : "shrink-0"}
-        data-wallet-label={name ? "name" : owner ? "address" : undefined}
-      >
-        {name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word)}
-      </DataTableRowLink>
-      {pills.map((t) => (
-        <span
-          key={t.word}
-          title={t.tip}
-          className={`${DATA_TABLE_PILL} ${t.word.length > SHORT_TAG ? "min-w-0 truncate lg:max-w-32" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
-        >
-          {t.word}
-        </span>
-      ))}
+      {href ? (
+        <DataTableRowLink href={href} {...link}>
+          {label}
+        </DataTableRowLink>
+      ) : (
+        <span {...link}>{label}</span>
+      )}
+      {!wallet && drawn}
       {/* On a phone the status and the age close the first line, in place of their cells. */}
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 lg:hidden">
         <PastLiquidations n={past} />
@@ -349,14 +435,34 @@ export function PositionsTable<T>({
   parts,
   hrefFor,
   keyFor,
+  wallet = false,
+  hooksFor,
 }: {
   rows: T[];
   parts: PositionsTableParts<T>;
-  hrefFor: (row: T) => string;
+  /** Null for a row with no page. */
+  hrefFor: (row: T) => string | null;
   keyFor: (row: T) => string;
+  /** On the holder's own page: a row starts with its tags, and a column no row
+   *  fills is left out. */
+  wallet?: boolean;
+  /** Attributes for the row, which the verifiers read. */
+  hooksFor?: (row: T) => Record<`data-${string}`, string>;
 }) {
+  const filled = <F,>(part: F | undefined, has: (part: F) => boolean) =>
+    part !== undefined && (!wallet || has(part)) ? part : undefined;
   const tagsOf = featureOn(parts.tags);
-  const measure = featureOn(parts.measure);
+  const measure = filled(featureOn(parts.measure), (m) => rows.some((r) => m.of(r) != null));
+  const risk = filled(parts.risk, (m) => rows.some((r) => m.of(r) != null));
+  const redemptionsOf = filled(featureOn(parts.redemptions), (of) => rows.some((r) => of(r) !== 0));
+  // A listing with both a figure and redemptions has no room for the count at
+  // the page's widest: with ended rows, whose peaks are named, it would cut the
+  // ID. No column depends on which rows are shown.
+  const full = !wallet && measure !== undefined && redemptionsOf !== undefined;
+  const transactions = full
+    ? undefined
+    : filled(featureOn(parts.transactions), (t) => rows.some((r) => t.of(r) != null));
+  const redemptionsFrom = full ? "max-xl:hidden" : "";
   const pastOf = featureOn(parts.pastLiquidations);
   const activityOf = featureOn(parts.lastActivity);
   const changed = featureOn(parts.changedSince);
@@ -369,21 +475,32 @@ export function PositionsTable<T>({
       className="overflow-visible!"
       tableClassName="text-sm"
       data-positions-table=""
+      // A row's receipts are on its position's page. The listings mount no receipts scope; the wallet page does.
+      data-prov-exempt={wallet ? "" : undefined}
     >
       <DataTableHead>
         <DataTableHeader label="Position" />
         {parts.sides.map((s) => (
           <DataTableHeader key={s.label} label={s.label} colSpan={2} />
         ))}
+        {risk && <DataTableHeader label={risk.label} />}
         {measure && <DataTableHeader label={measure.label} />}
+        {transactions && (
+          <DataTableHeader
+            label={<TipLabel text={transactions.label} tip={transactions.tip} />}
+            align="right"
+            className={COUNT_FROM}
+          />
+        )}
+        {redemptionsOf && <DataTableHeader label={REDEMPTIONS} align="right" className={redemptionsFrom} />}
         <DataTableHeader label="Status" />
         {activityOf && <DataTableHeader label="Last activity" align="right" />}
       </DataTableHead>
       <DataTableBody>
         {rows.map((row) => {
-          const href = hrefFor(row);
+          const href = hrefFor(row) ?? undefined;
           const status = parts.status(row);
-          const owner = parts.owner(row);
+          const owner = wallet ? null : parts.owner(row);
           const past = status.ended ? 0 : (pastOf?.(row) ?? 0);
           const at = activityOf?.(row) ?? null;
           const movedAt = changed?.block(row) ?? null;
@@ -391,17 +508,19 @@ export function PositionsTable<T>({
             parts.alone && !status.ended && !status.unread && parts.sides.every((s) => s.held(row).length === 0)
               ? parts.alone(row)
               : null;
+          const recorded = status.ended && parts.sides.some((s) => heldOn(s, row, true).length > 0);
           return (
             <DataTableRow
               key={keyFor(row)}
               href={href}
               data-position-row={owner ?? keyFor(row)}
-              onClickCapture={() => markNavStart(href)}
+              onClickCapture={href ? () => markNavStart(href) : undefined}
+              {...hooksFor?.(row)}
             >
               <DataTableCell
                 rowHeader
                 valign="middle"
-                className="max-lg:pr-0! lg:h-12 lg:w-[30%] lg:max-w-0 xl:w-[27%]"
+                className="max-lg:pr-0! lg:h-12 lg:w-[32%] lg:max-w-0 xl:w-[27%]"
               >
                 <Name
                   owner={owner}
@@ -412,6 +531,8 @@ export function PositionsTable<T>({
                   status={status}
                   past={past}
                   at={at}
+                  wallet={wallet}
+                  noun={parts.noun}
                 />
               </DataTableCell>
               {parts.sides.map((side, i) => (
@@ -422,14 +543,42 @@ export function PositionsTable<T>({
                   col={i === 0 ? "supplied" : "debt"}
                   status={status}
                   alone={alone}
+                  recorded={recorded}
                 />
               ))}
-              {measure && <MeasureCell label={measure.label} figure={measure.of(row)} />}
+              {risk && <MeasureCell label={risk.label} figure={risk.of(row)} col="risk" half={measure != null} />}
+              {measure && <MeasureCell label={measure.label} figure={measure.of(row)} half={risk != null} />}
+              {transactions && (
+                <DataTableCell
+                  label={transactions.label}
+                  align="right"
+                  valign="middle"
+                  data-col="transactions"
+                  data-dt-stack-hidden=""
+                  data-prov-exempt=""
+                  className={`whitespace-nowrap tabular-nums ${COUNT_FROM}`}
+                >
+                  {countText(transactions.of(row))}
+                </DataTableCell>
+              )}
+              {redemptionsOf && (
+                <DataTableCell
+                  label={REDEMPTIONS}
+                  align="right"
+                  valign="middle"
+                  data-col="redemptions"
+                  data-dt-stack-hidden=""
+                  data-prov-exempt=""
+                  className={`whitespace-nowrap tabular-nums ${redemptionsFrom}`}
+                >
+                  <Redemptions n={redemptionsOf(row)} />
+                </DataTableCell>
+              )}
               <DataTableCell label="Status" valign="middle" data-col="status" data-dt-stack-hidden="">
                 <span
                   className="inline-flex items-center gap-1.5 whitespace-nowrap"
                   data-card-status-dot={status.tone}
-                  title={status.word}
+                  title={status.tip ?? status.word}
                 >
                   <StatusDot tone={status.tone} />
                   {status.word}

@@ -26,7 +26,7 @@
 // the latest MintingUpdate absolutes) or `viewFromChain` (the live overlay,
 // the position's slots at head, the primary truth on the detail page).
 
-import { positionName } from "@/lib/shared/position-name";
+import { hubTag, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { TokenFigure } from "@/components/shared/token-figure";
@@ -505,7 +505,7 @@ export function useFrankencoinCardSlots({
   }
 
   // The position's name: its contract (lib/shared/position-name.ts).
-  const name = positionName({ noun: POSITION_NOUN.frankencoin, id: v.position });
+  const name = positionName({ noun: POSITION_NOUN.frankencoin, id: v.position, term: hubTag(v.hub) });
   const common = { status, heads, identity, tag, notice, counters, outcome, name };
   if (!detail) return { ...common, surface: "listing", menu: null };
 

@@ -49,6 +49,7 @@ import {
   ProtocolName,
   TitleWords,
   usePositionHeading,
+  type HeldHere,
   type HeadingPosition,
   type PositionHeadingModel,
 } from "@/components/shared/position-heading";
@@ -61,6 +62,7 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared
 import { managerProv } from "@/lib/shared/manager-provenance";
 import { usePublishHeadingWallet, useRegisterPositionTrail } from "@/components/shared/position-card-strip";
 import { withSearchedName } from "@/lib/wallet/searched-name";
+import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 import { useHolderFacts } from "@/components/shared/holder-facts";
 import { usePageFixture } from "@/components/shared/page-fixture";
@@ -417,7 +419,7 @@ function NewPositionHeading({
               {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
               <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
             </PositionTag>
-            {title.kind === "position" && title.menu && (
+            {(title.kind === "position" || title.kind === "wallet") && title.menu && (
               <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
                 {title.menu}
               </div>
@@ -438,8 +440,12 @@ export function PositionWalletHeading({
   page = "position",
   className,
   stage = "full",
+  held,
 }: {
   owner: PositionOwner;
+  /** A wallet's page in one protocol: what it holds there, in the position's
+   *  place. Without it such a page keeps the wallet group. */
+  held?: HeldHere;
   /** The fixed header's stage (`HEADER_STAGES`); `full` by default. */
   stage?: HeaderStage;
   /** What the page is, for the position heading. */
@@ -477,6 +483,7 @@ export function PositionWalletHeading({
     titleReserve: owner.titleReserve,
     position: owner.position,
     session,
+    held,
   });
   const pill = owner.wallet ? (
     plain ? (
@@ -488,6 +495,8 @@ export function PositionWalletHeading({
         items={owner.menuItems}
         extraRows={h.positionsRows ?? undefined}
         onReach={h.t.ask}
+        // The protocols lead everywhere it does, once they are listed.
+        view={h.positionsRows == null || h.t.unread}
       />
     ) : (
       <WalletPill
@@ -503,15 +512,15 @@ export function PositionWalletHeading({
     )
   ) : null;
   const v = HEADER_STAGES[stage];
-  const face = (
-    <HeadingFace
-      address={owner.wallet}
-      dashboard={
-        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
-      }
-      size={HEADING.face.wide}
-    />
-  );
+  // The facehash opens the wallet's page at this page's protocol, where it reads one.
+  const slug = walletProtocol(session ? protocolForSession(session)?.slug : undefined)?.slug;
+  const dashboard = owner.wallet
+    ? withSearchedName(
+        slug ? walletProtocolHref(owner.wallet, slug) : `/wallet/${owner.wallet.toLowerCase()}`,
+        owner.searchedName,
+      )
+    : undefined;
+  const face = <HeadingFace address={owner.wallet} dashboard={dashboard} size={HEADING.face.wide} />;
   const address = (
     <div className={HEADING_PROTOCOL.addressLine}>
       {pill && owner.prefix}
@@ -535,9 +544,9 @@ export function PositionWalletHeading({
       <MenuWalletTools.Provider value={menuWallet}>{tools}</MenuWalletTools.Provider>
     </span>
   );
-  // Position and event pages draw the heading (ui-jobs 1193); a wallet page
-  // keeps the wallet group and its trail.
-  if (page !== "wallet")
+  // Position and event pages draw the heading (ui-jobs 1193), and a wallet page
+  // that hands what it holds; any other keeps the wallet group and its trail.
+  if (page !== "wallet" || held)
     return (
       <div className={`${HEADER_GROUP} ${className ?? ""}`.trim()} data-anatomy="H13" data-position-wallet-row="">
         <NewPositionHeading
@@ -547,9 +556,7 @@ export function PositionWalletHeading({
           face={
             <HeadingFace
               address={owner.wallet}
-              dashboard={
-                owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
-              }
+              dashboard={dashboard}
               size={NEW_HEADING.face}
               phone={NEW_HEADING.face}
             />

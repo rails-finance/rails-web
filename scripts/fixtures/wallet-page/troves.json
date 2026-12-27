@@ -1,0 +1,840 @@
+{
+  "_note": "Made up: sample.json's Liquity V2 positions with six more Troves, one of each status, for the wallet page's table.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Trove",
+        "positionId": "WETH:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/WETH/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "11128966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 6190,
+              "current": 6190,
+              "peakRaw": "6190000000000000000000",
+              "currentRaw": "6190000000000000000000"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "metrics": {
+              "interestRate": 5.5,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1796197667,
+              "redemptionCount": 0,
+              "transactionCount": "9"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 4.2,
+              "symbol": "WETH",
+              "valueUsd": 6749.51,
+              "amountRaw": "4200000000000000000",
+              "peakAmount": 4.2,
+              "peakAmountRaw": "4200000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "WETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26555393,
+        "readAt": 1798401578,
+        "kind": "troves",
+        "collateralUsd": 6749.512443786,
+        "debtUsd": 6190,
+        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdOwnOracle": true,
+        "buffer": -0.00881360790271124,
+        "riskFigure": {
+          "value": "91.7%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
+        },
+        "liquidatable": true,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "wstETH Trove",
+        "positionId": "wstETH:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/wstETH/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "22228966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 96000,
+              "current": 96000,
+              "peakRaw": "96000000000000000000000",
+              "currentRaw": "96000000000000000000000"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "metrics": {
+              "interestRate": 3.1,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1795420067,
+              "redemptionCount": 3,
+              "transactionCount": "25"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 120,
+              "symbol": "wstETH",
+              "valueUsd": 241506.92,
+              "amountRaw": "120000000000000000000",
+              "peakAmount": 120,
+              "peakAmountRaw": "120000000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "wstETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26555393,
+        "readAt": 1798401578,
+        "kind": "troves",
+        "collateralUsd": 241506.915217874,
+        "debtUsd": 96000,
+        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdOwnOracle": true,
+        "buffer": 0.5229950252311698,
+        "riskFigure": {
+          "value": "39.8%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 83.33%."
+        },
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "rETH Trove",
+        "positionId": "rETH:33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/rETH/33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "33328966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 1240,
+              "current": 1240,
+              "peakRaw": "1240000000000000000000",
+              "currentRaw": "1240000000000000000000"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "metrics": {
+              "interestRate": 0.5,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1793778467,
+              "redemptionCount": 41,
+              "transactionCount": "47"
+            },
+            "isZombie": true,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 35.5,
+              "symbol": "rETH",
+              "valueUsd": 66788.64,
+              "amountRaw": "35500000000000000000",
+              "peakAmount": 35.5,
+              "peakAmountRaw": "35500000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "rETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26555393,
+        "readAt": 1798401578,
+        "kind": "troves",
+        "collateralUsd": 66788.63715624592,
+        "debtUsd": 1240,
+        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdOwnOracle": true,
+        "buffer": 0.9777207611450589,
+        "riskFigure": {
+          "value": "1.9%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 83.33%."
+        },
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Trove",
+        "positionId": "WETH:44428966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/WETH/44428966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "44428966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 21000,
+              "current": 0,
+              "peakRaw": "21000000000000000000000",
+              "currentRaw": "0"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": null,
+            "status": "closed",
+            "metrics": {
+              "interestRate": 6,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1779954467,
+              "redemptionCount": 2,
+              "transactionCount": "16"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 0,
+              "symbol": "WETH",
+              "valueUsd": 28926.48,
+              "amountRaw": "0",
+              "peakAmount": 18,
+              "peakAmountRaw": "18000000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "WETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "none",
+        "kind": "troves",
+        "history": {
+          "closedAt": 1779954467,
+          "txCount": 14
+        }
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "wstETH Trove",
+        "positionId": "wstETH:55528966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/wstETH/55528966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "liquidated",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "55528966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 16400,
+              "current": 0,
+              "peakRaw": "16400000000000000000000",
+              "currentRaw": "0"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": null,
+            "status": "liquidated",
+            "metrics": {
+              "interestRate": 2.5,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1773906467,
+              "redemptionCount": 0,
+              "transactionCount": "4"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 0,
+              "symbol": "wstETH",
+              "valueUsd": 19119.3,
+              "amountRaw": "0",
+              "peakAmount": 9.5,
+              "peakAmountRaw": "9500000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "wstETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "none",
+        "kind": "troves",
+        "history": {
+          "closedAt": 1773906467,
+          "txCount": 4
+        }
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "rETH Trove",
+        "positionId": "rETH:66628966341512061908985274207211512111162420314779418851212324383508694715833",
+        "href": "/ethereum/liquity-v2/trove/rETH/66628966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "moved",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "66628966341512061908985274207211512111162420314779418851212324383508694715833",
+            "debt": {
+              "peak": 42000,
+              "current": 42000,
+              "peakRaw": "42000000000000000000000",
+              "currentRaw": "42000000000000000000000"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b",
+            "status": "open",
+            "metrics": {
+              "interestRate": 4,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1789890467,
+              "redemptionCount": 1,
+              "transactionCount": "9"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 50,
+              "symbol": "rETH",
+              "valueUsd": 94068.5,
+              "amountRaw": "50000000000000000000",
+              "peakAmount": 50,
+              "peakAmountRaw": "50000000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "rETH",
+            "formerHold": {
+              "holder": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+              "movedTo": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b",
+              "movedAt": 1789890467,
+              "movedBlock": 26300000,
+              "movedTx": "0x0707070707070707070707070707070707070707070707070707070707070707"
+            }
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "none",
+        "kind": "troves",
+        "history": {
+          "closedAt": 1789890467,
+          "movedTo": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b"
+        }
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Trove",
+        "positionId": "WETH:102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "href": "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "102247037494986730506041632222868001124387697185626929998095238518734059870154",
+            "debt": {
+              "peak": 1067720.63,
+              "current": 287963.5,
+              "peakRaw": "1067720629947836580759491",
+              "currentRaw": "287963500256345523144525"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "metrics": {
+              "interestRate": 4.12,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1796370467,
+              "redemptionCount": 134,
+              "transactionCount": "149"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 660.28,
+              "symbol": "WETH",
+              "valueUsd": 1020544.1515452908,
+              "amountRaw": "660277137183731377026",
+              "peakAmount": 900,
+              "peakAmountRaw": "900000000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "WETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26555393,
+        "readAt": 1798401578,
+        "kind": "troves",
+        "collateralUsd": 1061087.6372340524,
+        "debtUsd": 287963.5,
+        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdOwnOracle": true,
+        "buffer": 0.701476259938622,
+        "riskFigure": {
+          "value": "27.1%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
+        },
+        "liquidatable": false,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "rETH Stability Pool",
+        "positionId": "rETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/rETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "rETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "32045650453895847973021",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "954349546104152026979",
+            "yield_gain_raw": "2374220057614337258219",
+            "yield_claimed_raw": "2374220057614337258219",
+            "coll_gain_raw": "413041856639314107",
+            "coll_claimed_raw": "413041856639314107",
+            "first_block": "22516731",
+            "first_timestamp": "1747654355",
+            "last_block": "25200861",
+            "last_timestamp": "1780055759",
+            "last_tx_hash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "rETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "31423578828854599773446",
+            "recordedRaw": "32045650453895847973021",
+            "collGainRaw": "426141525020378561",
+            "stashRaw": "0",
+            "yieldGainRaw": "3647876360404940923919",
+            "priceRaw": "1881370060739321700866",
+            "priceStale": false,
+            "totalDepositsRaw": "3386029664222321414725208"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 32225.308735665734,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 rETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 31423.5788288546,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "rETH gain",
+            "usd": 801.7299068111367,
+            "pclass": "oracle",
+            "source": "the Liquity V2 rETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "wstETH Stability Pool",
+        "positionId": "wstETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/wstETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "wstETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "27237288511232770198032",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "5762711488767229801968",
+            "yield_gain_raw": "1594459710772901139851",
+            "yield_claimed_raw": "1594459710772901139851",
+            "coll_gain_raw": "1632975430163292970",
+            "coll_claimed_raw": "1632975430163292970",
+            "first_block": "22516728",
+            "first_timestamp": "1747654319",
+            "last_block": "25200856",
+            "last_timestamp": "1780055699",
+            "last_tx_hash": "0x0303030303030303030303030303030303030303030303030303030303030303",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "wstETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "26642861085266811999668",
+            "recordedRaw": "27237288511232770198032",
+            "collGainRaw": "329876877301552746",
+            "stashRaw": "0",
+            "yieldGainRaw": "2365474576992185852032",
+            "priceRaw": "2012557626815616646002",
+            "priceStale": false,
+            "totalDepositsRaw": "4680656551058816568186241"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 27306.757310590172,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 wstETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 26642.861085266813,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "wstETH gain",
+            "usd": 663.8962253233594,
+            "pclass": "oracle",
+            "source": "the Liquity V2 wstETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Stability Pool",
+        "positionId": "WETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/WETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "WETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "26208138558340601594737",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "6791861441659398405263",
+            "yield_gain_raw": "1519370299759011855338",
+            "yield_claimed_raw": "1519370299759011855338",
+            "coll_gain_raw": "3089651849792813694",
+            "coll_claimed_raw": "3089651849792813694",
+            "first_block": "22516680",
+            "first_timestamp": "1747653731",
+            "last_block": "25200850",
+            "last_timestamp": "1780055627",
+            "last_tx_hash": "0x0404040404040404040404040404040404040404040404040404040404040404",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "WETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "2706707564039380131650",
+            "recordedRaw": "26208138558340601594737",
+            "collGainRaw": "18325757529896044178",
+            "stashRaw": "0",
+            "yieldGainRaw": "615759909155058629500",
+            "priceRaw": "1607026772330000000000",
+            "priceStale": false,
+            "totalDepositsRaw": "4629362121466632513458515"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 32156.690537810417,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 WETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 2706.70756403938,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "WETH gain",
+            "usd": 29449.982973771035,
+            "pclass": "oracle",
+            "source": "the Liquity V2 WETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      }
+    ],
+    "families": [
+      {
+        "id": "liquity-v2",
+        "name": "Liquity V2",
+        "chain": 1,
+        "positions": 7,
+        "open": 4,
+        "headRead": "read",
+        "ms": 19,
+        "reads": 1
+      },
+      {
+        "id": "liquity-v2-sp",
+        "name": "Liquity V2",
+        "chain": 1,
+        "positions": 3,
+        "open": 3,
+        "headRead": "read",
+        "ms": 182,
+        "reads": 3
+      }
+    ],
+    "total": 10,
+    "readAt": 1798401578,
+    "serverMs": 12,
+    "ms": 312,
+    "held": [
+      {
+        "slug": "liquity-v2",
+        "name": "Liquity V2",
+        "positions": 10,
+        "testnet": false
+      }
+    ],
+    "trail": [
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/WETH/11128966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "wstETH:22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/wstETH/22228966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "rETH:33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/rETH/33328966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "rETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:44428966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "closed",
+        "href": "/ethereum/liquity-v2/trove/WETH/44428966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "wstETH:55528966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "liquidated",
+        "href": "/ethereum/liquity-v2/trove/wstETH/55528966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "rETH:66628966341512061908985274207211512111162420314779418851212324383508694715833",
+        "status": "moved",
+        "href": "/ethereum/liquity-v2/trove/rETH/66628966341512061908985274207211512111162420314779418851212324383508694715833",
+        "market": "rETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "rETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/rETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "rETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "wstETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/wstETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/WETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WETH"
+      }
+    ]
+  },
+  "cow": null,
+  "liquidity": null
+}

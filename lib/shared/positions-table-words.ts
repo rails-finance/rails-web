@@ -30,10 +30,24 @@ export const NO_MEASURE = {
   none: "The two sides and the status say what this listing states.",
   standard: "S23",
 } as const;
+export const NO_REDEMPTIONS = {
+  none: "The rows count no redemption against a position.",
+  standard: "S23",
+} as const;
 export const NO_LATER_EVENT = {
   none: "The listing's route returns no event later than the rows it serves.",
   standard: "S3",
 } as const;
+
+/** The column's count of distinct transactions, with what it leaves out. */
+export const transactionCount = <T>(of: (row: T) => number | null | undefined, tip?: string) => ({
+  label: "Transactions",
+  tip,
+  of,
+});
+export const NO_LIQUIDATIONS = "Liquidations are not counted.";
+export const REDEMPTIONS_APART = "Redemptions have a column.";
+export const NO_REDEMPTIONS_OR_LIQUIDATIONS = "Redemptions and liquidations are not counted.";
 
 export const STORED_VALUE_WORDS = {
   title: "Valued when this listing last refreshed.",

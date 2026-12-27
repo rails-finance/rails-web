@@ -161,7 +161,7 @@ for (const [name, chainId] of [
 
 test("an address with a Rails page names the page", () => {
   for (const [name, words, href] of [
-    ["addressWallet", "Wallet 0x1234…5678", `/wallet/${ADDR}`],
+    ["addressWallet", "Wallet 0x1234…5678", `/wallet/${ADDR}?protocol=liquity-v2`],
     ["addressListing", "Aave V3 positions of 0x1234…5678", `/ethereum/aave-v3?q=${ADDR}`],
     ["addressRedeemer", "Redeemer 0x1234…5678", `/ethereum/liquity-v2/redeemer/${ADDR}`],
   ]) {

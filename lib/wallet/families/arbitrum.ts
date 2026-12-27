@@ -65,8 +65,6 @@ export const aaveV3Arbitrum: FamilyModule = {
   storedOnVisit: true,
   async shape(summary) {
     return rowsOf(summary, readAaveAnswer).map(({ row, r }): WalletPosition => {
-      const raw = r.card as { reserves?: { hasBorrow?: boolean; borrowApr?: number }[] };
-      const borrowed = (raw.reserves ?? []).filter((x) => x.hasBorrow);
       const base = {
         chain: ARBITRUM_CHAIN_ID as ChainId,
         family: "aave-v3",
@@ -85,9 +83,11 @@ export const aaveV3Arbitrum: FamilyModule = {
         debtUsd: row.totalDebtUsd ?? undefined,
         usdOwnOracle: true,
         buffer: hf == null ? undefined : bufferFromHealth(hf),
-        riskFigure: hf == null ? undefined : { value: `${hfLabelV3(hf)} HF`, label: "Health factor" },
+        riskFigure:
+          hf == null
+            ? undefined
+            : { value: hfLabelV3(hf), label: "Health factor", limit: "Can be liquidated below 1." },
         liquidatable: hf != null && hf < 1,
-        debtRate: borrowed.length === 1 ? borrowed[0].borrowApr : undefined,
         headRead: "stored",
         ...stamp(row),
       };
@@ -155,7 +155,13 @@ export const compoundV3Arbitrum: FamilyModule = {
           usdOwnOracle: true,
           buffer: bufferFromHealth(hf),
           riskFigure:
-            hf != null ? { value: `${hf >= 100 ? ">100" : hf.toFixed(2)} HF`, label: "Health factor" } : undefined,
+            hf != null
+              ? {
+                  value: hf >= 100 ? ">100" : hf.toFixed(2),
+                  label: "Health factor",
+                  limit: "Can be liquidated below 1.",
+                }
+              : undefined,
           liquidatable: m.isLiquidatable,
           headRead: "stored",
           ...stamp(row),

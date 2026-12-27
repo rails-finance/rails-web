@@ -6,7 +6,14 @@ import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { fluidLegAddress, fluidUnscaled, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const held = (symbol: string | null, pool: [string, string] | null, exact: string): HeldAsset[] =>
   fluidUnscaled(exact) || Number(exact) > 0
@@ -56,6 +63,8 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
       : r.lastLifeLiquidated
         ? POSITION_STATUS.liquidated
         : POSITION_STATUS.closed,
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,

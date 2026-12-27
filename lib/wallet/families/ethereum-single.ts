@@ -19,6 +19,7 @@
 //   Liquity V2   one read of the branch prices (/api/oracle/liquity-v2 on the
 //                api, the listing's own side-fetch) for every Trove at once.
 
+import { fmtMaxLtv, fmtLtv, LTV_LABEL, ltvPct } from "@/lib/liquity/ltv";
 import {
   buildMorphoPositionRows,
   type MorphoPositionSummary,
@@ -46,13 +47,11 @@ import type { TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoHasCollateralRaw, morphoHasDebt, morphoHasSupply } from "@/lib/morpho/position-legs";
-import { morphoApy } from "@/lib/morpho/terms";
 import { morphoCardAtHead, storedMorphoCard } from "./morpho-card";
 import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountText, historyBase, opt, plural, storeStamp } from "@/lib/wallet/summary-row";
 import { formerHoldOf, movedHistory } from "@/lib/wallet/moved-row";
-import { makerWalletDebtRate } from "@/lib/sources/chain/makerdao-fee";
 import type { FamilyModule, HeadResult } from "./module";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -202,11 +201,11 @@ export const morphoEthereum: FamilyModule = {
       return {
         ...p,
         buffer: live.ltv != null && live.lltv > 0 ? 1 - live.ltv / live.lltv : undefined,
-        riskFigure: live.ltv != null ? { value: `${pct(live.ltv)} LTV`, label: `LLTV ${pct(live.lltv)}` } : undefined,
+        riskFigure:
+          live.ltv != null
+            ? { value: pct(live.ltv), label: "LTV", limit: `Can be liquidated above ${pct(live.lltv)}.` }
+            : undefined,
         liquidatable: live.healthy === false,
-        // The Borrow APY, as the position card states it (ui-jobs 909). The
-        // Debt tile averages it once this row carries debtUsd (ui-jobs 645).
-        debtRate: morphoApy(live.borrowApr) ?? undefined,
         dustUsd: dollarLoan ? live.collateralValue : undefined,
         headRead: "read",
         readAtBlock: live.blockNumber,
@@ -303,13 +302,12 @@ export const makerdao: FamilyModule = {
         riskFigure:
           cr != null
             ? {
-                value: `${(cr * 100).toFixed(1)}% CR`,
-                label: st.matRatio != null ? `liquidates below ${(st.matRatio * 100).toFixed(0)}%` : "Collateral ratio",
+                value: `${(cr * 100).toFixed(1)}%`,
+                label: "Collateral ratio",
+                limit: st.matRatio != null ? `Can be liquidated below ${(st.matRatio * 100).toFixed(0)}%.` : undefined,
               }
             : undefined,
         liquidatable: cr != null && st.matRatio != null ? cr < st.matRatio : undefined,
-        // Compounded, as the vault pages state it (Miles, 29 Nov 2026; ui-jobs 897).
-        debtRate: makerWalletDebtRate(st),
         headRead: "read",
         readAtBlock: st.atBlock,
         readAt: st.blockTimestamp,
@@ -375,11 +373,11 @@ export const fluid: FamilyModule = {
         ...p,
         buffer: 1 - live.ratio / live.liquidationThreshold,
         riskFigure: {
-          value: `${pct(live.ratio)} ratio`,
-          label: `liquidation threshold ${pct(live.liquidationThreshold)}`,
+          value: pct(live.ratio),
+          label: "Debt to collateral ratio",
+          limit: `Can be liquidated above ${pct(live.liquidationThreshold)}.`,
         },
         liquidatable: live.ratio > live.liquidationThreshold,
-        debtRate: live.borrowRatePct != null ? live.borrowRatePct / 100 : undefined,
         headRead: "read",
         readAtBlock: live.blockNumber,
         // The resolver states its block and no time: the stamp is the read's.
@@ -479,6 +477,7 @@ export const liquityV2: FamilyModule = {
         const collateralUsd = price != null ? t.collateral.amount * price : undefined;
         const cr = collateralUsd != null && t.debt.current > 0 ? collateralUsd / t.debt.current : undefined;
         const mcr = branchMcr(t.collateralType);
+        const max = fmtMaxLtv(t.collateralType);
         return shut({
           ...p,
           card: { kind: "liquity-v2", row: t, prices },
@@ -488,14 +487,16 @@ export const liquityV2: FamilyModule = {
           usdOwnOracle: collateralUsd != null,
           buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
           riskFigure:
-            cr != null
+            cr != null && cr > 0
               ? {
-                  value: `${(cr * 100).toFixed(1)}% CR`,
-                  label: mcr != null ? `liquidates below ${(mcr * 100).toFixed(0)}%` : "Collateral ratio",
+                  value: fmtLtv(ltvPct(cr * 100)!),
+                  label: LTV_LABEL,
+                  // Each branch has its limit, so the sort is by how near a Trove is to its
+                  // branch's and two branches' ratios may stand out of order.
+                  limit: max ? `Can be liquidated above ${max}.` : undefined,
                 }
               : undefined,
           liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
-          debtRate: t.debt.current > 0 ? t.metrics.interestRate / 100 : undefined,
           headRead: "read",
           // The price read states no block; the Trove's figures are its last event's.
           readAt: now(),

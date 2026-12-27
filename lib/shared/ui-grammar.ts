@@ -431,7 +431,7 @@ export const NEW_HEADING = {
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
   position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-[3px] leading-6 text-ink-body " + HEADING_SMALL,
-  positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
+  positionLink: "group/position block rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
   reserve: "[--stack-gap:0.25rem] min-h-6",
 } as const;

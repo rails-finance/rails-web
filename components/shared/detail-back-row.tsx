@@ -23,6 +23,7 @@ import { usePublishTodayPrices } from "@/components/shared/price-basis";
 import { usePublishPositionCardStrip } from "@/components/shared/position-card-strip";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { HeadingRow, PositionWalletHeading, type PositionOwner } from "@/components/shared/wallet-heading";
+import type { HeldHere } from "@/components/shared/position-heading";
 import { usePublishHeadingWallet } from "@/components/shared/event-page-aside";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
@@ -162,6 +163,7 @@ export function DetailTopRow({
   fallbackHref,
   card = false,
   walletPage = false,
+  held,
   children,
 }: {
   /** The page's explorer; absent on a page no explorer owns (sBOLD's holder
@@ -192,6 +194,8 @@ export function DetailTopRow({
   /** The page lists the wallet's positions in one protocol: the protocol
    *  row's protocol is the page. */
   walletPage?: boolean;
+  /** With `walletPage`: what the wallet holds there, for the heading. */
+  held?: HeldHere;
   children?: ReactNode;
 } & DetailTopRowLifecycle) {
   const closing = featureOn(closingFeature);
@@ -254,6 +258,7 @@ export function DetailTopRow({
         owner={owner}
         session={session}
         page={page}
+        held={held}
         // The heading is the column's first row, clear of the profile
         // control (H20) at the top right from md.
         className={PROFILE_CLEARANCE}

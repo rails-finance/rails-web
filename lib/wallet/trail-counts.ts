@@ -1,4 +1,4 @@
-// The trail's counts (H13.4; ui-jobs 856): how the wallet's summary rows
+// The positions menu's counts (H13.2; ui-jobs 856): how the wallet's summary rows
 // become the positions the /summary route and the wallet view's trail count,
 // and what a `?vault=` view says of the shares it does not draw.
 //

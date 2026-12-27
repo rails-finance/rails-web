@@ -22,7 +22,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Tipped } from "@/components/shared/first-view/first-view";
@@ -38,29 +38,44 @@ import type { SessionProtocol } from "@/lib/shared/sessions";
 import { positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import {
-  headingPositionId,
-  type PositionName,
+  headingTags,
+  type HeadingTag,
   positionCrumb,
   positionName,
   positionSegments,
 } from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
+import { PositionTag } from "@/components/shared/position-tag";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { PanelGroup } from "@/components/shared/heading-panel";
+import { ElsewhereRows } from "@/components/shared/elsewhere-rows";
 import { TryAgain } from "@/components/shared/try-again";
-import type { TrailPage } from "@/lib/wallet/summary-counts";
+import { PageShare } from "@/components/shared/page-share";
+import { positionsLine, type TrailPage, type WalletCountsPosition } from "@/lib/wallet/summary-counts";
 
-/** What stands in the protocols' place until they are read, and where there are
- *  none. */
+/** What stands in the protocols' place until they are read, or where they could
+ *  not be. */
 function PositionsLine({ t }: { t: WalletTrail }) {
   return !t.settled ? (
     <span role="status">Reading the wallet’s positions…</span>
-  ) : t.unread ? (
-    <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
   ) : (
-    <span role="status">No other positions.</span>
+    <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
   );
 }
+
+/** What the wallet holds outside those protocols, once they are read. */
+const elsewhere = (t: WalletTrail, close: () => void, large: boolean) =>
+  t.settled &&
+  !t.unread && (
+    <ElsewhereRows
+      address={t.address}
+      close={close}
+      large={large}
+      missing={t.partial}
+      askMissing={t.askAgain}
+      alone={!t.menu}
+    />
+  );
 
 /** The most protocols a column of the panel holds. */
 const PANEL_COLUMN = 6;
@@ -81,7 +96,7 @@ function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
         >
           <WalletProtocolRows t={t} close={close} large />
         </div>
-      ) : (
+      ) : t.settled && !t.unread ? null : (
         <div
           className={HEADING_PROTOCOL.menuLine}
           data-anatomy="H13.2"
@@ -90,6 +105,7 @@ function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
           <PositionsLine t={t} />
         </div>
       )}
+      {elsewhere(t, close, true)}
     </PanelGroup>
   );
 }
@@ -109,9 +125,13 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         <div className={HEADING_PROTOCOL.menuSection} aria-hidden="true">
           {HEADING_PROTOCOL.menuSectionWord}
         </div>
-        <div className={HEADING_PROTOCOL.menuLine}>
-          <PositionsLine t={t} />
-        </div>
+        {t.settled && !t.unread ? (
+          elsewhere(t, close, false)
+        ) : (
+          <div className={HEADING_PROTOCOL.menuLine}>
+            <PositionsLine t={t} />
+          </div>
+        )}
       </section>
     );
   return (
@@ -127,6 +147,7 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         {HEADING_PROTOCOL.menuSectionWord}
       </div>
       <WalletProtocolRows t={t} close={close} />
+      {elsewhere(t, close, false)}
     </div>
   );
 }
@@ -150,28 +171,56 @@ type Title =
     }
   | { kind: "event"; text: ReactNode; href: string }
   | { kind: "map"; text: string }
+  | { kind: "wallet"; text: string; menu: ReactNode }
   | null;
 
 /** The position an event page belongs to, from what the page has read: its
  *  market, and its noun and id where they are not the explorer's noun and
  *  the wallet's address. */
 export type HeadingPosition =
-  | { market?: string | null; noun?: string; id?: string | number | bigint }
+  | { market?: string | null; noun?: string; id?: string | number | bigint; term?: string | null }
   | "reading"
   | null;
 
-/** A piece of the name that ends in its id: the short form on a phone, the
- *  longer one from 768px (`headingPositionId`), the whole id on hover. */
-function HeadingId({ text, name }: { text: string; name: PositionName }) {
-  if (!name.full || !text.endsWith(name.id)) return <>{text}</>;
-  const lead = text.slice(0, -name.id.length);
+/** A position's tags in its heading, as the listing draws them (Miles, 27 Dec
+ *  2026): the row's 13px text, down to the listing's 11px as the heading sticks. An
+ *  ID is its short form on a phone, the longer one from 768px, the whole on hover.
+ *  `tip` wraps a tag's words in what explains them; `linked`, a link's hover. */
+function HeadingTags({
+  tags,
+  linked = false,
+  tip = (_, words) => words,
+}: {
+  tags: HeadingTag[];
+  linked?: boolean;
+  tip?: (tag: HeadingTag, words: ReactNode) => ReactNode;
+}) {
   return (
-    <span title={name.full}>
-      {lead}
-      <span className="md:hidden">{name.id}</span>
-      <span className="max-md:hidden" data-heading-id="">
-        {headingPositionId(name.full)}
-      </span>
+    <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      {tags.map((t, i) => (
+        <PositionTag
+          key={t.part}
+          size="text-[length:calc(13px-2px*var(--stack-met,0))] leading-4"
+          className={`min-w-0 [overflow-wrap:anywhere] ${linked ? "transition-colors group-hover/position:bg-rb-300 dark:group-hover/position:bg-white/15" : ""}`}
+          title={t.full}
+          data-heading-tag={t.part}
+        >
+          {(i > 0 || t.said) && <span className="sr-only">{`${i > 0 ? " · " : ""}${t.said ? `${t.said} ` : ""}`}</span>}
+          {tip(
+            t,
+            t.wide ? (
+              <>
+                <span className="md:hidden">{t.text}</span>
+                <span className="max-md:hidden" data-heading-id="">
+                  {t.wide}
+                </span>
+              </>
+            ) : (
+              t.text
+            ),
+          )}
+        </PositionTag>
+      ))}
     </span>
   );
 }
@@ -186,13 +235,22 @@ function eventTitle(
     market: position.market,
     noun: position.noun ?? (p.session ? POSITION_NOUN[p.session] : "Position"),
     id: position.id ?? p.wallet,
+    term: position.term,
   });
   const query = subjectQueryOf(p.search);
+  const tags = headingTags(name, p.wallet, p.session);
   return {
     kind: "event",
-    text: <HeadingId text={positionCrumb(name, p.wallet, p.chainName)} name={name} />,
+    text: tags ? <HeadingTags tags={tags} linked /> : positionCrumb(name, p.wallet, p.chainName),
     href: `${positionPathOf(p.pathname)}${query ? `?${query}` : ""}`,
   };
+}
+
+/** What a wallet's page in one protocol says it holds there: the positions the
+ *  page lists, null where the read failed or left some out, and the page's path. */
+export interface HeldHere {
+  positions: readonly Pick<WalletCountsPosition, "status" | "noLifecycle">[] | null;
+  path: string;
 }
 
 /** The heading's model: the protocol, its menus and the title. */
@@ -204,6 +262,7 @@ export function usePositionHeading({
   titleReserve = true,
   position,
   session,
+  held,
 }: {
   /** The wallet; null while the page has not read it: the protocol alone. */
   wallet: string | null | undefined;
@@ -214,6 +273,7 @@ export function usePositionHeading({
   titleReserve?: boolean;
   position?: HeadingPosition;
   session?: SessionProtocol;
+  held?: HeldHere | null;
 }) {
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? "";
@@ -241,22 +301,24 @@ export function usePositionHeading({
   const named = words ? words.name : card?.name;
   const chainName = words ? (entry ? chainMeta(entry.chainId).name : undefined) : card?.chainName;
   const pieces = named && wallet ? positionSegments(named, wallet, chainName) : [];
-  const tipped = (s: string, i: number): ReactNode => {
-    if (words?.market && named?.market === s)
-      return (
+  const tags = named && wallet ? headingTags(named, wallet, session ?? entry?.id) : null;
+  const tipped = (tag: HeadingTag, shown: ReactNode): ReactNode => {
+    if (tag.part === "market")
+      return words?.market ? (
         <Tipped tip={words.market.tip} label={words.market.label}>
-          {s}
+          {shown}
         </Tipped>
+      ) : (
+        shown
       );
-    if (i !== pieces.length - 1 || !named || !s.endsWith(named.id)) return s;
+    if (tag.part === "term") return shown;
     const tip = words?.id?.tip;
-    const full = named.full;
-    const shown = <HeadingId text={s} name={named} />;
+    const full = named?.full;
     return words?.id || full ? (
       // A press gives the whole id with the tip's words.
       <Tipped
         tip={full && !(typeof tip === "string" && tip.includes(full)) ? [tip, full].filter(Boolean).join(" ") : tip}
-        label={words?.id?.label ?? named.noun}
+        label={words?.id?.label ?? named!.noun}
       >
         {shown}
       </Tipped>
@@ -286,19 +348,16 @@ export function usePositionHeading({
             ? {
                 kind: "position",
                 said: pieces.join(HEADING_PROTOCOL.join),
-                text: pieces.map((s, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && HEADING_PROTOCOL.join}
-                    {tipped(s, i)}
-                  </Fragment>
-                )),
+                text: tags ? <HeadingTags tags={tags} tip={tipped} /> : pieces.join(HEADING_PROTOCOL.join),
                 menu: words
                   ? words.menu
                   : cardMenu && card
                     ? cardMenu({ label: `${card.name.noun} menu`, pill: card.name.noun })
                     : null,
               }
-            : null;
+            : page === "wallet" && held?.positions?.length
+              ? { kind: "wallet", text: positionsLine(held.positions), menu: <PageShare path={held.path} /> }
+              : null;
 
   return {
     t,

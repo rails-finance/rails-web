@@ -9,9 +9,14 @@
 // reaches serves no explorer, and an opt-out in it fails the check unless
 // NO_EXPLORER names it: a page no explorer owns.
 
-/** Files whose pages belong to no explorer: sBOLD's pages (ui-jobs 765) and
- *  the home page's embed. */
-export const NO_EXPLORER = ["components/vaults/sbold-", "app/(app)/ethereum/vaults/sbold", "components/home/"];
+/** Files whose pages belong to no explorer: sBOLD's pages (ui-jobs 765),
+ *  the home page's embed and the wallet page. */
+export const NO_EXPLORER = [
+  "components/vaults/sbold-",
+  "app/(app)/ethereum/vaults/sbold",
+  "components/home/",
+  "components/wallet/",
+];
 
 const SPEC =
   /(?:^|[\s;])(?:import|export)\s([^;]*?)\sfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;

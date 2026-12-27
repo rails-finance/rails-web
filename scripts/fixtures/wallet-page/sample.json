@@ -138,11 +138,11 @@
         "usdOwnOracle": true,
         "buffer": 0.701476259938622,
         "riskFigure": {
-          "value": "368.5% CR",
-          "label": "liquidates below 110%"
+          "value": "27.1%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
         },
         "liquidatable": false,
-        "debtRate": 0.0412,
         "shutdown": null
       },
       {

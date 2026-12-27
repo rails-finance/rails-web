@@ -7,7 +7,7 @@ import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { fxEndedLiquidated } from "@/lib/fx/loans";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import { NO_LATER_EVENT, NO_LIQUIDATIONS, NO_REDEMPTIONS, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
 const held = (symbol: string, amount: number | null): HeldAsset[] =>
   amount === 0 ? [] : [{ symbol, address: null, amount }];
@@ -54,6 +54,12 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
         : fxEndedLiquidated(r)
           ? POSITION_STATUS.liquidated
           : POSITION_STATUS.closed,
+  transactions: {
+    label: "Events",
+    tip: NO_LIQUIDATIONS,
+    of: (r) => r.activity.eventCount - r.liquidationCount,
+  },
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.activity.lastTs,
   changedSince: NO_LATER_EVENT,

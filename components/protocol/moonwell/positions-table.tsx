@@ -9,9 +9,12 @@ import {
   AT_LAST_DEBT_EVENT,
   interestTo,
   NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
   NO_MEASURE,
+  NO_REDEMPTIONS,
   POSITION_STATUS,
   storedValue,
+  transactionCount,
 } from "@/lib/shared/positions-table-words";
 
 const held = (lines: HeldAsset[]): HeldAsset[] =>
@@ -41,6 +44,8 @@ export const MOONWELL_POSITIONS_TABLE: PositionsTableParts<MoonwellPositionSumma
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,
