@@ -98,7 +98,7 @@ function MarketCard({
   // The market's collateral in dollars: the shown product at the composed
   // curve × ETH/USD price, the board's block named (ui-jobs 743).
   const collUsd = chain
-    ? polarisPethUsd({
+    ? polarisPethUsd(deployment, {
         what: "The market's collateral in USD",
         coll: chain.totalColl,
         amountNote: "the market's total collateral, PSM shares included",
@@ -140,12 +140,12 @@ function MarketCard({
                 </>
               }
             >
-              <Prov info={liveTotalProv("coll", market)} value={formatExact(chain.totalColl)}>
+              <Prov info={liveTotalProv(deployment, "coll", market)} value={formatExact(chain.totalColl)}>
                 <AmountText value={chain.totalColl} format="compact" /> pETH
               </Prov>
             </Stat>
             <Stat label="Debt across positions, now" note="the market's total, PSM shares included">
-              <Prov info={liveTotalProv("debt", market)} value={formatExact(chain.totalDebt)}>
+              <Prov info={liveTotalProv(deployment, "debt", market)} value={formatExact(chain.totalDebt)}>
                 <AmountText value={chain.totalDebt} format="compact" /> {stable}
               </Prov>
             </Stat>
@@ -154,27 +154,27 @@ function MarketCard({
               note={
                 <>
                   primary{" "}
-                  <Prov info={liveRateProv("primary", market, true)} value={pct(chain.primaryRate)}>
+                  <Prov info={liveRateProv(deployment, "primary", market, true)} value={pct(chain.primaryRate)}>
                     {pct(chain.primaryRate)}
                   </Prov>{" "}
                   + secondary{" "}
-                  <Prov info={liveRateProv("secondary", market, true)} value={pct(chain.secondaryRate)}>
+                  <Prov info={liveRateProv(deployment, "secondary", market, true)} value={pct(chain.secondaryRate)}>
                     {pct(chain.secondaryRate)}
                   </Prov>
                 </>
               }
             >
-              <Prov info={liveRateProv("combined", market, true)} value={pct(chain.interestRate)}>
+              <Prov info={liveRateProv(deployment, "combined", market, true)} value={pct(chain.interestRate)}>
                 {pct(chain.interestRate)}
               </Prov>
             </Stat>
             <Stat label="Mode">
-              <Prov info={liveModeProv(market, true)} value={chain.defensiveMode ? "defensive" : "normal"}>
+              <Prov info={liveModeProv(deployment, market, true)} value={chain.defensiveMode ? "defensive" : "normal"}>
                 {chain.defensiveMode ? "defensive" : "normal"}
               </Prov>
               <span className="ml-1 text-rb-500">
                 · reserve-to-debt{" "}
-                <Prov info={liveReserveRatioProv(market, true)} value={chain.reserveToDebtRatio.toFixed(4)}>
+                <Prov info={liveReserveRatioProv(deployment, market, true)} value={chain.reserveToDebtRatio.toFixed(4)}>
                   {chain.reserveToDebtRatio.toFixed(2)}
                 </Prov>
               </span>
@@ -185,7 +185,7 @@ function MarketCard({
                 chain.defensiveMode && chain.defensiveMcr > 0 ? (
                   <>
                     a new position needs{" "}
-                    <Prov info={liveDefensiveMcrProv(market, true)} value={pct(chain.defensiveMcr, 0)}>
+                    <Prov info={liveDefensiveMcrProv(deployment, market, true)} value={pct(chain.defensiveMcr, 0)}>
                       {pct(chain.defensiveMcr, 0)}
                     </Prov>{" "}
                     to open
@@ -193,7 +193,7 @@ function MarketCard({
                 ) : undefined
               }
             >
-              <Prov info={liveMcrProv(chain.defensiveMode, market, true)} value={pct(chain.mcr, 0)}>
+              <Prov info={liveMcrProv(deployment, chain.defensiveMode, market, true)} value={pct(chain.mcr, 0)}>
                 {pct(chain.mcr, 0)}
               </Prov>
             </Stat>
@@ -202,14 +202,14 @@ function MarketCard({
               note={
                 <>
                   each {stable} deposited when the pool opened is now worth{" "}
-                  <Prov info={liveSpPProv(market)} value={chain.spP}>
+                  <Prov info={liveSpPProv(deployment, market)} value={chain.spP}>
                     {formatSpP(chain.spP)}
                   </Prov>{" "}
                   {stable}; the rest paid off liquidated debt and came back to the depositor as pETH
                 </>
               }
             >
-              <Prov info={liveSpDepositsProv(market)} value={formatExact(chain.spDeposits)}>
+              <Prov info={liveSpDepositsProv(deployment, market)} value={formatExact(chain.spDeposits)}>
                 <AmountText value={chain.spDeposits} format="compact" /> {stable}
               </Prov>
             </Stat>
@@ -218,20 +218,20 @@ function MarketCard({
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <Stat label={`pETH in ${stable}`}>
               <Prov
-                info={livePethInDebtProv(market, true, block, chain.price.xauState, chain.price.ethState)}
+                info={livePethInDebtProv(deployment, market, true, block, chain.price.xauState, chain.price.ethState)}
                 value={formatExact(chain.price.pethInDebt)}
               >
                 <AmountText value={chain.price.pethInDebt} /> {unit}
               </Prov>
             </Stat>
             <Stat label="pETH in ETH">
-              <Prov info={liveCurvePriceProv(true, block)} value={formatExact(chain.price.curve)}>
+              <Prov info={liveCurvePriceProv(deployment, true, block)} value={formatExact(chain.price.curve)}>
                 {chain.price.curve.toFixed(4)} ETH
               </Prov>
             </Stat>
             <Stat label={market === "usdp" ? "ETH/USD" : "ETH/USD · XAU/USD"}>
               <Prov
-                info={liveMedianiserProv("eth", true, block, chain.price.ethState)}
+                info={liveMedianiserProv(deployment, "eth", true, block, chain.price.ethState)}
                 value={formatExact(chain.price.ethUsd)}
               >
                 {formatUsdValue(chain.price.ethUsd)}
@@ -240,7 +240,7 @@ function MarketCard({
                 <>
                   <span className="mx-1 text-rb-400">·</span>
                   <Prov
-                    info={liveMedianiserProv("xau", true, block, chain.price.xauState)}
+                    info={liveMedianiserProv(deployment, "xau", true, block, chain.price.xauState)}
                     value={formatExact(chain.price.xauUsd)}
                   >
                     {formatUsdValue(chain.price.xauUsd)}
@@ -371,7 +371,11 @@ export function PolarisMarketsView({
   const closed = deployment.lifecycle?.state === "closed";
   const registry = useReceiptRegistry();
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
-  const scoped = useScopedRows([...POLARIS_MARKETS], polarisMarketKeys, () => POLARIS_CHAIN_ID);
+  const scoped = useScopedRows(
+    [...POLARIS_MARKETS],
+    (m) => polarisMarketKeys(deployment, m),
+    () => POLARIS_CHAIN_ID,
+  );
   // The gold price is the XAU/USD medianiser's fallback (ui-jobs 921).
   const xauFallback = chain.markets.find((m) => m.market === "goldp")?.price.xauState === "fallback";
   if (chain.chainStale && book.bookStale) {

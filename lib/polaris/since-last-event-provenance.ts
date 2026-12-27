@@ -2,6 +2,7 @@
 // (lib/polaris/since-last-touch.ts): the move in its equity, the part the pETH
 // price made and each part built up since. The overview's tips state them.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance } from "@/components/shared/provenance";
 import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisHeadFallbackNote } from "@/lib/polaris/price-notes";
@@ -203,14 +204,15 @@ export function sinceLastEventProvs(
  *  its receipt; the ratio in the contract's scale (1.15 = 115%). Null where the
  *  event left no debt. */
 export function atLastEvent(
+  d: PolarisDeployment,
   w: PolarisSinceLastTouch,
   market: PolarisMarket,
   stable: string,
   minimum: number,
 ): { ratio: number; ratioProv: Provenance; price: number; priceProv: Provenance } | null {
   if (!(w.debtAtTouch > 0) || !(w.collAtTouch > 0)) return null;
-  const { cdpManager, stable: token } = POLARIS_MARKET_CONFIG[market];
-  const contract = { name: `Polaris ${token.symbol} CDPManager`, address: cdpManager };
+  const token = POLARIS_MARKET_CONFIG[market].stable;
+  const contract = { name: `Polaris ${token.symbol} CDPManager`, address: d.contracts.markets[market].cdpManager };
   const coll = {
     label: "collateral",
     value: `${formatExact(w.collAtTouch)} pETH`,

@@ -17,6 +17,7 @@
 // A row without a price, or a close (no resulting debt), carries no ratio:
 // the caller draws a dash (the metric) or nothing.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import {
@@ -96,6 +97,7 @@ export const crPct2 = (pct: number): string => `${pct.toFixed(2)}%`;
  *  the same identity. A liquidation row's receipt is the forensics' own
  *  `liqIcrAtFireProv`, with the values the explainer clause passes. */
 export function polarisCrReceipt(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   coords: PolarisCoords,
   cr: PolarisCrAtEvent,
@@ -105,7 +107,7 @@ export function polarisCrReceipt(
   if (cr.source === "at-fire") {
     const f = polarisLiquidationFigures(ctx);
     return {
-      info: liqIcrAtFireProv(coords, {
+      info: liqIcrAtFireProv(d, coords, {
         seized: `${formatExact(Number(ctx.collLiquidated ?? "0"))} ${PETH.symbol}`,
         priceInDebt: `${formatExact(cr.price)} ${stable}`,
         cleared: `${formatExact(f?.cleared ?? 0)} ${stable}`,
@@ -115,7 +117,7 @@ export function polarisCrReceipt(
     };
   }
   return {
-    info: crAtEventProv(coords, {
+    info: crAtEventProv(d, coords, {
       newColl: `${formatExact(Number(ctx.newColl ?? "0"))} ${PETH.symbol}`,
       priceInDebt: `${formatExact(cr.price)} ${stable}`,
       newDebt: `${formatExact(Number(ctx.newDebt ?? "0"))} ${stable}`,

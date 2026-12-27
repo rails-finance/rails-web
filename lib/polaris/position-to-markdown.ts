@@ -8,6 +8,7 @@
 // every figure a SEPOLIA TESTNET figure. A PURE function of the data already
 // in scope on the detail page — no fetching.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
 import { POLARIS_NO_LIVE } from "@/lib/polaris/price-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -82,7 +83,7 @@ const sAmt = (n: number): string => `${n < 0 ? "−" : "+"}${amt(Math.abs(n))}`;
  *  collapses into the round constant it is being checked against. */
 const pct2 = (f: number): string => `${(f * 100).toFixed(2)}%`;
 
-export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): string {
+export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPositionMarkdownArgs): string {
   const { view, chain, events, generatedAt } = args;
   const live = chain && !chain.chainStale ? chain : null;
   const stable = view.stableSymbol;
@@ -198,7 +199,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       if (live.entireColl > 0 && feed != null) {
         // The card's figure: from the shown rows (ui-jobs 743).
         // No price, no equity line.
-        const equity = polarisEquity({
+        const equity = polarisEquity(d, {
           market: view.market,
           coll: live.entireColl,
           debt: live.entireDebt,

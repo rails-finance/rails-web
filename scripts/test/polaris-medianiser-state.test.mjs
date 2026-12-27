@@ -138,7 +138,7 @@ test("the gold price note: the last accepted price in the fallback, previewExter
 
 test("both medianisers' receipts state how many oracles are flagged live, and what it answers only with none", () => {
   for (const which of ["eth", "xau"]) {
-    const sum = (state) => liveMedianiserProv(which, true, BLOCK, state).summary;
+    const sum = (state) => liveMedianiserProv(POLARIS_2026_08, which, true, BLOCK, state).summary;
     assert.match(sum("median"), /\. All three of its oracles are flagged live\. A testnet price/);
     assert.match(sum("first-of-two"), /\. Two of its three oracles are flagged live\. A testnet price/);
     assert.match(sum("first-of-one"), /\. One of its three oracles is flagged live\. A testnet price/);
@@ -148,7 +148,7 @@ test("both medianisers' receipts state how many oracles are flagged live, and wh
     );
     for (const state of [null, undefined]) assert.doesNotMatch(sum(state), /flagged|\bmedian\b|accepted/i);
     for (const state of STATES) {
-      const p = liveMedianiserProv(which, true, BLOCK, state);
+      const p = liveMedianiserProv(POLARIS_2026_08, which, true, BLOCK, state);
       // No state claims which feed answers: the flag is configuration.
       assert.doesNotMatch(p.summary, /\bmedian\b|answers their|first of them|that oracle's price/);
       assert.doesNotMatch(p.summary, /lastGoodPrice|fallback price| own /);
@@ -158,22 +158,23 @@ test("both medianisers' receipts state how many oracles are flagged live, and wh
     }
   }
   assert.equal(
-    liveMedianiserProv("xau", true, BLOCK, "fallback").summary,
+    liveMedianiserProv(POLARIS_2026_08, "xau", true, BLOCK, "fallback").summary,
     "Gold in USD — the XAU/USD medianiser's previewExternalPrice() at block 9,123,456. None of its oracles is flagged live, so it answers its last accepted price. A testnet price: a test figure, not the market.",
   );
   assert.equal(
-    liveMedianiserProv("eth", true, BLOCK, "first-of-one").summary,
+    liveMedianiserProv(POLARIS_2026_08, "eth", true, BLOCK, "first-of-one").summary,
     "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). One of its three oracles is flagged live. A testnet price: a test figure, not the market.",
   );
   assert.equal(
-    liveMedianiserProv("eth", true, BLOCK, null).summary,
+    liveMedianiserProv(POLARIS_2026_08, "eth", true, BLOCK, null).summary,
     "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). A testnet price: a test figure, not the market.",
   );
 });
 
 test("the feed receipt's medianiser inputs name the last accepted price only in the fallback, ETH and XAU each", () => {
   const input = (label, xauState, ethState) =>
-    livePethInDebtProv("goldp", true, BLOCK, xauState, ethState).inputs.find((i) => i.label === label).note;
+    livePethInDebtProv(POLARIS_2026_08, "goldp", true, BLOCK, xauState, ethState).inputs.find((i) => i.label === label)
+      .note;
   assert.equal(input("XAU/USD", "fallback", "first-of-one"), `${LAST}; ${NO_LIVE}`);
   assert.equal(input("ETH/USD", "fallback", "first-of-one"), "the ETH/USD medianiser's previewExternalPrice()");
   assert.equal(input("ETH/USD", "median", "fallback"), `${LAST_ETH}; ${NO_LIVE}`);
@@ -182,7 +183,9 @@ test("the feed receipt's medianiser inputs name the last accepted price only in 
     assert.equal(input("XAU/USD", state, state), "the XAU/USD medianiser's previewExternalPrice()");
     assert.equal(input("ETH/USD", state, state), "the ETH/USD medianiser's previewExternalPrice()");
   }
-  const usdpEth = livePethInDebtProv("usdp", true, BLOCK, null, "fallback").inputs.find((i) => i.label === "ETH/USD");
+  const usdpEth = livePethInDebtProv(POLARIS_2026_08, "usdp", true, BLOCK, null, "fallback").inputs.find(
+    (i) => i.label === "ETH/USD",
+  );
   assert.equal(usdpEth.note, `${LAST_ETH}; ${NO_LIVE}`);
 });
 
@@ -197,7 +200,7 @@ test("pETH in dollars names ETH/USD's last accepted price in the fallback", () =
       note(state),
       "2.845679 ETH (the bonding curve's currentPrice(), pETH in ETH) × $1,656.22 (ETH/USD, the medianiser's previewExternalPrice()), at block 9,123,456",
     );
-  const r = polarisPethUsd({
+  const r = polarisPethUsd(POLARIS_2026_08, {
     what: "x",
     coll: 1,
     amountNote: "",
@@ -221,7 +224,7 @@ test("since-last-touch appends the last accepted price to the leg's note, ETH an
 
 test("GOLDp debt in USD names the last accepted price in its price row", () => {
   const note = (xauState) =>
-    polarisDebtUsd({
+    polarisDebtUsd(POLARIS_2026_08, {
       market: "goldp",
       debt: 1.5,
       xauUsd: 3820.145319,

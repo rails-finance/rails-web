@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { WalletUnresolved, WalletView } from "@/components/wallet/wallet-view";
 import { readWallet, walletUnreadExplorers } from "@/lib/wallet/read-wallet";
+import { POLARIS_LISTED } from "@/lib/polaris/deployments";
 import {
   isWalletEnsName,
   parseKinds,
@@ -100,7 +101,9 @@ export default async function WalletPage({ params, searchParams }: Props) {
   if (address !== typed) redirect(`/wallet/${address}${keep}`);
 
   const ip = await readerIpFromHeaders();
-  const protocol = walletProtocol(sp.get("protocol"))?.slug;
+  const named = walletProtocol(sp.get("protocol"))?.slug;
+  // The page reads one Polaris testnet; the other's name chooses nothing.
+  const protocol = named?.startsWith("polaris") && named !== POLARIS_LISTED.session ? undefined : named;
   const vaultParam = sp.get("vault");
   const vault = protocol === VAULT_SHARES_FAMILY && isVaultRoot(vaultParam) ? vaultParam : undefined;
 

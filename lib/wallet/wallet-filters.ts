@@ -54,7 +54,10 @@ export const WALLET_PROTOCOLS: WalletProtocol[] = [
   { slug: "fx", name: "f(x) Protocol", kinds: ["loans"] },
   { slug: "frankencoin", name: "Frankencoin", kinds: ["loans"] },
   { slug: "pwn", name: "PWN", kinds: ["loans", "deposits"] },
+  // The August testnet, and the one that replaces it; the page reads the one
+  // the site lists (POLARIS_LISTED).
   { slug: "polaris", name: "Polaris", kinds: ["loans", "deposits"] },
+  { slug: "polaris-testnet", name: "Polaris", kinds: ["loans", "deposits"] },
   { slug: "lido", name: "Lido", kinds: ["stakes"] },
   { slug: "lido-lend", name: "Lido Lend", kinds: ["loans", "deposits"] },
   // MetaMorpho, Yearn V3 and Aave's vaults, from the holder census (ui-jobs
@@ -154,7 +157,10 @@ export function kindOfRow(row: WalletSummaryRow): WalletKind {
   const side = (row.card as { side?: unknown } | null)?.side;
   if (row.family === "lido-lend" && (side === "borrow" || side === "lend" || side === "vault"))
     return side === "borrow" ? "loans" : "deposits";
-  if (row.family === "polaris" && (card?.kind === "sp" || card?.kind === "cdp" || card?.kind === "loan"))
+  if (
+    (row.family === "polaris" || row.family === "polaris-testnet") &&
+    (card?.kind === "sp" || card?.kind === "cdp" || card?.kind === "loan")
+  )
     return card.kind === "sp" ? "deposits" : "loans";
   // An Euler V2 pair states no amount: its vault is the account's controller
   // where the account borrows from it. A controller can stay enabled with no

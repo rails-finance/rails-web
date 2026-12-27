@@ -30,6 +30,7 @@
 // overlay — the cdpManager's own entire figures at head, the primary truth on
 // the detail page).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { polarisDebtUsd, polarisEquity, polarisPethUsd } from "@/lib/polaris/usd-receipt";
 import type { MedianiserState } from "@/lib/polaris/medianiser-state";
@@ -192,10 +193,10 @@ export interface PolarisPositionView {
   blockNumber: number | null;
 }
 
-const collProv = (v: PolarisPositionView): Provenance =>
-  v.basis === "chain" ? liveEntireProv("coll", v.market) : latestStateProv("coll", v.market);
-const debtProv = (v: PolarisPositionView): Provenance =>
-  v.basis === "chain" ? liveEntireProv("debt", v.market) : latestStateProv("debt", v.market);
+const collProv = (d: PolarisDeployment, v: PolarisPositionView): Provenance =>
+  v.basis === "chain" ? liveEntireProv(d, "coll", v.market) : latestStateProv(d, "coll", v.market);
+const debtProv = (d: PolarisDeployment, v: PolarisPositionView): Provenance =>
+  v.basis === "chain" ? liveEntireProv(d, "debt", v.market) : latestStateProv(d, "debt", v.market);
 
 const pct = (f: number): string => `${(f * 100).toFixed(1)}%`;
 const pct2 = (f: number): string => `${(f * 100).toFixed(2)}%`;
@@ -280,7 +281,7 @@ function CardAmount(props: { value: number; symbol: string; address: string; exa
 
 /** The card's surplus line on a liquidated CDP: the credit, and what became of
  *  it (claimed and when, unclaimed, or not yet read). */
-function surplusExtra(v: PolarisPositionView): { label: string; value: ReactNode } {
+function surplusExtra(d: PolarisDeployment, v: PolarisPositionView): { label: string; value: ReactNode } {
   const info = v.surplusInfo;
   const sur = info?.ctx;
   const state = polarisSurplusState(sur);
@@ -289,7 +290,7 @@ function surplusExtra(v: PolarisPositionView): { label: string; value: ReactNode
   const label = state === "claimed" ? "Surplus claimed" : state === "unclaimed" ? "Surplus to claim" : "Surplus";
   let note: ReactNode;
   if (state === "claimed" && sur?.claim) {
-    const claimProv = polarisSurplusClaimProv(coords, sur);
+    const claimProv = polarisSurplusClaimProv(d, coords, sur);
     const when = <span>{dateTimeText(sur.claim.timestamp)}</span>;
     note = (
       <>
@@ -306,7 +307,7 @@ function surplusExtra(v: PolarisPositionView): { label: string; value: ReactNode
   } else {
     note = (
       <div className="text-xs mt-0.5 text-rb-500">
-        <Prov info={polarisSurplusUnreadProv(coords, sur)}>
+        <Prov info={polarisSurplusUnreadProv(d, coords, sur)}>
           <span>The claim state has not been read yet.</span>
         </Prov>
       </div>
@@ -320,8 +321,8 @@ function surplusExtra(v: PolarisPositionView): { label: string; value: ReactNode
           <CardAmount
             value={amount}
             symbol={PETH.symbol}
-            address={PETH.address}
-            prov={sur ? polarisSurplusCreditProv(coords, sur) : undefined}
+            address={d.contracts.tokens.peth}
+            prov={sur ? polarisSurplusCreditProv(d, coords, sur) : undefined}
           />
         </StatValue>
         {note}
@@ -392,11 +393,14 @@ export function CdpMenuRows({ v, close }: { v: PolarisPositionView; close: () =>
 
 /** The holder's receipt on the page's wallet row: on the chain lane the
  *  holder is the NFT's ownerOf at head. */
-export function polarisOwnerWrap(v: PolarisPositionView): ((pill: ReactNode) => ReactNode) | undefined {
+export function polarisOwnerWrap(
+  d: PolarisDeployment,
+  v: PolarisPositionView,
+): ((pill: ReactNode) => ReactNode) | undefined {
   if (v.basis !== "chain" || !v.owner) return undefined;
   const owner = v.owner;
   return (pill) => (
-    <Prov info={liveOwnerProv(v.market)} value={owner}>
+    <Prov info={liveOwnerProv(d, v.market)} value={owner}>
       {pill}
     </Prov>
   );
@@ -426,6 +430,7 @@ export type PolarisPositionCardProps = PolarisPositionCardBase &
 /** The "Against holding pETH" stat: the figure in pETH and its share of the
  *  pETH deposited, each with its receipt; the reason where it is not stated. */
 function againstHoldingRow(
+  d: PolarisDeployment,
   r: PolarisAgainstHolding | PolarisAgainstHoldingNone | "pending",
   market: PolarisMarket,
   stable: string,
@@ -444,8 +449,8 @@ function againstHoldingRow(
   else {
     value = (
       <span data-figure="against-holding">
-        <TokenFigure symbol={PETH.symbol} address={PETH.address}>
-          <Prov info={againstHoldingProv(r, market)} value={formatExact(r.gain)} symbol={PETH.symbol}>
+        <TokenFigure symbol={PETH.symbol} address={d.contracts.tokens.peth}>
+          <Prov info={againstHoldingProv(d, r, market)} value={formatExact(r.gain)} symbol={PETH.symbol}>
             <span>
               <CardFigure value={r.gain} symbol={PETH.symbol} plus />
             </span>
@@ -459,17 +464,14 @@ function againstHoldingRow(
 
 /** The Polaris slots for the shared position card: the headlines, the panel,
  *  the tag, the ⋮ and the counters, from the CDP's view. */
-export function polarisCardSlots({
-  v,
-  surface = "detail",
-  exports,
-  lifetime,
-  againstHolding,
-}: PolarisPositionCardProps): PositionCardSlots {
+export function polarisCardSlots(
+  d: PolarisDeployment,
+  { v, surface = "detail", exports, lifetime, againstHolding }: PolarisPositionCardProps,
+): PositionCardSlots {
   const detail = surface === "detail";
   const cfg = POLARIS_MARKET_CONFIG[v.market];
   const stable = v.stableSymbol;
-  const stableAddress = cfg.stable.address;
+  const stableAddress = d.contracts.markets[v.market].stable;
   const index = v.basis === "index";
 
   const status: PositionCardStatus | null =
@@ -497,10 +499,10 @@ export function polarisCardSlots({
       <RevealTip tip={movedToTip(v.formerHold.movedAt)} focusable className="text-rb-400 focus-ring rounded-sm">
         moved to
       </RevealTip>
-      <WalletPill wallet={v.formerHold.movedTo} ensName={null} filterProtocol="polaris" bookmark />
+      <WalletPill wallet={v.formerHold.movedTo} ensName={null} filterProtocol={d.session} bookmark />
     </span>
   ) : (
-    v.owner && <WalletPill wallet={v.owner} ensName={null} filterProtocol="polaris" bookmark />
+    v.owner && <WalletPill wallet={v.owner} ensName={null} filterProtocol={d.session} bookmark />
   );
 
   const ended = v.status === "closed" || v.status === "liquidated";
@@ -521,11 +523,14 @@ export function polarisCardSlots({
         labelTip: peakTip("coll"),
         // Beside the amount on the page, beside the label in a listing.
         ...(detail
-          ? { assets: v.peakColl > 0 ? assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) : undefined }
-          : { labelIcon: assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) }),
+          ? {
+              assets:
+                v.peakColl > 0 ? assetIcon(PETH.symbol, d.contracts.tokens.peth, formatExact(v.peakColl)) : undefined,
+            }
+          : { labelIcon: assetIcon(PETH.symbol, d.contracts.tokens.peth, formatExact(v.peakColl)) }),
         value:
           v.peakColl > 0 ? (
-            <Prov info={peakProv("coll", v.market, v.peaksCountLiquidation)}>
+            <Prov info={peakProv(d, "coll", v.market, v.peaksCountLiquidation)}>
               <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakColl} symbol={PETH.symbol} />
               </span>
@@ -541,7 +546,7 @@ export function polarisCardSlots({
           : { labelIcon: assetIcon(stable, stableAddress, formatExact(v.peakDebt)) }),
         value:
           v.peakDebt > 0 ? (
-            <Prov info={peakProv("debt", v.market, v.peaksCountLiquidation)}>
+            <Prov info={peakProv(d, "debt", v.market, v.peaksCountLiquidation)}>
               <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakDebt} symbol={stable} />
               </span>
@@ -552,7 +557,7 @@ export function polarisCardSlots({
     outcome = {
       word: v.status === "liquidated" ? "Liquidated" : "Closed",
       dates: v.lastActivityAt ? [{ at: v.lastActivityAt }] : undefined,
-      extra: v.status === "liquidated" && v.surplus != null && v.surplus > 0 ? surplusExtra(v) : undefined,
+      extra: v.status === "liquidated" && v.surplus != null && v.surplus > 0 ? surplusExtra(d, v) : undefined,
     };
   } else {
     const floorMcr = v.mcr;
@@ -566,7 +571,7 @@ export function polarisCardSlots({
         label: CARD_VOCAB.collateral,
         value:
           v.coll > 0 ? (
-            <Prov info={collProv(v)}>
+            <Prov info={collProv(d, v)}>
               <CardFigure
                 value={v.coll}
                 symbol={PETH.symbol}
@@ -578,7 +583,7 @@ export function polarisCardSlots({
           v.coll > 0
             ? assetIcon(
                 PETH.symbol,
-                PETH.address,
+                d.contracts.tokens.peth,
                 v.collRaw != null ? formatUnitsExact(v.collRaw, 18) : formatExact(v.coll),
               )
             : undefined,
@@ -599,7 +604,7 @@ export function polarisCardSlots({
         labelTip: owed > 0 ? OWED_TIP : v.debt <= 0 && v.coll > 0 ? COLLATERAL_ONLY_TIP : undefined,
         value:
           v.debt > 0 ? (
-            <Prov info={debtProv(v)}>
+            <Prov info={debtProv(d, v)}>
               <CardFigure
                 value={v.debt}
                 symbol={stable}
@@ -609,7 +614,7 @@ export function polarisCardSlots({
           ) : owed > 0 ? (
             // A live entire debt below zero: the stables the next touch mints
             // to the holder, receipted as the debt is.
-            <Prov info={debtProv(v)}>
+            <Prov info={debtProv(d, v)}>
               <span className="text-rb-500">Owed </span>
               <CardFigure
                 value={owed}
@@ -658,7 +663,7 @@ export function polarisCardSlots({
           v.icr != null ? (
             <span data-figure="collateral-ratio">
               {index ? (
-                <Prov info={listingIcrProv(v.market)} value={`≈ ${pct(v.icr)}`}>
+                <Prov info={listingIcrProv(d, v.market)} value={`≈ ${pct(v.icr)}`}>
                   <span className={belowMin ? "text-red-500" : undefined}>
                     {"≈"}&nbsp;{formatPolarisRatio(v.icr, 1, floorMcr ?? undefined)}
                   </span>
@@ -666,6 +671,7 @@ export function polarisCardSlots({
               ) : (
                 <Prov
                   info={liveIcrProv(
+                    d,
                     v.market,
                     v.pethInDebt != null ? { pethInDebt: v.pethInDebt, block: v.blockNumber } : null,
                   )}
@@ -683,13 +689,13 @@ export function polarisCardSlots({
         // receipt.
         sub: floorWords ? (
           <span>
-            <Prov info={liveMcrProv(v.defensiveMode, v.market, index)} value={pct(floorWords.mcr)}>
+            <Prov info={liveMcrProv(d, v.defensiveMode, v.market, index)} value={pct(floorWords.mcr)}>
               <span>{floorWords.floor}</span>
             </Prov>
             {floorWords.mode && (
               <>
                 {" · "}
-                <Prov info={liveModeProv(v.market, index)} value="defensive">
+                <Prov info={liveModeProv(d, v.market, index)} value="defensive">
                   <span data-figure="defensive-mode">
                     <HeadingTip text={floorWords.mode} tip={DEFENSIVE_MODE_TIP} />
                   </span>
@@ -712,7 +718,7 @@ export function polarisCardSlots({
         labelTip: "The yearly rate the market charges on debt, set by the market and read at this block.",
         value:
           v.interestRate != null ? (
-            <Prov info={liveRateProv("combined", v.market, index)}>
+            <Prov info={liveRateProv(d, "combined", v.market, index)}>
               <span>{(v.interestRate * 100).toFixed(2)}%</span>
             </Prov>
           ) : null,
@@ -722,11 +728,11 @@ export function polarisCardSlots({
         sub:
           v.primaryRate != null && v.secondaryRate != null ? (
             <span data-figure="rate-parts">
-              <Prov info={liveRateProv("primary", v.market)} value={pct2(v.primaryRate)}>
+              <Prov info={liveRateProv(d, "primary", v.market)} value={pct2(v.primaryRate)}>
                 <span>{pct2(v.primaryRate)} primary</span>
               </Prov>
               {" + "}
-              <Prov info={liveRateProv("secondary", v.market)} value={pct2(v.secondaryRate)}>
+              <Prov info={liveRateProv(d, "secondary", v.market)} value={pct2(v.secondaryRate)}>
                 <span>{pct2(v.secondaryRate)} safety</span>
               </Prov>
             </span>
@@ -761,7 +767,7 @@ export function polarisCardSlots({
     learnMore: undefined,
     menu,
   };
-  const holding = againstHolding ? againstHoldingRow(againstHolding, v.market, stable) : null;
+  const holding = againstHolding ? againstHoldingRow(d, againstHolding, v.market, stable) : null;
   if (outcome)
     return {
       readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
@@ -823,7 +829,7 @@ export function polarisCardSlots({
         tip: `What the next event writes into the stated figures, netted at the feed in ${stable}.`,
         value: (
           <TokenFigure symbol={stable} address={stableAddress}>
-            <Prov info={livePendingToSettleProv(v.market, v.pending, feed)}>
+            <Prov info={livePendingToSettleProv(d, v.market, v.pending, feed)}>
               <span data-figure="pending-to-settle">
                 <CardFigure value={p.total} symbol={stable} plus />
               </span>
@@ -857,7 +863,7 @@ export function polarisCardSlots({
       tip: `${stable} the Health Rate has credited against the debt, summed over every event since the open.`,
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
-          <Prov info={lifetimeLegProv("stability gains", stable, v.market)}>
+          <Prov info={lifetimeLegProv(d, "stability gains", stable, v.market)}>
             <span data-figure="stability-gains">
               <CardSumAmount value={lifetime.stableGains} />
             </span>
@@ -876,13 +882,15 @@ export function polarisCardSlots({
 
 /** The Polaris CDP card: its slots, drawn by the shared card. */
 export function PolarisPositionCard(props: PolarisPositionCardProps) {
-  return <PositionCard slots={polarisCardSlots(props)} />;
+  const deployment = usePolarisDeployment();
+  return <PositionCard slots={polarisCardSlots(deployment, props)} />;
 }
 
 /** The collateral and debt in dollars from the shown rows, each price at its
  *  read's block (ui-jobs 743): pETH at the curve × ETH/USD, USDp at its $1
  *  face, GOLDp at XAU/USD. No price, no figure. */
 function usdOf(
+  d: PolarisDeployment,
   market: PolarisMarket,
   coll: number,
   debt: number,
@@ -898,7 +906,7 @@ function usdOf(
 ): Pick<PolarisPositionView, "collUsd" | "collUsdProv" | "debtUsd" | "debtUsdProv"> {
   const c =
     price?.curve != null && price.ethUsd != null
-      ? polarisPethUsd({
+      ? polarisPethUsd(d, {
           what: "Collateral in USD",
           coll,
           amountNote: "the CDP's pETH collateral",
@@ -909,19 +917,21 @@ function usdOf(
           via,
         })
       : null;
-  const d = price ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, xauState: price.xauState, block, via }) : null;
+  const owed = price
+    ? polarisDebtUsd(d, { market, debt, xauUsd: price.xauUsd, xauState: price.xauState, block, via })
+    : null;
   return {
     collUsd: c?.usd ?? null,
     collUsdProv: c?.prov ?? null,
-    debtUsd: d?.usd ?? null,
-    debtUsdProv: d?.prov ?? null,
+    debtUsd: owed?.usd ?? null,
+    debtUsdProv: owed?.prov ?? null,
   };
 }
 
 /** The equity at the feed from the shown rows. */
-function equityOf(c: PolarisChainResponse): Pick<PolarisPositionView, "equity" | "equityProv"> {
+function equityOf(d: PolarisDeployment, c: PolarisChainResponse): Pick<PolarisPositionView, "equity" | "equityProv"> {
   const e = c.price
-    ? polarisEquity({
+    ? polarisEquity(d, {
         market: c.market,
         coll: c.entireColl,
         debt: c.entireDebt,
@@ -942,6 +952,7 @@ function equityOf(c: PolarisChainResponse): Pick<PolarisPositionView, "equity" |
  *  marks the ratio as such. `pending` says the read is still in flight, which
  *  is a bar rather than a dash. */
 export function viewFromSummary(
+  d: PolarisDeployment,
   s: PolarisPositionSummary,
   markets?: PolarisMarketsChainResponse | null,
   pending = false,
@@ -964,6 +975,7 @@ export function viewFromSummary(
     debt: s.debt,
     debtRaw: s.debtRaw,
     ...usdOf(
+      d,
       s.market,
       s.coll,
       s.debt,
@@ -999,7 +1011,7 @@ export function viewFromSummary(
  *  truth. The lifecycle can only say what head state shows: an open CDP, or a
  *  burned one (closed or liquidated — which of the two is an indexed fact and
  *  arrives by merge; alone, the burn reads "closed"). */
-export function viewFromChain(c: PolarisChainResponse): PolarisPositionView {
+export function viewFromChain(d: PolarisDeployment, c: PolarisChainResponse): PolarisPositionView {
   return {
     market: c.market,
     cdpId: c.cdpId,
@@ -1011,8 +1023,16 @@ export function viewFromChain(c: PolarisChainResponse): PolarisPositionView {
     collRaw: c.entireCollRaw,
     debt: c.entireDebt,
     debtRaw: c.entireDebtRaw,
-    ...usdOf(c.market, c.entireColl, c.entireDebt, c.price ?? null, c.blockNumber, "GET /api/chain/polaris/position"),
-    ...equityOf(c),
+    ...usdOf(
+      d,
+      c.market,
+      c.entireColl,
+      c.entireDebt,
+      c.price ?? null,
+      c.blockNumber,
+      "GET /api/chain/polaris/position",
+    ),
+    ...equityOf(d, c),
     recordedDebt: c.recordedDebt,
     icr: c.icr,
     mcr: c.mcr,

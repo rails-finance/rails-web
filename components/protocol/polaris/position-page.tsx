@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx). The route names it by
 // market and number, as a number is only unique within its market.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
@@ -39,18 +40,22 @@ const PROV_EXEMPT =
   "a page's parts: its figures render inside the overview, the notice, the panes and the timeline's cards, which hold the receipts scopes";
 
 const ETH_USD_LABEL = "ETH/USD: the protocol's medianiser";
-const CURVE = {
+const curveAsset = (d: PolarisDeployment) => ({
   symbol: PETH.symbol,
-  address: PETH.address,
+  address: d.contracts.tokens.peth,
   unit: "ETH",
   label: `${PETH.symbol}, bonding curve, native`,
   // "2.84 ETH" alone reads as a gas price: the trigger names the token.
   triggerLabel: PETH.symbol,
-};
+});
 
 /** The market's prices at the live read: pETH on the bonding curve in ETH and
  *  in dollars, ETH, and the stablecoin at its face. */
-function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): LatestPriceAsset[] {
+function pricesNow(
+  d: PolarisDeployment,
+  chain: PolarisChainResponse | null,
+  market: PolarisMarket,
+): LatestPriceAsset[] {
   if (!chain?.price) return [];
   const { stable } = POLARIS_MARKET_CONFIG[market];
   const { curve, ethUsd, xauUsd, ethState, xauState } = chain.price;
@@ -58,9 +63,9 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
   const stableUsd = market === "usdp" ? 1 : xauUsd;
   return [
     // A price whose call failed has no row.
-    ...(curve != null ? [{ ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) }] : []),
+    ...(curve != null ? [{ ...curveAsset(d), price: curve, info: liveCurvePriceProv(d, false, blockNumber) }] : []),
     ...(curve != null && ethUsd != null
-      ? [{ symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) }]
+      ? [{ symbol: PETH.symbol, address: d.contracts.tokens.peth, price: shownComposedPrice(curve, ethUsd) }]
       : []),
     ...(ethUsd != null && ethUsd > 0
       ? [
@@ -68,7 +73,7 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
             symbol: "ETH",
             price: ethUsd,
             label: ethState === "fallback" ? "ETH/USD: the medianiser's last accepted price" : ETH_USD_LABEL,
-            info: liveMedianiserProv("eth", false, blockNumber, ethState),
+            info: liveMedianiserProv(d, "eth", false, blockNumber, ethState),
           },
         ]
       : []),
@@ -76,12 +81,12 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
       ? [
           {
             symbol: stable.symbol,
-            address: stable.address,
+            address: d.contracts.markets[market].stable,
             price: stableUsd,
             ...(market === "goldp" && xauState === "fallback"
               ? {
                   label: `${stable.symbol}/USD: ${POLARIS_XAU_FALLBACK}`,
-                  info: liveMedianiserProv("xau", false, blockNumber, "fallback"),
+                  info: liveMedianiserProv(d, "xau", false, blockNumber, "fallback"),
                 }
               : {}),
           },
@@ -91,20 +96,22 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
 }
 
 /** The same prices at a closed CDP's last event, where they were read. */
-function pricesThen(ctx: PolarisContext, block: number): LatestPriceAsset[] | undefined {
+function pricesThen(d: PolarisDeployment, ctx: PolarisContext, block: number): LatestPriceAsset[] | undefined {
   const p = ctx.priceAtBlock;
   if (p?.curve == null || !(p.curve > 0)) return undefined;
   const { stable } = POLARIS_MARKET_CONFIG[ctx.market];
   const stableUsd = ctx.market === "usdp" ? 1 : p.xauUsd;
   return [
-    { ...CURVE, price: p.curve, info: curvePriceAtBlockProv(block) },
+    { ...curveAsset(d), price: p.curve, info: curvePriceAtBlockProv(d, block) },
     ...(p.ethUsd != null && p.ethUsd > 0
       ? [
-          { symbol: PETH.symbol, address: PETH.address, price: p.curve * p.ethUsd },
+          { symbol: PETH.symbol, address: d.contracts.tokens.peth, price: p.curve * p.ethUsd },
           { symbol: "ETH", price: p.ethUsd, label: ETH_USD_LABEL },
         ]
       : []),
-    ...(stableUsd != null ? [{ symbol: stable.symbol, address: stable.address, price: stableUsd }] : []),
+    ...(stableUsd != null
+      ? [{ symbol: stable.symbol, address: d.contracts.markets[ctx.market].stable, price: stableUsd }]
+      : []),
   ];
 }
 
@@ -116,9 +123,10 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
   const closed = view != null && view.status !== "open";
   const after = usePolarisReadAfter(flows.timeline?.unit?.scale);
 
-  const assets = useMemo(() => pricesNow(chain, market), [chain, market]);
+  const assets = useMemo(() => pricesNow(deployment, chain, market), [chain, market]);
   const closing = useMemo(
-    () => (closed ? closingPricesAt(events, (row) => pricesThen(row.context.data, row.blockNumber)) : undefined),
+    () =>
+      closed ? closingPricesAt(events, (row) => pricesThen(deployment, row.context.data, row.blockNumber)) : undefined,
     [closed, events],
   );
   // The history's ends: a CDP's number is minted once, so a closed one has one
@@ -132,12 +140,12 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
   const wallet = view?.owner ?? null;
   const heading = (
     <DetailTopRow
-      session="polaris"
+      session={deployment.session}
       wallet={wallet}
       owner={{
         wallet,
         pending: t.loading,
-        wrap: view ? polarisOwnerWrap(view) : undefined,
+        wrap: view ? polarisOwnerWrap(deployment, view) : undefined,
         menuItems: polarisOwnerMenuItems(deployment, wallet),
         trail: polarisTrail(deployment, wallet),
         position: named,
@@ -171,6 +179,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
     liveWindow: { none: "The latest reading states what changed since the last event.", standard: "S106" },
     eventPage: (slot) =>
       polarisExplorer.eventPage({
+        deployment: deployment,
         ...slot,
         market,
         cdpId,
@@ -195,7 +204,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       pill={{ noun: named.noun }}
       menu={{
         leading: (close) => <CdpMenuRows v={view} close={close} />,
-        exports: polarisExports({
+        exports: polarisExports(deployment, {
           view,
           chain,
           livePending: !chainSettled,

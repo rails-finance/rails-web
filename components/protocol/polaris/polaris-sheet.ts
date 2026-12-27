@@ -17,6 +17,7 @@
 // stablecoin's price; a USDp is $1 in the feed (it prices pETH as the bonding
 // curve's rate times ETH/USD), a GOLDp is one ounce, priced by XAU/USD.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
@@ -38,7 +39,7 @@ import {
   type PolarisLedgerField,
 } from "@/lib/polaris/event-provenance";
 import { crPct1, polarisCrAtEvent, polarisCrReceipt, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
-import { PETH, POLARIS_CORE, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
+import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import {
   POLARIS_LIQ_CONSTANTS,
@@ -73,7 +74,7 @@ interface UnitPrice {
   words: string;
 }
 
-function unitPriceOf(ctx: PolarisContext): UnitPrice | null {
+function unitPriceOf(d: PolarisDeployment, ctx: PolarisContext): UnitPrice | null {
   const pa = ctx.priceAtBlock;
   if (!pa) return null;
   const stable = ctx.stableSymbol;
@@ -98,7 +99,7 @@ function unitPriceOf(ctx: PolarisContext): UnitPrice | null {
       kind: "chain",
       pclass: "oracle",
       note: "the XAU/USD medianiser at this block; the feed counts a GOLDp as one ounce of gold",
-      contract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
+      contract: { name: "Polaris XAU/USD Medianiser", address: d.contracts.core.xauUsdMedianiser },
     },
     words: "XAU/USD",
   };
@@ -107,6 +108,7 @@ function unitPriceOf(ctx: PolarisContext): UnitPrice | null {
 /** Polaris's sheet, or undefined for the events it cannot state (a
  *  transfer). */
 export function polarisSheet(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   coords: PolarisCoords,
   prev?: PolarisContext,
@@ -118,8 +120,8 @@ export function polarisSheet(
 
   const cfg = POLARIS_MARKET_CONFIG[ctx.market];
   const stable = ctx.stableSymbol;
-  const stableAddr = cfg.stable.address;
-  const manager = { name: `Polaris ${stable} CDPManager`, address: cfg.cdpManager };
+  const stableAddr = d.contracts.markets[ctx.market].stable;
+  const manager = { name: `Polaris ${stable} CDPManager`, address: d.contracts.markets[ctx.market].cdpManager };
   const isClose = ctx.eventType === "close";
   const isLiq = ctx.eventType === "liquidate";
   const fmtUnit = polarisValueFormat(ctx.market);
@@ -131,7 +133,7 @@ export function polarisSheet(
   const interest = num(ctx.accruedInterest);
 
   const pa = ctx.priceAtBlock;
-  const unit = unitPriceOf(ctx);
+  const unit = unitPriceOf(d, ctx);
   // The dollar prices as shown, each named with its block (ui-jobs 743).
   const prices = shownPricesOf(ctx);
   const prevPrices = prev ? shownPricesOf(prev) : null;
@@ -145,7 +147,7 @@ export function polarisSheet(
     return r ? { text: sheetUsd(n < 0 ? -r.usd : r.usd), info: r.prov, cents: n < 0 ? -r.usd : r.usd } : undefined;
   };
   // The previous event's prices, where the page hands it down and it read the feed.
-  const prevUnit = prev ? unitPriceOf(prev) : null;
+  const prevUnit = prev ? unitPriceOf(d, prev) : null;
   const prevPethUsd = prevPrices?.coll ?? null;
   const prevPethInput: ProvInput | null = prev?.priceAtBlock
     ? {
@@ -154,7 +156,7 @@ export function polarisSheet(
         kind: "chain",
         pclass: "oracle",
         note: "the market's price feed, previewPrice() at the previous event's block",
-        contract: { name: `Polaris ${stable} price feed`, address: cfg.priceFeed },
+        contract: { name: `Polaris ${stable} price feed`, address: d.contracts.markets[ctx.market].priceFeed },
       }
     : null;
   /** The change the prices made to a balance held between the two events. */
@@ -216,7 +218,7 @@ export function polarisSheet(
         kind: "chain",
         pclass: "oracle",
         note: "the market's price feed, previewPrice() at this block",
-        contract: { name: `Polaris ${stable} price feed`, address: cfg.priceFeed },
+        contract: { name: `Polaris ${stable} price feed`, address: d.contracts.markets[ctx.market].priceFeed },
       }
     : null;
 
@@ -261,8 +263,8 @@ export function polarisSheet(
       amount: {
         text: amountText(n, token),
         symbol: token === "coll" ? PETH.symbol : stable,
-        address: token === "coll" ? PETH.address : stableAddr,
-        info: ledgerFieldProv(field, coords, ctx.raw?.[field]),
+        address: token === "coll" ? d.contracts.tokens.peth : stableAddr,
+        info: ledgerFieldProv(d, field, coords, ctx.raw?.[field]),
         // The field's decimal string, as the grid and the explanation key it.
         value: chainTruthDeltaValue(Math.abs(num(v)), true, v),
       },
@@ -284,8 +286,8 @@ export function polarisSheet(
         amount: {
           text: fmtAmount(token)(num(v)),
           symbol: token === "coll" ? PETH.symbol : stable,
-          address: token === "coll" ? PETH.address : stableAddr,
-          info: liquidationFieldProv(f, coords, ctx.raw?.[f]),
+          address: token === "coll" ? d.contracts.tokens.peth : stableAddr,
+          info: liquidationFieldProv(d, f, coords, ctx.raw?.[f]),
           // The exact figure the head's legs register.
           value: formatExact(num(v)),
         },
@@ -306,8 +308,8 @@ export function polarisSheet(
             amount: {
               text: formatPeth(figures.leg),
               symbol: PETH.symbol,
-              address: PETH.address,
-              info: polarisPoolLegProv(ctx, coords),
+              address: d.contracts.tokens.peth,
+              info: polarisPoolLegProv(d, ctx, coords),
             },
             tip: W.tip_liq_coll_pool,
           }
@@ -335,8 +337,8 @@ export function polarisSheet(
       amount: {
         text: formatPeth(collBefore),
         symbol: PETH.symbol,
-        address: PETH.address,
-        info: beforeProv("coll", coords, ctx.raw?.collBefore),
+        address: d.contracts.tokens.peth,
+        info: beforeProv(d, "coll", coords, ctx.raw?.collBefore),
       },
       usd: prevPethUsd != null ? rowUsd(SHEET_WORDS.last, "coll", collBefore, "prev") : undefined,
       tip: W.tip_coll_last,
@@ -355,8 +357,8 @@ export function polarisSheet(
             amount: {
               text: formatPeth(collBefore),
               symbol: PETH.symbol,
-              address: PETH.address,
-              info: beforeProv("coll", coords, ctx.raw?.collBefore),
+              address: d.contracts.tokens.peth,
+              info: beforeProv(d, "coll", coords, ctx.raw?.collBefore),
             },
             usd: usdOf(SHEET_WORDS.before, "coll", collBefore),
             tip: W.tip_coll_before,
@@ -370,7 +372,7 @@ export function polarisSheet(
           {
             text: "$0",
             cents: 0,
-            info: ledgerFieldProv("newColl", coords, ctx.raw?.newColl),
+            info: ledgerFieldProv(d, "newColl", coords, ctx.raw?.newColl),
             value: "0",
             symbol: PETH.symbol,
           }
@@ -378,8 +380,8 @@ export function polarisSheet(
     totalAmount: {
       text: formatPeth(collAfter),
       symbol: PETH.symbol,
-      address: PETH.address,
-      info: ledgerFieldProv("newColl", coords, ctx.raw?.newColl),
+      address: d.contracts.tokens.peth,
+      info: ledgerFieldProv(d, "newColl", coords, ctx.raw?.newColl),
     },
     totalTip: W.tip_coll_total,
   };
@@ -399,12 +401,12 @@ export function polarisSheet(
     symbol: PETH.symbol,
     info:
       escrowMove === "sent"
-        ? gasCompEscrowProv(coords)
+        ? gasCompEscrowProv(d, coords)
         : escrowMove === "returned"
-          ? gasCompReturnProv(coords)
+          ? gasCompReturnProv(d, coords)
           : escrowMove === "paid"
-            ? liquidationFieldProv("flatComp", coords, ctx.raw?.flatComp)
-            : gasCompHeldProv(coords),
+            ? liquidationFieldProv(d, "flatComp", coords, ctx.raw?.flatComp)
+            : gasCompHeldProv(d, coords),
     usd: usdOf("The gas compensation escrow", "coll", escrowShown),
     tip: W.tip_escrow_note,
   });
@@ -438,7 +440,7 @@ export function polarisSheet(
         text: formatNumber(debtBefore),
         symbol: stable,
         address: stableAddr,
-        info: beforeProv("debt", coords, ctx.raw?.debtBefore),
+        info: beforeProv(d, "debt", coords, ctx.raw?.debtBefore),
       },
       // A USDp is $1 in the feed at any block; a GOLDp at the previous event's XAU/USD.
       usd:
@@ -465,7 +467,7 @@ export function polarisSheet(
               text: formatNumber(interest),
               symbol: stable,
               address: stableAddr,
-              info: ledgerFieldProv("accruedInterest", coords, ctx.raw?.accruedInterest),
+              info: ledgerFieldProv(d, "accruedInterest", coords, ctx.raw?.accruedInterest),
               value: formatNumber(interest),
             },
             usd: interestUsd,
@@ -503,7 +505,7 @@ export function polarisSheet(
         ? {
             text: "$0",
             cents: 0,
-            info: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt),
+            info: ledgerFieldProv(d, "newDebt", coords, ctx.raw?.newDebt),
             value: "0",
             symbol: stable,
           }
@@ -512,7 +514,7 @@ export function polarisSheet(
       text: formatNumber(debtAfter),
       symbol: stable,
       address: stableAddr,
-      info: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt),
+      info: ledgerFieldProv(d, "newDebt", coords, ctx.raw?.newDebt),
     },
     totalTip: W.tip_debt_total,
   };
@@ -522,12 +524,12 @@ export function polarisSheet(
   const pts = (a: number) => `${a.toFixed(2)} pts`;
   const mcr = POLARIS_LIQ_CONSTANTS.mcr;
   const open = !isClose && debtAfter > 0 && collAfter > 0;
-  const crReceipt = cr ? polarisCrReceipt(ctx, coords, cr) : null;
+  const crReceipt = cr ? polarisCrReceipt(d, ctx, coords, cr) : null;
   const crChange =
     cr && crReceipt && cr.source === "formula" && cr.beforePct != null
       ? {
           text: changeText(cr.pct - cr.beforePct, pts),
-          info: crChangeAtEventProv(coords),
+          info: crChangeAtEventProv(d, coords),
         }
       : null;
   const liqPrice = open ? (debtAfter * mcr.fraction) / collAfter : null;
@@ -601,7 +603,7 @@ export function polarisSheet(
       tip: W.tip_primary_rate,
       value:
         rateText != null
-          ? { text: rateText, info: rateInForceProv(coords, ctx.raw?.primaryRate), value: rateText }
+          ? { text: rateText, info: rateInForceProv(d, coords, ctx.raw?.primaryRate), value: rateText }
           : { none: W.sheet_no_rate },
       change:
         ctx.primaryRate != null && prev?.primaryRate != null
@@ -623,7 +625,7 @@ export function polarisSheet(
       value: { none: W.sheet_not_read },
     },
   ];
-  const params = polarisParamStats(coords);
+  const params = polarisParamStats(d, coords);
 
   return {
     sides: [collSide, debtSide],
@@ -638,11 +640,11 @@ export function polarisSheet(
 /** The market's parameters under Limits with the breakdown on: the
  *  minimum ratio and the Earn Pool's penalty, constants of
  *  the deployment. The written rows and the live window's row share them. */
-export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
+export function polarisParamStats(d: PolarisDeployment, coords: PolarisCoords): SheetStat[] {
   const mcr = POLARIS_LIQ_CONSTANTS.mcr;
   const manager = {
     name: `Polaris ${POLARIS_MARKET_CONFIG[coords.market].stable.symbol} CDPManager`,
-    address: POLARIS_MARKET_CONFIG[coords.market].cdpManager,
+    address: d.contracts.markets[coords.market].cdpManager,
   };
   const mcrProv: Provenance = {
     kind: "chain",
@@ -669,7 +671,7 @@ export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
       tip: W.tip_liquidation_penalty,
       value: {
         text: sp.label,
-        info: liqPenaltyConstantProv(coords, "sp", {
+        info: liqPenaltyConstantProv(d, coords, "sp", {
           fn: sp.fn,
           value: sp.label,
           raw: sp.raw,

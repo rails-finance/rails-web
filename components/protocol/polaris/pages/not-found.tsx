@@ -17,7 +17,7 @@ const bodyFor = (record: PolarisDeployment | null, body: (d: PolarisDeployment) 
 export const pethNotFound = (record: PolarisDeployment | null) =>
   bodyFor(record, (d) => (
     <RouteNotFound
-      session="polaris"
+      session={d.session}
       heading="Not a pETH account"
       backHref={d.basePath}
       backLabel="Browse Polaris positions"
@@ -30,7 +30,7 @@ export const pethNotFound = (record: PolarisDeployment | null) =>
 export const mapNotFound = (record: PolarisDeployment | null) =>
   bodyFor(record, (d) => (
     <RouteNotFound
-      session="polaris"
+      session={d.session}
       heading="Not a Polaris map"
       backHref={d.basePath}
       backLabel="Browse Polaris positions"
@@ -43,7 +43,7 @@ export const mapNotFound = (record: PolarisDeployment | null) =>
 export const depositNotFound = (record: PolarisDeployment | null) =>
   bodyFor(record, (d) => (
     <RouteNotFound
-      session="polaris"
+      session={d.session}
       heading="Not a deposit"
       backHref={polarisPaths(d).deposits}
       backLabel="Browse Earn Pool deposits"
@@ -57,7 +57,7 @@ export const depositNotFound = (record: PolarisDeployment | null) =>
 export const loanNotFound = (record: PolarisDeployment | null) =>
   bodyFor(record, (d) => (
     <RouteNotFound
-      session="polaris"
+      session={d.session}
       heading="Not a loan"
       backHref={polarisPaths(d).loans}
       backLabel="Browse Floor Loans"
@@ -78,7 +78,7 @@ export const loanNotFound = (record: PolarisDeployment | null) =>
 export const cdpNotFound = (record: PolarisDeployment | null) =>
   bodyFor(record, (d) => (
     <RouteNotFound
-      session="polaris"
+      session={d.session}
       heading="Not a position"
       backHref={d.basePath}
       backLabel="Browse Polaris positions"

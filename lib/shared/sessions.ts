@@ -76,6 +76,8 @@ export type SessionProtocol =
   | "frankencoin"
   | "llamalend"
   | "polaris"
+  // The testnet that replaces it, at `/sepolia/polaris-testnet`.
+  | "polaris-testnet"
   // Yearn V3, at `/ethereum/yearn`. The first subject here whose WHOLE PRODUCT
   // is vaults, so the explorer's roster is the vault directory and there is no
   // position listing beside it (rails-ops decision 0027 point 2). Yearn V2 is

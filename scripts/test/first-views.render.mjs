@@ -68,11 +68,13 @@ const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
 const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
 const { ctokenEndedInLiquidation, ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
+const { PolarisDeploymentProvider } = await import("@/components/protocol/polaris/polaris-deployment");
 const { PolarisFirstView } = await import("@/components/protocol/polaris/polaris-first-view");
 const { PolarisPositionNotice } = await import("@/components/protocol/polaris/polaris-position-notice");
 const { mergeChainAndSummary, viewFromChain, viewFromSummary } = await import(
   "@/components/protocol/polaris/polaris-position-card"
 );
+const { POLARIS_2026_08 } = await import("@/lib/polaris/deployments");
 const { polarisLifetime } = await import("@/lib/polaris/economics");
 const { readPolarisPageFixture } = await import("@/lib/polaris/position-page-fixture");
 const { buildPolarisTimeline } = await import("@/lib/sources/api/polaris-timeline");
@@ -608,13 +610,17 @@ const morphoLedger = (read) =>
     ),
   );
 
+const onPolaris = (C) => (props) => h(PolarisDeploymentProvider, { apiId: POLARIS_2026_08.apiId }, h(C, props));
+
 // The Polaris CDPs saved for the page's own fixtures, by name.
 const polaris = async (fixture, market, id, wait = false) => {
   const saved = await readPolarisPageFixture(`scripts/fixtures/polaris-position-page/${fixture}.json`, market, id);
-  const { events } = buildPolarisTimeline(saved.rows, market, id, saved.totalEvents);
+  const { events } = buildPolarisTimeline(POLARIS_2026_08, saved.rows, market, id, saved.totalEvents);
   const chain = wait ? null : saved.chain;
   const summary = polarisSummaryFromEvents(market, id, events);
-  const v = chain ? mergeChainAndSummary(viewFromChain(chain), summary) : viewFromSummary(summary);
+  const v = chain
+    ? mergeChainAndSummary(viewFromChain(POLARIS_2026_08, chain), summary)
+    : viewFromSummary(POLARIS_2026_08, summary);
   // What the page's hook takes from the liquidation's row.
   const seized = events.find((e) => Number(e.context.data.collSurplus) > 0);
   if (seized) {
@@ -623,7 +629,7 @@ const polaris = async (fixture, market, id, wait = false) => {
   }
   const shared = { v, chain, chainSettled: !wait };
   const view = draw(
-    h(PolarisFirstView, {
+    h(onPolaris(PolarisFirstView), {
       ...shared,
       lifetime: polarisLifetime(events),
       againstHolding: null,
@@ -632,7 +638,7 @@ const polaris = async (fixture, market, id, wait = false) => {
       menu: null,
     }),
   );
-  return { ...view, notice: draw(h(PolarisPositionNotice, { ...shared, late: false })).text };
+  return { ...view, notice: draw(h(onPolaris(PolarisPositionNotice), { ...shared, late: false })).text };
 };
 
 // A SparkLend account opened, emptied, then touched again two days on with

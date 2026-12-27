@@ -34,7 +34,7 @@ export const mapPage = (record: PolarisDeployment | null) =>
       const { address: raw } = await params;
       const address = pethAddressForMetadata(raw);
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: address ? `${address.slice(0, 6)}…${address.slice(-4)}` : decodeURIComponent(raw),
         noun: "Polaris map",
         canonicalPath: polarisMapHref(d, address ?? decodeURIComponent(raw)),
@@ -44,9 +44,9 @@ export const mapPage = (record: PolarisDeployment | null) =>
 
     /** The assets the focus gate reads, as the pETH account page's. */
     const KEYS = [
-      assetKey(POLARIS_CHAIN_ID, PETH.address),
-      assetKey(POLARIS_CHAIN_ID, FPETH.address),
-      assetKey(POLARIS_CHAIN_ID, POLARIS_WETH.address),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.peth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.fpeth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.weth),
     ];
 
     async function Page({ params, searchParams }: Props) {

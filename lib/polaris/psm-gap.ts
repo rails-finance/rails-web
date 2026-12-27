@@ -11,6 +11,7 @@
 // is re-set at every PSM mint and redemption. The mints and redemptions one by
 // one are not served to this page.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { BaseActivityEvent, PolarisContext } from "@/lib/shared/types/event-shape";
 import type { MarketNotePoint, PsmGapNote } from "@/lib/shared/market-note";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
@@ -36,7 +37,11 @@ const point = (e: PolarisRow): MarketNotePoint => ({
 
 /** One row per touch that wrote a PSM share, spanning the gap from the
  *  previous touch. `events` in any order. */
-export function polarisPsmGapNotes(events: readonly BaseActivityEvent[], cdpId: string): PsmGapNote[] {
+export function polarisPsmGapNotes(
+  d: PolarisDeployment,
+  events: readonly BaseActivityEvent[],
+  cdpId: string,
+): PsmGapNote[] {
   const touches = events
     .filter(isPolaris)
     .filter((e) => e.context.data.eventType !== "transfer")
@@ -45,30 +50,31 @@ export function polarisPsmGapNotes(events: readonly BaseActivityEvent[], cdpId: 
   for (let i = 1; i < touches.length; i++) {
     const a = touches[i - 1];
     const b = touches[i];
-    const d = b.context.data;
-    const coll = num(d.mintRedeemCollGain);
-    const debt = num(d.mintRedeemDebtGain);
+    const log = b.context.data;
+    const coll = num(log.mintRedeemCollGain);
+    const debt = num(log.mintRedeemDebtGain);
     if (coll === 0 && debt === 0) continue;
     const from = a.context.data.rateSet?.ordinal;
-    const to = d.rateSet?.ordinal;
-    const cfg = POLARIS_MARKET_CONFIG[d.market];
+    const to = log.rateSet?.ordinal;
+    const cfg = POLARIS_MARKET_CONFIG[log.market];
     out.push({
       kind: "psm-gap",
-      id: `psm-gap:${d.market}:${a.blockNumber}-${b.blockNumber}`,
-      marketSymbol: d.stableSymbol,
-      marketAddress: cfg.stable.address,
-      unitLabel: d.stableSymbol,
+      deployment: d.apiId,
+      id: `psm-gap:${log.market}:${a.blockNumber}-${b.blockNumber}`,
+      marketSymbol: log.stableSymbol,
+      marketAddress: d.contracts.markets[log.market].stable,
+      unitLabel: log.stableSymbol,
       from: point(a),
       to: point(b),
-      market: d.market,
+      market: log.market,
       cdpId,
       trades: from != null && to != null && to >= from ? to - from : null,
       ordinals: from != null && to != null && to >= from ? [from, to] : null,
       collShare: coll,
       debtShare: debt,
-      collShareRaw: d.raw?.mintRedeemCollGain ?? undefined,
-      debtShareRaw: d.raw?.mintRedeemDebtGain ?? undefined,
-      priceAtTouch: d.priceAtBlock?.pethInDebt ?? null,
+      collShareRaw: log.raw?.mintRedeemCollGain ?? undefined,
+      debtShareRaw: log.raw?.mintRedeemDebtGain ?? undefined,
+      priceAtTouch: log.priceAtBlock?.pethInDebt ?? null,
     });
   }
   return out;

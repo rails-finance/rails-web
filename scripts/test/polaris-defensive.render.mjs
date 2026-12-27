@@ -5,7 +5,7 @@
 import { createElement as h } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import {
   PolarisPositionCard,
   viewFromChain,
@@ -33,8 +33,8 @@ const render = (el) =>
     ),
   );
 
-const detail = viewFromChain(DEFENSIVE_CHAIN);
-const row = viewFromSummary(DEFENSIVE_SUMMARY, DEFENSIVE_BOARD);
+const detail = viewFromChain(POLARIS_2026_08, DEFENSIVE_CHAIN);
+const row = viewFromSummary(POLARIS_2026_08, DEFENSIVE_SUMMARY, DEFENSIVE_BOARD);
 
 process.stdout.write(
   JSON.stringify({
@@ -46,7 +46,7 @@ process.stdout.write(
     markets: render(
       h(PolarisMarketsView, { deployment: POLARIS_2026_08, chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK }),
     ),
-    markdown: polarisPositionToMarkdown({
+    markdown: polarisPositionToMarkdown(POLARIS_2026_08, {
       view: detail,
       chain: DEFENSIVE_CHAIN,
       events: [],
@@ -60,7 +60,7 @@ process.stdout.write(
         book: DEFENSIVE_BOOK,
       }),
     ),
-    markdownNoMcr: polarisPositionToMarkdown({
+    markdownNoMcr: polarisPositionToMarkdown(POLARIS_2026_08, {
       view: { ...detail, mcr: 0 },
       chain: { ...DEFENSIVE_CHAIN, mcr: 0 },
       events: [],
@@ -79,12 +79,12 @@ process.stdout.write(
         defensiveMcr: null,
         price: { ...DEFENSIVE_CHAIN.price, curve: null, ethUsd: null, pethUsd: null },
       };
-      const view = viewFromChain(chain);
+      const view = viewFromChain(POLARIS_2026_08, chain);
       return {
         collUsd: view.collUsd,
         card: render(h(PolarisPositionCard, { v: view, exports: null })),
         notice: render(h(PolarisPositionNotice, { v: view, chain, chainSettled: true, late: false })),
-        markdown: polarisPositionToMarkdown({
+        markdown: polarisPositionToMarkdown(POLARIS_2026_08, {
           view,
           chain,
           events: [],
@@ -95,14 +95,19 @@ process.stdout.write(
     // The feed's price failed; the curve's and ETH's answered.
     noFeed: (() => {
       const chain = { ...DEFENSIVE_CHAIN, price: { ...DEFENSIVE_CHAIN.price, pethInDebt: null } };
-      const view = viewFromChain(chain);
+      const view = viewFromChain(POLARIS_2026_08, chain);
       return {
         collUsd: view.collUsd,
         equity: view.equity,
-        markdown: polarisPositionToMarkdown({ view, chain, events: [], generatedAt: new Date(Date.UTC(2026, 11, 10)) }),
+        markdown: polarisPositionToMarkdown(POLARIS_2026_08, {
+          view,
+          chain,
+          events: [],
+          generatedAt: new Date(Date.UTC(2026, 11, 10)),
+        }),
       };
     })(),
-    mcrReceipt: liveMcrProv(true, "usdp"),
-    modeReceipt: liveModeProv("usdp"),
+    mcrReceipt: liveMcrProv(POLARIS_2026_08, true, "usdp"),
+    modeReceipt: liveModeProv(POLARIS_2026_08, "usdp"),
   }),
 );

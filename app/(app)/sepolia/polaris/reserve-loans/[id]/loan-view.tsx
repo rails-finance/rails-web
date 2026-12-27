@@ -93,7 +93,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   useEffect(() => {
     let cancelled = false;
     fetchPolarisLoanChain(deployment, loanId)
-      .then((c) => !cancelled && !c.chainStale && setChain(c))
+      .then((c) => !cancelled && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
@@ -134,7 +134,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   }, [deployment]);
   const flowsReady = data != null && chainSettled && nowSec != null && floorDays !== undefined;
   const flows = useMemo(
-    () => (flowsReady && nowSec != null ? loanFlows(touches, { open, chain, nowSec, floorDays }) : null),
+    () => (flowsReady && nowSec != null ? loanFlows(deployment, touches, { open, chain, nowSec, floorDays }) : null),
     [flowsReady, touches, open, chain, nowSec, floorDays],
   );
   const flowFocus = useFlowFocusValue(useFlowFocusRoot(flows?.focus ?? NO_FOCUS), flows?.timeline ?? null);
@@ -146,12 +146,12 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
       ? [
           {
             symbol: FPETH.symbol,
-            address: FPETH.address,
+            address: deployment.contracts.tokens.fpeth,
             price: floor,
             unit: "WETH",
             label: `${FPETH.symbol} at the floor`,
             triggerLabel: FPETH.symbol,
-            info: loanLiveProv("floor"),
+            info: loanLiveProv(deployment, "floor"),
           },
         ]
       : [];
@@ -160,7 +160,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   const rowById = useMemo(() => new Map(touches.map((r) => [r.event_key, r])), [touches]);
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-loan-${loanId}`,
+    storageKey: `${deployment.session}-loan-${loanId}`,
     protocolKey: "polaris-loan",
   });
   const previousOf = useMemo(() => {
@@ -192,7 +192,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
         <div className="py-8 space-y-6">
           <DetailTopRow
             closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="polaris"
+            session={deployment.session}
             wallet={holder}
             owner={{
               wallet: holder,
@@ -212,7 +212,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
               ),
               wrap: chain?.owner
                 ? (pill) => (
-                    <Prov info={loanLiveProv("owner")} value={chain.owner ?? undefined}>
+                    <Prov info={loanLiveProv(deployment, "owner")} value={chain.owner ?? undefined}>
                       {pill}
                     </Prov>
                   )

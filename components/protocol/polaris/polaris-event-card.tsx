@@ -13,6 +13,7 @@
 // off-page left and the protocol is the card column, so deposit and repay point
 // right and withdraw and borrow point left, as in the other CDP explorers.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useContext, useMemo } from "react";
 import type { BaseActivityEvent, PolarisContext } from "@/lib/shared/types/event-shape";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
@@ -58,12 +59,13 @@ const num = (s?: string): number => {
 };
 
 export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, holder }: PolarisEventCardProps) {
+  const deployment = usePolarisDeployment();
   const ctx = event.context.data;
   const coords = polarisEchoCoords(ctx, event.txHash, event.blockNumber);
   const sentByOther = polarisSentByOther(ctx, holder);
   const prose = polarisEventProse({ ctx, sentByOther });
   const stable = ctx.stableSymbol;
-  const stableAddr = POLARIS_MARKET_CONFIG[ctx.market].stable.address;
+  const stableAddr = deployment.contracts.markets[ctx.market].stable;
 
   const dColl = num(ctx.collChange);
   const dDebt = num(ctx.debtChange);
@@ -80,7 +82,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
       kind: "coll",
       row: {
         symbol: PETH.symbol,
-        address: PETH.address,
+        address: deployment.contracts.tokens.peth,
         // A deposit moves pETH into the protocol; a withdrawal out to the wallet.
         direction: dColl > 0 ? "right" : "left",
         value: Math.abs(dColl),
@@ -112,7 +114,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
       kind: "escrow",
       row: {
         symbol: PETH.symbol,
-        address: PETH.address,
+        address: deployment.contracts.tokens.peth,
         direction: ctx.eventType === "open" ? "right" : "left",
         value: amount,
         verb: ctx.eventType === "open" ? POLARIS_WORDS.spine_escrow_sent : POLARIS_WORDS.spine_escrow_returned,
@@ -133,7 +135,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
 
   // A liquidation's seizure on the spine: the pETH taken below the debt the
   // pool cleared. The surplus stays with the owner and the head states it.
-  const warningLegs = polarisLiquidationDeltas(ctx, coords)
+  const warningLegs = polarisLiquidationDeltas(deployment, ctx, coords)
     .filter((d) => !d.noSpineCounterpart)
     .map((d) => ({
       label: d.label,
@@ -161,10 +163,11 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
   );
   // The event page draws the claimable surplus beside its title.
   const onPage = useContext(EventPageContext) != null;
-  const head = polarisHeadSpec(ctx, coords, onPage ? "title" : "row", holder);
+  const head = polarisHeadSpec(deployment, ctx, coords, onPage ? "title" : "row", holder);
   // The Collateral and Debt cells open into their ledgers where the page ties
   // its timeline to the Lifetime flows panel.
   const body = polarisEventBody(
+    deployment,
     ctx,
     coords,
     useFlowFocus() != null,
@@ -221,7 +224,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
       ),
       first:
         prose.L4.length > 0 ? (
-          <PolarisExplainerTeaser prose={prose} echo={(key) => polarisEchoFor(key, ctx, coords)} />
+          <PolarisExplainerTeaser prose={prose} echo={(key) => polarisEchoFor(deployment, key, ctx, coords)} />
         ) : undefined,
       grouped: isGroupedExplanation(prose),
     },

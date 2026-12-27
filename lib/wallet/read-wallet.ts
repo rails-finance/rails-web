@@ -81,6 +81,7 @@ import {
 import { CHAINS, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { countsOf, summaryPositions, trailWithVisited } from "@/lib/wallet/trail-counts";
 import { publicErrorMessage } from "@/lib/api/public-error";
+import { POLARIS_DEPLOYMENTS, POLARIS_LISTED } from "@/lib/polaris/deployments";
 import { explorerName, PROTOCOLS } from "@/lib/shared/protocols";
 import { LIQUIDITY_SOURCES } from "@/lib/wallet/liquidity/sources";
 import { LIQUIDITY_PRESENCE } from "@/lib/wallet/presence-checks";
@@ -190,9 +191,12 @@ const shownSlug = (slug: string): boolean => Object.values(CHAINS).some((c) => c
 const WALLET_CHAINS: readonly string[] = ["ethereum", "base", "arbitrum", "sepolia"].filter(shownSlug);
 
 /** Whether the page shows a stored row: one on a chain it reads, and not one a module of an
- *  unlaunched explorer takes (its chain and family). */
+ *  unlaunched explorer takes (its chain and family). No module takes the rows of a Polaris
+ *  testnet the site does not list, so they are named by their family. */
 export const rowOnWallet = (r: WalletSummaryRow, hidden: FamilyModule[] = hiddenModules()): boolean =>
-  WALLET_CHAINS.includes(r.chain) && !hidden.some((f) => takesRow(f, r));
+  WALLET_CHAINS.includes(r.chain) &&
+  !POLARIS_DEPLOYMENTS.some((d) => d !== POLARIS_LISTED && d.session === r.family) &&
+  !hidden.some((f) => takesRow(f, r));
 
 /** The families read at visit, with no store (lib/wallet/families/visit.ts),
  *  in the decision's order. Each makes no call while its explorer is

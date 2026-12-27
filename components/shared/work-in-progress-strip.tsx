@@ -38,7 +38,8 @@ function coverageChain(pathname: string | null): ChainId | undefined {
  *  and there is no strip to draw. */
 export function unlaunchedSubject(pathname: string | null): { subject: string } | undefined {
   const entry = protocolForPathname(pathname);
-  if (entry) return entry.unlaunched ? { subject: explorerName(entry) } : undefined;
+  // A closed explorer off the lists is finished; its line says it closed.
+  if (entry) return entry.unlaunched && !entry.lifecycle ? { subject: explorerName(entry) } : undefined;
   const chainId = coverageChain(pathname);
   if (chainId !== undefined && !isLaunchedChain(chainId)) return { subject: `${CHAINS[chainId].name} coverage` };
   return undefined;

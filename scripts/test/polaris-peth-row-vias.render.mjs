@@ -103,45 +103,50 @@ const stakeShares = legs.stake.lines.find((l) => l.log_index == null);
 
 const via = {
   // The card's ledger sums.
-  sumEthIn: pethLedgerSumProv("ethIn", "12003300").via,
-  sumEthOut: pethLedgerSumProv("ethOut", "12003300").via,
-  sumCurveFees: pethLedgerSumProv("curveFees", "12003300").via,
-  sumEthInUnchecked: pethLedgerSumProv("ethIn", null, true).via,
+  sumEthIn: pethLedgerSumProv(POLARIS_2026_08, "ethIn", "12003300").via,
+  sumEthOut: pethLedgerSumProv(POLARIS_2026_08, "ethOut", "12003300").via,
+  sumCurveFees: pethLedgerSumProv(POLARIS_2026_08, "curveFees", "12003300").via,
+  sumEthInUnchecked: pethLedgerSumProv(POLARIS_2026_08, "ethIn", null, true).via,
   // A row's lines.
-  lineTransfer: pethLineProv(curveBuy, curveBuy.lines[0], "pETH").via,
-  lineZapStored: pethLineProv(legs.zapBuy, legs.zapBuy.lines[0], "pETH").via,
-  lineEthLegPaid: pethLineProv(legs.zapBuy, leg(legs.zapBuy, "eth_leg"), "WETH").via,
-  lineEthLegReceived: pethLineProv(legs.zapBuy, { ...leg(legs.zapBuy, "eth_leg"), direction: "in" }, "WETH").via,
-  lineSwapLegReceived: pethLineProv(legs.swapLeg, leg(legs.swapLeg, "swap_leg"), "USDp").via,
-  lineFallbackIn: pethLineProv(legs.zapBuy, fallbackIn, "pETH").via,
-  lineFallbackOut: pethLineProv(legs.zapBuy, fallbackOut, "pETH").via,
-  lineNoIndexNotZap: pethLineProv(legs.stake, stakeShares, "svpETH").via,
-  lineLiquidated: pethLineProv(liquidated, liquidatedLine, "pETH").via,
+  lineTransfer: pethLineProv(POLARIS_2026_08, curveBuy, curveBuy.lines[0], "pETH").via,
+  lineZapStored: pethLineProv(POLARIS_2026_08, legs.zapBuy, legs.zapBuy.lines[0], "pETH").via,
+  lineEthLegPaid: pethLineProv(POLARIS_2026_08, legs.zapBuy, leg(legs.zapBuy, "eth_leg"), "WETH").via,
+  lineEthLegReceived: pethLineProv(
+    POLARIS_2026_08,
+    legs.zapBuy,
+    { ...leg(legs.zapBuy, "eth_leg"), direction: "in" },
+    "WETH",
+  ).via,
+  lineSwapLegReceived: pethLineProv(POLARIS_2026_08, legs.swapLeg, leg(legs.swapLeg, "swap_leg"), "USDp").via,
+  lineFallbackIn: pethLineProv(POLARIS_2026_08, legs.zapBuy, fallbackIn, "pETH").via,
+  lineFallbackOut: pethLineProv(POLARIS_2026_08, legs.zapBuy, fallbackOut, "pETH").via,
+  lineNoIndexNotZap: pethLineProv(POLARIS_2026_08, legs.stake, stakeShares, "svpETH").via,
+  lineLiquidated: pethLineProv(POLARIS_2026_08, liquidated, liquidatedLine, "pETH").via,
   liquidation: pethLiquidationProv(liquidated, liquidatedLine).via,
   // A row's ETH figures.
-  ethInCurve: pethRowEthProv(curveBuy, "ethIn").via,
-  feeCurveBuy: pethRowEthProv(curveBuy, "fee").via,
-  ethOutCurve: pethRowEthProv(curveSell, "ethOut").via,
-  feeCurveSell: pethRowEthProv(curveSell, "fee").via,
-  ethInZap: pethRowEthProv(legs.zapBuy, "ethIn").via,
-  feeZap: pethRowEthProv(legs.zapBuy, "fee").via,
-  ethInFpBuy: pethRowEthProv(fpBuy, "ethIn").via,
-  ethOutFpRedeem: pethRowEthProv(fpRedeem, "ethOut").via,
-  ethInCurveAndZap: pethRowEthProv(curveAndZap, "ethIn").via,
-  ethInAllThree: pethRowEthProv(allThree, "ethIn").via,
-  ethOutNone: pethRowEthProv(curveBuy, "ethOut").via,
-  ethInShape2Uncounted: pethRowEthProv(shape2CurveUncounted, "ethIn").via,
-  ethInShape2Counted: pethRowEthProv(shape2ZapCounted, "ethIn").via,
+  ethInCurve: pethRowEthProv(POLARIS_2026_08, curveBuy, "ethIn").via,
+  feeCurveBuy: pethRowEthProv(POLARIS_2026_08, curveBuy, "fee").via,
+  ethOutCurve: pethRowEthProv(POLARIS_2026_08, curveSell, "ethOut").via,
+  feeCurveSell: pethRowEthProv(POLARIS_2026_08, curveSell, "fee").via,
+  ethInZap: pethRowEthProv(POLARIS_2026_08, legs.zapBuy, "ethIn").via,
+  feeZap: pethRowEthProv(POLARIS_2026_08, legs.zapBuy, "fee").via,
+  ethInFpBuy: pethRowEthProv(POLARIS_2026_08, fpBuy, "ethIn").via,
+  ethOutFpRedeem: pethRowEthProv(POLARIS_2026_08, fpRedeem, "ethOut").via,
+  ethInCurveAndZap: pethRowEthProv(POLARIS_2026_08, curveAndZap, "ethIn").via,
+  ethInAllThree: pethRowEthProv(POLARIS_2026_08, allThree, "ethIn").via,
+  ethOutNone: pethRowEthProv(POLARIS_2026_08, curveBuy, "ethOut").via,
+  ethInShape2Uncounted: pethRowEthProv(POLARIS_2026_08, shape2CurveUncounted, "ethIn").via,
+  ethInShape2Counted: pethRowEthProv(POLARIS_2026_08, shape2ZapCounted, "ethIn").via,
   // A row's price.
-  priceCurveBuy: pethRowPriceProv(curveBuy).via,
-  priceCurveSell: pethRowPriceProv(curveSell).via,
-  priceZap: pethRowPriceProv(legs.zapBuy).via,
+  priceCurveBuy: pethRowPriceProv(POLARIS_2026_08, curveBuy).via,
+  priceCurveSell: pethRowPriceProv(POLARIS_2026_08, curveSell).via,
+  priceZap: pethRowPriceProv(POLARIS_2026_08, legs.zapBuy).via,
   // A row's valuations at its block.
-  valuedUsdpMint: pethRowValuationProv(psmMint, "eth").via,
-  valuedGoldpMint: pethRowValuationProv(goldpMint, "eth").via,
-  valuedPolar: pethRowValuationProv(polar, "eth").via,
-  valuedArrivalSpot: pethRowValuationProv(arrival, "spot").via,
-  valuedArrivalFloor: pethRowValuationProv(arrival, "floor").via,
+  valuedUsdpMint: pethRowValuationProv(POLARIS_2026_08, psmMint, "eth").via,
+  valuedGoldpMint: pethRowValuationProv(POLARIS_2026_08, goldpMint, "eth").via,
+  valuedPolar: pethRowValuationProv(POLARIS_2026_08, polar, "eth").via,
+  valuedArrivalSpot: pethRowValuationProv(POLARIS_2026_08, arrival, "spot").via,
+  valuedArrivalFloor: pethRowValuationProv(POLARIS_2026_08, arrival, "floor").via,
 };
 const blocks = {
   psmMint: psmMint.block_number,
@@ -173,12 +178,12 @@ const sweepRows = {
   shape2ZapCounted,
 };
 for (const [k, r] of Object.entries(sweepRows)) {
-  walk(pethLineCells(r), `${k}.cells`, new Set());
+  walk(pethLineCells(POLARIS_2026_08, r), `${k}.cells`, new Set());
   walk(pethSpineTokens(POLARIS_2026_08, r), `${k}.spine`, new Set());
-  walk(polarisPethSheet(r), `${k}.sheet`, new Set());
+  walk(polarisPethSheet(POLARIS_2026_08, r), `${k}.sheet`, new Set());
 }
 // The Swap router buy's sheet: its balances, its figures to date and this row's change.
-const sheet = polarisPethSheet(legs.zapBuy);
+const sheet = polarisPethSheet(POLARIS_2026_08, legs.zapBuy);
 const sheetVias = {
   before: sheet?.sides[0]?.before.amount.info?.via,
   after: sheet?.sides[0]?.totalAmount.info?.via,

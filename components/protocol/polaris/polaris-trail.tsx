@@ -8,11 +8,12 @@
 // protocol menu leads with the Polaris map of the whole wallet. A failed
 // read draws no trail.
 
+import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { Map as MapIcon } from "lucide-react";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
 import type { WalletCounts, WalletCountsPosition } from "@/lib/wallet/summary-counts";
-import { isPolarisProtocolAddress, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -57,12 +58,12 @@ export function polarisTrailPositions(
 ): WalletCountsPosition[] | null {
   if (!counts) return null;
   const w = wallet.toLowerCase();
-  const account: WalletCountsPosition[] = isPolarisProtocolAddress(w)
+  const account: WalletCountsPosition[] = isPolarisProtocolAddress(d.contracts, w)
     ? []
     : [
         {
           chain: "sepolia",
-          family: "polaris",
+          family: d.session,
           positionId: `peth:${w}`,
           status: "open",
           href: polarisPethAccountHref(d, w),
@@ -71,7 +72,7 @@ export function polarisTrailPositions(
         },
       ];
   const rows = (counts?.uncounted ?? [])
-    .filter((p) => p.chain === "sepolia" && p.family === "polaris" && p.href)
+    .filter((p) => p.chain === "sepolia" && p.family === d.session && p.href)
     .map((p) => ({ p, row: polarisTrailRow(d, p.href!) }))
     .filter((x): x is { p: WalletCountsPosition; row: NonNullable<typeof x.row> } => x.row != null)
     .sort(
@@ -94,7 +95,7 @@ export function polarisTrail(d: PolarisDeployment, wallet: string | null | undef
     input = {
       positions: (counts) => polarisTrailPositions(d, w, counts),
       map: {
-        family: "polaris",
+        family: d.session,
         title: POLARIS_MAP_MENU.title,
         href: polarisMapHref(d, w),
         icon: <MapIcon size={14} />,

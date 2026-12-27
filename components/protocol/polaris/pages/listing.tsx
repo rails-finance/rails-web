@@ -47,7 +47,7 @@ export const listingPage = (record: PolarisDeployment | null) =>
       if (ownerEns && !(await resolveEnsAddress(ownerEns))) return directory;
       const q = encodeURIComponent(holder);
       return holderListingMetadata({
-        session: "polaris",
+        session: d.session,
         subject: ownerEns ?? holder,
         canonicalPath: `${d.basePath}?q=${q}`,
         imagePath: `/api/share/polaris-wallet?q=${q}&deployment=${d.apiId}`,

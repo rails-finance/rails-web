@@ -105,7 +105,10 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   }, [replay]);
   const ok = replay != null && replay.unchained.length === 0 && replay.unbalanced.length === 0;
   // The market's rate sets, marked on the events row (ruling 10).
-  const changes = useMemo(() => (p.events ? polarisFlowChanges(p.events, p.stable) : []), [p.events, p.stable]);
+  const changes = useMemo(
+    () => (p.events ? polarisFlowChanges(deployment, p.events, p.stable) : []),
+    [p.events, p.stable],
+  );
   const timeline = useMemo(
     () =>
       ok && replay && now != null && storeSettled

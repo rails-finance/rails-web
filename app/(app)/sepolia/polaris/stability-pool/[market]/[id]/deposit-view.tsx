@@ -120,7 +120,7 @@ export default function DepositView({
     }
     let cancelled = false;
     fetchPolarisDepositChain(deployment, market, tokenId)
-      .then((c) => !cancelled && !c.chainStale && setChain(c))
+      .then((c) => !cancelled && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
@@ -201,9 +201,9 @@ export default function DepositView({
       !flowsReady || nowSec == null
         ? null
         : wholeAsc
-          ? depositFlows(market, wholeAsc, { open, now, nowSec })
+          ? depositFlows(deployment, market, wholeAsc, { open, now, nowSec })
           : lifeDays
-            ? depositFlowsFromDays(market, lifeDays, { open, now, nowSec })
+            ? depositFlowsFromDays(deployment, market, lifeDays, { open, now, nowSec })
             : null,
     [flowsReady, wholeAsc, lifeDays, nowSec, open, market, now],
   );
@@ -220,7 +220,7 @@ export default function DepositView({
 
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-sp-${market}-${tokenId}`,
+    storageKey: `${deployment.session}-sp-${market}-${tokenId}`,
     protocolKey: "polaris-sp",
     olderCount,
   });
@@ -250,12 +250,12 @@ export default function DepositView({
       ? [
           {
             symbol: PETH.symbol,
-            address: PETH.address,
+            address: deployment.contracts.tokens.peth,
             price: feed,
             unit: stable.symbol,
             label: `${PETH.symbol} at the ${stable.symbol} price feed`,
             triggerLabel: PETH.symbol,
-            info: spFeedProv(market),
+            info: spFeedProv(deployment, market),
           },
         ]
       : [];
@@ -281,7 +281,7 @@ export default function DepositView({
           <div className="py-8 space-y-6" style={PAID_IN_VARS}>
             <DetailTopRow
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-              session="polaris"
+              session={deployment.session}
               wallet={holder}
               owner={{
                 wallet: holder,
@@ -301,7 +301,7 @@ export default function DepositView({
                 ),
                 wrap: chain?.owner
                   ? (pill) => (
-                      <Prov info={spLiveProv("owner", market)} value={chain.owner ?? undefined}>
+                      <Prov info={spLiveProv(deployment, "owner", market)} value={chain.owner ?? undefined}>
                         {pill}
                       </Prov>
                     )

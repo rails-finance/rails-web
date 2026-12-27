@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { OPEN_PAGE_SOURCES } from "./lib/shared/crawl-rules";
+import { POLARIS_TESTNET_OPEN, POLARIS_TESTNET_PATH } from "./lib/polaris/testnet";
 
 type Redirect = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>[number];
 
@@ -153,7 +154,9 @@ const LEGACY_EXPLORER_PATHS: [string, string][] = [
   // Polaris never had a pre-0016 path; the row exists because check:routes
   // wants every explorer forwarded from its bare slug, and a bare /polaris is
   // the address anyone will guess.
+  // Its bare address has a temporary rule ahead of this one (`redirects`).
   ["/polaris", "/sepolia/polaris"],
+  ["/polaris-testnet", "/sepolia/polaris-testnet"],
   ["/pwn", "/ethereum/pwn"],
   ["/seamless", "/base/seamless"],
   // Sky Savings never had a pre-0016 path; the row is for check:routes.
@@ -246,6 +249,7 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/spark-position-page/**",
           ],
           "/sepolia/polaris/[market]/[id]": ["./scripts/fixtures/polaris-position-page/**"],
+          "/sepolia/polaris-testnet/[market]/[id]": ["./scripts/fixtures/polaris-position-page/**"],
           "/ethereum/lido-lend/[positionId]": ["./scripts/fixtures/lido-lend-position-page/**"],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
           "/ethereum/alchemix/[lineKey]/[tokenId]": ["./scripts/fixtures/alchemix-position-page/**"],
@@ -518,10 +522,20 @@ const nextConfig: NextConfig = {
       // A rule matches by SEGMENT, so `/compound/:path*` cannot catch
       // `/compound-v2/...` or `/compound-base/...`; each old id is its own first
       // segment and forwards on its own.
-      ...LEGACY_EXPLORER_PATHS.flatMap(([from, to]) => [
-        { source: from, destination: to, permanent: true },
-        { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },
-      ]),
+      //
+      // A bare /polaris opens the testnet the site lists, so its redirect is
+      // temporary; the new testnet's row waits until it is open.
+      {
+        source: "/polaris",
+        destination: POLARIS_TESTNET_OPEN ? POLARIS_TESTNET_PATH : "/sepolia/polaris",
+        permanent: false,
+      },
+      ...LEGACY_EXPLORER_PATHS.filter(([, to]) => to !== POLARIS_TESTNET_PATH || POLARIS_TESTNET_OPEN).flatMap(
+        ([from, to]) => [
+          { source: from, destination: to, permanent: true },
+          { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },
+        ],
+      ),
       // Aave V4 spoke URLs moved from `/aave-v4/spoke/Display%20Name/[wallet]`
       // to a kebab-case slug. The legacy → slug 308 is issued by the spoke page
       // (app/(app)/ethereum/aave-v4/spoke/[spoke]/[wallet]/page.tsx) rather than

@@ -32,6 +32,7 @@
  * roster and to the adapters' opt-outs.
  */
 
+import { POLARIS_TESTNET_OPEN } from "@/lib/polaris/testnet";
 import type { StandardRow } from "./standard-rows";
 
 export type StandardEntry = true | { na: string } | { gap: string };
@@ -15104,3 +15105,6 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
 };
+
+// The new Polaris testnet draws the same pages (lib/polaris/testnet.ts).
+if (POLARIS_TESTNET_OPEN) STANDARD["polaris-testnet"] = STANDARD.polaris;

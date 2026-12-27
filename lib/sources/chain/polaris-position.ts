@@ -33,6 +33,8 @@
 // where 0.5495 = ETH/USD ÷ XAU/USD).
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { publicErrorMessage } from "@/lib/api/public-error";
+import { POLARIS_CALLS_FAILED } from "./polaris-answer";
 import { chainClient } from "./rpc";
 import { POLARIS_CHAIN_ID, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
@@ -42,53 +44,11 @@ import { BOARD_FNS, polarisBoardCalls, polarisPositionCalls } from "./polaris-ca
 
 const raw = (v: bigint): string => v.toString();
 
-function stub(market: PolarisMarket, cdpId: string): PolarisChainResponse {
-  return {
-    market,
-    cdpId,
-    blockNumber: 0,
-    blockTimestamp: 0,
-    owner: null,
-    isOpen: false,
-    recordedColl: 0,
-    recordedCollRaw: "0",
-    recordedDebt: 0,
-    recordedDebtRaw: "0",
-    entireColl: 0,
-    entireCollRaw: "0",
-    entireDebt: 0,
-    entireDebtRaw: "0",
-    accruedInterest: 0,
-    accruedInterestRaw: "0",
-    accruedStables: 0,
-    accruedStablesRaw: "0",
-    bcTokenGain: 0,
-    bcTokenGainRaw: "0",
-    mintRedeemCollChange: 0,
-    mintRedeemCollChangeRaw: "0",
-    mintRedeemDebtChange: 0,
-    mintRedeemDebtChangeRaw: "0",
-    icr: null,
-    icrRaw: null,
-    gasCompDeposit: 0,
-    lastTouchTime: 0,
-    interestRate: null,
-    primaryRate: null,
-    secondaryRate: null,
-    defensiveMode: null,
-    reserveToDebtRatio: null,
-    mcr: null,
-    defensiveMcr: null,
-    price: null,
-    chainStale: true,
-  };
-}
-
 const slice4 = (res: ChainResult[], at: number) => res.slice(at, at + MEDIANISER_STATE_CALLS);
 
 /**
- * Read one CDP live at head. Returns a `chainStale` stub on RPC failure so the
- * page states that rather than rendering an empty position.
+ * Read one CDP live at head. Rejects where the read failed: a stub's zeros
+ * would read as an empty position.
  */
 export async function loadPolarisPositionFromChain(
   d: PolarisDeployment,
@@ -96,25 +56,23 @@ export async function loadPolarisPositionFromChain(
   cdpId: string,
 ): Promise<PolarisChainResponse> {
   const id = BigInt(cdpId);
-  try {
-    const client = chainClient(POLARIS_CHAIN_ID);
-    // The head block itself, not just its number: its timestamp is what a live
-    // market note states its elapsed time from. Every getter is then read AT
-    // that block, so the debt, its pending legs, the ratio and the price the
-    // page states are one block's figures and add up (the pending legs move
-    // every block; two blocks' reads do not).
-    const head = await client.getBlock();
-    const calls = polarisPositionCalls(d, market, id);
-    const res = (await client.multicall({
-      allowFailure: true,
-      blockNumber: head.number,
-      contracts: calls.contracts,
-    })) as ChainResult[];
+  const client = chainClient(POLARIS_CHAIN_ID);
+  // The head block itself, not just its number: its timestamp is what a live
+  // market note states its elapsed time from. Every getter is then read AT
+  // that block, so the debt, its pending legs, the ratio and the price the
+  // page states are one block's figures and add up (the pending legs move
+  // every block; two blocks' reads do not).
+  const head = await client.getBlock();
+  const calls = polarisPositionCalls(d, market, id);
+  const res = (await client.multicall({
+    allowFailure: true,
+    blockNumber: head.number,
+    contracts: calls.contracts,
+  })) as ChainResult[];
 
-    return polarisCdpRead(market, cdpId, head, res, calls) ?? stub(market, cdpId);
-  } catch {
-    return stub(market, cdpId);
-  }
+  const read = polarisCdpRead(market, cdpId, head, res, calls);
+  if (!read) throw new Error(POLARIS_CALLS_FAILED);
+  return read;
 }
 
 // ── The market board ─────────────────────────────────────────────────────────
@@ -144,6 +102,8 @@ export interface PolarisMarketsChainResponse {
   blockNumber: number;
   markets: PolarisMarketChainState[];
   chainStale: boolean;
+  /** Why a stale board was not read, safe to show. */
+  unread?: string;
 }
 
 // ── The board memo ───────────────────────────────────────────────────────────
@@ -189,7 +149,12 @@ export function loadPolarisMarketsFromChain(
   return slot.promise;
 }
 
-const staleBoard = (): PolarisMarketsChainResponse => ({ blockNumber: 0, markets: [], chainStale: true });
+const staleBoard = (unread: string): PolarisMarketsChainResponse => ({
+  blockNumber: 0,
+  markets: [],
+  chainStale: true,
+  unread,
+});
 
 async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsChainResponse> {
   try {
@@ -211,7 +176,7 @@ async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsCha
         res.slice(layout.starts[i], layout.starts[i] + shown(market)).some((r) => chainOk(r) == null),
       )
     )
-      return staleBoard();
+      return staleBoard(POLARIS_CALLS_FAILED);
     const markets = POLARIS_MARKETS.map((market, i) => {
       const at = (j: number) => res[layout.starts[i] + j];
       // Every call read here answered: the check above.
@@ -247,7 +212,7 @@ async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsCha
       };
     });
     return { blockNumber, markets, chainStale: false };
-  } catch {
-    return staleBoard();
+  } catch (error) {
+    return staleBoard(publicErrorMessage(error, "The Sepolia read failed"));
   }
 }

@@ -20,6 +20,7 @@
 // chain read the head figures are absent and the stored ledger stands. Each
 // absent figure says which.
 
+import { polarisVenues } from "@/lib/polaris/contracts";
 import { readPolarisPeth } from "@/lib/api/fetch-polaris-peth";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { RailRouteFilterNotice } from "@/components/shared/rail-map/route-filter";
@@ -37,7 +38,7 @@ import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { PETH_HEAVY, PETH_UNREAD, PolarisPethCard } from "@/components/protocol/polaris/polaris-peth-card";
 import { PolarisPethPlaces, type PethPlaceEvents } from "@/components/protocol/polaris/polaris-peth-places";
 import {
-  PETH_NAMES,
+  pethNames,
   PETH_DROPPED_ZAP_WORDS,
   PETH_ABOVE_WATERMARK_WORDS,
   PolarisPethEventCard,
@@ -303,7 +304,10 @@ export default function PethView({
   );
 
   const events = useMemo(
-    () => listed.map((r) => pethTimelineEvent(r, PETH_NAMES, POLARIS_VENUES, PETH_PLACE_NAMES)),
+    () =>
+      listed.map((r) =>
+        pethTimelineEvent(r, pethNames(deployment), polarisVenues(deployment.contracts), PETH_PLACE_NAMES),
+      ),
     [listed],
   );
   // Filtered to a route, the timeline hides the other rows after numbering,
@@ -318,7 +322,7 @@ export default function PethView({
 
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-peth-${address}`,
+    storageKey: `${deployment.session}-peth-${address}`,
     protocolKey: "polaris-peth",
     olderCount,
     hideIds,
@@ -376,7 +380,7 @@ export default function PethView({
     return (
       <div className="py-8 space-y-6">
         <DetailTopRow
-          session="polaris"
+          session={deployment.session}
           wallet={address}
           owner={{
             wallet: address,
@@ -411,14 +415,14 @@ export default function PethView({
   const newest = listed.length > 0 ? Number(listed[listed.length - 1].block_timestamp ?? 0) : null;
   const firstAt = olderCount === 0 && listed.length > 0 ? Number(listed[0].block_timestamp ?? 0) : null;
 
-  const stripAssets = pethSpotStrip(figures.spot, headBlock);
+  const stripAssets = pethSpotStrip(deployment, figures.spot, headBlock);
 
   return (
     <div className="py-8 space-y-6">
       {/* The wallet heading under Back (H13), as the Trove page draws it: the
           address is the heading, so the card leaves it out. */}
       <DetailTopRow
-        session="polaris"
+        session={deployment.session}
         wallet={address}
         owner={{
           wallet: address,

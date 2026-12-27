@@ -22,7 +22,7 @@ export const loanEventPage = (record: PolarisDeployment | null) =>
     async function generateMetadata({ params }: Props): Promise<Metadata> {
       const { id: rawId, eventId } = await params;
       const id = normalizeCdpId(rawId);
-      const named = { session: "polaris", subject: `#${id ?? rawId}`, noun: "Floor Loan" } as const;
+      const named = { session: d.session, subject: `#${id ?? rawId}`, noun: "Floor Loan" } as const;
       if (!id) return positionMetadata({ ...named, canonicalPath: `${d.basePath}/reserve-loans/${rawId}` });
       const decoded = decodeEventId(eventId);
       const data = await loadPolarisLoan(d, id);

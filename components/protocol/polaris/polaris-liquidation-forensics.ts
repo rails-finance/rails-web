@@ -24,6 +24,7 @@
 // Undefined when the oracle-at-block lane has not priced the event's block —
 // the card then stays native-only, exactly as the fork adapter does.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import type { LiquidationForensicsProps } from "@/components/shared/liquidation-forensics";
 import {
@@ -147,6 +148,7 @@ export function polarisLiquidationFigures(ctx: PolarisContext): PolarisLiquidati
 /** The valued breakdown for the shared card. Undefined exactly where
  *  `polarisLiquidationFigures` is. */
 export function buildPolarisLiquidationForensics(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   coords: PolarisCoords,
   market: PolarisMarket,
@@ -164,7 +166,7 @@ export function buildPolarisLiquidationForensics(
     seized: {
       symbol: stable,
       usd: f.legValue,
-      usdProv: liqLegValueProv(legName, coords, {
+      usdProv: liqLegValueProv(d, legName, coords, {
         amount: `${formatExact(f.leg)} ${PETH.symbol}`,
         priceInDebt: `${exactPrice} ${stable}`,
       }),
@@ -172,10 +174,10 @@ export function buildPolarisLiquidationForensics(
     cleared: {
       symbol: stable,
       usd: f.cleared,
-      usdProv: liqLegValueProv("cleared debt", coords, { amount: `${formatExact(f.cleared)} ${stable}` }),
+      usdProv: liqLegValueProv(d, "cleared debt", coords, { amount: `${formatExact(f.cleared)} ${stable}` }),
     },
     premium: f.premium,
-    premiumProv: liqPremiumProv(coords, {
+    premiumProv: liqPremiumProv(d, coords, {
       legValue: `${value(f.legValue)} ${stable}`,
       clearedValue: `${value(f.cleared)} ${stable}`,
       constant: constant.label,
@@ -188,7 +190,7 @@ export function buildPolarisLiquidationForensics(
     premiumReference: {
       label: "protocol's liquidation penalty",
       value: constant.label,
-      prov: liqPenaltyConstantProv(coords, f.path, {
+      prov: liqPenaltyConstantProv(d, coords, f.path, {
         fn: constant.fn,
         value: constant.label,
         raw: constant.raw,
@@ -202,9 +204,9 @@ export function buildPolarisLiquidationForensics(
       ? [
           {
             symbol: PETH.symbol,
-            address: PETH.address,
+            address: d.contracts.tokens.peth,
             priceUsd: f.priceInDebt,
-            priceProv: atBlockPriceProv(coords, ctx.priceAtBlock, market),
+            priceProv: atBlockPriceProv(d, coords, ctx.priceAtBlock, market),
             note: "oracle at block",
             noToday: true,
           },
@@ -216,8 +218,8 @@ export function buildPolarisLiquidationForensics(
 
 /** The receipt for the derived pool-leg row in the detail's native-unit grid —
  *  built here so the row and the card cannot disagree about the subtraction. */
-export function polarisPoolLegProv(ctx: PolarisContext, coords: PolarisCoords) {
-  return liqPoolLegProv(coords, {
+export function polarisPoolLegProv(d: PolarisDeployment, ctx: PolarisContext, coords: PolarisCoords) {
+  return liqPoolLegProv(d, coords, {
     seized: `${formatExact(num(ctx.collLiquidated))} ${PETH.symbol}`,
     surplus: `${formatExact(num(ctx.collSurplus))} ${PETH.symbol}`,
     comp: `${formatExact(num(ctx.collateralComp))} ${PETH.symbol}`,

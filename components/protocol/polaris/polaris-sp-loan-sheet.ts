@@ -15,6 +15,7 @@
 // touch as the Debt side's carry. No Risk panel: the loans manager has no
 // liquidation. Limits holds the floor the debt borrows against.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
@@ -139,12 +140,14 @@ const figure = (raw: bigint, text: string, symbol: string, address: string, info
 });
 
 /** The deposit's sheet; none on a transfer, which keeps its cells. */
-export function polarisDepositSheet(row: PolarisDepositEventRow): EventSheet | undefined {
+export function polarisDepositSheet(d: PolarisDeployment, row: PolarisDepositEventRow): EventSheet | undefined {
   if (row.event_type === "transfer") return undefined;
   const stable = POLARIS_MARKET_CONFIG[row.market].stable;
-  const log = (summary: string) => touchProv(summary, row.tx_hash, row.block_number, "pool", row.market);
-  const s = (raw: bigint, text: string, info: Provenance) => figure(raw, text, stable.symbol, stable.address, info);
-  const p = (raw: bigint, text: string, info: Provenance) => figure(raw, text, PETH.symbol, PETH.address, info);
+  const log = (summary: string) => touchProv(d, summary, row.tx_hash, row.block_number, "pool", row.market);
+  const s = (raw: bigint, text: string, info: Provenance) =>
+    figure(raw, text, stable.symbol, d.contracts.markets[row.market].stable, info);
+  const p = (raw: bigint, text: string, info: Provenance) =>
+    figure(raw, text, PETH.symbol, d.contracts.tokens.peth, info);
 
   const last = big(row.deposit_before);
   const burned = big(row.deposit_loss);
@@ -280,14 +283,16 @@ export function polarisDepositSheet(row: PolarisDepositEventRow): EventSheet | u
 
 /** The loan's sheet; none on a transfer, which keeps its cells. */
 export function polarisLoanSheet(
+  d: PolarisDeployment,
   row: PolarisLoanEventRow,
   previous: PolarisLoanEventRow | null,
 ): EventSheet | undefined {
   if (row.event_type === "transfer") return undefined;
-  const log = (summary: string) => touchProv(summary, row.tx_hash, row.block_number, "loans");
-  const c = (raw: bigint, text: string, info: Provenance) => figure(raw, text, FPETH.symbol, FPETH.address, info);
+  const log = (summary: string) => touchProv(d, summary, row.tx_hash, row.block_number, "loans");
+  const c = (raw: bigint, text: string, info: Provenance) =>
+    figure(raw, text, FPETH.symbol, d.contracts.tokens.fpeth, info);
   const w = (raw: bigint, text: string, info: Provenance) =>
-    figure(raw, text, POLARIS_WETH.symbol, POLARIS_WETH.address, info);
+    figure(raw, text, POLARIS_WETH.symbol, d.contracts.tokens.weth, info);
 
   const collChange = big(row.coll_change);
   const collAfter = big(row.coll_after);
@@ -372,7 +377,7 @@ export function polarisLoanSheet(
   if (floorRaw) {
     const floor = big(floorRaw);
     const prevFloor = previous?.floor_price ? big(previous.floor_price) : null;
-    const index = loanIndexProv(row.debt_per_share_tx_hash, row.debt_per_share_block);
+    const index = loanIndexProv(d, row.debt_per_share_tx_hash, row.debt_per_share_block);
     const floorInfo: Provenance = { ...index, summary: said("floor"), via: "FeesAccrued floor price" };
     limits.push({
       key: "floor",
@@ -405,7 +410,7 @@ export function polarisLoanSheet(
           label: WORDS.index,
           value: {
             text: (Number(big(row.debt_per_share)) / 1e27).toFixed(9),
-            info: loanIndexProv(row.debt_per_share_tx_hash, row.debt_per_share_block),
+            info: loanIndexProv(d, row.debt_per_share_tx_hash, row.debt_per_share_block),
             value: row.debt_per_share,
           },
           tip: TIPS.index,

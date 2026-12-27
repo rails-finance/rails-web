@@ -19,8 +19,6 @@ const files = (dir) =>
     .map(String)
     .filter((f) => /\.tsx?$/.test(f))
     .sort();
-const NULL_RECORD = /export const POLARIS_TESTNET: PolarisDeployment \| null = null;/;
-const unopened = NULL_RECORD.test(read("lib/polaris/deployments.ts"));
 
 test("the new testnet has every page the August one has, and no logic of its own", () => {
   assert.deepEqual(
@@ -71,9 +69,25 @@ test("a page with no record answers 404 and is never built", async () => {
   assert.ok(!existsSync(path.join(REPO, TWIN, "loading.tsx")));
 });
 
-test("while its record is null, nothing on the site leads to the new testnet", { skip: !unopened }, async () => {
-  // The two lists that classify route files by name; neither draws a link.
-  const LISTS = ["lib/shared/prov-preference-routes.ts", "lib/shared/prov-preference-off.ts"];
+test("no page or component writes the new testnet's address", () => {
+  // Where the address and the session are declared, the mark, and the lists
+  // that sort route files by name. Each draws from the switch; what they answer in both
+  // its states is polaris-testnet-open.test.mjs's.
+  const DECLARES = [
+    "components/icons/protocol-glyphs.tsx",
+    "lib/polaris/testnet.ts",
+    "lib/polaris/deployments.ts",
+    "lib/shared/coverage.ts",
+    "lib/shared/event-landing.ts",
+    "lib/shared/position-maps.ts",
+    "lib/shared/protocols.ts",
+    "lib/shared/prov-preference-off.ts",
+    "lib/shared/prov-preference-routes.ts",
+    "lib/shared/sessions.ts",
+    "lib/shared/standard.ts",
+    "lib/wallet/wallet-filters.ts",
+    "next.config.ts",
+  ];
   const named = ["app", "components", "hooks", "lib", "content"]
     .flatMap((root) =>
       readdirSync(path.join(REPO, root), { recursive: true })
@@ -81,22 +95,11 @@ test("while its record is null, nothing on the site leads to the new testnet", {
         .filter((f) => /\.(tsx?|ya?ml|json|mdx?)$/.test(f)),
     )
     .concat("proxy.ts", "next.config.ts")
-    .filter((f) => !f.startsWith(`${TWIN}/`) && !LISTS.includes(f))
+    .filter((f) => !f.startsWith(`${TWIN}/`))
     .filter((f) =>
       read(f)
         .split("\n")
         .some((l) => /polaris-testnet/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l)),
     );
-  assert.deepEqual(named, [], "names the address");
-  // The record reaches a page only through the twin's files.
-  const holders = ["app", "components", "hooks", "lib"]
-    .flatMap((root) =>
-      readdirSync(path.join(REPO, root), { recursive: true })
-        .map((f) => `${root}/${f}`)
-        .filter((f) => /\.tsx?$/.test(f)),
-    )
-    .filter(
-      (f) => !f.startsWith(`${TWIN}/`) && f !== "lib/polaris/deployments.ts" && /POLARIS_TESTNET\b/.test(read(f)),
-    );
-  assert.deepEqual(holders, [], "takes the unopened record");
+  assert.deepEqual(named.sort(), DECLARES.sort());
 });

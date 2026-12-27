@@ -145,21 +145,22 @@ export async function resolve(spec, ctx, next) {
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
 const { polarisShareCardModel } = await import(ROOT + "lib/polaris/share-card.ts");
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const row = { market: "usdp", stableSymbol: "USDp", cdpId: "8", status: "open", coll: 100, debt: 200000, peakColl: 100, peakDebt: 200000 };
 const live = { blockNumber: 1, chainStale: false, markets: [{ market: "usdp", price: { pethInDebt: 6000 } }] };
 const stale = { blockNumber: 1, chainStale: true, markets: [] };
 const win = (sinceOpen) => ({ sinceOpen, feed: 1200, protocol: -300, total: 900, to: { timestamp: 1760000000 } });
 const closed = { ...row, status: "closed" };
-const opened = polarisShareCardModel(row, live, win(true));
+const opened = polarisShareCardModel(POLARIS_2026_08, row, live, win(true));
 console.log("RESULT " + JSON.stringify({
-  withBoard: polarisShareCardModel(row, live).stats,
-  stale: polarisShareCardModel(row, stale).stats,
-  absent: polarisShareCardModel(row).stats,
+  withBoard: polarisShareCardModel(POLARIS_2026_08, row, live).stats,
+  stale: polarisShareCardModel(POLARIS_2026_08, row, stale).stats,
+  absent: polarisShareCardModel(POLARIS_2026_08, row).stats,
   windowOpen: opened.stats,
   windowAsOf: opened.asOf.getTime(),
-  windowTouch: polarisShareCardModel(row, live, win(false)).stats,
-  closedPlain: polarisShareCardModel(closed, live).stats,
-  closedWindow: polarisShareCardModel(closed, live, win(true)).stats,
+  windowTouch: polarisShareCardModel(POLARIS_2026_08, row, live, win(false)).stats,
+  closedPlain: polarisShareCardModel(POLARIS_2026_08, closed, live).stats,
+  closedWindow: polarisShareCardModel(POLARIS_2026_08, closed, live, win(true)).stats,
 }));
 `;
 const probe = spawnSync(
@@ -192,14 +193,13 @@ if (!probeLine) {
       got.absent.length === 2,
     JSON.stringify({ stale: got.stale, absent: got.absent }),
   );
-  // The live window's card: the row's words (components/protocol/polaris/
-  // polaris-since-last-touch.tsx — "The feed:", "The protocol's legs",
-  // "Change in equity at the feed", and "Since its open" / "Since its last
-  // touch"), in the row's order, the signs written out, and no percentage.
+  // The live window's card, in the CDP page's words (`polarisSinceLabel` and
+  // POLARIS_FIRST_VIEW.pending in lib/polaris): the signs written out, and no
+  // percentage.
   const labels = (stats) => stats.map((s) => s.label);
-  const wantLabels = (since) => [`${since}, the feed`, "The protocol\u2019s legs", "Change in equity at the feed"];
+  const wantLabels = (since) => [`${since}, the pETH price`, "Not recorded yet", "Change in equity"];
   check(
-    "5d. with a live window an open CDP's card states the feed, the protocol's legs and the change, in the row's words",
+    "5d. with a live window an open CDP's card states the pETH price's part, what is not recorded yet and the change, in the page's words",
     JSON.stringify(labels(got.windowOpen)) === JSON.stringify(wantLabels("Since its open")) &&
       JSON.stringify(labels(got.windowTouch)) === JSON.stringify(wantLabels("Since its last event")) &&
       /^\+.* USDp$/.test(got.windowOpen[0].value) &&

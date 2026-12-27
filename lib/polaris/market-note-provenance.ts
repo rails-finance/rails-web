@@ -19,6 +19,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { MarketNotePoint, PsmGapNote, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { ledgerFieldProv, psmShareNetProv } from "@/lib/polaris/event-provenance";
+import { polarisDeploymentById, type PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisEndLabel } from "@/lib/shared/market-note";
 import { numberText } from "@/lib/utils/format";
 
@@ -349,14 +350,15 @@ export const rateStepInterestProv = (note: RateStepNote, part: "debt" | "before"
 /** The share a PSM gap's closing touch wrote, netted in the stablecoin at
  *  that touch's feed (ui-jobs 402): the event's own PSM-share receipt. */
 export function psmGapNetProv(note: PsmGapNote): Provenance {
+  const d = polarisDeploymentById(note.deployment) as PolarisDeployment;
   const coords = { market: note.market, cdpId: note.cdpId, txHash: note.to.txHash, blockNumber: note.to.block };
   return note.priceAtTouch != null
-    ? psmShareNetProv(coords, {
+    ? psmShareNetProv(d, coords, {
         coll: note.collShare,
         debt: note.debtShare,
         price: note.priceAtTouch,
         collRaw: note.collShareRaw,
         debtRaw: note.debtShareRaw,
       })
-    : ledgerFieldProv("mintRedeemDebtGain", coords, note.debtShareRaw);
+    : ledgerFieldProv(d, "mintRedeemDebtGain", coords, note.debtShareRaw);
 }

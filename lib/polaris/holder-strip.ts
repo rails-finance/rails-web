@@ -36,6 +36,7 @@
 // sums with a CDP's debt. Two pools' deposits are two tokens, so they stand
 // side by side with no total. A kind past one page states its count and no leg.
 
+import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { shownComposedPrice } from "@/lib/shared/shown-usd";
 import { POLARIS_NO_LIVE, POLARIS_XAU_FALLBACK, polarisPethUsdNote } from "./price-notes";
@@ -44,14 +45,7 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
 // Type-only — lib/sources/chain/* is server-only, and an `import type` is
 // erased before the client bundle is built (the position card does the same).
 import type { PolarisMarketsChainResponse } from "@/lib/sources/chain/polaris-position";
-import {
-  POLARIS_CORE,
-  POLARIS_MARKET_CONFIG,
-  POLARIS_MARKETS,
-  POLARIS_WETH,
-  isPolarisProtocolAddress,
-  type PolarisMarket,
-} from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS, POLARIS_WETH, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { holderCollProv, holderDebtSumProv } from "@/lib/polaris/live-provenance";
@@ -96,7 +90,10 @@ const sumProv = (summary: string, via: string, contract: Provenance["contract"],
 });
 
 /** The other kinds: their sentence, their counts and their legs. */
-function otherKinds(o: PolarisOtherKinds): {
+function otherKinds(
+  d: PolarisDeployment,
+  o: PolarisOtherKinds,
+): {
   line: string;
   counts: HolderKindCount[];
   legs: HolderLeg[];
@@ -130,7 +127,7 @@ function otherKinds(o: PolarisOtherKinds): {
     const parts = POLARIS_MARKETS.map((m) => {
       const amount = units(deposits.filter((d) => d.market === m).reduce((s, d) => s + big(d.deposit_raw), BigInt(0)));
       const stable = POLARIS_MARKET_CONFIG[m].stable;
-      return { m, amount, symbol: stable.symbol, address: stable.address };
+      return { m, amount, symbol: stable.symbol, address: d.contracts.markets[m].stable };
     }).filter((p) => p.amount > 0);
     if (parts.length > 0) {
       const one = parts.length === 1 ? parts[0] : null;
@@ -148,7 +145,7 @@ function otherKinds(o: PolarisOtherKinds): {
           "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last event, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last event burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
-            ? { name: `Polaris ${one.symbol} StabilityPool`, address: POLARIS_MARKET_CONFIG[one.m].stabilityPool }
+            ? { name: `Polaris ${one.symbol} StabilityPool`, address: d.contracts.markets[one.m].stabilityPool }
             : undefined,
           "Σ deposit over the wallet's open deposits, per pool",
         ),
@@ -166,11 +163,15 @@ function otherKinds(o: PolarisOtherKinds): {
         value: `${formatNumber(debt)} ${POLARIS_WETH.symbol}`,
         approx: true,
         tip: KIND_TIP.loan,
-        figure: { amount: debt, tokens: [{ symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address }], usd: null },
+        figure: {
+          amount: debt,
+          tokens: [{ symbol: POLARIS_WETH.symbol, address: d.contracts.tokens.weth }],
+          usd: null,
+        },
         prov: sumProv(
           "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
-          { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager },
+          { name: "Polaris ReserveLoansManager", address: d.contracts.core.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",
         ),
       });
@@ -227,12 +228,12 @@ export function polarisHolderStrip(
    *  its CDPs alone. */
   others: PolarisOtherKinds = {},
 ): HolderStripProps {
-  const other = otherKinds(others);
+  const other = otherKinds(d, others);
   // The wallet's pETH account (N7.4, ui-jobs 865): named by the search, an
   // address or an ENS name, which the page resolves.
   // A protocol contract has no account page.
   const accountLink =
-    wallet && !isPolarisProtocolAddress(wallet)
+    wallet && !isPolarisProtocolAddress(d.contracts, wallet)
       ? { accountLink: { href: polarisPethAccountHref(d, wallet), label: "pETH account" } }
       : {};
   const kinds = other.counts.length ? { kinds: other.counts } : {};
@@ -260,7 +261,7 @@ export function polarisHolderStrip(
       truncated: true,
       positions: held + other.positions,
       wallet,
-      protocol: "polaris",
+      protocol: d.session,
       // The other kinds are whole pages of their own: still counted.
       ...kinds,
       ...accountLink,
@@ -296,7 +297,7 @@ export function polarisHolderStrip(
             boardFor(m)?.price.xauState === "fallback"
               ? `GOLDp / USD: a troy ounce of gold at ${POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`
               : "GOLDp / USD: a troy ounce of gold at the XAU/USD medianiser's previewExternalPrice()",
-          priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
+          priceContract: { name: "Polaris XAU/USD Medianiser", address: d.contracts.core.xauUsdMedianiser },
         };
   };
 
@@ -332,7 +333,7 @@ export function polarisHolderStrip(
                 amountNote: "Σ last emitted collateral of the wallet's open positions",
                 price: composed.usd,
                 priceNote: composed.note,
-                priceContract: { name: "Polaris bonding curve", address: POLARIS_CORE.bondingCurve },
+                priceContract: { name: "Polaris bonding curve", address: d.contracts.core.bondingCurve },
               },
             ],
             block: markets.blockNumber,
@@ -371,7 +372,7 @@ export function polarisHolderStrip(
       value: `${formatNumber(amount)} ${POLARIS_MARKET_CONFIG[market].stable.symbol}`,
       approx: false,
       tip: LEG_TIP.debt,
-      prov: holderDebtSumProv(market),
+      prov: holderDebtSumProv(d, market),
       figure: (() => {
         const leg = debtLeg(market, amount);
         const receipt = leg
@@ -458,7 +459,7 @@ export function polarisHolderStrip(
     truncated: false,
     positions: held + other.positions,
     wallet,
-    protocol: "polaris",
+    protocol: d.session,
     ...kinds,
     ...accountLink,
   };

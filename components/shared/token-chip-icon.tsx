@@ -30,7 +30,7 @@ import { NATIVE } from "@/lib/shared/asset-roster";
 import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, ROBINHOOD_CHAIN_ID } from "@/lib/shared/chains";
 import { KindRing, kindRingInner } from "@/components/shared/token-kind-ring";
 import { getLocalTokenIcon } from "@/lib/shared/local-token-icons";
-import { polarisRingedToken, type PolarisRingedToken } from "@/lib/polaris/token-rings";
+import { artworkAddress, polarisRingedToken, type PolarisRingedToken } from "@/lib/polaris/token-rings";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { PT_UNDERLYING_BASE, PT_UNDERLYING_MAINNET } from "@/lib/shared/pt-underlying";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
@@ -215,7 +215,7 @@ export function TokenChipIcon({
   if (localBySymbol) srcs.push(localBySymbol);
   // 2. Local PNG by address (LINK/USDT/EURC etc. are address-named only).
   if (resolvedAddress) {
-    const localByAddress = getLocalTokenIcon(resolvedAddress);
+    const localByAddress = getLocalTokenIcon(artworkAddress(resolvedAddress));
     if (localByAddress && localByAddress !== localBySymbol) srcs.push(localByAddress);
   }
 

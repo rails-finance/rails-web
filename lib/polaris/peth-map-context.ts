@@ -2,20 +2,8 @@
 // the asset catalog, and the links its pop-ups make.
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
-import {
-  FPETH,
-  PETH,
-  POLAR,
-  POLARIS_CORE,
-  POLARIS_MARKET_CONFIG,
-  POLARIS_MARKETS,
-  POLARIS_VENUES,
-  POLARIS_WETH,
-  POLARIS_SWAP_ROUTER,
-  type PolarisMarket,
-  SVPETH,
-  VPETH,
-} from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKETS, POLARIS_VENUES, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { polarisStable, polarisTokens } from "@/lib/polaris/contracts";
 import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/routes";
 import { BOX_PARAM } from "@/lib/polaris/peth-hub";
 import type { RailContext } from "@/lib/polaris/rail-map";
@@ -39,39 +27,34 @@ export function pethRailContext(d: PolarisDeployment, address: string): RailCont
   const by = <T>(f: (m: PolarisMarket) => T) => Object.fromEntries(POLARIS_MARKETS.map((m) => [m, f(m)]));
   return {
     tokens: {
-      peth: PETH,
-      fpeth: FPETH,
-      vpeth: VPETH,
-      svpeth: SVPETH,
-      weth: POLARIS_WETH,
-      polar: POLAR,
-      stables: by((m) => POLARIS_MARKET_CONFIG[m].stable),
+      ...polarisTokens(d.contracts),
+      stables: by((m) => polarisStable(d.contracts, m)),
     },
     contracts: {
-      bootstrap: POLARIS_CORE.bondingCurveBootstrap,
-      curve: POLARIS_CORE.bondingCurve,
-      feeRouter: POLARIS_CORE.feeRouter,
-      zap: POLARIS_SWAP_ROUTER,
-      svpeth: SVPETH.address,
-      polar: POLAR.address,
-      psm: by((m) => POLARIS_MARKET_CONFIG[m].psm),
-      vault: by((m) => POLARIS_MARKET_CONFIG[m].vault.address),
-      stabilityPool: by((m) => POLARIS_MARKET_CONFIG[m].stabilityPool),
-      cdpManager: by((m) => POLARIS_MARKET_CONFIG[m].cdpManager),
+      bootstrap: d.contracts.core.bondingCurveBootstrap,
+      curve: d.contracts.core.bondingCurve,
+      feeRouter: d.contracts.core.feeRouter,
+      zap: d.contracts.swapRouter,
+      svpeth: d.contracts.tokens.svpeth,
+      polar: d.contracts.tokens.polar,
+      psm: by((m) => d.contracts.markets[m].psm),
+      vault: by((m) => d.contracts.markets[m].vault),
+      stabilityPool: by((m) => d.contracts.markets[m].stabilityPool),
+      cdpManager: by((m) => d.contracts.markets[m].cdpManager),
       venues: Object.values(POLARIS_VENUES).map((v) => ({
         key: v.key,
         label: v.label,
-        address: v.address,
+        address: d.contracts.venues[v.key],
       })),
     },
     timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
     eventHref: (tx) => polarisPethEventHref(d, address, tx),
     placeHref: (p) => pethPlaceHref(d, p),
     receipts: {
-      held: (token, block) => pethHeadProv(HELD[token], block),
+      held: (token, block) => pethHeadProv(d, HELD[token], block),
       token: (symbol, address, block) => pethTokenHeldProv(symbol, address, block),
-      spot: (block) => pethHeadProv("spot", block),
-      floor: (block) => pethHeadProv("floor", block),
+      spot: (block) => pethHeadProv(d, "spot", block),
+      floor: (block) => pethHeadProv(d, "floor", block),
     },
   };
 }

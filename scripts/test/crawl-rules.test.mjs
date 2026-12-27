@@ -165,15 +165,7 @@ function urls(segs) {
   return acc.map((values) => ({ url: "/" + values.filter((v) => v !== "").join("/"), values }));
 }
 
-/** The new Polaris testnet's folder answers 404 while its record is null, and the
- *  robots list does not name an address that is not open. */
-const UNOPENED = /POLARIS_TESTNET: PolarisDeployment \| null = null;/.test(
-  fs.readFileSync(path.join(REPO, "lib/polaris/deployments.ts"), "utf8"),
-)
-  ? ["polaris-testnet"]
-  : [];
-
-const ROUTES = pageRoutes().filter((segs) => !UNOPENED.includes(segs[1]));
+const ROUTES = pageRoutes();
 
 test("the route tree is read", () => {
   assert.ok(ROUTES.length > 400, `only ${ROUTES.length} page routes found`);

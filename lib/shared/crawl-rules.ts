@@ -68,8 +68,8 @@ const NUMERIC_ROOTS = ["/ethereum/makerdao", "/ethereum/fluid"];
 const TROVE_ROOTS = ["/ethereum/asymmetry", "/ethereum/ebisu", "/base/basedollar"];
 
 /** Explorer roots where every page two segments down is a position, `<root>/<key>/<id>`
- *  with a numeric id: an Alchemix V3 position, a Polaris CDP. */
-const KEYED_NUMERIC_ROOTS = ["/ethereum/alchemix", "/base/alchemix", "/sepolia/polaris"];
+ *  with a numeric id: an Alchemix V3 position, a CDP on either Polaris testnet. */
+const KEYED_NUMERIC_ROOTS = ["/ethereum/alchemix", "/base/alchemix", "/sepolia/polaris*"];
 
 /** Compound V3's one-Comet position, `<root>/<market key>/<wallet>`, by chain. The keys
  *  are each catalog's (the test reads them from the catalog files). */

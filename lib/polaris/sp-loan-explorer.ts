@@ -52,7 +52,11 @@ function holderFact(holder: string | null, listing: string) {
 
 /** A deposit row's title: each amount the touch moved, with its verb, or the
  *  row's kind where it moved none. */
-export function depositEventTitle(event: BaseActivityEvent, row: PolarisDepositEventRow): EventTitle {
+export function depositEventTitle(
+  d: PolarisDeployment,
+  event: BaseActivityEvent,
+  row: PolarisDepositEventRow,
+): EventTitle {
   const stable = POLARIS_MARKET_CONFIG[row.market].stable;
   if (row.event_type === "transfer") return makeEventTitle(event, spEventLabel(row), []);
   const change = big(row.top_up_or_withdrawal);
@@ -61,36 +65,41 @@ export function depositEventTitle(event: BaseActivityEvent, row: PolarisDepositE
       ? {
           value: signedUnits(change),
           symbol: stable.symbol,
-          address: stable.address,
+          address: d.contracts.markets[row.market].stable,
           label: change > ZERO ? "Deposit" : "Withdraw",
         }
       : null,
-    { value: units(big(row.bc_gain_claimed)), symbol: PETH.symbol, address: PETH.address, label: "Claim" },
-    { value: units(big(row.stable_gain_claimed)), symbol: stable.symbol, address: stable.address, label: "Claim" },
+    { value: units(big(row.bc_gain_claimed)), symbol: PETH.symbol, address: d.contracts.tokens.peth, label: "Claim" },
+    {
+      value: units(big(row.stable_gain_claimed)),
+      symbol: stable.symbol,
+      address: d.contracts.markets[row.market].stable,
+      label: "Claim",
+    },
   ]);
   return title.amounts.length > 0 ? { ...title, kind: "" } : title;
 }
 
 /** A loan row's title, as the CDP's adjust: the fpETH and the WETH it moved. */
-export function loanEventTitle(event: BaseActivityEvent, row: PolarisLoanEventRow): EventTitle {
+export function loanEventTitle(d: PolarisDeployment, event: BaseActivityEvent, row: PolarisLoanEventRow): EventTitle {
   if (row.event_type === "transfer") return makeEventTitle(event, loanEventLabel(row), []);
   const c = big(row.coll_change);
-  const d = big(row.debt_change);
+  const debt = big(row.debt_change);
   const title = makeEventTitle(event, loanEventLabel(row), [
     c !== ZERO
       ? {
           value: signedUnits(c),
           symbol: FPETH.symbol,
-          address: FPETH.address,
+          address: d.contracts.tokens.fpeth,
           label: c > ZERO ? "Deposit" : "Withdraw",
         }
       : null,
-    d !== ZERO
+    debt !== ZERO
       ? {
-          value: signedUnits(d),
+          value: signedUnits(debt),
           symbol: POLARIS_WETH.symbol,
-          address: POLARIS_WETH.address,
-          label: d > ZERO ? "Borrow" : "Repay",
+          address: d.contracts.tokens.weth,
+          label: debt > ZERO ? "Borrow" : "Repay",
         }
       : null,
   ]);
@@ -123,7 +132,7 @@ export function polarisDepositEventPage(
   const stable = POLARIS_MARKET_CONFIG[market].stable.symbol;
   return {
     heading: row ? spEventLabel(row) : event.actionLabel,
-    title: row ? depositEventTitle(event, row) : makeEventTitle(event, event.actionLabel, []),
+    title: row ? depositEventTitle(d, event, row) : makeEventTitle(event, event.actionLabel, []),
     facts: [
       { key: "pool", label: WORDS.pool, value: `${stable} Earn Pool` },
       { key: "deposit", label: WORDS.deposit, value: tokenId, mono: true, copy: WORDS.copy_deposit },
@@ -149,7 +158,7 @@ export function polarisLoanEventPage(
 ): EventPageContract {
   return {
     heading: row ? loanEventLabel(row) : event.actionLabel,
-    title: row ? loanEventTitle(event, row) : makeEventTitle(event, event.actionLabel, []),
+    title: row ? loanEventTitle(d, event, row) : makeEventTitle(event, event.actionLabel, []),
     facts: [
       { key: "market", label: WORDS.market, value: WORDS.reserve },
       { key: "loan", label: WORDS.loan, value: loanId, mono: true, copy: WORDS.copy_loan },

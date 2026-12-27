@@ -25,6 +25,7 @@
 // deposit is paid. The pETH lines name no event, so they draw no marker; the
 // tick and the deposit's own lines still mark the day.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
@@ -135,6 +136,7 @@ function depositBuckets(stable: string): FlowBucket[] {
 /** A deposit's rows, oldest first, as the panel's timeline and focus events. Null without a
  *  deposit operation. */
 export function depositFlows(
+  d: PolarisDeployment,
   market: PolarisMarket,
   rowsAsc: PolarisDepositEventRow[],
   o: { open: boolean; now: DepositNow | null; nowSec: number },
@@ -200,13 +202,14 @@ export function depositFlows(
   const firstDay = Math.floor(events[0].ts / DAY_S);
   const lastDay = Math.floor(events[events.length - 1].ts / DAY_S);
   const last = legsOf[legsOf.length - 1];
-  const timeline = depositTimeline(market, buckets, days, { firstDay, lastDay, last, scale, G }, o);
+  const timeline = depositTimeline(d, market, buckets, days, { firstDay, lastDay, last, scale, G }, o);
   return { timeline, focus: focusEvents(events, buckets, G) };
 }
 
 /** The deposit's timeline around its day rows: the live figures (what the
  *  pool has done since the last touch, at today), the axes and the words. */
 function depositTimeline(
+  d: PolarisDeployment,
   market: PolarisMarket,
   buckets: FlowBucket[],
   days: FlowDayRow[],
@@ -258,7 +261,7 @@ function depositTimeline(
     seriesCarry: true,
     today: o.open ? today : endDay,
     labels: { collateral: `${s} deposit`, debt: "pETH paid in" },
-    addresses: { [s]: POLARIS_MARKET_CONFIG[market].stable.address, [PETH.symbol]: PETH.address },
+    addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
       held: "Held",
       restBySide: {
@@ -283,6 +286,7 @@ function depositTimeline(
  *  rows (/stability-pool/flows/daily): the running sums after each day's last
  *  operation. No focus events: the page lists only the newest operations. */
 export function depositFlowsFromDays(
+  d: PolarisDeployment,
   market: PolarisMarket,
   rows: PolarisDepositDay[],
   o: { open: boolean; now: DepositNow | null; nowSec: number },
@@ -350,6 +354,7 @@ export function depositFlowsFromDays(
     };
   });
   const timeline = depositTimeline(
+    d,
     market,
     depositBuckets(s),
     days,
@@ -397,6 +402,7 @@ export interface LoanChainNow {
  *  both bars in WETH, the fpETH at the floor in force at each touch, and
  *  today at the chain's floor. */
 export function loanFlows(
+  d: PolarisDeployment,
   rowsAsc: PolarisLoanEventRow[],
   o: {
     open: boolean;
@@ -541,7 +547,7 @@ export function loanFlows(
         }),
     today: o.open ? today : endDay,
     labels: { collateral: "Collateral at the floor", debt: "Debt" },
-    addresses: { [FPETH.symbol]: FPETH.address, [POLARIS_WETH.symbol]: POLARIS_WETH.address },
+    addresses: { [FPETH.symbol]: d.contracts.tokens.fpeth, [POLARIS_WETH.symbol]: d.contracts.tokens.weth },
     words: {
       restBySide: { collateral: "Floor rise", debt: "Fees since the last event" },
       restNote: {

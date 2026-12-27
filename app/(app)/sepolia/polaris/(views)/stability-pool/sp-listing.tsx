@@ -47,16 +47,23 @@ export function SpListing(props: {
   initialKey?: string;
   initialSearch?: string;
 }) {
+  const deployment = usePolarisDeployment();
   const marketOptions = useMemo<FilterOptionDef[]>(
     () =>
       Object.values(POLARIS_MARKET_CONFIG).map((cfg) => ({
         value: cfg.key,
         label: cfg.stable.symbol,
-        icon: <TokenChipIcon symbol={cfg.stable.symbol} address={cfg.stable.address} size={20} filterable={false} />,
+        icon: (
+          <TokenChipIcon
+            symbol={cfg.stable.symbol}
+            address={deployment.contracts.markets[cfg.key].stable}
+            size={20}
+            filterable={false}
+          />
+        ),
       })),
-    [],
+    [deployment],
   );
-  const deployment = usePolarisDeployment();
   const { markets, settled } = usePolarisMarkets();
   const otherKinds = useMemo(
     () => [polarisCdpKind(deployment, markets, !settled), polarisLoanKind(deployment)],
@@ -101,7 +108,7 @@ export function SpListing(props: {
       title="Polaris Earn Pool deposits"
       noun="Deposits"
       basePath={polarisPaths(deployment).deposits}
-      identity={<RailHeader session="polaris" venue="subPage" stamp />}
+      identity={<RailHeader session={deployment.session} venue="subPage" stamp />}
       titleHidden
       countLine={depositCountLine}
       defaults={DEPOSIT_LIST_DEFAULTS}

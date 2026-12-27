@@ -28,7 +28,7 @@ export const depositPage = (record: PolarisDeployment | null) =>
       const id = normalizeCdpId(rawId);
       const stable = market ? POLARIS_MARKET_CONFIG[market].stable.symbol : rawMarket;
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         market: `${stable} Earn Pool`,
         noun: "Deposit",
@@ -47,7 +47,7 @@ export const depositPage = (record: PolarisDeployment | null) =>
       const initial = await loadPolarisDeposit(d, market, id);
       if (initial === "missing") notFound();
       return (
-        <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">
+        <AimGate keys={polarisMarketKeys(d, market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">
           <DepositView key={`${market}:${id}`} market={market} tokenId={id} initial={initial} />
         </AimGate>
       );

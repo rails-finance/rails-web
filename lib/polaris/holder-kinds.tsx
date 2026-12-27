@@ -17,10 +17,11 @@ import { DEPOSIT_LIST_DEFAULTS, fetchDepositPage, fetchLoanPage, LOAN_LIST_DEFAU
 import { polarisPaths, polarisDepositHref, polarisLoanHref, polarisPositionHref } from "./routes";
 
 export const polarisCdpCard = (
+  d: PolarisDeployment,
   p: PolarisPositionSummary,
   markets: PolarisMarketsChainResponse | null,
   pending: boolean,
-) => <PolarisPositionCard v={viewFromSummary(p, markets, pending)} surface="listing" />;
+) => <PolarisPositionCard v={viewFromSummary(d, p, markets, pending)} surface="listing" />;
 export const polarisCdpHref = (d: PolarisDeployment, p: PolarisPositionSummary) =>
   polarisPositionHref(d, p.market, p.cdpId);
 export const polarisCdpKey = (p: PolarisPositionSummary) => `${p.market}:${p.cdpId}`;
@@ -42,7 +43,7 @@ export const polarisCdpKind = (d: PolarisDeployment, markets: PolarisMarketsChai
         total: r.total,
         passedOn: r.passedOn,
       })),
-    renderCard: (p) => polarisCdpCard(p, markets, pending),
+    renderCard: (p) => polarisCdpCard(d, p, markets, pending),
     hrefFor: (p) => polarisCdpHref(d, p),
     keyFor: polarisCdpKey,
   });

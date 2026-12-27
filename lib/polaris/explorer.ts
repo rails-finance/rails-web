@@ -2,6 +2,7 @@
 // shared units read. For now the event page's (ui-jobs 236): the market, the
 // CDP and its holder, then the shared rows.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
@@ -25,6 +26,7 @@ const WORDS = {
 const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export interface PolarisEventPageInput extends EventPageSlot {
+  deployment: PolarisDeployment;
   market: PolarisMarket;
   cdpId: string;
   /** The NFT's holder now, or the last holder once the CDP is closed; null
@@ -39,7 +41,7 @@ export interface PolarisEventPageInput extends EventPageSlot {
  *  open's or adjust's collateral and debt with their verbs, a close's two
  *  sides, a liquidation's seized, cleared and claimable). Also read on the
  *  server. */
-export function polarisEventTitle(event: BaseActivityEvent): EventTitle {
+export function polarisEventTitle(d: PolarisDeployment, event: BaseActivityEvent): EventTitle {
   if (!isPolarisEvent(event)) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
   const num = (s?: string) => (Number.isFinite(Number(s ?? "0")) ? Number(s ?? "0") : 0);
@@ -51,27 +53,32 @@ export function polarisEventTitle(event: BaseActivityEvent): EventTitle {
     case "adjust": {
       const title = makeEventTitle(event, ctx.eventType === "open" ? "Open" : event.actionLabel, [
         coll !== 0
-          ? { value: coll, symbol: PETH.symbol, address: PETH.address, label: coll > 0 ? "Deposit" : "Withdraw" }
+          ? {
+              value: coll,
+              symbol: PETH.symbol,
+              address: d.contracts.tokens.peth,
+              label: coll > 0 ? "Deposit" : "Withdraw",
+            }
           : null,
         debt !== 0
-          ? { value: debt, symbol: stable, address: stableAddress(ctx.market), label: debt > 0 ? "Borrow" : "Repay" }
+          ? { value: debt, symbol: stable, address: stableAddress(d, ctx.market), label: debt > 0 ? "Borrow" : "Repay" }
           : null,
       ]);
       return ctx.eventType === "adjust" && title.amounts.length > 0 ? { ...title, kind: "" } : title;
     }
     case "close":
       return makeEventTitle(event, event.actionLabel, [
-        { value: coll, symbol: PETH.symbol, address: PETH.address },
-        { value: debt, symbol: stable, address: stableAddress(ctx.market) },
+        { value: coll, symbol: PETH.symbol, address: d.contracts.tokens.peth },
+        { value: debt, symbol: stable, address: stableAddress(d, ctx.market) },
       ]);
     case "liquidate":
       return makeEventTitle(event, event.actionLabel, [
-        { value: num(ctx.collLiquidated), symbol: PETH.symbol, address: PETH.address, label: "Seized" },
-        { value: num(ctx.debtLiquidated), symbol: stable, address: stableAddress(ctx.market), label: "Cleared" },
+        { value: num(ctx.collLiquidated), symbol: PETH.symbol, address: d.contracts.tokens.peth, label: "Seized" },
+        { value: num(ctx.debtLiquidated), symbol: stable, address: stableAddress(d, ctx.market), label: "Cleared" },
         {
           value: num(ctx.collSurplus),
           symbol: PETH.symbol,
-          address: PETH.address,
+          address: d.contracts.tokens.peth,
           label: polarisSurplusLabel(ctx.surplus),
         },
       ]);
@@ -80,7 +87,7 @@ export function polarisEventTitle(event: BaseActivityEvent): EventTitle {
   }
 }
 
-const stableAddress = (market: PolarisMarket) => POLARIS_MARKET_CONFIG[market].stable.address;
+const stableAddress = (d: PolarisDeployment, market: PolarisMarket) => d.contracts.markets[market].stable;
 
 /** The event's heading: the timeline head's words (decision 0045), the past
  *  participle and its clause: "Liquidated · 0.3231 pETH claimable". Also read
@@ -96,9 +103,9 @@ export function polarisEventPageDescription(market: PolarisMarket, cdpId: string
 }
 
 export const polarisExplorer: ExplorerAdapter<PolarisEventPageInput> = {
-  eventPage: ({ market, cdpId, holder, lastHolder, event, ...slot }) => ({
+  eventPage: ({ deployment, market, cdpId, holder, lastHolder, event, ...slot }) => ({
     heading: polarisEventHeading(event),
-    title: polarisEventTitle(event),
+    title: polarisEventTitle(deployment, event),
     facts: [
       { key: "market", label: WORDS.market, value: `${POLARIS_MARKET_CONFIG[market].stable.symbol} market` },
       { key: "cdp", label: WORDS.cdp, value: cdpId, mono: true, copy: WORDS.copy_cdp },
@@ -110,7 +117,7 @@ export const polarisExplorer: ExplorerAdapter<PolarisEventPageInput> = {
               value: shortAddress(holder),
               full: holder,
               mono: true,
-              href: listingHrefForWallet("polaris", holder) ?? undefined,
+              href: listingHrefForWallet(deployment.session, holder) ?? undefined,
             },
           ]
         : []),

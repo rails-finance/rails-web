@@ -2,19 +2,23 @@
 // pool's and the loans manager's getters at head (the chain lane), and the
 // index's sums over a position's rows (rails-server migs 479 and 480).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
-import { FPETH, POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
+import { FPETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 
 const SP_VIA = "GET /api/chain/polaris/stability-pool";
 const LOAN_VIA = "GET /api/chain/polaris/reserve-loan";
 
 const stableOf = (m: PolarisMarket) => POLARIS_MARKET_CONFIG[m].stable.symbol;
-const pool = (m: PolarisMarket) => ({
+const pool = (d: PolarisDeployment, m: PolarisMarket) => ({
   name: `Polaris ${stableOf(m)} StabilityPool`,
-  address: POLARIS_MARKET_CONFIG[m].stabilityPool,
+  address: d.contracts.markets[m].stabilityPool,
 });
-const manager = { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager };
-const curve = { name: "Polaris BondingCurve", address: POLARIS_CORE.bondingCurve };
+const manager = (d: PolarisDeployment) => ({
+  name: "Polaris ReserveLoansManager",
+  address: d.contracts.core.reserveLoansManager,
+});
+const curve = (d: PolarisDeployment) => ({ name: "Polaris BondingCurve", address: d.contracts.core.bondingCurve });
 
 const ask = (method: string): ProvVerify => ({
   kind: "recompute",
@@ -51,27 +55,27 @@ const SP_GETTER: Record<
   },
 };
 
-export function spLiveProv(what: keyof typeof SP_GETTER, market: PolarisMarket): Provenance {
+export function spLiveProv(d: PolarisDeployment, what: keyof typeof SP_GETTER, market: PolarisMarket): Provenance {
   const g = SP_GETTER[what];
   return {
     kind: "chain",
     pclass: "state",
     verify: ask(g.method),
     summary: g.summary(stableOf(market)),
-    contract: pool(market),
+    contract: pool(d, market),
     via: `${SP_VIA} · ${g.method} @ head`,
   };
 }
 
 /** The pending loss: the recorded deposit less the deposit now. */
-export function spPendingLossProv(market: PolarisMarket): Provenance {
+export function spPendingLossProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   const s = stableOf(market);
   return {
     kind: "chain-derived",
     pclass: "state",
     verify: ask("deposits(id) and getCompoundedStableTokenDeposit(id)"),
     summary: `${s} burned since the last deposit, withdrawal or claim — the pool's deposits(id), the deposit recorded then, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next one writes it as the operation's deposit loss.`,
-    contract: pool(market),
+    contract: pool(d, market),
     formula: "deposits(id) − getCompoundedStableTokenDeposit(id)",
     via: `${SP_VIA} @ head`,
   };
@@ -94,45 +98,45 @@ const SP_SUM: Record<string, (s: string) => string> = {
   stashed: () => "pETH stashed — the last DepositUpdated's stashedBcTokens: pETH paid at events and left unclaimed.",
 };
 
-export function spSumProv(what: keyof typeof SP_SUM, market: PolarisMarket): Provenance {
+export function spSumProv(d: PolarisDeployment, what: keyof typeof SP_SUM, market: PolarisMarket): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
     summary: SP_SUM[what](stableOf(market)),
-    contract: pool(market),
+    contract: pool(d, market),
     via: "GET /api/polaris/stability-pool/timeline · position",
   };
 }
 
-const LOAN_GETTER: Record<
-  "coll" | "debt" | "floor" | "owner",
-  { method: string; summary: string; contract: { name: string; address: string } }
-> = {
+type LoanGetter = "coll" | "debt" | "floor" | "owner";
+const loanGetter = (
+  d: PolarisDeployment,
+): Record<LoanGetter, { method: string; summary: string; contract: Provenance["contract"] }> => ({
   coll: {
     method: "loans(id)",
     summary: `${FPETH.symbol} collateral — the loans manager's loans(id) at the latest block, its first field: the ${FPETH.symbol} the loan holds.`,
-    contract: manager,
+    contract: manager(d),
   },
   debt: {
     method: "getLoanDebt(id)",
     summary:
       "Debt — the loans manager's getLoanDebt(id) at the latest block: the WETH the loan owes, its shares at the debt per share, with the fees accrued since the last FeesAccrued.",
-    contract: manager,
+    contract: manager(d),
   },
   floor: {
     method: "floorPrice()",
     summary: `${FPETH.symbol} at the floor — the bonding curve's floorPrice() at the latest block: the WETH one ${FPETH.symbol} is worth at the floor, which the protocol only raises.`,
-    contract: curve,
+    contract: curve(d),
   },
   owner: {
     method: "ownerOf(id)",
     summary: "Holder — the loan NFT's ownerOf(id) at the latest block.",
-    contract: { name: "Polaris ReserveLoansNFT", address: POLARIS_CORE.reserveLoansNft },
+    contract: { name: "Polaris ReserveLoansNFT", address: d.contracts.core.reserveLoansNft },
   },
-};
+});
 
-export function loanLiveProv(what: keyof typeof LOAN_GETTER): Provenance {
-  const g = LOAN_GETTER[what];
+export function loanLiveProv(d: PolarisDeployment, what: LoanGetter): Provenance {
+  const g = loanGetter(d)[what];
   return {
     kind: "chain",
     pclass: what === "floor" ? "oracle" : "state",
@@ -143,26 +147,26 @@ export function loanLiveProv(what: keyof typeof LOAN_GETTER): Provenance {
   };
 }
 
-export function loanCostProv(): Provenance {
+export function loanCostProv(d: PolarisDeployment): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
     verify: ask("getLoanDebt(id)"),
     summary:
       "Cost so far — the loans manager's getLoanDebt(id) at the latest block less the WETH borrowed net of repayments, summed from the loan's LoanOpened and LoanAdjusted logs: the fees the loan has been charged.",
-    contract: manager,
+    contract: manager(d),
     formula: "getLoanDebt(id) − (borrowed − repaid)",
     via: `${LOAN_VIA} @ head`,
   };
 }
 
-export function loanAtFloorProv(): Provenance {
+export function loanAtFloorProv(d: PolarisDeployment): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
     verify: ask("loans(id) and floorPrice()"),
     summary: `Collateral at the floor — the loan's ${FPETH.symbol} from loans(id) times the bonding curve's floorPrice(), both at the latest block, in WETH.`,
-    contract: curve,
+    contract: curve(d),
     formula: "loans(id).fpCollateral × floorPrice() ÷ 1e18",
     via: `${LOAN_VIA} @ head`,
   };
@@ -181,24 +185,24 @@ const LOAN_SUM: Record<string, string> = {
     "Fees since the last event — getLoanDebt(id) at the latest block less the debt after the loan's last event: the index's growth on its shares since.",
 };
 
-export function loanSumProv(what: keyof typeof LOAN_SUM): Provenance {
+export function loanSumProv(d: PolarisDeployment, what: keyof typeof LOAN_SUM): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
     summary: LOAN_SUM[what],
-    contract: manager,
+    contract: manager(d),
     via: "GET /api/polaris/reserve-loans/timeline",
   };
 }
 
 /** A touch's index: the FeesAccrued log in force when it was written. */
-export function loanIndexProv(txHash: string | null, block: string | null): Provenance {
+export function loanIndexProv(d: PolarisDeployment, txHash: string | null, block: string | null): Provenance {
   return {
     kind: "chain",
     pclass: "emitted",
     summary:
       "Debt per share at this event — the newDebtPerShare of the last FeesAccrued at or before the event, which the manager logs before the event in the same transaction.",
-    contract: manager,
+    contract: manager(d),
     ...(txHash || block ? { source: { ...(block ? { block } : {}), ...(txHash ? { txHash } : {}) } } : {}),
     via: "FeesAccrued.newDebtPerShare",
   };
@@ -206,6 +210,7 @@ export function loanIndexProv(txHash: string | null, block: string | null): Prov
 
 /** One touch's field, from its log. */
 export function touchProv(
+  d: PolarisDeployment,
   summary: string,
   txHash: string,
   block: string,
@@ -216,19 +221,19 @@ export function touchProv(
     kind: "chain",
     pclass: "emitted",
     summary,
-    contract: contract === "pool" && market ? pool(market) : manager,
+    contract: contract === "pool" && market ? pool(d, market) : manager,
     source: { block, txHash },
   };
 }
 
 /** pETH in the market's stablecoin at its price feed, read with the deposit. */
-export function spFeedProv(market: PolarisMarket): Provenance {
+export function spFeedProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "oracle",
     verify: ask("previewPrice()"),
     summary: `pETH in ${stableOf(market)} — the market's price feed, previewPrice() at the latest block: the price the protocol values pETH at in this market.`,
-    contract: { name: `Polaris ${stableOf(market)} PriceFeed`, address: POLARIS_MARKET_CONFIG[market].priceFeed },
+    contract: { name: `Polaris ${stableOf(market)} PriceFeed`, address: d.contracts.markets[market].priceFeed },
     via: `${SP_VIA} · previewPrice() @ head`,
   };
 }
@@ -261,12 +266,17 @@ const LOAN_ROW: Record<"coll" | "debtAtTouch" | "costAtTouch" | "debtAtIndex" | 
 
 /** A Floor Loan's listing-row figure, as the wallet page draws it, at the
  *  block its row states it at. */
-export function loanRowProv(what: keyof typeof LOAN_ROW, via: PolarisRowVia, block?: number): Provenance {
+export function loanRowProv(
+  d: PolarisDeployment,
+  what: keyof typeof LOAN_ROW,
+  via: PolarisRowVia,
+  block?: number,
+): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
     summary: LOAN_ROW[what],
-    contract: manager,
+    contract: manager(d),
     via: ROW_VIA.loan[via],
     ...(block != null ? { source: { block } } : {}),
   };
@@ -275,6 +285,7 @@ export function loanRowProv(what: keyof typeof LOAN_ROW, via: PolarisRowVia, blo
 /** An Earn Pool deposit's listing-row figure, as the wallet page draws it,
  *  at the block its row states it at. */
 export function spRowProv(
+  d: PolarisDeployment,
   what: "recorded" | "bcGain" | "stableGain",
   market: PolarisMarket,
   via: PolarisRowVia,
@@ -284,7 +295,7 @@ export function spRowProv(
     kind: "derived",
     pclass: "indexed",
     summary: SP_SUM[what](stableOf(market)),
-    contract: pool(market),
+    contract: pool(d, market),
     via: ROW_VIA.sp[via],
     ...(block != null ? { source: { block } } : {}),
   };

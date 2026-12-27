@@ -5,7 +5,7 @@
 // mode and rate at one head block. Every CDP card's approximate ratio and the
 // holder strip's prices come from it. It sits outside the listing driver's
 // fetch lifecycle, so a page, sort or filter change never refetches it. A
-// `chainStale` answer is kept as null: the cards stay dashes rather than state
+// read that failed is kept as null: the cards stay dashes rather than state
 // a ratio at a price that failed to read.
 
 import { polarisChainUrl } from "@/lib/polaris/reads";
@@ -25,8 +25,7 @@ export function usePolarisMarkets(wanted = true): { markets: PolarisMarketsChain
       try {
         const res = await fetch(polarisChainUrl(deployment, "markets"));
         if (res.ok) {
-          const json = (await res.json()) as PolarisMarketsChainResponse;
-          if (!json.chainStale) setMarkets(json);
+          setMarkets((await res.json()) as PolarisMarketsChainResponse);
         }
       } catch {
         /* the board is an enhancement: the listing still lists */

@@ -4,12 +4,16 @@
 // as its own. Fails on any other file that spells a Polaris api path in a
 // string it could fetch, and on a deployment's api id outside its record. A
 // receipt's "GET /api/polaris/…" and a comment name a route without reading it.
+// The contracts' addresses follow the same rule, below.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const READS = "lib/polaris/reads.ts";
 const RECORD = "lib/polaris/deployments.ts";
 const PATH = /["'`](?:\$\{[^}]*\}|https?:\/\/[^"'`/]*)*\/?api\/(?:chain\/)?polaris\b/;
+/** Where a testnet's id and addresses are written: its record, or the switch
+ *  that opens the next one. */
+const SWITCH = "lib/polaris/testnet.ts";
 const ID = /["'`]sepolia-\d{4}-\d{2}["'`]/;
 
 const files = [];
@@ -30,25 +34,29 @@ for (const f of files) {
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
       if (f !== READS && PATH.test(line) && !/\bfrom ["']/.test(line))
         hits.push(`${f}:${i + 1}: a Polaris api path. Build it with polarisApiUrl or polarisChainUrl (${READS}).`);
-      if (f !== RECORD && ID.test(line))
+      if (f !== RECORD && f !== SWITCH && ID.test(line))
         hits.push(`${f}:${i + 1}: a deployment's id. Read it from its record (${RECORD}).`);
     });
 }
-// The August contracts' own names. A page may take them from the catalog only
-// while there is one testnet to be about; the record carries them for a second.
-const OF_AUGUST =
-  /\b(POLARIS_(MARKET_CONFIG|CORE|VENUES|WETH|SWAP_ROUTER|SURPLUS_POOL)|PETH|FPETH|VPETH|SVPETH|POLAR|isPolarisProtocolAddress)\b/;
-if (!/POLARIS_TESTNET: PolarisDeployment \| null = null;/.test(readFileSync(RECORD, "utf8")))
-  for (const f of files)
-    if (
-      f !== RECORD &&
-      /polaris/i.test(f) &&
-      !f.endsWith("asset-catalog.ts") &&
-      OF_AUGUST.test(readFileSync(f, "utf8"))
-    )
-      hits.push(
-        `${f}: an August contract from the catalog, on a page a second testnet draws. Read it from the record.`,
-      );
+// A contract's address is its deployment's (lib/polaris/contracts.ts), taken
+// through the record a page was given. The August record is named where a page
+// or an entry is about the August testnet, and where its artwork is filed.
+const CONTRACTS = "lib/polaris/contracts.ts";
+const ABOUT_AUGUST = (f) =>
+  [RECORD, "lib/shared/protocols.ts", "lib/polaris/token-rings.ts"].includes(f) ||
+  f.startsWith("app/(app)/sepolia/polaris/");
+// ETH has no contract: the zero address and 0xee…ee stand for it anywhere.
+const WRITTEN_OUT = /["'`]0x(?!0{40}|e{40})[0-9a-f]{40}["'`]/i;
+for (const f of files) {
+  if (!/polaris|wallet/i.test(f) && f !== "lib/shared/protocols.ts") continue;
+  const src = readFileSync(f, "utf8").replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
+  if (/polaris/i.test(f) && f !== CONTRACTS && f !== SWITCH && WRITTEN_OUT.test(src))
+    hits.push(`${f}: an address written out. It belongs in a deployment's contracts (${CONTRACTS}).`);
+  if (f !== CONTRACTS && f !== RECORD && /\bAUGUST_CONTRACTS\b/.test(src))
+    hits.push(`${f}: the August contracts by name. Read them from the record the page was given.`);
+  if (/\bPOLARIS_2026_08\b/.test(src) && !ABOUT_AUGUST(f))
+    hits.push(`${f}: the August record by name. Take the record the page or the request names.`);
+}
 
 if (hits.length) {
   console.error(hits.join("\n"));

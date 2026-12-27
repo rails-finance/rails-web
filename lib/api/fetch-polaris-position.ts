@@ -104,7 +104,7 @@ export interface PolarisChainResponse {
 
   price: PolarisPriceRead | null;
 
-  /** True when the RPC read failed and this is an empty stub. */
+  /** False: a read that failed answers 502, and this is no answer at all. */
   chainStale: boolean;
 }
 

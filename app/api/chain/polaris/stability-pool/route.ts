@@ -1,6 +1,7 @@
 import { NO_POLARIS_DEPLOYMENT, requestedPolarisDeployment } from "@/lib/polaris/reads";
 import { NextRequest, NextResponse } from "next/server";
 import { loadPolarisDepositFromChain } from "@/lib/sources/chain/polaris-sp-loans";
+import { polarisChainAnswer } from "@/lib/sources/chain/polaris-answer";
 import { normalizeCdpId, normalizeMarket } from "@/lib/polaris/asset-catalog";
 
 // Chain arm of a Polaris stability-pool deposit: the pool's getters for one
@@ -17,5 +18,5 @@ export async function GET(request: NextRequest) {
   if (!market || !id) {
     return NextResponse.json({ error: "market (usdp|goldp) and id (a deposit number) are required" }, { status: 400 });
   }
-  return NextResponse.json(await loadPolarisDepositFromChain(deployment, market, id));
+  return polarisChainAnswer(() => loadPolarisDepositFromChain(deployment, market, id));
 }

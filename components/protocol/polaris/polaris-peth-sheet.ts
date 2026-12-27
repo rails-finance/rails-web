@@ -17,6 +17,8 @@
 // balances carry it since server 66fc0884); the To date panel's ETH figures
 // do not count it.
 
+import { polarisTokenAddress } from "@/lib/polaris/contracts";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
@@ -99,7 +101,7 @@ const balanceText = (raw: bigint) => `${raw < ZERO ? "−" : ""}${pethAmountText
 const signed = (raw: bigint) => `${raw < ZERO ? "−" : "+"}${pethAmountText(raw)}`;
 
 /** The row's sheet, or undefined where it keeps its cells. */
-export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
+export function polarisPethSheet(d: PolarisDeployment, row: PethLedgerRow): EventSheet | undefined {
   if (!row.balances) return undefined;
   const ethIn = big(row.eth_in_raw);
   const ethOut = big(row.eth_out_raw);
@@ -108,6 +110,7 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
 
   const sides: SheetSide[] = [];
   for (const { key, meta } of TOKENS) {
+    const token = polarisTokenAddress(d.contracts, meta) ?? "";
     const bal = row.balances[key];
     if (!bal) continue;
     const before = big(bal.before_raw);
@@ -117,7 +120,7 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
     const fig = (raw: bigint, text: string, info: Provenance) => ({
       text,
       symbol: meta.symbol,
-      address: meta.address,
+      address: token,
       info,
       value: exactUnits(raw),
     });
@@ -140,7 +143,7 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
         key: `${l.rule}-${i}`,
         label: l.effect === "change" ? WORDS.change : pethKindLabel(l.rule),
         ...(note ? { note } : {}),
-        amount: fig(raw, signed(raw), pethLineProv(row, l, meta.symbol)),
+        amount: fig(raw, signed(raw), pethLineProv(d, row, l, meta.symbol)),
       };
     });
     sides.push({
@@ -149,7 +152,7 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
       name: meta.symbol,
       tip: TIPS.side(meta.symbol),
       icons: [meta.symbol],
-      iconAddresses: { [meta.symbol]: meta.address },
+      iconAddresses: { [meta.symbol]: token },
       carry: [],
       before: {
         key: "before",
@@ -177,18 +180,18 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
       tip: string,
     ): SheetStat => {
       const v = big(total);
-      const d = big(thisRow);
+      const delta = big(thisRow);
       return {
         key: k,
         label,
         tip,
         value: { text: `${pethAmountText(v)} ${symbol}`, info: toDateProv(row, k), value: exactUnits(v) },
         change:
-          d > ZERO
+          delta > ZERO
             ? {
-                text: `+${pethAmountText(d)} ${symbol}`,
-                info: k === "fees" ? pethRowEthProv(row, "fee") : pethRowEthProv(row, k),
-                value: exactUnits(d),
+                text: `+${pethAmountText(delta)} ${symbol}`,
+                info: k === "fees" ? pethRowEthProv(d, row, "fee") : pethRowEthProv(d, row, k),
+                value: exactUnits(delta),
               }
             : null,
       };

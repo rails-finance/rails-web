@@ -6,10 +6,11 @@
 // its read's block. A missing price draws no figure. Pure, so
 // scripts/test/polaris-usd-receipt.test.mjs asserts it.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { amountText, priceText, shownAmount, shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
-import { POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import type { MedianiserState } from "./medianiser-state";
 import {
   POLARIS_TEST_DOLLAR,
@@ -27,17 +28,20 @@ export interface PolarisUsd {
 const stableOf = (market: PolarisMarket): string => POLARIS_MARKET_CONFIG[market].stable.symbol;
 
 /** A pETH amount in dollars at the composed curve × ETH/USD price. */
-export function polarisPethUsd(o: {
-  what: string;
-  coll: number;
-  amountNote: string;
-  curve: number | null | undefined;
-  ethUsd: number | null | undefined;
-  /** The head read's ETH/USD medianiser state (ui-jobs 921). */
-  ethState?: MedianiserState | null;
-  block: number | null | undefined;
-  via: string;
-}): PolarisUsd | null {
+export function polarisPethUsd(
+  d: PolarisDeployment,
+  o: {
+    what: string;
+    coll: number;
+    amountNote: string;
+    curve: number | null | undefined;
+    ethUsd: number | null | undefined;
+    /** The head read's ETH/USD medianiser state (ui-jobs 921). */
+    ethState?: MedianiserState | null;
+    block: number | null | undefined;
+    via: string;
+  },
+): PolarisUsd | null {
   if (!(o.curve != null && o.curve > 0) || !(o.ethUsd != null && o.ethUsd > 0) || !(o.coll > 0)) return null;
   return holderUsdReceipt({
     what: o.what,
@@ -48,7 +52,7 @@ export function polarisPethUsd(o: {
         amountNote: o.amountNote,
         price: shownComposedPrice(o.curve, o.ethUsd),
         priceNote: polarisPethUsdNote({ curve: o.curve, ethUsd: o.ethUsd, block: o.block, ethState: o.ethState }),
-        priceContract: { name: "Polaris BondingCurve", address: POLARIS_CORE.bondingCurve },
+        priceContract: { name: "Polaris BondingCurve", address: d.contracts.core.bondingCurve },
       },
     ],
     block: o.block && o.block > 0 ? o.block : null,
@@ -58,15 +62,18 @@ export function polarisPethUsd(o: {
 }
 
 /** A CDP's debt in dollars: USDp at its $1 face, GOLDp at XAU/USD. */
-export function polarisDebtUsd(o: {
-  market: PolarisMarket;
-  debt: number;
-  xauUsd: number | null | undefined;
-  /** The head read's XAU/USD medianiser state (ui-jobs 921). */
-  xauState?: MedianiserState | null;
-  block: number | null | undefined;
-  via: string;
-}): PolarisUsd | null {
+export function polarisDebtUsd(
+  d: PolarisDeployment,
+  o: {
+    market: PolarisMarket;
+    debt: number;
+    xauUsd: number | null | undefined;
+    /** The head read's XAU/USD medianiser state (ui-jobs 921). */
+    xauState?: MedianiserState | null;
+    block: number | null | undefined;
+    via: string;
+  },
+): PolarisUsd | null {
   if (!(o.debt > 0)) return null;
   const stable = stableOf(o.market);
   const gold = o.market === "goldp";
@@ -81,7 +88,7 @@ export function polarisDebtUsd(o: {
         price: gold ? (o.xauUsd as number) : 1,
         priceNote: gold ? polarisXauNote(o.block, o.xauState) : POLARIS_USDP_FACE,
         ...(gold
-          ? { priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser } }
+          ? { priceContract: { name: "Polaris XAU/USD Medianiser", address: d.contracts.core.xauUsdMedianiser } }
           : { face: true }),
       },
     ],
@@ -95,13 +102,16 @@ export function polarisDebtUsd(o: {
  *  six decimals × the feed's pETH price as shown, less the debt at six
  *  decimals; to the cent on USDp, to six decimals on GOLDp (ounces). The
  *  collateral's worth is the first step. */
-export function polarisEquity(o: {
-  market: PolarisMarket;
-  coll: number;
-  debt: number;
-  pethInDebt: number | null | undefined;
-  block: number | null | undefined;
-}): { worth: number; equity: number; worthProv: Provenance; equityProv: Provenance } | null {
+export function polarisEquity(
+  d: PolarisDeployment,
+  o: {
+    market: PolarisMarket;
+    coll: number;
+    debt: number;
+    pethInDebt: number | null | undefined;
+    block: number | null | undefined;
+  },
+): { worth: number; equity: number; worthProv: Provenance; equityProv: Provenance } | null {
   if (!(o.pethInDebt != null && o.pethInDebt > 0)) return null;
   const stable = stableOf(o.market);
   const gold = o.market === "goldp";
@@ -125,7 +135,7 @@ export function polarisEquity(o: {
       kind: "chain",
       pclass: "oracle",
       note: polarisFeedPriceNote(stable, o.block),
-      contract: { name: `Polaris ${stable} PriceFeed`, address: POLARIS_MARKET_CONFIG[o.market].priceFeed },
+      contract: { name: `Polaris ${stable} PriceFeed`, address: d.contracts.markets[o.market].priceFeed },
     },
     { label: "pETH amount × price", value: text(worth), kind: "derived", step: true },
   ];

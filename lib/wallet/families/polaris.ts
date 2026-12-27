@@ -1,5 +1,5 @@
 // Polaris on Sepolia (testnet), for the wallet view (decision 0071;
-// SERVER-ONLY). One row per CDP, Floor Loan or Earn Pool deposit the
+// SERVER-ONLY): the testnet the site lists. One row per CDP, Floor Loan or Earn Pool deposit the
 // wallet holds (mig 529), `kind` in the card ('cdp', 'loan' or 'sp'), which
 // holds the fields the kind's listing card draws under the listing's names. A
 // CDP goes through the CDP listing's builder to PolarisPositionCard, a loan to
@@ -20,7 +20,8 @@
 // card alone. A loan untouched since the store's
 // row keeps its stored debt; one touched since takes the listing's row.
 
-import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { POLARIS_LISTED } from "@/lib/polaris/deployments";
+import { polarisDepositHref, polarisLoanHref, polarisPositionHref } from "@/lib/polaris/routes";
 import {
   buildPolarisPositionRows,
   type PolarisPositionSummary,
@@ -67,7 +68,7 @@ function shapeRow(r: WalletSummaryRow): WalletPosition | null {
   const kind = polarisKindOf(r.card);
   const base = {
     chain: SEPOLIA_CHAIN_ID as ChainId,
-    family: "polaris",
+    family: POLARIS_LISTED.session,
     familyName: "Polaris",
     positionId: r.positionId,
     href: r.href,
@@ -82,6 +83,7 @@ function shapeRow(r: WalletSummaryRow): WalletPosition | null {
     const size = s.peakDebt > 0 ? amountText(s.peakDebt, s.stableSymbol) : undefined;
     return {
       ...base,
+      href: polarisPositionHref(POLARIS_LISTED, s.market, s.cdpId),
       market: s.stableSymbol,
       card: { kind: "polaris-cdp", row: s, markets: null },
       ...(ended && {
@@ -97,6 +99,7 @@ function shapeRow(r: WalletSummaryRow): WalletPosition | null {
   if (kind === "loan")
     return {
       ...base,
+      href: polarisLoanHref(POLARIS_LISTED, (r.card as PolarisLoanRow).loan_id),
       market: "Floor Loan",
       card: {
         kind: "polaris-loan",
@@ -110,6 +113,7 @@ function shapeRow(r: WalletSummaryRow): WalletPosition | null {
     const row = r.card as PolarisDepositRow;
     return {
       ...base,
+      href: polarisDepositHref(POLARIS_LISTED, row.market, row.token_id),
       market: STABLE[row.market],
       card: { kind: "polaris-deposit", row, via: "wallet", block: opt(r.readBlock) },
       ...(ended && { history: historyBase(r) }),
@@ -137,11 +141,12 @@ const spKey = (r: { market: string; token_id: string }) => `${r.market}:${r.toke
 const settledOr = <T>(s: PromiseSettledResult<T> | undefined): T | null => (s?.status === "fulfilled" ? s.value : null);
 
 export const polaris: FamilyModule = {
-  id: "polaris",
+  // The explorer whose launch turns the rows on (read-wallet.ts `moduleOnWallet`).
+  id: POLARIS_LISTED.session,
   name: "Polaris",
   chain: SEPOLIA_CHAIN_ID,
   summaryChain: "sepolia",
-  summaryFamily: "polaris",
+  summaryFamily: POLARIS_LISTED.session,
   async shape(rows) {
     return rows.flatMap((r) => shapeRow(r) ?? []);
   },
@@ -164,7 +169,7 @@ export const polaris: FamilyModule = {
     const [cdps, board, loans, deposits] = await Promise.allSettled([
       read(has("polaris-cdp"), async () => {
         const r = await readPolarisPositionsFromBackend(
-          POLARIS_2026_08,
+          POLARIS_LISTED,
           { wallet, status: ["open", "closed", "liquidated"], limit: LIMIT, sortOrder: "desc" },
           readerIp,
           signal,
@@ -179,12 +184,12 @@ export const polaris: FamilyModule = {
         return listed;
       }),
       read(has("polaris-cdp"), async (): Promise<PolarisMarketsChainResponse | null> => {
-        const b = await loadPolarisMarketsFromChain(POLARIS_2026_08);
+        const b = await loadPolarisMarketsFromChain(POLARIS_LISTED);
         return b.chainStale ? null : b;
       }),
       read(has("polaris-loan"), async () => {
         const r = await apiHop(
-          () => readPolarisSpLoans<PolarisLoanListResponse>(POLARIS_2026_08, "reserve-loans", list, hop),
+          () => readPolarisSpLoans<PolarisLoanListResponse>(POLARIS_LISTED, "reserve-loans", list, hop),
           signal,
         );
         const whole = r.pagination.total <= r.rows.length;
@@ -197,7 +202,7 @@ export const polaris: FamilyModule = {
       }),
       read(has("polaris-deposit"), async () => {
         const r = await apiHop(
-          () => readPolarisSpLoans<PolarisDepositListResponse>(POLARIS_2026_08, "stability-pool", list, hop),
+          () => readPolarisSpLoans<PolarisDepositListResponse>(POLARIS_LISTED, "stability-pool", list, hop),
           signal,
         );
         const whole = r.pagination.total <= r.rows.length;

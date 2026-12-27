@@ -11,6 +11,7 @@
 // gas compensation escrow on lines of its own, held apart from the
 // collateral, so the pETH the wallet sent and got back adds up beside it.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo, type ReactNode } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
@@ -60,14 +61,19 @@ const ESCROW_WORDS = {
  *  close or paid to the liquidator, landing on what the CDP holds. In pETH,
  *  the protocol's constant (POLARIS_LIQ_CONSTANTS.gasComp). */
 function EscrowLines({ at }: { at: PolarisEscrowAt }) {
+  const deployment = usePolarisDeployment();
   const { ctx, coords } = at;
   const amount = POLARIS_LIQ_CONSTANTS.gasComp.amount;
   const flat = ctx.eventType === "liquidate" && ctx.flatComp != null ? Number(ctx.flatComp) : amount;
   const out: { label: string; info: Provenance; n: number } | null =
     ctx.eventType === "close"
-      ? { label: ESCROW_WORDS.returned, info: gasCompReturnProv(coords), n: amount }
+      ? { label: ESCROW_WORDS.returned, info: gasCompReturnProv(deployment, coords), n: amount }
       : ctx.eventType === "liquidate"
-        ? { label: ESCROW_WORDS.paid, info: liquidationFieldProv("flatComp", coords, ctx.raw?.flatComp), n: flat }
+        ? {
+            label: ESCROW_WORDS.paid,
+            info: liquidationFieldProv(deployment, "flatComp", coords, ctx.raw?.flatComp),
+            n: flat,
+          }
         : null;
   const held = out ? amount - out.n : amount;
   const line = (key: string, label: string, text: string, info: Provenance | null, value: string, total = false) => (
@@ -91,7 +97,13 @@ function EscrowLines({ at }: { at: PolarisEscrowAt }) {
     <div className="mt-3 border-t border-dashed border-edge-raised pt-2" data-ledger-escrow="">
       <p className="text-sm text-rb-500">{ESCROW_WORDS.heading}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-sm tabular-nums">
-        {line("sent", ESCROW_WORDS.sent, `+${formatPeth(amount)}`, gasCompEscrowProv(coords), String(amount))}
+        {line(
+          "sent",
+          ESCROW_WORDS.sent,
+          `+${formatPeth(amount)}`,
+          gasCompEscrowProv(deployment, coords),
+          String(amount),
+        )}
         {out && line("out", out.label, `−${formatPeth(out.n)}`, out.info, String(out.n))}
         <div aria-hidden className="col-span-full mt-1 border-t border-edge-raised" />
         {line("held", ESCROW_WORDS.held, formatPeth(held), null, String(held), true)}

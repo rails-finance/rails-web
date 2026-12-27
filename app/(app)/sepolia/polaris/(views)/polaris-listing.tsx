@@ -26,7 +26,7 @@ import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { POLARIS_POSITIONS_TABLE } from "@/components/protocol/polaris/positions-table";
+import { polarisPositionsTable } from "@/components/protocol/polaris/positions-table";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { countPolarisListing, fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
@@ -80,6 +80,7 @@ export function PolarisListing({
   const query = readListQuery(useUrlSearchParams(initialSearch ?? ""));
   const deployment = usePolarisDeployment();
   const otherKinds = useMemo(() => [polarisDepositKind(deployment), polarisLoanKind(deployment)], [deployment]);
+  const table = useMemo(() => polarisPositionsTable(deployment), [deployment]);
   const { markets } = usePolarisMarkets(namesHolder(query));
 
   // The wallet's Earn Pool deposits and Floor Loans, under the rows and
@@ -99,9 +100,16 @@ export function PolarisListing({
       Object.values(POLARIS_MARKET_CONFIG).map((cfg) => ({
         value: cfg.key,
         label: cfg.stable.symbol,
-        icon: <TokenChipIcon symbol={cfg.stable.symbol} address={cfg.stable.address} size={20} filterable={false} />,
+        icon: (
+          <TokenChipIcon
+            symbol={cfg.stable.symbol}
+            address={deployment.contracts.markets[cfg.key].stable}
+            size={20}
+            filterable={false}
+          />
+        ),
       })),
-    [],
+    [deployment],
   );
 
   // Wallet-view dispatch: when the search names a holder, surface it in the
@@ -153,7 +161,7 @@ export function PolarisListing({
       defaults={POLARIS_LIST_DEFAULTS}
       sortOptions={polarisSortOptions}
       searchPlaceholder="Address, ENS, or position number (usdp:34)"
-      table={POLARIS_POSITIONS_TABLE}
+      table={table}
       hrefFor={(p) => polarisCdpHref(deployment, p)}
       keyFor={polarisCdpKey}
       strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({

@@ -26,7 +26,7 @@ export const depositEventPage = (record: PolarisDeployment | null) =>
       const id = normalizeCdpId(rawId);
       const stable = market ? POLARIS_MARKET_CONFIG[market].stable.symbol : rawMarket;
       const named = {
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         market: `${stable} Earn Pool`,
         noun: "Deposit",

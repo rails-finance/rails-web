@@ -26,7 +26,7 @@ export const loanPage = (record: PolarisDeployment | null) =>
       const { id: rawId } = await params;
       const id = normalizeCdpId(rawId);
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         noun: "Floor Loan",
         canonicalPath: id ? polarisLoanHref(d, id) : `${d.basePath}/reserve-loans/${rawId}`,
@@ -35,7 +35,10 @@ export const loanPage = (record: PolarisDeployment | null) =>
       });
     }
 
-    const KEYS = [assetKey(POLARIS_CHAIN_ID, FPETH.address), assetKey(POLARIS_CHAIN_ID, POLARIS_WETH.address)];
+    const KEYS = [
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.fpeth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.weth),
+    ];
 
     async function Page({ params }: Props) {
       const { id: rawId } = await params;

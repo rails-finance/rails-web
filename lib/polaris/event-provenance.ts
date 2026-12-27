@@ -19,9 +19,10 @@
 // UNITS ARE NATIVE: pETH collateral, the market's stablecoin as debt, 18dp.
 // USD lives only in live-provenance.ts, where the protocol's own feed is read.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import { POLARIS_CHAIN_ID, POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
+import { POLARIS_CHAIN_ID, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { formatExact, numberText } from "@/lib/utils/format";
 
@@ -35,14 +36,14 @@ export interface PolarisCoords {
   cdpId: string;
 }
 
-const managerContract = (coords: PolarisCoords) => ({
+const managerContract = (d: PolarisDeployment, coords: PolarisCoords) => ({
   name: `Polaris ${POLARIS_MARKET_CONFIG[coords.market].stable.symbol} CDPManager`,
-  address: POLARIS_MARKET_CONFIG[coords.market].cdpManager,
+  address: d.contracts.markets[coords.market].cdpManager,
 });
 
-const nftContract = (coords: PolarisCoords) => ({
+const nftContract = (d: PolarisDeployment, coords: PolarisCoords) => ({
   name: `Polaris ${POLARIS_MARKET_CONFIG[coords.market].stable.symbol} CDP NFT`,
-  address: POLARIS_MARKET_CONFIG[coords.market].cdpNft,
+  address: d.contracts.markets[coords.market].cdpNft,
 });
 
 const stableOf = (market: PolarisMarket): string => POLARIS_MARKET_CONFIG[market].stable.symbol;
@@ -132,12 +133,17 @@ function ledgerSummary(field: PolarisLedgerField, stable: string): string {
 }
 
 /** One of the ten value fields of this row's own CDPUpdated log. */
-export const ledgerFieldProv = (field: PolarisLedgerField, coords: PolarisCoords, raw?: string | null): Provenance => ({
+export const ledgerFieldProv = (
+  d: PolarisDeployment,
+  field: PolarisLedgerField,
+  coords: PolarisCoords,
+  raw?: string | null,
+): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: ledgerSummary(field, stableOf(coords.market)).replace(" — ", `${atBlock(coords)} — `),
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · CDPUpdated · ${fieldSeg(LOG_FIELD[field], raw)}`,
   inputs: eventInputs(coords),
 });
@@ -146,6 +152,7 @@ export const ledgerFieldProv = (field: PolarisLedgerField, coords: PolarisCoords
  *  netted at the feed this row's block closed with (the oracle-at-block
  *  lane). Both legs and the price are its inputs. */
 export const psmShareNetProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { coll: number; debt: number; price: number; collRaw?: string; debtRaw?: string; priceRaw?: string },
 ): Provenance => {
@@ -155,7 +162,7 @@ export const psmShareNetProv = (
     pclass: "oracle",
     verify: txVerify(coords),
     summary: `The PSM share this event settled, as one figure in ${stable}${atBlock(coords)}. The pETH it ${vals.coll < 0 ? "took" : "added"} (\`_mintRedeemCollGain\`) at the feed's \`previewPrice()\` for this block, less the debt it ${vals.debt < 0 ? "cleared" : "added"} (\`_mintRedeemDebtGain\`). The share is the net of every PSM mint and redemption since the position's previous event; at the price the PSM used it is close to even, so the figure is what the price moved in between. The two legs stand on the event's sheet.`,
-    contract: managerContract(coords),
+    contract: managerContract(d, coords),
     via: `${POLARIS_VIA} · CDPUpdated · ${fieldSeg(LOG_FIELD.mintRedeemCollGain, vals.collRaw)} × polaris_oracle_at_block · ${fieldSeg("previewPrice()", vals.priceRaw)} − ${fieldSeg(LOG_FIELD.mintRedeemDebtGain, vals.debtRaw)}`,
     formula: "_mintRedeemCollGain × previewPrice() at block − _mintRedeemDebtGain",
     inputs: eventInputs(coords, [
@@ -188,12 +195,17 @@ export const psmShareNetProv = (
 
 /** A before-value — the PREVIOUS CDPUpdated's `_newColl`/`_newDebt` at the
  *  same CDP: a lag over the ledger, 0 on the open. */
-export const beforeProv = (what: "coll" | "debt", coords: PolarisCoords, raw?: string | null): Provenance => ({
+export const beforeProv = (
+  d: PolarisDeployment,
+  what: "coll" | "debt",
+  coords: PolarisCoords,
+  raw?: string | null,
+): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   verify: { kind: "rollup", text: "Rolls up to the previous CDPUpdated's own emitted resulting figure" },
   summary: `${what === "coll" ? "pETH held" : `${stableOf(coords.market)} owed`} BEFORE this event — the previous CDPUpdated's own \`${what === "coll" ? "_newColl" : "_newDebt"}\` at this position, carried forward by the index as a lag over the ledger (0 on the open). Anchored to a figure the cdpManager itself emitted.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · lag(${what === "coll" ? "_newColl" : "_newDebt"}) at this position${raw ? ` = ${raw}` : ""}`,
   inputs: eventInputs(coords, [
     { label: `previous ${what}`, kind: "chain", pclass: "emitted", note: "the prior CDPUpdated's resulting figure" },
@@ -202,7 +214,7 @@ export const beforeProv = (what: "coll" | "debt", coords: PolarisCoords, raw?: s
 
 /** The net change this touch made on one side — after minus before, which
  *  the replay identity decomposes into the log's own legs. */
-export const netChangeProv = (what: "coll" | "debt", coords: PolarisCoords): Provenance => ({
+export const netChangeProv = (d: PolarisDeployment, what: "coll" | "debt", coords: PolarisCoords): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   verify: { kind: "rollup", text: "Rolls up to the two emitted resulting figures and the legs between them" },
@@ -210,7 +222,7 @@ export const netChangeProv = (what: "coll" | "debt", coords: PolarisCoords): Pro
     what === "coll"
       ? `The pETH change this event made — this CDPUpdated's \`_newColl\` minus the previous one's. The identity the index asserts on every row: newColl = prevColl + _collChange + _mintRedeemCollGain + _bcTokenGain, exact on every transition the ledger has ever emitted.`
       : `The ${stableOf(coords.market)} debt change this event made — this CDPUpdated's \`_newDebt\` minus the previous one's. The identity the index asserts on every row: newDebt = prevDebt + _debtChange + _accruedInterest + _mintRedeemDebtGain − _stableGain + _stablesMintedToEnsureZeroDebt, exact on every transition.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${what === "coll" ? "_newColl" : "_newDebt"} − previous (two emitted resulting figures)`,
   formula:
     what === "coll"
@@ -263,6 +275,7 @@ function liquidationSummary(field: PolarisLiquidationField, stable: string): str
 }
 
 export const liquidationFieldProv = (
+  d: PolarisDeployment,
   field: PolarisLiquidationField,
   coords: PolarisCoords,
   raw?: string | null,
@@ -271,18 +284,18 @@ export const liquidationFieldProv = (
   pclass: "emitted",
   verify: txVerify(coords),
   summary: liquidationSummary(field, stableOf(coords.market)).replace(" — ", `${atBlock(coords)} — `),
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · ${LIQ_FIELD[field].log} · ${fieldSeg(LIQ_FIELD[field].field, raw)}`,
   inputs: eventInputs(coords),
 });
 
 /** Who liquidated — Liquidation._liquidator (indexed on the log). */
-export const liquidatorProv = (coords: PolarisCoords): Provenance => ({
+export const liquidatorProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The liquidator — the Liquidation log's own \`_liquidator\` topic${atBlock(coords)}: the address that called the liquidation, paid in the gas compensation the position escrowed at open.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · Liquidation · _liquidator`,
   inputs: eventInputs(coords),
 });
@@ -304,6 +317,7 @@ export type PolarisLiqLeg = "pool collateral" | "redistributed collateral" | "cl
  *  went elsewhere. Derived from three emitted fields of the same log, so a
  *  reader can add them back up in the tx's own event logs. */
 export const liqPoolLegProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { seized: string; surplus: string; comp: string },
 ): Provenance => ({
@@ -312,7 +326,7 @@ export const liqPoolLegProv = (
   formula: "_collLiquidated − _collSurplus − _collateralComp",
   verify: txVerify(coords),
   summary: `The pETH the Earn Pool actually received${atBlock(coords)} — the Liquidation log's \`_collLiquidated\` (the ENTIRE collateral seized) less the \`_collSurplus\` set aside for the owner to claim and the \`_collateralComp\` the liquidator kept. All three are fields of this transaction's own logs, so the subtraction can be checked in the tx event logs without trusting any reduction of ours. This leg, not the whole seized figure, is what the protocol's liquidation penalty applies to.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · Liquidation._collLiquidated − Liquidation._collSurplus − LiquidationGasComp._collateralComp`,
   inputs: eventInputs(coords, [
     { label: "seized", value: vals.seized, kind: "chain", pclass: "emitted", note: "Liquidation._collLiquidated" },
@@ -331,6 +345,7 @@ export const liqPoolLegProv = (
  *  at the feed's price at this block, the debt at the face the protocol's own
  *  ICR math uses. */
 export const liqLegValueProv = (
+  d: PolarisDeployment,
   leg: PolarisLiqLeg,
   coords: PolarisCoords,
   vals: { amount: string; priceInDebt?: string },
@@ -345,7 +360,7 @@ export const liqLegValueProv = (
     summary: collateral
       ? `What the ${leg} was worth in ${stable} when the position was liquidated${atBlock(coords)} — the leg times the market's own price feed \`previewPrice()\` read at this event's block by the oracle-at-block lane. Both factors are chain values pinned to this block, and the figure is in ${stable}, not dollars: the market prices pETH in its own stablecoin and nothing here converts it further.`
       : `What the cleared debt counts as${atBlock(coords)} — the Liquidation log's own \`_debtLiquidated\` at face. The ICR math that judged this liquidation (collateral × price ÷ debt) counts each ${stable} as one unit of debt, so the leg is the emitted figure itself and no market price for ${stable} is asserted.`,
-    contract: collateral ? priceFeedContract(coords.market) : managerContract(coords),
+    contract: collateral ? priceFeedContract(d, coords.market) : managerContract(d, coords),
     via: collateral
       ? `${leg} × polaris_oracle_at_block · previewPrice()${atBlock(coords)}`
       : `${POLARIS_VIA} · Liquidation._debtLiquidated · face`,
@@ -369,6 +384,7 @@ export const liqLegValueProv = (
 /** The premium — the valued leg over the debt it cleared, minus one. Stated
  *  against the deployment constant it should reproduce. */
 export const liqPremiumProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { legValue: string; clearedValue: string; constant: string; fn: string },
 ): Provenance => {
@@ -379,7 +395,7 @@ export const liqPremiumProv = (
     formula: "leg value ÷ cleared debt − 1",
     verify: txVerify(coords),
     summary: `The premium realised on this liquidation — the collateral leg valued in ${stable} at this block's feed price, over the ${stable} debt it cleared, minus one. It is derived from the two legs and never from the constant beside it, so the pair reads as a check: the cdpManager's own \`${vals.fn}\` is ${vals.constant}, and a liquidation the protocol sized correctly lands on it.`,
-    contract: managerContract(coords),
+    contract: managerContract(d, coords),
     via: `leg value ÷ _debtLiquidated − 1 · both legs at this block's own figures`,
     inputs: eventInputs(coords, [
       { label: "leg value", value: vals.legValue, kind: "chain", note: `collateral × price at block, in ${stable}` },
@@ -391,13 +407,13 @@ export const liqPremiumProv = (
 /** The open's gas-compensation escrow — the protocol's fixed amount, sent by
  *  the holder beside the collateral. Not on the CDPUpdated log. The amount is
  *  POLARIS_LIQ_CONSTANTS.gasComp (polaris-liquidation-forensics.ts). */
-export const gasCompEscrowProv = (coords: PolarisCoords): Provenance => ({
+export const gasCompEscrowProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
   summary:
     "Gas compensation escrow sent at the open — the fixed amount every Polaris position holds apart from its collateral, sent by the holder in the same transaction: returned on close, paid to the liquidator on a liquidation. It enters neither the collateral nor the collateral ratio. The amount is the protocol constant fixedGasComp, 0.0375 pETH. The CDPUpdated log carries only the collateral; the open transaction's one pETH transfer to the cdpManager carries both (collateral + 0.0375 pETH), and getCDP(id).gasCompDeposit reads 0.0375 on an open position.",
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: "the protocol constant fixedGasComp (0.0375 pETH) · the open transaction's pETH transfer to the cdpManager",
   inputs: eventInputs(coords, [
     { label: "gas compensation", value: "0.0375 pETH", kind: "chain", pclass: "state", note: "fixedGasComp" },
@@ -406,13 +422,13 @@ export const gasCompEscrowProv = (coords: PolarisCoords): Provenance => ({
 
 /** The close's return of the escrow — the same fixed amount, sent back to the
  *  holder with the collateral. Not on the CDPUpdated log either. */
-export const gasCompReturnProv = (coords: PolarisCoords): Provenance => ({
+export const gasCompReturnProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
   summary:
     "Gas compensation escrow returned at the close — the fixed amount the position held apart from its collateral since its open, sent back to the holder. The amount is the protocol constant fixedGasComp, 0.0375 pETH. The CDPUpdated log carries only the collateral; the close transaction's pETH transfer from the cdpManager to the holder carries both (collateral + 0.0375 pETH). A liquidated position's escrow goes to the liquidator instead, as the LiquidationGasComp log's _flatComp.",
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: "the protocol constant fixedGasComp (0.0375 pETH) · the close transaction's pETH transfer to the holder",
   inputs: eventInputs(coords, [
     { label: "gas compensation", value: "0.0375 pETH", kind: "chain", pclass: "state", note: "fixedGasComp" },
@@ -423,7 +439,7 @@ export const gasCompReturnProv = (coords: PolarisCoords): Provenance => ({
  *  amount, held by the cdpManager since the open. Neither this event's log
  *  nor its transfers carry it; the open's coordinates are not on the row, so
  *  the receipt names this event's. */
-export const gasCompHeldProv = (coords: PolarisCoords): Provenance => ({
+export const gasCompHeldProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: {
@@ -431,7 +447,7 @@ export const gasCompHeldProv = (coords: PolarisCoords): Provenance => ({
     text: "Read getCDP(id).gasCompDeposit on the cdpManager while the position is open — it returns 0.0375 pETH.",
   },
   summary: `Gas compensation escrow held by the cdpManager${atBlock(coords)} — the fixed amount the position sent beside its collateral at its open and has held apart from it since: returned on close, paid to the liquidator on a liquidation. No event between the open and the close moves it. The amount is the protocol constant fixedGasComp, 0.0375 pETH. It enters neither the collateral nor the collateral ratio.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: "the protocol constant fixedGasComp (0.0375 pETH) · held since the open",
   inputs: eventInputs(coords, [
     { label: "gas compensation", value: "0.0375 pETH", kind: "chain", pclass: "state", note: "fixedGasComp" },
@@ -442,6 +458,7 @@ export const gasCompHeldProv = (coords: PolarisCoords): Provenance => ({
  *  collateral valued at the same price over the whole debt cleared. A
  *  different fact from the premium, which is measured on one leg. */
 export const liqIcrAtFireProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { seized: string; priceInDebt: string; cleared: string; mcrPct: string },
 ): Provenance => {
@@ -452,7 +469,7 @@ export const liqIcrAtFireProv = (
     formula: "_collLiquidated × previewPrice() ÷ _debtLiquidated",
     verify: txVerify(coords),
     summary: `The position's collateral ratio at the moment the liquidation fired — the ENTIRE collateral seized, valued at the market's own feed price at this block, over the entire ${stable} debt cleared. This is the quantity the market's minimum applies to; the premium above is measured on the pool's leg alone, which is smaller by the owner's surplus and the liquidator's compensation. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
-    contract: managerContract(coords),
+    contract: managerContract(d, coords),
     via: `Liquidation._collLiquidated × polaris_oracle_at_block.previewPrice() ÷ Liquidation._debtLiquidated`,
     inputs: eventInputs(coords, [
       { label: "seized", value: vals.seized, kind: "chain", pclass: "emitted", note: "Liquidation._collLiquidated" },
@@ -474,6 +491,7 @@ export const liqIcrAtFireProv = (
  *  the feed's end-of-block price (lib/polaris/cr-at-event.ts). Two emitted
  *  legs and one oracle leg, the same price leaf `liqIcrAtFireProv` names. */
 export const crAtEventProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { newColl: string; priceInDebt: string; newDebt: string; mcrPct: string },
 ): Provenance => {
@@ -484,7 +502,7 @@ export const crAtEventProv = (
     formula: "_newColl × previewPrice() ÷ _newDebt",
     verify: txVerify(coords),
     summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The event has just written the pending interest and PSM share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
-    contract: managerContract(coords),
+    contract: managerContract(d, coords),
     via: `CDPUpdated._newColl × polaris_oracle_at_block.previewPrice() ÷ CDPUpdated._newDebt${atBlock(coords)}`,
     inputs: eventInputs(coords, [
       { label: "newColl", value: vals.newColl, kind: "chain", pclass: "emitted", note: "CDPUpdated._newColl" },
@@ -503,6 +521,7 @@ export const crAtEventProv = (
 /** The same ratio on the CDP's figures BEFORE this touch, at this block's
  *  price — the lag columns valued as this event valued them. */
 export const crBeforeAtEventProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   vals: { collBefore: string; priceInDebt: string; debtBefore: string },
 ): Provenance => {
@@ -513,7 +532,7 @@ export const crBeforeAtEventProv = (
     formula: "collBefore × previewPrice() ÷ debtBefore",
     verify: txVerify(coords),
     summary: `Collateral ratio before this event — the same ratio on the position's figures before this event, at this block's price: the position as it stood, valued as this event valued it. Not a reading from the chain: nothing recorded the ratio between the previous event and this one.`,
-    contract: managerContract(coords),
+    contract: managerContract(d, coords),
     via: `lag(_newColl) × polaris_oracle_at_block.previewPrice() ÷ lag(_newDebt)${atBlock(coords)}`,
     inputs: eventInputs(coords, [
       {
@@ -543,13 +562,13 @@ export const crBeforeAtEventProv = (
 
 /** The change in the ratio across this touch, in percentage points — the two
  *  ratios above, both at this block's price, after minus before. */
-export const crChangeAtEventProv = (coords: PolarisCoords): Provenance => ({
+export const crChangeAtEventProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   formula: "ratio after − ratio before",
   verify: txVerify(coords),
   summary: `Change in the collateral ratio at this event — the ratio on the resulting figures minus the ratio on the figures before, both at this block's own price, in percentage points. The price is held fixed, so the change is what the event itself did to the ratio.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `(_newColl ÷ _newDebt − lag(_newColl) ÷ lag(_newDebt)) × previewPrice()${atBlock(coords)}`,
   inputs: eventInputs(coords, [
     { label: "ratio after", kind: "chain", pclass: "oracle", note: "the resulting figures at this block's price" },
@@ -561,6 +580,7 @@ export const crChangeAtEventProv = (coords: PolarisCoords): Provenance => ({
  *  it should reproduce. A constant of the deployment, not a per-event read:
  *  the receipt names the function to re-run. */
 export const liqPenaltyConstantProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   which: "sp" | "redistribution",
   vals: { fn: string; value: string; raw: string; readAtBlock: number },
@@ -572,7 +592,7 @@ export const liqPenaltyConstantProv = (
     text: `Re-run ${vals.fn} on the cdpManager — it returns ${vals.raw} (1e18 = 100%).`,
   },
   summary: `The market's own liquidation penalty for ${which === "sp" ? "an Earn Pool liquidation" : "a redistribution"} — the cdpManager's \`${vals.fn}\`, ${vals.value}. A constant of the deployment rather than a per-event figure: it read ${vals.raw} on BOTH markets' managers at block ${vals.readAtBlock}, and the premium beside it is derived from the event's own legs, never from this number.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${vals.fn} ÷ 1e18 (read at block ${vals.readAtBlock}, identical on both markets)`,
   inputs: eventInputs(coords),
 });
@@ -580,12 +600,12 @@ export const liqPenaltyConstantProv = (
 // ── custody (emitted) ────────────────────────────────────────────────────────
 
 /** The CDP NFT changed hands — Transfer(from, to, tokenId) on the cdpNft. */
-export const transferProv = (coords: PolarisCoords): Provenance => ({
+export const transferProv = (d: PolarisDeployment, coords: PolarisCoords): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The position changed hands — the cdpNft's own ERC-721 Transfer log${atBlock(coords)}. The position is an NFT, so its owner is a mutable fact the index carries from these logs; nothing about the collateral or the debt moved. The mint (from the zero address) is the open and the burn is the close, so neither is a row of its own.`,
-  contract: nftContract(coords),
+  contract: nftContract(d, coords),
   via: `${POLARIS_VIA} · Transfer(from, to, tokenId)`,
   inputs: eventInputs(coords),
 });
@@ -593,12 +613,12 @@ export const transferProv = (coords: PolarisCoords): Provenance => ({
 /** A touch's sender where it is not the CDP's holder (ui-jobs 404): the
  *  transaction's `from`, against the holder the page reads off the open and
  *  the NFT's transfers. */
-export const touchSenderProv = (coords: PolarisCoords, holder: string): Provenance => ({
+export const touchSenderProv = (d: PolarisDeployment, coords: PolarisCoords, holder: string): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Sender of this event — the account that sent the transaction${atBlock(coords)}, which is not the position's holder then (${holder}). Anyone may send one; it writes the pending legs into its figures and moves nothing the holder chose.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · the transaction's from`,
   inputs: eventInputs(coords, [{ label: "holder at this event", value: holder, kind: "chain", pclass: "indexed" }]),
 });
@@ -607,7 +627,7 @@ export const touchSenderProv = (coords: PolarisCoords, holder: string): Provenan
 
 /** The market's primary rate in force at this touch — its last
  *  PrimaryRateSet at or before the row. */
-export const rateInForceProv = (coords: PolarisCoords, raw?: string | null): Provenance => ({
+export const rateInForceProv = (d: PolarisDeployment, coords: PolarisCoords, raw?: string | null): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: {
@@ -615,7 +635,7 @@ export const rateInForceProv = (coords: PolarisCoords, raw?: string | null): Pro
     text: "Find the cdpManager's last PrimaryRateSet log at or before this block — its newPrimaryRate (1e18 = 100%/yr) is this figure.",
   },
   summary: `The market's primary rate in force at this event — the cdpManager's last PrimaryRateSet log at or before this row, newPrimaryRate ÷ 1e18 per year. Algorithmic: the market sets it (the event fires on the PSM's mints and redemptions, never inside a position event), so it is a fact of the market at that moment. The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log.`,
-  contract: managerContract(coords),
+  contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · last PrimaryRateSet ≤ block · ${fieldSeg("newPrimaryRate", raw)} ÷ 1e18`,
   inputs: eventInputs(coords),
 });
@@ -623,7 +643,7 @@ export const rateInForceProv = (coords: PolarisCoords, raw?: string | null): Pro
 // ── the index lane's card figures ────────────────────────────────────────────
 
 /** A listing-card figure — the last CDPUpdated's resulting `_newColl`/`_newDebt`. */
-export const latestStateProv = (what: "coll" | "debt", market: PolarisMarket): Provenance => ({
+export const latestStateProv = (d: PolarisDeployment, what: "coll" | "debt", market: PolarisMarket): Provenance => ({
   kind: "chain",
   pclass: "state",
   verify: {
@@ -634,13 +654,18 @@ export const latestStateProv = (what: "coll" | "debt", market: PolarisMarket): P
     what === "coll"
       ? "pETH the position holds as of its last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a PSM share) are not in it; the live overlay adds them."
       : `${stableOf(market)} the position owes as of its last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it; the live overlay adds it.`,
-  contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: POLARIS_MARKET_CONFIG[market].cdpManager },
+  contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
   via: `${POLARIS_VIA} · last CDPUpdated ${what === "coll" ? "_newColl" : "_newDebt"} (= getCDP(id).${what})`,
 });
 
 /** A terminal card's headline — the highest resulting figure the CDP ever
  *  emitted on one side. */
-export const peakProv = (what: "coll" | "debt", market: PolarisMarket, liquidationCounted = false): Provenance => {
+export const peakProv = (
+  d: PolarisDeployment,
+  what: "coll" | "debt",
+  market: PolarisMarket,
+  liquidationCounted = false,
+): Provenance => {
   const field = what === "coll" ? "_newColl" : "_newDebt";
   const liqField = what === "coll" ? "_collLiquidated" : "_debtLiquidated";
   const lead =
@@ -654,7 +679,7 @@ export const peakProv = (what: "coll" | "debt", market: PolarisMarket, liquidati
     summary: liquidationCounted
       ? `${lead} — the maximum over its own CDPUpdated \`${field}\` figures across its whole life and the Liquidation log's \`${liqField}\` (its state once the pending legs settled). A liquidated position's latest figures are zero, so the headline states the ledger's height instead.`
       : `${lead} — the maximum over its own CDPUpdated \`${field}\` figures across its whole life. A closed or liquidated position's latest figures are zero, so the headline states the ledger's height instead. A liquidation's own state is not in it here; the position's page counts it.`,
-    contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: POLARIS_MARKET_CONFIG[market].cdpManager },
+    contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
     via: `${POLARIS_VIA} · max(${field}) over all CDPUpdated${liquidationCounted ? ` and ${liqField}` : ""}`,
   };
 };
@@ -729,22 +754,27 @@ const LEG_SUMMARY_OVERRIDE: Partial<Record<PolarisLifetimeLeg, (unit: string) =>
 };
 
 /** A lifetime sum of one ledger leg over the CDP's whole history. */
-export const lifetimeLegProv = (leg: PolarisLifetimeLeg, unit: string, market: PolarisMarket): Provenance => ({
+export const lifetimeLegProv = (
+  d: PolarisDeployment,
+  leg: PolarisLifetimeLeg,
+  unit: string,
+  market: PolarisMarket,
+): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   verify: { kind: "rollup", text: "Rolls up to the CDPUpdated rows summed" },
   summary:
     LEG_SUMMARY_OVERRIDE[leg]?.(unit) ??
     `Lifetime ${leg} (${unit}) — the sum of the CDPUpdated leg that carries it, over every event from the open. Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly.`,
-  contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: POLARIS_MARKET_CONFIG[market].cdpManager },
+  contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
   via: `${POLARIS_VIA} · ${LEG_VIA[leg]} · open → last event`,
 });
 
 // ── the oracle-at-block lane (state) ─────────────────────────────────────────
 
-const priceFeedContract = (market: PolarisMarket) => ({
+const priceFeedContract = (d: PolarisDeployment, market: PolarisMarket) => ({
   name: `Polaris ${stableOf(market)} price feed`,
-  address: POLARIS_MARKET_CONFIG[market].priceFeed,
+  address: d.contracts.markets[market].priceFeed,
 });
 
 const dp4 = (n: number): string => numberText(n, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
@@ -759,6 +789,7 @@ const dp4 = (n: number): string => numberText(n, { minimumFractionDigits: 4, max
  *  11,642,274 / 11,642,132) — the PSM's own mint logs reproduce this figure
  *  exactly on every other block (the lane's own verifier, check 1). */
 export const atBlockPriceProv = (
+  d: PolarisDeployment,
   coords: PolarisCoords,
   priceAtBlock: NonNullable<PolarisContext["priceAtBlock"]>,
   market: PolarisMarket,
@@ -779,10 +810,15 @@ export const atBlockPriceProv = (
           : `Re-run previewPrice() on the ${stable} price feed.`,
     },
     summary: `pETH priced in ${stable} at the end of this event's block — the ${stable} price feed's own \`previewPrice()\`, read at that block by the oracle-at-block lane. It is the feed value the block closed with, not necessarily the value the row's own transaction saw: a bonding-curve trade later in the same block, or inside the row's own transaction, moves the feed after the read. On the PSM's own mint and redemption logs, which state the price they used, the two agree exactly on about nine blocks in ten; where they differ the gap is typically around a hundredth of a percent and at most 1.7% on the blocks measured.${identity}`,
-    contract: priceFeedContract(market),
+    contract: priceFeedContract(d, market),
     via: `polaris_oracle_at_block · ${fieldSeg("previewPrice()", priceAtBlock.raw)}${atBlock(coords)}`,
     inputs: eventInputs(coords, [
-      { label: "bonding curve", value: POLARIS_CORE.bondingCurve, kind: "chain", note: "currentPrice() — pETH in ETH" },
+      {
+        label: "bonding curve",
+        value: d.contracts.core.bondingCurve,
+        kind: "chain",
+        note: "currentPrice() — pETH in ETH",
+      },
     ]),
   };
 };

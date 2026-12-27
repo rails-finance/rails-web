@@ -23,7 +23,7 @@ export const EVENT_MAPS_ON = false;
 export const POSITION_MAP_FAMILIES: ReadonlySet<string> = new Set(["liquity-v2"]);
 
 /** Families whose full-screen map stays whatever FULL_MAPS_ON says: Polaris is frozen (decision 0074). */
-const FROZEN_FULL_MAPS: ReadonlySet<string> = new Set(["polaris"]);
+const FROZEN_FULL_MAPS: ReadonlySet<string> = new Set(["polaris", "polaris-testnet"]);
 
 /** Whether a family's full-screen map, and a link to it, may be drawn. */
 export function fullMapShown(family: string): boolean {

@@ -55,7 +55,7 @@ import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
 import { fetchPolarisPositionSummary } from "@/lib/api/fetch-polaris-positions";
 import { fetchPolarisTimeline } from "@/lib/api/fetch-polaris-timeline";
 import { fetchPolarisChainPosition } from "@/lib/api/fetch-polaris-position";
-import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { POLARIS_DEPLOYMENTS } from "@/lib/polaris/deployments";
 import { polarisApiUrl, polarisChainUrl } from "@/lib/polaris/reads";
 import { fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
 import { fetchMaplePositions } from "@/lib/api/fetch-maple-positions";
@@ -327,17 +327,17 @@ const POSITIONS = [
         return [fetchPwnPositions({ wallet, limit: 100 }), fetchPwnTimeline(wallet, recent)];
       }),
   },
-  {
-    // hooks/usePolarisCdp.ts
-    id: "polaris",
-    match: re(`/sepolia/polaris/([a-z]+)/(\\d+)`),
+  // hooks/usePolarisCdp.ts, on each testnet with a record.
+  ...POLARIS_DEPLOYMENTS.map((d) => ({
+    id: d.session,
+    match: re(`${d.basePath}/([a-z]+)/(\\d+)`),
     routes: ([, market, cdpId]) =>
       captureUrls(() => [
-        fetchPolarisPositionSummary(POLARIS_2026_08, market, cdpId),
-        fetchPolarisTimeline(POLARIS_2026_08, market, cdpId),
-        fetchPolarisChainPosition(POLARIS_2026_08, { market, cdpId }),
+        fetchPolarisPositionSummary(d, market, cdpId),
+        fetchPolarisTimeline(d, market, cdpId),
+        fetchPolarisChainPosition(d, { market, cdpId }),
       ]),
-  },
+  })),
   {
     // app/(app)/ethereum/maple/[wallet]/position-view.tsx: the positions row,
     // one timeline read and the custody read.
@@ -617,15 +617,15 @@ const LISTINGS = [
       () => fetchAllPwnPositions({ sortOrder: "desc" }),
     ),
   },
-  {
-    id: "polaris-listing",
-    match: re(`/sepolia/polaris`),
+  ...POLARIS_DEPLOYMENTS.map((d) => ({
+    id: `${d.session}-listing`,
+    match: re(d.basePath),
     routes: listing(
       () => polarisList.polarisListDimensions(),
       polarisList.POLARIS_LIST_DEFAULTS,
-      (f, p) => fetchPolarisListingPage(POLARIS_2026_08, f, p),
+      (f, p) => fetchPolarisListingPage(d, f, p),
     ),
-  },
+  })),
   {
     id: "maple-listing",
     match: re(`/ethereum/maple`),
@@ -815,12 +815,12 @@ const SYSTEM = [
   { id: "fluid-vaults", match: re(`/ethereum/fluid/vaults`), routes: () => ["/api/chain/fluid/vaults"] },
   { id: "fx-pools", match: re(`/ethereum/fx/pools`), routes: () => ["/api/chain/fx/pools"] },
   { id: "maple-pools", match: re(`/ethereum/maple/pools`), routes: () => ["/api/chain/maple/pools"] },
-  {
-    // loadPolarisMarketsFromChain and loadPolarisBook.
-    id: "polaris-markets",
-    match: re(`/sepolia/polaris/markets`),
-    routes: () => [polarisChainUrl(POLARIS_2026_08, "markets"), polarisApiUrl(POLARIS_2026_08, "markets")],
-  },
+  // loadPolarisMarketsFromChain and loadPolarisBook.
+  ...POLARIS_DEPLOYMENTS.map((d) => ({
+    id: `${d.session}-markets`,
+    match: re(`${d.basePath}/markets`),
+    routes: () => [polarisChainUrl(d, "markets"), polarisApiUrl(d, "markets")],
+  })),
   { id: "makerdao-system", match: re(`/ethereum/makerdao/system`), routes: () => ["/api/chain/makerdao/system"] },
   {
     id: "liquity-v1-system",

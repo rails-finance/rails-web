@@ -18,6 +18,7 @@
 // could set the second side's hue.
 //
 //   npx tsx --test scripts/verify/verify-polaris-sp-loan-flows.ts
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assertUnitReceipts } from "./lib/unit-receipts";
@@ -97,8 +98,8 @@ test("a deposit from its day rows states what it does from its rows, day by day"
     pendingStable: BigInt("2000000000000000"),
   };
   const o = { open: true, now, nowSec: 20_774 * 86_400 + 3_600 };
-  const fromRows = depositFlows("usdp", deposit.rows, o)!;
-  const fromDays = depositFlowsFromDays("usdp", dayRows(deposit.rows), o)!;
+  const fromRows = depositFlows(POLARIS_2026_08, "usdp", deposit.rows, o)!;
+  const fromDays = depositFlowsFromDays(POLARIS_2026_08, "usdp", dayRows(deposit.rows), o)!;
   const a = fromRows.timeline;
   const b = fromDays.timeline;
   assert.equal(b.days.length, a.days.length);
@@ -129,7 +130,12 @@ const NOW = 20_774 * 86_400 + 3_600;
 const dayOf = (r: PolarisLoanEventRow) => Math.floor(Number(r.block_timestamp) / 86_400);
 
 test("a loan's line takes each day's closing floor where it was read, a touch day included", () => {
-  const f = loanFlows(loan.rows, { open: true, chain: CHAIN, nowSec: NOW, floorDays: loan.floorDays })!;
+  const f = loanFlows(POLARIS_2026_08, loan.rows, {
+    open: true,
+    chain: CHAIN,
+    nowSec: NOW,
+    floorDays: loan.floorDays,
+  })!;
   const t = f.timeline;
   assert.equal(t.carriedWhy, undefined);
   const obs = new Map(t.dailyPrices!.a.map((o) => [o[0], o]));
@@ -147,7 +153,7 @@ test("a loan's line takes each day's closing floor where it was read, a touch da
 
 test("an unread or empty daily floor carries the touches' floors, dotted", () => {
   for (const floorDays of [null, []]) {
-    const t = loanFlows(loan.rows, { open: true, chain: CHAIN, nowSec: NOW, floorDays })!.timeline;
+    const t = loanFlows(POLARIS_2026_08, loan.rows, { open: true, chain: CHAIN, nowSec: NOW, floorDays })!.timeline;
     assert.ok(t.carriedWhy?.a, `carriedWhy with floorDays ${JSON.stringify(floorDays)}`);
     const days = t.dailyPrices!.a.map((o) => o[0]);
     const between = loan.floorDays.find((d) => d.day > dayOf(loan.rows[2]) && d.day < dayOf(loan.rows[3]))!;
@@ -176,7 +182,11 @@ test("the default hues draw a debt's green as the literals did", () => {
 });
 
 test("the bars' how-to-read names each bar by its hue and its own label", () => {
-  const t = depositFlows("usdp", deposit.rows, { open: false, now: null, nowSec: 20_774 * 86_400 })!.timeline;
+  const t = depositFlows(POLARIS_2026_08, "usdp", deposit.rows, {
+    open: false,
+    now: null,
+    nowSec: 20_774 * 86_400,
+  })!.timeline;
   const words = lifetimeFlowsBarsContent({
     collateral: { hue: "Blue", label: t.labels!.collateral },
     debt: { hue: "Violet", label: t.labels!.debt },
@@ -195,8 +205,13 @@ test("the deposit's and the loan's Held/Owed receipts stay in their tokens (ui-j
     bcSinceTouch: BigInt("1000000000000"),
     pendingStable: BigInt("2000000000000000"),
   };
-  const dep = depositFlows("usdp", deposit.rows, { open: true, now, nowSec: NOW })!;
-  const ln = loanFlows(loan.rows, { open: true, chain: CHAIN, nowSec: NOW, floorDays: loan.floorDays })!;
+  const dep = depositFlows(POLARIS_2026_08, "usdp", deposit.rows, { open: true, now, nowSec: NOW })!;
+  const ln = loanFlows(POLARIS_2026_08, loan.rows, {
+    open: true,
+    chain: CHAIN,
+    nowSec: NOW,
+    floorDays: loan.floorDays,
+  })!;
   let read = assertUnitReceipts(buildFlowModel(dep.timeline)!, "deposit");
   read += assertUnitReceipts(buildFlowModel(ln.timeline)!, "loan");
   assert.ok(read > 0, "receipts read");

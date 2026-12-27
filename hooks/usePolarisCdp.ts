@@ -133,10 +133,10 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
 
   const view = useMemo<PolarisPositionView | null>(() => {
     if (chain) {
-      const v = viewFromChain(chain);
+      const v = viewFromChain(deployment, chain);
       return summary ? withLiquidation(mergeChainAndSummary(v, summary), events) : v;
     }
-    return summary ? withLiquidation(viewFromSummary(summary, undefined, !chainSettled), events) : null;
+    return summary ? withLiquidation(viewFromSummary(deployment, summary, undefined, !chainSettled), events) : null;
   }, [chain, summary, chainSettled, events]);
   const open = view?.status === "open";
 
@@ -167,22 +167,22 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
 
   const ownerAtOpen = summary?.ownerAtOpen;
   const holders = useMemo(() => polarisHoldersAt(polarisEvents, ownerAtOpen), [polarisEvents, ownerAtOpen]);
-  const runs = useMemo(() => polarisTouchRuns((id) => holders.get(id)), [holders]);
+  const runs = useMemo(() => polarisTouchRuns(deployment, (id) => holders.get(id)), [holders]);
 
   const tl = useTimelineEvents(polarisEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-${market}-${cdpId}`,
+    storageKey: `${deployment.session}-${market}-${cdpId}`,
     protocolKey: "polaris",
   });
 
   const rateKey = useMemo(
-    () => ({ key: market, stableSymbol: stable, cdpManager: POLARIS_MARKET_CONFIG[market].cdpManager }),
+    () => ({ key: market, stableSymbol: stable, cdpManager: deployment.contracts.markets[market].cdpManager }),
     [market, stable],
   );
   // The market's rate steps between two of the CDP's events, and its trades in
   // each gap an event closed.
   const notes = useMemo<MarketNote[]>(
-    () => [...rateStepNotesFor(tl.sortedEvents, rateKey), ...polarisPsmGapNotes(tl.sortedEvents, cdpId)],
+    () => [...rateStepNotesFor(tl.sortedEvents, rateKey), ...polarisPsmGapNotes(deployment, tl.sortedEvents, cdpId)],
     [tl.sortedEvents, rateKey, cdpId],
   );
   // The rate now against the last event's, on an open CDP.

@@ -2,6 +2,7 @@
 // row of a Polaris pETH account (ui-jobs 865): the address and the row's
 // kind and effect, then the shared rows.
 
+import { polarisTokenAddress } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { makeEventTitle } from "@/lib/shared/event-title";
@@ -52,7 +53,7 @@ export function polarisPethEventPage(
             {
               value: units(head.raw < ZERO ? -head.raw : head.raw),
               symbol: head.token.symbol,
-              address: head.token.address,
+              address: polarisTokenAddress(d.contracts, head.token),
             },
           ]
         : [],

@@ -12,6 +12,7 @@
 // rates are algorithmic, the holder never chose one. No ratio chip (Miles,
 // 18 Oct 2026): the sheet's Risk panel states the collateral ratio.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { PartyChip, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { Prov } from "@/components/shared/provenance";
@@ -26,13 +27,19 @@ import { polarisT1Words, type PolarisT1Clause } from "@/lib/polaris/event-prose"
 import { formatExact } from "@/lib/utils/format";
 
 /** One clause of the head, drawn. */
-function clauseNode(c: PolarisT1Clause, ctx: PolarisContext, coords: PolarisCoords, holder?: string | null) {
+function clauseNode(
+  d: PolarisDeployment,
+  c: PolarisT1Clause,
+  ctx: PolarisContext,
+  coords: PolarisCoords,
+  holder?: string | null,
+) {
   if ("surplus" in c)
     // The one figure the head states: the collateral the holder can claim.
     return (
       <>
         <Prov
-          info={liquidationFieldProv("collSurplus", coords, ctx.raw?.collSurplus)}
+          info={liquidationFieldProv(d, "collSurplus", coords, ctx.raw?.collSurplus)}
           value={formatExact(c.surplus)}
           symbol={c.symbol}
         >
@@ -42,7 +49,7 @@ function clauseNode(c: PolarisT1Clause, ctx: PolarisContext, coords: PolarisCoor
         <span className="text-green-700 dark:text-green-400">{c.word}</span>
       </>
     );
-  const prov = c.sender && holder ? touchSenderProv(coords, holder) : transferProv(coords);
+  const prov = c.sender && holder ? touchSenderProv(d, coords, holder) : transferProv(d, coords);
   return <PartyChip party={{ prefix: c.lead, address: c.address, prov, ens: true }} />;
 }
 
@@ -50,6 +57,7 @@ function clauseNode(c: PolarisT1Clause, ctx: PolarisContext, coords: PolarisCoor
  *  where the claimable surplus leaves the clauses for the chip the page draws
  *  beside its title, as Liquity V2's does. */
 export function polarisHeadSpec(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   coords: PolarisCoords,
   mode: "row" | "title" = "row",
@@ -63,7 +71,7 @@ export function polarisHeadSpec(
     label: words.kind,
     status: ctx.eventType === "open" ? "open" : ctx.eventType === "close" ? "close" : undefined,
     critical: ctx.eventType === "liquidate",
-    clauses: clauses.map((c) => clauseNode(c, ctx, coords, holder)),
+    clauses: clauses.map((c) => clauseNode(d, c, ctx, coords, holder)),
     deltas: [],
     surplus:
       surplus && "surplus" in surplus

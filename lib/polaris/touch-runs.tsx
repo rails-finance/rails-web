@@ -10,6 +10,7 @@
 // off the page: the position's holder at its open, then each NFT transfer's
 // recipient (`polarisHoldersAt`).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ReactNode } from "react";
 import { isPolarisEvent, type BaseActivityEvent, type PolarisContext } from "@/lib/shared/types/event-shape";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -85,7 +86,7 @@ function sumProv(what: string, field: string, members: PolarisRow[], pick: (d: P
  *  interest the touches wrote into the debt, the PSM share they wrote, and
  *  the stated collateral and debt before the first touch and after the last.
  *  The PSM share is stated here as well as on the row after the run. */
-function touchRunLines(events: readonly BaseActivityEvent[]): ReactNode[] {
+function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[]): ReactNode[] {
   const members = events
     .filter((e): e is PolarisRow => isPolarisEvent(e))
     .sort((a, b) => a.blockNumber - b.blockNumber || a.id.localeCompare(b.id));
@@ -150,7 +151,7 @@ function touchRunLines(events: readonly BaseActivityEvent[]): ReactNode[] {
       <>
         {side === "coll" ? W.touch_run_coll : W.touch_run_debt}{" "}
         <Prov
-          info={beforeProv(side, firstCoords, side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore)}
+          info={beforeProv(d, side, firstCoords, side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore)}
           value={formatExact(before)}
           symbol={symbol}
         >
@@ -159,6 +160,7 @@ function touchRunLines(events: readonly BaseActivityEvent[]): ReactNode[] {
         {W.touch_run_to}{" "}
         <Prov
           info={ledgerFieldProv(
+            d,
             side === "coll" ? "newColl" : "newDebt",
             lastCoords,
             side === "coll" ? ld.raw?.newColl : ld.raw?.newDebt,
@@ -181,7 +183,7 @@ function touchRunLines(events: readonly BaseActivityEvent[]): ReactNode[] {
  *  first touch, what the touches wrote into it summed, and the figure after
  *  the last, which the sums reach by the log's identity. Read from the
  *  members' rows, oldest first. */
-function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null {
+function touchRunSheet(d: PolarisDeployment, events: readonly BaseActivityEvent[]): EventSheet | null {
   const members = events
     .filter((e): e is PolarisRow => isPolarisEvent(e))
     .sort((a, b) => a.blockNumber - b.blockNumber || a.id.localeCompare(b.id));
@@ -191,7 +193,7 @@ function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null 
   const fd = first.context.data;
   const ld = last.context.data;
   const stable = fd.stableSymbol;
-  const stableAddr = POLARIS_MARKET_CONFIG[fd.market].stable.address;
+  const stableAddr = d.contracts.markets[fd.market].stable;
   const firstCoords = polarisEchoCoords(fd, first.txHash, first.blockNumber);
   const lastCoords = polarisEchoCoords(ld, last.txHash, last.blockNumber);
   const sum = (pick: (d: PolarisContext) => number) => members.reduce((n, e) => n + pick(e.context.data), 0);
@@ -213,7 +215,7 @@ function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null 
       info,
       value: formatExact(value),
       symbol: side === "coll" ? PETH.symbol : stable,
-      address: side === "coll" ? PETH.address : stableAddr,
+      address: side === "coll" ? d.contracts.tokens.peth : stableAddr,
     },
     tip,
   });
@@ -254,7 +256,7 @@ function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null 
           W.touch_sheet_before,
           s,
           before,
-          beforeProv(s, firstCoords, s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore),
+          beforeProv(d, s, firstCoords, s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore),
           W.tip_touch_sheet_before,
           false,
         ),
@@ -265,13 +267,14 @@ function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null 
       totalAmount: {
         text: (s === "coll" ? formatPeth : formatNumber)(after),
         info: ledgerFieldProv(
+          d,
           s === "coll" ? "newColl" : "newDebt",
           lastCoords,
           s === "coll" ? ld.raw?.newColl : ld.raw?.newDebt,
         ),
         value: formatExact(after),
         symbol: s === "coll" ? PETH.symbol : stable,
-        address: s === "coll" ? PETH.address : stableAddr,
+        address: s === "coll" ? d.contracts.tokens.peth : stableAddr,
       },
       totalTip: W.tip_touch_sheet_after,
     };
@@ -279,14 +282,19 @@ function touchRunSheet(events: readonly BaseActivityEvent[]): EventSheet | null 
   return { sides: [side("coll"), side("debt")], panels: [] };
 }
 
-/** One merge per member list, so the collector's memo holds (`runMemo`). */
-const mergeOf = (events: readonly BaseActivityEvent[]) => {
-  const sheet = touchRunSheet(events);
+/** One merge per member list, so the collector's memo holds (`runMemo`): one
+ *  function per page, handed the same one each time. */
+const mergeOf = (d: PolarisDeployment, events: readonly BaseActivityEvent[]) => {
+  const sheet = touchRunSheet(d, events);
   return () => sheet;
 };
 
 /** The touch run, for a page whose holders are `holderOf`. */
-export function polarisTouchRuns(holderOf: (id: string) => string | undefined): TimelineRunSpec[] {
+export function polarisTouchRuns(
+  d: PolarisDeployment,
+  holderOf: (id: string) => string | undefined,
+): TimelineRunSpec[] {
+  const merge = (events: readonly BaseActivityEvent[]) => mergeOf(d, events);
   return [
     {
       match: isPolarisTouch,
@@ -311,10 +319,10 @@ export function polarisTouchRuns(holderOf: (id: string) => string | undefined): 
                     {W.touch_run_other} <LinkedAddress address={sender} />, {W.touch_run_made}
                   </>
                 ) : undefined,
-                lines: touchRunLines(events),
+                lines: touchRunLines(d, events),
                 covers: ["collateral", "debt"],
               }}
-              mergeSheet={runMemo(events, mergeOf)}
+              mergeSheet={runMemo(events, merge)}
               kindWord={W.t1_touched}
               groupWord={`${W.t1_touched} ${events.length.toLocaleString("en-US")} ${W.touch_run_times}`}
               tone="neutral"

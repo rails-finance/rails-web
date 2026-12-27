@@ -33,6 +33,7 @@
 // chart.
 //
 //   npx tsx --test scripts/verify/verify-polaris-flows.ts
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assertUnitReceipts } from "./lib/unit-receipts";
@@ -84,7 +85,7 @@ const DAY = 86_400;
 const YEAR = 31_557_600;
 const STABLE = { usdp: "USDp", goldp: "GOLDp" } as const;
 
-const events = (f: Fixture) => buildPolarisTimeline(f.rows, f.market, f.id, f.totalEvents).events;
+const events = (f: Fixture) => buildPolarisTimeline(POLARIS_2026_08, f.rows, f.market, f.id, f.totalEvents).events;
 const open = (f: Fixture) => f.chain.isOpen;
 function replay(f: Fixture): PolarisReplay {
   return replayPolaris(polarisFlowRows(events(f)), polarisFlowLive(f.chain), f.now);
