@@ -141,6 +141,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
               shutdown: fixture.shutdown,
               branchCcr: fixture.branchCcr,
               walletCounts: fixture.walletCounts,
+              redemptions: fixture.redemptions,
             }
           : null
       }

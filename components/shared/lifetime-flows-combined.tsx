@@ -558,6 +558,11 @@ const ProtocolActivityChart = dynamic(
   () => import("@/components/shared/protocol-activity-chart").then((m) => m.ProtocolActivityChart),
   { ssr: false },
 );
+/** The same with the rates the redemptions reached (`ProtocolActivity.reach`). */
+const RedemptionReachChart = dynamic(
+  () => import("@/components/protocol/liquity/redemption-reach-chart").then((m) => m.RedemptionReachChart),
+  { ssr: false },
+);
 /** The chart's height while its code loads (its value, tip and price panes and its axis). */
 const LW_LOADING_H = 250;
 
@@ -1638,8 +1643,9 @@ export function CombinedFlows({
       docked={over}
     />
   );
+  const ActivityChart = model.activity?.reach ? RedemptionReachChart : ProtocolActivityChart;
   const activityNode = model.activity && shown && !priceOnly && (
-    <ProtocolActivityChart
+    <ActivityChart
       activity={model.activity}
       link={lwLink}
       startDay={startDay}

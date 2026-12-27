@@ -97,7 +97,9 @@ import { chainTruthPill } from "@/components/shared/chain-truth-event";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPaceRead } from "@/hooks/useRedemptionPace";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
+import { branchRedemptionPace, paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
+import { REACH_WORDS, redemptionReach } from "@/lib/liquity-v2/redemption-reach";
+import { RedemptionReachHead } from "@/components/protocol/liquity/redemption-reach-head";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
 
 // check:prov reads this (ui-jobs 874).
@@ -174,7 +176,8 @@ export default function TroveView({
   // The page keys this component on the trove, so a client-side navigation to a
   // different trove remounts it with the new server-read tail as initial state.
   const seeded = initialTrove != null;
-  const fixture = usePageFixture() != null;
+  const pageFixture = usePageFixture();
+  const fixture = pageFixture != null;
 
   const [troveData, setTroveData] = useState<TroveSummary | null>(initialTrove);
   const [readEvents, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
@@ -598,9 +601,30 @@ export default function TroveView({
         : paceDays[paceDays.length - 1].day
       : null,
   );
+  // The rates the redemptions reached, from a fixture alone (ui-jobs 1233).
+  const savedRedemptions = pageFixture?.redemptions;
+  const savedPace = useMemo(() => {
+    const pace =
+      savedRedemptions && flowPaceBranch
+        ? branchRedemptionPace(v2PaceSource(flowPaceBranch), savedRedemptions.pace)
+        : null;
+    if (!pace || !savedRedemptions) return null;
+    const reach = redemptionReach(
+      savedRedemptions.rates,
+      liquityEvents.map((e) => ({
+        timestamp: e.timestamp,
+        operation: e.context.data.operation,
+        rateAfter: e.context.data.stateAfter?.annualInterestRate,
+        redeemed: -Number(e.context.data.troveOperation?.debtChangeFromOperation ?? 0),
+      })),
+      savedRedemptions.price,
+    );
+    return reach && { ...pace, help: REACH_WORDS.help(pace.unit), reach };
+  }, [savedRedemptions, flowPaceBranch, liquityEvents]);
+  const pace = savedPace ?? flowPace.pace;
   const flowTimeline = useMemo(
-    () => (flowReplayed && flowPace.pace ? { ...flowReplayed, activity: flowPace.pace } : flowReplayed),
-    [flowReplayed, flowPace.pace],
+    () => (flowReplayed && pace ? { ...flowReplayed, activity: pace } : flowReplayed),
+    [flowReplayed, pace],
   );
 
   // "Against holding", for the overview and the Flows tab. A fixture page has
@@ -899,9 +923,23 @@ export default function TroveView({
         ) : undefined
       }
       redemptions={
-        paceSource && !fixture && flowReplayed
-          ? { label: troveWords("tab_redemptions"), read: flowPace.read, onOpen: askPace }
-          : undefined
+        savedPace && flowReplayed
+          ? {
+              label: troveWords("tab_redemptions"),
+              read: "done",
+              onOpen: askPace,
+              head: (
+                <RedemptionReachHead
+                  activity={savedPace}
+                  queue={inQueue ? queue : null}
+                  collSymbol={flowCollSymbol}
+                  ownRate={troveData.metrics.interestRate || null}
+                />
+              ),
+            }
+          : paceSource && !fixture && flowReplayed
+            ? { label: troveWords("tab_redemptions"), read: flowPace.read, onOpen: askPace }
+            : undefined
       }
       liquityEvents={liquityEvents}
       tl={tl}

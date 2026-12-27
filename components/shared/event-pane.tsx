@@ -475,6 +475,8 @@ export interface PaneActivity {
   read: "reading" | "failed" | "done";
   /** Told when the tab opens: the page reads the series then. */
   onOpen: () => void;
+  /** Figures over the chart. */
+  head?: ReactNode;
 }
 
 /** The timeline beside its pane; the timeline alone where there is none.
@@ -656,6 +658,7 @@ function useFiguresCard(pane: EventPane) {
 function ActivityCard({ pane, activity, seen }: { pane: EventPane; activity: PaneActivity; seen: boolean }) {
   return (
     <>
+      {activity.head}
       {activity.read !== "done" && (
         <p className="py-6 text-sm text-rb-500" role="status">
           {activity.read === "failed"
