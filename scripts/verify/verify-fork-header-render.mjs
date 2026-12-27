@@ -125,10 +125,12 @@ await run("fork delegate pill", async (page) => {
   assert(ok, "page rendered cards, every row drawn");
   const ps = await pills(page);
   console.log("    pills:", JSON.stringify(ps.slice(0, 6)));
-  // The lozenge is the inline-flex span carrying a background (RatePillShell /
-  // DelegateRatePillShell).
+  // The lozenge is the span laid out as a box and carrying a background
+  // (RatePillShell / DelegateRatePillShell): the row's flank draws it
+  // inline-block (globals.css, "A figure too long for its flank").
   const delegate = ps.find(
-    (p) => p.text === SPECIMENS.forkDelegate.pill && p.display === "inline-flex" && p.bg !== "rgba(0, 0, 0, 0)",
+    (p) =>
+      p.text === SPECIMENS.forkDelegate.pill && /^inline-(flex|block)$/.test(p.display) && p.bg !== "rgba(0, 0, 0, 0)",
   );
   assert(delegate, `delegate pill lozenge "${SPECIMENS.forkDelegate.pill}" present (2dp, coloured background)`);
   // ui-jobs 408: the pill carries the figure alone; the person glyph is the

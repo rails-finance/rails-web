@@ -40,6 +40,7 @@
 // and D fails for a reason that has nothing to do with the code under test.
 
 import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3020";
 const SAMPLE_MS = 16;
@@ -74,25 +75,25 @@ const fail = (m) => {
 const pass = (m) => console.log(`  ok    ${m}`);
 
 async function ssrMark(path) {
-  const res = await fetch(BASE + path);
+  const res = await hostFetch(BASE + path);
   const html = await res.text();
   return { ok: res.ok, marked: html.includes("data-ctrl-waking"), busy: html.includes('aria-busy="true"') };
 }
 
-/** Load once and watch one strip from first sight until it is live.
+/** Load once and watch every marked strip until none is left.
  *
  *  Two traps this shape exists to avoid, both found the hard way on the listing
  *  page, whose toolbar React REPLACES outright rather than updating in place:
  *
- *   • "did the mark clear?" cannot be asked of the captured node. A replaced
- *     node keeps the attribute forever while it sits detached, so the honest
- *     question is whether any marked strip is left in the document — and
- *     whether a live control answers the pointer again.
+ *   • "did the mark clear?" cannot be asked of one node. A replaced node keeps
+ *     the attribute forever while it sits detached, so the question is whether
+ *     any marked strip is left in the document, and whether a live control
+ *     answers the pointer again. The strip that replaces it is marked and muted
+ *     on its own clock, so it is sampled too.
  *   • getComputedStyle on a detached node returns "" for every property, and
  *     Number("") is 0. Sampling through a detach therefore reports opacity 0
  *     and assertion C passes on a page where the rule never fired at all. Only
- *     samples taken while the node is connected AND still marked are counted —
- *     that is the only window in which the rule can apply. */
+ *     strips in the document and still marked are sampled. */
 async function probe(browser, path, slow) {
   const page = await browser.newPage();
   if (slow) {
@@ -106,15 +107,14 @@ async function probe(browser, path, slow) {
   const out = await page.evaluate(
     async ({ sampleMs, forMs, control }) => {
       const started = performance.now();
-      let captured = null;
+      let found = false;
       let min = null;
       let samples = 0;
 
       while (performance.now() - started < forMs) {
-        const marked = document.querySelector("[data-ctrl-waking]");
-        if (!captured && marked) captured = marked;
-        if (captured && captured.isConnected && captured.hasAttribute("data-ctrl-waking")) {
-          const raw = getComputedStyle(captured).opacity;
+        for (const strip of document.querySelectorAll("[data-ctrl-waking]")) {
+          found = true;
+          const raw = getComputedStyle(strip).opacity;
           if (raw !== "") {
             const n = Number(raw);
             if (Number.isFinite(n)) {
@@ -130,7 +130,7 @@ async function probe(browser, path, slow) {
       // still be marked, and a real control has to take the pointer again.
       const live = document.querySelector(control);
       return {
-        found: captured !== null,
+        found,
         min,
         samples,
         endMarked: document.querySelectorAll("[data-ctrl-waking]").length,

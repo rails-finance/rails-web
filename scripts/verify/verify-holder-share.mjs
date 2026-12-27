@@ -330,7 +330,7 @@ check(
 // read. Nothing about the expected values comes out of the code under test.
 console.log("\n── the figures, at the card models ──────────────────────────────");
 
-const board = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+const board = await api(`/api/chain/polaris/markets?deployment=sepolia-2026-08&fresh=${Date.now()}`);
 const pWallet = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${POLARIS_WALLET}&limit=50`);
 const pRows = pWallet.data ?? [];
 const pTotal = pWallet.pagination?.total ?? 0;

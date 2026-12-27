@@ -192,7 +192,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1600
 // ═══ POLARIS ═══════════════════════════════════════════════════════════════
 console.log("── Polaris ──────────────────────────────────────────────────────");
 
-const boardBefore = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+const boardBefore = await api(`/api/chain/polaris/markets?deployment=sepolia-2026-08&fresh=${Date.now()}`);
 const wallet = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${POLARIS_WALLET}&limit=50`);
 const pRows = wallet.data ?? [];
 const pTotal = wallet.pagination?.total ?? 0;
@@ -242,7 +242,7 @@ info(
 {
   const page = await openListing(context, `${BASE}/sepolia/polaris?q=${POLARIS_WALLET}`);
   const strip = await readStrip(page);
-  const boardAfter = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+  const boardAfter = await api(`/api/chain/polaris/markets?deployment=sepolia-2026-08&fresh=${Date.now()}`);
 
   if (!check("P2. the wallet view draws the strip", strip != null, JSON.stringify(strip))) {
     await page.close();
@@ -658,10 +658,10 @@ if (!probeLine) {
   // Restated from the stub: 10 + 2 = 12 pETH; 30,000 USDp at $1 plus 5 GOLDp at
   // $4,000 = $50,000.
   check(
-    "G1a. Polaris: the collateral leg is the emitted sum, no ≈, a last-touch tip, and its receipt is a chain fact",
+    "G1a. Polaris: the collateral leg is the emitted sum, no ≈, a last-event tip, and its receipt is a chain fact",
     leg(got.polaris, "collateral").value === "12 pETH" &&
       leg(got.polaris, "collateral").approx === false &&
-      /last touch/.test(leg(got.polaris, "collateral").tip ?? "") &&
+      /last event/.test(leg(got.polaris, "collateral").tip ?? "") &&
       leg(got.polaris, "collateral").kind === "chain" &&
       leg(got.polaris, "collateral").pclass === "emitted",
     JSON.stringify(leg(got.polaris, "collateral")),

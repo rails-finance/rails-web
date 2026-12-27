@@ -22,6 +22,9 @@
 //   R5  a vault the served roster has and the bake lacks answers 200 on its
 //       page (SKIP, named, when there is none)
 //
+// R2b and R2c are skipped, with the count, where the log provider's widest range
+// would take more requests than one sweep may send (lib/log-sweep.mjs).
+//
 // Run:
 //   BASE=http://localhost:3801 node scripts/verify/verify-vault-roster.mjs
 // Needs in .env.local (read, never printed): RAILS_API_URL + API_BEARER_TOKEN
@@ -30,6 +33,7 @@
 // eth_call). About ten log requests and three calls.
 
 import { hostFetch } from "./lib/host.mjs";
+import { SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -72,42 +76,7 @@ const skip = (name, why) => {
 const n = (v) => Number(v).toLocaleString("en-US");
 const topicAddress = (t) => `0x${t.slice(26).toLowerCase()}`;
 
-/** Every log of `topic0` on `address` in [from, to], in `chunk`-block requests,
- *  each range-checked. Any JSON-RPC error throws: a short answer is a failure. */
-async function logs(url, address, topic0, from, to, chunk) {
-  const out = [];
-  for (let lo = from; lo <= to; lo += chunk) {
-    const hi = Math.min(lo + chunk - 1, to);
-    const res = await hostFetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "eth_getLogs",
-        params: [{ address, topics: [topic0], fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}` }],
-      }),
-    });
-    const j = await res.json();
-    // -32005 is the provider's limit on one answer (range or result count):
-    // the range is halved and asked again, so the sweep stays whole.
-    if (j.error?.code === -32005 && hi > lo) {
-      const mid = lo + Math.floor((hi - lo) / 2);
-      out.push(...(await logs(url, address, topic0, lo, mid, mid - lo + 1)));
-      out.push(...(await logs(url, address, topic0, mid + 1, hi, hi - mid)));
-      continue;
-    }
-    if (j.error || !Array.isArray(j.result))
-      throw new Error(`eth_getLogs [${lo},${hi}] on ${address}: error ${j.error?.code ?? res.status}`);
-    for (const l of j.result) {
-      const b = parseInt(l.blockNumber, 16);
-      if (b < lo || b > hi) throw new Error(`eth_getLogs: a log at ${b} outside [${lo},${hi}]`);
-      if (l.address.toLowerCase() !== address.toLowerCase() || l.topics[0] !== topic0) continue;
-      out.push(l);
-    }
-  }
-  return out;
-}
+const logs = (url, address, topic0, from, to, chunk) => sweepLogs(hostFetch, url, { address, topic0, from, to, chunk });
 
 /** The baked rows, by the parse the sibling verifiers use. */
 function bakedMorpho() {
@@ -285,47 +254,56 @@ if (yearn) {
     `${live.length} live, ${yearn.factories.length} served`,
   );
   const own = new Map();
-  for (const f of yearn.factories) {
-    for (const l of await logs(
-      env.ETHEREUM_LOGS_RPC_URL,
-      f.address,
-      NEW_VAULT,
-      f.firstBlock,
-      yearn.rosterBlock,
-      2_000_000,
-    )) {
-      if (l.topics.length !== 3) continue;
-      own.set(topicAddress(l.topics[1]), {
-        factory: f.address,
-        factoryVersion: f.apiVersion,
-        createdBlock: parseInt(l.blockNumber, 16),
-        asset: topicAddress(l.topics[2]),
-      });
+  const tooLong = await (async () => {
+    for (const f of yearn.factories) {
+      for (const l of await logs(
+        env.ETHEREUM_LOGS_RPC_URL,
+        f.address,
+        NEW_VAULT,
+        f.firstBlock,
+        yearn.rosterBlock,
+        2_000_000,
+      )) {
+        if (l.topics.length !== 3) continue;
+        own.set(topicAddress(l.topics[1]), {
+          factory: f.address,
+          factoryVersion: f.apiVersion,
+          createdBlock: parseInt(l.blockNumber, 16),
+          asset: topicAddress(l.topics[2]),
+        });
+      }
     }
-  }
-  const served = new Map(yearn.vaults.map((v) => [v.address, v]));
-  const missing = [...own.keys()].filter((a) => !served.has(a));
-  const extra = [...served.keys()].filter((a) => !own.has(a));
-  check(
-    "R2b the served Yearn set is this script's own NewVault sweep of those factories to the served block",
-    missing.length === 0 && extra.length === 0,
-    `own ${n(own.size)}, served ${n(served.size)}, missing ${missing.length}, extra ${extra.length}`,
-  );
-  const wrong = [...own].filter(([a, o]) => {
-    const s = served.get(a);
-    return (
-      s &&
-      (s.factory !== o.factory ||
-        s.factoryVersion !== o.factoryVersion ||
-        s.createdBlock !== o.createdBlock ||
-        s.asset !== o.asset)
-    );
+    return null;
+  })().catch((e) => {
+    if (e instanceof SweepTooLong) return e.message;
+    throw e;
   });
-  check(
-    "R2c every served Yearn vault's factory, api version, creation block and asset are its own log's",
-    wrong.length === 0,
-    wrong.length ? `${wrong.length} differ, e.g. ${wrong[0][0]}` : `${n(own.size)} agree`,
-  );
+  if (tooLong) skip("R2b, R2c the served Yearn set against this script's own NewVault sweep", tooLong);
+  else {
+    const served = new Map(yearn.vaults.map((v) => [v.address, v]));
+    const missing = [...own.keys()].filter((a) => !served.has(a));
+    const extra = [...served.keys()].filter((a) => !own.has(a));
+    check(
+      "R2b the served Yearn set is this script's own NewVault sweep of those factories to the served block",
+      missing.length === 0 && extra.length === 0,
+      `own ${n(own.size)}, served ${n(served.size)}, missing ${missing.length}, extra ${extra.length}`,
+    );
+    const wrong = [...own].filter(([a, o]) => {
+      const s = served.get(a);
+      return (
+        s &&
+        (s.factory !== o.factory ||
+          s.factoryVersion !== o.factoryVersion ||
+          s.createdBlock !== o.createdBlock ||
+          s.asset !== o.asset)
+      );
+    });
+    check(
+      "R2c every served Yearn vault's factory, api version, creation block and asset are its own log's",
+      wrong.length === 0,
+      wrong.length ? `${wrong.length} differ, e.g. ${wrong[0][0]}` : `${n(own.size)} agree`,
+    );
+  }
 } else {
   skip("R2 Yearn against its own sweep", "no served roster");
 }

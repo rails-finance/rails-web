@@ -809,7 +809,7 @@ async function runArm(arm, ctx) {
     const page = await ctx.newPage();
     // ⚠️ WAIT FOR THE OPENING BALANCE BY NAME, not by watching the value settle.
     // Every figure below is a WHOLE-HISTORY one, and on a windowed page half of
-    // it arrives in a second request. The settle loop alone cannot tell "the
+    // it can arrive in a second request. The settle loop alone cannot tell "the
     // grid has finished" from "the grid has not started": it breaks on the first
     // pair of equal reads, and a grid that paints its served window and then
     // sits still for a second while the summary is in flight gives exactly that
@@ -819,15 +819,14 @@ async function runArm(arm, ctx) {
     //
     // This waits on an INPUT ARRIVING, never on a value being right, so it
     // cannot make a red check green: break the merge and the grid is still
-    // wrong once the summary lands. A whole-history fixture makes no such
-    // request and must not wait for one.
-    const summarySeen =
-      grouped.cutoffBlock == null
-        ? Promise.resolve(null)
-        : page.waitForResponse((r) => /\/timeline\/summary/.test(r.url()), { timeout: 180_000 }).catch(() => null);
+    // wrong once the summary lands. The balance comes with the page or from a
+    // read of its own, so the toolbar's mark says it is in, not a request.
     await page.goto(arm.pageUrl(groupedPage), { waitUntil: "domcontentloaded", timeout: 300_000 });
     await page.waitForSelector(selector, { timeout: 180_000 });
-    await summarySeen;
+    if (grouped.cutoffBlock != null)
+      await page
+        .waitForSelector('[data-timeline-total]:not([data-timeline-total="pending"])', { timeout: 60_000 })
+        .catch(() => null);
     return page;
   };
 
@@ -973,6 +972,11 @@ async function runArm(arm, ctx) {
   //   the OMISSION   — how many events are inside folders and therefore absent;
   //   the NUMBERING  — rows numbered from 1, because a grouped page's rows are
   //                    not the history's last N and their places are unknown.
+  // A page opens on its newest rows and reads older ones by place, so what it
+  // leaves out is the members of the folders among those rows: the newest one,
+  // two, three … of the answer's. Where none of them is a folder its rows ARE
+  // the history's last N, and it says so, numbered by their places: right only
+  // where the answer holds no folder among those N events.
   const h3 = [];
   if (groupedExport.headTotal === null) h3.push(`grouped heading states no total — "${groupedExport.heading}"`);
   else if (groupedExport.headTotal !== grouped.totalEvents || groupedExport.headTotal !== flatExport.headTotal)
@@ -981,18 +985,24 @@ async function runArm(arm, ctx) {
         flatExport.headTotal ?? 0,
       )}, the position has ${fmt(grouped.totalEvents)}`,
     );
-  if (groupedExport.notListed !== inFolders)
+  const newest = [...folders].sort((a, b) => b.ordinalLast - a.ordinalLast);
+  const tailFrom = grouped.totalEvents - (groupedExport.listed ?? 0) + 1;
+  const isTail =
+    groupedExport.claimsATail && groupedExport.listed > 0 && !newest.some((f) => f.ordinalLast >= tailFrom);
+  let inThese = 0;
+  const leftOut = newest.map((f) => (inThese += f.count));
+  if (!isTail && !leftOut.includes(groupedExport.notListed))
     h3.push(
       `grouped heading names ${
         groupedExport.notListed === null ? "no" : fmt(groupedExport.notListed)
       } event(s) inside collapsed groups, the answer holds ${fmt(inFolders)}`,
     );
-  if (groupedExport.claimsATail)
+  if (groupedExport.claimsATail && !isTail)
     h3.push(`grouped heading calls its rows a tail of the history — "${groupedExport.heading}"`);
   // A grouped page can hold NO listable row at all — every event inside a
   // folder, which is the spark arm exactly. There is then no numbering to
   // check, and the heading's own "0 of N" is the claim that carries it.
-  if (groupedExport.rows > 0 && groupedExport.firstRow !== 1)
+  if (groupedExport.rows > 0 && groupedExport.firstRow !== (isTail ? tailFrom : 1))
     h3.push(
       `grouped transcript numbers its first row ${
         groupedExport.firstRow === null ? "(no row found)" : fmt(groupedExport.firstRow)
@@ -1015,9 +1025,11 @@ async function runArm(arm, ctx) {
     id("H3 the Markdown snapshot states the same history with folders on and off"),
     h3.length === 0,
     h3.length === 0
-      ? `both arms state ${fmt(groupedExport.headTotal)} events; the grouped snapshot names the ${fmt(
-          inFolders,
-        )} inside folders it does not list and numbers its rows from 1, the flat one lists the last ${
+      ? `both arms state ${fmt(groupedExport.headTotal)} events; the grouped snapshot ${
+          isTail
+            ? `lists the last ${fmt(groupedExport.listed)}, none of them in a folder, numbered from ${fmt(tailFrom)}`
+            : `names the ${fmt(groupedExport.notListed)} inside folders it does not list and numbers its rows from 1`
+        }, the flat one lists the last ${
           flatExport.firstRow === null ? "?" : fmt(grouped.totalEvents - flatExport.firstRow + 1)
         }`
       : h3.join(" · "),

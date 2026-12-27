@@ -504,31 +504,39 @@ export async function firstPaneRow(page, timeout = 240_000) {
     .catch(() => null);
 }
 
-/** The numbers of the first and the last row drawn. A row beside a pane states
- *  no number: the pane's foot states the selected one's, "40 of 68", or a
- *  group's first and last, "97–144 of 168". Each row is pressed and the foot
- *  read: `{ first, last }`, each `{ lo, hi, total }`, or null where the page
- *  draws no such row or states no number for it. */
-export async function paneEndNumbers(page) {
+/** The numbers of the first and the last counted row drawn. A row beside a pane
+ *  states no number: the pane's foot states the selected one's, "40 of 68", or
+ *  a group's first and last, "97–144 of 168". Rows are pressed inward from each
+ *  end until the foot states one, at most `within` of them: a market note has no
+ *  number, and nor has an event the page adds from another read, such as an
+ *  E-Mode change. `{ first, last }`, each `{ lo, hi, total }`, or null where no
+ *  row near that end states one. */
+export async function paneEndNumbers(page, within = 8) {
   // The page draws more rows while it is idle, so its last row is read once their count rests.
   const until = Date.now() + 30_000;
   for (let was = -1, n; Date.now() < until && (n = await page.locator(PANE_ROW).count()) !== was; was = n)
     await page.waitForTimeout(3500);
   const out = { first: null, last: null };
   for (const end of ["first", "last"]) {
-    const card = page.locator(PANE_ROW)[end]();
-    if ((await card.count()) === 0) continue;
-    const handle = await card.elementHandle();
-    const marked = () => handle.evaluate((el) => el.isConnected && el.hasAttribute("data-pane-selected"));
-    if (!(await pressRow(page, card, marked, 8))) continue;
-    const said = await page
-      .locator("[data-pane-foot] [data-place-count]")
-      .first()
-      .textContent({ timeout: 5000 })
-      .catch(() => null);
-    const m = /^\s*([\d,]+)(?:–([\d,]+))? of ([\d,]+)\s*$/.exec(said ?? "");
-    const n = (v) => Number(v.replace(/,/g, ""));
-    if (m) out[end] = { lo: n(m[1]), hi: n(m[2] ?? m[1]), total: n(m[3]) };
+    const counted = await page
+      .locator(PANE_ROW)
+      .evaluateAll((els) => els.filter((el) => !el.matches("[data-note-shell]")).map((el) => el.dataset.paneCard));
+    if (end === "last") counted.reverse();
+    for (const id of counted.slice(0, within)) {
+      const card = page.locator(`[data-pane-card="${quoted(id)}"]`).first();
+      const marked = () => card.evaluate((el) => el.hasAttribute("data-pane-selected"), null, { timeout: 1000 });
+      if (!(await pressRow(page, card, marked, 3))) continue;
+      const said = await page
+        .locator("[data-pane-foot] [data-place-count]")
+        .first()
+        .textContent({ timeout: 2000 })
+        .catch(() => null);
+      const m = /^\s*([\d,]+)(?:–([\d,]+))? of ([\d,]+)\s*$/.exec(said ?? "");
+      const n = (v) => Number(v.replace(/,/g, ""));
+      if (!m) continue;
+      out[end] = { lo: n(m[1]), hi: n(m[2] ?? m[1]), total: n(m[3]) };
+      break;
+    }
   }
   return out;
 }
