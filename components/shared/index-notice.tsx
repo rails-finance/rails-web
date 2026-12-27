@@ -19,9 +19,13 @@ const RETRY =
 
 export function IndexNotice({
   chainFilled = false,
+  words,
   onRetry,
   className = "text-sm text-rb-500",
 }: {
+  /** What the index answered, on a page where it did answer and the slot is
+   *  still empty: in the outage's place, before Retry. */
+  words?: string;
   /** The slot's figures were read from the chain: no Retry. */
   chainFilled?: boolean;
   /** The slot's own refetch; defaults to refreshing the server render. */
@@ -30,12 +34,12 @@ export function IndexNotice({
 }) {
   const router = useRouter();
   return (
-    <p className={className} data-index-down={chainFilled ? "chain" : "empty"} data-anatomy="H17">
+    <p className={className} data-index-down={words ? undefined : chainFilled ? "chain" : "empty"} data-anatomy="H17">
       {chainFilled ? (
         "The index did not answer; the figures below are read from the chain."
       ) : (
         <>
-          The index did not answer.{" "}
+          {words ?? "The index did not answer."}{" "}
           <button type="button" onClick={onRetry ?? (() => router.refresh())} className={RETRY}>
             Retry
           </button>

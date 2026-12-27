@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { listingMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
+import { NEVER_MINTED } from "@/lib/polaris/no-record";
 import { polarisPositionHref } from "@/lib/polaris/routes";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PolarisPositionPage as CdpPage } from "@/components/protocol/polaris/position-page";
@@ -24,7 +25,6 @@ export const cdpPage = (record: PolarisDeployment | null) =>
     /** The metadata a never-minted number gets — the same words the 404 body
      *  leads with, so the tab and the page agree. */
     const NOT_A_CDP_TITLE = "Not a position";
-    const NOT_A_CDP_DESCRIPTION = "No position with this number has been minted on this Polaris market.";
 
     async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
       const { market: rawMarket, id: rawId } = await params;
@@ -44,7 +44,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
           ...listingMetadata({
             title: NOT_A_CDP_TITLE,
             canonicalPath: d.basePath,
-            description: NOT_A_CDP_DESCRIPTION,
+            description: NEVER_MINTED,
           }),
           robots: { index: false, follow: true },
         };

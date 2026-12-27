@@ -25,10 +25,11 @@ import { usePolarisFlows } from "@/hooks/usePolarisFlows";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { fetchPolarisChainPosition, type PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import { fetchPolarisPositionSummary } from "@/lib/api/fetch-polaris-positions";
-import { fetchPolarisTimeline } from "@/lib/api/fetch-polaris-timeline";
+import { fetchPolarisTimeline, PolarisTimelineHttpError } from "@/lib/api/fetch-polaris-timeline";
 import { polarisAgainstHolding } from "@/lib/polaris/against-holding";
 import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisLifetime } from "@/lib/polaris/economics";
+import { holdsNothing, noRecordWords } from "@/lib/polaris/no-record";
 import { polarisPsmGapNotes } from "@/lib/polaris/psm-gap";
 import { polarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { polarisSummaryFromEvents } from "@/lib/polaris/summary-from-events";
@@ -93,13 +94,24 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
   const [indexPending, setIndexPending] = useState(seed.initialEvents == null);
   const [tailFailed, setTailFailed] = useState(false);
   const [tries, setTries] = useState(0);
-  const retry = useCallback(() => setTries((n) => n + 1), []);
+  // The index answered that it holds no such CDP: the history is not in hand,
+  // and no read of it failed.
+  const [noRecord, setNoRecord] = useState(false);
 
-  const { chain, settled: chainSettled } = useLivePosition<PolarisChainResponse>({
+  const {
+    chain,
+    settled: chainSettled,
+    again: readChainAgain,
+  } = useLivePosition<PolarisChainResponse>({
     position: `${deployment.apiId}:${market}:${cdpId}`,
     fixture: fixture ? (fixtureChain ?? null) : undefined,
     read: () => fetchPolarisChainPosition(deployment, { market, cdpId }),
   });
+  const chainUnread = chainSettled && chain == null;
+  const retry = useCallback(() => {
+    setTries((n) => n + 1);
+    if (chainUnread) readChainAgain();
+  }, [chainUnread, readChainAgain]);
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // The wait ended before the read did, and the read has landed since.
   const [waitedOut, setWaitedOut] = useState(false);
@@ -116,7 +128,10 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
       if (cancelled) return;
       need.current = got.failed;
       if (got.positions !== undefined) row.current = got.positions;
-      if (got.failed.positions || got.failed.timeline) console.error("polaris index read failed:", ...got.errors);
+      const unheld = got.errors.some((e) => e instanceof PolarisTimelineHttpError && e.status === 404);
+      setNoRecord(unheld);
+      if (unheld) setSummary(row.current ?? null);
+      else if (got.failed.positions || got.failed.timeline) console.error("polaris index read failed:", ...got.errors);
       setTailFailed(got.failed.timeline);
       if (got.failed.timeline) return;
       if (got.timeline) {
@@ -133,11 +148,12 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
 
   const view = useMemo<PolarisPositionView | null>(() => {
     if (chain) {
+      if (noRecord && !summary && holdsNothing(chain)) return null;
       const v = viewFromChain(deployment, chain);
       return summary ? withLiquidation(mergeChainAndSummary(v, summary), events) : v;
     }
     return summary ? withLiquidation(viewFromSummary(deployment, summary, undefined, !chainSettled), events) : null;
-  }, [chain, summary, chainSettled, events]);
+  }, [chain, summary, chainSettled, events, noRecord]);
   const open = view?.status === "open";
 
   const polarisEvents = useMemo(() => events.filter(isPolarisEvent), [events]);
@@ -217,6 +233,8 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
     events: polarisEvents,
     indexPending,
     tailFailed,
+    /** The line in the history's place where the index holds no such CDP. */
+    noRecord: noRecord ? noRecordWords({ shown: view != null, chainRead: chain != null }) : null,
     /** The first read of a history the server did not seed is out. */
     loading: view == null ? !chainSettled || (indexPending && !tailFailed) : indexPending && !tailFailed && tries === 0,
     retry,
