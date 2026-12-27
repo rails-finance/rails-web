@@ -846,8 +846,6 @@ trove_words:
     Trove not found
   tab_redemptions: |-
     Redemptions
-  history_unreadable: |-
-    This Trove’s history could not be read.
   history_empty: |-
     No transaction history available
   last_holder_prefix: |-

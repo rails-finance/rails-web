@@ -174,7 +174,11 @@ export function LiquityEventCard({
       ) : undefined,
     price,
     explainer: {
-      body: <LiquityEventExplainer prose={prose} ctx={ctx} coords={coords} eventId={event.id} />,
+      body: (
+        <div data-anatomy="T9·liquity">
+          <LiquityEventExplainer prose={prose} ctx={ctx} coords={coords} eventId={event.id} />
+        </div>
+      ),
       first:
         prose.L4.length > 0 ? (
           <LiquityExplainerTeaser prose={prose} ctx={ctx} coords={coords} eventId={event.id} />
