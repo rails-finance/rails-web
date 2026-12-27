@@ -100,6 +100,15 @@ const EXPECTED = {
   ],
   "compound-v2": [table("compound-v2", false, ["≈ $102K", "≈ $40.1K", "", "Open"])],
   spark: [table("spark", false, ["≈ $398K", "≈ $187K", "1.69", "Open"])],
+  fluid: [
+    table(
+      "fluid",
+      true,
+      ["", "", "87.1%", "Open"],
+      ["", "", "50.4%", "Open"],
+      ["Peak collateral", "Peak debt", "—", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

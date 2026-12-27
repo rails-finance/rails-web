@@ -69,8 +69,8 @@
             "peakReserves": [],
             "priceByAddress": {
               "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -213,8 +213,8 @@
               }
             ],
             "priceByAddress": {
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -962,9 +962,9 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -986,6 +986,143 @@
         },
         "buffer": 0.40828402366863903,
         "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "9412",
+        "href": "/ethereum/fluid/9412",
+        "status": "open",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "9412",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": "wstETH",
+            "borrowSymbol": "USDC",
+            "supplyPoolPair": null,
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "64.2",
+            "debtNet": "131400",
+            "settled": {
+              "supply": "64.2",
+              "borrow": "131400",
+              "updatedBlock": 26723880
+            },
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797883178,
+            "peakCol": "0",
+            "peakDebt": "0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / USDC",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "50.4%",
+          "label": "Debt to collateral ratio",
+          "limit": "Can be liquidated above 85.0%."
+        },
+        "buffer": 0.4070588235294117,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "17243",
+        "href": "/ethereum/fluid/17243",
+        "status": "open",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "17243",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": null,
+            "borrowSymbol": "USDT",
+            "supplyPoolPair": ["wstETH", "WETH"],
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "18.75",
+            "debtNet": "47100",
+            "settled": {
+              "supply": "18.75",
+              "borrow": "47100",
+              "updatedBlock": 26723880
+            },
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1798228778,
+            "peakCol": "0",
+            "peakDebt": "0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "None / USDT",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "87.1%",
+          "label": "Debt to collateral ratio",
+          "limit": "Can be liquidated above 95.0%."
+        },
+        "buffer": 0.0831578947368421,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "fluid",
+        "familyName": "Fluid",
+        "positionId": "6120",
+        "href": "/ethereum/fluid/6120",
+        "status": "closed",
+        "card": {
+          "kind": "fluid",
+          "row": {
+            "nftId": "6120",
+            "vault": "0x5151515151515151515151515151515151515151",
+            "vaultId": "44",
+            "vaultType": 10000,
+            "supplySymbol": "WBTC",
+            "borrowSymbol": "USDC",
+            "supplyPoolPair": null,
+            "borrowPoolPair": null,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "wasLiquidated": false,
+            "lastLifeLiquidated": false,
+            "colNet": "0",
+            "debtNet": "0",
+            "settled": null,
+            "txCount": 4,
+            "liquidationCount": 0,
+            "lastActivityAt": 1788206378,
+            "peakCol": "2.4",
+            "peakDebt": "88000"
+          }
+        },
+        "headRead": "none",
+        "market": "WBTC / USDC",
+        "history": {
+          "closedAt": 1788206378,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -1048,9 +1185,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "fluid",
+        "name": "Fluid",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 16,
+    "total": 19,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -1089,6 +1236,12 @@
         "slug": "spark",
         "name": "SparkLend",
         "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "fluid",
+        "name": "Fluid",
+        "positions": 3,
         "testnet": false
       }
     ],
@@ -1218,6 +1371,30 @@
         "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "status": "open",
         "href": "/ethereum/spark/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "9412",
+        "status": "open",
+        "href": "/ethereum/fluid/9412",
+        "market": "wstETH / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "17243",
+        "status": "open",
+        "href": "/ethereum/fluid/17243",
+        "market": "None / USDT"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "6120",
+        "status": "closed",
+        "href": "/ethereum/fluid/6120",
+        "market": "WBTC / USDC"
       }
     ]
   },
