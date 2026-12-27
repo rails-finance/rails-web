@@ -48,13 +48,14 @@ const collToken = (collateralType: string) => ({
 
 /** What each leg leaves out, in a sentence or two. */
 const LEG_TIP = {
-  collateral: "As of each open Trove's last touch. Redistribution gains since then are left out.",
+  collateral: "As of each open Trove's last event. Redistribution gains since then are left out.",
   collateralValued:
-    "The open Troves' collateral as of each one's last touch, each branch's amount at that branch's price, summed. Redistribution gains since then are left out.",
-  debt: "As of each open Trove's last touch. The interest and redistributed debt built up since are left out.",
+    "The open Troves' collateral as of each one's last event, each branch's amount at that branch's price, summed. Redistribution gains since then are left out.",
+  debt: "As of each open Trove's last event. The interest and redistributed debt built up since are left out.",
 } as const;
 
-const DEPOSIT_TIP = "As of each deposit's last touch. Liquidations since then have not been taken out.";
+const DEPOSIT_TIP =
+  "As of each deposit's last deposit, withdrawal or claim. Liquidations since then have not been taken out.";
 
 const plural = (n: number, one: string, many: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
@@ -73,7 +74,7 @@ function holderDebtProv(): Provenance {
       text: "Add the entire debt of each open Trove the wallet holds — every one of them is on the page under this strip.",
     },
     summary:
-      "All the BOLD the wallet's open Troves owe — the sum of each Trove's entire debt (recorded principal plus the interest accrued to its last touch), from the index. Every branch borrows the same token, so the sum is a quantity of it. The interest and redistributed debt built up since each Trove's last touch are not in it.",
+      "All the BOLD the wallet's open Troves owe — the sum of each Trove's entire debt (recorded principal plus the interest accrued to its last event), from the index. Every branch borrows the same token, so the sum is a quantity of it. The interest and redistributed debt built up since each Trove's last event are not in it.",
     via: "GET /api/troves?ownerAddress=… · Σ entire debt over the open rows",
     formula: "Σ debt over the wallet's open Troves",
     inputs: [
@@ -84,7 +85,7 @@ function holderDebtProv(): Provenance {
 
 const ORACLE_VIA = "GET /api/oracle/liquity-v2";
 const collAmountNote = (ct: string) =>
-  `Σ collateral of the wallet's open Troves on the ${ct} branch, each as of its last touch`;
+  `Σ collateral of the wallet's open Troves on the ${ct} branch, each as of its last event`;
 
 const priceFor = (collateralType: string, prices: OraclePricesData): number | null =>
   prices[collateralType.toLowerCase() as keyof OraclePricesData] ?? null;
@@ -204,7 +205,7 @@ export function liquityV2HolderStrip(
       prov: {
         kind: "chain",
         pclass: "indexed",
-        summary: `All the ${collateralType} the wallet's open Troves hold — the sum of each Trove's collateral, from the index. The wallet holds on this branch only, so the sum is a quantity of one token and nothing was converted to reach it. Redistribution gains since each Trove's last touch are not in it.`,
+        summary: `All the ${collateralType} the wallet's open Troves hold — the sum of each Trove's collateral, from the index. The wallet holds on this branch only, so the sum is a quantity of one token and nothing was converted to reach it. Redistribution gains since each Trove's last event are not in it.`,
         contract: tmContract(collateralType),
         via: "GET /api/troves?ownerAddress=… · Σ collateral over the open rows",
       },
@@ -256,7 +257,7 @@ export function liquityV2HolderStrip(
           kind: "chain",
           pclass: "indexed",
           summary:
-            "The wallet's open Troves' collateral, branch by branch — the sum of each Trove's collateral on its branch, from the index. A branch's price is missing, so the branches carry no total in dollars. Redistribution gains since each Trove's last touch are not in it.",
+            "The wallet's open Troves' collateral, branch by branch — the sum of each Trove's collateral on its branch, from the index. A branch's price is missing, so the branches carry no total in dollars. Redistribution gains since each Trove's last event are not in it.",
           via: "GET /api/troves?ownerAddress=… · Σ collateral over the open rows, per branch",
         },
       });
@@ -272,7 +273,7 @@ export function liquityV2HolderStrip(
         {
           token: "BOLD",
           amount: debt,
-          amountNote: "Σ entire debt of the wallet's open Troves, each as of its last touch",
+          amountNote: "Σ entire debt of the wallet's open Troves, each as of its last event",
           price: 1,
           face: true,
           priceNote: "BOLD's $1 face: the protocol redeems 1 BOLD for $1 of collateral",
@@ -313,7 +314,7 @@ export function liquityV2HolderStrip(
         pclass: "indexed",
         verify: { kind: "recompute", text: "Add the deposit on each open deposit card for this wallet." },
         summary:
-          "Stability Pool deposits — the sum of each open deposit's BOLD at its last touch, from the index. Every branch's pool takes BOLD, so the sum is a quantity of it. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
+          "Stability Pool deposits — the sum of each open deposit's BOLD at its last deposit, withdrawal or claim, from the index. Every branch's pool takes BOLD, so the sum is a quantity of it. Liquidations since then burn part of it; a deposit's page reads its pool at the latest block.",
         via: "GET /api/liquity-v2/stability-pool?wallet=… · Σ deposit over the open rows",
         formula: "Σ deposit over the wallet's open deposits",
       },

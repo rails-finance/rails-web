@@ -740,7 +740,7 @@ export function fxOperateContent(kind: "open" | "reopen" | "adjust" | "close"): 
     kind === "open" || kind === "reopen"
       ? "Opening a position deposits collateral into one of f(x)'s pools (wstETH or WBTC) and mints fxUSD debt against it, as a position held as an ERC-721 NFT."
       : kind === "close"
-        ? "Closing repays the position's remaining fxUSD debt and withdraws its collateral, emptying the position. The final repay amount settles whatever the debt really was at that block, including every socialized adjustment accrued since the last touch."
+        ? "Closing repays the position's remaining fxUSD debt and withdraws its collateral, emptying the position. The final repay amount settles whatever the debt really was at that block, including every socialized adjustment accrued since the last event."
         : "Adjusting moves a position's collateral and/or fxUSD debt in one operation: deposits, withdrawals, borrows and repays are one call to the pool manager with a signed amount for each side.";
   return {
     title:
@@ -871,7 +871,7 @@ export function fluidOperateContent(kind: "deposit" | "borrow" | "composite"): L
       },
       {
         bold: "Interest accrues between events",
-        text: "running balances replayed from events exclude interest accrued since the last touch; the position card's settled figures come from the vault's own resolver at the current block.",
+        text: "running balances replayed from events exclude interest accrued since the last event; the position card's settled figures come from the vault's own resolver at the current block.",
       },
     ],
     links: [{ label: "Fluid docs", url: FLUID_DOC_URL }],
@@ -1239,7 +1239,7 @@ export function liquityForkLiquidationContent(p: LiquityForkLearnMoreParams): Le
     stepsHeading: "The mechanics:",
     steps: [
       "Liquidation closes the whole Trove: collateral is seized, debt cleared.",
-      "Stability Pool depositors buy the collateral at a discount; redistributed portions land on other Troves as pending gains (collateral and debt), settled on their next touch.",
+      "Stability Pool depositors buy the collateral at a discount; redistributed portions land on other Troves as pending gains (collateral and debt), settled on their next event.",
       "The Stability Pool and the other Troves take collateral worth at most the debt plus the branch's liquidation penalty. Any collateral above that is the owner's surplus, credited to them in the branch's CollSurplusPool to claim.",
       `Each branch sets its own ${p.terms.limitShort}, so the same price move can liquidate one branch's Troves and not another's.`,
     ],
@@ -1531,7 +1531,7 @@ export function marketNoteRateStepContent(protocol: RateStepProtocol): LearnMore
       const spark = protocol === "spark";
       return {
         title: `How ${spark ? "SparkLend" : "Aave V3"} rates move an account`,
-        intro: `${marketNoteLead("account")} This kind states a step in one reserve's rate, on one side of it, between two of the account's own touches.`,
+        intro: `${marketNoteLead("account")} This kind states a step in one reserve's rate, on one side of it, between two of the account's own events.`,
         detailsHeading: "Key concepts:",
         details: [
           {
@@ -1540,17 +1540,17 @@ export function marketNoteRateStepContent(protocol: RateStepProtocol): LearnMore
           },
           {
             bold: "Where the rate is read",
-            text: "the rate the Pool recorded for the reserve around the account's own transactions: at or before its earlier action, and before its next touch but never from inside that touch's transaction, so a move the account caused is not stated as the market's.",
+            text: "the rate the Pool recorded for the reserve around the account's own transactions: at or before its earlier action, and before its next event but never from inside that event's transaction, so a move the account caused is not stated as the market's.",
           },
           {
             bold: "Which stretches are stated",
-            text: "a stretch is shown when the rate moved by at least one percentage point between the two touches, in either direction.",
+            text: "a stretch is shown when the rate moved by at least one percentage point between the two events, in either direction.",
           },
           {
             bold: "A live note",
             text: spark
-              ? "the stretch from the account's last touch to now: the later end is the reserve's rate as the Pool gives it at the latest block. It is shown for any move of 0.01 points or more."
-              : "the stretch from the account's last touch to now: the later end is the reserve's rate as the Pool gives it at the latest block.",
+              ? "the stretch from the account's last event to now: the later end is the reserve's rate as the Pool gives it at the latest block. It is shown for any move of 0.01 points or more."
+              : "the stretch from the account's last event to now: the later end is the reserve's rate as the Pool gives it at the latest block.",
           },
         ],
         links: spark

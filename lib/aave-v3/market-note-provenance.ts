@@ -94,7 +94,7 @@ const rateLeafNote = (note: RateStepNote, which: "earlier" | "later"): string =>
   const observed = which === "earlier" ? note.observed.from : note.observed.to;
   const point = which === "earlier" ? note.from : note.to;
   if (!observed) {
-    return `this position's ${aaveFamilyEndLabel(point)} at block ${point.block} — the reserve's last ReserveDataUpdated at that touch`;
+    return `this position's ${aaveFamilyEndLabel(point)} at block ${point.block} — the reserve's last ReserveDataUpdated at that event`;
   }
   if (which === "earlier") {
     return (
@@ -152,10 +152,10 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
   const summary = note.live
     ? part === "rate"
       ? `The ${quantity} at each end of the stretch — the earlier one is the reserve's last ReserveDataUpdated at ` +
-        `or before this position's last touch, the rate that touch left in force; the later one is the Pool's ` +
+        `or before this position's last event, the rate that event left in force; the later one is the Pool's ` +
         `getReserveData read at the chain head. The rate belongs to the reserve${rateSetter(note)}. A live note is left out where the ${note.poolRate ? "APY" : "rate"} moved ` +
         `under 0.005 percentage points, or the ${note.poolRate ? "rate before compounding" : "rate"} is under 0.1% at both ends. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
-      : `How far the ${quantity} has moved since this position's last touch — the rate that touch left in ` +
+      : `How far the ${quantity} has moved since this position's last event — the rate that event left in ` +
         `force against the Pool's read just now. It is the move in the rate alone; the position's balances ` +
         `play no part in it.`
     : part === "rate"
@@ -163,11 +163,11 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
         `different rules. The earlier is the last one at or before this position's ` +
         `${aaveFamilyEndLabel(note.from)}, which the Pool writes inside that transaction ahead of the position's ` +
         `event, so it is the rate that action left in force. The later is the last one strictly before the ` +
-        `position's next touch and outside that touch's transaction, so a large borrow's effect on the ` +
+        `position's next event and outside that event's transaction, so a large borrow's effect on the ` +
         `reserve's usage stays out of what the market did. Nothing is drawn between the two: the position ` +
         `transacted nothing there. A stretch is stated where the rate moved at least one percentage point` +
         `${note.poolRate ? " before compounding" : ""}. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
-      : `How far the ${quantity} moved across the stretch — the rate before the position's next touch against ` +
+      : `How far the ${quantity} moved across the stretch — the rate before the position's next event against ` +
         `the rate its earlier action left in force. It is the move in the rate alone; the position's balances ` +
         `play no part in it, and the later end leaves out the transaction the position made.`;
   const apy = note.poolRate != null;
@@ -179,14 +179,14 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
     // The first segment is dropped as custody in an embedded receipt, so the
     // route leads and the log name survives into view (receipts grammar §3).
     via: note.live
-      ? `${ratesRoute(note)} · ReserveDataUpdated log · ${rateField(note)} ÷10^27 as of the position's last touch · ` +
+      ? `${ratesRoute(note)} · ReserveDataUpdated log · ${rateField(note)} ÷10^27 as of the position's last event · ` +
         `getReserveData at the head (${overlayRoute(note)})`
-      : `${ratesRoute(note)} · ReserveDataUpdated log · ${rateField(note)} ÷10^27, read around the position's two touches`,
+      : `${ratesRoute(note)} · ReserveDataUpdated log · ${rateField(note)} ÷10^27, read around the position's two events`,
     ...(part === "delta"
       ? {
           formula: apy
-            ? `(APY before the next touch − APY after the earlier action) × 100, APY = ${APY_FORMULA}`
-            : "(rate before the next touch − rate after the earlier action) × 100",
+            ? `(APY before the next event − APY after the earlier action) × 100, APY = ${APY_FORMULA}`
+            : "(rate before the next event − rate after the earlier action) × 100",
         }
       : apy
         ? { formula: `APY = ${APY_FORMULA}` }
@@ -199,7 +199,7 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
           `between reads.`
         : `On the ${poolOf(note).name}, take the reserve's last ReserveDataUpdated at or before block ` +
           `${note.from.block} log ${note.from.logIndex} for the earlier rate, and the last one before block ` +
-          `${note.to.block} log ${note.to.logIndex} outside that touch's transaction for the later — ` +
+          `${note.to.block} log ${note.to.logIndex} outside that event's transaction for the later — ` +
           `\`${rateField(note)}\` ÷10^27 is the rate at each end.`,
     },
     inputs: [
@@ -211,8 +211,8 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
         kind: "chain",
         pclass: "emitted",
         note: note.live
-          ? `this position's last touch (${note.from.block}) and the block the overlay answered at (${note.to.block})`
-          : `this position's two touches — ${note.from.block} and ${note.to.block}`,
+          ? `this position's last event (${note.from.block}) and the block the overlay answered at (${note.to.block})`
+          : `this position's two events — ${note.from.block} and ${note.to.block}`,
       },
     ],
   };
@@ -227,22 +227,22 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   summary: note.live
-    ? `The time since the earlier touch — the chain head's timestamp at read time, less the timestamp in the ` +
-      `header of the block this position last touched in. Both come from block headers, so the figure is the ` +
+    ? `The time since the earlier event — the chain head's timestamp at read time, less the timestamp in the ` +
+      `header of the block this position last had an event in. Both come from block headers, so the figure is the ` +
       `seconds the chain records. It grows on every reload.`
-    : `The time between the two touches — the later block's timestamp less the earlier's, both taken from the ` +
-      `headers of the blocks this position's two touches sit in. It bounds when the rate moved and says nothing ` +
+    : `The time between the two events — the later block's timestamp less the earlier's, both taken from the ` +
+      `headers of the blocks this position's two events sit in. It bounds when the rate moved and says nothing ` +
       `about where inside the stretch it did.`,
   contract: poolOf(note),
   via: note.live
-    ? "the earlier touch's block header and the chain head's timestamp at read time"
-    : "the timestamp in each touch's block header",
+    ? "the earlier event's block header and the chain head's timestamp at read time"
+    : "the timestamp in each event's block header",
   formula: "timestamp after − timestamp before",
   verify: {
     kind: "recompute",
     text: note.live
-      ? `Open this position's last touch on this page for block ${note.from.block}'s timestamp, and read the chain head's at read time; subtract the two.`
-      : `Open each block on the chain's explorer — ${note.from.block} and ${note.to.block} — and subtract the two timestamps; or read the dates of the two touches on this page.`,
+      ? `Open this position's last event on this page for block ${note.from.block}'s timestamp, and read the chain head's at read time; subtract the two.`
+      : `Open each block on the chain's explorer — ${note.from.block} and ${note.to.block} — and subtract the two timestamps; or read the dates of the two events on this page.`,
   },
   inputs: [
     {
@@ -281,16 +281,16 @@ export const aaveFamilyRateStepInterestProv = (note: RateStepNote, part: "amount
   const verb = isSupply ? "earn" : "cost";
   const summary =
     part === "amount"
-      ? `The ${note.marketSymbol} this position held ${isSupply ? "supplied" : "as debt"} at the earlier touch ` +
+      ? `The ${note.marketSymbol} this position held ${isSupply ? "supplied" : "as debt"} at the earlier event ` +
         `(block ${note.from.block}) — the balance its row records there: the running total of the amounts its ` +
         `events moved on this side, before any interest. It is held still across the stretch, so the interest ` +
         `figures beside it move only the rate.`
       : `The yearly interest the ${note.marketSymbol} this position held ${holding} at block ${note.from.block} ` +
         `would ${verb} at the ${part === "before" ? "earlier" : "later"} ${note.poolRate ? "APY" : "rate"} (${pct(rate)}${note.poolRate ? "" : " a year"}) — the amount ` +
-        `times the ${note.poolRate ? "APY" : "rate"}. The chain never stated this figure: it holds the earlier touch's balance still and ` +
+        `times the ${note.poolRate ? "APY" : "rate"}. The chain never stated this figure: it holds the earlier event's balance still and ` +
         `moves only the rate. What the position ${isSupply ? "earned" : "paid"} is what the reserve's index did ` +
         `to the balance across the stretch, which ${
-          part === "after" && note.live ? "this position's next touch will record" : "the position's next row records"
+          part === "after" && note.live ? "this position's next event will record" : "the position's next row records"
         }.`;
   const derived = part !== "amount";
   return {
@@ -300,16 +300,16 @@ export const aaveFamilyRateStepInterestProv = (note: RateStepNote, part: "amount
     contract: poolOf(note),
     ...(derived
       ? {
-          via: "the balance this position's earlier touch recorded × the rate at this end",
+          via: "the balance this position's earlier event recorded × the rate at this end",
           formula: "amount at A × rate",
         }
-      : { via: `${isSupply ? "supplyAfter" : "debtAfter"} on the position's row at the earlier touch` }),
+      : { via: `${isSupply ? "supplyAfter" : "debtAfter"} on the position's row at the earlier event` }),
     verify: {
       kind: "recompute",
       text:
         part === "amount"
-          ? `Open this position's touch at block ${note.from.block} on this page: the ${note.marketSymbol} balance it states is the figure the interest leaves are built from.`
-          : `Take the ${note.marketSymbol} balance this position's touch at block ${note.from.block} states and multiply by ${pct(rate)}. The chain never asked this question; the position's next row is what happened.`,
+          ? `Open this position's event at block ${note.from.block} on this page: the ${note.marketSymbol} balance it states is the figure the interest leaves are built from.`
+          : `Take the ${note.marketSymbol} balance this position's event at block ${note.from.block} states and multiply by ${pct(rate)}. The chain never asked this question; the position's next row is what happened.`,
     },
     inputs: [
       {

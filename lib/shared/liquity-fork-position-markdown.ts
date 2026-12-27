@@ -163,7 +163,7 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         );
       if (live.redistDebtGain > 0.01 || live.redistCollGain > 0)
         lines.push(
-          `  - includes redistribution from liquidated neighbours: ${amt(live.redistCollGain)} ${coll} / ${amt(live.redistDebtGain)} ${debtSymbol}, pending until the next touch`,
+          `  - includes redistribution from liquidated neighbours: ${amt(live.redistCollGain)} ${coll} / ${amt(live.redistDebtGain)} ${debtSymbol}, pending until the Trove's next event`,
         );
       // A batch member accrues at the manager's rate and cannot adjust it
       // per-trove (the entrypoint reverts on batch members) — "user-set,

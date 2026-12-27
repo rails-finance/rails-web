@@ -247,7 +247,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
-    summary: `Collateral moved by this act. The amount the contract logged for the operation. Collateral passed on from a liquidated Trove on the same touch is logged as a separate figure.`,
+    summary: `Collateral moved by this act. The amount the contract logged for the operation. Collateral passed on from a liquidated Trove in the same event is logged as a separate figure.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · TroveOperation log · _collChangeFromOperation · ÷10^${collDecimals(coords)}`,
     inputs: [
@@ -979,7 +979,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       return {
         kind: "chain-derived",
         pclass: "indexed",
-        summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the collateral its TroveOperation log says a redistribution added on that touch. The figure shows only when all the flows add up to the Trove's latest balances.`,
+        summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the collateral its TroveOperation log says a redistribution added in that event. The figure shows only when all the flows add up to the Trove's latest balances.`,
         contract: troveManagerContract(coords),
         via: `${streamVia()} · Σ TroveOperation _collIncreaseFromRedist · ÷10^${collDecimals(coords)}`,
         formula: "Σ collIncreaseFromRedist over the Trove's changes",
@@ -990,7 +990,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       pclass: "indexed",
       summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. ${
         !debt
-          ? "Each change counts the balance after it minus the balance before, less any collateral a redistribution added on the same touch"
+          ? "Each change counts the balance after it minus the balance before, less any collateral a redistribution added in the same event"
           : flow === "borrowed"
             ? "Each change counts the debt its TroveOperation log says the act drew (debtFromOperation), plus the rest of the change in debt: the balance after minus the balance before, less the act's move. While the Trove was in a batch, its debt is its shares of the batch's debt"
             : "Each change counts the debt its TroveOperation log says the act moved (debtFromOperation)"

@@ -143,7 +143,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   // The tick only means something while the position still holds shares.
   if (view.lastTick != null && view.status === "open")
     lines.push(
-      `- **Tick:** ${view.lastTick} — the tick its shares sat in at the last touch; rebalances act on whole ticks`,
+      `- **Tick:** ${view.lastTick} — the tick its shares sat in at the last event; rebalances act on whole ticks`,
     );
   lines.push("");
 

@@ -245,7 +245,7 @@ export const snapOraclePriceProv = (normalizedSym: string, coords: FxCoords, raw
   kind: "chain",
   pclass: "oracle",
   verify: txVerify(coords),
-  summary: `The oracle USD price per NORMALIZED unit (${normalizedSym}, 1e18) at this event's block — the price the pool's own oracle returned when this touch executed, written into the same-transaction PositionSnapshot log${atBlock(coords)}. A real chain read at a named block, usable for USD at event time on NORMALIZED amounts only — never on an operate's token-unit deltas, and never a convenience pin.`,
+  summary: `The oracle USD price per NORMALIZED unit (${normalizedSym}, 1e18) at this event's block — the price the pool's own oracle returned when this event executed, written into the same-transaction PositionSnapshot log${atBlock(coords)}. A real chain read at a named block, usable for USD at event time on NORMALIZED amounts only — never on an operate's token-unit deltas, and never a convenience pin.`,
   contract: poolContract(coords),
   via: `${FX_VIA} · PositionSnapshot log (same tx) · ${fieldSeg("price", raw)}`,
   inputs: eventInputs(coords),

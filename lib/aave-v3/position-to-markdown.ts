@@ -377,7 +377,7 @@ function marketNotesLine(notes: MarketNote[], from: number | null | undefined): 
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)${covers}`;
   return (
     `- **Market notes:** ${notes.length} — stretches where one reserve's own supply or borrow rate moved between ` +
-    `two of this position's own touches, and the live readings since its newest one (see below)${covers}`
+    `two of this position's own events, and the live readings since its newest one (see below)${covers}`
   );
 }
 
@@ -389,7 +389,7 @@ function marketNotesSection(notes: MarketNote[]): string[] {
   const out: string[] = ["## Market notes", ""];
   out.push(
     "Each note is a receipted fact about ONE reserve this position holds, on ONE side of it, observed between two " +
-      "of the position's own touches and stated between them — or between its last touch and the chain head for " +
+      "of the position's own events and stated between them — or between its last event and the chain head for " +
       "a live note. A V3-family account is one cross-collateralised account holding several reserves at once, and " +
       "each reserve carries a supply rate the account earns and a variable borrow rate it pays, so a note is per " +
       "reserve and per side rather than per position. A note is not an event: this snapshot's totals leave it out, " +
@@ -397,9 +397,9 @@ function marketNotesSection(notes: MarketNote[]): string[] {
       "neither of the position's rows — it is the reserve's own ReserveDataUpdated, and the two ends are found by " +
       "two different rules: the earlier is the last one at or before the position's own action, which the Pool " +
       "emits inside that transaction, so it is the rate that action left in force; the later is the last one " +
-      "before the position's next touch and NOT inside that touch's own transaction, so a move the position " +
+      "before the position's next event and NOT inside that event's own transaction, so a move the position " +
       "itself caused there is never stated as the market's. A live note's later end is the Pool's getReserveData " +
-      "read at the head. The interest figures hold the earlier touch's own balance fixed and move only the rate, " +
+      "read at the head. The interest figures hold the earlier event's own balance fixed and move only the rate, " +
       "so they are what that balance came to be worth at each rate.",
   );
   out.push("");
