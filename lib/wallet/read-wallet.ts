@@ -317,12 +317,9 @@ export function walletUnreadExplorers(address: string): UnreadExplorer[] {
 }
 
 /** A listing read that did not answer, or answered part of the wallet: its
- *  module's part of the answer says so, and no total stands while it does. */
+ *  module's part of the answer says so, and its section states no total. */
 export interface ListingFailure {
   module: FamilyModule;
-  /** The read stops the wallet total only where the wallet holds a position
-   *  on the module's family (the forks' deposit reads). */
-  heldOnly?: boolean;
   /** What could not be read, for the page's line ("Liquity V1 Troves"). */
   what: string;
   error: string;
@@ -342,7 +339,6 @@ type ListingPage = { rows: WalletSummaryRow[]; total: number };
 interface ListingRead {
   module: FamilyModule;
   what: string;
-  heldOnly?: boolean;
   read: (signal: AbortSignal) => Promise<ListingPage>;
 }
 type Listing = { rows: WalletSummaryRow[]; failed: ListingFailure[] };
@@ -394,7 +390,6 @@ function listingReads(address: string, readerIp?: string): ListingRead[] {
       return {
         module,
         what: `${dep.name} Stability Pool deposits`,
-        heldOnly: true,
         read: async (signal: AbortSignal) => {
           const r = await readLiquityV2Sp<LiquityV2DepositListResponse<string>>("stability-pool", list, {
             ...hop,
@@ -455,7 +450,6 @@ export async function readListingRows(
       failed.push({
         module: reads[i].module,
         what: reads[i].what,
-        heldOnly: reads[i].heldOnly,
         error: publicErrorMessage(s.reason),
       });
   });
@@ -825,9 +819,7 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
   families.push(...visited.families);
   // A listing read that did not answer: its module's part says so.
   const failed = summary.listingFailed.filter((x) => !opts.protocol || x.module.summaryFamily === opts.protocol);
-  for (const { module: f, what, error, heldOnly } of failed) {
-    // A fork's deposit read stops the total only for a wallet holding on that fork.
-    const total = heldOnly && !held.some((h) => h.slug === f.summaryFamily) ? { total: false as const } : {};
+  for (const { module: f, what, error } of failed) {
     families.push({
       id: f.id,
       name: f.name,
@@ -838,7 +830,7 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
       ms: serverMs,
       reads: 0,
       error,
-      unanswered: { family: f.summaryFamily, what, ...total },
+      unanswered: { family: f.summaryFamily, what },
     });
   }
   const missing = [...summary.listingFailed.map((x) => x.what), ...visitedAll.failed];

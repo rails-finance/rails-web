@@ -1,34 +1,29 @@
 // The wallet page's sections (ui-jobs 738): one per protocol the wallet holds,
 // each the listing's holder band (N7) over that protocol's cards, open first
-// by risk, then closed newest first; and the totals row above them, every
-// figure the sum of the section figures. Client-safe and pure: built from the
+// by risk, then closed newest first. Client-safe and pure: built from the
 // wallet read alone (lib/wallet/read-wallet.ts).
 //
-// A section's dollars count in the totals only where every open position in it
-// states dollars at a source the totals count (`countsDollars`: the protocol's
+// A section states a total only where every open position in it states
+// dollars at a source the total counts (`countsDollars`: the protocol's
 // oracle, or another one named on the row; decisions 0046 and 0050).
-// The wallet total sums the sections that state both figures and names the
-// ones it leaves out under the row (Miles, 24 Nov 2026, "wallet total b";
-// rails-ops infra item 37). Liquity V1's and V2's
+// Liquity V1's and V2's
 // bands are their listings' (lib/liquity-v1/holder-strip.ts,
 // lib/liquity-v2/holder-strip.ts), from the Trove and deposit rows the wallet
 // read carries, a deposit its own total; every other protocol's sums its
 // cards' dollars. A deposit's dollars count with the collateral in the
 // section's figures. While a protocol's listing read did not answer
-// (read-wallet.ts, readListingRows), its section states no total and the
-// wallet total leaves it out.
+// (read-wallet.ts, readListingRows), its section states no total.
 //
 // An open Trove on a branch whose pool the admin emptied after its shutdown
 // (lib/wallet/trove-shutdown.ts; ui-jobs 802) states no collateral dollars, so
 // its section states no collateral total, as with an unpriced deposit; the
 // band carries its collateral as "Recorded collateral" in its token, and the
 // note names it once per branch. A Trove on a shut-down branch states no
-// buffer, so the risk sort and "Closest to liquidation" leave it out.
+// buffer, so the risk sort leaves it out.
 //
 // A vault share's dollars are the holder census's at its census block (ui-jobs
 // 783), a stored figure: its card states them, and its section, one per vault
-// protocol (ui-jobs 863), states them as a dated subtotal outside the wallet
-// total (`census`). So does a section whose every open position is a stored
+// protocol (ui-jobs 863), states them as a dated subtotal (`census`). So does a section whose every open position is a stored
 // read with dollars (`storedSubtotal`);
 // a section mixing stored and head figures states none (rule 743).
 
@@ -107,11 +102,10 @@ export interface WalletSection {
    *  no dollars at the protocol's oracle. */
   collateral?: SectionFigure;
   debt?: SectionFigure;
-  /** Every position on a testnet (Polaris on Sepolia): the section stands
-   *  outside the wallet's totals and its risk tile (WALLET_COUNTS_SCOPE). */
+  /** Every position on a testnet (Polaris on Sepolia). */
   testnet: boolean;
   /** Every open position is a vault share at its census block, read on this
-   *  visit: the section states a dated subtotal outside the wallet total
+   *  visit: the section states a dated subtotal
    *  (`CENSUS_NOTE`), or no figure where a share states no dollars. */
   census: boolean;
 }
@@ -119,10 +113,9 @@ export interface WalletSection {
 /** A vault share's figures are the holder census's, at its block. */
 const atCensus = (p: WalletPosition) => p.card.kind === "vault" && p.headRead === "stored";
 
-/** The band's note for a vault-share section: its subtotal stands outside
- *  the wallet total, or, where a share states no dollars, it has none. */
-export const CENSUS_NOTE =
-  "Vault share values are the census's at each share's census block, so the wallet total leaves them out.";
+/** The band's note for a vault-share section: what its subtotal
+ *  sums, or, where a share states no dollars, why it has none. */
+export const CENSUS_NOTE = "Vault share values are the census's at each share's census block.";
 export const CENSUS_NO_TOTAL =
   "Vault share values are the census's at each share's census block, so the section states no total.";
 
@@ -171,7 +164,7 @@ export const unreadAtHead = (p: WalletPosition) =>
 
 /** A section's note where some of its open positions went unread at head:
  *  all of them, some of them, or none (no note). `subtotal`: the band states
- *  their stored figures, dated, outside the wallet total. */
+ *  their stored figures, dated. */
 export function unreadNote(unread: number, open: number, subtotal = false): string | undefined {
   if (unread <= 0 || open <= 0) return undefined;
   const who =
@@ -182,12 +175,12 @@ export function unreadNote(unread: number, open: number, subtotal = false): stri
         : `None of the ${open} open positions`;
   const could = unread === open && open > 1 ? "could be read" : "could not be read";
   return subtotal
-    ? `${who} ${could} at the chain head, so the wallet total leaves it out.`
+    ? `${who} ${could} at the chain head, so the subtotals are of stored figures.`
     : `${who} ${could} at the chain head, so the section states no total.`;
 }
 
 /** The Liquidity section's note (W9): its cards state the pools' tokens, no dollars, so it
- *  states no total; in the wording of the wallet total's gap. */
+ *  states no total. */
 export const LIQUIDITY_NO_TOTAL = "No total: liquidity positions state no dollars.";
 
 /** A read at visit's line (decision 0073 point 3), the history tag's "none" line: on a card's stamp, and once as the Liquidity
@@ -652,117 +645,4 @@ export function walletSections(
     if (tier(a) === 1) return (b.collateral?.usd ?? -1) - (a.collateral?.usd ?? -1);
     return closedAt(b.closed[0]) - closedAt(a.closed[0]);
   });
-}
-
-/** The "Closest to liquidation" tile's position (W2): the smallest buffer
- *  any section ranks that states its risk figure; undefined where no position
- *  states one. A Trove on a shut-down branch states its own where it can still
- *  be liquidated, or is named beside the tile (lib/wallet/trove-shutdown.ts). */
-export function closestToLiquidation(sections: WalletSection[]): WalletPosition | undefined {
-  return sections
-    .filter((s) => !s.testnet)
-    .flatMap((s) => s.ranked)
-    .filter((p) => p.buffer != null && p.riskFigure)
-    .sort(byRisk)[0];
-}
-
-/** One total over the sections: each section's figure as its band states it,
- *  summed to the cent. The total covers every section that states both
- *  figures and names the rest; each of those keeps its own band, a dated
- *  subtotal where its figures are stored ones. */
-export interface WalletTotal {
-  /** Absent while no section holding an open position states both figures. */
-  figure?: SectionFigure;
-  /** The sections summed. */
-  of: number;
-  /** Where nothing is summed: "No wallet total: Morpho Blue states no dollars". */
-  gap?: string;
-  /** Beside a figure, what it leaves out: "Leaves out Morpho Blue and
-   *  Fluid (no dollars) and MetaMorpho vaults, Yearn V3 vaults and Aave
-   *  vaults (valued at the census blocks)." */
-  leaves?: string;
-}
-
-export function walletTotal(
-  sections: WalletSection[],
-  which: "collateral" | "debt",
-  /** What the listing reads that did not answer read ("Liquity V1 Troves"). */
-  unanswered: string[] = [],
-): WalletTotal | null {
-  const open = sections.filter((s) => s.open.length > 0 && !s.testnet);
-  if (open.length === 0 && unanswered.length === 0) return null;
-  // One rule for both figures: a section missing either is left out of
-  // both, so Net reads over the same sections (Miles, 18 Nov 2026). A
-  // listing read that did not answer may hold an open position: named too.
-  const missing = open.filter((s) => s.collateral == null || s.debt == null);
-  const holding = open.filter((s) => !missing.includes(s));
-  const named = missing.filter((s) => !unanswered.some((u) => u.startsWith(`${s.name} `)));
-  const census = named.filter((s) => s.census).map((s) => s.name);
-  const unread = named.filter((s) => !s.census && s.unread > 0).map((s) => s.name);
-  const priced = named.filter((s) => !s.census && s.unread === 0).map((s) => s.name);
-  if (holding.length === 0) {
-    const why = [
-      unanswered.length ? `${andList(unanswered)} could not be read` : null,
-      census.length ? "vault shares are valued at their census blocks" : null,
-      priced.length ? `${andList(priced)} ${priced.length === 1 ? "states" : "state"} no dollars` : null,
-      unread.length ? `${andList(unread)} ${unread.length === 1 ? "was" : "were"} not read at the chain head` : null,
-    ].filter(Boolean);
-    return { of: 0, gap: `No wallet total: ${why.join(" and ")}` };
-  }
-  // One group per reason, each naming its sections once.
-  const left = [
-    unanswered.length ? `${andList(unanswered)} (could not be read)` : null,
-    census.length ? `${andList(census)} (valued at the census blocks)` : null,
-    priced.length ? `${andList(priced)} (no dollars)` : null,
-    unread.length ? `${andList(unread)} (not read at the chain head)` : null,
-  ].filter((x): x is string => x != null);
-  const usd = cents(holding.reduce((s, x) => s + x[which]!.usd, 0));
-  const many = holding.length > 1;
-  const rows: ProvInput[] = holding.map((s) => ({
-    label: `${s.name} ${which}`,
-    value: formatUsdValue(s[which]!.usd),
-    kind: "chain-derived",
-    ...(s[which]!.prov.pclass ? { pclass: s[which]!.prov.pclass } : {}),
-    note: `the ${s.name} section's ${which}, worked out on its receipt`,
-  }));
-  const oracle = holding.every((s) => s[which]!.prov.pclass === "oracle");
-  return {
-    of: holding.length,
-    ...(left.length ? { leaves: `Leaves out ${andList(left)}.` } : {}),
-    figure: {
-      usd,
-      prov: {
-        kind: "chain-derived",
-        ...(oracle ? { pclass: "oracle" as const } : {}),
-        summary: `The wallet's ${which} in USD — ${
-          many ? `the sum of each protocol's ${which} below` : `the ${holding[0].name} ${which} below`
-        }, each at the sources its receipt names.`,
-        via: "GET /api/chain/wallet/<address> · Σ over the protocols below",
-        formula: many ? `Σ ${which} over the protocols` : which,
-        inputs: many ? [...rows, { label: "sum", value: formatUsdValue(usd), kind: "derived", step: true }] : rows,
-      },
-    },
-  };
-}
-
-/** Collateral less debt, where both totals stand. */
-export function walletNet(coll: WalletTotal | null, debt: WalletTotal | null): SectionFigure | null {
-  if (!coll?.figure || !debt?.figure) return null;
-  const c = coll.figure.usd;
-  const d = debt.figure.usd;
-  const usd = cents(c - d);
-  return {
-    usd,
-    prov: {
-      kind: "derived",
-      summary: "The wallet's net in USD — the collateral total less the debt total, both shown beside it.",
-      via: "the Collateral and Debt totals",
-      formula: "collateral − debt",
-      inputs: [
-        { label: "collateral", value: formatUsdValue(c), kind: "derived", step: true },
-        { label: "debt", value: formatUsdValue(d), kind: "derived", step: true },
-        { label: "net", value: formatUsdValue(usd), kind: "derived", step: true },
-      ],
-    },
-  };
 }

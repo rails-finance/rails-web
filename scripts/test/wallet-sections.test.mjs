@@ -30,7 +30,7 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { walletSections, walletTotal, walletNet, unreadNote } = await import("../../lib/wallet/wallet-sections.ts");
+const { walletSections, unreadNote } = await import("../../lib/wallet/wallet-sections.ts");
 
 let n = 0;
 const pos = (family, extra = {}) => ({
@@ -67,7 +67,7 @@ test("sections run by their riskiest open position, closed-only last", () => {
   );
 });
 
-test("a total sums the section figures to the cent", () => {
+test("a section's total sums its positions to the cent", () => {
   const s = walletSections(
     [
       pos("aave-v3", { collateralUsd: 100.004, debtUsd: 10.006 }),
@@ -76,45 +76,15 @@ test("a total sums the section figures to the cent", () => {
     ],
     { bands: true },
   );
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.figure.usd, 150.83);
-  assert.equal(coll.of, 2);
-  assert.equal(coll.gap, undefined);
-  // The receipt's rows are the section figures, and their sum is the figure.
-  const rows = coll.figure.prov.inputs
-    .filter((i) => i.label !== "sum")
-    .map((i) => Number(i.value.replace(/[$,]/g, "")));
-  assert.equal(Math.round(rows.reduce((a, b) => a + b, 0) * 100) / 100, coll.figure.usd);
-  const debt = walletTotal(s, "debt");
-  assert.equal(debt.figure.usd, 30.01);
-  assert.equal(walletNet(coll, debt).usd, 120.82);
+  const aave = s.find((x) => x.slug === "aave-v3");
+  assert.equal(aave.collateral.usd, 100.33);
+  assert.equal(aave.debt.usd, 10.01);
+  // The receipt's rows are the positions' figures, and their sum is the figure.
+  const rows = aave.collateral.prov.inputs.filter((i) => !i.step).map((i) => Number(i.value.replace(/[$,]/g, "")));
+  assert.equal(Math.round(rows.reduce((a, b) => a + b, 0) * 100) / 100, 100.33);
 });
 
-test("the wallet total sums what states dollars and names what it leaves out (wallet total b)", () => {
-  const s = walletSections(
-    [
-      pos("aave-v3", { collateralUsd: 100, debtUsd: 10 }),
-      pos("morpho", { usdOwnOracle: false, collateralUsd: 7, debtUsd: 1 }),
-      pos("fluid", { usdOwnOracle: false }),
-    ],
-    { bands: true },
-  );
-  const coll = walletTotal(s, "collateral");
-  const debt = walletTotal(s, "debt");
-  assert.equal(coll.figure.usd, 100);
-  assert.equal(coll.of, 1);
-  assert.equal(coll.gap, undefined);
-  assert.equal(coll.leaves, "Leaves out Morpho Blue and Fluid (no dollars).");
-  assert.equal(debt.figure.usd, 10);
-  assert.equal(debt.leaves, coll.leaves);
-  assert.equal(walletNet(coll, debt).usd, 90);
-  // With nothing summed, there is no wallet total and the gap names why.
-  const none = walletSections([pos("morpho", { usdOwnOracle: false, collateralUsd: 7, debtUsd: 1 })], { bands: true });
-  assert.equal(walletTotal(none, "collateral").figure, undefined);
-  assert.equal(walletTotal(none, "collateral").gap, "No wallet total: Morpho Blue states no dollars");
-});
-
-test("dollars at another protocol's oracle or a feed, named on the row, count in the totals (844 A)", () => {
+test("dollars at another protocol's oracle or a feed, named on the row, count in the section's total (844 A)", () => {
   const src = "Aave V3 Arbitrum's oracle for the loan asset";
   const s = walletSections(
     [
@@ -124,19 +94,15 @@ test("dollars at another protocol's oracle or a feed, named on the row, count in
     ],
     { bands: true },
   );
-  const coll = walletTotal(s, "collateral");
-  const debt = walletTotal(s, "debt");
-  assert.equal(coll.figure.usd, 230500);
-  assert.equal(coll.of, 2);
-  assert.equal(coll.leaves, undefined);
-  assert.equal(debt.figure.usd, 215900);
-  // The section's receipt names the feed on the position's row.
   const morpho = s.find((x) => x.slug === "morpho");
+  assert.equal(morpho.collateral.usd, 88000);
+  assert.equal(morpho.debt.usd, 82000);
+  // The section's receipt names the feed on the position's row.
   assert.ok(
     morpho.collateral.prov.inputs.some((i) => i.note.includes(src)),
     JSON.stringify(morpho.collateral.prov),
   );
-  // An open position stating no dollars still keeps its section out, whatever its siblings state.
+  // An open position stating no dollars leaves its section with no total, whatever its siblings state.
   const mixed = walletSections(
     [
       pos("morpho", { usdOwnOracle: false, usdSource: src, collateralUsd: 88000, debtUsd: 82000 }),
@@ -144,10 +110,10 @@ test("dollars at another protocol's oracle or a feed, named on the row, count in
     ],
     { bands: true },
   );
-  assert.equal(walletTotal(mixed, "collateral").gap, "No wallet total: Morpho Blue states no dollars");
+  assert.equal(mixed[0].collateral, undefined);
 });
 
-test("Morpho Arbitrum's stored rows, at Aave's oracle, stay out as not read at the chain head, with dated subtotals", () => {
+test("Morpho Arbitrum's stored rows, at Aave's oracle, state dated subtotals and no total", () => {
   const at = Date.UTC(2026, 10, 20) / 1000;
   const s = walletSections(
     [
@@ -164,9 +130,6 @@ test("Morpho Arbitrum's stored rows, at Aave's oracle, stay out as not read at t
     ],
     { bands: true },
   );
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.figure.usd, 1000);
-  assert.equal(coll.leaves, "Leaves out Morpho Blue (not read at the chain head).");
   const morpho = s.find((x) => x.slug === "morpho");
   assert.equal(morpho.collateral, undefined);
   // The band states the stored figures as dated subtotals, as Aave V3 Arbitrum's does.
@@ -179,7 +142,7 @@ test("Morpho Arbitrum's stored rows, at Aave's oracle, stay out as not read at t
   );
 });
 
-test("a section with an open position not read at head states no figure, and the wallet total leaves it out", () => {
+test("a section with an open position not read at head states no figure", () => {
   const s = walletSections(
     [
       pos("aave-v3", { collateralUsd: 3000, debtUsd: 100 }),
@@ -195,10 +158,7 @@ test("a section with an open position not read at head states no figure, and the
     aave.band.note,
     /^1 of the 2 open positions could not be read at the chain head, so the section states no total\.$/,
   );
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.of, 1);
-  assert.equal(coll.figure.usd, 50);
-  assert.equal(coll.leaves, "Leaves out Aave V3 (not read at the chain head).");
+  assert.equal(s.find((x) => x.slug === "spark").collateral.usd, 50);
 });
 
 test("a deposit no head read contradicts owes nothing", () => {
@@ -209,7 +169,7 @@ test("a deposit no head read contradicts owes nothing", () => {
     ],
     { bands: true },
   );
-  assert.equal(walletTotal(s, "debt").figure.usd, 4);
+  assert.equal(s[0].debt.usd, 4);
 });
 
 test("a deposit read at head with no debt figure is unpriced, not owing nothing", () => {
@@ -221,7 +181,6 @@ test("a deposit read at head with no debt figure is unpriced, not owing nothing"
     { bands: true },
   );
   assert.equal(s[0].debt, undefined);
-  assert.equal(walletTotal(s, "debt").figure, undefined);
 });
 
 test("a last-visit stored read stops its section's total", () => {
@@ -234,20 +193,6 @@ test("a last-visit stored read stops its section's total", () => {
   );
   assert.equal(s[0].collateral, undefined);
   assert.equal(s[0].band.legs.length, 0, "stored and head figures are never summed together");
-  assert.equal(walletTotal(s, "collateral").gap, "No wallet total: Aave V3 was not read at the chain head");
-});
-
-test("a section missing either figure is left out of both totals and Net", () => {
-  const s = walletSections([pos("aave-v3", { collateralUsd: 100, debtUsd: 10 }), pos("spark", { collateralUsd: 50 })], {
-    bands: true,
-  });
-  const coll = walletTotal(s, "collateral");
-  const debt = walletTotal(s, "debt");
-  assert.equal(coll.figure.usd, 100);
-  assert.equal(debt.figure.usd, 10);
-  assert.equal(coll.leaves, "Leaves out SparkLend (no dollars).");
-  assert.equal(coll.leaves, debt.leaves);
-  assert.equal(walletNet(coll, debt).usd, 90);
 });
 
 test("a section with collateral and no debt figure says so in its band", () => {
@@ -305,7 +250,6 @@ test("an ETH-quoted Comet's head dollars convert through the read's WETH price",
 const { shutDownTrove, unstatedRiskLine, recordedCollateralLeg, walletBranchState } = await import(
   "../../lib/wallet/trove-shutdown.ts"
 );
-const { closestToLiquidation } = await import("../../lib/wallet/wallet-sections.ts");
 const { branchShutdownState } = await import("../../lib/liquity-fork/shutdown.ts");
 const { recordedShutdown } = await import("../../lib/shared/liquity-family-shutdown.ts");
 
@@ -362,7 +306,6 @@ test("a Trove on an emptied branch: no ratio, buffer, rate or collateral dollars
     s.band.note,
     "No collateral total: the stcUSD Trove's recorded collateral, the sUSDe Stability Pool deposit and the stcUSD Stability Pool deposit state no dollars.",
   );
-  assert.equal(walletTotal([s], "collateral").gap, "No wallet total: Ebisu states no dollars");
 });
 
 test("one live and one emptied branch: no collateral total, the emptied branch named once", () => {
@@ -381,7 +324,6 @@ test("one live and one emptied branch: no collateral total, the emptied branch n
   );
   assert.equal(s.band.legs[0].value, "30 stcUSD");
   assert.equal(s.band.note, "No collateral total: the stcUSD Troves' recorded collateral states no dollars.");
-  assert.equal(walletTotal([s], "collateral").gap, "No wallet total: Ebisu states no dollars");
 });
 
 test("several emptied branches: each takes its own record's dates and receipt, the tip in the plural", () => {
@@ -403,15 +345,7 @@ test("a live read answering live against the record is stated as the Trove page 
   assert.match(leg.prov.summary, /the record and the chain disagree/);
 });
 
-test("Closest to liquidation leaves out a Trove on an emptied branch, and is absent where every Trove is", () => {
-  const shut = shutDownTrove(forkTrove("ebisu", "stcUSD", 14404.93), ebisuState("stcUSD"));
-  assert.equal(closestToLiquidation(walletSections([shut], { bands: true })), undefined);
-  const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
-  const s = walletSections([shut, live], { bands: true });
-  assert.equal(closestToLiquidation(s).positionId, live.positionId);
-});
-
-test("a shut-down fork Trove that can still be liquidated keeps its place in Closest to liquidation and its verdict", () => {
+test("a shut-down fork Trove that can still be liquidated keeps its rank and its verdict", () => {
   const shutLive = branchShutdownState(null, liveAnswer(true));
   const shut = shutDownTrove(
     forkTrove("asymmetry", "tBTC", 5000, {
@@ -424,8 +358,6 @@ test("a shut-down fork Trove that can still be liquidated keeps its place in Clo
   assert.deepEqual([shut.buffer, shut.riskFigure.value, shut.liquidatable], [-0.02, "117.6% CR", true]);
   assert.equal(shut.debtRate, undefined);
   const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
-  const s = walletSections([live, shut], { bands: true });
-  assert.equal(closestToLiquidation(s).card.kind, "asymmetry");
   assert.equal(unstatedRiskLine([shut, live]), null);
 });
 
@@ -442,7 +374,7 @@ test("a shut-down V2 Trove takes no rank from the market's price, and is named w
     );
   const t = v2("WETH");
   assert.deepEqual([t.buffer, t.riskFigure, t.liquidatable, t.riskUnstated], [undefined, undefined, undefined, true]);
-  assert.equal(closestToLiquidation(walletSections([t], { bands: false })), undefined);
+  assert.equal(walletSections([t], { bands: false })[0].ranked.filter((p) => p.buffer != null).length, 0);
   assert.equal(
     unstatedRiskLine([t]),
     "Liquidation risk is not worked out for the Liquity V2 WETH Trove: its branch is shut down, and a liquidation there takes the contract's price, which this page does not read. It can still be liquidated.",
@@ -516,11 +448,11 @@ test("the unread note reads for all, some and none of a section's open positions
   assert.equal(unreadNote(0, 5), undefined);
   assert.equal(
     unreadNote(1, 1, true),
-    "The open position could not be read at the chain head, so the wallet total leaves it out.",
+    "The open position could not be read at the chain head, so the subtotals are of stored figures.",
   );
 });
 
-test("a section of stored reads alone states a dated subtotal outside the wallet total", () => {
+test("a section of stored reads alone states a dated subtotal", () => {
   const day = 1_795_000_000; // 18 Nov 2026
   const s = walletSections(
     [pos("aave-v3", { chain: 42161, collateralUsd: 50, debtUsd: 5, headRead: "stored", readAt: day })],
@@ -565,26 +497,8 @@ test("a section of stored reads alone states a dated subtotal outside the wallet
   );
 });
 
-test("the leaves line names each reason once, its sections together", () => {
-  const s = walletSections(
-    [
-      pos("aave-v3", { collateralUsd: 100, debtUsd: 10 }),
-      pos("morpho", { usdOwnOracle: false, collateralUsd: 7, debtUsd: 1 }),
-      pos("fluid", { usdOwnOracle: false }),
-      pos("spark", { collateralUsd: 5, debtUsd: 1, headRead: "failed" }),
-    ],
-    { bands: true },
-  );
-  const coll = walletTotal(s, "collateral", ["Liquity V1 Troves"]);
-  assert.equal(coll.figure.usd, 100);
-  assert.equal(
-    coll.leaves,
-    "Leaves out Liquity V1 Troves (could not be read), Morpho Blue and Fluid (no dollars) and SparkLend (not read at the chain head).",
-  );
-});
-
-test("a testnet's section stands outside the wallet totals and the risk tile, after every mainnet one", async () => {
-  const { closestToLiquidation, onTestnet } = await import("../../lib/wallet/wallet-sections.ts");
+test("a testnet's section follows every mainnet one", async () => {
+  const { onTestnet } = await import("../../lib/wallet/wallet-sections.ts");
   const s = walletSections(
     [
       pos("polaris", { chain: 11155111, buffer: 0.01, riskFigure: { value: "101%" } }),
@@ -599,18 +513,11 @@ test("a testnet's section stands outside the wallet totals and the risk tile, af
       ["polaris", true],
     ],
   );
-  // Polaris states no dollars, yet the wallet total stands over Aave V3 alone.
-  const coll = walletTotal(s, "collateral");
-  assert.equal(coll.figure.usd, 100);
-  assert.equal(coll.of, 1);
-  assert.equal(closestToLiquidation(s).family, "aave-v3");
   assert.equal(onTestnet({ chain: 11155111 }), true);
   assert.equal(onTestnet({ chain: 1 }), false);
-  // A wallet holding Polaris alone has no wallet total.
-  assert.equal(walletTotal(walletSections([pos("polaris", { chain: 11155111 })], { bands: true }), "debt"), null);
 });
 
-test("a vault-share section states a dated subtotal outside the wallet total (ui-jobs 783)", async () => {
+test("a vault-share section states a dated subtotal and no total (ui-jobs 783)", async () => {
   const { CENSUS_NOTE, CENSUS_NO_TOTAL } = await import("../../lib/wallet/wallet-sections.ts");
   const vault = (extra = {}) =>
     pos("vaults", { card: { kind: "vault" }, headRead: "stored", usdOwnOracle: false, debtUsd: undefined, ...extra });
@@ -635,12 +542,6 @@ test("a vault-share section states a dated subtotal outside the wallet total (ui
     v.band.legs.map((l) => [l.label, l.value, l.footnote.text]),
     [["Subtotal", "$520.00", "as read from 17 Nov 2026 to 18 Nov 2026"]],
   );
-  const t = walletTotal(s, "collateral");
-  assert.equal(t.figure.usd, 100);
-  assert.equal(t.leaves, "Leaves out Vault shares (valued at the census blocks).");
-  // Vault shares alone: no wallet total.
-  const alone = walletSections([vault({ collateralUsd: 5, readAt: 1_795_000_000 })], { bands: true });
-  assert.equal(walletTotal(alone, "collateral").gap, "No wallet total: vault shares are valued at their census blocks");
   // A share with no dollars: no subtotal.
   const unpriced = walletSections([vault({ readAt: 1_795_000_000 })], { bands: true });
   assert.deepEqual(unpriced[0].band.legs, []);
@@ -697,12 +598,6 @@ test("vault shares take one section per vault protocol, each with its subtotal (
   // A share with no dollars stops only its section's subtotal.
   assert.deepEqual(by["vaults-aave-v3"].band.legs, []);
   assert.equal(by["vaults-aave-v3"].band.note, CENSUS_NO_TOTAL);
-  // The wallet total leaves each vault section out, named.
-  const t = walletTotal(s, "collateral");
-  assert.equal(t.figure.usd, 100);
-  assert.match(t.leaves, /^Leaves out /);
-  for (const name of ["MetaMorpho vaults", "Yearn V3 vaults", "Aave vaults"]) assert.ok(t.leaves.includes(name), name);
-  assert.ok(t.leaves.endsWith("(valued at the census blocks)."));
 });
 
 test("a stored section holding a Trove on an emptied branch states no subtotal", () => {

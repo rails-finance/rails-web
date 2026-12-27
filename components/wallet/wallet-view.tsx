@@ -1,32 +1,26 @@
 "use client";
 
-// The wallet view (rails-ops decisions/0050-one-wallet-across-protocols-and-chains.md,
-// steps 2 and 3; ui-jobs 738): the wallet's header, the filter bar (W8), the
-// totals row over the protocols (W2), then one section per protocol the
-// wallet holds (W3): the listing's holder band (N7) over that protocol's
-// cards, open by risk, then closed newest first; then the wallet's CoW trades
-// as one row (W7, from rails-server's CoW tokens route). Every position figure
-// comes from /api/chain/wallet/<address> (lib/wallet/read-wallet.ts); the
-// sections and totals are lib/wallet/wallet-sections.ts. The rulings of 21
-// October stand: a ten-dollar floor on the risk sort, a total sums only
-// dollars at the protocol's own oracle, an unread Aave V3 Base account is
-// shown with a "not read" mark, and every wallet, a sink included, is drawn
-// the same with one line naming its count.
+// The wallet page (rails-ops decisions/0050-one-wallet-across-protocols-and-chains.md;
+// ui-jobs 738; one protocol a page, Miles, 27 Dec 2026): the position page's heading
+// with the wallet's position count, the filter bar (W8), then the protocol's
+// section (W3): the listing's holder band (N7) over its cards, open by risk, then
+// closed newest first. A wallet with no protocol to draw lists its CoW trades as
+// one row (W7) and its liquidity positions (W9). Every position figure comes from
+// /api/chain/wallet/<address> (lib/wallet/read-wallet.ts); the section is
+// lib/wallet/wallet-sections.ts. The rulings of 21 October stand: a ten-dollar floor
+// on the risk sort, a total sums only dollars at the protocol's own oracle, an
+// unread Aave V3 Base account is shown with a "not read" mark, and every wallet, a
+// sink included, is drawn the same with one line naming its count.
 
 import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
-import { heldUnder, hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
+import { hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { Suspense, use, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { TipLabel } from "@/components/shared/tip-label";
+import { INLINE_LINK, NEW_HEADING } from "@/lib/shared/ui-grammar";
+import { Suspense, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { WalletHeader, WalletProtocolHeader } from "@/components/wallet/wallet-header";
-import { WalletPositionsMenu } from "@/components/shared/wallet-positions-menu";
-import { NEW_HEADING } from "@/lib/shared/ui-grammar";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { protocolEntryOf } from "@/lib/wallet/position-protocol";
-import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
   VAULT_SHARES_FAMILY,
   sectionSlug,
@@ -46,7 +40,7 @@ import {
   type WalletProtocol,
   type WalletStatus,
 } from "@/lib/wallet/wallet-filters";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletLookup } from "@/components/shared/wallet-lookup";
 import { StartHereLine } from "@/components/start/start-here-line";
@@ -63,8 +57,6 @@ import {
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
-import { formatCompactUsd } from "@/lib/shared/format-compact";
-import { formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
@@ -72,19 +64,13 @@ import type { CowWalletEntry } from "@/lib/cow/types";
 import type { WalletFamilyRead, WalletRead } from "@/lib/wallet/types";
 import { Vault } from "lucide-react";
 import {
-  closestToLiquidation,
-  countsDollars,
   DUST_USD,
-  unreadAtHead,
-  walletNet,
   walletSections,
-  walletTotal,
   andList,
   onTestnet,
   undrawnCount,
   undrawnLine,
   type WalletSection,
-  type WalletTotal,
 } from "@/lib/wallet/wallet-sections";
 import { unstatedRiskLine } from "@/lib/wallet/trove-shutdown";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
@@ -100,133 +86,9 @@ import {
 import type { WalletLiquidity } from "@/lib/wallet/types";
 import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 
-const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:border-rb-700/40";
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
-/** The Debt tile's rate: each family hands a yearly rate
- *  (WalletPosition.debtRate); MakerDAO and SparkLend hand theirs compounded,
- *  as their pages state them (ui-jobs 897, 909). Morpho on Ethereum hands its
- *  Borrow APY too, and joins the average once it states debt dollars (ui-jobs
- *  645). */
-const RATE_TIP =
-  "The borrow rates of positions with debt as yearly rates, averaged by debt. MakerDAO's fee and SparkLend's borrow APY are compounded; a per-second rate is multiplied out to a year. Each protocol's page states its rate in its documented form.";
-
-const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function Tile({ label, value, sub, anatomy }: { label: string; value: ReactNode; sub?: ReactNode; anatomy: string }) {
-  return (
-    <div className={TILE} data-wallet-tile={anatomy}>
-      <div className="text-xs font-semibold uppercase tracking-wide text-rb-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{value}</div>
-      {sub && <div className="mt-1 text-xs text-rb-500">{sub}</div>}
-    </div>
-  );
-}
-
-/** A total's figure, compact, with its receipt; a dash where there is none. */
-function Figure({ f }: { f: { usd: number; prov: Provenance } | null }) {
-  if (!f) return <span data-prov-exempt="">—</span>;
-  return (
-    <Prov info={f.prov} value={formatUsdValue(f.usd)}>
-      <span>{formatCompactUsd(f.usd)}</span>
-    </Prov>
-  );
-}
-
-/** "across 3 protocols"; nothing where there is no wallet total. */
-const across = (t: WalletTotal | null) => (t?.figure ? `across ${plural(t.of, "protocol")}` : undefined);
-
-/** The wallet's totals (W2): each figure the sum of the protocol sections'
- *  figures below it, with its receipt; the sections it leaves out named
- *  under the row (`walletTotal`). */
-function Totals({
-  sections,
-  filtered,
-  unanswered,
-}: {
-  sections: WalletSection[];
-  filtered: boolean;
-  /** What the listing reads that did not answer read. */
-  unanswered: string[];
-}) {
-  const coll = walletTotal(sections, "collateral", unanswered);
-  const debt = walletTotal(sections, "debt", unanswered);
-  const net = walletNet(coll, debt);
-  // Each reason a total is absent, or what it leaves out, said once under the row.
-  const gaps = [...new Set([coll?.gap, debt?.gap].filter((g): g is string => g != null))];
-  const leaves = [...new Set([coll?.leaves, debt?.leaves].filter((g): g is string => g != null))];
-  // The rate reads over the sections the totals sum.
-  const owing = sections
-    .filter((s) => !s.testnet && s.collateral != null && s.debt != null)
-    .flatMap((s) => s.open)
-    .filter((p) => countsDollars(p) && !unreadAtHead(p) && (p.debtUsd ?? 0) > 0);
-  const rated = owing.filter((p) => p.debtRate != null);
-  const ratedUsd = rated.reduce((s, p) => s + p.debtUsd!, 0);
-  const rate = ratedUsd > 0 ? rated.reduce((s, p) => s + p.debtUsd! * p.debtRate!, 0) / ratedUsd : null;
-  const closest = closestToLiquidation(sections);
-  const unstated = unstatedRiskLine(sections.filter((s) => !s.testnet).flatMap((s) => s.open));
-  return (
-    <section aria-label="Totals" data-wallet-tiles="" data-anatomy="W2">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile anatomy="collateral" label="Collateral" value={<Figure f={coll?.figure ?? null} />} sub={across(coll)} />
-        <Tile
-          anatomy="debt"
-          label="Debt"
-          value={<Figure f={debt?.figure ?? null} />}
-          sub={
-            debt?.figure?.usd === 0 ? (
-              "no debt"
-            ) : rate == null || !debt?.figure ? undefined : (
-              <>
-                <TipLabel text="yearly rate" tip={RATE_TIP} /> {pct(rate)}
-                {rated.length < owing.length && ` on ${rated.length} of ${owing.length} with debt`}
-              </>
-            )
-          }
-        />
-        <Tile anatomy="net" label="Net" value={<Figure f={net} />} sub="collateral − debt" />
-        <Tile
-          anatomy="risk"
-          label="Closest to liquidation"
-          value={<span data-prov-exempt="">{closest?.riskFigure?.value ?? "—"}</span>}
-          sub={
-            closest
-              ? [closest.familyName, closest.market, chainMeta(closest.chain).name].filter(Boolean).join(" · ")
-              : undefined
-          }
-        />
-      </div>
-      {unstated && (
-        <p className="mt-2 text-xs text-rb-500" data-wallet-risk-unstated="">
-          {unstated}
-        </p>
-      )}
-      {gaps.length > 0 ? (
-        gaps.map((g) => (
-          <p key={g} className="mt-2 text-xs text-rb-500" data-wallet-total-gap="">
-            {g}
-          </p>
-        ))
-      ) : (
-        <p className="mt-2 text-xs text-rb-500">
-          {filtered
-            ? "The positions shown"
-            : leaves.length > 0
-              ? "Each protocol’s total below that states both figures"
-              : "Each protocol’s total below"}
-          , summed in dollars at the sources each receipt names.
-          {leaves.map((l) => (
-            <span key={l} data-wallet-total-leaves="">
-              {" "}
-              {l}
-            </span>
-          ))}
-        </p>
-      )}
-    </section>
-  );
-}
 
 /** A family's positions the read did not draw (a module's draw limit; the
  *  vault shares, ui-jobs 783), with its chain. */
@@ -580,8 +442,6 @@ export function WalletView({
   // The listing reads that did not answer (read-wallet.ts, readListingRows).
   const unanswered = read.families.flatMap((r) => (r.unanswered ? [r.unanswered] : []));
   const missing = unanswered.map((u) => u.what);
-  // The reads that stop the wallet total (`total: false` stops none).
-  const blocking = unanswered.filter((u) => u.total !== false).map((u) => u.what);
   const sections = walletSections(all, { bands: !filtered, unanswered, address });
   // A vault protocol whose shares the trail counts and the read draws none
   // of (each past its chain's draw limit): its section is its name, its
@@ -866,9 +726,6 @@ export function WalletView({
               {filterBar}
               {body(
                 <>
-                  {!chosen && open.some((p) => !onTestnet(p)) && (
-                    <Totals sections={sections} filtered={filtered} unanswered={blocking} />
-                  )}
                   {sections.map((s) => (
                     <Section
                       key={s.slug}

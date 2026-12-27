@@ -224,7 +224,7 @@ export interface WalletPosition {
    *  family (`vaultRootOfCensus`; ui-jobs 863): its wallet section and its
    *  `?vault=` view. Read through `vaultRootOf`. */
   vault?: string;
-  /** The market or branch the position sits in, for the risk tile and the
+  /** The market or branch the position sits in, for the
    *  History table ("Core", "WETH"). */
   market?: string;
   positionId: string;
@@ -315,9 +315,7 @@ export interface WalletFamilyRead {
   error?: string;
   /** A listing read that did not answer (read-wallet.ts, readListingRows):
    *  the protocol's slug and what it would have read ("Liquity V1 Troves"). */
-  /** `total: false` where the read cannot hold a position the wallet total
-   *  needs: a fork's deposit read for a wallet holding nothing on that fork. */
-  unanswered?: { family: string; what: string; total?: false };
+  unanswered?: { family: string; what: string };
   /** Positions the family read and the page does not draw (a module's
    *  `drawLimit`): the protocol's slug and how many open and closed. */
   undrawn?: { family: string; open: number; closed: number };
@@ -362,7 +360,7 @@ export interface WalletRead {
    *  where that is one vault protocol's shares. */
   chosen?: { vault?: string };
   /** The listing reads that did not answer, by what they read: the answer
-   *  is part of the wallet, states no wallet total and is not kept. */
+   *  is part of the wallet and is not kept. */
   partial?: string[];
 }
 

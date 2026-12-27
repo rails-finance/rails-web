@@ -111,7 +111,6 @@ export function rowIsPage(href: string | null, pathname: string, search: string)
 export const WALLET_COUNTS_SCOPE = "Counts mainnet positions; the Sepolia testnet is not counted.";
 
 /** "1 position", "5 positions": the positions menu's trigger. */
-const positionCount = (n: number): string => `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
 
 /** A position's protocol on its chain, as the roster names it: its name, its
  *  place in the roster, and its listing searched by the wallet (null where
@@ -247,21 +246,20 @@ export function walletProtocolRows<P extends WalletCountsPosition>(
 }
 
 /** The positions menu under the wallet heading (H13.2; Miles 17 Nov 2026,
- *  ui-jobs 701): the trigger and `walletProtocolRows`. Null when the wallet
+ *  ui-jobs 701): `walletProtocolRows`. Null when the wallet
  *  holds nothing besides the page's position. */
 export function walletProtocolMenu<P extends WalletCountsPosition>(
   positions: P[],
   isPage: (p: P) => boolean,
   protocolOf: (p: P) => MenuProtocol | undefined,
   dashboard: string,
-  /** The positions the trigger counts, where some listed are not counted
+  /** The positions counted, where some listed are not
    *  (a page's testnet positions); all of them by default. */
   counted: number = positions.length,
-): { trigger: string; rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
+): { rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
   const page = positions.filter(isPage);
   if (positions.length === page.length || counted === 0) return null;
   return {
-    trigger: positionCount(counted),
     rows: walletProtocolRows(positions, isPage, protocolOf, dashboard),
     // The counted prefix alone: a listed, uncounted page (Polaris's) is not
     // among the count.
