@@ -145,6 +145,7 @@ export async function resolve(spec, ctx, next) {
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
 const { polarisShareCardModel } = await import(ROOT + "lib/polaris/share-card.ts");
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const row = { market: "usdp", stableSymbol: "USDp", cdpId: "8", status: "open", coll: 100, debt: 200000, peakColl: 100, peakDebt: 200000 };
 const live = { blockNumber: 1, chainStale: false, markets: [{ market: "usdp", price: { pethInDebt: 6000 } }] };
 const stale = { blockNumber: 1, chainStale: true, markets: [] };
