@@ -94,6 +94,24 @@ export function chainRead(
   };
 }
 
+/** When the block a head answer was read at was made, unix seconds; null where
+ *  the answer names no time, or is a stored row's (its time is when it was
+ *  written). */
+export function blockTimeOf(
+  answer:
+    | {
+        timestamp?: number | null;
+        blockTimestamp?: number | null;
+        head?: { blockTime: number } | null;
+        stored?: unknown;
+      }
+    | null
+    | undefined,
+): number | null {
+  if (!answer || answer.stored) return null;
+  return answer.head?.blockTime || answer.timestamp || answer.blockTimestamp || null;
+}
+
 /** A head read's answer as a card's read: the stored row's block where it was
  *  served from one, else the block read, timed by the answer's block time and
  *  untimed where it names none (a refresher row can be minutes old, so its

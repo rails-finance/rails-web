@@ -58,6 +58,7 @@ export interface LiquityV1FirstViewProps {
   priceReason?: string;
   pricesAt?: PricesAt;
   readBlock: number | null;
+  readAt?: number | null;
   menu: ReactNode;
   /** The Trove's whole history in the Lifetime flows' shape
    *  (`liquityV1FlowEvents`, with its unread fees), once the page holds
@@ -78,6 +79,7 @@ export function LiquityV1FirstView({
   priceReason,
   pricesAt,
   readBlock,
+  readAt,
   menu,
   flow,
 }: LiquityV1FirstViewProps) {
@@ -154,6 +156,7 @@ export function LiquityV1FirstView({
       priceReason={priceReason}
       pricesAt={pricesAt}
       readBlock={readBlock}
+      readAt={readAt}
       menu={menu}
     />
   );

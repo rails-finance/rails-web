@@ -192,6 +192,7 @@ export function DolomiteFirstView({
                     ? 1 / chain.requiredCollateralization
                     : 0,
                 blockNumber: chain.blockNumber,
+                head: chain.head,
               }
             : null,
           unpriced: chain

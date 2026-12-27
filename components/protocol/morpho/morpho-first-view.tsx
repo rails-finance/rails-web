@@ -68,6 +68,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -428,6 +429,7 @@ export function MorphoFirstView({
       ),
     foot: {
       readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
       prices: {
         assets: priceAssets,
         reason: ORACLE_USD_REASON.morpho,
@@ -548,6 +550,7 @@ export function MorphoSupplyFirstView({
         note: ended && <MorphoEndedBorrowingNote {...ended} />,
         foot: {
           readBlock: chain.blockNumber,
+          readAt: blockTimeOf(chain),
           prices: { assets: priceAssets, reason: ORACLE_USD_REASON.morpho, subject: noun },
           counters: null,
         },

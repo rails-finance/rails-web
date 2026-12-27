@@ -105,7 +105,7 @@ export function SiteHeader() {
   const isHome = useIsHome();
   return (
     <>
-      <div data-site-header-frame="">
+      <div data-site-header-frame="" data-site-home={isHome ? "" : undefined}>
         <i aria-hidden="true" data-site-header-sentinel="" />
         <header data-anatomy="H2" data-site-header="" className="header-glass">
           <div className="relative mx-auto h-full max-w-7xl">
@@ -115,7 +115,7 @@ export function SiteHeader() {
           </div>
         </header>
       </div>
-      <div data-profile-frame="">
+      <div data-profile-frame="" data-site-home={isHome ? "" : undefined}>
         <div data-profile-stick="">
           <div className="relative mx-auto max-w-7xl">
             <div data-profile-corner="">

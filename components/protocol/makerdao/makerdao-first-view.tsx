@@ -180,6 +180,8 @@ export interface MakerdaoFirstViewProps {
   priceAssets: LatestPriceAsset[];
   /** A closed vault's closing row, whose prices `priceAssets` then are. */
   pricesAt?: PricesAt;
+  /** When the vault's `atBlock` was made. */
+  readAt?: number | null;
   menu: ReactNode;
 }
 
@@ -198,6 +200,7 @@ export function MakerdaoFirstView({
   ilkAt,
   priceAssets,
   pricesAt,
+  readAt,
   menu,
 }: MakerdaoFirstViewProps) {
   const life = useMemo(() => (lifeRows ? makerLife(lifeRows, auctions) : null), [lifeRows, auctions]);
@@ -259,6 +262,7 @@ export function MakerdaoFirstView({
       ),
     foot: {
       readBlock: v.atBlock ?? null,
+      readAt,
       prices: { assets: priceAssets, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
     },
   });

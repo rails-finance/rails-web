@@ -239,6 +239,8 @@ export function MoonwellFirstView({
                     ? chain.collateralCapacityUsd / chain.collateralValueUsd
                     : 0,
                 blockNumber: chain.blockNumber,
+                head: chain.head,
+                blockTimestamp: chain.blockTimestamp,
               }
             : null,
           unpriced,

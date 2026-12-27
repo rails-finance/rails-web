@@ -58,6 +58,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { isFluidEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatExact } from "@/lib/utils/format";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -410,6 +411,7 @@ export function FluidFirstView({
     },
     foot: {
       readBlock: open ? (chain?.blockNumber ?? v.settled?.updatedBlock ?? null) : null,
+      readAt: blockTimeOf(chain),
       prices: { assets: priceAssets, subject: POSITION_NOUN.fluid, ...(pricesAt ? { at: pricesAt } : {}) },
     },
   });

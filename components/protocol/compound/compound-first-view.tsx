@@ -67,6 +67,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
 import { currentBaseProv } from "@/lib/compound/event-provenance";
 import { unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -429,7 +430,11 @@ export function CompoundFirstView({
         },
         "the Compound V3 overview's summary",
       ),
-    foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: priceAssets, subject: noun } },
+    foot: {
+      readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
+      prices: { assets: priceAssets, subject: noun },
+    },
   });
   // A lender's one headline is what it supplies; the shared sentence would
   // read "of supplied".

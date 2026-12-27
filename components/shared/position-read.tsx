@@ -23,6 +23,8 @@ import { usePageFixture } from "@/components/shared/page-fixture";
 
 interface ReadStore {
   read: PositionRead | null;
+  /** The read the server rendered from. */
+  served: PositionRead | null;
   report: (read: PositionRead) => void;
 }
 
@@ -67,7 +69,7 @@ export function PositionReadProvider({
     shown && shown.at == null && shown.block != null ? { ...shown, at: times.get(shown.block) ?? null } : shown;
   const keys = focus ? rowAssetKeys(focus.source, chainId) : [];
   return (
-    <PositionReadContext.Provider value={{ read: timed, report }}>
+    <PositionReadContext.Provider value={{ read: timed, served: read, report }}>
       {keys.length > 0 ? (
         <AimGate keys={keys} chain={chainId} what={focus?.what ?? "This position"}>
           {children}
@@ -84,6 +86,16 @@ export function PositionReadProvider({
  *  states; null with no provider or no read. */
 export function usePositionReadKind(): PositionRead["kind"] | null {
   return useContext(PositionReadContext)?.read?.kind ?? null;
+}
+
+/** When `block` was made, where the read the server rendered from names it:
+ *  null for another block, and for a stored read, whose time is when it was
+ *  taken. */
+export function useReadBlockTime(block: number | null): number | null {
+  const store = useContext(PositionReadContext);
+  if (block == null || !store) return null;
+  const { served } = store;
+  return served?.block === block && served.kind !== "stored" ? (served.at ?? null) : null;
 }
 
 /** A family's live read, once its figures stand on it; null or undefined leaves the stamp as it is. */

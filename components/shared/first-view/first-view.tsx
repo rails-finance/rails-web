@@ -13,6 +13,8 @@ import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
 import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
+import { useReadBlockTime } from "@/components/shared/position-read";
+import { ReadStamp } from "@/components/wallet/read-stamp";
 import { PositionCardMeta } from "@/components/shared/position-card-meta";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { PlainSectionsContext, usePositionCardIdentity } from "@/components/shared/position-card-edge";
@@ -576,6 +578,26 @@ function FirstViewHistorySummary({ history }: { history: FirstViewHistory }) {
   );
 }
 
+/** The block the page is read at: H6's three readings (`ReadStamp`) where the
+ *  page holds the block's time as it first draws the block, else its number. A
+ *  time that comes later is left, so the bar never changes under the reader. */
+function FootBlock({ block, at }: { block: number; at?: number | null }) {
+  const held = useReadBlockTime(block);
+  const known = at ?? held;
+  const [drawn, setDrawn] = useState({ block, at: known });
+  if (drawn.block !== block) setDrawn({ block, at: known });
+  const made = drawn.block === block ? drawn.at : known;
+  if (made != null) return <ReadStamp bar block={block} at={made} label="The block this page is read at" />;
+  return (
+    <Tipped tip="The block this page is read at." label="Block">
+      <span className="flex items-center gap-1.5 tabular-nums">
+        <Box className="size-3.5" aria-hidden />
+        {block.toLocaleString("en-US")}
+      </span>
+    </Tipped>
+  );
+}
+
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
   const { heading, glance, outcome, headlines, notice, summary, history, note, figures, foot, map } = slots;
   // The position's hue for the events list's spine, read here: inside the
@@ -652,14 +674,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                 data-first-view-foot=""
               >
                 <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  {foot.readBlock != null && (
-                    <Tipped tip="The block this page is read at." label="Block">
-                      <span className="flex items-center gap-1.5 tabular-nums">
-                        <Box className="size-3.5" aria-hidden />
-                        {foot.readBlock.toLocaleString("en-US")}
-                      </span>
-                    </Tipped>
-                  )}
+                  {foot.readBlock != null && <FootBlock block={foot.readBlock} at={foot.readAt} />}
                   <span className="flex items-center" data-position-strip="">
                     <LatestPrices
                       assets={foot.prices.assets}

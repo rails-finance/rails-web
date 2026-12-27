@@ -119,6 +119,7 @@ export interface LiquityFamilyFirstViewProps {
   /** What an ended Trove left its owner, said after how it ended. */
   kept?: ReactNode;
   readBlock: number | null;
+  readAt?: number | null;
   /** The Trove's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }
@@ -165,6 +166,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
     map: null,
     foot: {
       readBlock: p.readBlock,
+      readAt: p.readAt,
       prices: {
         assets: p.priceAssets,
         pending: p.pricesPending,

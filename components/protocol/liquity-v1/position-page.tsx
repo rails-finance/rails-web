@@ -36,6 +36,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -184,6 +185,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
             priceAssets={closing?.assets ?? assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}
+            readAt={blockTimeOf(chain)}
             menu={menu}
             flow={flows.held}
           />

@@ -239,9 +239,8 @@ function createPane(still = false): EventPane {
     place: "side",
     open: false,
     docked: false,
-    // The picture of the page shows the event's figures.
-    tab: still ? "figures" : "chart",
-    asked: still ? "figures" : null,
+    tab: "chart",
+    asked: null,
     card: null,
     tx: null,
     today: false,

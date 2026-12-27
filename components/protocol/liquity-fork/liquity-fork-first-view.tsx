@@ -75,6 +75,7 @@ export interface LiquityForkFirstViewProps {
   priceReason?: string;
   pricesAt?: PricesAt;
   readBlock: number | null;
+  readAt?: number | null;
   menu: ReactNode;
   /** The Trove's whole history in the Lifetime flows' shape
    *  (`useLiquityForkFlows`'s `events`, once its read is done); null until
@@ -99,6 +100,7 @@ export function LiquityForkFirstView({
   priceReason,
   pricesAt,
   readBlock,
+  readAt,
   menu,
   flowEvents,
   delegateFee = null,
@@ -212,6 +214,7 @@ export function LiquityForkFirstView({
       priceReason={priceReason}
       pricesAt={pricesAt}
       readBlock={readBlock}
+      readAt={readAt}
       menu={menu}
     />
   );

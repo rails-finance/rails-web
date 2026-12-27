@@ -36,6 +36,7 @@ import {
   type AaveFamilyFirstViewWords,
   type AaveFamilyLastLifeWords,
 } from "@/lib/aave-family/first-view-words";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -49,6 +50,10 @@ export interface AaveFamilyAccountRead {
   /** A fraction (0.825). */
   avgLiquidationThreshold: number;
   blockNumber: number;
+  /** The block's time, where the answer names it (`blockTimeOf`). */
+  head?: { blockTime: number } | null;
+  blockTimestamp?: number | null;
+  stored?: unknown;
 }
 
 interface AccountProps {
@@ -304,6 +309,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     },
     foot: {
       readBlock: chain?.blockNumber ?? null,
+      readAt: blockTimeOf(chain),
       prices: { assets: p.priceAssets, pending: p.pricesPending, subject: p.noun },
     },
   });

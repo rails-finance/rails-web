@@ -54,6 +54,7 @@ import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 import { forkDelegateFee } from "@/lib/liquity-fork/delegate-fee";
+import { blockTimeOf } from "@/lib/shared/position-read";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -276,6 +277,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             priceAssets={closing?.assets ?? assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}
+            readAt={blockTimeOf(chain)}
             menu={menu}
             flowEvents={flows.flowEvents}
             delegateFee={delegateFee}

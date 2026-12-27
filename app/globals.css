@@ -3545,12 +3545,15 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 :root {
   --site-bar-h: 70px;
   --site-rise: 8px;
+  /* The page column's side padding (components/nav/page-shell.tsx). */
+  --page-edge: 1rem;
   --site-stuck-h: calc(var(--site-bar-h) - var(--site-rise));
   scroll-padding-top: var(--site-stuck-h);
 }
 @media (min-width: 768px) {
   :root {
     --site-bar-h: 61px;
+    --page-edge: 1.5rem;
   }
 }
 [data-site-header-frame] {
@@ -3576,6 +3579,10 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
+/* The home page's column keeps the phone's padding at every width. */
+[data-site-home] {
+  --page-edge: 1rem;
+}
 /* The profile control stays when the site header's row leaves: it is sticky in
    a frame of its own, to where a docking strip begins (`--profile-run`), and
    as tall as the heading's stack, so the strip pushes both off at once. */
@@ -3585,6 +3592,10 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   z-index: 40;
   height: var(--profile-run, 100%);
   pointer-events: none;
+}
+/* Its open menu stands over every layer of the page. */
+[data-profile-frame]:has([data-profile-menu]) {
+  z-index: var(--z-popover);
 }
 [data-profile-stick] {
   position: sticky;
@@ -3646,11 +3657,14 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   height: 38px;
   pointer-events: auto;
 }
+/* The drawn marks stand on the content's edges (`--page-edge`): the glyph 5px
+   inside its box, the chevron 7px inside the button's, so both press areas
+   reach past the edge. */
 [data-brand-corner] {
-  left: 11px;
+  left: calc(var(--page-edge) - 5px);
 }
 [data-profile-corner] {
-  right: 1rem;
+  right: calc(var(--page-edge) - 7px);
   gap: 0.5rem;
 }
 @media (min-width: 768px) {
@@ -3660,20 +3674,6 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   [data-brand-corner],
   [data-profile-corner] {
     top: 15px;
-  }
-  [data-brand-corner] {
-    left: 19px;
-  }
-  [data-profile-corner] {
-    right: 0.875rem;
-  }
-}
-/* From 1400px the centred page leaves a margin, and the Rails glyph stands in
-   it, its box ending 12px short of the content. */
-@media (min-width: 1400px) {
-  [data-brand-corner] {
-    left: auto;
-    right: calc(100% - 12px);
   }
 }
 

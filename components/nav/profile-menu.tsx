@@ -51,10 +51,10 @@
 // (lib/shared/sample-wallet.ts). Until the browser's list is read a faint
 // square holds the place.
 //
-// The menu is a portal positioned against the control, so it stands over the
-// page wherever the control sits; from md it is placed in page coordinates and
-// scrolls with the page as one piece with the control (ui-jobs 602) (H2 below md, the column's corner from md;
-// components/nav/page-shell.tsx). Escape, a press outside and a lookup close
+// From md the menu stands in the box that sticks with the control
+// (`[data-profile-stick]`, components/nav/site-header.tsx), so the browser moves
+// the two as one piece however the page scrolls (ui-jobs 602); below md it is a
+// portal in the body. Escape, a press outside and a lookup close
 // it, and focus returns to the control; the arrow keys, Home and End move
 // through its items in order (Start here, Saved views, learn more or each
 // kind and its rows, Advanced, the switch, the theme's three choices), Advanced's rows left out while it is closed; on
@@ -493,18 +493,18 @@ export function ProfileMenu() {
   useEffect(() => setOpen(false), [pathname]);
 
   // Placed under the control: from md its right edge on the control's, below
-  // md across the viewport. The dropdown is placed in page coordinates
-  // (`position: absolute` against the document), so the browser scrolls it
-  // with the page in the same frame as the control; a fixed box re-placed
+  // md across the viewport. The dropdown is placed in the sticking box, so the
+  // browser moves it in the same frame as the control; a fixed box re-placed
   // from a scroll listener trails the page by a frame (ui-jobs 602). `room`
   // is the window's height below the control at opening, the dropdown's
   // ceiling.
   const measure = useCallback(() => {
     const r = trigger.current?.getBoundingClientRect();
-    if (!r) return;
+    const box = trigger.current?.closest("[data-profile-stick]")?.getBoundingClientRect();
+    if (!r || !box) return;
     setPlace({
-      top: r.bottom + 8 + window.scrollY,
-      right: document.documentElement.clientWidth - r.right,
+      top: r.bottom + 8 - box.top,
+      right: box.right - r.right,
       room: window.innerHeight - (r.bottom + 8) - DROP_MARGIN,
       phone: window.innerWidth < 768,
     });
@@ -665,7 +665,7 @@ export function ProfileMenu() {
               className={`${place.phone ? "fixed" : "absolute"} z-[var(--z-popover)] overflow-y-auto overscroll-contain border border-rb-200 bg-background px-3 pb-4 pt-3 shadow-xl ${
                 place.phone
                   ? "profile-sheet inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-x-0 border-b-0 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-rb-600 dark:bg-rb-800"
-                  : "profile-drop w-80 rounded-xl dark:border-rb-800 dark:bg-rb-900"
+                  : "profile-drop pointer-events-auto w-80 rounded-xl dark:border-rb-800 dark:bg-rb-900"
               }`}
               // The dropdown stops above the window's foot and scrolls within
               // itself (ui-jobs 586).
@@ -783,7 +783,7 @@ export function ProfileMenu() {
               <ThemeSwitch />
             </div>
           </>,
-          document.body,
+          (!place.phone && trigger.current?.closest("[data-profile-stick]")) || document.body,
         )}
     </>
   );
