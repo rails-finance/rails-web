@@ -1,6 +1,6 @@
 // A page shown without its life does not add it later
-// (components/shared/position-page/page-shown.ts), and a Compound V2 event page
-// waits for no life, as nothing on it asks for one.
+// (components/shared/position-page/page-shown.ts), and a Compound V2 page reads
+// its whole history only where it opened without its days.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
@@ -41,17 +41,9 @@ test("a life in hand when the page is shown stands, and so does one on a page wi
   await still.ctx.close();
 });
 
-test("Compound V2: an event page opened by place asks for no history and is not held for its life", opts, async () => {
-  const placed = await open();
-  const got = await placed.t("flows", true);
-  assert.deepEqual([got.told, got.histories], ["reading not asked not waited", 0]);
-  const pressed = await placed.t("ask");
-  assert.deepEqual([pressed.told, pressed.histories], ["reading asked not waited", 1], "Try again reads it");
-  await placed.ctx.close();
-  // A page with neither its days nor a life reads the history unasked, and
-  // the chart waits for it as the life does.
-  const plain = await open();
-  const read = await plain.t("flows", false);
+test("Compound V2: a page without its days reads the history unasked, and its chart waits for it", opts, async () => {
+  const { ctx, t } = await open();
+  const read = await t("flows");
   assert.deepEqual([read.told, read.histories], ["reading asked waited", 1]);
-  await plain.ctx.close();
+  await ctx.close();
 });

@@ -182,8 +182,8 @@ export const WALLET_TRAIL_CASES = {
   },
   // Event pages: the heading names the position from what the page read.
   "event-trove": {
-    session: "liquity-v2",
-    pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}/event/0xabc-1`,
+    session: "basedollar",
+    pathname: `/base/basedollar/weth/${TROVE}/event/0xabc-1`,
     eventId: "0xabc-1",
     owner: { wallet: TRAIL_WALLET, position: { market: "WETH", id: TROVE } },
   },
@@ -202,8 +202,8 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: TRAIL_WALLET, position: { market: "Loan 20" } },
   },
   "event-one-market": {
-    session: "spark",
-    pathname: `/ethereum/spark/${TRAIL_WALLET}/event/a`,
+    session: "maple",
+    pathname: `/ethereum/maple/${TRAIL_WALLET}/event/a`,
     eventId: "a",
     owner: { wallet: TRAIL_WALLET, position: {} },
   },
@@ -214,15 +214,15 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: TRAIL_WALLET, position: { market: "yvUSDC", noun: "Holding" } },
   },
   "event-reading": {
-    session: "llamalend",
-    pathname: `/ethereum/llamalend/0x1/${TRAIL_WALLET}/event/a`,
+    session: "pwn",
+    pathname: `/ethereum/pwn/${TRAIL_WALLET}/event/a`,
     eventId: "a",
     owner: { wallet: TRAIL_WALLET, position: "reading" },
   },
   // A page that names no position: the wallet summary's name, once read.
   "event-summary": {
-    session: "liquity-v2",
-    pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}/event/0xabc-1`,
+    session: "basedollar",
+    pathname: `/base/basedollar/weth/${TROVE}/event/0xabc-1`,
     eventId: "0xabc-1",
     owner: { wallet: TRAIL_WALLET },
   },

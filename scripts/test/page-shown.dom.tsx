@@ -39,13 +39,11 @@ const fetchAll = () => {
 };
 let told = "";
 let ask: () => void;
-/** `placed`: an event page's, opened on the rows round its event. */
-function V2({ placed }: { placed: boolean }) {
+function V2() {
   const f = useCompoundV2Flows({
     wholeEvents: null,
     fetchAll,
     days: null,
-    life: placed ? { from: 18_000, markets: [] } : null,
     open: false,
     tells: true,
     chain: null,
@@ -64,7 +62,7 @@ const root = () => createRoot(document.getElementById("root")!);
   mount: (first: Asked) => flushSync(() => root().render(<Page first={first} />)),
   move: (a: Asked) => flushSync(() => set(a)),
   release: () => flushSync(() => release()),
-  flows: (placed: boolean) => flushSync(() => root().render(<V2 placed={placed} />)),
+  flows: () => flushSync(() => root().render(<V2 />)),
   ask: () => flushSync(() => ask()),
   state: () => ({ shown, drawn, told, histories }),
 };

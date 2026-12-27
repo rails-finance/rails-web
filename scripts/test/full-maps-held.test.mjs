@@ -134,10 +134,10 @@ const GATES = {
     "components/protocol/liquity/liquity-trove-one-map.tsx",
     'mapHref={fullMapShown("liquity-v2") ? one.href : null}',
   ],
-  // The event maps: neither page draws one while EVENT_MAPS_ON is off.
+  // The event map: the Stability Pool page draws none while EVENT_MAPS_ON is off.
   "components/protocol/liquity/liquity-event-map.tsx": [
-    "app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/event/[eventId]/page.tsx",
-    "EVENT_MAPS_ON && event && holder",
+    "app/(app)/ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]/page.tsx",
+    "if (!EVENT_MAPS_ON || !rawEventId) return null;",
   ],
   // Aave V3's position maps are off on every host (POSITION_MAP_FAMILIES).
   "components/protocol/aave-v3/aave-account-map-strip.tsx": [
@@ -171,11 +171,6 @@ test("no page draws a link to a full-screen map while its switch is off", () => 
     assert.ok(read(gate).includes(token), `${f}: ${gate} keeps its gate (${token})`);
   }
   assert.equal(fullMapShown("liquity-v2"), false, "the gates are closed while FULL_MAPS_ON is false");
-  assert.ok(
-    read("app/(app)/ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]/page.tsx").includes(
-      "if (!EVENT_MAPS_ON || !rawEventId) return null;",
-    ),
-  );
 });
 
 test("CoW's exit encodes the name it writes into the path", () => {
