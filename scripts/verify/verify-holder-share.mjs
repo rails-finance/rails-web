@@ -257,9 +257,7 @@ for (const [name, q] of [
   check(`C1. ${name} keeps the static roster card`, rel(meta.ogImage) === POLARIS_STATIC, rel(meta.ogImage));
 }
 for (const q of [BOTH_MARKETS_ID, NONSENSE_ENS]) {
-  const img = await readImage(
-    `/api/share/polaris-wallet?q=${encodeURIComponent(q)}&deployment=${POLARIS_2026_08.apiId}`,
-  );
+  const img = await readImage(`/api/share/polaris-wallet?q=${encodeURIComponent(q)}&deployment=sepolia-2026-08`);
   check(
     `C2. the share route answers q=${q} with the static card, at 200 — never a failure a scraper would blank`,
     img.status === 200 && img.contentType === "image/png" && img.bytes.equals(polarisStaticBytes),
