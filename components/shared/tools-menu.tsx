@@ -17,7 +17,15 @@ import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, EllipsisVertical, Wrench } from "lucide-react";
-import { CTRL_GHOST, CTRL_OFF, CTRL_ON, ELLIPSIS_PILL, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
+import {
+  CTRL_GHOST,
+  CTRL_OFF,
+  CTRL_ON,
+  OVERLAY_HEADING,
+  PAGE_BUTTON_HOVER,
+  PAGE_BUTTON_ON,
+  SHARE_BUTTON,
+} from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 
@@ -164,9 +172,9 @@ export function ToolsMenu({
   trigger?: (open: boolean) => ReactNode;
   /** The `crumb` menu's trigger is the current page (`aria-current`). */
   current?: boolean;
-  /** The `card` menu's glyph in a dark pill in place of the ⋮ (the Trove
-   *  page's ⋯ after its ID, Miles 15 Dec 2026); `label` then names the menu
-   *  and `heading` heads its sheet. */
+  /** The `card` menu's glyph in place of the ⋮ (the heading's share button,
+   *  Miles, 27 Dec 2026); `label` then names the menu and `heading` heads its
+   *  sheet. */
   glyph?: ReactNode;
   /** The `crumb` menu's trigger classes in place of the trail's small
    *  crumb (the position heading's protocol name). */
@@ -199,7 +207,7 @@ export function ToolsMenu({
   children?: (close: () => void, closeToTrigger: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // The heading's ⋯ after a short name: its panel, hung from its right edge,
+  // The heading's share button after a short name: its panel, hung from its right edge,
   // would run off the window's left edge, so it hangs from the left one.
   const [opensRight, setOpensRight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -292,7 +300,8 @@ export function ToolsMenu({
           aria-expanded={open}
           aria-haspopup="menu"
           aria-current={crumb && current ? "page" : undefined}
-          aria-label={copied ? "Copied" : ariaLabel ? `${name}: ${ariaLabel}` : name}
+          title={glyph ? label : undefined}
+          aria-label={copied ? "Copied" : ariaLabel && !glyph ? `${name}: ${ariaLabel}` : name}
           // A 28px glyph with a 44px press area: the after: box reaches past
           // the button without moving the strip.
           className={
@@ -308,17 +317,15 @@ export function ToolsMenu({
                     // (ui-jobs 735).
                     `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                   : glyph
-                    ? // The glyph in a dark pill, of the heading tools'
-                      // family (the Trove page's ⋯, Miles 15 Dec 2026),
-                      // its ground on hover and focus alone (ELLIPSIS_PILL).
-                      `${ELLIPSIS_PILL.base} ${open ? ELLIPSIS_PILL.open : ELLIPSIS_PILL.rest}`
+                    ? // The heading's share button.
+                      `${SHARE_BUTTON} ${open ? PAGE_BUTTON_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`
                     : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >
           {crumb && trigger ? (
             trigger(open)
           ) : copied ? (
-            <Check className="h-4 w-4" aria-hidden="true" />
+            <Check className={glyph ? "size-3.5" : "h-4 w-4"} aria-hidden="true" />
           ) : (
             (glyph ?? <EllipsisVertical className="h-4 w-4" aria-hidden="true" />)
           )}

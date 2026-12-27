@@ -441,7 +441,7 @@ export const NEW_HEADING = {
   icon: "size-7 shrink-0 md:size-8",
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
-  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-3 leading-6 text-ink-body " + HEADING_SMALL,
+  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-[3px] leading-6 text-ink-body " + HEADING_SMALL,
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
   reserve: "[--stack-gap:0.25rem] min-h-6",
@@ -452,15 +452,21 @@ export const NEW_HEADING = {
  *  row. */
 export const HEADING_STACK = { top: 15, bottom: 10 } as const;
 
-/** The ⋯ pill (components/shared/tools-menu.tsx, a `card` menu with a
- *  glyph; the heading's ⋯): 24px tall with a 44px press area, no border,
- *  its dark ground only under the pointer, on keyboard focus and while open
- *  (Miles, 18 Dec 2026). */
-export const ELLIPSIS_PILL = {
-  base: "relative flex h-6 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
-  rest: "bg-transparent text-rb-500 hover:bg-black hover:text-white focus-visible:bg-black focus-visible:text-white dark:text-rb-400 dark:hover:text-white dark:focus-visible:text-white",
-  open: "bg-black text-white",
-} as const;
+/** The hover of a button that acts on the page, in the site header, the
+ *  heading, the timeline's bar and the pane: no ground at rest, then one soft
+ *  fill and full ink under the pointer and while its menu is open (Miles, 27
+ *  Dec 2026). A circle round a lone icon, a pill round an icon with words or a
+ *  chevron. The step buttons rest on this fill. */
+export const PAGE_BUTTON_HOVER = "hover:bg-[var(--page-button)] hover:text-foreground";
+/** The same, held while the button's menu is open. */
+export const PAGE_BUTTON_ON = "bg-[var(--page-button)] text-foreground";
+
+/** The heading's share button (components/shared/tools-menu.tsx, a `card` menu
+ *  with a glyph): a 24px circle round a 14px icon, the address's kind icon in
+ *  size and in its gap from the words, with a 44px press area that starts at
+ *  the words' end. */
+export const SHARE_BUTTON =
+  "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-ring after:absolute after:-inset-y-2.5 after:-left-[3px] after:-right-[17px] after:content-['']";
 
 /** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
 export const PROFILE_GLYPH = "size-5";

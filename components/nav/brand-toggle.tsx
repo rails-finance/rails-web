@@ -14,13 +14,13 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 import { RailsGlyph } from "@/components/nav/rails-glyph";
 import { closeWalletPanel, toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
+import { PAGE_BUTTON_HOVER } from "@/lib/shared/ui-grammar";
 
 /** The glyph's box and the chevron's, the press area round both. */
 const BOX =
-  "group relative flex h-[38px] shrink-0 cursor-pointer items-center rounded-lg pl-[5px] pr-1 text-foreground transition-colors focus-ring";
+  "group relative flex h-[38px] shrink-0 cursor-pointer items-center rounded-full pl-[5px] pr-1 text-foreground transition-colors focus-ring";
 const GLYPH = "h-auto w-[28px]";
 const CHEVRON =
   "brand-chevron ml-0.5 size-3.5 shrink-0 text-rb-500 opacity-0 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-focus-visible:opacity-100";
@@ -31,7 +31,7 @@ export function BrandToggle() {
     <button
       type="button"
       onClick={(e) => toggleWalletPanel(e.currentTarget)}
-      className={`${BOX} ${CHROME_HOVER}`}
+      className={`${BOX} ${PAGE_BUTTON_HOVER}`}
       aria-label="Open search and explorers"
       aria-expanded={open}
       aria-keyshortcuts="/ Meta+K"
@@ -50,7 +50,7 @@ export function BrandClose() {
     <button
       type="button"
       onClick={() => closeWalletPanel()}
-      className={`${BOX} ${CHROME_HOVER}`}
+      className={`${BOX} ${PAGE_BUTTON_HOVER}`}
       aria-label="Close search and explorers"
       data-wallet-panel-close=""
     >

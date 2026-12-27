@@ -189,6 +189,7 @@
      pair — see the `@utility` block below. Light values here; dark overrides in
      `html.dark`. canvas = `--background`, overlay = `--surface-overlay`. */
   --surface-raised: rgb(255 255 255); /* cards, panels, inputs, active in-place control */
+  --page-button: var(--color-rb-200); /* a page button's fill under the pointer (PAGE_BUTTON_HOVER) */
   --surface-sunken: var(--color-rb-200); /* segmented tracks, inset chips, recessed wells */
   --edge-row-line: var(--color-rb-200); /* the hairline between the house table's rows (D1) */
   --edge-raised: rgb(236 236 236); /* a hairline on a raised ground: the card's rule, a cell's rules */
@@ -552,6 +553,7 @@ html.dark {
      surfaces it sits beside (back button, pills, open dropdown) instead of
      rendering a step darker via the override. */
   --surface-raised: rgb(21 25 33); /* = rb-800 (inlined) */
+  --page-button: color-mix(in srgb, var(--color-rb-500) 30%, transparent);
   --surface-sunken: rgb(15 16 23); /* = rb-900 (inlined) */
   --edge-row-line: rgb(41 46 60); /* a step lighter than the canvas */
   --edge-raised: rgb(35 40 52);
@@ -1509,6 +1511,15 @@ body {
     color: var(--text-muted-hover);
     background: var(--surface-hover);
   }
+}
+
+/* The pane's help button, one of the page's buttons (PAGE_BUTTON_HOVER). */
+[data-event-pane] .btn-icon {
+  border-radius: 9999px;
+}
+[data-event-pane] .btn-icon:hover {
+  color: var(--foreground);
+  background: var(--page-button);
 }
 
 /* Dropdown / popover containers */

@@ -50,7 +50,7 @@
 import { useFirstViewDefault } from "@/components/shared/first-view/default";
 import { useContext, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Ellipsis } from "lucide-react";
+import { Share } from "lucide-react";
 import {
   PositionCardStripSlot,
   useHeadingWallet,
@@ -933,11 +933,11 @@ export function DetailMenu({
   ))!;
   const variant = crumb && !crumb.pill ? "crumb" : "card";
   const exports = featureOn(menu.exports);
-  const ellipsis = <Ellipsis className="size-4" aria-hidden="true" />;
+  const share = { glyph: <Share className="size-3.5" aria-hidden="true" />, label: "Share and export" };
   const pillProps = pill
-    ? { glyph: ellipsis, label: `${pill.noun} menu`, heading: pill.noun }
+    ? { ...share, heading: pill.noun }
     : crumb?.pill
-      ? { glyph: ellipsis, label: crumb.label, heading: crumb.pill }
+      ? { ...share, heading: crumb.pill }
       : { label: crumb?.label };
   // The rows are in `leading`: an outer `MenuWalletTools` adds none.
   return exports ? (
