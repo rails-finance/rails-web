@@ -13,6 +13,7 @@ import { FLUID_WALLET_TABLE } from "@/components/wallet/tables/fluid";
 import { ASYMMETRY_WALLET_TABLES, EBISU_WALLET_TABLES } from "@/components/wallet/tables/forks";
 import { LIQUITY_V1_WALLET_TABLES } from "@/components/wallet/tables/liquity-v1";
 import { LIQUITY_V2_WALLET_TABLES } from "@/components/wallet/tables/liquity-v2";
+import { LLAMALEND_WALLET_TABLE } from "@/components/wallet/tables/llamalend";
 import { MAKERDAO_WALLET_TABLE } from "@/components/wallet/tables/makerdao";
 import { MOONWELL_WALLET_TABLE } from "@/components/wallet/tables/moonwell";
 import { MORPHO_WALLET_TABLE } from "@/components/wallet/tables/morpho";
@@ -36,6 +37,7 @@ export const WALLET_TABLES: readonly WalletTable[] = [
   ...LIQUITY_V1_WALLET_TABLES,
   ...EBISU_WALLET_TABLES,
   ...ASYMMETRY_WALLET_TABLES,
+  LLAMALEND_WALLET_TABLE,
 ];
 
 /** The table a position lists in: Ethereum's alone, since a kind can hold

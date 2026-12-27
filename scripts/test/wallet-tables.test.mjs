@@ -153,6 +153,17 @@ const EXPECTED = {
     ),
     table("fork-deposit", false, ["", "", "", "Open"], ["Deposited", "Collateral paid in", "", "Closed"]),
   ],
+  // The first loan's dollars count what the AMM has converted.
+  llamalend: [
+    table(
+      "llamalend",
+      true,
+      ["≈ $52.8K", "≈ $48.9K", "2.1%", "Open"],
+      ["≈ $122K", "≈ $71K", "41.2%", "Open"],
+      ["—", "—", "—", "Open"],
+      ["", "", "—", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

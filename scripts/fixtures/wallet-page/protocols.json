@@ -68,9 +68,9 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
               "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -962,9 +962,9 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
               "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -1444,8 +1444,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -1567,8 +1567,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -2307,6 +2307,217 @@
           "txCount": 5
         },
         "kind": "deposits"
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6161616161616161616161616161616161616161:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6161616161616161616161616161616161616161/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6161616161616161616161616161616161616161",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "wstETH / crvUSD",
+            "collateralSymbol": "wstETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 30,
+            "collateralRaw": "30000000000000000000",
+            "debt": 71000,
+            "debtRaw": "71000000000000000000000",
+            "stateBasis": "chain",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": 0.412,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 121800,
+            "debtUsd": 71000,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1797969578
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / crvUSD",
+        "collateralUsd": 121800,
+        "debtUsd": 71000,
+        "usdSource": "LlamaLend AMM price oracle, debt in crvUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "41.2%",
+          "label": "Health",
+          "limit": "Can be liquidated below 0%."
+        },
+        "buffer": 0.29178470254957506,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6262626262626262626262626262626262626262:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6262626262626262626262626262626262626262/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6262626262626262626262626262626262626262",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "WETH / crvUSD",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 11.4,
+            "collateralRaw": "11400000000000000000",
+            "debt": 48900,
+            "debtRaw": "48900000000000000000000",
+            "stateBasis": "chain",
+            "converted": 15200,
+            "convertedRaw": "15200000000000000000000",
+            "inSoftLiq": true,
+            "healthFull": 0.021,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 52820.0,
+            "debtUsd": 48900,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1798315178
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WETH / crvUSD",
+        "collateralUsd": 52820.0,
+        "debtUsd": 48900,
+        "usdSource": "LlamaLend AMM price oracle, debt in crvUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "2.1%",
+          "label": "Health",
+          "limit": "Can be liquidated below 0%."
+        },
+        "buffer": 0.020568070519098924,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6363636363636363636363636363636363636363:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6363636363636363636363636363636363636363/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6363636363636363636363636363636363636363",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "WBTC / crvUSD",
+            "collateralSymbol": "WBTC",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 0.4,
+            "collateralRaw": "400000000000000000",
+            "debt": 18000,
+            "debtRaw": "18000000000000000000000",
+            "stateBasis": "index",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": null,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": 39200.0,
+            "debtUsd": 18000,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1797623978
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "WBTC / crvUSD"
+      },
+      {
+        "chain": 1,
+        "family": "llamalend",
+        "familyName": "LlamaLend",
+        "positionId": "0x6464646464646464646464646464646464646464:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/llamalend/0x6464646464646464646464646464646464646464/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "llamalend",
+          "row": {
+            "controller": "0x6464646464646464646464646464646464646464",
+            "user": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "amm": null,
+            "version": 1,
+            "marketLabel": "sUSDe / crvUSD",
+            "collateralSymbol": "sUSDe",
+            "collateralDecimals": 18,
+            "borrowedSymbol": "crvUSD",
+            "borrowedDecimals": 18,
+            "borrowedIsCrvusd": true,
+            "status": "closed",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "selfLiquidationCount": 0,
+            "collateral": 0,
+            "collateralRaw": "0",
+            "debt": 0,
+            "debtRaw": "0",
+            "stateBasis": "chain",
+            "converted": 0,
+            "convertedRaw": "0",
+            "inSoftLiq": false,
+            "healthFull": null,
+            "liquidatable": false,
+            "priceBlock": 26723900,
+            "collateralUsd": null,
+            "debtUsd": 0,
+            "eventCount": 5,
+            "txCount": 5,
+            "lastActivityAt": 1790798378
+          }
+        },
+        "headRead": "none",
+        "market": "sUSDe / crvUSD",
+        "history": {
+          "closedAt": 1790798378,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -2439,9 +2650,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "llamalend",
+        "name": "LlamaLend",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 41,
+    "total": 45,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -2522,6 +2743,12 @@
         "slug": "asymmetry",
         "name": "Asymmetry",
         "positions": 6,
+        "testnet": false
+      },
+      {
+        "slug": "llamalend",
+        "name": "LlamaLend",
+        "positions": 4,
         "testnet": false
       }
     ],
@@ -2848,6 +3075,38 @@
         "status": "closed",
         "href": "/ethereum/asymmetry/stability-pool/tBTC/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "market": "tBTC Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6161616161616161616161616161616161616161:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6161616161616161616161616161616161616161/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6262626262626262626262626262626262626262:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6262626262626262626262626262626262626262/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WETH / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6363636363636363636363636363636363636363:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/llamalend/0x6363636363636363636363636363636363636363/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WBTC / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6464646464646464646464646464646464646464:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/llamalend/0x6464646464646464646464646464646464646464/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "sUSDe / crvUSD"
       }
     ]
   },
