@@ -108,8 +108,8 @@
             "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
             "tokenSymbol": "USDS",
             "tokenDecimals": 18,
-            "amount": "192307692307692307692307",
-            "amountFormatted": 192307.6923076923,
+            "amount": "199999999999999999999999",
+            "amountFormatted": 199999.99999999997,
             "direction": "out"
           }
         ],
@@ -145,8 +145,8 @@
             "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
             "tokenSymbol": "USDS",
             "tokenDecimals": 18,
-            "amount": "57191620687334653452026",
-            "amountFormatted": 57191.62068733465,
+            "amount": "60000000000000000000000",
+            "amountFormatted": 60000,
             "direction": "out"
           }
         ],
@@ -223,8 +223,8 @@
             "token": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
             "tokenSymbol": "USDS",
             "tokenDecimals": 18,
-            "amount": "60218190579196916281957",
-            "amountFormatted": 60218.19057919692,
+            "amount": "64999999999999999999999",
+            "amountFormatted": 65000,
             "direction": "out"
           }
         ],

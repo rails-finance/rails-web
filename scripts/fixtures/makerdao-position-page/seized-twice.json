@@ -123,8 +123,8 @@
             "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
             "tokenSymbol": "DAI",
             "tokenDecimals": 18,
-            "amount": "72000000000000000000000",
-            "amountFormatted": 72000,
+            "amount": "90000000000000000000000",
+            "amountFormatted": 90000,
             "direction": "out"
           }
         ],
@@ -161,8 +161,8 @@
             "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
             "tokenSymbol": "DAI",
             "tokenDecimals": 18,
-            "amount": "23871452347104566287995",
-            "amountFormatted": 23871.45234710457,
+            "amount": "29999999999999999999999",
+            "amountFormatted": 30000,
             "direction": "out"
           }
         ],
@@ -235,8 +235,8 @@
             "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
             "tokenSymbol": "DAI",
             "tokenDecimals": 18,
-            "amount": "15724499105176090848195",
-            "amountFormatted": 15724.49910517609,
+            "amount": "19999999999999999999995",
+            "amountFormatted": 20000,
             "direction": "in"
           }
         ],
@@ -323,8 +323,8 @@
             "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
             "tokenSymbol": "DAI",
             "tokenDecimals": 18,
-            "amount": "40073476620964237719900",
-            "amountFormatted": 40073.47662096424,
+            "amount": "52167117046497788491520",
+            "amountFormatted": 52167.117046497784,
             "direction": "in"
           }
         ],
@@ -375,8 +375,8 @@
             "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
             "tokenSymbol": "DAI",
             "tokenDecimals": 18,
-            "amount": "40073476620964237719900",
-            "amountFormatted": 40073.47662096424,
+            "amount": "52168009104199283603704",
+            "amountFormatted": 52168.009104199286,
             "direction": "in"
           }
         ],
