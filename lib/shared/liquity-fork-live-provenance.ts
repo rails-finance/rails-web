@@ -457,7 +457,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         address: cfg.branchBySymbol[sym]?.sortedTroves ?? "",
       },
       via: `${LANE_VIA} · SortedTroves walk @ head`,
-      formula: "count of same-branch Troves at rate ≤ this Trove's",
+      rule: "a count of the branch's Troves at this Trove's rate or less",
     }),
     queueShareProv: (sym) => ({
       kind: "chain-derived",
