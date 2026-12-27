@@ -53,7 +53,11 @@ function trove({ family, familyName, card, id, ratio, minimum, debtUsd }) {
     collateralUsd: debtUsd * ratio,
     usdOwnOracle: true,
     buffer: 1 - minimum / ratio,
-    riskFigure: { value: `${(ratio * 100).toFixed(1)}% CR`, label: `liquidates below ${minimum * 100}%` },
+    riskFigure: {
+      value: fmtLtv(100 / ratio),
+      label: "LTV",
+      limit: `Can be liquidated above ${fmtLtv(100 / minimum, 2)}.`,
+    },
     liquidatable: ratio < minimum,
   };
 }

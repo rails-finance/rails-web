@@ -193,7 +193,10 @@ function applyAccount(p: WalletPosition, a: AccountRead | undefined, block: numb
     debtUsd: a.debtUsd,
     usdOwnOracle: true,
     buffer: a.hf == null ? undefined : bufferFromHealth(a.hf),
-    riskFigure: a.hf == null ? undefined : { value: `${hfLabelV3(a.hf)} HF`, label: "Health factor" },
+    riskFigure:
+      a.hf == null
+        ? undefined
+        : { value: hfLabelV3(a.hf), label: "Health factor", limit: "Can be liquidated below 1." },
     liquidatable: a.hf != null && a.hf < 1,
     headRead: "read",
     readAtBlock: block,

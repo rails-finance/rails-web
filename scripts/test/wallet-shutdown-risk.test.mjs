@@ -39,7 +39,7 @@ const from = (html, mark, end) => {
 const section = (state, slug) => from(got[state], `data-wallet-section="${slug}"`, "data-wallet-section=");
 const card = (state, id) => from(got[state], `data-wallet-position="${id}"`, "data-wallet-position=");
 
-/** The LTV a card prints, "—" where it states none. */
+/** The LTV a row prints, "—" where it states none. */
 const ltv = (state, id) => /LTV (?:LTV )?(—|[\d.]+%)/.exec(words(card(state, id)))?.[1];
 
 const SENTENCE =
@@ -49,7 +49,7 @@ test("the shut-down V2 Trove is named in its section, and nowhere ranked", () =>
   const lines = [...got.shut.matchAll(/data-wallet-risk-unstated="">([^<]*)</g)].map((m) => words(m[1]));
   assert.deepEqual(lines, [SENTENCE]);
   assert.ok(words(section("shut", "liquity-v2")).includes(SENTENCE));
-  assert.doesNotMatch(words(got.shut), /105\.0% CR/);
+  assert.doesNotMatch(words(got.shut), /105\.0%|95\.2%/);
   assert.match(card("shut", "v2-shut"), /title="Shut down"/);
 });
 
@@ -61,9 +61,9 @@ test("the shut-down Asymmetry Trove is first in its section and at risk", () => 
   assert.match(card("shut", "asym-healthy"), /title="Open"/);
 });
 
-test("the fork's card prints the ratio it is ranked by, and the V2 row states neither ratio nor rate", () => {
+test("the fork's row prints the ratio it is ranked by, and the V2 row states neither ratio nor rate", () => {
   // A CR of 115% is an LTV of 1 ÷ 1.15.
-  assert.equal(ltv("shut", "asym-shut"), "87%");
+  assert.equal(ltv("shut", "asym-shut"), "87.0%");
   assert.doesNotMatch(words(card("shut", "v2-shut")), /%/);
   assert.match(words(card("live", "v2-shut")), /%/);
 });

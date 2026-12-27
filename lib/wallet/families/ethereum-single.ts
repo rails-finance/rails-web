@@ -19,7 +19,7 @@
 //   Liquity V2   one read of the branch prices (/api/oracle/liquity-v2 on the
 //                api, the listing's own side-fetch) for every Trove at once.
 
-import { fmtLtv, LTV_LABEL, ltvPct } from "@/lib/liquity/ltv";
+import { fmtMaxLtv, fmtLtv, LTV_LABEL, ltvPct } from "@/lib/liquity/ltv";
 import {
   buildMorphoPositionRows,
   type MorphoPositionSummary,
@@ -201,7 +201,10 @@ export const morphoEthereum: FamilyModule = {
       return {
         ...p,
         buffer: live.ltv != null && live.lltv > 0 ? 1 - live.ltv / live.lltv : undefined,
-        riskFigure: live.ltv != null ? { value: `${pct(live.ltv)} LTV`, label: `LLTV ${pct(live.lltv)}` } : undefined,
+        riskFigure:
+          live.ltv != null
+            ? { value: pct(live.ltv), label: "LTV", limit: `Can be liquidated above ${pct(live.lltv)}.` }
+            : undefined,
         liquidatable: live.healthy === false,
         dustUsd: dollarLoan ? live.collateralValue : undefined,
         headRead: "read",
@@ -299,8 +302,9 @@ export const makerdao: FamilyModule = {
         riskFigure:
           cr != null
             ? {
-                value: `${(cr * 100).toFixed(1)}% CR`,
-                label: st.matRatio != null ? `liquidates below ${(st.matRatio * 100).toFixed(0)}%` : "Collateral ratio",
+                value: `${(cr * 100).toFixed(1)}%`,
+                label: "Collateral ratio",
+                limit: st.matRatio != null ? `Can be liquidated below ${(st.matRatio * 100).toFixed(0)}%.` : undefined,
               }
             : undefined,
         liquidatable: cr != null && st.matRatio != null ? cr < st.matRatio : undefined,
@@ -369,8 +373,9 @@ export const fluid: FamilyModule = {
         ...p,
         buffer: 1 - live.ratio / live.liquidationThreshold,
         riskFigure: {
-          value: `${pct(live.ratio)} ratio`,
-          label: `liquidation threshold ${pct(live.liquidationThreshold)}`,
+          value: pct(live.ratio),
+          label: "Debt to collateral ratio",
+          limit: `Can be liquidated above ${pct(live.liquidationThreshold)}.`,
         },
         liquidatable: live.ratio > live.liquidationThreshold,
         headRead: "read",
@@ -472,6 +477,7 @@ export const liquityV2: FamilyModule = {
         const collateralUsd = price != null ? t.collateral.amount * price : undefined;
         const cr = collateralUsd != null && t.debt.current > 0 ? collateralUsd / t.debt.current : undefined;
         const mcr = branchMcr(t.collateralType);
+        const max = fmtMaxLtv(t.collateralType);
         return shut({
           ...p,
           card: { kind: "liquity-v2", row: t, prices },
@@ -480,7 +486,16 @@ export const liquityV2: FamilyModule = {
           usdSource: "Liquity V2 price feed, debt in BOLD",
           usdOwnOracle: collateralUsd != null,
           buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
-          riskFigure: cr != null ? { value: fmtLtv(ltvPct(cr * 100)!), label: LTV_LABEL } : undefined,
+          riskFigure:
+            cr != null && cr > 0
+              ? {
+                  value: fmtLtv(ltvPct(cr * 100)!),
+                  label: LTV_LABEL,
+                  // Each branch has its limit, so the sort is by how near a Trove is to its
+                  // branch's and two branches' ratios may stand out of order.
+                  limit: max ? `Can be liquidated above ${max}.` : undefined,
+                }
+              : undefined,
           liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
           headRead: "read",
           // The price read states no block; the Trove's figures are its last event's.

@@ -1,0 +1,92 @@
+// Each protocol's tables on the wallet page: its listing's columns, the figure
+// the rows are sorted by and the dollars the wallet read gives, over the page's
+// `protocols` sample. The markup comes from scripts/test/wallet-tables.render.mjs,
+// run through tsx. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/wallet-tables.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
+  ),
+);
+const words = (html) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+const attr = (html, name) => new RegExp(`${name}="([^"]*)"`).exec(html)?.[1];
+const cell = (row, col) => new RegExp(`<td[^>]*data-col="${col}".*?</td>`, "s").exec(row)?.[0] ?? "";
+/** A cell's figure: what stands after the phone's repeat of its label. */
+const figure = (html) => words(/<span(?: title="[^"]*")?>([^<]*)<\/span><\/td>/.exec(html)?.[0] ?? html);
+
+/** A page's tables: each one's rows as [first side's dollars, second side's, the
+ *  sorted figure, status], with "" for a cell or a column that is not drawn. */
+const tables = (html) =>
+  html
+    .split(/(?=<section[^>]*data-wallet-table=)/)
+    .slice(1)
+    .map((t) => ({
+      kind: attr(t, "data-wallet-table"),
+      sort: /Riskiest first/.test(t),
+      rows: t
+        .split(/(?=<tr[^>]*data-wallet-position=)/)
+        .slice(1)
+        .map((r) => [
+          words(cell(r, "supplied-value")),
+          words(cell(r, "debt-value")),
+          figure(cell(r, "risk")),
+          attr(cell(r, "status"), "title"),
+        ]),
+    }));
+const table = (kind, sort, ...rows) => ({ kind, sort, rows });
+
+const EXPECTED = {
+  // The first row is past its liquidation line; the second holds USDC
+  // that backs nothing, which its dollars count and the total does not.
+  "aave-v3": [
+    table(
+      "aave-v3",
+      true,
+      ["≈ $162K", "≈ $140K", "0.98", "At risk"],
+      ["≈ $421K", "≈ $241K", "1.36", "Open"],
+      ["Peak supplied", "Peak debt", "—", "Closed"],
+    ),
+  ],
+};
+
+test("each protocol's page draws its tables, with no card left over", () => {
+  assert.deepEqual(Object.keys(got.pages), Object.keys(EXPECTED));
+  for (const [slug, want] of Object.entries(EXPECTED)) {
+    assert.deepEqual(tables(got.pages[slug]), want, slug);
+    assert.doesNotMatch(got.pages[slug], /<div[^>]*data-wallet-position=/, slug);
+  }
+});
+
+test("a supply that backs nothing is named in the tip on the dollars", () => {
+  assert.match(got.pages["aave-v3"], /title="[^"]*\$25,000\.00 of it backs no borrowing\."/);
+});
+
+test("a position the later read found empty reads Closed, and says when", () => {
+  const [t] = tables(got.emptied);
+  assert.deepEqual(t.rows, [["", "", "", "It held nothing at block 26,723,900."]]);
+});
+
+test("a Base row keeps its card", () => {
+  assert.deepEqual(tables(got.base), []);
+  assert.match(got.base, /data-wallet-position=/);
+});

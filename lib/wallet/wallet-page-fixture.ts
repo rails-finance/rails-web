@@ -12,8 +12,9 @@ import type { WalletLiquidity, WalletRead } from "./types";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` holds nine positions over six explorers,
- *  `troves` Liquity V2 Troves of every status with three deposits. */
-export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "troves"]);
+ *  `troves` Liquity V2 Troves of every status with three deposits,
+ *  `protocols` made-up positions of each other protocol whose wallet page draws a table. */
+export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "troves", "protocols"]);
 
 /** The fixture file `name` names, or null. */
 export function walletPageFixturePath(name: string | null, env: RailFixtureEnv, cwd: string): string | null {

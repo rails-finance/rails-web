@@ -35,7 +35,7 @@ function healthOf(hf: number | null | undefined) {
   if (hf == null || !Number.isFinite(hf)) return {};
   return {
     buffer: bufferFromHealth(hf),
-    riskFigure: { value: `${hfLabelV4(hf)} HF`, label: "Health factor" },
+    riskFigure: { value: hfLabelV4(hf), label: "Health factor", limit: "Can be liquidated below 1." },
     liquidatable: hf < 1,
   };
 }

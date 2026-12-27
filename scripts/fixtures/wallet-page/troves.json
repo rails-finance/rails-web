@@ -74,7 +74,8 @@
         "buffer": -0.00881360790271124,
         "riskFigure": {
           "value": "91.7%",
-          "label": "LTV"
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
         },
         "liquidatable": true,
         "shutdown": null
@@ -148,7 +149,8 @@
         "buffer": 0.5229950252311698,
         "riskFigure": {
           "value": "39.8%",
-          "label": "LTV"
+          "label": "LTV",
+          "limit": "Can be liquidated above 83.33%."
         },
         "liquidatable": false,
         "shutdown": null
@@ -222,7 +224,8 @@
         "buffer": 0.9777207611450589,
         "riskFigure": {
           "value": "1.9%",
-          "label": "LTV"
+          "label": "LTV",
+          "limit": "Can be liquidated above 83.33%."
         },
         "liquidatable": false,
         "shutdown": null
@@ -498,7 +501,8 @@
         "buffer": 0.701476259938622,
         "riskFigure": {
           "value": "27.1%",
-          "label": "LTV"
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
         },
         "liquidatable": false,
         "shutdown": null

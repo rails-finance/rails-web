@@ -103,6 +103,8 @@ export interface PositionsTableParts<T> {
   owner: (row: T) => string | null;
   /** What tells the holder's positions apart: a market, a vault's number. */
   tags: Feature<(row: T) => (PositionsTableTag | null | undefined | false)[]>;
+  /** What names a row with no tag on its holder's own page ("Trove"). */
+  noun?: string;
   sides: readonly [PositionsTableSide<T>, PositionsTableSide<T>];
   /** What an open position whose figures loaded holds where both its sides are
    *  empty (what a Morpho borrower supplies), drawn in the first side's place;
@@ -351,6 +353,7 @@ function Name({
   past,
   at,
   wallet,
+  noun = "Position",
 }: {
   owner: string | null;
   tags: { word: string; tip: string }[];
@@ -360,6 +363,7 @@ function Name({
   at: number | null;
   /** On the holder's own page: the tags alone name the row. */
   wallet: boolean;
+  noun?: string;
 }) {
   const name = useEnsName(owner);
   const pills = wallet || owner ? tags : tags.slice(1);
@@ -389,7 +393,9 @@ function Name({
         data-wallet-label={name ? "name" : owner ? "address" : undefined}
       >
         {wallet
-          ? drawn
+          ? drawn.length > 0
+            ? drawn
+            : noun
           : (name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word))}
       </DataTableRowLink>
       {!wallet && drawn}
@@ -426,7 +432,7 @@ export function PositionsTable<T>({
     part !== undefined && (!wallet || has(part)) ? part : undefined;
   const tagsOf = featureOn(parts.tags);
   const measure = filled(featureOn(parts.measure), (m) => rows.some((r) => m.of(r) != null));
-  const { risk } = parts;
+  const risk = filled(parts.risk, (m) => rows.some((r) => m.of(r) != null));
   const redemptionsOf = filled(featureOn(parts.redemptions), (of) => rows.some((r) => of(r) !== 0));
   // A listing with both a figure and redemptions has no room for the count at
   // the page's widest: with ended rows, whose peaks are named, it would cut the
@@ -504,6 +510,7 @@ export function PositionsTable<T>({
                   past={past}
                   at={at}
                   wallet={wallet}
+                  noun={parts.noun}
                 />
               </DataTableCell>
               {parts.sides.map((side, i) => (

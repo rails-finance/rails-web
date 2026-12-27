@@ -139,7 +139,8 @@
         "buffer": 0.701476259938622,
         "riskFigure": {
           "value": "27.1%",
-          "label": "LTV"
+          "label": "LTV",
+          "limit": "Can be liquidated above 90.91%."
         },
         "liquidatable": false,
         "shutdown": null

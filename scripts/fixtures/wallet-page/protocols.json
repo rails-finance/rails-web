@@ -1,0 +1,284 @@
+{
+  "_note": "Made-up positions of one wallet, a protocol at a time, for the tables its page draws. No figure is a real account's.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "status": "open",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "core",
+            "status": "open",
+            "chainHfStale": true,
+            "supplyAssetCount": 2,
+            "debtAssetCount": 2,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1798142378,
+            "lastBlockNumber": 26702300,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 1,
+            "lastLiquidationAt": null,
+            "txCount": 15,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "120000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "25000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "210000000000"
+              },
+              {
+                "symbol": "GHO",
+                "address": "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f",
+                "decimals": 18,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "31000000000000000000000"
+              }
+            ],
+            "peakReserves": [],
+            "priceByAddress": {
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceBlock": 26723900,
+            "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Core",
+        "collateralUsd": 396000,
+        "debtUsd": 241000,
+        "usdSource": "Aave V3 Core oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.36",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.26470588235294124,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:prime",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=prime",
+        "status": "open",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "prime",
+            "status": "open",
+            "chainHfStale": true,
+            "supplyAssetCount": 1,
+            "debtAssetCount": 1,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1797623978,
+            "lastBlockNumber": 26659100,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "txCount": 21,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [
+              {
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "supplyBalanceRaw": "40000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "42500000000000000000"
+              }
+            ],
+            "peakReserves": [],
+            "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceBlock": 26723900,
+            "notCollateral": []
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Prime",
+        "collateralUsd": 162400,
+        "debtUsd": 140250,
+        "usdSource": "Aave V3 Core oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "0.98",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": -0.020408163265306145,
+        "liquidatable": true
+      },
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:etherfi",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=etherfi",
+        "status": "closed",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "etherfi",
+            "status": "closed",
+            "chainHfStale": true,
+            "supplyAssetCount": 0,
+            "debtAssetCount": 0,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": null,
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1786305578,
+            "lastBlockNumber": 25715900,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "txCount": 152,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "reserves": [],
+            "peakReserves": [
+              {
+                "symbol": "weETH",
+                "address": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+                "decimals": 18,
+                "supplyBalanceRaw": "310000000000000000000",
+                "debtBalanceRaw": "0"
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "400000000000"
+              }
+            ],
+            "priceByAddress": {
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+            },
+            "priceBlock": 26723900,
+            "notCollateral": []
+          }
+        },
+        "headRead": "none",
+        "market": "EtherFi",
+        "history": {
+          "closedAt": 1786305578,
+          "txCount": 5
+        }
+      }
+    ],
+    "families": [
+      {
+        "id": "aave-v3",
+        "name": "Aave V3",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
+      }
+    ],
+    "total": 3,
+    "readAt": 1798401578,
+    "serverMs": 10,
+    "ms": 300,
+    "held": [
+      {
+        "slug": "aave-v3",
+        "name": "Aave V3",
+        "positions": 3,
+        "testnet": false
+      }
+    ],
+    "trail": [
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "market": "Core"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:prime",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=prime",
+        "market": "Prime"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:etherfi",
+        "status": "closed",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=etherfi",
+        "market": "EtherFi"
+      }
+    ]
+  },
+  "cow": null,
+  "liquidity": null
+}

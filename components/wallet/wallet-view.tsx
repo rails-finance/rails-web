@@ -46,7 +46,7 @@ import { WalletLookup } from "@/components/shared/wallet-lookup";
 import { StartHereLine } from "@/components/start/start-here-line";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { WalletPositionCard, atRisk } from "@/components/wallet/wallet-position-card";
-import { WALLET_TABLES } from "@/components/wallet/wallet-tables";
+import { WALLET_TABLES, walletTableOf } from "@/components/wallet/wallet-tables";
 import { PositionsTable } from "@/components/shared/positions-table";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import {
@@ -63,10 +63,11 @@ import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
 import type { CowWalletEntry } from "@/lib/cow/types";
-import type { WalletFamilyRead, WalletRead } from "@/lib/wallet/types";
+import type { WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
 import { ArrowDown, Vault } from "lucide-react";
 import {
   DUST_USD,
+  isDust,
   walletSections,
   andList,
   onTestnet,
@@ -122,20 +123,27 @@ function Section({
   notes: string[];
   status?: WalletStatus;
 }) {
-  const atRiskCount = s.open.filter(atRisk).length;
   const unstated = unstatedRiskLine(s.open);
   const id = `wallet-section-${s.slug}`;
-  const tables = WALLET_TABLES.map((t) => ({ ...t, rows: s.positions.filter((p) => p.card.kind === t.kind) })).filter(
+  const tables = WALLET_TABLES.map((t) => ({ ...t, rows: s.positions.filter((p) => walletTableOf(p) === t) })).filter(
     (t) => t.rows.length > 0,
   );
-  const cards = s.positions.filter((p) => !WALLET_TABLES.some((t) => t.kind === p.card.kind));
-  const sorted = (open: number) =>
-    open > 1 && (
-      <Sorted>
-        Riskiest first{atRiskCount > 0 ? ` · ${atRiskCount} at risk` : ""}
-        {s.dust > 0 ? ` · ${plural(s.dust, "position")} under $${DUST_USD} last` : ""}
-      </Sorted>
+  const cards = s.positions.filter((p) => !walletTableOf(p));
+  /** The sort's name over a group of rows, where the read ranked any of them. */
+  const sorted = (rows: WalletPosition[]) => {
+    const open = rows.filter((p) => p.status === "open");
+    const risky = open.filter(atRisk).length;
+    const dust = open.filter((p) => !p.notRead && isDust(p)).length;
+    return (
+      open.length > 1 &&
+      open.some((p) => p.buffer != null) && (
+        <Sorted>
+          Riskiest first{risky > 0 ? ` · ${risky} at risk` : ""}
+          {dust > 0 ? ` · ${plural(dust, "position")} under $${DUST_USD} last` : ""}
+        </Sorted>
+      )
     );
+  };
   return (
     <section
       aria-labelledby={id}
@@ -151,7 +159,7 @@ function Section({
             {(s.positions.length + undrawn.reduce((n, u) => n + undrawnCount(u, status), 0)).toLocaleString("en-US")}
           </span>
         </h2>
-        {cards.length > 0 && sorted(s.open.length)}
+        {sorted(cards)}
       </div>
       <HolderStrip scoped {...s.band} />
       {unstated && (
@@ -170,7 +178,7 @@ function Section({
                     {t.rows.length.toLocaleString("en-US")}
                   </span>
                 </h3>
-                {t.ranked && sorted(t.rows.filter((p) => p.status === "open").length)}
+                {sorted(t.rows)}
               </div>
               <PositionsTable
                 rows={t.rows}

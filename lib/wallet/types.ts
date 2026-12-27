@@ -253,8 +253,9 @@ export interface WalletPosition {
   /** The dollars' legs where they come from more than one source (a
    *  deposit's $1 face and its gain at a price feed): each a receipt row. */
   usdParts?: UsdPart[];
-  /** The family's own risk figure, for the tile. */
-  riskFigure?: { value: string; label: string };
+  /** How near the position is to liquidation, in its card's words: "Health
+   *  factor", "LTV". `limit` says where it can be liquidated. */
+  riskFigure?: { value: string; label: string; limit?: string };
   /** The family's own verdict that the position can be liquidated now
    *  (Compound's isLiquidatable, a health factor under 1). */
   liquidatable?: boolean;

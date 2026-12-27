@@ -40,7 +40,7 @@ const pos = (family, extra = {}) => ({
   positionId: `p${++n}`,
   href: "/x",
   status: "open",
-  card: { kind: family },
+  card: { kind: family, row: {} },
   headRead: "read",
   usdOwnOracle: true,
   ...extra,
@@ -260,7 +260,7 @@ const forkTrove = (family, collateralType, collateral, extra = {}) =>
     collateralUsd: collateral,
     debtUsd: 100,
     buffer: 0.2,
-    riskFigure: { value: "146.1% CR", label: "liquidates below 120%" },
+    riskFigure: { value: "146.1%", label: "Collateral ratio" },
     liquidatable: false,
     ...extra,
   });
@@ -348,13 +348,13 @@ test("a shut-down fork Trove that can still be liquidated keeps its rank and its
   const shut = shutDownTrove(
     forkTrove("asymmetry", "tBTC", 5000, {
       buffer: -0.02,
-      riskFigure: { value: "117.6% CR", label: "liquidates below 120%" },
+      riskFigure: { value: "117.6%", label: "Collateral ratio" },
       liquidatable: true,
     }),
     shutLive,
   );
-  assert.deepEqual([shut.buffer, shut.riskFigure.value, shut.liquidatable], [-0.02, "117.6% CR", true]);
-  const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0% CR", label: "x" } });
+  assert.deepEqual([shut.buffer, shut.riskFigure.value, shut.liquidatable], [-0.02, "117.6%", true]);
+  const live = forkTrove("basedollar", "WETH", 5000, { buffer: 0.4, riskFigure: { value: "200.0%", label: "x" } });
   assert.equal(unstatedRiskLine([shut, live]), null);
 });
 

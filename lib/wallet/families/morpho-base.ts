@@ -203,7 +203,10 @@ export const morphoBase: FamilyModule = {
           ...p,
           card: { kind: "morpho-base", row: s, read: "wallet", vaultOwner: prior.vaultOwner },
           buffer: ltv != null && s.lltv > 0 ? 1 - ltv / s.lltv : undefined,
-          riskFigure: ltv != null ? { value: `${pct(ltv)} LTV`, label: `LLTV ${pct(s.lltv)}` } : undefined,
+          riskFigure:
+            ltv != null
+              ? { value: pct(ltv), label: "LTV", limit: `Can be liquidated above ${pct(s.lltv)}.` }
+              : undefined,
           liquidatable: ltv != null ? ltv > s.lltv : undefined,
           dustUsd: DOLLAR_LOANS.has(s.loanSymbol.toUpperCase()) && value != null ? value : undefined,
           headRead: "read",
