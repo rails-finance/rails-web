@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -52,6 +53,7 @@ export async function GET(request: NextRequest) {
     if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
     if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
 
+    leaveOutContracts(qs);
     const url = `${RAILS_API_URL}/api/fx/positions?${qs.toString()}`;
     const response = await fetch(url, createAuthFetchOptions({ signal: request.signal }, readerIp));
     if (!response.ok) {

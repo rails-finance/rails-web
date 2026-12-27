@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const page = await readLidoLendPositions(
-      parseLidoLendPositionsQuery(request.nextUrl.searchParams),
+      { ...parseLidoLendPositionsQuery(request.nextUrl.searchParams), leaveOutContracts: true },
       readerIpFromRequest(request),
       request.signal,
     );
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const fixture = lidoLendFixtures();
     return NextResponse.json(
       { success: true, data, total: page.total, ...(fixture ? { fixture: true } : {}) },
-      { headers: { "Cache-Control": fixture ? "no-store" : LISTING_CACHE_CONTROL } },
+      { headers: { "Cache-Control": fixture || page.everyRow ? "no-store" : LISTING_CACHE_CONTROL } },
     );
   } catch (error) {
     if (error instanceof LidoLendHistoryLoading)

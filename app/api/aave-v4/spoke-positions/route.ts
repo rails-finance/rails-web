@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       if (v != null && !/^\d+$/.test(v)) params.delete(k);
     }
 
+    leaveOutContracts(params);
     const search = params.toString();
     const url = `${RAILS_API_URL}/api/aave-v4/spoke-positions${search ? `?${search}` : ""}`;
     const response = await fetch(url, createAuthFetchOptions(undefined, readerIp));

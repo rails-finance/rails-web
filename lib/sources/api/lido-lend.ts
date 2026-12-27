@@ -16,6 +16,7 @@
 // SERVER-ONLY: called by the pages' server halves and the listing's proxy
 // (app/api/lido-lend/positions), never from the browser bundle.
 
+import { answeredEveryRow, leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { isIncompleteAnswer, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import {
@@ -60,7 +61,12 @@ export class LidoLendReadError extends Error {
   }
 }
 
-async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): Promise<T> {
+async function read<T>(
+  path: string,
+  readerIp?: string,
+  signal?: AbortSignal,
+  onAnswer?: (res: Response) => void,
+): Promise<T> {
   const base = process.env.RAILS_API_URL;
   if (!base) throw new Error("RAILS_API_URL environment variable is not set");
   const res = await fetch(`${base}${LIDO_LEND_API.base}${path}`, {
@@ -70,10 +76,14 @@ async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): P
   if (await isIncompleteAnswer(res)) throw new LidoLendHistoryLoading();
   if (!res.ok)
     throw new LidoLendReadError(res.status, `lido-lend ${path.split("?")[0]}: ${res.status} ${res.statusText}`);
+  onAnswer?.(res);
   return (await res.json()) as T;
 }
 
 export interface LidoLendPositionsQuery {
+  /** Leave out the contracts that are not wallets (lib/shared/listed-contracts.ts).
+   *  The listing asks; the market page's depositors and a look-up do not. */
+  leaveOutContracts?: boolean;
   status?: LidoLendPositionRow["status"][];
   user?: string;
   side?: LidoLendPositionSide[];
@@ -113,7 +123,7 @@ export async function readLidoLendPositions(
   q: LidoLendPositionsQuery,
   readerIp?: string,
   signal?: AbortSignal,
-): Promise<RawLidoLendPositionsResponse> {
+): Promise<RawLidoLendPositionsResponse & { everyRow?: boolean }> {
   if (lidoLendFixtures()) return fixturePositions(q);
   const qs = new URLSearchParams();
   if (q.status?.length) qs.set("status", q.status.join(","));
@@ -124,7 +134,15 @@ export async function readLidoLendPositions(
   qs.set("sortOrder", q.sortOrder ?? "desc");
   if (q.limit != null) qs.set("limit", String(q.limit));
   if (q.offset != null) qs.set("offset", String(q.offset));
-  return read<RawLidoLendPositionsResponse>(`${LIDO_LEND_API.positions}?${qs.toString()}`, readerIp, signal);
+  if (q.leaveOutContracts) leaveOutContracts(qs);
+  let everyRow = false;
+  const raw = await read<RawLidoLendPositionsResponse>(
+    `${LIDO_LEND_API.positions}?${qs.toString()}`,
+    readerIp,
+    signal,
+    (res) => (everyRow = answeredEveryRow(res)),
+  );
+  return { ...raw, everyRow };
 }
 
 /** One position's history; null where the index holds none. */

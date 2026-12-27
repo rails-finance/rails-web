@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildMorphoPositionRows, type RawMorphoPositionRow } from "@/lib/sources/api/morpho-positions";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -61,6 +62,7 @@ export async function readMorphoPositions(
   if (sp.get("limit") != null) qs.set("limit", sp.get("limit")!);
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
 
+  leaveOutContracts(qs);
   const url = `${hop.baseUrl}/api/morpho/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
   if (!response.ok) {

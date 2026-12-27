@@ -27,6 +27,7 @@ export const COMPOUND_ETHEREUM_POSITIONS: CompoundProxyTarget = {
   apiPrefix: "/api/compound",
   label: "compound",
   deployment: COMPOUND_DEPLOYMENT,
+  leavesOutContracts: true,
   supportsSort: true,
 };
 

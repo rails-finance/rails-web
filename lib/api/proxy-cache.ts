@@ -10,6 +10,8 @@
 // renders (decision 0006) — a cached slice is at most a minute older than the
 // stamped head, inside the stamp's own "~X ago" resolution.
 
+import { answeredEveryRow } from "@/lib/shared/listed-contracts";
+
 /** Listing/timeline default: 60s shared cache, serve stale while refreshing.
  *  Matches the TTL rails-server declares on its Aave V4 routes. */
 export const LISTING_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300";
@@ -44,8 +46,11 @@ export const HEAD_READ_CACHE_CONTROL = "public, s-maxage=30";
  * warm-only max-age — passes through untouched); otherwise applies `fallback`.
  * Omit `fallback` for forward-only routes that must stay uncacheable unless
  * the backend says otherwise. Error responses never come through here.
+ * A listing that answered every row when the shorter one was asked for is not
+ * cached (lib/shared/listed-contracts.ts).
  */
 export function proxyCacheControl(upstream: Response, fallback?: string): Record<string, string> {
+  if (answeredEveryRow(upstream)) return { "Cache-Control": "no-store" };
   const upstreamValue = upstream.headers.get("cache-control");
   const value = upstreamValue && /(s-maxage|max-age)=/.test(upstreamValue) ? upstreamValue : fallback;
   return value ? { "Cache-Control": value } : {};

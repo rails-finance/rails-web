@@ -3,6 +3,7 @@
 // proxy's query and a hop to the box, and answers what the route answers; the
 // routes' header comments carry the argument for each shape. SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildFluidPositionRows, type RawFluidPositionRow } from "@/lib/sources/api/fluid-positions";
@@ -68,6 +69,7 @@ export async function readFluidPositions(
     const v = sp.get(k);
     if (v != null && /^\d+$/.test(v)) qs.set(k, v);
   }
+  leaveOutContracts(qs);
   const url = `${hop.baseUrl}/api/fluid/positions?${qs.toString()}`;
   const response = await fetch(url, { signal, headers: hop.headers });
   if (!response.ok) {

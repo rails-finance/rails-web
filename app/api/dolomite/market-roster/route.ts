@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answeredEveryRow } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl, ROSTER_CACHE_CONTROL } from "@/lib/api/proxy-cache";
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const response = await fetch(
-      `${RAILS_API_URL}/api/dolomite/market-roster`,
+      `${RAILS_API_URL}/api/dolomite/market-roster?contracts=hide`,
       createAuthFetchOptions(undefined, readerIp),
     );
     if (!response.ok) {
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: `Backend error: ${response.statusText}` }, { status: response.status });
     }
     const body = buildRoster((await response.json()) as RosterRawResponse);
-    memo = { at: Date.now(), body };
+    if (!answeredEveryRow(response)) memo = { at: Date.now(), body };
     return NextResponse.json(body, { headers: proxyCacheControl(response, ROSTER_CACHE_CONTROL) });
   } catch (error) {
     console.error("Error fetching dolomite market roster from backend:", error);

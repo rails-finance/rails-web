@@ -33,7 +33,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server configuration error" }, { status: 500 });
   }
   try {
-    const response = await fetch(`${RAILS_API_URL}/api/fx/stats`, createAuthFetchOptions(undefined, readerIp));
+    const response = await fetch(
+      `${RAILS_API_URL}/api/fx/stats?contracts=hide`,
+      createAuthFetchOptions(undefined, readerIp),
+    );
     if (!response.ok) {
       return NextResponse.json(
         { success: false, error: `Backend error: ${response.statusText}` },

@@ -4,6 +4,7 @@
 // the routes' header comments carry the argument for each shape.
 // SERVER-ONLY.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { readAaveFamilyPlace } from "@/lib/aave-v3/family-place-read";
@@ -107,6 +108,7 @@ export async function readSparkPositions(
   if (sp.get("offset") != null) qs.set("offset", sp.get("offset")!);
   const stored = forwardStored(sp, qs);
 
+  leaveOutContracts(qs);
   const response = await fetch(`${hop.baseUrl}/api/spark/positions?${qs.toString()}`, {
     signal,
     headers: hop.headers,

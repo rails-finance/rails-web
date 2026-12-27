@@ -46,7 +46,7 @@ export async function getHomeStats(): Promise<HomeStats | null> {
     // takes ~32s when HEALTHY (measured 2026-09-02) — the helper's default
     // per-attempt timeout would abort it every time, so the budget is stated.
     const res = await fetchWithRetry(
-      `${RAILS_API_URL}/api/stats/overview`,
+      `${RAILS_API_URL}/api/stats/overview?contracts=hide`,
       createAuthFetchOptions({ next: { revalidate: REVALIDATE_SECONDS } }),
       { attemptTimeoutMs: 90_000 },
     );

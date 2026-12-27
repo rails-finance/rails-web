@@ -10,6 +10,7 @@
 // server env vars); imported only from the /aave-v4 Server Component page, never
 // a client component — the bearer token must not reach the browser bundle.
 
+import { leaveOutContracts } from "@/lib/shared/listed-contracts";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import {
@@ -37,7 +38,10 @@ export async function fetchAaveV4SpokePositionsServer(
   }
 
   const readerIp = await readerIpFromHeaders();
-  const url = `${RAILS_API_URL}${params.apiRoot ?? "/api/aave-v4"}/spoke-positions?${buildAaveV4SpokePositionsQuery(params)}`;
+  const apiRoot = params.apiRoot ?? "/api/aave-v4";
+  const qs = new URLSearchParams(buildAaveV4SpokePositionsQuery(params));
+  if (apiRoot === "/api/aave-v4") leaveOutContracts(qs);
+  const url = `${RAILS_API_URL}${apiRoot}/spoke-positions?${qs.toString()}`;
   const res = await fetch(
     url,
     createAuthFetchOptions({ cache: "no-store", signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS) }, readerIp),
