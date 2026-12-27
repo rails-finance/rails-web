@@ -13,6 +13,8 @@ import { FPETH, normalizeCdpId, POLARIS_CHAIN_ID, POLARIS_WETH } from "@/lib/pol
 import { polarisLoanHref } from "@/lib/polaris/routes";
 import { loadPolarisLoan } from "@/lib/polaris/sp-loan-page-data";
 import LoanView from "@/app/(app)/sepolia/polaris/reserve-loans/[id]/loan-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { openPage } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
@@ -44,11 +46,19 @@ export const loanPage = (record: PolarisDeployment | null) =>
       const { id: rawId } = await params;
       const id = normalizeCdpId(rawId);
       if (!id) notFound();
-      const initial = await loadPolarisLoan(d, id);
+      const read = loadPolarisLoan(d, id);
+      const holder = startHolderFacts(
+        () => read.then((r) => (r === "missing" ? null : r?.position?.holder)),
+        POLARIS_CHAIN_ID,
+        { explorer: d.session, sample: null },
+      );
+      const initial = await read;
       if (initial === "missing") notFound();
       return (
         <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris Floor Loan">
-          <LoanView key={id} loanId={id} initial={initial} />
+          <HolderFactsGate read={holder} found={initial?.position != null}>
+            <LoanView key={id} loanId={id} initial={initial} />
+          </HolderFactsGate>
         </AimGate>
       );
     }

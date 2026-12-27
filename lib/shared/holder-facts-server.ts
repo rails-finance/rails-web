@@ -3,6 +3,7 @@
 
 import { after } from "next/server";
 import { ensNameForPage } from "@/lib/ens/resolve-ens";
+import { readsKindOn } from "@/lib/api/fetch-address-kind";
 import { iporFusionVaultAt } from "@/lib/ipor-fusion/vault-lookup";
 import type { ChainId } from "@/lib/shared/chains";
 import { readHolderFacts, type HolderFactsRead } from "@/lib/shared/holder-facts";
@@ -12,7 +13,8 @@ import { addressKindForPage, storeAddressKind } from "@/lib/sources/chain/addres
 /** Start the lookups for the page's holder. Call it beside the page's reads;
  *  `HolderFactsGate` waits for it. A page that learns its holder from its
  *  read passes a function giving that read's promise. A kind read on chain is
- *  stored only once the page has found its position (ui-jobs 1219). A fixture page starts nothing, and gets null. */
+ *  stored only once the page has found its position (ui-jobs 1219). A fixture page starts nothing, and gets null.
+ *  On a testnet the name alone is looked up. */
 export function startHolderFacts(
   owner: Parameters<typeof readHolderFacts>[0],
   chainId: ChainId,
@@ -21,7 +23,7 @@ export function startHolderFacts(
   if (pageIsFixture(page)) return null;
   const read = readHolderFacts(owner, chainId, {
     name: ensNameForPage,
-    kind: (a) => addressKindForPage(a, chainId),
+    kind: async (a) => (readsKindOn(chainId) ? addressKindForPage(a, chainId) : undefined),
     storeKind: (a) => storeAddressKind(a, chainId),
     ipor: (a) => iporFusionVaultAt(chainId, a),
   });

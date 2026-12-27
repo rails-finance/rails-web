@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const wallet = (n) => `0x1${n.toString(16).padStart(39, "0")}`;
-const run = async (status, pages) => {
+const run = async (status, pages, env = {}) => {
   const { stdout } = await promisify(execFile)(
     process.execPath,
     [
@@ -21,7 +21,7 @@ const run = async (status, pages) => {
       String(status),
       JSON.stringify(pages),
     ],
-    { cwd: REPO, env: { ...process.env, CHAIN_ANSWERS: "1" }, maxBuffer: 1 << 26 },
+    { cwd: REPO, env: { ...process.env, CHAIN_ANSWERS: "1", ...env }, maxBuffer: 1 << 26 },
   );
   return JSON.parse(stdout.trim().split("\n").at(-1));
 };
@@ -63,4 +63,50 @@ test("past the ceiling a found position's holder is neither read nor stored", as
   const stored = out.filter(([, , requests]) => count(requests, STORED) > 0).length;
   assert.deepEqual([read, stored], [250, 250]);
   assert.ok(out.every(([, did]) => did === "page"));
+});
+
+test("an Ethereum page's lookups are the name and the kind, and nothing else", async () => {
+  const w = wallet(1);
+  const [[, , requests]] = await run(200, [[STAKE, { wallet: w }]]);
+  const api = (p) => `GET http://127.0.0.1:1/api/${p}`;
+  // The chain's id is asked once or twice, by how the two lookups overlap.
+  assert.deepEqual(
+    requests.filter((q, i) => q !== "rpc eth_chainId" || requests.indexOf(q) === i).toSorted(),
+    [
+      api(`at-block/names?chain=1&addresses=${w}`),
+      api(`liquity-v1/staking/timeline?wallet=${w}&limit=500&order=desc`),
+      api(`reference/address-kind?chain=1&address=${w}`),
+      `POST http://127.0.0.1:1/api/reference/address-kind {"chain":1,"address":"${w}","kind":"account","shape":{},"block":100}`,
+      "rpc eth_blockNumber",
+      "rpc eth_call",
+      "rpc eth_chainId",
+      "rpc eth_getCode",
+    ].toSorted(),
+  );
+});
+
+test("a Polaris page asks for its holder's name, and never for the kind", async () => {
+  const w = wallet(1);
+  // Every read's answer in one body: the CDP's row, and the deposit's and the loan's.
+  const API_BODY = JSON.stringify({
+    data: [{ market: "usdp", cdpId: "12", owner: w }],
+    events: [],
+    rows: [],
+    position: { holder: w },
+  });
+  const at = "/sepolia/polaris";
+  // One process each: a name is kept for the next page of the same one.
+  const pages = await Promise.all(
+    [
+      [`${at}/[market]/[id]`, { market: "usdp", id: "12" }],
+      [`${at}/stability-pool/[market]/[id]`, { market: "usdp", id: "12" }],
+      [`${at}/reserve-loans/[id]`, { id: "12" }],
+      [`${at}/peth/[address]`, { address: w }],
+    ].map((page) => run(200, [page], { API_BODY })),
+  );
+  for (const [[route, did, requests]] of pages) {
+    assert.equal(did, "page", route);
+    assert.equal(count(requests, new RegExp(`/at-block/names\\?chain=1&addresses=${w}$`)), 1, route);
+    assert.deepEqual([count(requests, /address-kind/), count(requests, CODE)], [0, 0], route);
+  }
 });

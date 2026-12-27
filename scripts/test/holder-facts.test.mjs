@@ -164,6 +164,13 @@ test("every Ethereum position page hands its holder's facts to the heading", () 
   }
 });
 
+test("every Polaris position page does too", () => {
+  for (const page of ["cdp", "deposit", "loan", "peth"]) {
+    const src = readFileSync(path.join(REPO, `components/protocol/polaris/pages/${page}.tsx`), "utf8");
+    assert.ok(/startHolderFacts\(/.test(src) && /<HolderFactsGate\s+read=/.test(src), page);
+  }
+});
+
 test("a page decides on its sample before the reads start, never at the gate", () => {
   const files = ["app", "components", "lib"].flatMap((dir) =>
     readdirSync(path.join(REPO, dir), { recursive: true })

@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readAddressKind } from "@/lib/sources/chain/address-kind";
-import {
-  ARBITRUM_CHAIN_ID,
-  BASE_CHAIN_ID,
-  MAINNET_CHAIN_ID,
-  ROBINHOOD_CHAIN_ID,
-  type ChainId,
-} from "@/lib/shared/chains";
+import { readsKindOn } from "@/lib/api/fetch-address-kind";
+import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 
 // What an address is, from its code at head (lib/sources/chain/address-kind.ts),
 // for the wallet row on a position page. Code changes rarely (a deployment at
@@ -16,13 +11,12 @@ import {
 export const runtime = "nodejs";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const CHAINS: ChainId[] = [MAINNET_CHAIN_ID, BASE_CHAIN_ID, ARBITRUM_CHAIN_ID, ROBINHOOD_CHAIN_ID];
 
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const address = q.get("address") ?? "";
   const chain = Number(q.get("chain") ?? MAINNET_CHAIN_ID) as ChainId;
-  if (!ADDRESS.test(address) || !CHAINS.includes(chain))
+  if (!ADDRESS.test(address) || !readsKindOn(chain))
     return NextResponse.json({ error: "address and a chain of 1, 4663, 8453 or 42161 are required" }, { status: 400 });
   const kind = await readAddressKind(address, chain);
   return NextResponse.json(kind, {

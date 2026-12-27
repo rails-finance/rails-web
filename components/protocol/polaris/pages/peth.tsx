@@ -17,6 +17,8 @@ import { pethEventMapState } from "@/lib/polaris/rail-map-page";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { PolarisEventMap } from "@/components/protocol/polaris/polaris-event-map";
 import PethView from "@/app/(app)/sepolia/polaris/peth/[address]/peth-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { openPage } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
@@ -48,6 +50,7 @@ export const pethPage = (record: PolarisDeployment | null) =>
       // The event route (`event/[eventId]`) passes its params through.
       const { address: raw, eventId } = (await params) as { address: string; eventId?: string };
       const address = await pethAddressOf(d, raw);
+      const holder = startHolderFacts(address, POLARIS_CHAIN_ID, { explorer: d.session, sample: null });
       const initial = await loadPolarisPeth(d, address);
       // On the event page, its transaction (the row's id) on the Polaris map,
       // built from this read as the map page's `?tx=` view builds it (ui-jobs
@@ -60,7 +63,9 @@ export const pethPage = (record: PolarisDeployment | null) =>
         ) : null;
       return (
         <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This pETH account">
-          <PethView key={address} address={address} initial={initial} eventMap={eventMap} />
+          <HolderFactsGate read={holder} found={initial != null && !isPethRefusal(initial)}>
+            <PethView key={address} address={address} initial={initial} eventMap={eventMap} />
+          </HolderFactsGate>
         </AimGate>
       );
     }
