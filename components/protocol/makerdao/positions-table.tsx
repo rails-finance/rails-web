@@ -8,7 +8,14 @@ import type { HeldAsset, PositionsTableParts } from "@/components/shared/positio
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { ilkVaultShare, shareText } from "@/lib/makerdao/ilk-page";
 import { listingTagId } from "@/lib/shared/position-name";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const collateral = (r: MakerVaultSummary, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: r.collateralSymbol, address: null, amount }] : [];
@@ -47,6 +54,8 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.activity.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.everLiquidated,
   lastActivity: (r) => r.activity.lastEventAt,
   changedSince: NO_LATER_EVENT,

@@ -9,9 +9,12 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   interestTo,
   NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
   NO_MEASURE,
+  NO_REDEMPTIONS,
   POSITION_STATUS,
   storedValue,
+  transactionCount,
 } from "@/lib/shared/positions-table-words";
 
 const collateral = (lines: CompoundAssetAmount[]): HeldAsset[] =>
@@ -54,6 +57,8 @@ export const COMPOUND_POSITIONS_TABLE: PositionsTableParts<CompoundPositionSumma
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,

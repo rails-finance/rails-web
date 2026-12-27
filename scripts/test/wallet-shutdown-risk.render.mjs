@@ -139,10 +139,49 @@ function page(positions) {
   );
 }
 
+const v2Trove = (id, ratio, more = {}, row = {}) => ({
+  ...v2,
+  positionId: id,
+  buffer: 1 - 1.1 / ratio,
+  liquidatable: ratio < 1.1,
+  shutdown: null,
+  ...more,
+  card: { ...v2.card, row: { ...v2Row, ...row } },
+});
+const ended = { status: "closed", buffer: undefined, liquidatable: undefined };
+const redeemed = (n) => ({ activity: { ...v2Row.activity, transactionCount: String(n + 3), redemptionCount: n } });
+const movedAt = Date.UTC(2026, 11, 11) / 1000;
+const formerHold = { holder: WALLET, movedTo: `0x${"9".repeat(40)}`, movedAt, movedBlock: 1, movedTx: "0x1" };
+const kinds = [
+  v2Trove("safe", 3),
+  v2Trove("ended", 3, { ...ended, history: { closedAt: movedAt - 86_400 } }, { ...redeemed(2), status: "closed" }),
+  v2Trove("risky", 1.05),
+  v2Trove(
+    "passed",
+    3,
+    { ...ended, status: "moved", history: { closedAt: movedAt, movedTo: formerHold.movedTo } },
+    { formerHold },
+  ),
+];
+const deposit = saved("wallet-page/sample.json").read.positions.find((p) => p.card.kind === "liquity-v2-deposit");
+const deposits = [
+  { ...deposit, positionId: "deposit-read" },
+  {
+    ...deposit,
+    positionId: "deposit-unread",
+    headRead: "failed",
+    collateralUsd: undefined,
+    usdParts: undefined,
+    card: { ...deposit.card, head: undefined },
+  },
+];
+
 const healthy = shutDownTrove(asymmetry("asym-healthy", asymRow.collateralRatio), null);
 process.stdout.write(
   JSON.stringify({
     shut: page([healthy, shutDownTrove(asymmetry("asym-shut", 1.15), shut), shutDownTrove(v2, shut)]),
     live: page([healthy, shutDownTrove(v2, null)]),
+    kinds: page([...deposits, ...kinds]),
+    unredeemed: page([v2Trove("safe", 3, {}, redeemed(0))]),
   }),
 );

@@ -9,7 +9,14 @@ import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const collateral = (r: MorphoPositionSummary, amount: number): HeldAsset[] =>
   amount > 0 && r.collateralSymbol
@@ -72,6 +79,8 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
   },
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.activity.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.everLiquidated,
   lastActivity: (r) => r.activity.lastTs,
   changedSince: NO_LATER_EVENT,

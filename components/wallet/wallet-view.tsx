@@ -46,6 +46,8 @@ import { WalletLookup } from "@/components/shared/wallet-lookup";
 import { StartHereLine } from "@/components/start/start-here-line";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { WalletPositionCard, atRisk } from "@/components/wallet/wallet-position-card";
+import { WALLET_TABLES } from "@/components/wallet/wallet-tables";
+import { PositionsTable } from "@/components/shared/positions-table";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import {
   DataTable,
@@ -62,7 +64,7 @@ import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
 import type { CowWalletEntry } from "@/lib/cow/types";
 import type { WalletFamilyRead, WalletRead } from "@/lib/wallet/types";
-import { Vault } from "lucide-react";
+import { ArrowDown, Vault } from "lucide-react";
 import {
   DUST_USD,
   walletSections,
@@ -94,9 +96,18 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  *  vault shares, ui-jobs 783), with its chain. */
 type Undrawn = NonNullable<WalletFamilyRead["undrawn"]> & { chain: ChainId };
 
+/** What the rows are sorted by, with the listing's sort arrow. */
+const Sorted = ({ children }: { children: ReactNode }) => (
+  <span className="inline-flex items-center gap-1 text-xs text-rb-500" data-wallet-sorted="">
+    <ArrowDown className="size-3.5" aria-hidden="true" />
+    <span>{children}</span>
+  </span>
+);
+
 /** One protocol's section (W3): its name, the listing's band (N7) where it
- *  holds two positions or more, then its cards, open by risk, then closed
- *  newest first; under them, how many more the read did not draw. */
+ *  holds two positions or more, then a table per kind of position
+ *  (wallet-tables.ts) or the kind's cards, open by risk, then closed newest
+ *  first; under them, how many more the read did not draw. */
 function Section({
   s,
   undrawn,
@@ -114,6 +125,17 @@ function Section({
   const atRiskCount = s.open.filter(atRisk).length;
   const unstated = unstatedRiskLine(s.open);
   const id = `wallet-section-${s.slug}`;
+  const tables = WALLET_TABLES.map((t) => ({ ...t, rows: s.positions.filter((p) => p.card.kind === t.kind) })).filter(
+    (t) => t.rows.length > 0,
+  );
+  const cards = s.positions.filter((p) => !WALLET_TABLES.some((t) => t.kind === p.card.kind));
+  const sorted = (open: number) =>
+    open > 1 && (
+      <Sorted>
+        Riskiest first{atRiskCount > 0 ? ` · ${atRiskCount} at risk` : ""}
+        {s.dust > 0 ? ` · ${plural(s.dust, "position")} under $${DUST_USD} last` : ""}
+      </Sorted>
+    );
   return (
     <section
       aria-labelledby={id}
@@ -129,12 +151,7 @@ function Section({
             {(s.positions.length + undrawn.reduce((n, u) => n + undrawnCount(u, status), 0)).toLocaleString("en-US")}
           </span>
         </h2>
-        {s.open.length > 1 && (
-          <span className="text-xs text-rb-500">
-            Riskiest first{atRiskCount > 0 ? ` · ${atRiskCount} at risk` : ""}
-            {s.dust > 0 ? ` · ${plural(s.dust, "position")} under $${DUST_USD} last` : ""}
-          </span>
-        )}
+        {cards.length > 0 && sorted(s.open.length)}
       </div>
       <HolderStrip scoped {...s.band} />
       {unstated && (
@@ -142,11 +159,43 @@ function Section({
           {unstated}
         </p>
       )}
-      <div className="flex flex-col gap-3">
-        {s.positions.map((p) => (
-          <WalletPositionCard key={`${p.chain}:${p.family}:${p.positionId}`} position={p} />
-        ))}
-      </div>
+      {tables.length > 0 && (
+        <div className="flex flex-col gap-7">
+          {tables.map((t) => (
+            <section key={t.kind} aria-labelledby={`${id}-${t.kind}`} data-wallet-table={t.kind}>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                <h3 id={`${id}-${t.kind}`} className={H2}>
+                  {t.heading}{" "}
+                  <span className="font-medium text-rb-500" data-prov-exempt="">
+                    {t.rows.length.toLocaleString("en-US")}
+                  </span>
+                </h3>
+                {t.ranked && sorted(t.rows.filter((p) => p.status === "open").length)}
+              </div>
+              <PositionsTable
+                rows={t.rows}
+                parts={t.parts}
+                wallet
+                hrefFor={(p) => p.href ?? "#"}
+                keyFor={(p) => `${p.chain}:${p.family}:${p.positionId}`}
+                hooksFor={(p) => ({
+                  "data-wallet-position": p.positionId,
+                  "data-family": p.family,
+                  "data-chain": chainMeta(p.chain).name.toLowerCase(),
+                  "data-head-read": p.headRead,
+                })}
+              />
+            </section>
+          ))}
+        </div>
+      )}
+      {cards.length > 0 && (
+        <div className={`flex flex-col gap-3 ${tables.length > 0 ? "mt-7" : ""}`}>
+          {cards.map((p) => (
+            <WalletPositionCard key={`${p.chain}:${p.family}:${p.positionId}`} position={p} />
+          ))}
+        </div>
+      )}
       {undrawn.map((u) => {
         // As the heading's count, the Status pill's positions alone.
         const n = undrawnCount(u, status);
@@ -776,7 +825,7 @@ export function WalletView({
           )}
           {unread.length > 0 && (
             <p className="text-xs text-rb-500" data-wallet-unread={unread.map((r) => r.id).join(",")}>
-              Not read at head: {unread.map(familyChain).join(", ")}. Their cards show the stored figures.
+              Not read at head: {unread.map(familyChain).join(", ")}. The page shows their stored figures.
             </p>
           )}
         </div>

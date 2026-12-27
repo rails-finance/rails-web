@@ -61,14 +61,58 @@ test("the shut-down Asymmetry Trove is first in its section and at risk", () => 
   assert.match(card("shut", "asym-healthy"), /title="Open"/);
 });
 
-test("each card's ratio agrees with the ranking: the fork's prints it, the V2 one's is a dash", () => {
+test("the fork's card prints the ratio it is ranked by, and the V2 row states neither ratio nor rate", () => {
   // A CR of 115% is an LTV of 1 ÷ 1.15.
   assert.equal(ltv("shut", "asym-shut"), "87%");
-  assert.equal(ltv("shut", "v2-shut"), "—");
-  assert.match(ltv("live", "v2-shut"), /%$/);
+  assert.doesNotMatch(words(card("shut", "v2-shut")), /%/);
+  assert.match(words(card("live", "v2-shut")), /%/);
 });
 
 test("on live branches no line prints, and the V2 Trove is ranked at the market's price", () => {
   assert.doesNotMatch(got.live, /data-wallet-risk-unstated/);
   assert.match(card("live", "v2-shut"), /title="At risk"/);
+});
+
+test("a protocol's page draws a table per kind of position, open rows before ended ones", () => {
+  const page = got.kinds;
+  assert.deepEqual(
+    [...page.matchAll(/data-wallet-table="([^"]+)"/g)].map((m) => m[1]),
+    ["liquity-v2", "liquity-v2-deposit"],
+  );
+  const troves = from(page, 'data-wallet-table="liquity-v2"', "data-wallet-table=");
+  assert.match(words(troves), /Troves 4 Riskiest first · 1 at risk/);
+  assert.deepEqual(
+    [...troves.matchAll(/data-wallet-position="([^"]+)"/g)].map((m) => m[1]),
+    ["risky", "safe", "passed", "ended"],
+  );
+  assert.deepEqual(
+    ["risky", "safe", "passed", "ended"].map(
+      (id) => /data-col="status".*?title="([^"]+)"/.exec(card("kinds", id))?.[1],
+    ),
+    ["At risk", "Open", "Sent to 0x9999…9999 on 11 Dec 2026.", "Closed"],
+  );
+  // What a passed-on Trove holds is its new holder's.
+  assert.doesNotMatch(words(card("kinds", "passed")), /BOLD/);
+  assert.match(words(card("kinds", "ended")), /BOLD.*Peak debt/);
+  // The wallet is the page's: no row names it.
+  assert.doesNotMatch(troves, /data-wallet-label/);
+});
+
+test("a deposit whose read at head failed states its last recorded deposit and no pending collateral", () => {
+  const [read, unread] = ["read", "unread"].map((id) => words(card("kinds", `deposit-${id}`)));
+  assert.match(read, /31\.42K BOLD/);
+  assert.match(read, /0\.4261 rETH/);
+  assert.match(unread, /32\.05K BOLD/);
+  assert.match(unread, /— rETH/);
+});
+
+test("a wallet's table leaves out a column none of its rows fills", () => {
+  const troves = from(got.kinds, 'data-wallet-table="liquity-v2"', "data-wallet-table=");
+  const deposits = from(got.kinds, 'data-wallet-table="liquity-v2-deposit"', "data-wallet-table=");
+  assert.match(troves, /data-col="redemptions"/);
+  assert.doesNotMatch(deposits, /data-col="redemptions"/);
+  assert.doesNotMatch(
+    from(got.unredeemed, 'data-wallet-table="liquity-v2"', "data-wallet-table="),
+    /data-col="redemptions"/,
+  );
 });

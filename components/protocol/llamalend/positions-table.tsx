@@ -6,7 +6,14 @@
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import type { PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  storedValue,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const AT_LAST_EVENT = "As of the loan's last event.";
 const COLLATERAL_NOTE = `${AT_LAST_EVENT} Collateral the AMM has converted since then shows on the loan's page.`;
@@ -56,6 +63,8 @@ export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSum
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,

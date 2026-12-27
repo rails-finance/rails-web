@@ -5,7 +5,15 @@
 import type { SparkPositionSummary, SparkReserveAmount } from "@/lib/sources/api/spark-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
-import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/shared/positions-table-words";
+import {
+  NO_LATER_EVENT,
+  NO_LIQUIDATIONS,
+  NO_MEASURE,
+  NO_REDEMPTIONS,
+  POSITION_STATUS,
+  storedValue,
+  transactionCount,
+} from "@/lib/shared/positions-table-words";
 
 const held = (reserves: SparkReserveAmount[]): HeldAsset[] =>
   reserves.map((r) => ({ symbol: r.symbol, address: r.address, amount: r.decimalsUnread ? null : r.amount }));
@@ -34,6 +42,8 @@ export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = 
   ],
   measure: NO_MEASURE,
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount, NO_LIQUIDATIONS),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,

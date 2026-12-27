@@ -5,7 +5,7 @@ import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-p
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { listingTagId } from "@/lib/shared/position-name";
-import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
 
 const collateral = (r: FrankencoinPositionSummary, amount: number | null): HeldAsset[] =>
   amount === 0 ? [] : [{ symbol: r.collateralSymbol, address: r.collateralToken, amount }];
@@ -41,6 +41,8 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
     of: (r) => ({ text: r.challengeCount.toLocaleString("en-US") }),
   },
   status: (r) => POSITION_STATUS[r.status],
+  transactions: transactionCount((r) => r.txCount),
+  redemptions: NO_REDEMPTIONS,
   pastLiquidations: { none: "Frankencoin challenges a position; it has no liquidation.", standard: "S23" },
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,
