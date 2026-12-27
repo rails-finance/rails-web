@@ -42,7 +42,15 @@ import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price"
 import { digitsAbs, digitsOf, digitsSum, integerDigits } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import { actedByOther } from "@/lib/shared/external-actor";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowSide, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type {
+  FlowBucket,
+  FlowDayRow,
+  FlowEvent,
+  FlowLeg,
+  FlowSide,
+  FlowTimeline,
+  FlowUnsure,
+} from "@/lib/shared/flows-timeline";
 import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
 import {
@@ -279,6 +287,9 @@ export interface CompoundReplayed {
   miss: Record<string, CompoundNoPrice>;
   /** The base move since the previous row that no event states. */
   unlogged: number;
+  /** The row states no balance after it and moved more base than the account
+   *  held or owed before it: the move is counted whole, not split at zero. */
+  whole?: true;
 }
 
 /** The per-row replay, in tokens. The base is replayed in its units, so
@@ -312,6 +323,11 @@ export function replayCompound(
     // A base move, split at zero: up repays the debt first, down draws the
     // supply first. A balance within the rounding of zero is zero.
     const move = (amount: bigint, up: [Key, Key], down: [Key, Key]) => {
+      if (whole && amount !== ZERO) {
+        addBase(amount > ZERO ? up[0] : down[0], abs(amount));
+        bal = ZERO;
+        return;
+      }
       if (amount > ZERO) {
         const owed = -bal > ROUND ? -bal : ZERO;
         const repay = amount < owed ? amount : owed;
@@ -327,8 +343,13 @@ export function replayCompound(
       bal += amount;
     };
     let act = ev.isBase ? ev.units.delta : ZERO;
-    const after = ev.units.after ?? bal + act;
-    const gap = after - act - bal;
+    // With no balance stated after the row, what the move takes past zero is
+    // interest not yet known or the other side: neither is stated.
+    const past = bal + act;
+    const whole =
+      ev.isBase && ev.units.after == null && ((bal > ROUND && past < -ROUND) || (bal < -ROUND && past > ROUND));
+    const after = ev.units.after ?? (whole ? ZERO : past);
+    const gap = whole ? ZERO : after - act - bal;
     let interest = ev.baseUnsettled ? ZERO : ev.units.interest;
     let unlogged = gap - interest;
     if (abs(unlogged) <= ROUND) {
@@ -393,6 +414,7 @@ export function replayCompound(
       miss: {},
       own: new Set(),
       unlogged: tokens(unlogged),
+      ...(whole ? { whole: true as const } : {}),
     });
   }
   priceRows(out, base, store);
@@ -851,7 +873,11 @@ function flowRows(
       else prices.push({ asset: SUPPLY_ASSET, usd: r.price[t] }, { asset: DEBT_ASSET, usd: r.price[t] });
     const absorb = r.ev.kind === "absorb_debt" || r.ev.kind === "absorb_collateral";
     // A leg whose token has no price at this block.
-    const unsure: { side: "collateral" | "debt"; why: string; symbol: string; held: true }[] = [];
+    const unsure: FlowUnsure[] = [];
+    if (r.whole) {
+      const why = `The ${r.ev.symbol} balance after this event was not read, so the amount is counted whole here. Interest, or a part on the other side, shows once it is read.`;
+      unsure.push({ side: "collateral", why, untilNext: true }, { side: "debt", why, untilNext: true });
+    }
     for (const l of r.legs) {
       // A leg stated from its log needs no price.
       if (r.own.has(l.token) || absorbFromLog(rp, r, l)) continue;

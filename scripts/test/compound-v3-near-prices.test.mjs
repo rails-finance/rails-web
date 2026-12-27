@@ -301,3 +301,53 @@ test("no price read at all: no past event is valued at today's", () => {
     assert.ok(day === today || Number.isNaN(usd), `${day}: ${usd}`);
   assert.deepEqual([model.valued[0].collateral, model.valued[0].debt], [0, 0]);
 });
+
+/** A USDC row: its move and the balance after it, null where not stated. */
+const baseRow = (i, delta, after) => ({
+  ...events([[i, { [base]: 1 }]])[0],
+  id: `b${i}`,
+  tx: `b${i}`,
+  kind: delta > 0 ? "supply" : "withdraw",
+  isBase: true,
+  token: base,
+  symbol: "USDC",
+  delta,
+  baseAfter: after,
+  units: {
+    delta: BigInt(delta) * 1_000_000n,
+    after: after == null ? null : BigInt(after) * 1_000_000n,
+    interest: 0n,
+  },
+});
+const lender = { ...o, live: { base: 0, coll: {}, prices: { [base]: 1 }, supplyApr: 0, borrowApr: 0 } };
+const legsOf = (rp, id) => rp.replayed.find((r) => r.ev.id === id).legs.map((l) => [l.bucket, l.amount]);
+
+test("a withdrawal past the known supply with no balance after it is counted whole", () => {
+  const rows = [baseRow(0, 500_000, 500_000), baseRow(30, -504_487, null)];
+  const rp = compoundFlowReplay(rows, lender);
+  assert.deepEqual(
+    legsOf(rp, "b30").map(([, a]) => a),
+    [504_487],
+  );
+  assert.equal(rp.roles.debt ?? false, false);
+  const day = compoundFlowTimeline(rows, lender).days.at(-1);
+  assert.ok(JSON.stringify(day).includes("was not read, so the amount is counted whole here"));
+});
+
+test("a withdrawal past the supply with its balance stated is part borrowed", () => {
+  const rp = compoundFlowReplay([baseRow(0, 500_000, 500_000), baseRow(30, -504_487, -4_487)], lender);
+  assert.deepEqual(
+    legsOf(rp, "b30")
+      .map(([, a]) => a)
+      .sort((a, b) => a - b),
+    [4_487, 500_000],
+  );
+});
+
+test("a repayment past the known debt with no balance after it is counted whole", () => {
+  const rp = compoundFlowReplay([baseRow(0, -1_000, -1_000), baseRow(30, 1_020, null)], lender);
+  assert.deepEqual(
+    legsOf(rp, "b30").map(([, a]) => a),
+    [1_020],
+  );
+});
