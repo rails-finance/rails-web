@@ -283,7 +283,7 @@ for (const name of NAMES) {
         // to the cent, each face its cents to the dollar.
         if (r.total.cents != null)
           assert.equal(
-            centsOfLines(r.lines, "dolomite"),
+            centsOfLines(r.lines, "dolomite", r.total.cents),
             Math.round(r.total.cents * 100) || 0,
             `${name} ${side} at stop ${stop}: lines add in cents`,
           );
@@ -523,7 +523,7 @@ test("a row the route prices at its block (oracle_price) is valued there, the st
       // In cents where the legs carry their parts (ui-jobs 743).
       if (s.total.cents != null)
         assert.equal(
-          centsOfLines(s.lines, "dolomite"),
+          centsOfLines(s.lines, "dolomite", s.total.cents),
           Math.round(s.total.cents * 100) || 0,
           `stop ${stop} ${side}: lines add in cents`,
         );

@@ -27,7 +27,7 @@ import {
   type FlowUnit,
   type MarketMove,
 } from "@/lib/shared/flows-timeline";
-import { numberText } from "@/lib/utils/format";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 export type SumSign = "" | "+" | "−";
 
@@ -109,8 +109,16 @@ export function wholeUsd(v: number, unit?: FlowUnit): string {
     const d = unit.scale;
     return `${numberText(x, { minimumFractionDigits: d, maximumFractionDigits: d })} ${unit.symbol}`;
   }
-  return `$${numberText(Math.round(Math.abs(v)))}`;
+  // An amount that would round to $0 keeps its cents: "$0.03", "< $0.01".
+  const a = Math.abs(v);
+  return a > 0 && a < 0.5 ? formatUsdValue(a) : `$${numberText(Math.round(a))}`;
 }
+
+/** Signed; no "−" on a figure that prints as zero, nor before "< $0.01". */
+export const signedUsd = (dollars: number, unit?: FlowUnit): string => {
+  const face = wholeUsd(dollars, unit);
+  return `${dollars < 0 && !face.startsWith("<") && /[1-9]/.test(face) ? "−" : ""}${face}`;
+};
 
 /** The side's sum at a stop, as the panel prints it. */
 export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
@@ -158,8 +166,13 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
     sign: (i === 0 && l.dollars > 0 ? "" : l.dollars < 0 ? "−" : "+") as SumSign,
     amount: wholeUsd(l.dollars, unit),
   }));
-  return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars, unit), seg: held } };
+  return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars || st.now, unit), seg: held } };
 }
+
+/** Whether the balancing item has a row: a price move from a dollar up as
+ *  printed, and any other remainder (a debt's interest) from a cent. */
+const restDrawn = (label: string, cents: number): boolean =>
+  label.startsWith("Market move") ? roundAway(cents) !== 0 : Math.abs(cents) >= 0.005;
 
 /** The side's sum in cents (ui-jobs 743): each line the sum of its legs'
  *  cents, printed to the dollar; a line holding an unpriced leg draws no
@@ -234,7 +247,7 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         amount: NO_FIGURE,
         none: market.none,
       });
-    else if (Math.abs(market.cents) >= 0.005)
+    else if (restDrawn(rest.label, market.cents))
       raw.push({
         key: rest.key,
         label: rest.label,

@@ -1079,8 +1079,8 @@ export function eventSideSumByAsset(
     kind: "in",
     seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: sum.interestUsd, legs },
     dollars,
-    sign: dollars < 0 ? "−" : "+",
-    amount: wholeUsd(dollars, unitOf(model, sum.side)),
+    sign: (inCents ? sum.interestUsd : dollars) < 0 ? "−" : "+",
+    amount: wholeUsd(inCents ? sum.interestUsd : dollars, unitOf(model, sum.side)),
     hl: false,
     ...(inCents ? { cents: sum.interestUsd } : {}),
   };
@@ -1145,7 +1145,7 @@ function centsRest(
   } else {
     const lineCents = centsOf(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
     const cents = centsOf(held - lineCents);
-    if (Math.abs(cents) >= 0.005)
+    if (roundAway(cents) !== 0)
       out.push({
         key: seg.key,
         label: "Market move",

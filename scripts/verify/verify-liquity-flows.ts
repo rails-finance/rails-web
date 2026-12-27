@@ -217,7 +217,8 @@ function linesAdd(r: {
   lines: { dollars: number; cents?: number; unpriced?: string[]; amount: string; kind: string; none?: string }[];
   total: { dollars: number; cents?: number };
 }): [number, number] {
-  if (r.total.cents != null) return [centsOfLines(r.lines, "liquity"), Math.round(r.total.cents * 100) || 0];
+  if (r.total.cents != null)
+    return [centsOfLines(r.lines, "liquity", r.total.cents), Math.round(r.total.cents * 100) || 0];
   return [r.lines.reduce((a, l) => a + l.dollars, 0), r.total.dollars];
 }
 

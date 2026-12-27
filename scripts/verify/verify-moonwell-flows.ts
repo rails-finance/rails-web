@@ -304,7 +304,7 @@ for (const name of NAMES) {
         // to the cent, each face its cents to the dollar.
         if (r.total.cents != null)
           assert.equal(
-            centsOfLines(r.lines, "moonwell"),
+            centsOfLines(r.lines, "moonwell", r.total.cents),
             Math.round(r.total.cents * 100) || 0,
             `${name} ${side} at stop ${stop}: lines add in cents`,
           );
