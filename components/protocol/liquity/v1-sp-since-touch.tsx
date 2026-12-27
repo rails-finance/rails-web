@@ -245,7 +245,7 @@ export function LiquityV1DepositSinceTouchRow({
             </>
           )}
           {/* The block is a link to the touch's block on the chain's explorer. */}
-          <span className="ml-auto text-xs text-rb-500" data-prov-exempt="">
+          <span className="ml-auto text-xs text-rb-500 max-sm:ml-0 max-sm:basis-full" data-prov-exempt="">
             from block <BlockRef block={fromBlock} chainId={MAINNET_CHAIN_ID} /> · {elapsed} ago
           </span>
         </>

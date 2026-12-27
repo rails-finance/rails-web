@@ -100,13 +100,13 @@ const CONFLICTS = [
     row: "S57",
     ids: { asymmetry: 1, basedollar: 1, ebisu: 1 },
   },
-  {
-    where: "components/protocol/liquity/sp-deposit-page.tsx",
-    row: "S68",
-    ids: { asymmetry: 1, basedollar: 1, ebisu: 1, liquity: 1 },
-  },
-  { where: "components/protocol/liquity/sp-deposit-page.tsx", row: "S86", ids: { liquity: 1 } },
   { where: "components/protocol/liquity/sp-event-card.tsx", row: "S104", ids: { liquity: 1 } },
+  {
+    where: "components/protocol/liquity/pages/sp-deposit-view.tsx",
+    row: "S57",
+    ids: { asymmetry: 1, basedollar: 1, ebisu: 1 },
+  },
+  { where: "components/protocol/liquity/sp-position-page.tsx", row: "S86", ids: { liquity: 1 } },
   {
     where: "components/protocol/liquity/sp-event-card.tsx",
     row: "S132",

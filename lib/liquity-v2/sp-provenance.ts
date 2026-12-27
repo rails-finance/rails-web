@@ -157,6 +157,42 @@ export function spSumProv(
   };
 }
 
+const SINCE = {
+  burned: "deposits(depositor) − getCompoundedBoldDeposit(depositor)",
+  yieldGain: "getDepositorYieldGainWithPending(depositor)",
+  collGain: "getDepositorCollGain(depositor)",
+} as const;
+
+/** An open deposit's lifetime total: what its events recorded and what the pool
+ *  has done since the last one, from its getters at the latest block. */
+export function spLifetimeNowProv(
+  what: keyof typeof SINCE,
+  branch: string,
+  recorded: string,
+  since: string,
+  dep: SpDeployment = LIQUITY_V2_SP,
+): Provenance {
+  const S = dep.stable.symbol;
+  const name = {
+    burned: `${S} used by liquidations`,
+    yieldGain: `${S} yield earned`,
+    collGain: `${branch} from liquidations`,
+  }[what];
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: ask(SINCE[what], dep),
+    summary: `${name} — the sum the deposit's events recorded, plus what the pool's getters give since the last event, at the latest block.`,
+    contract: pool(branch, dep),
+    formula: "recorded at events + since the last event",
+    inputs: [
+      { label: "recorded at events", value: recorded, kind: "derived", pclass: "indexed" },
+      { label: `since the last event, ${SINCE[what]}`, value: since, kind: "chain", pclass: "state" },
+    ],
+    via: `GET ${dep.api}/stability-pool/timeline and ${via(dep)} @ head`,
+  };
+}
+
 /** One operation's field, from its log. */
 export function spTouchProv(
   summary: string,

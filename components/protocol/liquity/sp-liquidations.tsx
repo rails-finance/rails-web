@@ -393,7 +393,7 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
       spine={{ tokens, noteGlyph: "share" }}
       header={
         <span
-          className="inline-flex max-w-full shrink-0 items-center gap-1.5 text-sm text-rb-500 max-sm:min-w-0 max-sm:shrink max-sm:text-xs"
+          className="inline-flex max-w-full shrink-0 items-center gap-1.5 text-sm text-rb-500 max-sm:min-w-0 max-sm:shrink max-sm:flex-wrap max-sm:gap-y-0 max-sm:text-xs"
           data-head-kind=""
         >
           <span className="min-w-0 truncate">{WORDS.head}</span>
@@ -402,12 +402,14 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
               <CountChip count={n} />
               {/* The net alone at rest, with its receipt; the opened table
                   holds the rest, its "In all" net an echo of this one. */}
-              <span className={`tabular-nums ${net < ZERO ? NEG : "text-foreground"}`} data-sp-liquidations-net="">
-                <Prov info={tot.net.prov} value={tot.net.value} symbol={S}>
-                  {signedAmt(net)} {S}
-                </Prov>
+              <span className="whitespace-nowrap">
+                <span className={`tabular-nums ${net < ZERO ? NEG : "text-foreground"}`} data-sp-liquidations-net="">
+                  <Prov info={tot.net.prov} value={tot.net.value} symbol={S}>
+                    {signedAmt(net)} {S}
+                  </Prov>
+                </span>{" "}
+                {WORDS.net}
               </span>
-              <span>{WORDS.net}</span>
             </>
           )}
           {unsettled && (

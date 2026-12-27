@@ -77,6 +77,24 @@ const MOVED = {
       "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
     tabs: ["Overview", "Risk and limits"],
   },
+  "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]": {
+    file: "components/protocol/liquity/sp-position-page.tsx",
+    component: "SpDepositPositionPage",
+    fixture: "/ethereum/liquity-v2/stability-pool/WETH/0x5a7e00000000000000000000000000000000d0e5?fixture=open",
+    tabs: [],
+  },
+  "ethereum/ebisu/stability-pool/[collateralType]/[wallet]": {
+    file: "components/protocol/liquity/sp-position-page.tsx",
+    component: "SpDepositPositionPage",
+    fixture: "/ethereum/ebisu/stability-pool/sUSDe/0x5a7e00000000000000000000000000000000d0e5?fixture=ebisu",
+    tabs: [],
+  },
+  "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]": {
+    file: "components/protocol/liquity/sp-position-page.tsx",
+    component: "SpDepositPositionPage",
+    fixture: "/ethereum/asymmetry/stability-pool/tBTC/0x5a7e00000000000000000000000000000000d0e5?fixture=asymmetry",
+    tabs: [],
+  },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
@@ -190,12 +208,9 @@ const NOT_YET = [
   "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
-  "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
-  "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
-  "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/maple/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
@@ -279,7 +294,8 @@ for (const route of [...NOT_YET, ...Object.keys(OUTSIDE)])
     fail(route, "keeps its event page, and lib/shared/event-landing.ts takes its address for a moved page's.");
 
 /** The route's files, its event page apart, and the page modules
- *  (components/protocol/<family>/pages/) they build from. */
+ *  (components/protocol/<family>/pages/, and the Liquity forks' shared one) they
+ *  build from. */
 const routeSource = (route) => {
   const dir = path.join(APP, route);
   const own = fs
@@ -287,8 +303,12 @@ const routeSource = (route) => {
     .filter((f) => f.endsWith(".tsx"))
     .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
     .join("\n");
-  const built = [...own.matchAll(/from "@\/(components\/protocol\/[^/"]+\/pages\/[^"]+)"/g)].map((m) => m[1]);
-  return [own, ...new Set(built)].map((f, i) => (i ? read(`${f}.tsx`) : f)).join("\n");
+  const pages = (src) =>
+    [...src.matchAll(/from "@\/(components\/protocol\/[^/"]+\/pages\/[^"]+|lib\/liquity-fork\/sp-pages)"/g)].map((m) =>
+      read(`${m[1]}.tsx`),
+    );
+  const built = pages(own);
+  return [own, ...new Set([...built, ...built.flatMap(pages)])].join("\n");
 };
 const SHARED = [
   "components/shared/position-page/position-page.tsx",

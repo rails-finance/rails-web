@@ -12,15 +12,23 @@
 // the pool has done since the last touch to the line it belongs to
 // (`live.pending`): the burn, the yield and the collateral pending.
 //
+// With the liquidations read (`Opts.liquidations`), each liquidation is booked at
+// its own time in place of the next touch's (./sp-stretches.ts).
+//
 // Polaris's deposit (lib/polaris/sp-loan-flow-timelines.ts) is the shape; the
 // panel draws a paid-in bar's markers the same way here.
 
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
-import type { LiquityV2DepositDay, LiquityV2DepositEventRow } from "@/lib/sources/api/liquity-v2-sp";
-import { big, depositLegs, units, type DepositNow } from "./sp-math";
+import { daysFromEvents, unitScaleFor, unreadToday } from "@/lib/shared/flows-timeline";
+import type {
+  LiquityV2DepositDay,
+  LiquityV2DepositEventRow,
+  LiquityV2DepositLiquidationsResponse,
+} from "@/lib/sources/api/liquity-v2-sp";
+import { big, depositLegs, max0, units, type DepositNow } from "./sp-math";
+import { placeStretches, STRETCH_WHY, stretchTotals, type PlacedStretch } from "./sp-stretches";
 import { LIQUITY_V2_SP, spPoolOf, type SpDeployment } from "./sp-deployment";
 
 const DAY_S = 86_400;
@@ -87,7 +95,16 @@ const D = {
   collClaimed: "v2-sp-coll-claimed",
 } as const;
 
-function depositBuckets(coll: string, S: string): FlowBucket[] {
+/** `o.placed`: a liquidation stands on its own day, so the collateral it paid is
+ *  a movement of that day; `o.coll` false, none was ever paid. */
+function depositBuckets(coll: string, S: string, o: { placed?: boolean; coll?: boolean } = {}): FlowBucket[] {
+  const second: FlowBucket[] = [
+    {
+      ...{ key: D.collIn, label: `${coll} paid in`, event: "", flow: "interest", side: "debt", dir: "in" },
+      ...(o.placed ? { flow: "movement" } : {}),
+    },
+    { key: D.collClaimed, label: `${coll} claimed`, event: "", flow: "movement", side: "debt", dir: "out" },
+  ];
   return [
     { key: D.deposited, label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
     {
@@ -118,12 +135,39 @@ function depositBuckets(coll: string, S: string): FlowBucket[] {
       dir: "out",
       hatch: "vertical",
     },
-    { key: D.collIn, label: `${coll} paid in`, event: "", flow: "interest", side: "debt", dir: "in" },
-    { key: D.collClaimed, label: `${coll} claimed`, event: "", flow: "movement", side: "debt", dir: "out" },
+    ...(o.coll === false ? [] : second),
   ];
 }
 
-type Opts = { open: boolean; now: DepositNow | null; nowSec: number };
+type Opts = {
+  open: boolean;
+  now: DepositNow | null;
+  nowSec: number;
+  /** The liquidations read, null where it gave none. Unset, a burn stands on
+   *  the touch that recorded it. */
+  liquidations?: LiquityV2DepositLiquidationsResponse<string> | null;
+  withdrawnAt?: number;
+};
+
+/** The days of a stretch that is not known, as one row on the day after the
+ *  touch it starts at: the same totals, and balances with their reason. None
+ *  where the next touch is within a day. */
+function unknownRow(at: FlowDayRow, nextDay: number, why: string, c: string, S: string): FlowDayRow | null {
+  if (nextDay <= at.day + 1) return null;
+  return {
+    day: at.day + 1,
+    events: at.events,
+    ...(at.txs != null ? { txs: at.txs } : {}),
+    tick: at.tick,
+    cum: at.cum,
+    balances: [
+      { asset: A, symbol: S, side: "collateral", amount: 0, unread: why },
+      { asset: B, symbol: c, side: "debt", amount: 0, unread: why },
+    ],
+    prices: [],
+    legs: [],
+  };
+}
 
 /** A deposit's rows, oldest first, as the panel's timeline and focus events.
  *  Null without a row. */
@@ -154,8 +198,7 @@ export function spDepositFlows(
   const scale = { collateral: unitScaleFor(peakA), debt: unitScaleFor(peakB) };
   const G: Grains = { collateral: 10 ** scale.collateral, debt: 10 ** scale.debt };
 
-  const events: FlowEvent[] = rowsAsc.map((r, i) => {
-    const g = legsOf[i];
+  const touch = (r: LiquityV2DepositEventRow<string>, g: ReturnType<typeof depositLegs>): FlowEvent => {
     const legs: FlowEvent["legs"] = [];
     const a = (bucket: string, v: bigint) => v > ZERO && legs.push({ bucket, usd: units(v) * G.collateral, symbol: S });
     const b = (bucket: string, v: bigint) => v > ZERO && legs.push({ bucket, usd: units(v) * G.debt, symbol: c });
@@ -184,17 +227,86 @@ export function spDepositFlows(
         { asset: B, usd: G.debt },
       ],
     };
-  });
-  const buckets = depositBuckets(c, S);
-  const days: FlowDayRow[] = daysFromEvents(
+  };
+  const events = rowsAsc.map((r, i) => touch(r, legsOf[i]));
+  const stretches = o.liquidations === undefined ? null : placeStretches(rowsAsc, o.liquidations, o);
+  // With no collateral ever paid the position is one token, drawn alone.
+  const coll =
+    !stretches ||
+    legsOf.some((g) => g.collIn > ZERO) ||
+    (o.now?.pendingColl ?? ZERO) > ZERO ||
+    stretches.some((s) => s.open && s.unknown != null);
+  const buckets = depositBuckets(c, S, { placed: stretches != null, coll });
+  let days: FlowDayRow[] = daysFromEvents(
     buckets.map((x) => x.key),
-    events,
+    stretches ? withLiquidations(stretches) : events,
   );
   const firstDay = Math.floor(events[0].ts / DAY_S);
-  const lastDay = Math.floor(events[events.length - 1].ts / DAY_S);
+  const lastDay = days[days.length - 1].day;
   const last = legsOf[legsOf.length - 1];
-  const timeline = depositTimeline(branch, buckets, days, { firstDay, lastDay, last, scale, G }, o, dep);
-  return { timeline, focus: focusEvents(events, buckets, G) };
+  if (stretches) {
+    const today = Math.floor(o.nowSec / DAY_S);
+    const added = stretches.flatMap((s) => {
+      if (!s.unknown) return [];
+      const at = days.findLast((d) => d.day <= Math.floor(events[s.from].ts / DAY_S));
+      const next = s.open ? today : Math.floor(events[s.from + 1].ts / DAY_S);
+      const row = at && unknownRow(at, next, s.unknown, c, S);
+      return row ? [row] : [];
+    });
+    days = [...days, ...added].sort((x, y) => x.day - y.day);
+  }
+  const timeline = depositTimeline(
+    branch,
+    buckets,
+    days,
+    { firstDay, lastDay: Math.max(lastDay, days[days.length - 1].day), last, scale, G },
+    o,
+    dep,
+    stretches,
+  );
+  return {
+    timeline: stretches ? { ...timeline, totalEvents: rowsAsc.length } : timeline,
+    focus: focusEvents(events, buckets, G),
+  };
+
+  /** The touches with each stretch's liquidations before the touch that closes
+   *  it, which keeps what they leave of its burn and its collateral. */
+  function withLiquidations(placed: PlacedStretch[]): FlowEvent[] {
+    const from = new Map(placed.map((s) => [s.from, s]));
+    return rowsAsc.flatMap((r, i) => {
+      const g = legsOf[i];
+      const before = stretchTotals(from.get(i - 1));
+      const closing = touch(r, {
+        ...g,
+        burned: max0(g.burned - before.burned),
+        collIn: max0(g.collIn - before.paid),
+      });
+      return [closing, ...(from.get(i)?.liquidations ?? []).map(liquidation)];
+    });
+  }
+
+  function liquidation({ row, burned, paid, deposit, owed }: PlacedStretch["liquidations"][number]): FlowEvent {
+    return {
+      id: `sp-liquidation:${row.tx_hash}:${row.log_index}`,
+      ts: Number(row.block_timestamp),
+      block: Number(row.block_number),
+      tick: "liquidation",
+      legs: [
+        ...(burned > ZERO ? [{ bucket: D.burned, usd: units(burned) * G.collateral, symbol: S }] : []),
+        ...(paid > ZERO ? [{ bucket: D.collIn, usd: units(paid) * G.debt, symbol: c }] : []),
+      ],
+      tx: row.tx_hash,
+      countsTx: false,
+      balances: [
+        { asset: A, symbol: S, side: "collateral", amount: units(deposit) },
+        { asset: B, symbol: c, side: "debt", amount: units(owed) },
+      ],
+      prices: [
+        { asset: A, usd: G.collateral },
+        { asset: B, usd: G.debt },
+      ],
+    };
+  }
 }
 
 /** The deposit's timeline around its day rows: the live figures (what the
@@ -206,6 +318,8 @@ function depositTimeline(
   at: { firstDay: number; lastDay: number; last: { deposit: bigint; stash: bigint }; scale: Grains; G: Grains },
   o: Opts,
   dep: SpDeployment,
+  /** The stretches between touches, where the liquidations are placed. */
+  placed: PlacedStretch[] | null = null,
 ): FlowTimeline {
   const c = branch;
   const S = dep.stable.symbol;
@@ -214,31 +328,52 @@ function depositTimeline(
   const endDay = o.open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
   const n = o.now;
-  const heldA = o.open ? (n ? units(n.now) + units(n.pendingYield) : units(last.deposit)) : 0;
+  // What the liquidations since the last touch did, already in the day rows.
+  const openStretch = placed?.find((s) => s.open);
+  const since = stretchTotals(openStretch);
+  const heldA = o.open ? (n ? units(n.now) + units(n.pendingYield) : units(max0(last.deposit - since.burned))) : 0;
   // A closed deposit can still hold a stash, which only a claim sends.
-  const heldB = units(last.stash) + (o.open && n ? units(n.collSinceTouch) : 0);
+  const heldB = units(last.stash) + (o.open ? (n ? units(n.collSinceTouch) : units(since.paid)) : 0);
+  // With no read at head and the liquidations not read, today is not known.
+  const unread =
+    n || !o.open ? null : placed ? openStretch?.unknown : o.liquidations !== undefined ? STRETCH_WHY.openUnread : null;
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
   if (n) {
-    if (n.pendingLoss > ZERO) pending.push({ bucket: D.burned, symbol: S, usd: units(n.pendingLoss) * G.collateral });
+    const burned = max0(n.pendingLoss - since.burned);
+    const paid = max0(n.collSinceTouch - since.paid);
+    if (burned > ZERO) pending.push({ bucket: D.burned, symbol: S, usd: units(burned) * G.collateral });
     if (n.pendingYield > ZERO)
       pending.push({ bucket: D.yieldIn, symbol: S, usd: units(n.pendingYield) * G.collateral });
-    if (n.collSinceTouch > ZERO) pending.push({ bucket: D.collIn, symbol: c, usd: units(n.collSinceTouch) * G.debt });
+    if (paid > ZERO) pending.push({ bucket: D.collIn, symbol: c, usd: units(paid) * G.debt });
   }
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
-  if (heldA > DUST) assets.push({ side: "collateral", symbol: S, amount: heldA, usd: heldA * G.collateral });
-  if (heldB > DUST) assets.push({ side: "debt", symbol: c, amount: heldB, usd: heldB * G.debt });
+  if (unread)
+    assets.push(
+      { ...unreadToday("collateral", S), unreadWhy: unread },
+      { ...unreadToday("debt", c), unreadWhy: unread },
+    );
+  else {
+    if (heldA > DUST) assets.push({ side: "collateral", symbol: S, amount: heldA, usd: heldA * G.collateral });
+    if (heldB > DUST) assets.push({ side: "debt", symbol: c, amount: heldB, usd: heldB * G.debt });
+  }
 
+  const two = buckets.some((b) => b.side === "debt");
   return {
     unit: { symbol: S, scale: scale.collateral },
-    sideUnits: {
-      collateral: { symbol: S, scale: scale.collateral },
-      debt: { symbol: c, scale: scale.debt },
-    },
+    ...(two
+      ? {
+          sideUnits: {
+            collateral: { symbol: S, scale: scale.collateral },
+            debt: { symbol: c, scale: scale.debt },
+          },
+          ...(o.liquidations !== undefined ? { secondHeld: true as const } : {}),
+        }
+      : {}),
     buckets,
-    days,
+    days: two ? days : days.map((d) => ({ ...d, balances: d.balances.filter((b) => b.side !== "debt") })),
     live: {
-      collateralUsd: heldA * G.collateral,
-      debtUsd: heldB * G.debt,
+      collateralUsd: unread ? 0 : heldA * G.collateral,
+      debtUsd: unread ? 0 : heldB * G.debt,
       assets,
       ...(pending.length ? { pending } : {}),
     },
@@ -255,12 +390,17 @@ function depositTimeline(
         collateral: `Every figure is in ${S}.`,
         debt: `Every figure is in ${c}; the bar does not price ${c} in ${S}.`,
       },
-      heldBasis: {
-        collateral: "the deposit recorded at its last touch; the pool records a deposit only when it is touched.",
-        debt: `the ${c} stashed at the last touch.`,
-      },
-      linePrices: `with the deposit in ${S} and the ${c} in ${c}, each on its own scale`,
-      moment: { tokensOnly: ["collateral", "debt"] },
+      heldBasis: placed
+        ? {
+            collateral: "the deposit after the last event, less what each liquidation since then burned.",
+            debt: `the ${c} left to claim after the last event, plus what each liquidation since then paid in.`,
+          }
+        : {
+            collateral: "the deposit recorded at its last touch; the pool records a deposit only when it is touched.",
+            debt: `the ${c} stashed at the last touch.`,
+          },
+      ...(two ? { linePrices: `with the deposit in ${S} and the ${c} in ${c}, each on its own scale` } : {}),
+      moment: { tokensOnly: two ? ["collateral", "debt"] : ["collateral"] },
     },
   };
 }
@@ -334,10 +474,29 @@ export function spDepositFlowsFromDays(
       ],
     };
   });
+  // The day rows hold no liquidation's own time.
+  const added =
+    o.liquidations === undefined
+      ? []
+      : rows.flatMap((r, i) => {
+          if (i === 0 || !(r.did_burn || r.did_pay_coll)) return [];
+          const row = unknownRow(days[i - 1], r.day, STRETCH_WHY.long, c, S);
+          return row ? [row] : [];
+        });
+  const today = Math.floor(o.nowSec / DAY_S);
+  if (
+    o.liquidations !== undefined &&
+    o.open &&
+    !(o.now && o.now.pendingLoss === ZERO && o.now.collSinceTouch === ZERO)
+  ) {
+    const row = unknownRow(days[days.length - 1], today, o.now ? STRETCH_WHY.long : STRETCH_WHY.openUnread, c, S);
+    if (row) added.push(row);
+  }
+  const coll = o.liquidations === undefined || big(lastRow.coll_in) > ZERO || !o.now || o.now.pendingColl > ZERO;
   const timeline = depositTimeline(
     branch,
-    depositBuckets(c, S),
-    days,
+    depositBuckets(c, S, { placed: o.liquidations !== undefined, coll }),
+    [...days, ...added].sort((x, y) => x.day - y.day),
     {
       firstDay: rows[0].day,
       lastDay: lastRow.day,
