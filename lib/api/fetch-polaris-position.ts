@@ -45,11 +45,10 @@ export interface PolarisPriceLegs {
   pethUsd: number;
 }
 
-/** One CDP's price legs: each null where its call failed, and no legs at all
- *  without the feed's price. The board's are whole: a failed one makes the
- *  board stale. */
-export type PolarisPriceRead = Pick<PolarisPriceLegs, "pethInDebt" | "pethInDebtRaw"> & {
-  [K in Exclude<keyof PolarisPriceLegs, "pethInDebt" | "pethInDebtRaw">]: PolarisPriceLegs[K] | null;
+/** One CDP's price legs, each null where its call failed. The board's are
+ *  whole: a failed one makes the board stale. */
+export type PolarisPriceRead = {
+  [K in keyof PolarisPriceLegs]: PolarisPriceLegs[K] | null;
 };
 
 export interface PolarisChainResponse {

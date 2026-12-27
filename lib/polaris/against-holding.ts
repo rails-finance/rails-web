@@ -56,7 +56,7 @@ export interface PolarisHoldingChain {
   entireColl: number;
   entireDebt: number;
   lastTouchTime: number;
-  price?: { pethInDebt: number } | null;
+  price?: { pethInDebt: number | null } | null;
 }
 
 export interface PolarisAgainstHolding {

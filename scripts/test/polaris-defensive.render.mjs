@@ -92,6 +92,16 @@ process.stdout.write(
         }),
       };
     })(),
+    // The feed's price failed; the curve's and ETH's answered.
+    noFeed: (() => {
+      const chain = { ...DEFENSIVE_CHAIN, price: { ...DEFENSIVE_CHAIN.price, pethInDebt: null } };
+      const view = viewFromChain(chain);
+      return {
+        collUsd: view.collUsd,
+        equity: view.equity,
+        markdown: polarisPositionToMarkdown({ view, chain, events: [], generatedAt: new Date(Date.UTC(2026, 11, 10)) }),
+      };
+    })(),
     mcrReceipt: liveMcrProv(true, "usdp"),
     modeReceipt: liveModeProv("usdp"),
   }),

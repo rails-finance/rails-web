@@ -182,9 +182,10 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       lines.push(
         `- **PSM share not recorded yet:** ${sAmt(live.mintRedeemCollChange)} pETH / ${sAmt(live.mintRedeemDebtChange)} ${stable}`,
       );
-    if (live.price) {
+    const feed = live.price?.pethInDebt ?? null;
+    if (feed != null) {
       // The page's "Not recorded yet": the four legs above netted at the feed.
-      const p = polarisPendingAtFeed(live, live.price.pethInDebt);
+      const p = polarisPendingAtFeed(live, feed);
       if ([p.interest, p.stabilityGain, p.psm, p.reward].some((x) => x !== 0))
         lines.push(
           `- **Not recorded yet:** ${sAmt(p.total)} ${stable} at the feed (interest ${sAmt(p.interest)}, stability gain ${sAmt(p.stabilityGain)}, PSM share ${sAmt(p.psm)}, reward pETH ${sAmt(p.reward)}, each in ${stable})`,
@@ -192,16 +193,16 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     }
     if (live.price) {
       lines.push(
-        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${orNotRead(live.price.curve, (c) => `${num(c, 4)} ETH per pETH`)} × ETH/USD ${orNotRead(live.price.ethUsd, usd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
+        `- **pETH price (protocol feed):** ${orNotRead(feed, (f) => `${amt(f)} ${stable}`)} — bonding curve ${orNotRead(live.price.curve, (c) => `${num(c, 4)} ETH per pETH`)} × ETH/USD ${orNotRead(live.price.ethUsd, usd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
       );
-      if (live.entireColl > 0) {
+      if (live.entireColl > 0 && feed != null) {
         // The card's figure: from the shown rows (ui-jobs 743).
         // No price, no equity line.
         const equity = polarisEquity({
           market: view.market,
           coll: live.entireColl,
           debt: live.entireDebt,
-          pethInDebt: live.price.pethInDebt,
+          pethInDebt: feed,
           block: live.blockNumber,
         })?.equity;
         if (equity != null)
@@ -246,7 +247,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       lines.push(
         `- **Liquidated:** ${amt(lifetime.collLiquidated)} pETH taken, ${amt(lifetime.debtLiquidated)} ${stable} cleared`,
       );
-    const psmOutcome = polarisPsmOutcomeSentence(lifetime, stable, live?.price?.pethInDebt);
+    const psmOutcome = polarisPsmOutcomeSentence(lifetime, stable, live?.price?.pethInDebt ?? undefined);
     // Its "at the latest block's feed price" figure is the card's stat of
     // the same name.
     if (psmOutcome) lines.push(`- **PSM outcome at the feed:** ${psmOutcome}`);

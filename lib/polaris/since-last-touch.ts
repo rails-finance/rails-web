@@ -63,7 +63,7 @@ export interface PolarisSinceTouchChain {
   primaryRate?: number | null;
   reserveToDebtRatio?: number | null;
   price?: {
-    pethInDebt: number;
+    pethInDebt: number | null;
     curve?: number | null;
     ethUsd?: number | null;
     xauUsd?: number | null;
@@ -153,7 +153,8 @@ export function polarisSinceLastTouch(
   chain: PolarisSinceTouchChain,
   events: BaseActivityEvent[],
 ): PolarisSinceLastTouch | null {
-  if (!chain.isOpen || chain.chainStale || !chain.price || !(chain.price.pethInDebt > 0)) return null;
+  const priceNow = chain.price?.pethInDebt;
+  if (!chain.isOpen || chain.chainStale || !chain.price || !(priceNow != null && priceNow > 0)) return null;
   if (!(chain.recordedColl > 0) || !(chain.lastTouchTime > 0) || !(chain.blockTimestamp > 0)) return null;
 
   const touches = events
@@ -178,7 +179,6 @@ export function polarisSinceLastTouch(
 
   const priceAtTouch = d.priceAtBlock?.pethInDebt;
   if (!(priceAtTouch != null && priceAtTouch > 0)) return null;
-  const priceNow = chain.price.pethInDebt;
 
   // Stables a touch minted to the holder are in `debtAtTouch` (the touch wrote
   // the debt at zero), and a debt below zero now is owed to the holder: both

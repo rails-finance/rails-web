@@ -6,7 +6,7 @@
 //    whole), so on an open CDP any of them failing makes the read stale. A
 //    closed CDP holds nothing, and its record alone is needed.
 //  - The market's rates, mode, ratios and prices stand alone: each is null
-//    where its call failed. Without the feed's price there is no `price`.
+//    where its call failed.
 //  - ownerOf reverts once a CDP is closed or liquidated; it is null then too.
 import type { PolarisChainResponse, PolarisPriceRead } from "@/lib/api/fetch-polaris-position";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
@@ -33,20 +33,19 @@ function icrOf(v: bigint | null): number | null {
 
 /** The price legs from the market's price calls, in the order `priceCalls`
  *  (lib/sources/chain/polaris-calls.ts) sends them, and each medianiser's
- *  state reads. Null when the feed's price failed. */
+ *  state reads. */
 export function polarisPriceRead(
   market: PolarisMarket,
   res: (ChainResult | undefined)[],
   ethState: ChainResult[],
   xauState: ChainResult[] | null,
-): PolarisPriceRead | null {
+): PolarisPriceRead {
   const pethInDebt = chainOk<bigint>(res[0]);
-  if (pethInDebt == null) return null;
   const curve = chainOk<bigint>(res[2]);
   const ethUsd = chainOk<bigint>(res[3]);
   return {
-    pethInDebt: n18(pethInDebt),
-    pethInDebtRaw: pethInDebt.toString(),
+    pethInDebt: n18OrNull(pethInDebt),
+    pethInDebtRaw: pethInDebt?.toString() ?? null,
     ethInDebt: n18OrNull(chainOk<bigint>(res[1])),
     curve: n18OrNull(curve),
     curveRaw: curve?.toString() ?? null,

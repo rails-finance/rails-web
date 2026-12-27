@@ -104,13 +104,13 @@ test("each market figure is null alone where its call failed", () => {
   assert.deepEqual(read("usdp", failing("getICR")), { ...whole, icr: null, icrRaw: null });
 });
 
-test("a price is null alone, a product of a failed one is null, and no feed price leaves no price", () => {
+test("a price is null alone, and so is a product of a failed one", () => {
   const at = (n) => ({ fails: (_c, i, calls) => i === calls.price + n });
   const whole = read("goldp").price;
   assert.deepEqual(read("goldp", at(2)).price, { ...whole, curve: null, curveRaw: null, pethUsd: null });
   assert.deepEqual(read("goldp", at(3)).price, { ...whole, ethUsd: null, ethUsdRaw: null, pethUsd: null });
   assert.deepEqual(read("goldp", at(4)).price, { ...whole, xauUsd: null });
-  assert.equal(read("goldp", at(0)).price, null);
+  assert.deepEqual(read("goldp", at(0)).price, { ...whole, pethInDebt: null, pethInDebtRaw: null });
 });
 
 test("a deposit's and a loan's read is stale when a stated figure failed", () => {

@@ -254,7 +254,9 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
                 </div>
               ),
               learnMore: polarisFlowsContent(stable),
-              outcome: t.lifetime ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt) : undefined,
+              outcome: t.lifetime
+                ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt ?? undefined)
+                : undefined,
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

@@ -133,5 +133,16 @@ test("a market figure that was not read is said to be, and none reads as zero", 
   assert.match(markdown, /Interest rate in force:\*\* not read \(not read primary \+ not read safety\)/);
   assert.match(markdown, /Market mode:\*\* not read; reserve-to-debt ratio not read/);
   assert.match(markdown, /bonding curve not read × ETH\/USD not read/);
-  for (const said of [text(card), text(notice), markdown]) assert.doesNotMatch(said, /(?<![\d.])0(\.0+)?%|\$0\b|NaN|null/);
+  for (const said of [text(card), text(notice), markdown])
+    assert.doesNotMatch(said, /(?<![\d.])0(\.0+)?%|\$0\b|NaN|null/);
+});
+
+test("with the feed's price unread, what needs it is not stated and the other prices are", () => {
+  assert.equal(R.noFeed.equity, null);
+  assert.ok(R.noFeed.collUsd > 0);
+  assert.match(
+    R.noFeed.markdown,
+    /pETH price \(protocol feed\):\*\* not read — bonding curve [\d.]+ ETH per pETH × ETH\/USD \$[\d,.]+/,
+  );
+  assert.doesNotMatch(R.noFeed.markdown, /Equity at the feed/);
 });

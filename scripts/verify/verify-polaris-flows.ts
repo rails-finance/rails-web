@@ -248,7 +248,7 @@ for (const name of NAMES) {
       // Today is the live read, the collateral at the feed's price now.
       assert.ok(near(end.debt.now / G, Math.max(0, f.chain.entireDebt), 1e-9), `${name}: debt now`);
       assert.ok(
-        near(end.collateral.now / G, f.chain.entireColl * f.chain.price!.pethInDebt, 1e-9),
+        near(end.collateral.now / G, f.chain.entireColl * f.chain.price!.pethInDebt!, 1e-9),
         `${name}: collateral now`,
       );
       // The pending legs sit on their lines: nothing is left to balance the debt.
@@ -421,7 +421,7 @@ test("after the last row each side slopes to the live read, and the line's last 
     // (viewFromChain in polaris-position-card.tsx, which this offline script
     // cannot import for its YAML): the entire collateral at the feed less the
     // entire debt, a debt below zero counted as none.
-    const equity = f.chain.entireColl * f.chain.price!.pethInDebt - Math.max(0, f.chain.entireDebt);
+    const equity = f.chain.entireColl * f.chain.price!.pethInDebt! - Math.max(0, f.chain.entireDebt);
     const series = binSeries(binInputFromTimeline(t)!, seriesRouteBinFor(t.today! - startDay))!;
     const drawn = flowLineScale(m, series).points;
     const tail = drawn[drawn.length - 1];
