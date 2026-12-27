@@ -43,9 +43,13 @@ const cacheOf = async (route, read, query = "") => {
 };
 
 test("a market overview is kept ten minutes, its chainStale stub not at all", async () => {
-  for (const route of ["chain/aave-v3/market", "chain/spark/market", "chain/polaris/markets"]) {
-    assert.match(await cacheOf(route, { chainStale: false }), /s-maxage=600/, route);
-    assert.equal(await cacheOf(route, { chainStale: true }), "no-store", route);
+  for (const [route, query] of [
+    ["chain/aave-v3/market", ""],
+    ["chain/spark/market", ""],
+    ["chain/polaris/markets", "?deployment=sepolia-2026-08"],
+  ]) {
+    assert.match(await cacheOf(route, { chainStale: false }, query), /s-maxage=600/, route);
+    assert.equal(await cacheOf(route, { chainStale: true }, query), "no-store", route);
   }
 });
 
