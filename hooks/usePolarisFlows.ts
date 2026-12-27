@@ -12,6 +12,7 @@
 // (components/shared/flow-focus-context.tsx).
 
 import { useEffect, useMemo, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -48,6 +49,8 @@ export interface PolarisFlowsInput {
   /** The CDP's holder at each event (`polarisHoldersAt`), for the touches
    *  another account sent. */
   holders?: ReadonlyMap<string, string>;
+  /** When a fixture's CDP was saved, in unix seconds, in place of the clock. */
+  now?: number;
 }
 
 export function usePolarisFlows(p: PolarisFlowsInput): {
@@ -63,7 +66,9 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   // empty read leaves `daily` null.
   const seriesKey = polarisSeriesKey(p.stable);
   const fromDay = rows && rows.length > 0 ? Math.floor(rows[0].ts / DAY_S) : null;
-  const wantKey = seriesKey && fromDay != null ? `${seriesKey}:${fromDay}` : null;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
+  const wantKey = !fixture && seriesKey && fromDay != null ? `${seriesKey}:${fromDay}` : null;
   const [store, setStore] = useState<{ key: string; prices: [number, number][] | null } | null>(null);
   useEffect(() => {
     if (!wantKey || !seriesKey || fromDay == null) return;
@@ -86,7 +91,7 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
-  useEffect(() => setNow(Date.now() / 1000), []);
+  useEffect(() => setNow(p.now ?? Date.now() / 1000), [p.now]);
 
   const replay = useMemo(
     () => (rows && rows.length > 0 && now != null && p.chainSettled ? replayPolaris(rows, live, now) : null),

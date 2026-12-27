@@ -44,6 +44,11 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "sepolia/polaris/[market]/[id]": {
+    file: "components/protocol/polaris/position-page.tsx",
+    component: "CdpPage",
+    fixture: "/sepolia/polaris/usdp/2420?fixture=sample",
+  },
   "ethereum/liquity-v1/[wallet]": {
     file: "components/protocol/liquity-v1/position-page.tsx",
     component: "LiquityV1PositionPage",
@@ -166,7 +171,6 @@ const NOT_YET = [
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
-  "sepolia/polaris/[market]/[id]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",
   "sepolia/polaris/stability-pool/[market]/[id]",

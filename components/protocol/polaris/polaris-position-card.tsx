@@ -402,13 +402,6 @@ export function polarisOwnerWrap(v: PolarisPositionView): ((pill: ReactNode) => 
 /** What a Polaris page or listing hands the card. */
 interface PolarisPositionCardBase {
   v: PolarisPositionView;
-  /** The (i) pane's prose. */
-  explanation?: ReactNode;
-  /** Open the Explanation pane on first mount, and hear about every toggle.
-   *  The detail page passes a stored per-CDP flag through them
-   *  (hooks/usePolarisUiState.ts); the listing render passes neither. */
-  explanationDefaultOpen?: boolean;
-  onExplanationToggle?: (open: boolean) => void;
   /** The CDP's summed ledger (lib/polaris/economics.ts), for the stats that
    *  sum its touches. Absent on the listing. */
   lifetime?: PolarisLifetime | null;
@@ -466,9 +459,6 @@ function againstHoldingRow(
 export function polarisCardSlots({
   v,
   surface = "detail",
-  explanation,
-  explanationDefaultOpen,
-  onExplanationToggle,
   exports,
   lifetime,
   againstHolding,
@@ -705,7 +695,8 @@ export function polarisCardSlots({
     // A listing row whose recorded debt is none has no ratio to estimate.
     if (index && v.debt <= 0) heads.pop();
     // The rate the market charges, on a CDP whose debt accrues it.
-    const owesRecorded = index ? v.debt > 0 : (v.recordedDebt ?? 0) > 0;
+    // The page states the market's rate on any debt, one not recorded yet included.
+    const owesRecorded = (!index && (v.recordedDebt ?? 0) > 0) || ((index || detail) && v.debt > 0);
     if (owesRecorded)
       heads.push({
         id: "interest-rate",
@@ -758,11 +749,7 @@ export function polarisCardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
-    explainer: {
-      body: explanation ?? null,
-      defaultOpen: explanationDefaultOpen,
-      onToggle: onExplanationToggle,
-    },
+    explainer: { body: null },
     learnMore: polarisPositionModal(v.status),
     menu,
   };

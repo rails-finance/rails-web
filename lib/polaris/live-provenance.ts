@@ -294,6 +294,63 @@ export function liveMcrProv(defensive: boolean, market: PolarisMarket, board = f
   };
 }
 
+/** Where the 115% the liquidation check compares with was read, per market. */
+const liquidationRatioNote = (market: PolarisMarket): string =>
+  market === "usdp"
+    ? "the 115% in the USDp cdpManager's bytecode, where the liquidation check compares the ratio with it; MCR() answers the same at this block"
+    : "the GOLDp cdpManager's own MCR(); the bytecode check was read on the USDp market's manager";
+
+/** How far pETH can fall before the ratio reaches the line, and the price at
+ *  which it does (lib/polaris/liquidation-line.ts). */
+export function liquidationDropProv(
+  what: "drop" | "price",
+  market: PolarisMarket,
+  read: { icr: number; mcr: number; pethInDebt: number | null; block: number },
+): Provenance {
+  const stable = stableOf(market);
+  const inputs: Provenance["inputs"] = [
+    {
+      label: "minimum ratio",
+      value: `${formatExact(read.mcr * 100)}%`,
+      kind: "chain",
+      pclass: "state",
+      note: liquidationRatioNote(market),
+    },
+    {
+      label: "collateral ratio",
+      value: `${formatExact(read.icr * 100)}%`,
+      kind: "chain",
+      pclass: "state",
+      note: "getICR(id): the entire collateral at the market's price ÷ the entire debt, which counts the interest since the last event",
+    },
+  ];
+  return {
+    kind: "chain-derived",
+    pclass: "oracle",
+    verify: recompute("getICR(id) and MCR()"),
+    summary:
+      what === "drop"
+        ? `Liquidates on a drop of. How far the pETH price can fall from its price ${readAt(read.block)} before the collateral ratio reaches the minimum. The debt keeps building interest, which brings the line closer.`
+        : `Liquidates at. The pETH price, in ${stable}, at which the collateral ratio reaches the minimum, with the collateral and the debt as they are ${readAt(read.block)}.`,
+    contract: manager(market),
+    via: `${LANE_VIA} · getICR(id), MCR() @ ${readVia(read.block)}`,
+    formula: what === "drop" ? "1 − minimum ratio ÷ collateral ratio" : "price × minimum ratio ÷ collateral ratio",
+    inputs:
+      what === "price" && read.pethInDebt != null
+        ? [
+            {
+              label: "price",
+              value: `${formatExact(read.pethInDebt)} ${stable}`,
+              kind: "chain",
+              pclass: "oracle",
+              note: polarisFeedPriceNote(stable, read.block),
+            },
+            ...inputs,
+          ]
+        : inputs,
+  };
+}
+
 /** DEFENSIVE_MODE_MCR() — what opening a new position needs in defensive mode. */
 export function liveDefensiveMcrProv(market: PolarisMarket, board = false): Provenance {
   return {

@@ -68,6 +68,15 @@ const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
 const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
 const { ctokenEndedInLiquidation, ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
+const { PolarisFirstView } = await import("@/components/protocol/polaris/polaris-first-view");
+const { PolarisPositionNotice } = await import("@/components/protocol/polaris/polaris-position-notice");
+const { mergeChainAndSummary, viewFromChain, viewFromSummary } = await import(
+  "@/components/protocol/polaris/polaris-position-card"
+);
+const { polarisLifetime } = await import("@/lib/polaris/economics");
+const { readPolarisPageFixture } = await import("@/lib/polaris/position-page-fixture");
+const { buildPolarisTimeline } = await import("@/lib/sources/api/polaris-timeline");
+const { polarisSummaryFromEvents } = await import("@/lib/polaris/summary-from-events");
 const h = React.createElement;
 
 // A cToken replay of hand-set rows: each [ts, block, kind, supply, debt].
@@ -596,6 +605,33 @@ const morphoLedger = (read) =>
       ),
     ),
   );
+
+// The Polaris CDPs saved for the page's own fixtures, by name.
+const polaris = async (fixture, market, id, wait = false) => {
+  const saved = await readPolarisPageFixture(`scripts/fixtures/polaris-position-page/${fixture}.json`, market, id);
+  const { events } = buildPolarisTimeline(saved.rows, market, id, saved.totalEvents);
+  const chain = wait ? null : saved.chain;
+  const summary = polarisSummaryFromEvents(market, id, events);
+  const v = chain ? mergeChainAndSummary(viewFromChain(chain), summary) : viewFromSummary(summary);
+  // What the page's hook takes from the liquidation's row.
+  const seized = events.find((e) => Number(e.context.data.collSurplus) > 0);
+  if (seized) {
+    v.surplus = Number(seized.context.data.collSurplus);
+    v.surplusInfo = { ctx: seized.context.data.surplus, txHash: seized.txHash, blockNumber: seized.blockNumber };
+  }
+  const shared = { v, chain, chainSettled: !wait };
+  const view = draw(
+    h(PolarisFirstView, {
+      ...shared,
+      lifetime: polarisLifetime(events),
+      againstHolding: null,
+      span: null,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+  return { ...view, notice: draw(h(PolarisPositionNotice, { ...shared, late: false })).text };
+};
 
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
@@ -2316,6 +2352,13 @@ process.stdout.write(
     makerQuiet: notice(makerView(), 1.5),
     makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
     makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
+    polarisLive: await polaris("sample", "usdp", "2420"),
+    polarisWait: await polaris("sample", "usdp", "2420", true),
+    polarisUnread: await polaris("unread", "usdp", "2420"),
+    polarisBelow: await polaris("below", "usdp", "2420"),
+    polarisOther: await polaris("other-minimum", "usdp", "2420"),
+    polarisOwed: await polaris("owed", "usdp", "2420"),
+    polarisLiquidated: await polaris("liquidated", "usdp", "31477"),
     makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(
       makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),

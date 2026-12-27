@@ -326,7 +326,7 @@ const POSITIONS = [
       }),
   },
   {
-    // app/(app)/sepolia/polaris/[market]/[id]/position-view.tsx
+    // hooks/usePolarisCdp.ts
     id: "polaris",
     match: re(`/sepolia/polaris/([a-z]+)/(\\d+)`),
     routes: ([, market, cdpId]) =>

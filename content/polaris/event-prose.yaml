@@ -550,96 +550,30 @@ words:
   tip_live_reserve: |-
     The market's reserve divided by its debt, read at the head block; it sets the secondary interest rate and the market's defensive mode.
 
-# ── The position card's explanation (zone Z1): an unheaded lead, then bullets
-# under Holdings, Risk, Rate and History when two of them hold two or more
-# bullets. An open CDP reads: Holdings (what the collateral is worth, the
-# equity), Risk (the fall to the minimum, the market's mode), Rate, History
-# (the NFT's holder). A closed or liquidated CDP reads History only, from the
-# index. Read by positionWords / positionNodes (lib/polaris/event-templates.ts). ──
+# ── The position page's notice, under the overview. Read by positionNodes
+# (lib/polaris/position-nodes.tsx) in
+# components/protocol/polaris/polaris-position-notice.tsx. ──
 position_words:
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  # ── Leads ──
-  lead_holds: |-
-    This position holds {coll} pETH of collateral and owes {debt} {stable}.
-  lead_settles: |-
-    This position holds {coll} pETH of collateral and owes nothing at this block; its pending legs clear the recorded debt.
-  lead_owed: |-
-    This position holds {coll} pETH of collateral and is owed {owed} {stable}, which its next touch mints to the holder.
-  lead_no_debt: |-
-    This position holds {coll} pETH of collateral and has no debt.
-  lead_closed: |-
-    This position is closed and holds nothing now.
-  lead_liquidated: |-
-    This position was liquidated and holds nothing now.
-  # ── An open CDP ──
-  worth: |-
-    At the feed's price of {price} {stable} per pETH, the collateral is worth {worth} {stable}.
-  equity: |-
-    Less the debt, equity is {equity} {stable}: a valuation at this block that says nothing of profit.
-  equity_owed: |-
-    Plus the {stable} owed, equity is {equity} {stable}: a valuation at this block that says nothing of profit.
-  holding_ahead: |-
-    Compared with holding the pETH deposited, this position is {holding_gain} pETH better off ({holding_share}), its net {stable} at today's price.
-  holding_behind: |-
-    Compared with holding the pETH deposited, this position is {holding_gain} pETH worse off ({holding_share}), its net {stable} at today's price.
-  debt_sum: |-
-    The debt is {recorded} {stable} recorded at the last touch{legs} pending since.
-  debt_touch: |-
-    A touch is any transaction on the position; the next one writes the pending amounts into its figures.
-  sum_interest: |-
-    interest
-  sum_gain: |-
-    stability gain (from what the docs call the Health Rate)
-  sum_psm: |-
-    net PSM share (the peg-defence fees, in the docs)
-  drop: |-
-    pETH's price can fall {drop} before this position reaches the {mcr} minimum.
-  drop_far: |-
-    pETH's price would have to fall over 99% before this position reaches the {mcr} minimum.
   below: |-
-    It is below the {mcr} minimum, so anyone may liquidate it.
-  mode_normal: |-
-    The market is in normal mode; in defensive mode a new position would need {defensive} to open.
+    The collateral ratio is under the {mcr} minimum, so anyone can liquidate this position now.
   mode_defensive: |-
-    The market is in defensive mode, so borrowing, withdrawing and closing with debt are blocked and opening needs {defensive}.
-  rate: |-
-    Interest is a primary rate of {primary} plus a secondary rate of {secondary}, both set by the market.
-  rate_cost: |-
-    At the current {rate} rate, the debt recorded at the last touch costs about {cost} {stable} a year.
-  holder: |-
-    The position is an NFT held by the address on the card.
-  holder_one: |-
-    The position is an NFT held by the address on the card, after one transfer.
-  holder_many: |-
-    The position is an NFT held by the address on the card, after {transfers} transfers.
-  # ── A closed or liquidated CDP: its life, from the index ──
-  life_coll: |-
-    Over its life the holder deposited {deposited} pETH and withdrew {withdrawn} pETH.
-  life_coll_in: |-
-    Over its life the holder deposited {deposited} pETH.
-  life_coll_out: |-
-    Over its life the holder withdrew {withdrawn} pETH.
-  life_debt: |-
-    The holder borrowed {borrowed} {stable} and repaid {repaid} {stable}.
-  life_debt_in: |-
-    The holder borrowed {borrowed} {stable}.
-  life_debt_out: |-
-    The holder repaid {repaid} {stable}.
-  life_interest: |-
-    {interest} {stable} of interest was charged on the debt.
-  life_psm_in: |-
-    Its PSM shares, from the market's peg defence, added {psm_coll_in} pETH to the collateral and {psm_debt_in} {stable} to the debt.
-  life_psm_out: |-
-    Its PSM shares, from the market's peg defence, removed {psm_coll_out} pETH from the collateral and {psm_debt_out} {stable} from the debt.
-  life_liq: |-
-    The liquidation seized {seized} pETH and cleared {cleared} {stable} of debt.
+    Defensive mode is on: borrowing, withdrawing and closing with debt are blocked. A new position needs {defensive} to open.
+  owed: |-
+    Gains took the debt below zero. The next event mints {owed} {stable} to the holder.
+  unread: |-
+    The live read did not answer. The amounts leave out what has built up since the last event, on {last}.
+  late: |-
+    The live read came late. The amounts now include what has built up since the last event, to block {block}.
+  surplus_waiting: |-
+    The liquidation left {surplus} pETH, which the holder has not claimed yet.
+  surplus_claimed: |-
+    The holder claimed the {surplus} pETH the liquidation left on {claimed}, in {tx}.
+  surplus_claimed_all: |-
+    The holder claimed the {surplus} pETH the liquidation left on {claimed}, in {tx}, with the rest of their balance.
+  surplus_unread: |-
+    The liquidation left {surplus} pETH for the holder. {unread}
+  surplus_unread_claim: |-
+    Whether it was claimed has not been read yet.
 
 # ── Sentences more than one template says ──
 shared_sentences:

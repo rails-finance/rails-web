@@ -3,7 +3,7 @@
 // states and compares against is MCR (115%) in both modes, and 150% appears
 // only as what a new position needs to open in defensive mode. The floor line
 // (lib/polaris/ratio-format.ts) is tested directly; the card, the listing row,
-// the explanation, the markets view and the export render the defensive-market
+// the notice, the markets view and the export render the defensive-market
 // fixture (polaris-defensive.fixture.mjs) through polaris-defensive.render.mjs.
 // Run: npm test
 import test from "node:test";
@@ -83,13 +83,12 @@ test("the card and the listing row compare against MCR in defensive mode", () =>
   assert.doesNotMatch(R.card, /text-red-500[^>]*>130/);
 });
 
-test("the explanation: the liquidation line is 115%, and 150% is the open gate", () => {
-  const t = text(R.explanation);
-  assert.match(t, /before this position reaches the 115% minimum/);
-  assert.doesNotMatch(t, /anyone may liquidate it/);
+test("the notice: 150% is the open gate, and 130% is over the liquidation line", () => {
+  const t = text(R.notice);
+  assert.doesNotMatch(t, /anyone can liquidate/);
   assert.match(
     t,
-    /The market is in defensive mode, so borrowing, withdrawing and closing with debt are blocked and opening needs 150%/,
+    /Defensive mode is on: borrowing, withdrawing and closing with debt are blocked\. A new position needs 150% to open/,
   );
 });
 

@@ -280,7 +280,7 @@ const FAMILIES = {
       "lib/polaris/event-prose.ts",
       "lib/polaris/event-templates.ts",
       "components/protocol/polaris/polaris-event-explainer.tsx",
-      "components/protocol/polaris/polaris-position-explanation.tsx",
+      "components/protocol/polaris/polaris-position-notice.tsx",
       "components/protocol/polaris/polaris-sheet.ts",
       "components/protocol/polaris/polaris-event-header.tsx",
       "components/protocol/polaris/polaris-event-card.tsx",
@@ -289,7 +289,7 @@ const FAMILIES = {
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/polaris/polaris-position-explanation.tsx"],
+      readers: ["components/protocol/polaris/polaris-position-notice.tsx"],
     },
     faq: null,
     noProse: [

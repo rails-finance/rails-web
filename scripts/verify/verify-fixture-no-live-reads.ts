@@ -51,6 +51,7 @@ import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixtur
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { ASSET_PAGE_FIXTURE_NAMES } from "../../lib/api/asset-page-fixture";
+import { POLARIS_PAGE_FIXTURE_NAMES } from "../../lib/polaris/position-page-fixture";
 import { FLUID_PAGE_FIXTURE_NAMES } from "../../lib/fluid/position-page-fixture";
 import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
@@ -264,6 +265,9 @@ const listed: FixturePage[] = [
     const { controller } = JSON.parse(readFileSync(file, "utf8"));
     return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
   }),
+  ...[...POLARIS_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("polaris", "polaris-position-page", n, "/sepolia/polaris", ["market", "id"]),
+  ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The Aave swap listings are not here: they read their sample through /api/.
   ...[...LIQUITY_V2_REDEEMER_FIXTURE_NAMES].flatMap(redeemerPages),
