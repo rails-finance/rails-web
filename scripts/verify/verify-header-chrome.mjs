@@ -326,6 +326,11 @@ console.log("[the site header as the page scrolls]");
 // at its size, the facehash going from 24px to 16px, until the timeline's
 // strip pushes the three off together. The profile control stays over them
 // and leaves with them. Nothing runs wider than the window at 320.
+// The panel the heading opens is a row of the stack too, last and 0 high until
+// it opens (anatomy H13.7), so it is read apart from the heading's own three.
+const HEADING_ROWS = "[data-heading-stack] [data-stack-row]:not([data-heading-part])";
+const PANEL_ROW = "[data-heading-stack] [data-stack-row][data-heading-part]";
+const SELECTORS = { headingRows: HEADING_ROWS, panelRow: PANEL_ROW };
 console.log("[the position heading and its stack]");
 {
   const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -334,7 +339,7 @@ console.log("[the position heading and its stack]");
     await p.goto(BASE + STICKY_PAGE, { waitUntil: "load" });
     await p.waitForSelector("[data-heading-what] [data-heading-protocol]", { timeout: 60000 }).catch(() => {});
     const read = () =>
-      p.evaluate(() => {
+      p.evaluate(({ headingRows, panelRow }) => {
         const box = (el) => {
           const r = el?.getBoundingClientRect();
           return r ? { top: Math.round(r.top), h: Math.round(r.height), right: Math.round(r.right) } : null;
@@ -344,7 +349,8 @@ console.log("[the position heading and its stack]");
         );
         const share = menus[0];
         return {
-          rows: [...document.querySelectorAll("[data-heading-stack] [data-stack-row]")].map(box),
+          rows: [...document.querySelectorAll(headingRows)].map(box),
+          panel: [...document.querySelectorAll(panelRow)].map(box),
           stack: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-stuck-h")),
           face: box(document.querySelector("[data-heading-face] :is(svg, img, a, span)"))?.h ?? null,
           profile: box(document.querySelector("[data-profile-corner]")),
@@ -358,20 +364,20 @@ console.log("[the position heading and its stack]");
           wide: document.documentElement.scrollWidth - window.innerWidth,
           width: window.innerWidth,
         };
-      });
+      }, SELECTORS);
     const rest = await read();
     // Past the heading, before the timeline's strip arrives.
-    await p.evaluate(() => {
-      const what = document.querySelector("[data-heading-stack] [data-stack-row]:last-child, [data-position-heading]");
-      if (what) window.scrollBy(0, what.getBoundingClientRect().bottom - 60);
-    });
+    await p.evaluate((rows) => {
+      const last = [...document.querySelectorAll(rows)].at(-1);
+      if (last) window.scrollBy(0, last.getBoundingClientRect().bottom - 60);
+    }, HEADING_ROWS);
     await p.waitForTimeout(600);
     const stuck = await read();
     await p.evaluate(() => window.scrollTo(0, 3000));
     await p.waitForTimeout(600);
     const gone = await read();
     const docked = await p.evaluate(() => document.documentElement.hasAttribute("data-pane-docked"));
-    console.log("   ", width, JSON.stringify({ rest, stuck, gone: gone.rows, docked }));
+    console.log("   ", width, JSON.stringify({ rest, stuck, gone: [...gone.rows, ...gone.panel], docked }));
     const at = `position heading @${width}`;
     check(rest.who, `${at}: the wallet row holds the address menu`);
     check(rest.protocol === "compound-v2", `${at}: the protocol line names the explorer (${rest.protocol})`);
@@ -382,6 +388,10 @@ console.log("[the position heading and its stack]");
     check(rest.h1 === 1, `${at}: one h1 (${rest.h1})`);
     check(rest.wide <= 0, `${at}: nothing wider than the window (${rest.wide}px over)`);
     check(rest.rows.length === 3, `${at}: three rows (${rest.rows.length})`);
+    check(
+      [rest, stuck].every((r) => r.panel.length === 1 && r.panel[0].h === 0),
+      `${at}: one panel row, 0 high at rest and scrolled while closed (${JSON.stringify([rest.panel, stuck.panel])})`,
+    );
     const [who, what, position] = stuck.rows;
     check(
       who?.top === 15 &&
@@ -407,8 +417,10 @@ console.log("[the position heading and its stack]");
       `${at}: scrolled, the profile control stays over the stack (${JSON.stringify(stuck.profile)})`,
     );
     check(
-      docked && gone.rows.every((row) => row.top + row.h <= 0) && gone.profile.top + gone.profile.h <= 0,
-      `${at}: the timeline's strip has pushed the stack and the profile control off (${JSON.stringify([...gone.rows, gone.profile])})`,
+      docked &&
+        [...gone.rows, ...gone.panel].every((row) => row.top + row.h <= 0) &&
+        gone.profile.top + gone.profile.h <= 0,
+      `${at}: the timeline's strip has pushed the stack and the profile control off (${JSON.stringify([...gone.rows, ...gone.panel, gone.profile])})`,
     );
   }
   await p.close();
@@ -428,27 +440,29 @@ console.log("[the heading on a page with no strip]");
     await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
     await p.evaluate(() => window.scrollTo(0, 300));
     await p.waitForTimeout(600);
-    const got = await p.evaluate(() => {
+    const got = await p.evaluate(({ headingRows, panelRow }) => {
       const foot = (el) => (el ? Math.round(el.getBoundingClientRect().bottom) : null);
       return {
         strip: !!document.querySelector("[data-pane-dock]"),
         scrolled: Math.round(window.scrollY),
         free: document.documentElement.hasAttribute("data-heading-free"),
-        rows: [...document.querySelectorAll("[data-heading-stack] [data-stack-row]")].map(foot),
+        rows: [...document.querySelectorAll(headingRows)].map(foot),
+        panel: [...document.querySelectorAll(panelRow)].map((el) => Math.round(el.getBoundingClientRect().height)),
         profile: foot(document.querySelector("[data-profile-corner]")),
         // What the page scrolls past its own foot.
         spare: document.documentElement.scrollHeight - Math.round(document.body.getBoundingClientRect().height),
       };
-    });
+    }, SELECTORS);
     const at = `a page with no strip @${width}`;
     check(
       !got.strip && got.scrolled === 300 && got.rows.length === 3,
       `${at}: scrolled 300px (${JSON.stringify(got)})`,
     );
+    check(got.panel.length === 1 && got.panel[0] === 0, `${at}: one panel row, 0 high while closed (${got.panel})`);
     if (width < 768) {
       check(got.free, `${at}: the heading does not stick`);
       check(
-        got.rows.every((y) => y <= 0) && got.profile <= 0,
+        got.rows.every((y) => y <= 0) && got.profile != null && got.profile <= 0,
         `${at}: the heading and the profile control have scrolled away (${got.rows}, ${got.profile})`,
       );
       check(got.spare <= 1, `${at}: no room is left under the page (${got.spare}px)`);
@@ -458,6 +472,182 @@ console.log("[the heading on a page with no strip]");
         `${at}: the heading and the profile control stay (${got.rows}, ${got.profile})`,
       );
   }
+  await p.close();
+}
+
+// ── What the heading opens stands over every row ──
+// Each row is a layer of its own, so a menu opened from one could pass under the
+// next. Every point of an open menu is the menu, at rest and stuck.
+// The wallet page's heading is the same stack, larger at rest.
+const WALLET_PAGE = `/wallet/0x${"2a".repeat(20)}?fixture=sample`;
+console.log("[the wallet page's heading at rest and stuck @1000]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
+  await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const read = () =>
+    p.evaluate(() => {
+      const face = [...document.querySelectorAll("[data-heading-face] svg")].find((e) => e.checkVisibility());
+      const name = document.querySelector("[data-wallet-heading] h1");
+      const mid = (e) => {
+        const r = e.getBoundingClientRect();
+        return Math.round(r.top + r.height / 2);
+      };
+      return {
+        face: Math.round(face.getBoundingClientRect().width),
+        name: Math.round(parseFloat(getComputedStyle(name).fontSize)),
+        level: [face, name, document.querySelector("[data-profile-corner] button")].map(mid),
+      };
+    });
+  const rest = await read();
+  await p.evaluate(() => window.scrollTo(0, 400));
+  await p.waitForTimeout(400);
+  const stuck = await read();
+  check(
+    rest.face === 40 && rest.name === 20,
+    `at rest the facehash is 40px and the name 20px (${JSON.stringify(rest)})`,
+  );
+  check(
+    stuck.face === 16 && stuck.name === 13,
+    `stuck, they are the position heading's, 16px and 13px (${JSON.stringify(stuck)})`,
+  );
+  check(
+    Math.max(...stuck.level) - Math.min(...stuck.level) <= 1,
+    `the facehash, the name and the user button stand level (${stuck.level.join(", ")})`,
+  );
+  await p.close();
+}
+
+console.log("[the heading's menus over its rows]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  const ADDRESS = { "the address": "[data-wallet-address-trigger]" };
+  const PROFILE = { "the profile control": "[data-profile-corner] button" };
+  const PAGES = [
+    [
+      "a position page",
+      NO_STRIP_PAGE,
+      { ...ADDRESS, "the share button": "[data-position-heading-menu] button", ...PROFILE },
+    ],
+    ["the wallet page", WALLET_PAGE, { ...ADDRESS, "the share button": "[data-wallet-share]", ...PROFILE }],
+    [
+      "the wallet page, one protocol chosen",
+      `${WALLET_PAGE}&protocol=liquity-v2`,
+      { ...ADDRESS, "the protocol": "[data-wallet-protocol-menu] button" },
+    ],
+  ];
+  for (const [which, href, openers] of PAGES)
+    for (const width of [768, 1000, 1440])
+      for (const y of [0, 200]) {
+        await p.setViewportSize({ width, height: 800 });
+        await p.goto(BASE + href, { waitUntil: "load" });
+        await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+        await p.waitForTimeout(1500);
+        await p.evaluate((to) => window.scrollTo(0, to), y);
+        await p.waitForTimeout(400);
+        for (const [name, opener] of Object.entries(openers)) {
+          const box = await p.locator(opener).first().boundingBox();
+          await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          await p.waitForTimeout(500);
+          // The pointer on another row: a row under the pointer rises too.
+          await p.mouse.move(60, y ? 55 : 140);
+          await p.waitForTimeout(150);
+          const got = await p.evaluate(() => {
+            const open = [...document.querySelectorAll('[role="menu"], [data-profile-menu]')].find(
+              (e) => e.offsetHeight,
+            );
+            if (!open) return null;
+            const r = open.getBoundingClientRect();
+            const under = [];
+            for (let i = 1; i < 12; i++)
+              for (let j = 1; j < 16; j++) {
+                const at = [r.left + (r.width * i) / 12, r.top + (r.height * j) / 16];
+                if (at[1] < innerHeight && !open.contains(document.elementFromPoint(...at)))
+                  under.push(at.map(Math.round));
+              }
+            return under;
+          });
+          check(
+            got != null && got.length === 0,
+            `${which}, ${name}'s menu @${width}, scrolled ${y}px: every point of it is the menu (${got == null ? "not open" : `${got.length} covered${got.length ? `, first at ${got[0]}` : ""}`})`,
+          );
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(400);
+        }
+      }
+  await p.close();
+}
+
+// ── The panel closes behind the reader ──
+console.log("[the heading's panel left by Tab, and a sheet by widening]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
+  await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const opener = p.locator("[data-wallet-address-trigger]");
+  const panel = p.locator("[data-address-panel]");
+  await opener.focus();
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(500);
+  const rows = await panel.locator('[role="menuitem"]').count();
+  check(rows > 0, `Enter on the address opens its panel (${rows} rows)`);
+  await panel.locator('[role="menuitem"]').last().focus();
+  await p.keyboard.press("Tab");
+  await p.waitForTimeout(500);
+  check((await panel.count()) === 0, "Tab past the panel's last row closes it");
+
+  const sheet = p.locator('[role="dialog"] [role="menu"]');
+  await p.setViewportSize({ width: 760, height: 800 });
+  await p.waitForTimeout(300);
+  await opener.click();
+  await p.waitForTimeout(500);
+  const opened = await sheet.count();
+  for (const width of [1000, 760]) {
+    await p.setViewportSize({ width, height: 800 });
+    await p.waitForTimeout(400);
+  }
+  check(
+    opened === 1 && (await sheet.count()) === 0,
+    `a sheet left open at 760px does not come back after 1000px (${opened} opened, ${await sheet.count()} after)`,
+  );
+  await p.close();
+}
+
+// ── The feedback button goes while the reader scrolls ──
+console.log("[the feedback button @1000, scrolling]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 500 } });
+  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
+  await p.waitForSelector("[data-feedback-button]", { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const shown = () =>
+    p.evaluate(() => Number(getComputedStyle(document.querySelector("[data-feedback-button]")).opacity));
+  await p.mouse.move(600, 300);
+  for (const [way, by] of [
+    ["down", 60],
+    ["up", -60],
+  ]) {
+    await p.mouse.wheel(0, by);
+    await p.waitForTimeout(350);
+    await p.mouse.wheel(0, by);
+    await p.waitForTimeout(350);
+    const during = await shown();
+    await p.waitForTimeout(1100);
+    const after = await shown();
+    check(
+      during === 0 && after === 1,
+      `it is out of sight while the page scrolls ${way} (${during}), and back once still (${after})`,
+    );
+  }
+  await p.evaluate(() => window.scrollBy({ top: 120, behavior: "smooth" }));
+  await p.waitForTimeout(250);
+  check((await shown()) === 1, "it stays where the page scrolls by itself");
+  await p.locator("[data-feedback-button]").focus();
+  await p.mouse.wheel(0, -60);
+  await p.waitForTimeout(350);
+  check((await shown()) === 1, "it stays while it has focus");
   await p.close();
 }
 

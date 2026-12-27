@@ -1,0 +1,852 @@
+{
+  "_note": "A wallet's answers as the page read them on 27 Dec 2026, its address and transaction hashes made up.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [
+      {
+        "chain": 1,
+        "family": "aave-v3",
+        "familyName": "Aave V3",
+        "market": "Core",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "status": "closed",
+        "card": {
+          "kind": "aave-v3",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "market": "core",
+            "status": "closed",
+            "chainHfStale": true,
+            "supplyAssetCount": 0,
+            "debtAssetCount": 0,
+            "dominantSupplySymbol": null,
+            "dominantSupplyAddress": null,
+            "dominantDebtSymbol": null,
+            "dominantDebtAddress": null,
+            "lastActivityAt": 1747386299,
+            "lastBlockNumber": 22494630,
+            "latestEventBlock": null,
+            "lastTxHash": "0x0101010101010101010101010101010101010101010101010101010101010101",
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "txCount": 6,
+            "ensName": null,
+            "supplyUsd": null,
+            "debtUsd": null,
+            "chainBlock": null,
+            "chainReadAt": null,
+            "reserves": [],
+            "peakReserves": [
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "2020740617988",
+                "debtBalanceRaw": "0",
+                "balanceSource": "replayed",
+                "lt": 0.78,
+                "usdPrice": null
+              }
+            ],
+            "peakWithheld": false,
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 0.99976036
+            },
+            "priceBlock": 26723894
+          }
+        },
+        "usdSource": "Aave V3 Core oracle",
+        "usdOwnOracle": false,
+        "headRead": "none",
+        "history": {
+          "closedAt": 1747386299,
+          "txCount": 6,
+          "size": "2M USDC",
+          "sizeNote": "peak"
+        },
+        "kind": "deposits"
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Trove",
+        "positionId": "WETH:102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "href": "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2",
+          "row": {
+            "id": "102247037494986730506041632222868001124387697185626929998095238518734059870154",
+            "debt": {
+              "peak": 1067720.63,
+              "current": 287963.5,
+              "peakRaw": "1067720629947836580759491",
+              "currentRaw": "287963500256345523144525"
+            },
+            "batch": {
+              "manager": null,
+              "isMember": false,
+              "interestRate": 0,
+              "managementFee": 0
+            },
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "metrics": {
+              "interestRate": 4.12,
+              "collateralRatio": 354.40052320408694
+            },
+            "activity": {
+              "createdAt": 1747653083,
+              "lifetimeDays": 563,
+              "lastActivityAt": 1796370467,
+              "redemptionCount": 134,
+              "transactionCount": "149"
+            },
+            "isZombie": false,
+            "ownerEns": null,
+            "assetType": "BOLD",
+            "lastOwner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateral": {
+              "amount": 660.28,
+              "symbol": "WETH",
+              "valueUsd": 1020544.1515452908,
+              "amountRaw": "660277137183731377026",
+              "peakAmount": 900,
+              "peakAmountRaw": "900000000000000000000"
+            },
+            "protocolId": "liquity-v2",
+            "collateralType": "WETH"
+          },
+          "prices": {
+            "weth": 1607.02677233,
+            "reth": 1881.3700607393218,
+            "wsteth": 2012.5576268156165
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26555393,
+        "readAt": 1798401578,
+        "kind": "troves",
+        "collateralUsd": 1061087.6372340524,
+        "debtUsd": 287963.5,
+        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdOwnOracle": true,
+        "buffer": 0.701476259938622,
+        "riskFigure": {
+          "value": "368.5% CR",
+          "label": "liquidates below 110%"
+        },
+        "liquidatable": false,
+        "debtRate": 0.0412,
+        "shutdown": null
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "rETH Stability Pool",
+        "positionId": "rETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/rETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "rETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "32045650453895847973021",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "954349546104152026979",
+            "yield_gain_raw": "2374220057614337258219",
+            "yield_claimed_raw": "2374220057614337258219",
+            "coll_gain_raw": "413041856639314107",
+            "coll_claimed_raw": "413041856639314107",
+            "first_block": "22516731",
+            "first_timestamp": "1747654355",
+            "last_block": "25200861",
+            "last_timestamp": "1780055759",
+            "last_tx_hash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "rETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "31423578828854599773446",
+            "recordedRaw": "32045650453895847973021",
+            "collGainRaw": "426141525020378561",
+            "stashRaw": "0",
+            "yieldGainRaw": "3647876360404940923919",
+            "priceRaw": "1881370060739321700866",
+            "priceStale": false,
+            "totalDepositsRaw": "3386029664222321414725208"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 32225.308735665734,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 rETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 31423.5788288546,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "rETH gain",
+            "usd": 801.7299068111367,
+            "pclass": "oracle",
+            "source": "the Liquity V2 rETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "wstETH Stability Pool",
+        "positionId": "wstETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/wstETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "wstETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "27237288511232770198032",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "5762711488767229801968",
+            "yield_gain_raw": "1594459710772901139851",
+            "yield_claimed_raw": "1594459710772901139851",
+            "coll_gain_raw": "1632975430163292970",
+            "coll_claimed_raw": "1632975430163292970",
+            "first_block": "22516728",
+            "first_timestamp": "1747654319",
+            "last_block": "25200856",
+            "last_timestamp": "1780055699",
+            "last_tx_hash": "0x0303030303030303030303030303030303030303030303030303030303030303",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "wstETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "26642861085266811999668",
+            "recordedRaw": "27237288511232770198032",
+            "collGainRaw": "329876877301552746",
+            "stashRaw": "0",
+            "yieldGainRaw": "2365474576992185852032",
+            "priceRaw": "2012557626815616646002",
+            "priceStale": false,
+            "totalDepositsRaw": "4680656551058816568186241"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 27306.757310590172,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 wstETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 26642.861085266813,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "wstETH gain",
+            "usd": 663.8962253233594,
+            "pclass": "oracle",
+            "source": "the Liquity V2 wstETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v2",
+        "familyName": "Liquity V2",
+        "market": "WETH Stability Pool",
+        "positionId": "WETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v2/stability-pool/WETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v2-deposit",
+          "row": {
+            "collateral_type": "WETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "deposit_raw": "26208138558340601594737",
+            "stash_raw": "0",
+            "deposited_raw": "33000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "6791861441659398405263",
+            "yield_gain_raw": "1519370299759011855338",
+            "yield_claimed_raw": "1519370299759011855338",
+            "coll_gain_raw": "3089651849792813694",
+            "coll_claimed_raw": "3089651849792813694",
+            "first_block": "22516680",
+            "first_timestamp": "1747653731",
+            "last_block": "25200850",
+            "last_timestamp": "1780055627",
+            "last_tx_hash": "0x0404040404040404040404040404040404040404040404040404040404040404",
+            "op_count": 2,
+            "tx_count": 2
+          },
+          "head": {
+            "branch": "WETH",
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723907,
+            "blockTimestamp": 1798401575,
+            "compoundedRaw": "2706707564039380131650",
+            "recordedRaw": "26208138558340601594737",
+            "collGainRaw": "18325757529896044178",
+            "stashRaw": "0",
+            "yieldGainRaw": "615759909155058629500",
+            "priceRaw": "1607026772330000000000",
+            "priceStale": false,
+            "totalDepositsRaw": "4629362121466632513458515"
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723907,
+        "readAt": 1798401578,
+        "kind": "deposits",
+        "shutdown": null,
+        "collateralUsd": 32156.690537810417,
+        "debtUsd": 0,
+        "usdSource": "BOLD's $1 face and the Liquity V2 WETH PriceFeed's fetchPrice at block 26,723,907",
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 2706.70756403938,
+            "pclass": "state",
+            "source": "BOLD's $1 face"
+          },
+          {
+            "label": "WETH gain",
+            "usd": 29449.982973771035,
+            "pclass": "oracle",
+            "source": "the Liquity V2 WETH PriceFeed's fetchPrice at block 26,723,907"
+          }
+        ],
+        "usdOwnOracle": true
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "market": "Trove",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1",
+        "status": "closed",
+        "card": {
+          "kind": "liquity-v1",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "epoch": 1,
+            "status": "closed",
+            "collateral": 0,
+            "debt": 0,
+            "collateralRaw": "0",
+            "debtRaw": "0",
+            "peakCollateral": 2,
+            "peakDebt": 2009.0000046827429,
+            "lastActivityAt": 1687954775,
+            "lastBlockNumber": 17577773,
+            "lastTxHash": "0x0505050505050505050505050505050505050505050505050505050505050505",
+            "txCount": 2,
+            "liquidationCount": 0,
+            "redemptionCount": 0,
+            "closedByRedemption": false
+          }
+        },
+        "headRead": "none",
+        "readAtBlock": 17577773,
+        "history": {
+          "closedAt": 1687954775,
+          "txCount": 2,
+          "size": "2 ETH / 2K LUSD",
+          "sizeNote": "peak"
+        },
+        "kind": "troves"
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "market": "Stability Pool",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "liquity-v1-deposit",
+          "row": {
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "front_end": "0x30e5d10dc30a0ce2545a4dbe8de4fcba590062c5",
+            "deposit_raw": "0",
+            "deposited_raw": "1473907820855727665875158",
+            "withdrawn_raw": "1366978188993779736287485",
+            "burned_raw": "106929631861947929587673",
+            "eth_gain_raw": "40970894632631141160",
+            "lqty_gain_raw": "83311480122255494811197",
+            "first_block": "15372209",
+            "first_timestamp": "1660924484",
+            "last_block": "21678576",
+            "last_timestamp": "1737531431",
+            "last_tx_hash": "0x0606060606060606060606060606060606060606060606060606060606060606",
+            "op_count": 9,
+            "tx_count": 9
+          }
+        },
+        "headRead": "none",
+        "readAtBlock": 21678576,
+        "kind": "deposits",
+        "history": {
+          "closedAt": 1737531431,
+          "openedAt": 1660924484,
+          "txCount": 9,
+          "size": "1.5M LUSD",
+          "sizeNote": "deposited in all"
+        }
+      },
+      {
+        "chain": 1,
+        "family": "vaults",
+        "familyName": "Yearn V3 vaults",
+        "vault": "yearn",
+        "market": "yvFlexUSDC",
+        "positionId": "0x863687e4e9751b57f38b4b0eba04744c72d0f7b8-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/yearn/vaults/0x863687e4e9751b57f38b4b0eba04744c72d0f7b8/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "vault",
+          "row": {
+            "chainId": 1,
+            "vault": "0x863687e4e9751b57f38b4b0eba04744c72d0f7b8",
+            "holder": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "family": "yearn-v3",
+            "symbol": "yvFlexUSDC",
+            "shareDecimals": 6,
+            "census": {
+              "block": 26721832,
+              "balance": "99120582094",
+              "live": true,
+              "transferCount": 1,
+              "firstBlock": 25753872,
+              "lastBlock": 25753872,
+              "shape": "safe",
+              "shapeDetail": {
+                "version": "1.1.1",
+                "codeSize": 170,
+                "evidence": "storage slot 0",
+                "singleton": "0x34cfac646f301356faa8b21e94227e3583fe3f5f",
+                "classifiedBlock": 26721832
+              },
+              "sharePpm": "90014.102812",
+              "loadedAt": "2026-12-27T13:12:09.931Z"
+            },
+            "live": null,
+            "asset": {
+              "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "symbol": "USDC",
+              "decimals": 6
+            },
+            "firstSeenAt": 1786717691,
+            "lastActivityAt": 1786717691,
+            "value": {
+              "usdE8": "10139630000355",
+              "pricedBlock": 26721832,
+              "oracle": "0x54586be62e3c3580375ae3723c145253060ca0c2",
+              "pricedAsset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "oraclePriceE8": "99987204",
+              "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "assetSymbol": "USDC",
+              "assetDecimals": 6,
+              "shareUnitAssets": "1023090",
+              "underlyingUnitAssets": null,
+              "underlyingDecimals": null
+            }
+          },
+          "lane": "census"
+        },
+        "headRead": "stored",
+        "readAtBlock": 26721832,
+        "readAt": 1798376519,
+        "kind": "deposits",
+        "collateralUsd": 101396.30000355,
+        "usdSource": "the Aave V3 oracle at census block 26,721,832"
+      },
+      {
+        "chain": 1,
+        "family": "vaults",
+        "familyName": "MetaMorpho vaults",
+        "vault": "morpho",
+        "market": "BOLDCS",
+        "positionId": "0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/vaults/0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "vault",
+          "row": {
+            "chainId": 1,
+            "vault": "0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a",
+            "holder": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "family": "morpho",
+            "symbol": "BOLDCS",
+            "shareDecimals": 18,
+            "census": {
+              "block": 23974657,
+              "balance": "0",
+              "live": false,
+              "transferCount": 15,
+              "firstBlock": 22873560,
+              "lastBlock": 23974657,
+              "shape": "safe",
+              "shapeDetail": {
+                "codeSize": 170
+              },
+              "sharePpm": null
+            },
+            "live": null,
+            "asset": null,
+            "firstSeenAt": null,
+            "lastActivityAt": null,
+            "value": {
+              "usdE8": null,
+              "pricedBlock": null,
+              "oracle": null,
+              "pricedAsset": null,
+              "oraclePriceE8": null,
+              "asset": null,
+              "assetSymbol": "BOLD",
+              "assetDecimals": null,
+              "shareUnitAssets": null,
+              "underlyingUnitAssets": null,
+              "underlyingDecimals": null
+            }
+          },
+          "lane": "stored"
+        },
+        "headRead": "none",
+        "readAtBlock": 23974657,
+        "history": {},
+        "kind": "deposits"
+      }
+    ],
+    "families": [
+      {
+        "id": "aave-v3",
+        "name": "Aave V3",
+        "chain": 1,
+        "positions": 1,
+        "open": 0,
+        "headRead": "none",
+        "ms": 19,
+        "reads": 0
+      },
+      {
+        "id": "liquity-v2",
+        "name": "Liquity V2",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 19,
+        "reads": 1
+      },
+      {
+        "id": "liquity-v2-sp",
+        "name": "Liquity V2",
+        "chain": 1,
+        "positions": 3,
+        "open": 3,
+        "headRead": "read",
+        "ms": 182,
+        "reads": 3
+      },
+      {
+        "id": "liquity-v1",
+        "name": "Liquity V1",
+        "chain": 1,
+        "positions": 1,
+        "open": 0,
+        "headRead": "none",
+        "ms": 1,
+        "reads": 0
+      },
+      {
+        "id": "liquity-v1-sp",
+        "name": "Liquity V1",
+        "chain": 1,
+        "positions": 1,
+        "open": 0,
+        "headRead": "none",
+        "ms": 1,
+        "reads": 0
+      },
+      {
+        "id": "vaults",
+        "name": "Vault shares",
+        "chain": 1,
+        "positions": 2,
+        "open": 1,
+        "headRead": "stored",
+        "ms": 20,
+        "reads": 2
+      }
+    ],
+    "total": 9,
+    "readAt": 1798401578,
+    "serverMs": 12,
+    "ms": 312,
+    "held": [
+      {
+        "slug": "aave-v3",
+        "name": "Aave V3",
+        "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "liquity-v2",
+        "name": "Liquity V2",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "liquity-v1",
+        "name": "Liquity V1",
+        "positions": 2,
+        "testnet": false
+      },
+      {
+        "slug": "vaults",
+        "name": "Vault shares",
+        "positions": 2,
+        "testnet": false
+      }
+    ],
+    "trail": [
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "vaults",
+        "positionId": "0x863687e4e9751b57f38b4b0eba04744c72d0f7b8-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/yearn/vaults/0x863687e4e9751b57f38b4b0eba04744c72d0f7b8/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "yvFlexUSDC",
+        "asset": "USDC",
+        "assetAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "vault": "yearn"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:core",
+        "status": "closed",
+        "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=core",
+        "market": "Core"
+      },
+      {
+        "chain": "ethereum",
+        "family": "vaults",
+        "positionId": "0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/morpho/vaults/0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "BOLDCS",
+        "asset": "BOLD",
+        "assetAddress": "0x6440f144b7e50d6a8439336510312d2f54beb01d",
+        "vault": "morpho"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "status": "closed",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "rETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/rETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "rETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "wstETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/wstETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "WETH:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/stability-pool/WETH/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WETH"
+      }
+    ]
+  },
+  "cow": {
+    "summary": {
+      "trades": 239,
+      "firstBlock": 15372118,
+      "firstTimestamp": 1660923245,
+      "lastBlock": 26492662,
+      "lastTimestamp": 1795615319
+    },
+    "asOf": {
+      "block": 26723907,
+      "source": "sieve-checkpoint"
+    }
+  },
+  "liquidity": {
+    "positions": [
+      {
+        "chain": 1,
+        "family": "uniswap-v3",
+        "familyName": "Uniswap V3",
+        "market": "BOLD / USDC",
+        "positionId": "v3:991911",
+        "href": "/ethereum/uniswap-v3/position/991911",
+        "status": "open",
+        "card": {
+          "kind": "uniswap",
+          "protocol": "uniswap",
+          "read": {
+            "version": "v3",
+            "id": "991911",
+            "token0": {
+              "address": "0x6440f144b7e50D6a8439336510312d2F54beB01D",
+              "symbol": "BOLD",
+              "decimals": 18
+            },
+            "token1": {
+              "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+              "symbol": "USDC",
+              "decimals": 6
+            },
+            "fee": 500,
+            "liquidity": "72898267432723146030",
+            "pool": "0x1E4DBb639eBBF725fd243A6190dF5440eE38740E",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "tickLower": -276520,
+            "tickUpper": -276130,
+            "tickSpacing": null,
+            "hooks": null,
+            "hasSubscriber": false,
+            "now": {
+              "sqrtPriceX96": "79768154690893867828262",
+              "tick": -276189,
+              "activeLiquidity": "72898267432723146030",
+              "feeGrowthGlobal0X128": "36265429084543895073145568390480246306421",
+              "feeGrowthGlobal1X128": "37280053043268566019237468733",
+              "feeGrowthInside0X128": "36265429084543895073145568390480246306421",
+              "feeGrowthInside1X128": "37280053043268566019237468733",
+              "positionFeeGrowthInside0LastX128": "26956892021700386581242655004828235562866",
+              "positionFeeGrowthInside1LastX128": "27026969720815713717902335282",
+              "tokensOwed0": "0",
+              "tokensOwed1": "0",
+              "balance0": "212403365171851642544135",
+              "balance1": "1209832664106",
+              "protocolFee": 68,
+              "lpFee": 500
+            },
+            "chainId": 1,
+            "head": {
+              "block": 26723888,
+              "time": 1798401347
+            },
+            "then": {
+              "block": 26723888,
+              "time": 1798401347
+            },
+            "provider": "",
+            "past": null,
+            "opened": null,
+            "daily": [],
+            "history": null
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723888,
+        "readAt": 1798401347
+      }
+    ],
+    "sources": [
+      {
+        "key": "uniswap:1",
+        "what": "Uniswap V3 and V4 on Ethereum",
+        "chainId": 1,
+        "name": "Uniswap V3 and V4",
+        "chainName": "Ethereum",
+        "href": "/ethereum/uniswap-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 1,
+        "drawn": 1,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      },
+      {
+        "key": "balancer:1",
+        "what": "Balancer V3 on Ethereum",
+        "chainId": 1,
+        "name": "Balancer V3",
+        "chainName": "Ethereum",
+        "href": "/ethereum/balancer-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 0,
+        "drawn": 0,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      }
+    ],
+    "ms": 7
+  }
+}

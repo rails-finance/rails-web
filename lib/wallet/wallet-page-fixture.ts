@@ -1,0 +1,47 @@
+// The wallet page's fixture switch, a dev aid: `?fixture=<name>` reads
+// scripts/fixtures/wallet-page/<name>.json in place of the page's reads, on a
+// Vercel preview and in local dev only (`railFixturesAllowed`); any other
+// deployment, or a name not listed, reads the backend.
+
+import path from "node:path";
+import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
+import type { CowWalletEntry } from "../cow/types";
+import type { WalletLiquidity, WalletRead } from "./types";
+
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
+ *  opens each): `sample` holds nine positions over six explorers. */
+export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+
+/** The fixture file `name` names, or null. */
+export function walletPageFixturePath(name: string | null, env: RailFixtureEnv, cwd: string): string | null {
+  if (!name || !WALLET_PAGE_FIXTURE_NAMES.has(name) || !railFixturesAllowed(env)) return null;
+  return path.join(cwd, "scripts/fixtures/wallet-page", `${name}.json`);
+}
+
+export interface WalletPageFixture {
+  address: string;
+  ensName: string | null;
+  read: WalletRead;
+  cow: CowWalletEntry | null;
+  liquidity: WalletLiquidity | null;
+}
+
+/** The fixture's answers where they are this wallet's, narrowed to `protocol`
+ *  where one is chosen; null otherwise, or where the file cannot be read. */
+export async function readWalletPageFixture(
+  file: string,
+  address: string,
+  protocol?: string,
+): Promise<WalletPageFixture | null> {
+  try {
+    const { readFile } = await import("node:fs/promises");
+    const json = JSON.parse(await readFile(file, "utf8")) as WalletPageFixture;
+    if (json.address !== address) return null;
+    if (!protocol) return json;
+    const positions = json.read.positions.filter((p) => p.family === protocol);
+    return { ...json, cow: null, liquidity: null, read: { ...json.read, protocol, positions } };
+  } catch (err) {
+    console.error("wallet page fixture unreadable:", err);
+    return null;
+  }
+}

@@ -12,6 +12,9 @@
 // rows (`leading`) first, then the export shapes. The `event`, `panel` and
 // `view` menus draw the same trigger for an event card, a section and a
 // listing. Below sm these open as a sheet with each row full width.
+//
+// The heading's share button (`glyph`) opens a panel under the heading from
+// md (heading-panel.tsx), the rows in a column for each of `GROUPS`. Below md it is the sheet.
 
 import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
 import Link from "next/link";
@@ -29,6 +32,14 @@ import {
 } from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
+import {
+  HEADING_OPENER,
+  HEADING_SHEET_QUERY,
+  HeadingPanelMenu,
+  MENU_ROWS,
+  PanelGroup,
+  useHeadingPanels,
+} from "@/components/shared/heading-panel";
 
 /** The panel's least width (`min-w-[260px]`), px. */
 const PANEL_WIDTH = 260;
@@ -36,10 +47,35 @@ const PANEL_WIDTH = 260;
 /** The page's 16px edge: the least left edge a panel takes. */
 const EDGE_CLEAR = 16;
 
-/** The end of the heading's share menu, where its rows that open another page
- *  stand after everything that copies, links, saves or exports; null in any
- *  other menu, whose rows keep their order. */
-const PageRowsSlot = createContext<HTMLElement | null>(null);
+/** What a row of the share menu does. */
+export type MenuGroup = "copy" | "save" | "export" | "page";
+
+/** Where the share menu puts its rows, by what they do. In the sheet the rows
+ *  that open another page stand after the rest; in the panel every group has a
+ *  place, and what has none there is not drawn. Null in any other menu, whose
+ *  rows keep their order. */
+const RowPlaces = createContext<Partial<Record<MenuGroup, HTMLElement | null>> | null>(null);
+
+/** The panel's columns. */
+const GROUPS: { title: string; places: MenuGroup[] }[] = [
+  { title: "Copy", places: ["copy"] },
+  { title: "Save and export", places: ["save", "export"] },
+  { title: "Related", places: ["page"] },
+];
+
+/** One element per group, made as the button is first pressed: a row's place is
+ *  there before the row. */
+type SharePlaces = Record<MenuGroup, HTMLElement>;
+const sharePlaces = (): SharePlaces => {
+  const place = () => document.createElement("div");
+  return { copy: place(), save: place(), export: place(), page: place() };
+};
+
+/** A line of words among the rows, in its group's place. */
+export function MenuGroupNote({ group, children }: { group: MenuGroup; children: ReactNode }) {
+  const place = useContext(RowPlaces)?.[group];
+  return place ? createPortal(children, place) : children;
+}
 
 /** One row of the Tools menu: icon, title, one line of subtitle. With `href`
  *  the row is a link (`external` opens it in a new tab). `copied` marks a copy
@@ -59,6 +95,7 @@ export function ToolsMenuItem({
   offsite,
   checked,
   opensPage = href != null,
+  group = opensPage ? "page" : "copy",
 }: {
   icon: ReactNode;
   title: ReactNode;
@@ -82,14 +119,16 @@ export function ToolsMenuItem({
   /** A switch row (the Morpho roster's "Show all markets"): its state, drawn
    *  as `role="menuitemcheckbox"` with `aria-checked`. */
   checked?: boolean;
-  /** The row opens another page (`PageRowsSlot`): every row with `href`, and
+  /** The row opens another page (`RowPlaces`): every row with `href`, and
    *  one whose press opens a tab. */
   opensPage?: boolean;
+  /** Its column in the share panel, where it neither copies nor opens a page. */
+  group?: MenuGroup;
 }) {
-  const slot = useContext(PageRowsSlot);
-  const placed = (row: ReactNode) => (opensPage && slot ? createPortal(row, slot) : row);
+  const place = useContext(RowPlaces)?.[group];
+  const placed = (row: ReactNode) => (place ? createPortal(row, place) : row);
   const className =
-    "flex items-start gap-3 mx-1 my-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-[rgba(196,205,217,0.08)] dark:focus-visible:bg-[rgba(196,205,217,0.08)]";
+    "flex items-start gap-3 mx-1 my-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-[rgba(196,205,217,0.08)] dark:focus-visible:bg-[rgba(196,205,217,0.08)]";
   const tone = internal ? "text-[var(--text-link)]" : offsite ? "text-[var(--text-external)]" : null;
   const body = (
     <>
@@ -138,11 +177,7 @@ export function ToolsMenuItem({
 export function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
   const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
   if (!keys.includes(e.key)) return;
-  const items = [
-    ...e.currentTarget.querySelectorAll<HTMLElement>(
-      '[role="menuitem"]:not([disabled]):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([disabled]):not([aria-disabled="true"])',
-    ),
-  ];
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(MENU_ROWS)];
   if (items.length === 0) return;
   e.preventDefault();
   const at = items.indexOf(document.activeElement as HTMLElement);
@@ -153,7 +188,7 @@ export function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
         ? items.length - 1
         : e.key === "ArrowDown"
           ? (at + 1) % items.length
-          : (at - 1 + items.length) % items.length;
+          : (Math.max(at, 0) - 1 + items.length) % items.length;
   items[next]?.focus();
 }
 
@@ -220,7 +255,7 @@ export function ToolsMenu({
    *  row the reader may want to choose again. */
   children?: (close: () => void, closeToTrigger: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [shown, setOpen] = useState(false);
   // The heading's share button after a short name: its panel, hung from its right edge,
   // would run off the window's left edge, so it hangs from the left one.
   const [opensRight, setOpensRight] = useState(false);
@@ -234,11 +269,24 @@ export function ToolsMenu({
   const crumb = variant === "crumb";
   const card = variant === "card" || eventMenu || crumb;
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const sheet = card && isPhone;
-  const close = () => setOpen(false);
+  const belowPanel = useMediaQuery(HEADING_SHEET_QUERY);
+  // The heading's share button opens the heading's panel, which has its own keys
+  // and presses (heading-panel.tsx).
+  const panels = useHeadingPanels();
+  const sheet = card && (glyph || (crumb && panels) ? belowPanel : isPhone);
+  const inPanel = !!glyph && panels != null && !sheet;
+  // A sheet left open as the window widens to the panel does not come back.
+  useEffect(() => {
+    if (inPanel) setOpen(false);
+  }, [inPanel]);
+  const [places, setPlaces] = useState<SharePlaces | null>(null);
+  const open = inPanel ? panels.open === "share" : shown;
+  // Set by the press that opens the menu: a key's press shows where focus is.
+  const byKey = useRef(false);
+  const close = () => (inPanel ? panels.close() : setOpen(false));
   // Escape and the sheet's close hand focus back to the trigger.
   const closeToTrigger = () => {
-    setOpen(false);
+    close();
     triggerRef.current?.focus();
   };
 
@@ -248,7 +296,7 @@ export function ToolsMenu({
   useEffect(() => {
     // The sheet closes from its own scrim and Escape; its rows are portalled
     // outside `ref`, so the outside-press rule would shut it under a tap.
-    if (!open || sheet) return;
+    if (!open || sheet || inPanel) return;
     function handlePointer(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
@@ -263,35 +311,34 @@ export function ToolsMenu({
       document.removeEventListener("pointerdown", handlePointer);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open, sheet]);
+  }, [open, sheet, inPanel]);
 
-  // The first enabled row takes focus as the menu opens, so the arrows move
-  // from there; in the sheet, after the sheet has focused its panel. A row
-  // that is the page (aria-disabled) is passed over (ui-jobs 856).
+  // Focus goes into the menu as it opens, so the arrows move from there: to its
+  // first enabled row from a key's press, to the menu from a pointer's, which
+  // marks no row (Miles, 27 Dec 2026). In the sheet, after the sheet has focused
+  // its panel. A row that is the page (aria-disabled) is passed over (ui-jobs 856).
   useEffect(() => {
-    if (!open) return;
+    if (!open || inPanel) return;
     const t = window.setTimeout(() =>
-      menuRef.current
-        ?.querySelector<HTMLElement>(
-          '[role="menuitem"]:not([disabled]):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([disabled]):not([aria-disabled="true"])',
-        )
-        ?.focus({ preventScroll: true }),
+      (byKey.current ? menuRef.current?.querySelector<HTMLElement>(MENU_ROWS) : menuRef.current)?.focus({
+        preventScroll: true,
+      }),
     );
     return () => window.clearTimeout(t);
-  }, [open, sheet]);
+  }, [open, sheet, inPanel]);
 
   const rows = (
-    <PageRowsSlot.Provider value={glyph ? pageRows : null}>
+    <RowPlaces.Provider value={!glyph ? null : inPanel ? places : { page: pageRows }}>
       {leading?.(close)}
       {leading && children && <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" />}
       {children?.(close, closeToTrigger)}
-      {glyph && (
+      {glyph && !inPanel && (
         <div
           ref={setPageRows}
           className="before:mx-3 before:my-1 before:block before:border-t before:border-rb-300 before:content-[''] empty:hidden dark:before:border-rb-700"
         />
       )}
-    </PageRowsSlot.Provider>
+    </RowPlaces.Provider>
   );
   // Nothing to offer: no trigger.
   if (!leading && !children) return null;
@@ -313,11 +360,17 @@ export function ToolsMenu({
         <button
           ref={triggerRef}
           type="button"
-          onClick={() => {
+          onClick={(e) => {
+            byKey.current = e.detail === 0;
+            if (inPanel) {
+              setPlaces((p) => p ?? sharePlaces());
+              return panels.toggle("share", e.currentTarget, byKey.current);
+            }
             const right = triggerRef.current?.getBoundingClientRect().right;
             setOpensRight(!!glyph && right !== undefined && right - PANEL_WIDTH < EDGE_CLEAR);
             setOpen((v) => !v);
           }}
+          {...(inPanel ? HEADING_OPENER : {})}
           aria-expanded={open}
           aria-haspopup="menu"
           aria-current={crumb && current ? "page" : undefined}
@@ -351,7 +404,20 @@ export function ToolsMenu({
             (glyph ?? <EllipsisVertical className="h-4 w-4" aria-hidden="true" />)
           )}
         </button>
+        {inPanel && open && places && (
+          <HeadingPanelMenu label={name} data-share-panel="">
+            {GROUPS.map(({ title, places: held }) => (
+              <PanelGroup key={title} title={title} className="[&:not(:has([role^=menuitem]))]:hidden">
+                <div ref={(el) => held.forEach((p) => el?.append(places[p]))} />
+              </PanelGroup>
+            ))}
+            {/* The dividers and the sheet's first line, which the heading over the
+                  panel says. */}
+            <div className="hidden">{rows}</div>
+          </HeadingPanelMenu>
+        )}
         {open &&
+          !inPanel &&
           (sheet ? (
             <MobileSheet
               label={name}
@@ -365,9 +431,10 @@ export function ToolsMenu({
               <div
                 ref={menuRef}
                 role="menu"
+                tabIndex={-1}
                 aria-label={name}
                 onKeyDown={moveFocus}
-                className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)] [&_[role=menuitemcheckbox]]:min-h-11 [&_[role=menuitemcheckbox]]:w-[calc(100%-0.5rem)]"
+                className="-mx-4 focus:outline-none [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)] [&_[role=menuitemcheckbox]]:min-h-11 [&_[role=menuitemcheckbox]]:w-[calc(100%-0.5rem)]"
               >
                 {rows}
               </div>
@@ -375,8 +442,9 @@ export function ToolsMenu({
           ) : (
             <div
               ref={menuRef}
-              className={`overlay-panel absolute ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : `${opensRight ? "left-0" : "right-0"} overflow-hidden`} ${up ? "bottom-full mb-2" : "top-full mt-2"} z-[var(--z-dropdown)] min-w-[260px] py-1`}
+              className={`overlay-panel absolute focus:outline-none ${crumb ? "left-0 max-h-[70vh] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain" : `${opensRight ? "left-0" : "right-0"} overflow-hidden`} ${up ? "bottom-full mb-2" : "top-full mt-2"} z-[var(--z-dropdown)] min-w-[260px] py-1`}
               role="menu"
+              tabIndex={-1}
               aria-label={name}
               onKeyDown={moveFocus}
             >
@@ -394,7 +462,10 @@ export function ToolsMenu({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          byKey.current = e.detail === 0;
+          setOpen((v) => !v);
+        }}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={ariaLabel ? `Tools: ${ariaLabel}` : "Tools"}
@@ -420,8 +491,9 @@ export function ToolsMenu({
       {open && (
         <div
           ref={menuRef}
-          className="overlay-panel absolute right-0 top-full z-[var(--z-dropdown)] mt-2 min-w-[260px] overflow-hidden py-1"
+          className="overlay-panel absolute focus:outline-none right-0 top-full z-[var(--z-dropdown)] mt-2 min-w-[260px] overflow-hidden py-1"
           role="menu"
+          tabIndex={-1}
           onKeyDown={moveFocus}
         >
           {rows}

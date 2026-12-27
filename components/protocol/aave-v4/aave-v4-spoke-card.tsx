@@ -332,6 +332,9 @@ export interface AaveV4SpokeCardProps {
   spoke: AaveSpokeCardInfo;
   /** The card carries the (i) Explanation and its "?". */
   showInfo: boolean;
+  /** The position's read has settled: a card whose open or closed state is
+   *  not known says so. */
+  statusUnread?: boolean;
   /** A wallet pill beside the spoke name, for a selector whose page does not
    *  name the wallet above the card. */
   wallet?: string;
@@ -361,6 +364,7 @@ export interface AaveV4SpokeCardProps {
 export function useAaveV4SpokeCardSlots({
   spoke,
   showInfo,
+  statusUnread = false,
   wallet,
   owner = wallet,
   ensName,
@@ -466,7 +470,14 @@ export function useAaveV4SpokeCardSlots({
       menu,
       foot,
     };
-    // Open or closed is not known: the peaks alone, with no word for either.
+    // Open or closed is not known: the peaks, and the unread status in the
+    // outcome's place where the page asks for it.
+    if (openUnknown && statusUnread)
+      return {
+        ...common,
+        status: { word: "Status not read", tone: "muted" },
+        outcome: { label: "Status", word: "Not read" },
+      };
     if (openUnknown) return { ...common, status: null, lifecycle: false as const, panel: [[], []] };
     return {
       ...common,

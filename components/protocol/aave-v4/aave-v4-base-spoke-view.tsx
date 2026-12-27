@@ -231,6 +231,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             owner={wallet}
             externalActivity={externalActivity}
             riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
+            statusUnread={positionsLeg !== "pending"}
             exports={exports}
             pagePath={`${deployment.basePath}/spoke/${rawSpoke}/${wallet}`}
             foot={

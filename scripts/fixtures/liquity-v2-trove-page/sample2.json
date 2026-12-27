@@ -5,6 +5,175 @@
   "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
   "_queue": "made up: the lowest rate on the branch",
   "queue": { "debtInFront": 0, "trovesAhead": 0, "queueDebtTotal": 41250880.5, "lastZombieTroveId": "0" },
+  "_walletCounts": "Made up: the wallet's positions beside this Trove, for the address menu.",
+  "walletCounts": {
+    "address": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+    "positions": [
+      {
+        "chain": "ethereum",
+        "family": "liquity-v2",
+        "positionId": "weth:3699940815114150029457769178789936292520336494685621842487556598418101648892",
+        "status": "open",
+        "href": "/ethereum/liquity-v2/trove/WETH/3699940815114150029457769178789936292520336494685621842487556598418101648892",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v3",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:1",
+        "status": "open",
+        "href": "/ethereum/aave-v3/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "base",
+        "family": "aave-v3",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:2",
+        "status": "closed",
+        "href": "/base/aave-v3/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:3",
+        "status": "open",
+        "href": "/ethereum/aave-v4/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:4",
+        "status": "closed",
+        "href": "/ethereum/compound-v3/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:5",
+        "status": "open",
+        "href": "/ethereum/morpho/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "base",
+        "family": "morpho",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:6",
+        "status": "liquidated",
+        "href": "/base/morpho/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fluid",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:7",
+        "status": "open",
+        "href": "/ethereum/fluid/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "lido",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:8",
+        "status": "open",
+        "href": "/ethereum/lido/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "sky-savings",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:9",
+        "status": "open",
+        "href": "/ethereum/sky-savings/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "spark",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:10",
+        "status": "closed",
+        "href": "/ethereum/spark/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:11",
+        "status": "liquidated",
+        "href": "/ethereum/makerdao/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:12",
+        "status": "open",
+        "href": "/ethereum/frankencoin/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "llamalend",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:13",
+        "status": "closed",
+        "href": "/ethereum/llamalend/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "pendle",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:14",
+        "status": "open",
+        "href": "/ethereum/pendle/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "yearn",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:15",
+        "status": "open",
+        "href": "/ethereum/yearn/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "uniswap-v3",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:16",
+        "status": "closed",
+        "href": "/ethereum/uniswap-v3/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "uniswap-v4",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:17",
+        "status": "open",
+        "href": "/ethereum/uniswap-v4/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "base",
+        "family": "aerodrome",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:18",
+        "status": "open",
+        "href": "/base/aerodrome/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "base",
+        "family": "moonwell",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:19",
+        "status": "closed",
+        "href": "/base/moonwell/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "dolomite",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:20",
+        "status": "open",
+        "href": "/ethereum/dolomite/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      },
+      {
+        "chain": "ethereum",
+        "family": "maple",
+        "positionId": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877:21",
+        "status": "open",
+        "href": "/ethereum/maple/0x6d718a725bd39357cdb3d6bf6b36e1347d952877"
+      }
+    ],
+    "families": [],
+    "total": 22,
+    "open": 14,
+    "closed": 8,
+    "moved": 0,
+    "chains": ["base", "ethereum"],
+    "readAt": 1,
+    "ms": 1
+  },
   "troves": {
     "success": true,
     "data": [

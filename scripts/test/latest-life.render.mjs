@@ -188,6 +188,23 @@ const v4Open = (events, { total = null, served = null, chain = null, read = null
         .join(" ")
         .replace(/\s+/g, " ");
     })(),
+    // The same card where neither the read nor the events say open or closed.
+    unreadStatus: renderToStaticMarkup(
+      on(
+        h(() =>
+          h(PositionCard, {
+            slots: useAaveV4SpokeCardSlots({
+              spoke: { ...card, isClosed: false, openUnknown: true },
+              showInfo: true,
+              statusUnread: true,
+            }),
+          }),
+        ),
+      ),
+    )
+      .replace(/<style[\s\S]*?<\/style>/g, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " "),
     pending: slots.heads.filter((x) => x.pending).map((x) => x.id),
     share: share?.status ?? null,
     shareStats: share?.stats.map((s) => s.label),

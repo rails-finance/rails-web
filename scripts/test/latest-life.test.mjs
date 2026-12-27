@@ -87,6 +87,11 @@ test("Aave V4: with the lives not known, the index's status decides, and the eve
   words(v4.eventsFirst, "Liquidated");
 });
 
+test("Aave V4: a card whose open or closed state was not read says so in the outcome's place", () => {
+  assert.match(v4.open.emptied.unreadStatus, /Status Not read/);
+  assert.doesNotMatch(v4.open.emptied.unreadStatus, /Outcome|Closed|Liquidated/);
+});
+
 test("Aave V4: a position that holds money reads open with its prices out or failed", () => {
   const { pricesOut, pricesFailed, emptied, emptiedFailed } = v4.open;
   for (const s of [pricesOut, pricesFailed]) {

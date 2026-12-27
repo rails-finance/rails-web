@@ -50,7 +50,7 @@ const PARAM = "header";
 const WIDE = "(min-width: 768px)";
 
 /** The heading's root, which carries the compact flag. */
-const ROOT = "[data-position-wallet-row]";
+const ROOT = "[data-position-wallet-row], [data-wallet-heading]";
 
 /** The wallet group's row in the band. */
 const GROUP = "[data-header-stage]";
@@ -289,20 +289,28 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const head = r.closest<HTMLElement>(ROOT);
     let stack = 0;
+    let firstTop: number = HEADING_STACK.top;
+    let meeting = MEETING;
     /** Sets a style only where it changes, so the observer settles. */
     const put = (el: HTMLElement, name: string, value: string) => {
       if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
     };
     const measure = () => {
       const rows = [...r.querySelectorAll<HTMLElement>("[data-stack-row]")];
-      const heights = rows.map((row) => row.getBoundingClientRect().height);
+      // A row that shrinks as it sticks (`data-stack-lose`, px) keeps its box in
+      // the flow, and sticks half the loss higher.
+      const lost = rows.map((row) => (wide.matches ? Number(row.dataset.stackLose ?? 0) : 0));
+      const heights = rows.map((row, i) => row.getBoundingClientRect().height - lost[i]);
+      firstTop = HEADING_STACK.top - (lost[0] ?? 0) / 2;
+      meeting = lost[0] ? MEETING * 2 : MEETING;
       stack = HEADING_STACK.top + heights.reduce((a, b) => a + b, 0) + HEADING_STACK.bottom;
       let top: number = HEADING_STACK.top;
       // What the row before it (first the ground) left under itself.
       let lift = stack;
       rows.forEach((row, i) => {
-        const rest = stack - top - heights[i];
-        put(row, "--stack-top", `${top}px`);
+        const at = top - lost[i] / 2;
+        const rest = stack - at - heights[i] - lost[i];
+        put(row, "--stack-top", `${at}px`);
         put(row, "--stack-lift", `${lift}px`);
         put(row, "--stack-rest", `${rest}px`);
         top += heights[i];
@@ -311,8 +319,8 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       put(f, "--stack-lift", `${lift}px`);
       put(r, "--stack-h", `${stack}px`);
       const { left, right } = r.getBoundingClientRect();
-      put(g, "--stack-l", `${-left}px`);
-      put(g, "--stack-r", `${right - root.clientWidth}px`);
+      put(r, "--stack-l", `${-left}px`);
+      put(r, "--stack-r", `${right - root.clientWidth}px`);
       place();
     };
     let frame = 0;
@@ -335,7 +343,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       put(root, "--header-stuck-h", `${stack}px`);
       const first = r.querySelector<HTMLElement>("[data-stack-row]");
       if (first) {
-        const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - HEADING_STACK.top) / MEETING));
+        const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - firstTop) / meeting));
         put(r, "--stack-met", `${still.matches ? Math.floor(met + 0.02) : Number(met.toFixed(3))}`);
       }
       const from = f.getBoundingClientRect().top;

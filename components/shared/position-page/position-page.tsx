@@ -34,7 +34,6 @@ import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/s
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { PageCover, PageWaitStatus, usePageWait } from "@/components/shared/position-page/position-wait";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { LifeCount } from "@/lib/shared/life-count-store";
@@ -137,56 +136,53 @@ export function PositionPage({
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
-        {/* On a touch screen the heading's ⋯ carries the address's copy and save. */}
-        <WalletToolsInShare.Provider value={true}>
-          <PageBody heading={heading} still={still} bare={empty} count={lifeCountOf(timeline.tl)}>
-            {overview}
-            {notice}
-            {empty ? (
-              <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
-                <EmptyHistory retry={timeline.retryHistory} unread={unread} label={timeline.emptyLabel} />
-              </div>
-            ) : (
-              <ReadAfterContext.Provider value={flows?.after ?? null}>
-                <PaneStrip>
-                  {flows?.ask && <AskWhenShown ask={flows.ask} />}
-                  {flows && (
-                    <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
-                      <LifetimeFlowsPanel
-                        read={flows.read}
-                        again={flows.ask ?? flows.again}
-                        unread={flows.unread}
-                        noReload={flows.noReload}
-                        daysOnly={flows.timeline?.daysOnly != null}
-                        building={flows.building}
-                        explanation={flows.explanation}
-                        standing={flows.standing}
-                        totals={flows.totals}
-                        learnMore={flows.learnMore}
-                        outcome={flows.outcome}
-                        againstHolding={flows.againstHolding}
-                        scrubber={
-                          flows.timeline ? (
-                            <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} />
-                          ) : null
-                        }
-                      />
-                    </FlowsLevelsAskContext.Provider>
-                  )}
-                </PaneStrip>
-                <PaneSplit
-                  flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
-                  map={featureOn(map)}
-                  activity={featureOn(activity)}
-                  figureParts={figureTabs}
-                >
-                  {around ? around(list) : list}
-                </PaneSplit>
-              </ReadAfterContext.Provider>
-            )}
-          </PageBody>
-          {!still && <ProvInspectorLayer />}
-        </WalletToolsInShare.Provider>
+        <PageBody heading={heading} still={still} bare={empty} count={lifeCountOf(timeline.tl)}>
+          {overview}
+          {notice}
+          {empty ? (
+            <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
+              <EmptyHistory retry={timeline.retryHistory} unread={unread} label={timeline.emptyLabel} />
+            </div>
+          ) : (
+            <ReadAfterContext.Provider value={flows?.after ?? null}>
+              <PaneStrip>
+                {flows?.ask && <AskWhenShown ask={flows.ask} />}
+                {flows && (
+                  <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
+                    <LifetimeFlowsPanel
+                      read={flows.read}
+                      again={flows.ask ?? flows.again}
+                      unread={flows.unread}
+                      noReload={flows.noReload}
+                      daysOnly={flows.timeline?.daysOnly != null}
+                      building={flows.building}
+                      explanation={flows.explanation}
+                      standing={flows.standing}
+                      totals={flows.totals}
+                      learnMore={flows.learnMore}
+                      outcome={flows.outcome}
+                      againstHolding={flows.againstHolding}
+                      scrubber={
+                        flows.timeline ? (
+                          <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} />
+                        ) : null
+                      }
+                    />
+                  </FlowsLevelsAskContext.Provider>
+                )}
+              </PaneStrip>
+              <PaneSplit
+                flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
+                map={featureOn(map)}
+                activity={featureOn(activity)}
+                figureParts={figureTabs}
+              >
+                {around ? around(list) : list}
+              </PaneSplit>
+            </ReadAfterContext.Provider>
+          )}
+        </PageBody>
+        {!still && <ProvInspectorLayer />}
       </EventPaneRoot>
     </FlowFocusContext.Provider>
   );

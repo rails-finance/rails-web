@@ -3243,65 +3243,6 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   --one-band: var(--surface-raised);
 }
 
-/* A heading's tools (HOVER_TOOLS, lib/shared/ui-grammar.ts): on a screen
-   that can hover, unseen until their row is hovered or holds focus, then
-   each grows in, left to right; they leave together. */
-@media (hover: hover) {
-  [data-head-tools] > * {
-    opacity: 0;
-    scale: 0.85;
-    transition-property: opacity, scale, background-color;
-    transition-duration: 200ms;
-    transition-timing-function: ease-in;
-  }
-  .group\/head:hover [data-head-tools] > *,
-  .group\/head:focus-within [data-head-tools] > * {
-    opacity: 1;
-    scale: 1;
-    transition-duration: 160ms;
-    transition-timing-function: ease-out;
-  }
-  .group\/head:hover [data-head-tools] > :nth-child(2),
-  .group\/head:focus-within [data-head-tools] > :nth-child(2) {
-    transition-delay: 40ms;
-  }
-  .group\/head:hover [data-head-tools] > :nth-child(3),
-  .group\/head:focus-within [data-head-tools] > :nth-child(3) {
-    transition-delay: 80ms;
-  }
-  .group\/head:hover [data-head-tools] > :nth-child(n + 4),
-  .group\/head:focus-within [data-head-tools] > :nth-child(n + 4) {
-    transition-delay: 120ms;
-  }
-  /* One tool on its own (the map's round full-map button): the same
-     motion, shown while its group is hovered or holds focus. */
-  [data-hover-tool] {
-    opacity: 0;
-    scale: 0.85;
-    transition-property: opacity, scale, background-color;
-    transition-duration: 200ms;
-    transition-timing-function: ease-in;
-  }
-  .group\/head:hover [data-hover-tool],
-  .group\/head:focus-within [data-hover-tool] {
-    opacity: 1;
-    scale: 1;
-    transition-duration: 160ms;
-    transition-timing-function: ease-out;
-  }
-}
-@media (hover: hover) and (prefers-reduced-motion: reduce) {
-  [data-hover-tool],
-  .group\/head:hover [data-hover-tool],
-  .group\/head:focus-within [data-hover-tool],
-  [data-head-tools] > *,
-  .group\/head:hover [data-head-tools] > *,
-  .group\/head:focus-within [data-head-tools] > * {
-    scale: 1;
-    transition: none;
-  }
-}
-
 /* A page whose Share floats over the feedback button on a touch screen
    (FloatingShare): the footer's foot clears both. */
 @media (hover: none) {
@@ -3319,19 +3260,19 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 }
 
 /* A figure too long for its flank on a timeline row (spine-column.tsx
-   `PillFlank`): the amount stays whole and in view. The token's name goes under
+   `PillFlank`; a rate's pill keeps its line): the amount stays whole and in view. The token's name goes under
    the amount where the two do not fit on one line. A left figure may reach 1rem
    past the row's edge first, inside the page's margin; from 640px a right one
    widens its own row's drawing, so the word stands clear of it. */
 .spine-row > .spine-cell .spine-pill-grid > :not(:nth-child(3n + 2)) > span {
   min-width: 0;
 }
-.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:has(> .text-xs) {
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:not([data-spine-rate]):has(> .text-xs) {
   display: block;
   line-height: 0.875rem;
   white-space: normal;
 }
-.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap > .text-xs {
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:not([data-spine-rate]) > .text-xs {
   display: inline-block;
   line-height: inherit;
 }
@@ -3626,6 +3567,14 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   z-index: 30;
   flex: none;
 }
+/* What a row opens stands over every row: the row in use over the rest, and the
+   one whose menu is open over that. */
+[data-stack-row]:is(:hover, :focus-within) {
+  z-index: 31;
+}
+[data-stack-row]:has([aria-expanded="true"]) {
+  z-index: 32;
+}
 [data-stack-ground] {
   top: 0;
   height: var(--stack-h, 0px);
@@ -3650,12 +3599,12 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 /* The facehash's box stays 24px and the drawing in it shrinks, so the row keeps
    its height; what follows it moves in with no effect on the flow. */
-[data-heading-face] {
-  --face-lost: calc(8px * var(--stack-met, 0));
+[data-heading-stack] {
+  --face-lost: calc((var(--face-rest, 24px) - 16px) * var(--stack-met, 0));
 }
 [data-heading-face] svg {
-  width: calc(24px - var(--face-lost));
-  height: calc(24px - var(--face-lost));
+  width: calc(var(--face-rest, 24px) - var(--face-lost));
+  height: calc(var(--face-rest, 24px) - var(--face-lost));
 }
 [data-heading-face] a {
   position: relative;
@@ -3667,7 +3616,88 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 [data-heading-face] + div {
   position: relative;
-  left: calc(-8px * var(--stack-met, 0));
+  left: calc(-1 * var(--face-lost) - var(--face-gap-lost, 0px) * var(--stack-met, 0));
+}
+/* The wallet page's heading is larger at rest: its facehash, its gap and its
+   name come down to the position heading's as the row sticks. */
+[data-wallet-heading] {
+  --face-rest: 32px;
+}
+[data-wallet-heading] h1 {
+  font-size: calc(1.25rem - 0.4375rem * var(--stack-met, 0));
+  font-weight: calc(600 - 200 * var(--stack-met, 0));
+}
+@media (min-width: 768px) {
+  [data-wallet-heading] {
+    --face-rest: 40px;
+    --face-gap-lost: 13px;
+  }
+  [data-wallet-lines] {
+    translate: calc(-37px * var(--stack-met, 0));
+  }
+}
+/* The heading's panel, under the last row (components/shared/heading-panel.tsx). */
+[data-heading-part] {
+  height: 0;
+  --strip-l: var(--stack-l);
+  --strip-r: var(--stack-r);
+}
+[data-heading-part] > div {
+  position: absolute;
+  inset: 0 0 auto;
+}
+/* The page under an open part (`PageVeil`, components/shared/strip-part.tsx): over
+   all but the part and the bars over it, whose buttons still answer. */
+[data-page-veil] {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background-color: color-mix(in srgb, var(--background) 30%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity var(--glass-ease);
+}
+[data-page-veil][data-lit] {
+  opacity: 1;
+}
+[data-page-veil][data-shut] {
+  pointer-events: none;
+}
+/* The feedback button goes while the reader scrolls
+   (hooks/useReaderScrolls.ts). Tab still reaches it, which brings it back. */
+[data-feedback-button] {
+  transition:
+    background-color 150ms,
+    opacity 180ms ease-out,
+    translate 180ms ease-out;
+}
+[data-feedback-button][data-away]:not(:hover, :focus) {
+  opacity: 0;
+  translate: 0 0.5rem;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-feedback-button] {
+    transition: none;
+  }
+}
+/* The feedback button is of the page while a part is open. */
+body:has([data-page-veil]:not([data-shut])) [data-feedback-button] {
+  z-index: 27;
+}
+[data-page-veil="strip"] {
+  z-index: 28;
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-page-veil] {
+    background-color: color-mix(in srgb, var(--background) 60%, transparent);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-page-veil] {
+    transition: none;
+  }
 }
 [data-stack-run] {
   flex: none;
@@ -3792,6 +3822,30 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
 }
+/* A part open under either (components/shared/strip-part.tsx) stands on the
+   page's colour, and the bar over it turns solid with it; the line under the
+   bar moves to the part's foot. */
+[data-pane-strip][data-strip-open] > [data-strip-ground]::before,
+[data-header-compact] [data-heading-open] > [data-stack-ground].header-glass::before {
+  background-color: var(--glass-color);
+}
+[data-header-compact] [data-heading-open] > [data-stack-ground].header-glass::before {
+  border-color: transparent;
+}
+[data-part-ground] {
+  position: relative;
+}
+[data-part-ground]::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--strip-r, 0px) 1px var(--strip-l, 0px);
+  z-index: -1;
+  background-color: var(--glass-color);
+}
+[data-heading-part] [data-part-open]::before {
+  bottom: 0;
+  border-bottom: 1px solid var(--glass-edge);
+}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--glass-color);
@@ -3829,6 +3883,9 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+[data-heading-part] [data-strip-part-scroll] {
+  max-height: calc(100dvh - var(--header-stuck-h, 9rem) - 1rem);
 }
 body:has([data-event-dock]) [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);
@@ -3961,9 +4018,6 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
 /* An empty slot takes no gap. */
 [data-pane-foot] > [data-pane-slot]:empty {
   display: none;
-}
-body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
-  bottom: calc(var(--pane-base-h) + 0.75rem);
 }
 :root {
   --pane-foot-h: 3rem;

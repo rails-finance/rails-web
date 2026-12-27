@@ -44,7 +44,6 @@ import { settleRunMoves } from "@/lib/liquity/run-moves";
 import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
-import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { getTroveNftExplorerUrl } from "@/lib/utils/nft-utils";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -863,8 +862,7 @@ export default function TroveView({
 
   if (!detail) {
     return (
-      // On a touch screen the ⋯ carries the address's copy and save.
-      <WalletToolsInShare.Provider value={true}>
+      <>
         <div className={FIRST_VIEW.page}>
           {topRow}
           {overview(
@@ -874,7 +872,7 @@ export default function TroveView({
           )}
         </div>
         <ProvInspectorLayer />
-      </WalletToolsInShare.Provider>
+      </>
     );
   }
 
