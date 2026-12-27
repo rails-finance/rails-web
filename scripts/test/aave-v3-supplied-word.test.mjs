@@ -7,7 +7,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 const { computeAaveV3Economics } = await import("../../lib/aave-v3/chain-truth-tower.ts");
 const { computeSparkEconomics } = await import("../../lib/spark/economics.ts");
-const { aaveV3FlowSeriesTimeline } = await import("../../lib/aave-v3/flows-timeline.ts");
+const { aaveV3FlowLive, aaveV3FlowSeriesTimeline } = await import("../../lib/aave-v3/flows-timeline.ts");
 const { sparkFlowSeriesTimeline } = await import("../../lib/spark/flows-timeline.ts");
 
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
@@ -42,4 +42,14 @@ test("the Flows tab's supply side is Supplied", () => {
 test("the Chart's supply side is Supplied", () => {
   for (const timeline of [aaveV3FlowSeriesTimeline, sparkFlowSeriesTimeline])
     assert.deepEqual(timeline(series, null, undefined).labels, { collateral: "Supplied", debt: "Debt" });
+});
+
+test("a supply that is no collateral counts in full in today's figure", () => {
+  const supply = { ...view.supplies[0], isCollateral: false };
+  const live = aaveV3FlowLive(computeAaveV3Economics({ ...view, supplies: [supply] }, []));
+  assert.equal(live.collateralUsd, 3000);
+  assert.deepEqual(
+    live.assets.map((a) => [a.side, a.symbol, a.amount]),
+    [["collateral", "WETH", 1]],
+  );
 });
