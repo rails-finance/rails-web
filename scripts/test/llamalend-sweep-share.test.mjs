@@ -65,7 +65,9 @@ const ok = (result) => ({ status: "success", result });
 /** A client that answers a one-market oneway roster, counting sweeps (the
  *  factory-count multicall opens each one). `gate` holds every read until it
  *  settles; `failSweeps` rejects that many sweeps first. */
-function rosterClient({ gate = null, failSweeps = 0, price = BigInt(2) * WAD } = {}) {
+/** user_state for a closed user. */
+const NO_LOAN = ok([BigInt(0), BigInt(0), BigInt(0), BigInt(4)]);
+function rosterClient({ gate = null, failSweeps = 0, price = BigInt(2) * WAD, state = NO_LOAN } = {}) {
   const c = { sweeps: 0, priceReads: 0, pricedAmms: [], positionAmms: [] };
   const held = () => gate ?? Promise.resolve();
   c.getBlockNumber = async () => {
@@ -87,12 +89,10 @@ function rosterClient({ gate = null, failSweeps = 0, price = BigInt(2) * WAD } =
       c.pricedAmms.push(...contracts.map((x) => x.address));
       return contracts.map(() => ok(price));
     }
-    // The live position: a user with no loan.
+    // The live position: a user with no loan, unless told otherwise.
     if (fn === "user_state") {
       c.positionAmms.push(contracts[1].address);
-      return contracts.map((x) =>
-        x.functionName === "user_state" ? ok([BigInt(0), BigInt(0), BigInt(0), BigInt(4)]) : { status: "failure" },
-      );
+      return contracts.map((x) => (x.functionName === "user_state" ? state : { status: "failure" }));
     }
     throw new Error(`unexpected multicall ${fn}`);
   };
@@ -320,6 +320,21 @@ test("a live position takes its market from the roster, as its reader, and makes
     assert.equal(p.chainStale, false);
   } finally {
     f.restore();
+  }
+});
+
+test("a loan's state that did not answer is a failed read, not a loan with no debt", async () => {
+  globalThis.__llamaClient = rosterClient({ state: { status: "failure" } });
+  const f = stubRosterFetch(() => Response.json(ROSTER));
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const p = await loadLlamalendPositionFromChain(LEND_WETH, USER);
+    assert.equal(p.chainStale, true);
+    assert.deepEqual([p.hasLoan, p.debt, p.collateral, p.healthFull], [false, null, null, null]);
+  } finally {
+    f.restore();
+    console.error = quiet;
   }
 });
 

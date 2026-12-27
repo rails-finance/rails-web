@@ -122,7 +122,8 @@ export interface LlamalendChainResponse {
    *  where the call reverts (only the owner may), null when the read failed. */
   controllerHasApprovals: boolean | null;
 
-  /** True when the chain read failed and this is an empty stub. */
+  /** True when the chain read, or its read of the loan's state, failed: every
+   *  figure of the loan is null, and `hasLoan` says nothing. */
   chainStale: boolean;
 }
 
