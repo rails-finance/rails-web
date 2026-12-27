@@ -350,7 +350,7 @@ if (inPart("fixtures")) {
         /under the 115% minimum, so anyone can liquidate this position now/.test(notice[0].text) &&
         ratio?.value === ratioText(wad(s.chain.icrRaw)) &&
         drop?.value === "past the line now" &&
-        /under the minimum already/.test(drop.words),
+        /is under the minimum/.test(drop.words),
       `${JSON.stringify(notice)} · ${ratio?.value} · ${drop?.value}`,
     );
     await page.close();
