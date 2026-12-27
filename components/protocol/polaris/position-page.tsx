@@ -13,6 +13,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
+import { CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM } from "@/components/shared/timeline-toolbar";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { polarisExports } from "@/components/protocol/polaris/polaris-export-menu";
 import { PolarisFirstView } from "@/components/protocol/polaris/polaris-first-view";
@@ -115,6 +116,8 @@ function pricesThen(d: PolarisDeployment, ctx: PolarisContext, block: number): L
   ];
 }
 
+const DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
+
 export function PolarisPositionPage(seed: PolarisCdpSeed) {
   const deployment = usePolarisDeployment();
   const { market, cdpId } = seed;
@@ -168,8 +171,10 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    retryHistory: t.tailFailed ? t.retry : undefined,
+    retryHistory: t.tailFailed && t.noRecord?.retry !== false ? t.retry : undefined,
+    emptyLabel: t.noRecord?.words,
     persistKeyPrefix: "polaris",
+    displayItems: DISPLAY_ITEMS,
     closed: view ? closed : undefined,
     tl: t.tl,
     runs: t.runs,
@@ -237,7 +242,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             menu={menu}
           />
-        ) : (
+        ) : t.noRecord ? null : (
           <PositionsLegSlot status="failed" onRetry={t.retry} />
         )
       }
@@ -267,6 +272,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       }
       around={null}
       timeline={timeline}
+      unread={t.noRecord?.words}
     />
   );
 }

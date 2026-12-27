@@ -19,9 +19,13 @@ const RETRY =
 
 export function IndexNotice({
   chainFilled = false,
+  words,
   onRetry,
   className = "text-sm text-rb-500",
 }: {
+  /** The index's answer where it has no record: shown before Retry in the
+   *  outage's place. */
+  words?: string;
   /** The slot's figures were read from the chain: no Retry. */
   chainFilled?: boolean;
   /** The slot's own refetch; defaults to refreshing the server render. */
@@ -30,12 +34,12 @@ export function IndexNotice({
 }) {
   const router = useRouter();
   return (
-    <p className={className} data-index-down={chainFilled ? "chain" : "empty"} data-anatomy="H17">
+    <p className={className} data-index-down={words ? undefined : chainFilled ? "chain" : "empty"} data-anatomy="H17">
       {chainFilled ? (
         "The index did not answer; the figures below are read from the chain."
       ) : (
         <>
-          The index did not answer.{" "}
+          {words ?? "The index did not answer."}{" "}
           <button type="button" onClick={onRetry ?? (() => router.refresh())} className={RETRY}>
             Retry
           </button>
@@ -46,9 +50,14 @@ export function IndexNotice({
 }
 
 /** What a timeline with no event says: the index notice where its history was
- *  not read (`retry` reads it again), else the page's words. */
-export function EmptyHistory({ retry, label }: { retry?: () => void; label?: ReactNode }) {
-  return retry ? <IndexNotice className="" onRetry={retry} /> : (label ?? "No transaction history available.");
+ *  not read (`retry` reads it again; `unread` where the index did answer), else
+ *  the page's words. */
+export function EmptyHistory({ retry, unread, label }: { retry?: () => void; unread?: string; label?: ReactNode }) {
+  return retry ? (
+    <IndexNotice className="" words={unread} onRetry={retry} />
+  ) : (
+    (label ?? "No transaction history available.")
+  );
 }
 
 /** In the index notice's place on a listing searched by ENS name, where the

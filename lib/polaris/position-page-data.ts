@@ -17,6 +17,7 @@ import { fetchPolarisPositionSummary } from "@/lib/api/fetch-polaris-positions";
 import { fetchPolarisTimeline, PolarisTimelineHttpError } from "@/lib/api/fetch-polaris-timeline";
 import { loadPolarisPositionFromChain } from "@/lib/sources/chain/polaris-position";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { holdsNothing } from "@/lib/polaris/no-record";
 import { polarisSummaryFromEvents } from "@/lib/polaris/summary-from-events";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 
@@ -55,7 +56,7 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
 async function neverMinted(d: PolarisDeployment, market: PolarisMarket, cdpId: string): Promise<boolean> {
   try {
     const chain = await loadPolarisPositionFromChain(d, market, cdpId);
-    return !chain.isOpen && chain.entireColl === 0 && chain.entireDebt === 0 && chain.owner == null;
+    return holdsNothing(chain);
   } catch {
     // A chain read that failed proves nothing, and a 404 is the one verdict
     // this page cannot take back.
