@@ -126,7 +126,13 @@ export interface SkyTimeline extends SkyEnvelope {
 
 /** One UTC day of a holder's flows: USDS moved per kind that day, and the
  *  shares and chi after the day's last event. */
+/** The four ways USDS value enters or leaves a savings position. */
+export type SkyFlowKind = "deposited" | "received" | "withdrawn" | "sent";
+
 export interface SkyFlowDay {
+  /** The day's events by kind, with their times (unix seconds): set where the
+   *  row is worked from the page's events. */
+  counts?: Partial<Record<SkyFlowKind, { events: number; first: number; last: number }>>;
   day: number;
   events: number;
   deposited: string;

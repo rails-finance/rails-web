@@ -185,6 +185,8 @@ async function readPills(page, rowSel) {
       "DORMANT",
       "CLOSED",
       "LIQUIDATED",
+      // A Frankencoin position the hub refused.
+      "DENIED",
       "NOT LOADED",
       "DEFAULTED · UNCLAIMED",
       "REPAID",
@@ -865,8 +867,8 @@ if (wants("Polaris")) {
 
 // 0018: an open row not yet chain-read. The two caution words are open positions.
 const OPEN_PILLS_ROSTER = new Set(["OPEN", "NOT LOADED", "IN WITHDRAWAL QUEUE", "IN SOFT-LIQUIDATION"]);
-const ENDED_PILLS_ROSTER = new Set(["CLOSED", "LIQUIDATED"]);
-const ALL_PILLS_ROSTER = new Set(["OPEN", "NOT LOADED", "CLOSED", "LIQUIDATED"]);
+const ENDED_PILLS_ROSTER = new Set(["CLOSED", "LIQUIDATED", "DENIED"]);
+const ALL_PILLS_ROSTER = new Set(["OPEN", "NOT LOADED", "CLOSED", "LIQUIDATED", "DENIED"]);
 
 const rowsOf = (j) => j.rows ?? j.data ?? [];
 const totalOf = (j) => j.pagination?.total ?? j.total ?? null;

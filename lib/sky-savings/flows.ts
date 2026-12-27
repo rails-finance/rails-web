@@ -24,7 +24,7 @@ import type { DayObs, PriceSeries } from "@/lib/shared/price-series";
 import { SUSDS, USDS } from "@/lib/sky-savings/constants";
 import { chiDayInputs } from "@/lib/sky-savings/provenance";
 import { rayNumber, units, usdcPerUsdsAt } from "@/lib/sky-savings/math";
-import type { SkyFlowDay, SkyPosition, SkyRates } from "@/lib/sky-savings/types";
+import type { SkyFlowDay, SkyFlowKind, SkyPosition, SkyRates } from "@/lib/sky-savings/types";
 import type { SkySavingsContext } from "@/lib/shared/types/event-shape";
 
 const BUCKETS: FlowBucket[] = [
@@ -53,6 +53,51 @@ export function skyLifetimeTotals(days: SkyFlowDay[]): SkyLifetimeTotals {
   return t;
 }
 
+const KINDS: readonly SkyFlowKind[] = ["deposited", "received", "withdrawn", "sent"];
+const KIND_OF: Record<string, SkyFlowKind | undefined> = {
+  deposit: "deposited",
+  received: "received",
+  withdrawal: "withdrawn",
+  sent: "sent",
+};
+
+/** Each day's events by kind, for the lines' receipts: the row's counts, or
+ *  the page's events where it holds all of the day's, or the one kind of a day
+ *  with one event. A kind with a day none of these tells is left out of every
+ *  day, so its receipt states no count. */
+function dayCounts(days: readonly SkyFlowDay[], events: readonly SkyEventAt[]): NonNullable<SkyFlowDay["counts"]>[] {
+  const held = new Map<number, SkyEventAt[]>();
+  for (const e of events) {
+    const day = Math.floor(e.timestamp / 86_400);
+    held.set(day, [...(held.get(day) ?? []), e]);
+  }
+  const untold = new Set<SkyFlowKind>();
+  const out = days.map((d) => {
+    if (d.counts) return d.counts;
+    const mine = held.get(d.day) ?? [];
+    if (mine.length === d.events) return countsOf(mine);
+    const moved = KINDS.filter((k) => BigInt(d[k]) > BigInt(0));
+    const ts = d.day * 86_400;
+    if (d.events === 1 && moved.length === 1) return { [moved[0]]: { events: 1, first: ts, last: ts } };
+    for (const k of moved) untold.add(k);
+    return {};
+  });
+  return out.map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !untold.has(k as SkyFlowKind))));
+}
+
+function countsOf(events: readonly SkyEventAt[]): NonNullable<SkyFlowDay["counts"]> {
+  const out: NonNullable<SkyFlowDay["counts"]> = {};
+  for (const { timestamp: ts, context } of events) {
+    const k = KIND_OF[context.data.eventType];
+    if (!k) continue;
+    const had = out[k];
+    out[k] = had
+      ? { events: had.events + 1, first: Math.min(had.first, ts), last: Math.max(had.last, ts) }
+      : { events: 1, first: ts, last: ts };
+  }
+  return out;
+}
+
 /** The scrubber's day rows, the daily sUSDS price, and the live totals. Null
  *  where there is nothing to draw or the PSM halted USDS (no price). */
 export function skyFlowTimeline(
@@ -69,8 +114,9 @@ export function skyFlowTimeline(
   if (usdcNow == null) return null;
   const cum = { deposited: 0, received: 0, withdrawn: 0, sent: 0 };
   const rows: FlowDayRow[] = [];
+  const counts = dayCounts(days, events);
   let count = 0;
-  for (const d of days) {
+  for (const [i, d] of days.entries()) {
     const p = usdcPerUsdsAt(psm, d.lastBlock) ?? usdcNow;
     cum.deposited += units(d.deposited) * p;
     cum.received += units(d.received) * p;
@@ -84,6 +130,7 @@ export function skyFlowTimeline(
       // Shares another account sent in that day.
       ...(BigInt(d.received) > BigInt(0) ? { byOther: true as const } : {}),
       cum: { ...cum },
+      plain: counts[i],
       balances: [{ asset: SUSDS.address, symbol: SUSDS.symbol, side: "collateral", amount: units(d.sharesAfter) }],
       prices: [{ asset: SUSDS.address, usd: rayNumber(d.chi) * p, ts: d.day * 86_400 }],
       ...(d.collateralHigh != null ? { collateralHigh: d.collateralHigh } : {}),
@@ -133,8 +180,12 @@ export function skyFlowTimeline(
   };
 }
 
-/** One of the position's events: its block's chi and time. */
-export type SkyEventAt = { blockNumber: number; timestamp: number; context: { data: { chi: string } } };
+/** One of the position's events: its kind, and its block's chi and time. */
+export type SkyEventAt = {
+  blockNumber: number;
+  timestamp: number;
+  context: { data: { chi: string; eventType: string } };
+};
 
 /** The share price the chart draws: chi in USDS per completed day from the
  *  day before the first event, each at its day's last drip block, and the
@@ -206,9 +257,15 @@ export function skyDaysFromEvents(
       out.push(d);
     }
     d.events += 1;
-    const key = c.eventType === "deposit" ? "deposited" : c.eventType === "withdrawal" ? "withdrawn" : c.eventType;
-    if (key === "deposited" || key === "withdrawn" || key === "received" || key === "sent")
+    const key = KIND_OF[c.eventType];
+    if (key) {
       d[key] = (BigInt(d[key]) + BigInt(c.usds)).toString();
+      const had = d.counts?.[key];
+      d.counts = {
+        ...d.counts,
+        [key]: { events: (had?.events ?? 0) + 1, first: had?.first ?? e.timestamp, last: e.timestamp },
+      };
+    }
     d.sharesAfter = c.sharesAfter;
     d.chi = c.chi;
     d.lastBlock = e.blockNumber;

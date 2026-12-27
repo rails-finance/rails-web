@@ -650,7 +650,8 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
       if (!pop) continue;
       const t = await pop.innerText();
       opened[section]++;
-      if (/Untraced input/.test(t)) untraced.push(t.split("\n")[0]);
+      // "Untraced input" is drawn in development alone; the words after it are what a reader sees.
+      if (/Untraced input|the page does not hold/.test(t)) untraced.push(t.split("\n")[0]);
       if (!scaling && /dividing by/.test(t)) scaling = t.match(/dividing by (\S+)/)[1];
       if (/^Block checked\n/.test(t)) checked = t;
       if (!share && /^Share price\n1 sUSDS = /.test(t)) share = t;
@@ -660,11 +661,13 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   };
   await openIn("overview");
   await openPaneTab(p2, "chart", { timeout: 5000 });
+  // The chart's figures are drawn after the tab opens.
+  await p2.waitForSelector(SECTIONS.chart, { timeout: 15_000 }).catch(() => {});
   await openIn("chart");
   await openHeldPanel(p2, "collateral");
   await openIn("flows");
   check(
-    `mixed page: no receipt shows "Untraced input" (${JSON.stringify(opened)} opened)`,
+    `mixed page: no receipt says the page lacks what it adds (${JSON.stringify(opened)} opened)`,
     opened.overview > 0 && opened.chart > 0 && opened.flows > 0 && untraced.length === 0,
     [...new Set(untraced)].join("; "),
   );

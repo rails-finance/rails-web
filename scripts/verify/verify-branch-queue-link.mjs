@@ -23,6 +23,10 @@
 //   • Both samples must be non-empty. An empty comparison passes every
 //     assertion about its contents while proving nothing.
 //
+//   • The queue is the chain's and the listing the index's, so a Trove that moved
+//     between the two reads is in one only. The queue is read again just before
+//     each listing opens, and up to MOVED Troves may differ; each is printed.
+//
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-branch-queue-link.mjs
 //        PROTOS=liquity-v2,ebisu to narrow it.
 
@@ -36,6 +40,9 @@ const SAMPLE = Number(process.env.SAMPLE ?? 12);
 /** A listing's page size where its row states none — a full page means there is
  *  a page 2 behind it. */
 const PAGE_SIZE = Number(process.env.PAGE_SIZE ?? 20);
+
+/** Troves that may be in the queue or the listing alone. */
+const MOVED = 2;
 
 const EXPLORERS = {
   "liquity-v2": {
@@ -98,7 +105,8 @@ for (const [proto, cfg] of targets) {
   const columnHeads = await page.locator("text=/Redeemed before it/i").count();
   assert(columnHeads === 0, `${proto} branches page renders no queue rows`);
 
-  for (const branch of branches) {
+  for (const first of branches) {
+    let branch = first;
     const sym = branch.symbol;
     console.log(`  -- ${sym}`);
 
@@ -124,6 +132,14 @@ for (const [proto, cfg] of targets) {
     assert(hasLink, `${sym}: the branches page offers a "${sym} queue" link`);
     if (!hasLink) continue;
     const href = await link.getAttribute("href");
+
+    const again = await hostFetch(BASE + cfg.chainApi).then(
+      (r) => (r.ok ? r.json() : null),
+      () => null,
+    );
+    const now = again?.branches?.find((b) => b.symbol === sym && !b.stale && (b.queue?.length ?? 0) > 0);
+    if (now) branch = now;
+    else console.log(`    note: ${sym}: the queue was not read again, so the first read stands`);
 
     const listing = await browser.newPage();
     await listing.goto(BASE + href, { waitUntil: "networkidle" });
@@ -236,7 +252,7 @@ for (const [proto, cfg] of targets) {
         const queueIds = new Set(chainAll.map((e) => short(e.troveId)));
         const strayIds = listRows.map((r) => r.id).filter((id) => !queueIds.has(id));
         assert(
-          strayIds.length <= branch.zombieCount,
+          strayIds.length <= branch.zombieCount + MOVED && strayIds.length < listRows.length,
           `${sym}: the front of the queue is one flat rate (${listRows[listRows.length - 1].rate}%), so instead: ` +
             `every listed trove is in the chain's queue — ${listRows.length} listed, ` +
             `${strayIds.length} not in it against ${branch.zombieCount} zombie(s)` +
@@ -250,13 +266,14 @@ for (const [proto, cfg] of targets) {
 
       // The two directions mean different things, so they are asserted apart.
       //
-      // QUEUE-ONLY is always a link defect: the sorted list holds a trove the
-      // link's own result does not show, which is the link failing to reproduce
-      // the queue.
+      // QUEUE-ONLY past MOVED is a link defect: the sorted list holds Troves the
+      // link's result does not show. A queue with none of its Troves in the
+      // listing is one at any length.
+      if (onlyChain.length > 0) console.log(`    note: ${sym}: queue-only ${onlyChain.join(", ")}`);
       assert(
-        onlyChain.length === 0,
-        `${sym}: ${where} the link shows every trove in the queue` +
-          (onlyChain.length ? ` — missing ${onlyChain.join(", ")}` : ` (${chainCmp.length} compared)`),
+        onlyChain.length <= MOVED && (chainCmp.length === 0 || onlyChain.length < chainCmp.length),
+        `${sym}: ${where} the link shows the queue's troves, but for ${MOVED} at most ` +
+          `(${chainCmp.length} compared, ${onlyChain.length} missing)`,
       );
 
       // LISTING-ONLY is the index and the chain disagreeing about who is IN the
@@ -269,8 +286,8 @@ for (const [proto, cfg] of targets) {
       // this). Named either way, so a growing divergence stays visible.
       if (onlyList.length > 0) console.log(`    note: ${sym}: listing-only ${onlyList.join(", ")}`);
       assert(
-        onlyList.length <= branch.zombieCount,
-        `${sym}: ${where} the listing's extra troves (${onlyList.length}) stay within the branch's ${branch.zombieCount} zombies`,
+        onlyList.length <= branch.zombieCount + MOVED,
+        `${sym}: ${where} the listing's extra troves (${onlyList.length}) stay within the branch's ${branch.zombieCount} zombies and ${MOVED} more`,
       );
     }
 
