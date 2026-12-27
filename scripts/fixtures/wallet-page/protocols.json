@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -962,8 +962,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
               "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceByMarket": {},
@@ -2518,6 +2518,220 @@
           "closedAt": 1790798378,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-2101",
+        "href": "/ethereum/fx/wsteth/2101",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "2101",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 24.8,
+              "collsRaw": null,
+              "debts": 50100,
+              "debtsRaw": null,
+              "debtRatio": 0.6121700879765396,
+              "block": 26723800,
+              "collUsd": 81840.0
+            },
+            "impliedDebt": {
+              "amount": 50100,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1798055978,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH",
+        "readAtBlock": 26723800
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wbtc-377",
+        "href": "/ethereum/fx/wbtc/377",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wbtc",
+            "poolSymbol": "WBTC",
+            "normalizedSymbol": "WBTC",
+            "positionId": "377",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 0.62,
+              "collsRaw": null,
+              "debts": 38200,
+              "debtsRaw": null,
+              "debtRatio": 0.6287030941408822,
+              "block": 26723800,
+              "collUsd": 60760.0
+            },
+            "impliedDebt": {
+              "amount": 38200,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 98000,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1797019178,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC",
+        "readAtBlock": 26723800
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-2240",
+        "href": "/ethereum/fx/wsteth/2240",
+        "status": "open",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "2240",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": null,
+              "collsRaw": null,
+              "debts": null,
+              "debtsRaw": null,
+              "debtRatio": null,
+              "block": null,
+              "collUsd": null
+            },
+            "impliedDebt": {
+              "amount": 0,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1798401578,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "none",
+        "readAt": 1798401578,
+        "market": "wstETH",
+        "notRead": true
+      },
+      {
+        "chain": 1,
+        "family": "fx",
+        "familyName": "f(x) Protocol",
+        "positionId": "wsteth-1502",
+        "href": "/ethereum/fx/wsteth/1502",
+        "status": "closed",
+        "card": {
+          "kind": "fx",
+          "row": {
+            "pool": "wsteth",
+            "poolSymbol": "wstETH",
+            "normalizedSymbol": "stETH",
+            "positionId": "1502",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ownerIsContract": false,
+            "openedBy": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "settled": {
+              "colls": 0,
+              "collsRaw": null,
+              "debts": 0,
+              "debtsRaw": null,
+              "debtRatio": null,
+              "block": 26723800,
+              "collUsd": 0
+            },
+            "impliedDebt": {
+              "amount": 0,
+              "raw": "0"
+            },
+            "socializedDebt": null,
+            "oracle": {
+              "priceUsd": 3300,
+              "priceBlock": 26723600
+            },
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723800,
+              "firstTs": 1790625578,
+              "lastTs": 1792699178,
+              "eventCount": 3
+            },
+            "lastTick": null
+          }
+        },
+        "headRead": "none",
+        "market": "wstETH",
+        "history": {
+          "closedAt": 1792699178,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -2660,9 +2874,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "fx",
+        "name": "f(x) Protocol",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 45,
+    "total": 49,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -2748,6 +2972,12 @@
       {
         "slug": "llamalend",
         "name": "LlamaLend",
+        "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "fx",
+        "name": "f(x) Protocol",
         "positions": 4,
         "testnet": false
       }
@@ -3107,6 +3337,38 @@
         "status": "closed",
         "href": "/ethereum/llamalend/0x6464646464646464646464646464646464646464/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "market": "sUSDe / crvUSD"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-2101",
+        "status": "open",
+        "href": "/ethereum/fx/wsteth/2101",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wbtc-377",
+        "status": "open",
+        "href": "/ethereum/fx/wbtc/377",
+        "market": "WBTC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-2240",
+        "status": "open",
+        "href": "/ethereum/fx/wsteth/2240",
+        "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "fx",
+        "positionId": "wsteth-1502",
+        "status": "closed",
+        "href": "/ethereum/fx/wsteth/1502",
+        "market": "wstETH"
       }
     ]
   },

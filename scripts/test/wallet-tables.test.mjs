@@ -164,6 +164,16 @@ const EXPECTED = {
       ["", "", "—", "Closed"],
     ),
   ],
+  fx: [
+    table(
+      "fx",
+      false,
+      ["≈ $81.8K", "", "", "Open"],
+      ["≈ $60.8K", "", "", "Open"],
+      ["—", "", "", "The chain has not been read for this position yet."],
+      ["", "", "", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {
