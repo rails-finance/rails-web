@@ -32,7 +32,9 @@ function fmtAmount(n: number): string {
   if (abs >= 1000) return numberText(n, { maximumFractionDigits: 0 });
   if (abs >= 1) return numberText(n, { maximumFractionDigits: 4 });
   const decimals = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
-  return numberText(n, { maximumFractionDigits: decimals });
+  const text = numberText(n, { maximumFractionDigits: decimals });
+  // An amount below the last place is not nothing.
+  return /[1-9]/.test(text) ? text : "under 0.00000001";
 }
 
 function fmtUsdCents(value: number): string {

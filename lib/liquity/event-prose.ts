@@ -171,6 +171,14 @@ function runTitle(ctx: LiquityContext): string {
   return run_count === 1 ? L1_WORDS.small_adjust : fillText(L1_WORDS.small_adjust_run, { run_count });
 }
 
+/** The day or days a run's adjustments fell on. */
+function runWhen(run: NonNullable<LiquityContext["noChangeRun"]>): string {
+  const on = (ts: number) => fillText(L1_WORDS.run_day, { run_first: ts });
+  const day = on(run.firstTimestamp);
+  if (day === on(run.lastTimestamp)) return day;
+  return fillText(L1_WORDS.run_days, { run_first: run.firstTimestamp, run_last: run.lastTimestamp });
+}
+
 /** The header's label for the event. */
 export function liquityL1Label(ctx: LiquityContext): string {
   switch (ctx.operation) {
@@ -592,8 +600,8 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       if (dust < 0) v.dust = Math.abs(dust);
       if (run) {
         v.run_count = run.count;
-        v.run_first = run.firstTimestamp;
-        v.run_last = run.lastTimestamp;
+        v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
+        v.run_when = runWhen(run);
         sp.say("nochange.run");
       } else if (dust < 0) sp.say("nochange.dust");
       else sp.say("nochange.none");
@@ -606,10 +614,10 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       const run = ctx.noChangeRun;
       if (!run) break;
       v.run_count = run.count;
-      v.run_first = run.firstTimestamp;
-      v.run_last = run.lastTimestamp;
+      v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
+      v.run_when = runWhen(run);
       v.run_subject = run.count === 1 ? L1_WORDS.run_one : L1_WORDS.run_many;
-      sp.say("small.run");
+      sp.say(run.count === 1 ? "small.one" : "small.run");
       if (run.collNet == null) sp.say("small.unknown");
       else if (run.collNet !== 0) {
         v.run_coll = Math.abs(run.collNet);

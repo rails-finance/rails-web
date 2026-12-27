@@ -237,7 +237,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
       side,
     });
     return [
-      ...(run?.collNet ? [row(run.collNet, "collateral", ctx.collateralType, "withdrawn", "added")] : []),
+      ...(run?.collNet ? [row(run.collNet, "collateral", ctx.collateralType, "withdrawn", "gained")] : []),
       ...(run?.totalDebtChange
         ? [row(run.totalDebtChange, "debt", ctx.assetType ?? "BOLD", "repaid", "borrowed")]
         : []),
@@ -266,11 +266,11 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
               // neutral disc (detail-page-anatomy.md, "The custody row").
               { icon: "custody", isLast }
           : ctx.noChangeRun && !isNoChangeAdjust(ctx)
-            ? // Small adjustments: the net each side moved, or no node where
-              // the page cannot compare them.
+            ? // Small adjustments: the net each side moved, or the "not known"
+              // glyph where the page cannot compare them.
               runRows.length
               ? { tokens: runRows, isLast }
-              : { icon: "none", isLast }
+              : { icon: "unknown", isLast }
             : isNoChangeAdjust(ctx)
               ? // Zero-delta touch: no flows to draw, but an empty spine slot
                 // reads as a rendering hole — mark the event with the neutral

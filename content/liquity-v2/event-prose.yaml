@@ -334,7 +334,7 @@ placeholders:
   dust:
     rounding: amount
     means: |-
-      the debt a no-change adjustment repaid, or a run moved in all
+      the debt a no-change adjustment repaid, or a run repaid or borrowed in all
   run_count:
     rounding: count
     means: |-
@@ -343,6 +343,14 @@ placeholders:
     rounding: text
     means: |-
       "It" for one adjustment, "Together they" for more
+  run_what:
+    rounding: text
+    means: |-
+      "the adjustment" for one, "the adjustments" for more
+  run_when:
+    rounding: text
+    means: |-
+      "on Nov 23" where they fall on one day, "from Nov 20 to Nov 23" otherwise
   run_coll:
     rounding: amount
     means: |-
@@ -454,6 +462,14 @@ L1_words:
     It
   run_many: |-
     Together they
+  run_what_one: |-
+    the adjustment
+  run_what_many: |-
+    the adjustments
+  run_day: |-
+    on {run_first}
+  run_days: |-
+    from {run_first} to {run_last}
   small_adjust: |-
     Small adjustment
   small_adjust_run: |-
@@ -1526,7 +1542,7 @@ templates:
         when: |-
           variant run
         text: |-
-          This row stands for the adjustments from {run_first} to {run_last}. The trove's collateral was the same after them as before, and what they borrowed or repaid comes to under 0.01 {debt_symbol} net.
+          This row stands for {run_what} {run_when}. The trove's collateral was the same after as before, and what was borrowed or repaid comes to under 0.01 {debt_symbol} net.
       nochange.dust:
         when: |-
           variant single, debt repaid
@@ -1570,21 +1586,26 @@ templates:
     title: |-
       Small adjustments
     when: |-
-      the server's run of adjustTrove events under 0.01 of either token, where a balance moved or the event before it is not loaded
+      the server's run of adjustTrove events under 0.01 of either token, where a balance moved or the page cannot compare it with the event before
     L5: adjust
     variants:
       moved: |-
         the collateral after the run differs from before it, or the run moved debt
       unknown: |-
-        the page does not hold the event before the run
+        the page does not hold the event before the run, or cannot order it within its block
     L1:
       - - figure: label
     sentences:
+      small.one:
+        when: |-
+          one adjustment
+        text: |-
+          This row stands for {run_what} {run_when}, under 0.01 {coll_symbol} and 0.01 {debt_symbol}.
       small.run:
         when: |-
-          always
+          more than one
         text: |-
-          This row stands for the adjustments from {run_first} to {run_last}, each under 0.01 {coll_symbol} and 0.01 {debt_symbol}.
+          This row stands for {run_what} {run_when}, each under 0.01 {coll_symbol} and 0.01 {debt_symbol}.
       small.coll_out:
         when: |-
           the collateral after is lower
@@ -1599,7 +1620,7 @@ templates:
         when: |-
           variant unknown
         text: |-
-          The event before them is not loaded, so what they did to the collateral is not known.
+          The page cannot compare this row with the event before it, so what it did to the collateral is not known.
       small.repaid:
         when: |-
           debt repaid
@@ -1616,6 +1637,7 @@ templates:
         text: |-
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the event before.
     order:
+      - small.one
       - small.run
       - small.coll_out
       - small.coll_in
@@ -1625,9 +1647,11 @@ templates:
       - small.capped
       - same_block
     groups:
-      happened: [small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed, same_block]
+      happened:
+        [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed, same_block]
       leaves: [small.capped]
     alternates:
+      - [small.one, small.run]
       - [small.coll_out, small.coll_in, small.unknown]
       - [small.repaid, small.borrowed]
 

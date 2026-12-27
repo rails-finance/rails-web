@@ -10,17 +10,17 @@ import { isLiquityEvent } from "@/lib/shared/types/event-shape";
 
 const WAD = 1e18;
 
-/** `after` less `before` in token units, from the logs' integers where both hold them. */
-function collDiff(after: LiquityContext["stateAfter"], before: LiquityContext["stateAfter"]): number {
+/** `after` less `before` in token units, from the logs' integers; null where
+ *  either lacks its integer, since rounded figures cannot show "the same". */
+function collDiff(after: LiquityContext["stateAfter"], before: LiquityContext["stateAfter"]): number | null {
   const a = after.raw?.coll;
   const b = before.raw?.coll;
-  if (a != null && b != null) return Number(BigInt(a) - BigInt(b)) / WAD;
-  return after.coll - before.coll;
+  return a != null && b != null ? Number(BigInt(a) - BigInt(b)) / WAD : null;
 }
 
 /** The events with each run's `collNet` set, in the order given. A run with no
- *  event before it in the list, or with another event in its one block, keeps
- *  none: its collateral cannot be compared. */
+ *  event before it in the list, with another event in its one block, or with no
+ *  raw balance to compare, keeps none: its collateral cannot be compared. */
 export function settleRunMoves<E extends BaseActivityEvent>(events: readonly E[]): E[] {
   if (!events.some((e) => isLiquityEvent(e) && e.context.data.noChangeRun)) return [...events];
   const all: readonly BaseActivityEvent[] = events;
@@ -32,7 +32,8 @@ export function settleRunMoves<E extends BaseActivityEvent>(events: readonly E[]
     if (!run || !prev) return;
     const oneBlock = run.firstBlock === run.lastBlock;
     if (oneBlock && (order[i - 1].blockNumber === run.lastBlock || order[i + 1]?.blockNumber === run.lastBlock)) return;
-    net.set(e.id, collDiff(e.context.data.stateAfter, prev));
+    const diff = collDiff(e.context.data.stateAfter, prev);
+    if (diff != null) net.set(e.id, diff);
   });
   return events.map((e) => {
     if (!isLiquityEvent(e) || !e.context.data.noChangeRun) return e;

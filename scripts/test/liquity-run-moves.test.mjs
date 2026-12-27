@@ -79,7 +79,8 @@ test("balances as before: No change, and the sentence claims what was read", () 
   assert.equal(s.title, "No change ×3");
   assert.equal(s.row, "No change ×3");
   assert.equal(s.filter, "No change");
-  assert.match(s.prose, /collateral was the same after them as before/);
+  assert.match(s.prose, /collateral was the same after as before/);
+  assert.match(s.prose, /stands for the adjustments on Jan 1, 70\./, "one day is named once");
   assert.equal(liquitySpine(e, false).icon, "no-change");
 });
 
@@ -99,7 +100,8 @@ test("collateral taken out: Small adjustments, with the net", () => {
 test("one wei is a change, and one adjustment is singular", () => {
   const s = said(settled(ONE - 1n, run({ count: 1 })));
   assert.equal(s.title, "Small adjustment");
-  assert.match(s.prose, /It took out/);
+  assert.match(s.prose, /stands for the adjustment on Jan 1, 70, under 0\.01 wstETH/);
+  assert.match(s.prose, /It took out under 0\.00000001 wstETH net\./);
 });
 
 test("debt repaid at the minimum: Small adjustments, with the sum", () => {
@@ -113,15 +115,17 @@ test("debt repaid at the minimum: Small adjustments, with the sum", () => {
   assert.equal(row.verb, "repaid");
 });
 
-test("the event before is not loaded, or shares the run's one block: never No change", () => {
+test("the event before is not loaded, or shares the run's one block, or holds no raw balance: never No change", () => {
   const alone = settled(ONE, run(), []);
   const oneBlock = settled(ONE, run({ firstBlock: 110 }), [event("a_1", 110, ONE)]);
-  for (const e of [alone, oneBlock]) {
+  const bare = event("a_1", 90, ONE);
+  delete bare.context.data.stateAfter.raw;
+  for (const e of [alone, oneBlock, settled(ONE, run(), [bare])]) {
     const s = said(e);
     assert.equal(s.title, "Small adjustments ×3");
     assert.equal(s.filter, "Small adjustments");
     assert.match(s.prose, /not known/);
-    assert.equal(liquitySpine(e, false).icon, "none");
+    assert.equal(liquitySpine(e, false).icon, "unknown");
   }
 });
 
