@@ -7,7 +7,7 @@
 import { useEffect } from "react";
 import "./globals.css";
 
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error("root render failed:", error);
   }, [error]);
@@ -17,7 +17,11 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <div className="py-20 text-center text-sm text-rb-500" data-page-error="" data-anatomy="H18">
           <p>
             This page could not be read.{" "}
-            <button type="button" onClick={reset} className="text-rb-700 underline underline-offset-4 dark:text-rb-300">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="text-rb-700 underline underline-offset-4 dark:text-rb-300"
+            >
               Retry
             </button>
           </p>

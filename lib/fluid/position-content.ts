@@ -66,7 +66,7 @@ export function fluidPositionContent(opts: {
         },
     {
       bold: "Settled vs replayed",
-      text: "the figures above prefer the vault's own settled state (liquidations and accrued interest applied) over the replayed sum of events, which excludes interest accrued since the last touch.",
+      text: "the figures above prefer the vault's own settled state (liquidations and accrued interest applied) over the replayed sum of events, which excludes interest accrued since the last event.",
     },
   ];
 

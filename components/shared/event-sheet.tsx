@@ -193,6 +193,9 @@ export interface SheetStat {
 }
 
 export interface SheetPanel {
+  /** Its read was not made or failed: it says so where the tab stands (over the
+   *  price chart), and offers no tab by itself. */
+  unread?: true;
   /** Risk and Limits, or a family's own panel ("to-date": a running total
    *  of the account's, the Polaris pETH account's ETH in and out), which
    *  names itself with `name` and `tip`. */

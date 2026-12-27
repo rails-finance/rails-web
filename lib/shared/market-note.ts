@@ -1607,7 +1607,7 @@ export function marketNoteReceiptLine(note: MarketNote): string {
         ? `its ReserveDataUpdated at block ${to.block}, tx ${to.txHash}, log ${to.logIndex}, read before the ` +
           `position's own transaction`
         : `this position's ${aaveFamilyEndLabel(note.to)} at block ${note.to.block}, tx ${note.to.txHash}, log ${note.to.logIndex}`;
-    const later = note.live ? "rate now" : "rate before the position's next touch";
+    const later = note.live ? "rate now" : "rate before the position's next event";
     return `- Receipt: rate after the position's own action: ${after}; ${later}: ${before}.`;
   }
   const named = (end: "from" | "to") => {

@@ -717,12 +717,12 @@ if (!probeLine) {
   // Restated from the stub: 100 × 2000 + 50 × 2200 = $310,000; debt 150,000
   // BOLD.
   check(
-    "G2a. Liquity V2: the debt leg is the BOLD sum, no ≈, a last-touch tip, on a chain receipt; its USD line says 1 BOLD is counted as $1",
+    "G2a. Liquity V2: the debt leg is the BOLD sum, no ≈, a last-event tip, on a chain receipt; its USD line says 1 BOLD is counted as $1",
     leg(got.v2, "debt").value === "150,000 BOLD" &&
       leg(got.v2, "debt").approx === false &&
       leg(got.v2, "debt").usd === 150000 &&
       /1 BOLD is counted as \$1/.test(leg(got.v2, "debt").usdSummary ?? "") &&
-      /last touch/.test(leg(got.v2, "debt").tip ?? "") &&
+      /last event/.test(leg(got.v2, "debt").tip ?? "") &&
       leg(got.v2, "debt").kind === "chain",
     JSON.stringify(leg(got.v2, "debt")).slice(0, 200),
   );

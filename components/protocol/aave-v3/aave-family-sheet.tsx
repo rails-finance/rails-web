@@ -24,6 +24,7 @@ import {
   SHEET_WORDS,
   sheetUsd,
   type EventSheet,
+  type SheetPanel,
   type SheetRow,
   type SheetSide,
   type SheetStat,
@@ -675,18 +676,7 @@ export function aaveFamilySheet({
     return {
       sides,
       tx,
-      panels: [
-        {
-          panel: "risk",
-          rows: [
-            { key: "health-factor", label: WORDS.health, tip: TIPS.health, value: onDebt({ none: WORDS.unread }) },
-          ],
-        },
-        {
-          panel: "limits",
-          rows: [{ key: "ltv", label: WORDS.ltv, tip: TIPS.ltv, value: onDebt({ none: WORDS.unread }) }],
-        },
-      ],
+      panels: accountUnread(onDebt({ none: WORDS.unread })),
     };
   const a = acc.after;
   const hf = a.healthFactor != null ? wadToNumber(a.healthFactor) : null;
@@ -879,8 +869,16 @@ export interface AaveRowBalance {
   block?: number | null;
 }
 
-/** A row-only sheet's words where a side's total would stand. */
-export const ROW_SHEET_WORDS = {
+/** Risk and Limits where the account was not read: each says so. */
+const accountUnread = (value: SheetStat["value"]): SheetPanel[] => [
+  { panel: "risk", rows: [{ key: "health-factor", label: WORDS.health, tip: TIPS.health, value }] },
+  { panel: "limits", rows: [{ key: "ltv", label: WORDS.ltv, tip: TIPS.ltv, value }] },
+];
+
+/** A row-only sheet's words where a side's total would stand, and where its
+ *  Risk and Limits figures would. */
+const ROW_SHEET_WORDS = {
+  account: "Not read for this row",
   unread: "Dollar total not read for this row",
   fee: "On the liquidation's card",
 };
@@ -888,22 +886,24 @@ export const ROW_SHEET_WORDS = {
 /** The sheet of a row with no position read (a block shared with another of
  *  the owner's transactions on Base and Seamless, a liquidation's fee row):
  *  each side the row moved states the change and, with the breakdown, the
- *  reserve's balance after; the side's total names why it is not stated. No
- *  Risk or Limits panel, since both need the account read. */
+ *  reserve's balance after; the side's total names why it is not stated.
+ *  Risk and Limits need the account read, and say it was not made; a fee's row
+ *  has neither (its liquidation's card states them). */
 export function aaveRowSheet({
   balances,
   label,
   eventType,
-  noTotal,
+  fee = false,
 }: {
   balances: AaveRowBalance[];
   /** The event's word ("Supply"), naming its rows on the side it names. */
   label: string;
   /** The event's type, which says the side its word names. */
   eventType?: string;
-  /** Words in place of a side's total. */
-  noTotal: string;
+  /** A liquidation's fee row. */
+  fee?: boolean;
 }): EventSheet {
+  const noTotal = fee ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread;
   const sides = (["collateral", "debt"] as const).map((side): SheetSide => {
     const mine = balances.filter((b) => b.side === side);
     const moved = mine.filter((b) => Number(b.change) !== 0);
@@ -968,7 +968,10 @@ export function aaveRowSheet({
       totalTip: TIPS.rowTotal,
     };
   });
-  return { sides, panels: [] };
+  return {
+    sides,
+    panels: fee ? [] : accountUnread({ none: ROW_SHEET_WORDS.account }).map((p) => ({ ...p, unread: true as const })),
+  };
 }
 
 /** One balance an Aave-family row states, for its group's sheet: the reserve

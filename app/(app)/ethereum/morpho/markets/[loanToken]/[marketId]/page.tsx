@@ -5,9 +5,10 @@
 // the positions listing fixed to this market.
 //
 // The id must be on the roster (the census plus the index's tail) and must lend
-// the token the path names; anything else is the 404. The market's read and the
-// listing's first page are fetched together; the listing fixed to one market
-// needs no market roster, so none is fetched.
+// the token the path names; anything else is the 404, unless the tail was not
+// read (MorphoRosterUnread). The market's read and the listing's first page are
+// fetched together; the listing fixed to one market needs no market roster, so
+// none is fetched.
 
 import { cache, Suspense } from "react";
 import type { Metadata } from "next";
@@ -15,6 +16,9 @@ import { notFound } from "next/navigation";
 import { MorphoMarketVaults } from "@/components/protocol/morpho/morpho-market-vaults";
 import { MorphoMarketPage as MorphoMarketShell } from "@/lib/morpho/product";
 import { loadMorphoMarketFromChain } from "@/lib/sources/chain/morpho-markets";
+import { MorphoRosterUnread } from "@/components/protocol/morpho/morpho-roster-unread";
+import { MORPHO_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
+import { morphoRosterUnread } from "@/lib/sources/chain/morpho-roster";
 import { marketViewData } from "@/lib/morpho/markets-shape";
 import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -84,6 +88,8 @@ export default async function MorphoMarketPage({ params, searchParams }: Params)
       },
     }),
   ]);
+  if (!data && (await morphoRosterUnread(MORPHO_DEPLOYMENT)))
+    return <MorphoRosterUnread what="market" censusBlock={MORPHO_DEPLOYMENT.censusBlock} />;
   if (!data || data.params.loanToken.toLowerCase() !== token) notFound();
   const view = marketViewData(data);
 

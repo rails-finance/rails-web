@@ -338,7 +338,7 @@ function redistClauses(
   const out: ClauseInput[] = [
     clause(
       <>
-        A liquidation on the {coll} branch also reached this Trove on this touch. It received {parts[0]}
+        A liquidation on the {coll} branch also reached this Trove at this event. It received {parts[0]}
         {parts[1] ? <> and {parts[1]}</> : null}
         {source}.
       </>,
@@ -550,12 +550,12 @@ function eventSlots(
     clause(
       ctx.operation?.accruedIncludesBatchFees ? (
         <>
-          {interestFig()} of interest and batch fees built up since the Trove was last touched is now part of its debt.
-          Batch fees are the {t.delegate}&rsquo;s annual fee on the batch&rsquo;s debt, and any fee the batch paid for
-          changing its rate early.
+          {interestFig()} of interest and batch fees built up since the Trove&rsquo;s last event is now part of its
+          debt. Batch fees are the {t.delegate}&rsquo;s annual fee on the batch&rsquo;s debt, and any fee the batch paid
+          for changing its rate early.
         </>
       ) : (
-        <>{interestFig()} of interest accrued since the Trove was last touched is now part of its debt.</>
+        <>{interestFig()} of interest accrued since the Trove&rsquo;s last event is now part of its debt.</>
       ),
     );
 
@@ -777,7 +777,9 @@ function eventSlots(
               )
             : null,
           showAccrued
-            ? clause(<>The debt also took on {interestFig()} of interest accrued since this Trove was last touched.</>)
+            ? clause(
+                <>The debt also took on {interestFig()} of interest accrued since this Trove&rsquo;s last event.</>,
+              )
             : null,
         ],
         meansNow: [
@@ -881,7 +883,9 @@ function eventSlots(
           // of it there was. On a close it is the last interest the Trove ever
           // carried, so it is worth a figure rather than a qualifier.
           showAccrued
-            ? clause(<>{interestFig()} of what was repaid had accrued as interest since the Trove was last touched.</>)
+            ? clause(
+                <>{interestFig()} of what was repaid had accrued as interest since the Trove&rsquo;s last event.</>,
+              )
             : null,
         ],
         meansNow: [clause(<>Nothing remains on either side; the position is fully settled.</>)],
@@ -1027,7 +1031,7 @@ function eventSlots(
         accruedN > DEBT_EPS && hasDebtAfter
           ? clause(
               <>
-                Two steps moved the debt on this row: {interestFig()} of interest since the last touch was added first (
+                Two steps moved the debt on this row: {interestFig()} of interest since the last event was added first (
                 {fmtNum(ctx.debtBefore)} → {forkAmount(debtBeforeN + accruedN)} {debt}
                 {cr0 != null && cr1 != null ? (
                   <>

@@ -1500,9 +1500,9 @@ templates:
     L5: adjust
     variants:
       single: |-
-        one touch
+        one event
       run: |-
-        a run of touches the server collapsed into one row
+        a run of events the server collapsed into one row
     L1:
       - - figure: label
     sentences:
@@ -1515,12 +1515,12 @@ templates:
         when: |-
           variant run, debt repaid
         text: |-
-          Together they repaid {dust} {debt_symbol}, the interest that accrued between touches.
+          Together they repaid {dust} {debt_symbol}, the interest that accrued between events.
       nochange.dust:
         when: |-
           variant single, debt repaid
         text: |-
-          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last touch.
+          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
       nochange.none:
         when: |-
           variant single, nothing repaid
@@ -1530,12 +1530,12 @@ templates:
         when: |-
           variant run, the debt after is the minimum
         text: |-
-          The debt sits at the {min_debt} {debt_symbol} minimum, so each repayment could clear only the interest since the touch before.
+          The debt sits at the {min_debt} {debt_symbol} minimum, so each repayment could clear only the interest since the event before.
       nochange.capped:
         when: |-
           variant single, the debt after is the minimum
         text: |-
-          The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the last touch.
+          The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the last event.
       nochange.bot:
         when: |-
           always

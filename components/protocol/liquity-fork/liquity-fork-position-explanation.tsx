@@ -173,8 +173,8 @@ function redistTallyBullet(
   return (
     <span key="redist-received">
       Received redistributions: <H>{t.count}</H>. Liquidations on the branch passed it {forkAmount(t.debt)} {debtSymbol}{" "}
-      of debt and {forkCollAmount(t.coll)} {collateralSymbol} of collateral in all, each added on the Trove&rsquo;s next
-      touch after the liquidation (marked &ldquo;From a liquidation&rdquo; on those rows below).
+      of debt and {forkCollAmount(t.coll)} {collateralSymbol} of collateral in all, each added at the Trove&rsquo;s next
+      event after the liquidation (marked &ldquo;From a liquidation&rdquo; on those rows below).
     </span>
   );
 }

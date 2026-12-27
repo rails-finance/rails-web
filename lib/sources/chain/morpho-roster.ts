@@ -126,18 +126,33 @@ async function readIndexed(deployment: MorphoDeployment): Promise<MorphoDeployme
 /** A failed read is retried after this, not on every request behind it. */
 const FAILED_TTL_MS = 60_000;
 
-const cache = new Map<ChainId, { until: number; value: Promise<MorphoDeployment> }>();
+interface Kept {
+  until: number;
+  value: Promise<MorphoDeployment>;
+  /** The index was not read: `value` is the census alone. */
+  failed?: true;
+}
+
+const cache = new Map<ChainId, Kept>();
 
 /** The deployment with its roster brought up to the index. Never throws. */
 export function withIndexedRoster(deployment: MorphoDeployment): Promise<MorphoDeployment> {
   const hit = cache.get(deployment.chainId);
   if (hit && Date.now() < hit.until) return hit.value;
-  const entry = { until: Date.now() + TTL_MS, value: Promise.resolve(deployment) };
+  const entry: Kept = { until: Date.now() + TTL_MS, value: Promise.resolve(deployment) };
   entry.value = readIndexed(deployment).catch((err: unknown) => {
     console.error("morpho roster: index read failed, serving the census alone:", err);
     entry.until = Date.now() + FAILED_TTL_MS;
+    entry.failed = true;
     return deployment;
   });
   cache.set(deployment.chainId, entry);
   return entry.value;
+}
+
+/** True where the index was not read, so a market missing from the roster may
+ *  be one created after the census block. */
+export async function morphoRosterUnread(deployment: MorphoDeployment): Promise<boolean> {
+  await withIndexedRoster(deployment);
+  return cache.get(deployment.chainId)?.failed === true;
 }

@@ -66,7 +66,6 @@ import {
   aaveGroupLanes,
   aaveRowSheet,
   rowSheetUnseen,
-  ROW_SHEET_WORDS,
   type AaveRowLane,
 } from "@/components/protocol/aave-v3/aave-family-sheet";
 import { reserveSymbol } from "@/components/protocol/aave-v3/aave-v3-position-state";
@@ -612,7 +611,7 @@ export function useSparkEventBody({
       ],
       label: word,
       eventType: fee ? undefined : ctx.eventType,
-      noTotal: fee ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread,
+      fee: !!fee,
     });
     sheet = unlisted ? rowSheetUnseen(row, unlisted) : row;
   }

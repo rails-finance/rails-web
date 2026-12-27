@@ -288,7 +288,7 @@ const aaveLanes = mergeLaneSheet(
   "Repays",
 );
 // One row's own sheet, drawn while its account's state is not read.
-const rowSheet = aaveRowSheet({
+const rowInput = {
   balances: [
     {
       side: "debt",
@@ -301,8 +301,9 @@ const rowSheet = aaveRowSheet({
   ],
   label: "Repay",
   eventType: "repay",
-  noTotal: "Not read",
-});
+};
+const rowSheet = aaveRowSheet(rowInput);
+const panelsOf = (sheet) => sheet.panels.flatMap((p) => p.rows.map((r) => [p.panel, r.key, r.value.none]));
 const rowOf = (sheet) => {
   const d = sheet.sides.find((s) => s.side === "debt");
   return { total: d.total.none, moved: d.rows.map((r) => r.amount.text), owed: d.assets.map((r) => r.amount.text) };
@@ -611,6 +612,8 @@ console.log(
       overview: [overview(lanes), overview(laneSheetUnseen(lanes, unseenIn("DAI")))],
       market: marketUnseen,
       row: [rowOf(rowSheet), rowOf(rowSheetUnseen(rowSheet, unseenIn("DAI")))],
+      rowPanels: panelsOf(rowSheet),
+      feePanels: panelsOf(aaveRowSheet({ ...rowInput, fee: true })),
     },
     ends,
     says,

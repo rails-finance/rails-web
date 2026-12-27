@@ -24,11 +24,12 @@ import { RailHeader } from "@/components/shared/rail-header";
 import { YearnVaultPage } from "@/components/vaults/yearn-vault-page";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { listingMetadata } from "@/lib/shared/page-metadata";
-import { metaMorphoVaultHref, yearnVaultHref } from "@/lib/vaults/routes";
+import { metaMorphoVaultHref, yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
 import { metaMorphoRosterEntry } from "@/lib/metamorpho/vault-roster";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { loadYearnEthereumVault } from "@/lib/sources/chain/yearn-ethereum-vault";
-import { isYearnRosterVault, yearnRosterEntry } from "@/lib/yearn/vault-roster";
+import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
+import { isYearnRosterVault, loadYearnVaultRoster, yearnRosterEntry } from "@/lib/yearn/vault-roster";
 import { YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { loadVaultPageSeries } from "@/lib/vaults/yield-read";
 import { loadVaultHolders } from "@/lib/vaults/holders-read";
@@ -67,8 +68,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function YearnVaultRoute({ params, searchParams }: Props) {
   const { vault } = await params;
   const address = vault.toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
   const entry = await yearnRosterEntry(address);
-  if (!entry) notFound();
+  if (!entry) {
+    const roster = await loadYearnVaultRoster();
+    if (roster.source === "served") notFound();
+    return <VaultRosterUnread session="yearn" backHref={yearnVaultRosterHref()} censusBlock={roster.censusBlock} />;
+  }
 
   // The finder's submit (V4), sent on to the holder's own path as typed; the
   // holder route resolves a name and states every outcome. `redirect()`
