@@ -68,7 +68,10 @@ export async function LidoStakePage({ wallet: raw, fixture: fixtureName }: { wal
   // Focus (ui-jobs 557): the stake is in focus when stETH or wstETH is.
   return (
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate
+        read={facts}
+        found={!/^0*\.?0*$/.test(r.now.totalEth) || (history.kind === "ok" && history.data.rows.length > 0)}
+      >
         <AimGate keys={[assetKey(1, STETH), assetKey(1, WSTETH)]} chain={1} what="This Lido stake">
           <div className="min-h-screen">
             <div className="py-8" data-lido-stake-page={wallet}>

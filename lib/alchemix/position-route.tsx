@@ -136,7 +136,8 @@ export async function AlchemixPositionPage({
   // come from, and its absence leaves a slot that says so rather than a stored
   // figure standing in for one.
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(tail.position.owner, deployment.chainId, {
+  const held = tail.position;
+  const facts = startHolderFacts(() => held.owner, deployment.chainId, {
     explorer: deployment.session,
     sample: null,
   });
@@ -159,7 +160,7 @@ export async function AlchemixPositionPage({
   const View = deployment.chainId === MAINNET_CHAIN_ID ? AlchemixPositionView : AlchemistPositionView;
 
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <PositionReadProvider
         focus={{ source: alchemistFocusSource(deployment, tail.position, live) }}
         key={`${lineKey}:${tokenId}`}

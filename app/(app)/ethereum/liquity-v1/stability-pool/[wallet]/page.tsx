@@ -53,7 +53,7 @@ export default async function LiquityV1DepositPage({ params }: Props) {
     assetKey(MAINNET_CHAIN_ID, TOKEN_ADDRESSES.LQTY),
   ];
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={initial != null}>
       <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 deposit">
         <DepositView key={depositor} depositor={depositor} initial={initial} />
       </AimGate>

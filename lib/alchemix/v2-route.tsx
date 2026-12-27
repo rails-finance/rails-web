@@ -73,7 +73,7 @@ export async function AlchemixV2PositionPage({
   // The card states the Alchemist read its debt stands on (ui-jobs 512).
   const stamp = await timedRead(chainRead(read.position.frozenDebt?.asOfBlock, null), deployment.chainId);
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found>
       <PositionReadProvider
         focus={{ source: alchemixV2FocusSource(read.position) }}
         key={`${lineKey}:${account.toLowerCase()}`}

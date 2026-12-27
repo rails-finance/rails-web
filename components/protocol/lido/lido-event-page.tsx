@@ -100,7 +100,7 @@ export async function LidoEventPage({
   const home = explorerHref(1, session);
   return (
     <PageFixtureProvider value={load.fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found={load.kind === "ok"}>
         <AimGate keys={[assetKey(1, STETH), assetKey(1, WSTETH)]} chain={1} what="This Lido transfer">
           <div className="min-h-screen">
             <div className="py-8" data-lido-event-page={load.wallet}>

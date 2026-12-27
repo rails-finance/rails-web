@@ -82,7 +82,7 @@ export async function TransmuterPositionPage({
   }
   const claimValue = await loadTransmuterClaimValue(deployment.chainId, read.position);
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <PositionReadProvider
         focus={{ source: transmuterFocusSource(deployment, read.position) }}
         key={`${lineKey}:${nftId}`}

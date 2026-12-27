@@ -2,6 +2,7 @@ import { createPublicClient, fallback, http, getAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
 import { chainIdChecked } from "@/lib/sources/chain/chain-guard";
+import { mayLookUpOnChain } from "@/lib/shared/chain-lookup-ceiling";
 import { serverEnsNames, serverNameAddress } from "@/lib/sources/api/names-at-block";
 
 /**
@@ -56,6 +57,20 @@ const client =
         transport: fallback(rpcUrls.map((u) => chainIdChecked(http(u)))),
         // Coalesce concurrent reads: a page of owner pills reverse-resolving at once
         // collapses into Universal-Resolver multicalls rather than N round trips.
+        batch: { multicall: true },
+      })
+    : null;
+
+/** The same endpoints for a page's server half, each asked once: the page waits
+ *  150 ms at most, so a second round would only add requests (ui-jobs 1219). */
+const onceClient =
+  rpcUrls.length > 0
+    ? createPublicClient({
+        chain: mainnet,
+        transport: fallback(
+          rpcUrls.map((u) => chainIdChecked(http(u, { timeout: 3_000 }))),
+          { retryCount: 0 },
+        ),
         batch: { multicall: true },
       })
     : null;
@@ -143,12 +158,12 @@ function cachedName(key: string): { name: string | null } | null {
 
 /** The chain read for one address the server did not find; undefined, and
  *  nothing cached, where it did not answer or there is no endpoint to read. */
-async function resolveOne(addr: string): Promise<string | null | undefined> {
+async function resolveOne(addr: string, reader = client): Promise<string | null | undefined> {
   const key = addr.toLowerCase();
-  if (!client) return undefined;
+  if (!reader) return undefined;
   let name: string | null;
   try {
-    name = await client.getEnsName({ address: getAddress(addr) });
+    name = await reader.getEnsName({ address: getAddress(addr) });
   } catch {
     return undefined;
   }
@@ -205,4 +220,19 @@ export async function lookUpEnsNames(addresses: string[]): Promise<Map<string, s
     }),
   );
   return out;
+}
+
+/** One address's name for a page's server half: this instance's cache, then
+ *  rails-server, then one round on chain under the instance's hourly ceiling.
+ *  Undefined, and nothing cached, where it was not read. */
+export async function ensNameForPage(address: string): Promise<string | null | undefined> {
+  const hit = cachedName(address);
+  if (hit) return hit.name;
+  const served = await serverEnsNames([address]);
+  if (served.has(address)) {
+    const name = served.get(address) ?? null;
+    nameCache.set(address, { name, expires: Date.now() + (name ? HIT_TTL_MS : MISS_TTL_MS) });
+    return name;
+  }
+  return onceClient && mayLookUpOnChain() ? resolveOne(address, onceClient) : undefined;
 }

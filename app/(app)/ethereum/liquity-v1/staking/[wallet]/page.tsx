@@ -52,7 +52,7 @@ export default async function LiquityV1StakePage({ params }: Props) {
     assetKey(MAINNET_CHAIN_ID, NATIVE),
   ];
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={initial != null}>
       <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 stake">
         <StakeView key={staker} staker={staker} initial={initial} />
       </AimGate>

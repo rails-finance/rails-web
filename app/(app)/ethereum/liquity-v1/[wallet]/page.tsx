@@ -9,6 +9,7 @@ import { readLiquityV1Fixture } from "@/lib/liquity-v1/trove-page-fixture";
 import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { LiquityV1PositionPage } from "@/components/protocol/liquity-v1/position-page";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -69,7 +70,7 @@ export default async function LiquityV1TrovePage({ params, searchParams }: Props
 
   return (
     <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found={foundPosition({ events: tail.events })}>
         <PositionReadProvider
           focus={{ source: tail.summaries }}
           key={wallet}

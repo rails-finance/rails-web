@@ -10,6 +10,7 @@ import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { loadLlamalendPositionTail } from "@/lib/llamalend/position-page-data";
 import { llamalendPageFixturePath, readLlamalendPageFixture } from "@/lib/llamalend/position-page-fixture";
 import LlamalendPositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -78,7 +79,7 @@ export default async function LlamalendPositionPage({ params, searchParams }: Pr
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${controller}:${user}`}

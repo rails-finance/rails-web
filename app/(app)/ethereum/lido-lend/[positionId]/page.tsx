@@ -91,7 +91,7 @@ export default async function LidoLendPositionPage({ params, searchParams }: Pro
   return (
     <PageFixtureProvider value={shown}>
       {/* Focus gates the position by its market's tokens. */}
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found>
         <PositionReadProvider
           focus={{ source: { loan: data.market.loan, collateral: data.market.collateral } }}
           read={fixtureRead ? { kind: "index", ...fixtureRead } : null}

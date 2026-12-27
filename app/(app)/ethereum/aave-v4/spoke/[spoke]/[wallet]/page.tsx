@@ -11,6 +11,7 @@ import { resolveSpokeSegment } from "@/lib/aave-v4/spoke-meta";
 import { loadAaveV4SpokeTail } from "@/lib/aave-v4/spoke-position-page-data";
 import { aaveV4PageFixturePath, readAaveV4PageFixture } from "@/lib/aave-v4/position-page-fixture";
 import AaveV4PositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -98,7 +99,7 @@ export default async function AaveV4SpokePage({ params, searchParams }: Props) {
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture ? { name: String(sp.fixture) } : null}>
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider focus={{ source: tail.spokePositions }} key={`${spokeSlug}:${wallet}`} read={read}>
           <AaveV4PositionView
             // Keyed on the pair so a client-side navigation to another spoke or

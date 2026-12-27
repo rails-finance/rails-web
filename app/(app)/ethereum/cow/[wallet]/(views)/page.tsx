@@ -61,7 +61,7 @@ export default async function CowWalletPage({ params, searchParams }: Props) {
   const failed = (r: PromiseSettledResult<unknown>) =>
     r.status === "rejected" ? (r.reason instanceof CowReadError ? r.reason.status : 500) : null;
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found={trades.status === "fulfilled" && trades.value.trades.length > 0}>
       <CowWalletView
         key={wallet}
         wallet={wallet}

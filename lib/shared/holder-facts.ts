@@ -23,34 +23,59 @@ export interface HolderFacts {
  *  done and the holder is known. */
 export const HOLDER_FACTS_WAIT_MS = 150;
 
-/** One holder's reads. Each answers undefined, or throws, where it failed. */
+/** One holder's lookups. Each answers undefined, or throws, where it failed. */
 export interface HolderReaders {
   name: (address: string) => Promise<string | null | undefined>;
   kind: (address: string, chainId: number) => Promise<AddressKind | null | undefined>;
+  /** Stores the kind that was read. Called once the kind has answered and the
+   *  page has found its position, so an address that has none is not stored. */
+  storeKind: (address: string, chainId: number) => Promise<void>;
   ipor: (address: string, chainId: number) => IporFusionVaultHit | null;
 }
 
 export interface HolderFactsRead {
-  /** Called when the page's reads are done: what has answered, waiting
-   *  `HOLDER_FACTS_WAIT_MS` at most from this call or from the holder being
-   *  known, the later of the two. Null where there is no holder. */
-  settle: () => Promise<HolderFacts | null>;
-  /** Settles when every read has, late ones included; never rejects. */
-  done: Promise<void>;
+  /** Called when the page's reads are done, with whether they found the
+   *  position: what has answered, waiting `HOLDER_FACTS_WAIT_MS` at most from
+   *  this call or from the holder being known, the later of the two. A
+   *  promise of `found` is not waited for. Null where there is no holder. */
+  settle: (found: boolean | Promise<boolean>) => Promise<HolderFacts | null>;
+  /** For after the response: ends when every lookup has, late ones included, and the kind is stored.
+   *  A page that never settled found no position. Never rejects. */
+  finish: () => Promise<void>;
 }
 
 type Owner = string | null | undefined;
 
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 
-/** Starts the reads as soon as `owner` is known: at once for an address, or
- *  when the page's read that names the holder answers. */
+/** Whether a page's reads found its position: its row, or any event of it. */
+export const foundPosition = (tail: { position?: unknown; events?: readonly unknown[] | null }): boolean =>
+  tail.position != null || (tail.events?.length ?? 0) > 0;
+
+/** Whether a vault holder page found a holding: shares now, or any event. The
+ *  history is asked only where there are no shares. */
+export const foundHolding = (
+  sharesRaw: string | null | undefined,
+  history: () => Promise<{ allEvents: readonly unknown[] } | null>,
+): boolean | Promise<boolean> =>
+  (sharesRaw ?? "0") !== "0" ||
+  history().then(
+    (h) => (h?.allEvents.length ?? 0) > 0,
+    () => false,
+  );
+
+/** Starts the lookups at once for an address. A function gives the owner the
+ *  page's read names: they start when it answers, and the position is found. */
 export function readHolderFacts(
-  owner: Owner | Promise<Owner>,
+  owner: Owner | (() => Owner | Promise<Owner>),
   chainId: number,
   readers: HolderReaders,
   waitMs = HOLDER_FACTS_WAIT_MS,
 ): HolderFactsRead {
+  let say: (found: boolean | Promise<boolean>) => void = () => {};
+  const found = new Promise<boolean>((resolve) => {
+    say = resolve;
+  });
   const begin = (raw: Owner) => {
     const address = raw?.toLowerCase() ?? "";
     if (!ADDRESS.test(address)) return null;
@@ -61,16 +86,27 @@ export function readHolderFacts(
       kind: undefined,
       ipor: readers.ipor(address, chainId),
     };
-    const reads = Promise.allSettled([
-      readers.name(address).then((n) => void (facts.name = n)),
-      readers.kind(address, chainId).then((k) => void (facts.kind = k ?? undefined)),
-    ]).then(() => undefined);
-    return { facts, reads };
+    const kind = readers.kind(address, chainId).then((k) => void (facts.kind = k ?? undefined));
+    const reads = Promise.allSettled([readers.name(address).then((n) => void (facts.name = n)), kind]);
+    const stored = Promise.all([found, kind])
+      .then(([yes]) => (yes && facts.kind ? readers.storeKind(address, chainId) : undefined))
+      .catch(() => undefined);
+    return { facts, reads, stored };
   };
-  const started = owner instanceof Promise ? owner.then(begin).catch(() => null) : Promise.resolve(begin(owner));
+  const named = async (read: () => Owner | Promise<Owner>) => {
+    const s = begin(await read());
+    if (s) say(true);
+    return s;
+  };
+  const started = typeof owner === "function" ? named(owner).catch(() => null) : Promise.resolve(begin(owner));
   return {
-    done: started.then((s) => s?.reads),
-    settle: async () => {
+    finish: async () => {
+      say(false);
+      const s = await started;
+      await Promise.all([s?.reads, s?.stored]);
+    },
+    settle: async (hasPosition) => {
+      say(hasPosition);
       const s = await started;
       if (!s) return null;
       let timer: ReturnType<typeof setTimeout> | undefined;

@@ -90,7 +90,7 @@ export default async function FluidPositionPage({ params, searchParams }: Props)
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={nft}

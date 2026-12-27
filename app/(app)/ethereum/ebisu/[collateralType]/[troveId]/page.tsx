@@ -79,7 +79,7 @@ export default async function EbisuTrovePage({ params, searchParams }: Props) {
   const fixtureRead = fixture ? fixtureReadOf(tail) : null;
   return (
     <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found>
         <PositionReadProvider
           focus={{ source: tail.trove }}
           key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}

@@ -54,7 +54,7 @@ export default async function SboldHoldingRoute({ params }: Props) {
   const subject = lookup.address ? shortAddress(lookup.address) : typed;
 
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found={(data?.sharesRaw ?? "0") !== "0"}>
       <FocusSourceGate source={{ asset: SBOLD_ASSET }} chain={1} what="This vault">
         <div className="min-h-screen">
           <div className="py-8">

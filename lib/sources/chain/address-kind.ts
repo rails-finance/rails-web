@@ -12,8 +12,8 @@
 //
 // The classification the code gives is kept by rails-server (`address_kind`, mig
 // 416; `readStoredKind`, `writeStoredKind`). An address with code is read once
-// and never again; no code, or a delegation, is answered from the row for an
-// hour, the window the route caches for. What moves (a Safe's owners and
+// and never again; no code, or a delegation, is answered from the row for as
+// long as rails-server keeps it (routes/reference.ts). What moves (a Safe's owners and
 // modules, a DSProxy's owner and authority, a DSA's authorities) is read at
 // head on every search from the stored shape (`finishKind`).
 //
@@ -27,6 +27,7 @@ import { unstable_cache } from "next/cache";
 import { parseAbi } from "viem";
 import { chainClient } from "./rpc";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { mayLookUpOnChain } from "@/lib/shared/chain-lookup-ceiling";
 import { throwAtBuild } from "@/lib/sources/api/route-gate";
 import { erc20NameOf, resolveErc20Meta } from "./erc20-meta";
 import { EIP1167_RE, EIP7702_RE, SAFE_SINGLETONS, SLOT_ZERO } from "./aave-ethereum-vault";
@@ -496,21 +497,40 @@ async function finishKind(
   return { ...base, ...owned };
 }
 
+/** No code, or a delegation: the row is the answer, read at its own block. */
+const plainOf = ({ shape, block }: StoredKind): AddressKind | null =>
+  shape.kind === "account"
+    ? { kind: "account", block }
+    : shape.kind === "delegated"
+      ? { kind: "delegated", delegate: shape.delegate, block }
+      : null;
+
+/** The kind from the chain, and the write of its row. */
+async function classify(address: `0x${string}`, chainId: ChainId) {
+  const client = chainClient(chainId);
+  const blockNumber = await client.getBlockNumber();
+  const { shape, seed } = await classifyKind(client, address, chainId, blockNumber);
+  return {
+    store: () => writeStoredKind(address, chainId, shape, Number(blockNumber)),
+    finish: () => finishKind(client, address, chainId, blockNumber, shape, seed),
+  };
+}
+
+async function finishStored(address: `0x${string}`, chainId: ChainId, shape: KindShape): Promise<AddressKind> {
+  const client = chainClient(chainId);
+  return finishKind(client, address, chainId, await client.getBlockNumber(), shape);
+}
+
 export async function readAddressKind(addressRaw: string, chainId: ChainId): Promise<AddressKind | null> {
   const address = addressRaw.toLowerCase() as `0x${string}`;
-  const client = chainClient(chainId);
   try {
     const stored = await readStoredKind(address, chainId);
-    // No code, or a delegation: the row is the answer, read at its own block.
-    if (stored && (stored.shape.kind === "account" || stored.shape.kind === "delegated"))
-      return stored.shape.kind === "account"
-        ? { kind: "account", block: stored.block }
-        : { kind: "delegated", delegate: stored.shape.delegate, block: stored.block };
-    const blockNumber = await client.getBlockNumber();
-    if (stored) return await finishKind(client, address, chainId, blockNumber, stored.shape);
-    const { shape, seed } = await classifyKind(client, address, chainId, blockNumber);
-    await writeStoredKind(address, chainId, shape, Number(blockNumber));
-    return await finishKind(client, address, chainId, blockNumber, shape, seed);
+    if (!stored) {
+      const read = await classify(address, chainId);
+      await read.store();
+      return await read.finish();
+    }
+    return plainOf(stored) ?? (await finishStored(address, chainId, stored.shape));
   } catch (error) {
     console.error("Address kind read failed:", error);
     return null;
@@ -518,35 +538,89 @@ export async function readAddressKind(addressRaw: string, chainId: ChainId): Pro
 }
 
 const KEPT_S = 3600;
-const kept = new Map<string, { kind: Promise<AddressKind>; expires: number }>();
 const KEPT_MAX = 5_000;
 
-/** The same read for a page's server half, kept an hour as the route's answer
- *  is: in process, then in Next's data cache, which every instance shares. A
- *  read that failed is undefined and is not kept. */
-export async function keptAddressKind(addressRaw: string, chainId: ChainId): Promise<AddressKind | undefined> {
-  const address = addressRaw.toLowerCase();
+interface Kept {
+  kind: Promise<AddressKind>;
+  expires: number;
+  /** Set where the kind came from the chain and is not stored yet. */
+  store?: () => Promise<void>;
+}
+const kept = new Map<string, Kept>();
+
+/** Why a kind was not read: not a fault to log. */
+class NotRead extends Error {}
+class NoRow extends NotRead {}
+
+/** Counts one chain lookup, or throws past the instance's hourly ceiling. */
+function takeLookup(): void {
+  if (!mayLookUpOnChain()) throw new NotRead("past the hourly ceiling");
+}
+
+/** Next's data cache, which every instance shares: `read`'s answer for an hour,
+ *  as the route's is. The hour is in the key, so an old answer is never served
+ *  while it is read again. A `read` that throws keeps nothing. Every caller
+ *  shares this one callback, which is part of the key. */
+function shared(address: string, chainId: ChainId, read: () => Promise<AddressKind>): Promise<AddressKind> {
+  const hour = String(Math.floor(Date.now() / (KEPT_S * 1000)));
+  return unstable_cache(() => read(), ["address-kind", "2", String(chainId), address, hour], {
+    revalidate: KEPT_S,
+  })();
+}
+
+async function readForPage(address: `0x${string}`, chainId: ChainId, hit: Kept): Promise<AddressKind> {
+  try {
+    return await shared(address, chainId, async () => {
+      const stored = await readStoredKind(address, chainId);
+      if (!stored) throw new NoRow("no row");
+      const plain = plainOf(stored);
+      if (plain) return plain;
+      takeLookup();
+      return finishStored(address, chainId, stored.shape);
+    });
+  } catch (error) {
+    if (!(error instanceof NoRow)) throw error;
+  }
+  takeLookup();
+  const read = await classify(address, chainId);
+  const kind = await read.finish();
+  hit.store = async () => {
+    await Promise.all([read.store(), shared(address, chainId, async () => kind)]);
+  };
+  return kind;
+}
+
+/** A kind for a page's server half: the kept answer, rails-server's row, or the
+ *  chain under the instance's hourly ceiling. A chain answer stays in this
+ *  process until `storeAddressKind`. Undefined, and not kept, where it was not
+ *  read. */
+export async function addressKindForPage(addressRaw: string, chainId: ChainId): Promise<AddressKind | undefined> {
+  const address = addressRaw.toLowerCase() as `0x${string}`;
   const key = `${chainId}:${address}`;
   const now = Date.now();
   let hit = kept.get(key);
   if (!hit || hit.expires <= now) {
-    const kind = unstable_cache(
-      async () => {
-        const read = await readAddressKind(address, chainId);
-        if (!read) throw new Error("address kind not read");
-        return read;
-      },
-      ["address-kind", "1", String(chainId), address],
-      { revalidate: KEPT_S },
-    )();
-    hit = { kind, expires: now + KEPT_S * 1000 };
+    const entry = { expires: now + KEPT_S * 1000 } as Kept;
+    entry.kind = readForPage(address, chainId, entry);
+    hit = entry;
     if (kept.size >= KEPT_MAX) kept.delete(kept.keys().next().value!);
     kept.set(key, hit);
   }
   try {
     return await hit.kind;
-  } catch {
+  } catch (error) {
     if (kept.get(key) === hit) kept.delete(key);
+    if (!(error instanceof NotRead)) console.error("Address kind read failed:", error);
     return undefined;
   }
+}
+
+/** Stores a kind `addressKindForPage` read on chain: its row on rails-server and
+ *  the shared cache. For an address the page has found a position of. */
+export async function storeAddressKind(addressRaw: string, chainId: ChainId): Promise<void> {
+  const hit = kept.get(`${chainId}:${addressRaw.toLowerCase()}`);
+  const store = hit?.store;
+  if (!hit || !store) return;
+  hit.store = undefined;
+  await store();
 }

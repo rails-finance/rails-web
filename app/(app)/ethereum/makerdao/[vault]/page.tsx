@@ -125,7 +125,7 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
   const read = await timedRead(tail.summary ? (readOfHeadAnswer(tail.chain) ?? indexRead) : null, MAINNET_CHAIN_ID);
 
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <PositionReadProvider
         focus={{ source: tail.summary }}
         key={`${vault}:${grouped ? "rows" : "events"}`}

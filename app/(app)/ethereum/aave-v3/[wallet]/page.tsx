@@ -24,6 +24,7 @@ import AaveV3PositionDetail from "./position-view";
 import { fullMapShown, positionMapsShown } from "@/lib/shared/position-maps";
 import { positionView } from "@/lib/shared/position-view";
 import { PositionViewScope } from "@/components/shared/first-view/default";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -143,7 +144,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     <PageFixtureProvider
       value={fixture && fixtureName ? { name: fixtureName, positionStates: fixture.positionStates } : null}
     >
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${wallet}:${market}:${grouped ? "rows" : "events"}`}

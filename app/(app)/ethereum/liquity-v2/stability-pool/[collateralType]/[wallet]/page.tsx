@@ -101,7 +101,7 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
     assetKey(MAINNET_CHAIN_ID, LIQUITY_V2_BRANCHES[branch.toLowerCase()].collateralAddr),
   ];
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={initial != null}>
       <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 deposit">
         <SpDepositPage
           key={`${branch}:${depositor}`}

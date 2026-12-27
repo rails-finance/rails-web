@@ -68,7 +68,7 @@ export default async function LiquityV2RedeemerPage({ params, searchParams }: Pr
     ...branches.map((b) => assetKey(MAINNET_CHAIN_ID, LIQUITY_V2_BRANCHES[b.toLowerCase()].collateralAddr)),
   ];
   const page = (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found={initial != null}>
       <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 redeemer">
         <RedeemerView key={address} address={address} initial={initial} />
       </AimGate>

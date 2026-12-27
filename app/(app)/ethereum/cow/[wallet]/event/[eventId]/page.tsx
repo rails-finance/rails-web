@@ -71,7 +71,7 @@ export default async function CowTradeEventPage(props: Props) {
   if (r.read.kind === "missing") notFound();
   return (
     <PageFixtureProvider value={r.fixture ? { name: r.fixture } : null}>
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found={r.read.kind === "found"}>
         <CowTradeEventView
           key={`${r.wallet}:${r.id}`}
           wallet={r.wallet}

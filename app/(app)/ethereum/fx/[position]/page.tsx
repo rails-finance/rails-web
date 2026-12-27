@@ -87,7 +87,7 @@ export default async function FxPositionPage({ params, searchParams }: Props) {
   ]);
 
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <PositionReadProvider focus={{ source: tail.position }} key={slug} read={tail.position ? read : null}>
         <FxPositionView
           // Keyed on the slug so a client-side navigation to another position

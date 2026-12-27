@@ -12,6 +12,7 @@ import { morphoFixtureBlocks, morphoPageFixturePath, readMorphoPageFixture } fro
 import { morphoMarketOracle } from "@/lib/morpho/market-oracle";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import MorphoPositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -110,7 +111,7 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
           : null
       }
     >
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${positionId}:${grouped ? "rows" : "events"}`}
