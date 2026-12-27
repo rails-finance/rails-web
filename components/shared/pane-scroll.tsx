@@ -389,9 +389,11 @@ export function usePaneScroll<R>({
       if (smooth && !still.matches && !far) return window.scrollTo({ top: by, behavior: "smooth" });
       window.scrollTo({ top: by, behavior: "instant" });
       seen = window.scrollY;
-      // A scroll this one breaks off moves the page once more after it.
+      // A scroll this one breaks off moves the page once more after it. The row
+      // can have moved since, and the page with it (event-pane.tsx, `PaneSplit`).
       again = requestAnimationFrame(() => {
-        if (Math.abs(window.scrollY - by) >= 1) window.scrollTo({ top: by, behavior: "instant" });
+        const top = stay?.y ?? by;
+        if (Math.abs(window.scrollY - top) >= 1) window.scrollTo({ top, behavior: "instant" });
       });
     };
     /** Once the scroll to the row has ended: a page that moves on is given
