@@ -504,6 +504,7 @@ export default function FxPositionView({
       rebalancesAt={blockPeers}
       operatesAt={ownPeers}
       facts={flows.facts}
+      terms={terms}
       flows={{ read: flows.read, timeline: flows.timeline, over: flows.over }}
       focus={flows.focus}
       tl={tl}

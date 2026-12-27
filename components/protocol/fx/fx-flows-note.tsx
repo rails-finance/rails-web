@@ -6,7 +6,10 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import { FxRebalanceCostLine } from "@/components/protocol/fx/fx-rebalance-cost-line";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
+import { fxScheduleFull } from "@/lib/fx/row-figures";
+import { fxBonusClause } from "@/lib/fx/statement-words";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
+import type { FxPoolTerms } from "@/lib/sources/chain/fx-terms";
 
 const DOCS = "https://fxprotocol.gitbook.io/fx-docs";
 
@@ -98,7 +101,9 @@ function pricingSentence(p: FxFlowsNoteFacts["pricing"], collSymbol: string): st
   return `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 
-export function fxFlowsContent(): LearnMoreContent {
+/** `terms`: the pool's terms where the page has read them (an open position);
+ *  without them the bounties and fees are said with no rate. */
+export function fxFlowsContent(terms?: FxPoolTerms | null): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
@@ -110,6 +115,18 @@ export function fxFlowsContent(): LearnMoreContent {
     ],
     detailsHeading: "Key concepts:",
     details: [
+      {
+        bold: "Bounties",
+        text: terms
+          ? `the position's collateral pays the keeper ${fxBonusClause(terms.rebalanceBonus, terms.liquidateBonus)}.`
+          : "on a rebalance or a liquidation, the position's collateral pays the keeper a bounty over the debt repaid.",
+      },
+      {
+        bold: "Fees",
+        text: terms
+          ? `the pool's default schedule charges ${fxScheduleFull(terms.fees)}. A router can be charged a different one; each timeline row names the schedule it paid.`
+          : "the pool can charge for a deposit, a withdrawal, a borrow or a repayment; each timeline row names the schedule it paid.",
+      },
       {
         bold: "fxUSD units",
         text: "the pool's oracle prices the collateral in fxUSD, and fxUSD is not pinned to a dollar, so every figure is in fxUSD.",

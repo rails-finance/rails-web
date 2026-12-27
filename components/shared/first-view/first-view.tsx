@@ -312,7 +312,9 @@ export function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssets
       {part.besides.map((b) => (
         <div key={b.id} data-first-view-assets-besides={b.id}>
           <div className={`mb-1 flex items-baseline gap-2 text-xs ${INK.body}`}>
-            {b.label}
+            <Tipped tip={b.tip} label={b.label}>
+              {b.label}
+            </Tipped>
             {b.total && (
               <Prov info={b.total.info}>
                 <span className="font-semibold tabular-nums text-foreground">{formatUsdValue(b.total.usd)}</span>

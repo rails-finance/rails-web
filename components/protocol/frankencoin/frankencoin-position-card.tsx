@@ -619,7 +619,10 @@ export function useFrankencoinCardSlots({
           a year, charged at each mint
         </>
       ),
-      tip: "The yearly rate a mint pays on today's terms, from the position's annualInterestPPM() at the latest block. Frankencoin charges it up front at each mint.",
+      tip:
+        v.hub === "v1"
+          ? "The yearly rate a mint pays, from the position's annualInterestPPM() at the latest block. Each mint pays the rate fixed at opening up front, to expiry and for at least 4 weeks, and nothing accrues after."
+          : "The yearly rate a mint pays on today's terms, from the position's annualInterestPPM() at the latest block. Frankencoin charges it up front at each mint.",
     });
   }
   if (v.minted > 0 && v.reserveHeld != null && v.reserveHeld > 0) {

@@ -132,7 +132,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
             {
               id: "liquidates-at",
               label: "Liquidates at",
-              tip: `The ETH price at which this Trove's collateral ratio reaches the 110% minimum: its debt times 110% over its collateral, from the TroveManager's reads at the latest block.${fall ? ` ETH can fall ${fall} before liquidation.` : ""}`,
+              tip: `The ETH price at which this Trove's collateral ratio reaches the 110% minimum: its debt times 110% over its collateral, from the TroveManager's reads at the latest block.${fall ? ` ETH can fall ${fall} before liquidation.` : ""}${chain.recoveryMode || !(chain.tcr > 0) ? "" : ` Recovery Mode would allow it sooner: if the total collateral ratio of all Troves, ${pct(chain.tcr)} now, falls below ${Math.round(chain.ccr * 100)}%, any Trove below that total can be liquidated.`}`,
               value: (
                 <span className="inline-flex items-center gap-1">
                   <TokenChipIcon symbol={COLLATERAL_SYMBOL} address={COLLATERAL_ADDRESS} size={14} filterable={false} />

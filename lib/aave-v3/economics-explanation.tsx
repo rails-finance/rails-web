@@ -463,6 +463,10 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
         bold: "Interest",
         text: "supplied balances earn interest and debts accrue it without an event. The bars carry it in Market move and interest, and the Explanation states it over the position's life.",
       },
+      {
+        bold: "One asset on both sides",
+        text: "when the collateral and the debt are one asset, its price moves both sides alike, so only interest moves the health factor.",
+      },
       ...(shows(hasLiquidated)
         ? [
             {

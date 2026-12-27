@@ -15,8 +15,8 @@
 //   • /ethereum/frankencoin/system: the supply stat reads "ZCHF on Ethereum",
 //     the book note says CCIP transfers are burned on Ethereum, and when the
 //     open book owes more than the supply it says why.
-//   • a closed V1 position with mints (0x9872…1ef3): the interest line names
-//     the 4-week minimum and the rate fixed at opening.
+//   • a closed V1 position with mints (0x9872…1ef3): the Lifetime flows "?"
+//     names the 4-week minimum and the rate fixed at opening.
 
 import { chromium } from "./lib/browser.mjs";
 import { frankencoinChargedTerm } from "../../lib/frankencoin/use-event-read";
@@ -89,15 +89,12 @@ async function live(): Promise<void> {
     );
 
     await page.goto(`${BASE}/ethereum/frankencoin/${V1_POSITION}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-    // The closed position's "?" modal carries the Hub V1 "Interest up front"
-    // entry. The "?" (C4) sits at the foot of the position card's Explanation
-    // pane (C3), which mounts once the chain read lands: open the pane, then
-    // press its "?" (rails-ops reference/app-anatomy.md).
-    // The pane's code is "C3 K3" since the shared section explainer (549/550), so match by token.
-    const paneToggle = page.locator('button[data-anatomy~="C3"]').first();
+    // The "?" (F9) at the foot of the Lifetime flows Explanation (F8) carries
+    // the Hub V1 "Interest up front" entry, on an open position and an ended one.
+    const paneToggle = page.locator('button[data-anatomy~="F8"]').first();
     await paneToggle.waitFor({ state: "attached", timeout: 90_000 });
-    const trigger = page.locator('[data-anatomy~="C4"] button[aria-label="Learn more"]').first();
-    const dialog = page.locator('[role="dialog"][data-anatomy~="C4"]').first();
+    const trigger = page.locator('[data-anatomy~="F9"] button[aria-label="Learn more"]').first();
+    const dialog = page.locator('[role="dialog"][data-anatomy~="F9"]').first();
     let text = "";
     // A press before hydration is lost, so press until the pane and the modal open.
     for (let i = 0; i < 6 && !text; i++) {
@@ -107,8 +104,8 @@ async function live(): Promise<void> {
       text = (await dialog.textContent().catch(() => "")) ?? "";
     }
     check(
-      "V1 position: the ? modal's interest entry names the 4-week minimum and the rate fixed at opening",
-      /paid the rate fixed at opening at once, to expiry and for at least 4 weeks/.test(text),
+      "V1 position: the Lifetime flows ?'s interest entry names the 4-week minimum and the rate fixed at opening",
+      /pays the rate fixed at opening up front, to expiry and for at least 4 weeks/.test(text),
       text.slice(0, 200),
     );
   } finally {

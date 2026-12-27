@@ -643,6 +643,16 @@ export const LIQ_BONUS_PROV: Provenance = {
   via: `${SPOKE_POSITION_VIA} · each reserve's maximum liquidation bonus − 1`,
 };
 
+/** `DUST_LIQUIDATION_THRESHOLD`, in dollars. */
+export const LIQ_DUST_PROV: Provenance = {
+  kind: "chain",
+  pclass: "state",
+  summary:
+    "The $1,000 rule. Where a liquidation would leave less than this of the debt it repays or the collateral it takes, it takes all of that debt or collateral. A constant of the spoke's code.",
+  contract: { name: "Aave V4 spoke" },
+  via: "DUST_LIQUIDATION_THRESHOLD = 1000e26 · ÷10^26",
+};
+
 export const liqDropProv = (hf: number | null | undefined): Provenance => ({
   kind: "derived",
   summary:

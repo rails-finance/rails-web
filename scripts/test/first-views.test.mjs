@@ -605,7 +605,7 @@ test("A side of several assets opens them from its headline; a side of one does 
       count: 2,
       total: 37200,
       breakdown: true,
-      besides: [["not-collateral", "Supplied, not collateral", "$5,000"]],
+      besides: [["not-collateral", "Supplied, not collateral", "$5,000", "It backs nothing."]],
     },
     { hook: "debt", none: true },
   ]);

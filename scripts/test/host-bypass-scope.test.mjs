@@ -17,15 +17,26 @@ process.env.BASE = "https://dev.rails.finance";
 const HEADER = "x-vercel-protection-bypass";
 const host = await import("../verify/lib/host.mjs");
 
+// The preview branch's alias was refused until 27 Dec 2026, with every other
+// deployment URL: the rule then matched a pattern another account can name a
+// project after. It is ours by its full name, which preview's share images are
+// addressed to.
 const OURS = [
   "https://dev.rails.finance/ethereum/frankencoin",
   "https://rails.finance/",
   "https://rails-web.vercel.app/x",
   "https://rails-web-onboarding.vercel.app/",
+  "https://rails-web-git-preview-team-rails.vercel.app/opengraph-image",
 ];
 const OTHERS = [
   "https://rails-clr6m54q0-team-rails.vercel.app/",
-  "https://rails-web-git-preview-team-rails.vercel.app/",
+  "https://rails-web-git-main-team-rails.vercel.app/",
+  "https://rails-web-git-preview-other-team.vercel.app/",
+  "https://rails-web-git-preview.vercel.app/",
+  "https://x-rails-web-git-preview-team-rails.vercel.app/",
+  "https://x.rails-web-git-preview-team-rails.vercel.app/",
+  "https://rails-web-git-preview-team-rails-2.vercel.app/",
+  "https://rails-web-git-preview-team-rails.vercel.app.example.com/",
   "https://fonts.googleapis.com/css",
   "https://reference-data-directory.vercel.app/feeds-mainnet.json",
   "https://someone-else.vercel.app/",
@@ -39,7 +50,7 @@ const OTHERS = [
   "not a url",
 ];
 
-test("isOwnHost takes rails.finance and the project's two vercel.app aliases, and no other host", () => {
+test("isOwnHost takes rails.finance, the project's two vercel.app aliases and the preview branch's, and no other host", () => {
   for (const u of OURS) assert.equal(host.isOwnHost(u), true, u);
   for (const u of OTHERS) assert.equal(host.isOwnHost(u), false, u);
   assert.equal(host.isOwnHost(new URL(OURS[0])), true);

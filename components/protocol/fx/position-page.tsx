@@ -24,6 +24,7 @@ import { fxExplorer } from "@/lib/fx/explorer";
 import { FxSocializedReadsContext, type FxSocializedReads } from "@/lib/fx/socialized-reads";
 import { FX_TICK_REBALANCE_RUNS } from "@/lib/fx/timeline-runs";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
+import type { FxPoolTerms } from "@/lib/sources/chain/fx-terms";
 
 export interface FxPositionPageProps extends LendingPageServed {
   pool: FxPoolKey;
@@ -39,6 +40,8 @@ export interface FxPositionPageProps extends LendingPageServed {
   rebalancesAt: ReadonlyMap<number, number>;
   operatesAt: ReadonlyMap<number, number>;
   facts: FxFlowsNoteFacts | null;
+  /** The pool's terms, read for an open position. */
+  terms: FxPoolTerms | null;
   flows: Pick<PositionFlows, "read" | "timeline" | "over">;
   focus: FlowFocusValue;
 }
@@ -52,6 +55,7 @@ export function FxPositionPage({
   rebalancesAt,
   operatesAt,
   facts,
+  terms,
   flows,
   focus,
   ...page
@@ -80,7 +84,7 @@ export function FxPositionPage({
                   />
                 </FlowsText>
               ),
-              learnMore: fxFlowsContent(),
+              learnMore: fxFlowsContent(terms),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

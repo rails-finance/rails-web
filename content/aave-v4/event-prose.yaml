@@ -473,6 +473,8 @@ position_words:
     The position gives up collateral worth the repayment plus a bonus of up to {bonus_min} to {bonus_max}, by asset.
   next_not_borrower_to_target_unnamed: |-
     Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
+  remainder_whole: |-
+    A liquidation that would leave under {dust} of a debt or a collateral takes all of it.
   pause_unread: |-
     Rails does not read whether Aave has paused any reserve this position uses.
   pause_spoke_inactive: |-

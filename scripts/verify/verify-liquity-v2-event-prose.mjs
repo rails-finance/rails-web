@@ -2,8 +2,9 @@
 // Liquity V2 event prose: one generator, every surface (rails-ops
 // TO-DO-ui-jobs 273, 278). The script first runs the exports for the fixtures
 // (scripts/exports-liquity-v2.mjs --fixtures-only) into a temporary folder,
-// so the block it compares against is the live generator's. On the event page
-// of each sampled event:
+// so the block it compares against is the live generator's. Each sampled event is
+// opened by its address, which draws the Trove's page with that event chosen in
+// the pane:
 //
 //   P0  MANIFEST — the block's hash equals the committed manifest's
 //       (scripts/exports/liquity-v2-ethereum.manifest.json); a string or a
@@ -15,10 +16,10 @@
 //       equal the copy's); and the dollar figures on a line that says
 //       "today", which the page reads at today's price and the export at its
 //       pinned one.
-//   P2  L4 ON THE PAGE — the first L4 sentence is the page's title (P4) and
-//       every other L4 sentence is a bullet of the card's Explanation, in
-//       order; a grouped L4's headings ("**L4 · What happened**") are the
-//       pane's group headings, in order (ui-jobs 282).
+//   P2  L4 IN THE PANE — every L4 sentence is a bullet of the pane's
+//       Explanation, in order, the first sentence first; a grouped L4's
+//       headings ("**L4 · What happened**") are the Explanation's group
+//       headings, in order (ui-jobs 282).
 //   P3  L2 AGAINST CHAIN TRUTH — the copy states the chain-truth figures
 //       (ui-jobs 330), so each L2 figure is checked against its source. The
 //       token after-figures of the Collateral and Debt lines, a "CLOSED", the
@@ -26,14 +27,10 @@
 //       the event's state as the timeline API the page reads gives it
 //       (stateAfter and stateBefore at the log's precision, the operation, the
 //       event's price), at the precision the copy prints them. The figures the
-//       sheet draws (the sides' dollar totals, the ratio and the rate after,
-//       the price) are on the opened card, in order, as before.
-//   P4  THE TITLE — the page's h1 (`data-event-page-sentence`) is the
-//       Explanation's first sentence, L4's first bullet, word for word, and
-//       the card's pane leaves it out (rails-ops decision 0045, "Ruled
-//       since"); a liquidation's claimable surplus in L1 stands beside it as
-//       the chip. The event page draws no head row, so L1's words are not on
-//       it.
+//       sheet draws (the sides' dollar totals, the ratio and the rate after)
+//       are in the pane's Figures, in order.
+//   P4  THE EVENT CHOSEN — the address chooses its event, and the pane's
+//       heading is in the words of that event's row.
 //
 // Samples: the brief's #17 (redemption) and #18 (withdraw) on trove
 // 102247…0154, each other fixture's last event, and the first event printed
@@ -52,6 +49,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { figuresText, isSelected, openPaneTab, paneBody, paneReadLands, rowById } from "./lib/event-pane.mjs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -83,6 +81,7 @@ let fail = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? ` — ${detail}` : ""}`);
   ok ? pass++ : fail++;
+  return ok;
 };
 
 // ── The exports, from the live generator ─────────────────────────────────────
@@ -148,7 +147,12 @@ for (const f of fixtures) {
 
 // ── The page ─────────────────────────────────────────────────────────────────
 
-const norm = (s) => s.replace(/\s+/g, " ").trim();
+// An address or an icon in a sentence breaks its text: the space before the stop goes.
+const norm = (s) =>
+  s
+    .replace(/\s+/g, " ")
+    .replace(/ (?=[.,;:](?:\s|$))/g, "")
+    .trim();
 /** `needles` appear in `hay` in order. */
 function inOrder(hay, needles) {
   let at = 0;
@@ -241,8 +245,15 @@ function l2Checks(lines, c) {
   for (const raw of lines) {
     const l = raw.replace(/^- /, "");
     const m = /^(Collateral|Debt|LTV|Interest Rate): (.*)$/.exec(l);
+    const price = /^\S+ price: (\$[\d,]+(?:\.\d+)?)$/.exec(l);
+    if (price) {
+      // The sheet states it to six decimals; the copy to the dollar.
+      truth("The price", price[1], c ? beforeAmounts(c).price : null);
+      continue;
+    }
     if (!m) {
-      card.push(...(l.match(NUM) ?? []));
+      // The block a price was read at is in the price's tip.
+      card.push(...(l.replace(/ at block [\d,]+/, "").match(NUM) ?? []));
       continue;
     }
     const [, what, body] = m;
@@ -314,26 +325,29 @@ try {
     const page = await ctx.newPage();
     const url = `${BASE}/ethereum/liquity-v2/trove/${f.branch}/${f.troveId}/event/${encodeURIComponent(e.id)}`;
     await page.goto(url, { waitUntil: "networkidle", timeout: 180_000 });
-    const card = page.locator('[data-anatomy="T2"]').first();
-    await card.waitFor({ timeout: 60_000 });
-    // T2 is the event sheet (ui-jobs 330), its breakdown on on the event
-    // page: the copy waits for its layers.
-    await card
-      .locator('[data-sheet][data-sheet-breakdown="on"] [data-sheet-layer]')
-      .first()
-      .waitFor({ state: "attached", timeout: 60_000 })
-      .catch(() => {});
-    await page.waitForTimeout(500);
-    // The event page stands the explanation (T3) open above the sheet, with no
-    // tab strip (ui-jobs 370); P2 reads it.
-    await card
-      .locator('[data-anatomy="T3"]')
-      .first()
-      .waitFor({ state: "attached", timeout: 30_000 })
-      .catch(() => {});
-    // Copy for LLM is a row of the event's ⋮ at the card's top right (the
-    // design rounds of 6 Nov 2026); a copy row keeps the menu open and confirms in place.
-    const trigger = page.locator("[data-event-head-menu] [data-event-menu] > button").first();
+    // P4
+    let chosen = false;
+    for (const until = Date.now() + 120_000; !chosen && Date.now() < until; await page.waitForTimeout(250))
+      chosen = await isSelected(page, e.id).catch(() => false);
+    if (!check(`${label}: its address chooses the event in the pane`, chosen)) {
+      await page.close();
+      continue;
+    }
+    await openPaneTab(page, "explanation");
+    const landed = await paneReadLands(page, e.id);
+    check(`${label}: the pane's figures land`, landed);
+    const heading = norm(await page.locator("[data-pane-heading]").first().innerText());
+    const row = norm(await rowById(page, e.id).innerText());
+    check(
+      `${label}: the pane's heading is in its row's words`,
+      heading !== "" && row.includes(heading),
+      `heading «${heading}», row «${row.slice(0, 160)}»`,
+    );
+    const why = paneBody(page, "explanation", e.id);
+    await why.waitFor({ state: "attached", timeout: 30_000 }).catch(() => {});
+    // Copy for LLM is a row of the pane's ⋮; a copy row keeps the menu open and
+    // confirms in place.
+    const trigger = page.locator('[data-pane-slot="copies"] [data-event-menu] > button').first();
     await trigger.waitFor({ timeout: 30_000 });
     const copyBtn = page.locator('[data-event-menu] [data-menu-item="copy-for-llm"]').first();
     // A press before hydration is lost: pressed until the copy confirms.
@@ -387,32 +401,34 @@ try {
     check(`${label}: its L5 = the export's L5 for "${title}"`, title !== "" && appendix.includes(l5), l5.slice(0, 120));
 
     // P2
-    // The event page's sheet stands with its breakdown on and no switch
-    // (ui-jobs 330): each side closes on its total after the event, so P3
-    // reads a Collateral or Debt line of L2 from its after side.
-    const t2 = await card.innerText();
     const l4 = l4Runs(copy);
     const bullets = l4.flatMap((r) => r.bullets);
-    // The first sentence is the page's title (P4); the pane opens on the second.
-    const [lead, ...paneBullets] = bullets;
-    const missing = inOrder(norm(t2), paneBullets.map(norm));
+    const pane = norm(await why.innerText().catch(() => ""));
+    const missing = inOrder(pane, bullets.map(norm));
     check(
-      `${label}: L4 after its first sentence is the card's Explanation (${paneBullets.length} bullets)`,
+      `${label}: L4 is the pane's Explanation (${bullets.length} bullets)`,
       bullets.length > 0 && !missing,
       missing ?? "",
     );
+    check(
+      `${label}: the Explanation opens on L4's first sentence`,
+      bullets.length > 0 &&
+        pane
+          .replace(/^[•\s]+/, "")
+          .replace(norm(l4[0].heading ?? ""), "")
+          .replace(/^[•\s]+/, "")
+          .startsWith(norm(bullets[0])),
+      pane.slice(0, 160),
+    );
     const headings = l4.map((r) => r.heading).filter(Boolean);
-    const paneHeadings = await card
-      .locator('[data-anatomy="T3"] [data-explain-group] > h4')
+    const paneHeadings = await why
+      .locator("[data-explain-group] > h4")
       .evaluateAll((els) => els.map((el) => el.textContent.trim()));
-    // Each heading's bullets sit in its section; the first run's first bullet
-    // is the title.
-    const underRight = await card.locator('[data-anatomy="T3"] [data-explain-group]').evaluateAll(
+    // Each heading's bullets sit in its section.
+    const underRight = await why.locator("[data-explain-group]").evaluateAll(
       (els, runs) =>
         runs.every((r, i) => els[i] && r.bullets.every((b) => els[i].textContent.replace(/\s+/g, " ").includes(b))),
-      l4
-        .filter((r) => r.heading)
-        .map((r, i) => ({ heading: r.heading, bullets: (i === 0 ? r.bullets.slice(1) : r.bullets).map(norm) })),
+      l4.filter((r) => r.heading).map((r) => ({ heading: r.heading, bullets: r.bullets.map(norm) })),
     );
     check(
       `${label}: L4's group headings are the pane's (${headings.length ? headings.join(" / ") : "flat"})`,
@@ -423,17 +439,14 @@ try {
     // P3
     const l2 = section(copy, "L2").slice(1);
     const P3 = l2Checks(l2, await chainEvent(f.branch, f.troveId, e.id));
-    // The sheet and its panels without the explanation, whose prose repeats figures.
-    const panels = await card.evaluate((el) => {
-      const c = el.cloneNode(true);
-      c.querySelectorAll('[data-anatomy="T3"]').forEach((n) => n.remove());
-      document.body.appendChild(c);
-      const text = c.innerText;
-      c.remove();
-      return text;
-    });
+    // Every tab under Figures; the reading that throws is a tab that never opened.
+    const panels = await figuresText(page, e.id).catch((err) => err.message);
     const missing2 = inOrder(panels, P3.card);
-    check(`${label}: L2's figures the sheet draws are on the card (${P3.card.length})`, !missing2, missing2 ?? "");
+    check(
+      `${label}: L2's figures the sheet draws are in the pane's Figures (${P3.card.length})`,
+      !missing2,
+      missing2 ?? "",
+    );
     const wrong = P3.state.filter((x) => !x.ok);
     check(
       `${label}: L2's other figures equal the event's chain-truth state (${P3.state.length})`,
@@ -443,51 +456,15 @@ try {
         : "the event is not in the timeline API",
     );
 
-    // P4: the title is the Explanation's first sentence.
-    const l1 = /\*\*L1\*\* (.*)/.exec(copy)?.[1] ?? "";
-    const titles = await page.locator("h1[data-event-page-sentence]").allInnerTexts();
-    const pageTitle = norm((titles[0] ?? "").replace(/\n/g, " "));
-    const sentence = norm(lead ?? "");
-    // After the sentence, only a liquidation's surplus chip ("0.1069 claimable").
-    const surplus = /([\d.]+) \S+ claimable/.exec(l1)?.[1] ?? null;
-    const rest = pageTitle.startsWith(sentence) ? pageTitle.slice(sentence.length).trim() : null;
-    check(
-      `${label}: the page's title is the Explanation's first sentence${surplus ? `, ${surplus} claimable beside it` : ""}`,
-      titles.length === 1 &&
-        sentence !== "" &&
-        rest != null &&
-        (surplus ? rest.startsWith(surplus) && /claim/.test(rest) : rest === ""),
-      `title «${pageTitle.slice(0, 220)}», sentence «${sentence.slice(0, 120)}»`,
-    );
-    const pane = norm(
-      await card
-        .locator('[data-anatomy="T3"]')
-        .first()
-        .innerText()
-        .catch(() => ""),
-    );
-    check(
-      `${label}: the card's pane leaves the title's sentence out`,
-      sentence !== "" && !pane.includes(sentence),
-      pane.slice(0, 160),
-    );
-    // A batch's rate update draws no debt delta in its header (Miles, 14 Oct
+    // A batch's rate update draws no debt delta in its row (Miles, 14 Oct
     // 2026): the debt change is the sheet's, checked below.
+    const l1 = /\*\*L1\*\* (.*)/.exec(copy)?.[1] ?? "";
     const rateUpdate = e.template.id === "liquity2.delegation.rate_update";
     const groups = l1.split(" · ");
     const debtGroup = rateUpdate ? (groups.find((g) => /^Debt [+−-]/.test(g)) ?? null) : null;
     if (debtGroup) {
       const delta = debtGroup.split(" ")[1];
-      const header = norm(
-        (
-          (await page
-            .locator("[data-anatomy=T1]")
-            .first()
-            .innerText()
-            .catch(() => "")) || ""
-        ).replace(/\n/g, " "),
-      );
-      check(`${label}: the header draws no debt delta (${delta})`, !header.includes(delta), header.slice(0, 160));
+      check(`${label}: the row draws no debt delta (${delta})`, !row.includes(delta), row.slice(0, 160));
       const debtSide = await page
         .$eval('[data-sheet-side="debt"]', (d) => ({
           touched: d.getAttribute("data-sheet-touched"),

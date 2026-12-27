@@ -12,7 +12,7 @@ import { interestBullet } from "@/components/protocol/aave-v4/aave-v4-position-l
 import { Prov } from "@/components/shared/provenance";
 import { fmtUsd, hfProseV4 } from "@/lib/aave-v4/format";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
-import { borrowRoomProv, LIQ_BONUS_PROV, healthFactorProv } from "@/lib/aave-v4/position-provenance";
+import { borrowRoomProv, LIQ_BONUS_PROV, LIQ_DUST_PROV, healthFactorProv } from "@/lib/aave-v4/position-provenance";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { liquidationBuffer, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -40,6 +40,7 @@ function pastLine(spoke: AaveSpokeCardInfo): NoticeSentence[] {
       id: "next",
       node: positionNodes(sayKey(`${liquidationNext(terms).key}_unnamed`, ["next_not_borrower_to_target_unnamed"])),
     },
+    { id: "remainder", node: positionNodes("remainder_whole", { dust: <Prov info={LIQ_DUST_PROV}>$1,000</Prov> }) },
   ];
   const bps = (spoke.heldReserves ?? []).filter((r) => r.collateral).map((r) => r.maxLiquidationBonusBps);
   if (bps.length > 0 && bps.every((b) => b != null && b > 10_000)) {

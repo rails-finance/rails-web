@@ -323,10 +323,10 @@ async function runProtocol(proto, wallet, cases) {
       const total = card.locator('[data-sheet-side="collateral"] [data-sheet-row="total"]').first();
       const panelText = text ? await openReceiptFor(proto, wallet, total, text) : null;
       check(
-        `${proto}: USD chip receipt states the total collateral after, valued at the oracle's price at this block`,
+        `${proto}: USD chip receipt states the collateral's total after the transaction, at the oracle's prices at this block`,
         !!panelText &&
-          panelText.includes("Total collateral after this transaction") &&
-          panelText.includes("price at this block"),
+          panelText.includes("The collateral's total in dollars after this transaction") &&
+          panelText.includes("at the oracle's prices at this block"),
       );
       const words = await wordsUnderTabs(card);
       check(`${proto}: card has no "Untraced input" caution`, words !== "" && !words.includes("Untraced input"));
