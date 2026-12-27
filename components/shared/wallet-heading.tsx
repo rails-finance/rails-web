@@ -453,7 +453,7 @@ function NewPositionHeading({
                 <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
               </PositionTag>
               {title.kind === "position" && title.menu && (
-                <div className="flex h-7 shrink-0 items-center" data-position-heading-menu="">
+                <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
                   {title.menu}
                 </div>
               )}

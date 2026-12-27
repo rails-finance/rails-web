@@ -251,7 +251,8 @@ test("a first view's row reads its name by the card's rule: the same segments, n
         .map((c) => c.replace(/ID\. The ID, explained/g, "").replace(/(\S+)\. \1, explained/g, ""));
     const trove = await after("liquity-first");
     assert.deepEqual(trove, await after("liquity"));
-    assert.match(trove[0], /^WETH · \d{6}…\d{4}$/, "the collateral and the ID cut 6…4");
+    // The markup holds both cuts; the page shows one, by its width.
+    assert.match(trove[0], /^WETH · \d{6}…\d{4}\d{10}…\d{8}$/, "the collateral and the ID, cut 6…4 and 10…8");
     assert.deepEqual(await after("aave-first"), await after("aave"));
     assert.deepEqual(await after("aave-first"), ["Core"]);
     // Sky's card and first view name the account by its savings token.
@@ -282,7 +283,10 @@ test("an event page's heading names its position from the page's own read, linke
     };
     const { TROVE } = await import("./wallet-trail.cases.ts");
     const W = TRAIL_WALLET;
-    assert.deepEqual((await heading("event-trove")).out, ["WETH · 224125…2759", `/base/basedollar/weth/${TROVE}`]);
+    assert.deepEqual((await heading("event-trove")).out, [
+      "WETH · 224125…27592241250000…00002759",
+      `/base/basedollar/weth/${TROVE}`,
+    ]);
     // The loan is kept, the list's order is not.
     assert.deepEqual((await heading("event-loan")).out, ["Loan 20", `/ethereum/pwn/${W}?loan=20`]);
     // An event's address that opens the position's page has the position's heading.

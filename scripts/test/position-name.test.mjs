@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 
 const {
   shortPositionId,
+  headingPositionId,
   listingTagId,
   marketPair,
   spacePair,
@@ -45,6 +46,14 @@ test("anything else passes through", () => {
 test("the listing tag drops the # its icon stands for", () => {
   assert.equal(listingTagId("1234"), "1234");
   assert.equal(listingTagId("0x3df8a1b2c3d4e5f60718293a4b5c6d7e8f9067da"), "0x3df8…67da");
+});
+
+test("a heading's wide id: whole to 24 characters, else ten and eight", () => {
+  assert.equal(headingPositionId("123456789012345678901234"), "#123456789012345678901234");
+  assert.equal(headingPositionId("1234567890123456789012345"), "1234567890…89012345");
+  assert.equal(headingPositionId("0x3df8a1b2c3d4e5f60718293a4b5c6d7e8f9067da"), "0x3df8a1b2…8f9067da");
+  assert.equal(positionName({ noun: "Trove", id: "12345678901" }).full, "12345678901");
+  assert.equal(positionName({ noun: "Trove", id: "1234567890" }).full, undefined);
 });
 
 test("a pair is spaced A / B", () => {

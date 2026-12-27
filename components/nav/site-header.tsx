@@ -4,7 +4,8 @@
 // the profile control (H20) at its top right, one row at every width (Miles,
 // 24 Dec 2026). It rises `SITE_HEADER.rise` px with the page and then sticks
 // at the window's top, where its glass and hairline come on
-// (`html[data-site-stuck]`, app/globals.css).
+// (`html[data-site-stuck]`, app/globals.css). From 1440px the glyph stands in
+// the window's corner; below, on the column's left edge.
 //
 // A sticky head in the page's content takes the top from it: the header is
 // sticky in a frame that ends where the first head stands in the flow, so the
@@ -22,7 +23,8 @@
 //
 // Below md the row stands in a band of its own height at the page's top (a
 // spacer holds its place in the flow); from md it stands over the column's
-// first 61px, which the column leaves free (`APP_FIRST_ROW`). On the home page
+// first 61px, which the column leaves free (`APP_FIRST_ROW`), and 8px more
+// where the glyph stands over the heading. On the home page
 // it floats over the hero's band at every width.
 
 import { useEffect, useLayoutEffect } from "react";
@@ -41,6 +43,8 @@ const STRIP = "[data-pane-dock]";
 
 /** Writes the frame's end, the first head's top in the page, to the root's
  *  `--site-run`; with no head the variable goes and the frame runs the page.
+ *  A heading stands right under the header and pushes it off before the page
+ *  passes beneath, so it wears no glass there (`data-site-led`).
  *  The profile control's frame ends at the strip (`--profile-run`). */
 function useHeadRun() {
   const pathname = usePathname();
@@ -58,6 +62,7 @@ function useHeadRun() {
         else root.style.removeProperty(name);
       };
       const head = [...document.querySelectorAll<HTMLElement>(HEAD)].find((h) => h.getClientRects().length > 0);
+      root.toggleAttribute("data-site-led", !!head && !head.matches(STRIP));
       put("--site-run", head ? `${Math.round(head.getBoundingClientRect().top - top)}px` : "");
       const dock = document.querySelector<HTMLElement>(STRIP);
       const strip = dock?.nextElementSibling;
@@ -75,6 +80,7 @@ function useHeadRun() {
       seen.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", soon);
+      root.removeAttribute("data-site-led");
       root.style.removeProperty("--site-run");
       root.style.removeProperty("--profile-run");
     };

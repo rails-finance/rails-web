@@ -339,7 +339,7 @@ const PAGE_TOP = 32;
 
 /** Where an app page's first row starts from md, px from the page's top:
  *  8px under the header row (page-shell.tsx pushes the column
- *  `APP_FIRST_ROW - PAGE_TOP` down, `md:mt-[29px]`). */
+ *  `APP_FIRST_ROW - PAGE_TOP` down, and 8px more below 1440px). */
 const APP_FIRST_ROW = HEADER_ROW.top + HEADER_ROW.height + 8;
 
 /** The wallet group's height from md, px: the address line over the
@@ -418,6 +418,9 @@ export const INK = {
   semibold: "font-semibold",
 } as const;
 
+/** The wallet row's text size, which the position line shares (Miles, 27 Dec 2026). */
+const HEADING_SMALL = "text-[13px]";
+
 /** The position heading's classes (`NewPositionHeading`, components/shared/wallet-heading.tsx). */
 export const NEW_HEADING = {
   /** On a phone the header stands in the page's flow, 70px tall, and the
@@ -427,7 +430,7 @@ export const NEW_HEADING = {
   /** The wallet row: the facehash, the address and its kind. */
   /** Its right end is the profile control's, which stands level with it once
    *  stuck. */
-  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-14 text-[13px]",
+  who: "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-14 " + HEADING_SMALL,
   face: 24,
   address: "text-ink-body",
   /** The protocol line and the position line; each keeps its gap from the row
@@ -438,10 +441,10 @@ export const NEW_HEADING = {
   icon: "size-7 shrink-0 md:size-8",
   /** A long name breaks within the column at 320px. */
   words: "min-w-0 [overflow-wrap:anywhere]",
-  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-3 text-[17px] leading-7 text-ink-body md:text-lg",
+  position: "[--stack-gap:0.25rem] flex min-w-0 items-start gap-x-3 leading-6 text-ink-body " + HEADING_SMALL,
   positionLink: "rounded-md transition-colors hover:text-ink-heading focus-ring",
   /** The line held while the card's name has not arrived. */
-  reserve: "[--stack-gap:0.25rem] min-h-7",
+  reserve: "[--stack-gap:0.25rem] min-h-6",
 } as const;
 
 /** The stacked heading, px: the wallet row's place under the window's top, its

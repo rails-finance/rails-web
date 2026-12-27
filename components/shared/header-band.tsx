@@ -250,6 +250,9 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   );
 }
 
+/** How far under the stack the strip is when the stack's line fades, px. */
+const LEAVING = 48;
+
 /** The position heading's rows, which stack as the page scrolls (Miles, 27 Dec
  *  2026): each `data-stack-row` sticks under the one before it as it meets it,
  *  at its own size, and the whole stack leaves together, pushed off by the
@@ -321,6 +324,8 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       }
       // The page starts to pass under the stack.
       head?.toggleAttribute("data-header-compact", from < stack - HEADING_STACK.bottom);
+      // The strip is about to push the stack off: its line goes first.
+      head?.toggleAttribute("data-stack-leaving", !!strip && to < stack + LEAVING);
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(place);
@@ -340,6 +345,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       delete root.dataset.headerFixed;
       root.style.removeProperty("--header-stuck-h");
       head?.removeAttribute("data-header-compact");
+      head?.removeAttribute("data-stack-leaving");
     };
   }, [panePage]);
 

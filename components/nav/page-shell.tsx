@@ -3,8 +3,9 @@
 // in it; app/(site) and the root 404 draw the site column, whose pages set
 // their own widths and full-bleed bands, and SiteFooter. The site header
 // (H2, components/nav/site-header.tsx) stands over the top of either; from md
-// `md:mt-[29px]` starts the app column so a page's first row begins under it,
-// 61px down (`APP_FIRST_ROW` in lib/shared/ui-grammar.ts).
+// `min-[90rem]:mt-[29px]` starts the app column so a page's first row begins
+// under it, 61px down (`APP_FIRST_ROW` in lib/shared/ui-grammar.ts), and 8px
+// lower from md to there, where the glyph stands over the heading.
 //
 // The footer stands at the foot of the viewport on a short page: the body is a
 // flex column (app/layout.tsx), the column fills what the strips and the header
@@ -29,7 +30,7 @@ export function PageShell({
           column: Focus can be turned on from the home page's search. */}
       <AssetScopeStrip />
       {column === "app" ? (
-        <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 md:mt-[29px] md:px-6">
+        <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 md:mt-[37px] md:px-6 min-[90rem]:mt-[29px]">
           <FocusChainGate>{children}</FocusChainGate>
         </main>
       ) : (

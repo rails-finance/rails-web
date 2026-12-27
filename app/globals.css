@@ -3579,13 +3579,6 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 [data-site-header].header-glass::before {
   background-color: transparent;
 }
-/* Where the wallet panel (400px) stops short of the glyph, its own is the one
-   that shows while it is open. */
-@media (min-width: 1976px) {
-  [data-brand-corner] > [aria-expanded="true"] {
-    opacity: 0;
-  }
-}
 /* The home page's column keeps the phone's padding at every width. */
 [data-site-home] {
   --page-edge: 1rem;
@@ -3683,6 +3676,16 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
     top: 15px;
   }
 }
+/* From 1440px the glyph leaves the column for the window's corner, its mark
+   24px in at every width. */
+@media (min-width: 1440px) {
+  [data-site-header] > div {
+    max-width: none;
+  }
+  [data-brand-corner] {
+    left: calc(1.5rem - 5px);
+  }
+}
 
 /* The fixed header (components/shared/header-band.tsx): while
    the band stands, anchors scroll clear of it. */
@@ -3731,11 +3734,19 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
   inset-inline: var(--strip-l, 0px) var(--strip-r, 0px);
   background-color: transparent;
 }
-:is([data-header-compact] .header-glass, .header-glass-on, [data-site-stuck] [data-site-header])::before,
+:is(
+  [data-header-compact] .header-glass,
+  .header-glass-on,
+  [data-site-stuck]:not([data-site-led]) [data-site-header]
+)::before,
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) > [data-strip-ground]::before {
   background-color: var(--glass);
   border-color: var(--glass-edge);
   backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+}
+/* The strip takes the top from the heading: no line runs over its words. */
+[data-header-compact][data-stack-leaving] .header-glass[data-stack-ground]::before {
+  border-color: transparent;
 }
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
