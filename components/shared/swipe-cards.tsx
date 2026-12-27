@@ -50,12 +50,17 @@ export function SwipeCards({
   // The card a swipe chose, which the reader's hand is already carrying in.
   const swiped = useRef<string | null>(null);
 
+  // The width the frame last stood at: a scroll at another is the browser's, not
+  // the reader's.
+  const stood = useRef(0);
+
   // A new width or set of cards stands on the open card at once.
   useLayoutEffect(() => {
     const el = track.current;
     if (!el) return;
     const stand = () => {
       aim.current = null;
+      stood.current = el.clientWidth;
       el.scrollTo({ left: now.current.index * stepOf(el), behavior: "instant" });
     };
     const ro = new ResizeObserver(stand);
@@ -85,7 +90,7 @@ export function SwipeCards({
     let seen = "";
     const read = () => {
       const w = stepOf(el);
-      if (!w) return;
+      if (!w || el.clientWidth !== stood.current) return;
       const x = el.scrollLeft / w;
       const { keys: ks, index: i } = now.current;
       const show = ks.filter((_, n) => Math.abs(n - x) * w < el.clientWidth - 2);
