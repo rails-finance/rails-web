@@ -241,6 +241,8 @@ const V1_CLAIMED = {
 const assets = [{ symbol: "BTC", price: 98000 }];
 const text = (el) =>
   renderToStaticMarkup(el)
+    // A sign that follows a number's markup directly stands against it.
+    .replace(/(?:<[^>]+>)+%/g, "%")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/&amp;/g, "&")

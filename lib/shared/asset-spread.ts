@@ -153,9 +153,9 @@ export function gapSince(s: LineSpread, fromDay: number): { day: number; dev: nu
   return out;
 }
 
-/** "0.8 %", "0.02 %", "12 %". */
+/** "0.8%", "0.02%", "12%". */
 export function fmtSpread(dev: number): string {
   const v = Math.abs(dev) * 100;
   const s = v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3);
-  return `${s.includes(".") ? s.replace(/\.?0+$/, "") : s} %`;
+  return `${s.includes(".") ? s.replace(/\.?0+$/, "") : s}%`;
 }

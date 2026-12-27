@@ -332,8 +332,8 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerWalletHead", "9,900");
   lacks("makerWalletHead", "9,890.01");
   has("makerWalletHead", "plus the stability fee up to the block it was read at");
-  has("makerWalletStored", "303.3 %");
-  has("makerWalletHead", " 303 %");
+  has("makerWalletStored", "303.3%");
+  has("makerWalletHead", " 303%");
 });
 
 test("Polaris: the fall to the 115% line is stated from the live read, with its price in the tip", () => {
