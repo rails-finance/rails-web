@@ -119,7 +119,10 @@ export const EXPOSURE_WORDS = {
     wrapper
       ? `staked as ${wrapper}, which can be slashed to cover the reserve's deficit`
       : "staked, which can be slashed to cover the reserve's deficit",
-  sgho: { headline: "GHO, held by the contract", sentence: "It lends nothing out; Aave's governance sets its rate." },
+  sgho: {
+    headline: "GHO, held by the contract",
+    sentence: "It lends nothing out; its rate is a setting on the contract.",
+  },
   maple: {
     openTerm: "Open-term loans",
     openTermSub: "no maturity; the pool delegate can call them",

@@ -248,3 +248,28 @@ test("full range is the outermost ticks usable at the pool's spacing", () => {
   // No spacing known: past ±887,000.
   assert.equal(isFullRange(-887100, 887100, null), true);
 });
+
+test("a range with one outermost tick has one bound", async () => {
+  const { openSide } = await import("../../lib/uniswap/position.ts");
+  const { rangeEnds, shown } = await import("../../lib/uniswap/words.ts");
+  assert.deepEqual(openSide(-60, 887220, 60, false), { open: "high" });
+  assert.deepEqual(openSide(-60, 887220, 60, true), { open: "low" });
+  assert.deepEqual(openSide(-887220, 60, 60, false), { open: "low" });
+  assert.deepEqual(openSide(-887220, 60, 60, true), { open: "high" });
+  assert.deepEqual(openSide(-60, 60, 60, false), {});
+  assert.deepEqual(openSide(-887220, 887220, 60, false), {});
+  assert.equal(rangeEnds({ low: 0.5, high: 3e26, open: "high" }), "0.5 and up");
+  assert.equal(rangeEnds({ low: 1e-26, high: 2, open: "low" }, " A per B"), "2 A per B and below");
+  // Prices turned round to base per quote turn the open side too.
+  const token = (symbol) => ({ symbol });
+  const s = shown({
+    price: 1e-6,
+    priceThen: null,
+    range: { low: 1e-7, high: 1e30, full: false, open: "high" },
+    base: token("B"),
+    quote: token("Q"),
+    side: "in",
+  });
+  assert.equal(s.open, "low");
+  assert.match(rangeEnds(s), / and below$/);
+});

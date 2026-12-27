@@ -13,6 +13,10 @@ export const PENDLE_WORDS = {
     "Pendle's docs: the fixed APY a trade effectively returns, after price impact and swap fees. Here, each PT buy's rate, weighted by the PT bought.",
   tradeApyTip: "Pendle's docs: the fixed APY this trade effectively returns, after price impact and swap fees.",
   noPtHeld: "no PT held",
+  /** An Effective Fixed APY over the bound in rules.ts `fixedApyWithheld`. */
+  fixedApyOver: "over 10,000%",
+  /** One the trade's amounts give no number for. */
+  fixedApyNone: "no rate from these amounts",
   /** P3: the token a market splits; "YT" alone is the Yield Token. */
   yieldBearingToken: "Yield-bearing token",
   /** P6: the docs' consumer pages call a YT's earnings yield. */
@@ -48,3 +52,7 @@ export const LP_SYMBOL_NOTE = "On chain the LP token's symbol is PENDLE-LPT.";
 
 /** P4: the market title in the docs' form, the accounting asset in brackets (market page only). */
 export const marketTitleWithAsset = (name: string, asset: string) => `${name} (${asset})`;
+
+/** Why an Effective Fixed APY is withheld (rules.ts `fixedApyWithheld`). */
+export const fixedApyReason = (apy: number): string =>
+  apy > 0 ? PENDLE_WORDS.fixedApyOver : PENDLE_WORDS.fixedApyNone;

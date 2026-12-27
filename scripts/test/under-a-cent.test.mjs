@@ -190,6 +190,15 @@ test("an asset with no price recorded by then is no figure", () => {
   assert.equal(line(s, "day")[10][2], null);
 });
 
+test("a balance not read beside it still leaves the day with no figure", () => {
+  const t = flowSeriesTimeline(served(0.000001), AAVE_V3_FLOW_BUCKETS);
+  t.days[0].balances.find((b) => b.asset === WETH).unread = "No dollar figure: the WETH balance was not read.";
+  const m = buildFlowModel(t);
+  assert.equal(m.heldWithout.get(10)?.length, 1);
+  assert.deepEqual(m.heldUnpriced.get(10).collateral, ["WETH"]);
+  assert.ok(Number.isNaN(shownNow(stateAt(m, 10).collateral)));
+});
+
 test("today's figure stands without it too", () => {
   const s = served(0.000001, { obs: [D], old: [[D + 8, D + 20, D]] });
   s.live = { collateralUsd: null, debtUsd: 0, pricedCollateralUsd: 2020, pricedDebtUsd: 0, old: [[USDG, D]] };

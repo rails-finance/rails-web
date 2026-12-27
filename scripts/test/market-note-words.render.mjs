@@ -1,6 +1,7 @@
 // Run by scripts/test/market-note-words.test.mjs through tsx (`@/` imports):
 // each kind of rate note's explanation, printed as JSON.
 import { rateStepWords } from "@/lib/shared/market-note-words";
+import { aaveFamilyRateStepProv } from "@/lib/aave-v3/market-note-provenance";
 
 const JUN_24 = Date.UTC(2025, 5, 24, 9) / 1000;
 const DAY = 86_400;
@@ -56,4 +57,11 @@ const cases = {
   polaris: note({ ...polaris, interest, setsBetween: 14 }, ["open", JUN_24, 0.06], ["adjust", JUN_24 + 5 * DAY, 0]),
   polarisRun: note({ ...polaris, steps: 3 }, ["open", JUN_24, 0.08], ["close", JUN_24 + 5 * DAY, 0]),
 };
-console.log(JSON.stringify(Object.fromEntries(Object.entries(cases).map(([k, n]) => [k, rateStepWords(n)]))));
+const receipt = (marketSymbol) =>
+  aaveFamilyRateStepProv(note({ marketSymbol, live: true }, undefined, [...live, 0.09]), "rate").summary;
+console.log(
+  JSON.stringify({
+    words: Object.fromEntries(Object.entries(cases).map(([k, n]) => [k, rateStepWords(n)])),
+    receipts: { usdt: receipt("USDT"), gho: receipt("GHO") },
+  }),
+);

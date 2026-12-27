@@ -329,7 +329,8 @@ for (const name of NAMES) {
       assert.ok(cum.exact, `${name} ${fe.id}: the legs add to the day row's move`);
       for (const side of ["collateral", "debt"] as const) {
         const sb = compoundSideBalances(rp, fe.id, side)!;
-        if (sb.balances.length === 0) continue;
+        // A base balance not read leaves the side with no ledger.
+        if (sb.baseUnread || sb.balances.length === 0) continue;
         // A held asset with no price leaves the side with no figure (ui-jobs 743).
         if (sb.held == null) continue;
         const held = sb.held;

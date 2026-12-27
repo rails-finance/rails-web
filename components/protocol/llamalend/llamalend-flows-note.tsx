@@ -41,7 +41,8 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
         </ExplainBullet>
         {facts?.withConv ? (
           <ExplainBullet>
-            The {debtSymbol} from those sales is on the collateral bar: received, spent, withdrawn or seized
+            The {debtSymbol} from those sales is on the collateral bar: received, spent, put to the debt, withdrawn or
+            seized
           </ExplainBullet>
         ) : (
           <ExplainBullet>
@@ -107,6 +108,11 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
             <ExplainBullet>
               {count(facts.selfLiquidations, "One self-liquidation", "self-liquidations")}, counted as repaid and
               withdrawn
+            </ExplainBullet>
+          )}
+          {llamalendConverted(facts.metDebt) > 0 && (
+            <ExplainBullet>
+              Of the {debtSymbol} repaid, {formatNumber(facts.metDebt)} came from what the AMM held
             </ExplainBullet>
           )}
         </ExplainGroup>

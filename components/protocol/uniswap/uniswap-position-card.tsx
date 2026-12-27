@@ -42,23 +42,28 @@ export function RangeBar({
         <Prov info={rangeInfo}>{CARD_WORDS.fullRange}</Prov>
       </p>
     );
-  const lo = Math.log(Math.min(s.low, s.price));
-  const hi = Math.log(Math.max(s.high, s.price));
+  // A side with no bound runs to the end of the track.
+  const low = s.open === "low" ? s.high : s.low;
+  const high = s.open === "high" ? s.low : s.high;
+  const lo = Math.log(Math.min(low, s.price));
+  const hi = Math.log(Math.max(high, s.price));
   const pad = (hi - lo) * 0.15 || 0.1;
   const x = (v: number) => ((Math.log(v) - (lo - pad)) / (hi - lo + 2 * pad)) * 100;
+  const from = s.open === "low" ? 0 : x(s.low);
+  const to = s.open === "high" ? 100 : x(s.high);
   return (
     <div data-range-bar={inRange ? "in" : s.side}>
       <div className="relative h-6" aria-hidden>
         <div className="absolute top-2.5 h-1 w-full rounded bg-rb-200 dark:bg-rb-700" />
         <div
           className="absolute top-1.5 h-3 rounded bg-blue-500/40"
-          style={{ left: `${x(s.low)}%`, width: `${Math.max(0.5, x(s.high) - x(s.low))}%` }}
+          style={{ left: `${from}%`, width: `${Math.max(0.5, to - from)}%` }}
         />
         <div className="absolute top-0 h-6 w-0.5 bg-foreground" style={{ left: `${x(s.price)}%` }} />
       </div>
       <div className="flex flex-wrap justify-between gap-x-3 text-xs tabular-nums text-rb-500">
         <span>
-          <Prov info={rangeInfo}>{CARD_WORDS.rangeText(s.low, s.high)}</Prov>
+          <Prov info={rangeInfo}>{CARD_WORDS.rangeText(s)}</Prov>
         </span>
         <span>
           <Prov info={priceInfo}>{CARD_WORDS.priceText(s.price, s.unit)}</Prov>
@@ -83,7 +88,7 @@ export function rangeHead(
     value: <Prov info={info}>{rangeWord(p)}</Prov>,
     sub: p.range.full ? undefined : (
       <span data-figure="range-prices">
-        <Prov info={info}>{CARD_WORDS.rangeSpan(s.low, s.high, s.unit)}</Prov>
+        <Prov info={info}>{CARD_WORDS.rangeSpan(s)}</Prov>
       </span>
     ),
   };

@@ -244,8 +244,8 @@ export function AaveEthereumVaultPage({
         // A percentage, as Aave's docs state it (ui-jobs 664, VA6).
         tip:
           s.targetRateBps != null
-            ? `The rate the index moves at, as governance set it. The contract stores it as ${n(s.targetRateBps)} basis points.`
-            : "The rate the index moves at, as governance set it.",
+            ? `The rate the index moves at. The contract stores it as ${n(s.targetRateBps)} basis points.`
+            : "The rate the index moves at.",
         value: fig(
           "sgho-target-rate",
           s.targetRateBps != null ? (
@@ -323,7 +323,7 @@ export function AaveEthereumVaultPage({
         <ExplainGroup title="Rate">
           {s.targetRateBps != null && (
             <ExplainBullet>
-              The target rate is <Fig>{bpsPercent(s.targetRateBps)}</Fig>, a setting governance can change.
+              The target rate is <Fig>{bpsPercent(s.targetRateBps)}</Fig>, a setting that can be changed.
             </ExplainBullet>
           )}
           <YieldBullets yieldFigure={yieldFigure} rewards="rewards paid outside the share" />

@@ -122,7 +122,7 @@ export const morphoVaultAssetsContent = (): LearnMoreContent => ({
 export function aaveVaultCardContent(family: "sgho" | "stata" | "umbrella-stake"): LearnMoreContent {
   const intro =
     family === "sgho"
-      ? "Savings GHO takes GHO and issues shares that convert to more GHO over time. An index the vault stores sets the conversion, and Aave governance sets the rate the index moves at."
+      ? "Savings GHO takes GHO and issues shares that convert to more GHO over time. An index the vault stores sets the conversion, and the vault's target rate is the rate the index moves at."
       : family === "stata"
         ? "A static aToken wraps an Aave V3 supply position in shares whose count does not change. The aToken it holds earns the reserve's interest, so a share converts to more of the asset over time."
         : "An Umbrella stake token takes a deposit and stands behind one Aave V3 reserve. If that reserve runs a deficit, the token's owner can slash the stake: take part of it to cover the shortfall.";
@@ -131,7 +131,7 @@ export function aaveVaultCardContent(family: "sgho" | "stata" | "umbrella-stake"
       ? [
           {
             bold: "Target rate",
-            text: "the rate the index moves at, as governance set it; the contract stores it in basis points. A setting the next vote can change.",
+            text: "the rate the index moves at; the contract stores it in basis points.",
           },
           {
             bold: "Two figures",

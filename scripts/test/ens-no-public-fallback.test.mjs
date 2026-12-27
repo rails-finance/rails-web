@@ -150,3 +150,16 @@ test("a production deployment reads ENS_RPC_URL first, then the public endpoints
   assert.deepEqual(await resolveEnsNames([ADDR]), { [ADDR.toLowerCase()]: null });
   assert.deepEqual([...new Set(seen)], ["https://ens.example", ...PUBLIC_ENS_RPCS.map((u) => new URL(u).origin)]);
 });
+
+test("an endpoint on another chain gives no name", async () => {
+  const asked = [];
+  test.mock.method(console, "error", () => {});
+  test.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { id, method } = JSON.parse(init.body);
+    asked.push(method);
+    return Response.json({ jsonrpc: "2.0", id, result: "0x2105" });
+  });
+  const { lookUpEnsAddress } = await load({ ENS_RPC_URL: "https://ens.example/k" });
+  assert.deepEqual(await lookUpEnsAddress("vitalik.eth"), { address: null, failed: true });
+  assert.deepEqual([...new Set(asked)], ["eth_chainId"]);
+});

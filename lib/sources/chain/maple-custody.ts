@@ -13,8 +13,8 @@
 // (lib/maple/exit-value.ts) — BigInt over the raw aggregates, never the
 // quantized one-share rate re-multiplied.
 //
-// Degrades to an empty array when RPC is unset/down — the custody card simply
-// does not render, and the infra identity card carries the page alone.
+// A pool whose balance did not answer is named in `unread`, every pool when RPC
+// is unset or down, and the page says so.
 //
 // Reads through rails-server's head routes first (headReadsClient), the chain
 // only where they cannot answer.
@@ -56,34 +56,42 @@ export interface MapleCustodyHolding {
   shares: number;
   sharesRaw: string;
   /** What those shares redeem for at the pool's exit price (whole asset
-   *  units), BigInt-exact — null when the aggregates were unusable. */
+   *  units), BigInt-exact — null when one of the pool's totals was not read. */
   exitValue: number | null;
-  /** Display exit rate — convertToExitAssets(1e6), quantized. */
-  exitRate: number;
+  /** Display exit rate — convertToExitAssets(1e6), quantized; null when not read. */
+  exitRate: number | null;
   /** Fraction of the pool's whole share supply sitting with the holder
-   *  (0..1) — null when totalSupply was unusable. */
+   *  (0..1) — null when totalSupply was not read. */
   supplyShare: number | null;
   /** Raw twins for receipts. */
   raw: {
     shares: string;
-    totalAssets: string;
-    totalSupply: string;
-    unrealizedLosses: string;
-    exitRate: string;
+    totalAssets: string | null;
+    totalSupply: string | null;
+    unrealizedLosses: string | null;
+    exitRate: string | null;
   };
 }
 
 const toNum = (v: bigint, decimals: number): number => Number(v) / 10 ** decimals;
 
-/** The holder's per-pool custody holdings — only pools where the balance
- *  resolved AND is non-zero. Empty when RPC is unavailable. */
-export async function resolveMapleCustodyHoldings(holder: string): Promise<MapleCustodyHolding[]> {
+/** What an escrow holds: the pools it has shares in, and the share tokens
+ *  whose balance was not read. */
+export interface MapleCustody {
+  holdings: MapleCustodyHolding[];
+  unread: string[];
+}
+
+/** The holder's custody per pool; a pool read at zero is in neither list. */
+export async function resolveMapleCustodyHoldings(holder: string): Promise<MapleCustody> {
   const out: MapleCustodyHolding[] = [];
+  const unread: string[] = [];
+  const allUnread = (): MapleCustody => ({ holdings: [], unread: MAPLE_POOLS.map((p) => p.symbol) });
   let client: ReturnType<typeof alchemyClient>;
   try {
     client = headReadsClient("maple-custody");
   } catch {
-    return out; // ALCHEMY_URL unset — the identity card carries the page.
+    return allUnread(); // ALCHEMY_URL unset.
   }
 
   try {
@@ -115,12 +123,8 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
       const [balance, totalAssets, totalSupply, unrealizedLosses, exit] = res
         .slice(i * CALLS_PER_POOL, (i + 1) * CALLS_PER_POOL)
         .map(val);
-      if (balance == null || balance <= BigInt(0) || exit == null) return;
-      const agg = {
-        totalAssets: totalAssets ?? BigInt(0),
-        unrealizedLosses: unrealizedLosses ?? BigInt(0),
-        totalSupply: totalSupply ?? BigInt(0),
-      };
+      if (balance == null) unread.push(p.symbol);
+      if (balance == null || balance <= BigInt(0)) return;
       out.push({
         pool: p.key,
         symbol: p.symbol,
@@ -129,21 +133,24 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
         head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
         shares: toNum(balance, p.decimals),
         sharesRaw: balance.toString(),
-        exitValue: mapleExitAssetsExact(balance, agg, p.decimals),
-        exitRate: toNum(exit, p.decimals),
-        supplyShare: agg.totalSupply > BigInt(0) ? Number(balance) / Number(agg.totalSupply) : null,
+        exitValue:
+          totalAssets == null || totalSupply == null || unrealizedLosses == null
+            ? null
+            : mapleExitAssetsExact(balance, { totalAssets, totalSupply, unrealizedLosses }, p.decimals),
+        exitRate: exit == null ? null : toNum(exit, p.decimals),
+        supplyShare: totalSupply != null && totalSupply > BigInt(0) ? Number(balance) / Number(totalSupply) : null,
         raw: {
           shares: balance.toString(),
-          totalAssets: agg.totalAssets.toString(),
-          totalSupply: agg.totalSupply.toString(),
-          unrealizedLosses: agg.unrealizedLosses.toString(),
-          exitRate: exit.toString(),
+          totalAssets: totalAssets?.toString() ?? null,
+          totalSupply: totalSupply?.toString() ?? null,
+          unrealizedLosses: unrealizedLosses?.toString() ?? null,
+          exitRate: exit?.toString() ?? null,
         },
       });
     });
   } catch {
-    return out;
+    return allUnread();
   }
 
-  return out;
+  return { holdings: out, unread };
 }

@@ -41,7 +41,8 @@ export const CompoundFlowReplayContext = createContext<CompoundFlowReplay | null
 /** Whether the replay puts anything on a side at the event: a balance once its
  *  transaction ran or before it, or a flow by then. */
 function sideHas(rp: CompoundFlowReplay, eventId: string, side: FlowSide): boolean {
-  return (compoundSideBalances(rp, eventId, side)?.balances.length ?? 0) > 0;
+  const sb = compoundSideBalances(rp, eventId, side);
+  return sb != null && !sb.baseUnread && sb.balances.length > 0;
 }
 
 function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: string; eventTs: number }) {
@@ -53,7 +54,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
   const at = `this event (${dayStamp(eventTs)})`;
   const ev = focusEventOf(focus.events, eventId);
   const sb = compoundSideBalances(rp, eventId, side);
-  if (!sb) return null;
+  if (!sb || sb.baseUnread) return null;
   // With an asset unpriced the side has no dollars: why, over its tokens.
   const missing = sb.held == null && (
     <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>

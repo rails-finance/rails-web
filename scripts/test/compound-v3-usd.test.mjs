@@ -192,3 +192,31 @@ test("the chain lane pins its read to one block and names it, as the Arbitrum ro
   assert.deepEqual(map.read, { blockNumber: 412_345_678 });
   assert.ok(calls.length > 0 && calls.every((b) => b === 412_345_678n), "every multicall at the pinned block");
 });
+
+test("a Comet's asset list with one asset unread is asked for again", async () => {
+  const { cometRosterOf } = await import(ROOT + "lib/sources/chain/compound-prices.ts");
+  const { COMPOUND_DEPLOYMENT } = await import(ROOT + "lib/compound/asset-catalog.ts");
+  const m = COMPOUND_DEPLOYMENT.markets[0];
+  const tokens = ["0x00000000000000000000000000000000000000b1", "0x00000000000000000000000000000000000000b2"];
+  const feed = "0x00000000000000000000000000000000000000fe";
+  let lost = 1;
+  const client = {
+    getBlockNumber: async () => 24_000_000n,
+    multicall: async ({ contracts }) =>
+      contracts.map((c) => {
+        if (c.functionName === "numAssets") return { status: "success", result: 2 };
+        if (c.functionName === "getAssetInfo")
+          return c.args[0] === lost
+            ? { status: "failure", error: new Error("no answer") }
+            : { status: "success", result: { asset: tokens[c.args[0]], priceFeed: feed } };
+        if (c.functionName === "getPrice") return { status: "success", result: 100_000_000n };
+        return { status: "success", result: feed };
+      }),
+  };
+  const req = [{ comet: m.comet, baseToken: m.baseToken, collateral: [], wholeRoster: true }];
+  await readChainPrices(client, req, COMPOUND_DEPLOYMENT);
+  assert.deepEqual(cometRosterOf(m.comet), []);
+  lost = -1;
+  await readChainPrices(client, req, COMPOUND_DEPLOYMENT);
+  assert.deepEqual(cometRosterOf(m.comet), tokens);
+});

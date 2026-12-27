@@ -409,6 +409,8 @@ export function LiquityForkPositionExplanation({
         when {debtSymbol} holders redeem at $1 face.
       </span>,
     );
+  } else if (hasDebt && chain.status === "active") {
+    bullets.push(<span key="queue">The debt redeemed before this Trove was not read.</span>);
   }
 
   if (chain.branchTcr != null) {

@@ -17,6 +17,7 @@ import {
   feesBetween,
   fullRangeShare,
   isFullRange,
+  openSide,
   quoteIsToken0,
   sqrtFromX96,
   sub256,
@@ -191,7 +192,7 @@ export interface AeroPosition {
   /** Quote per base. */
   price: number;
   priceThen: number | null;
-  range: { low: number; high: number; full: boolean };
+  range: { low: number; high: number; full: boolean; open?: "low" | "high" };
   inRange: boolean;
   side: "below" | "above" | "in";
   holds: Amounts;
@@ -432,7 +433,7 @@ export function aeroPosition(r: AeroPositionRead): AeroPosition {
     liquidity: r.liquidity,
     price,
     priceThen: past ? px.priceAt(null, sqrtFromX96(past.sqrtPriceX96)) : null,
-    range: { low, high, full: isFullRange(tl, tu, r.tickSpacing) },
+    range: { low, high, full: isFullRange(tl, tu, r.tickSpacing), ...openSide(tl, tu, r.tickSpacing, quoteIs0) },
     inRange,
     side: inRange ? "in" : price < low ? "below" : "above",
     holds: px.amounts(a0, a1),

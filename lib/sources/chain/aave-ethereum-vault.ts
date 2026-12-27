@@ -64,7 +64,7 @@
 // `GHO.balanceOf(sGHO)` — and states the difference as its own number, with no
 // order asserted between them (measured at the time of writing: the balance was
 // the larger by about 5,023 GHO; that is a fact about one block, not a rule).
-// Beside them the configuration the risk council sets: `targetRate()` in basis
+// Beside them the configuration: `targetRate()` in basis
 // points as stored, `supplyCap()`, and `maxDeposit()` — which is the cap minus
 // the total, so remaining capacity is the vault's own answer rather than this
 // page's subtraction.
