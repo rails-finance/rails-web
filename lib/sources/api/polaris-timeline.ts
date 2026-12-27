@@ -212,13 +212,13 @@ const OPERATION_TYPE: Record<number, PolarisEventType> = {
 /** Per-axis verbs for an adjust — the classifier's label is "Adjust", and the
  *  header carries each axis's own verb; the row label names the axes moved so
  *  the filter menu and the markdown table read "Deposit + Borrow" rather than
- *  a bare "Adjust". An adjust that moved neither (an interest touch) keeps the
- *  bare label. */
+ *  a bare "Adjust". One that moved neither (operation 4, touchCDP) only updated
+ *  the balances. */
 function adjustLabel(dColl: bigint | null, dDebt: bigint | null): string {
   const parts: string[] = [];
   if (dColl != null && dColl !== ZERO) parts.push(dColl > ZERO ? "Deposit" : "Withdraw");
   if (dDebt != null && dDebt !== ZERO) parts.push(dDebt > ZERO ? "Borrow" : "Repay");
-  return parts.length > 0 ? parts.join(" + ") : "Adjust";
+  return parts.length > 0 ? parts.join(" + ") : "Balances updated";
 }
 
 const LABELS: Record<PolarisEventType, string> = {

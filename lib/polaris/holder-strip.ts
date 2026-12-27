@@ -66,15 +66,15 @@ const TESTNET = "A Sepolia testnet figure: a test dollar.";
 
 /** What each leg leaves out, in a sentence or two. */
 const LEG_TIP = {
-  collateral: "As of each open position's last touch. The reward pETH and PSM shares built up since are left out.",
-  debt: "As of each open position's last touch. The interest, stability gains and PSM shares built up since are left out.",
+  collateral: "As of each open position's last event. The reward pETH and PSM shares built up since are left out.",
+  debt: "As of each open position's last event. The interest, stability gains and PSM shares built up since are left out.",
   debtValued:
-    "The open positions' debts as of each one's last touch, USDp at one dollar and GOLDp at the gold price the protocol's feed states. The interest, stability gains and PSM shares built up since are left out.",
+    "The open positions' debts as of each one's last event, USDp at one dollar and GOLDp at the gold price the protocol's feed states. The interest, stability gains and PSM shares built up since are left out.",
 } as const;
 
 const KIND_TIP = {
-  deposit: "As of each open deposit's last touch. Liquidations since then have not been taken out.",
-  loan: "As of each open loan's last touch. The fee built up since is left out.",
+  deposit: "As of each open deposit's last event. Liquidations since then have not been taken out.",
+  loan: "As of each open loan's last event. The fee built up since is left out.",
 } as const;
 
 /** The wallet's Earn Pool deposits and Floor Loans, each every status,
@@ -144,7 +144,7 @@ function otherKinds(o: PolarisOtherKinds): {
           ? { figure: { amount: one.amount, tokens: [{ symbol: one.symbol, address: one.address }], usd: null } }
           : {}),
         prov: sumProv(
-          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last touch, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
+          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last event, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last event burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
             ? { name: `Polaris ${one.symbol} StabilityPool`, address: POLARIS_MARKET_CONFIG[one.m].stabilityPool }

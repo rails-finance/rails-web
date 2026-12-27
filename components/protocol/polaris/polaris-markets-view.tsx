@@ -292,8 +292,8 @@ function MarketCard({
               </span>
             </Stat>
             <Stat
-              label="Open positions, at their last touch"
-              note="each position as its last touch wrote it; the market's totals above add what is pending since"
+              label="Open positions, at their last event"
+              note="each position as its last event wrote it; the market's totals above add what is pending since"
             >
               <Prov info={openBookProv("coll", market)} value={formatExact(book.openColl)}>
                 <AmountText value={book.openColl} format="compact" /> pETH

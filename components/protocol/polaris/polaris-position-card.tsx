@@ -206,7 +206,7 @@ const DEFENSIVE_MODE_TIP =
 const COLLATERAL_ONLY_TIP = "Owes nothing at this block. A Polaris position can hold collateral with no debt.";
 
 /** What the Debt label says on a CDP whose entire debt is below zero. */
-const OWED_TIP = "The debt is below zero. The position's next touch mints this amount to the holder.";
+const OWED_TIP = "The debt is below zero. The position's next event mints this amount to the holder.";
 
 /** A pETH price in the market's own stablecoin, at a readable grain: three
  *  decimals under 1, two under 100, whole numbers above (USDp's feed runs in
@@ -791,7 +791,7 @@ export function polarisCardSlots({
     right.push({
       id: "annual-cost",
       label: "Costs per year",
-      tip: "A year of interest at today's rate on the debt recorded at the last touch, the base the contract accrues on; the rate moves.",
+      tip: "A year of interest at today's rate on the debt recorded at the last event, the base the contract accrues on; the rate moves.",
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={polarisAnnualCostProv(v.market)} value={String(annualCost)} symbol={stable}>
@@ -812,7 +812,7 @@ export function polarisCardSlots({
         id: "pending-to-settle",
         label: "Pending to settle",
         // A pointer at the timeline's live row, which sets out each leg (ui-jobs 396).
-        tip: `What the next touch writes into the stated figures, netted at the feed in ${stable}; the row at the head of the timeline sets out each leg.`,
+        tip: `What the next event writes into the stated figures, netted at the feed in ${stable}; the row at the head of the timeline sets out each leg.`,
         value: (
           <TokenFigure symbol={stable} address={stableAddress}>
             <Prov info={livePendingToSettleProv(v.market, v.pending, feed)}>
@@ -846,7 +846,7 @@ export function polarisCardSlots({
     right.push({
       id: "stability-gains",
       label: "Stability gains since open",
-      tip: `${stable} the Health Rate has credited against the debt, summed over every touch since the open.`,
+      tip: `${stable} the Health Rate has credited against the debt, summed over every event since the open.`,
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={lifetimeLegProv("stability gains", stable, v.market)}>

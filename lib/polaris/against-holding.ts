@@ -189,5 +189,5 @@ export function againstHoldingText(r: PolarisAgainstHolding, peth: (n: number) =
 /** The words for a figure that is not stated. */
 export const AGAINST_HOLDING_NONE: Record<PolarisAgainstHoldingNone["none"], string> = {
   "live-read": "The live read is unavailable.",
-  "index-behind": "The index has not reached the position's latest touch.",
+  "index-behind": "The index has not reached the position's latest event.",
 };

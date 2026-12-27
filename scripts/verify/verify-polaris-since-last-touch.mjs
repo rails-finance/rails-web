@@ -1,4 +1,4 @@
-// Polaris — "Since its last touch": the live window's two causes, and the
+// Polaris — "Since its last event": the live window's two causes, and the
 // identity that lets them be stated as facts rather than as a choice.
 // ---------------------------------------------------------------------------
 // The claim under test is an identity, not a figure, so this verifier rebuilds
@@ -29,7 +29,7 @@
 //      figure is the open row's total. The feed line states the feed's legs
 //      at both ends (bonding curve and ETH/USD).
 //   2b. The label says "Since its open" where the last touch is the open (one
-//      non-transfer row, usdp/70) and "Since its last touch" elsewhere; the
+//      non-transfer row, usdp/70) and "Since its last event" elsewhere; the
 //      note says the same.
 //   3. The window's opening end IS the CDP's last touch: the row names the
 //      newest non-transfer row's block, and its opening price is that row's
@@ -343,8 +343,8 @@ for (const f of FIXTURES) {
   );
 
   // 2b. "Since its open" where the last touch is the open.
-  const label = w.sinceOpen ? "Since its open" : "Since its last touch";
-  const otherLabel = w.sinceOpen ? "Since its last touch" : "Since its open";
+  const label = w.sinceOpen ? "Since its open" : "Since its last event";
+  const otherLabel = w.sinceOpen ? "Since its last event" : "Since its open";
   const noteSaysOpen = /since its open/i.test(text) && /over its life/i.test(text);
   check(
     `${f.n}. ${tag}: the row says "${label}"${w.sinceOpen ? ", in its label and its note" : ""}`,
@@ -410,11 +410,11 @@ for (const f of FIXTURES) {
 
 // ── 5. a closed position draws nothing ───────────────────────────────────────────
 // Silence, not a dash: the head slot draws no row, and the headline is not on
-// the page at all — a collapsed row saying "Since its last touch — —" would
+// the page at all — a collapsed row saying "Since its last event — —" would
 // pass a count-only check.
 const closedPage = await open(context, polarisUrl("goldp", "1561"));
 const closedCount = await closedPage.locator(ROW).count();
-const closedSilent = !/Since its (last touch|open)/i.test(await closedPage.locator("body").innerText());
+const closedSilent = !/Since its (last event|open)/i.test(await closedPage.locator("body").innerText());
 const closedChain = await api("/api/chain/polaris/position?market=goldp&id=1561");
 check(
   "3. a closed position draws no live window row, and does not name the window at all",
@@ -440,7 +440,7 @@ async function exportMarkdown(page) {
   return page.evaluate(() => navigator.clipboard.readText());
 }
 const md = await exportMarkdown(pages["goldp/5"]);
-const hasSection = /## Since its last touch/.test(md);
+const hasSection = /## Since its last event/.test(md);
 const shown5 = shownFigures["goldp/5"] ?? [];
 const missing = shown5.filter((f) => !md.includes(f));
 check(
@@ -456,7 +456,7 @@ if (pages["usdp/70"]) {
   const md70 = await exportMarkdown(pages["usdp/70"]);
   check(
     '4. usdp/70\'s markdown export says "Since its open" in its heading and its sentence',
-    /## Since its open/.test(md70) && /Since its open at block/.test(md70) && !/Since its last touch/.test(md70),
+    /## Since its open/.test(md70) && /Since its open at block/.test(md70) && !/Since its last event/.test(md70),
     /## Since its open/.test(md70) ? "heading and sentence present" : "heading absent",
   );
 }

@@ -273,7 +273,7 @@ export function PolarisPethPlaces({
               <Place
                 id="cdp"
                 label="CDP collateral"
-                note={`At each CDP's last touch${asOfWords}.`}
+                note={`At each CDP's last event${asOfWords}.`}
                 figure={
                   p.cdp ? (
                     <Figure
@@ -318,7 +318,7 @@ export function PolarisPethPlaces({
               <Place
                 id="sp"
                 label="Earn Pool deposits"
-                note={`pETH gains unclaimed at each deposit's last touch${asOfWords}. Gains paid in since are not counted.`}
+                note={`pETH gains unclaimed at each deposit's last event${asOfWords}. Gains paid in since are not counted.`}
                 figure={
                   p.sp ? (
                     <Figure

@@ -150,11 +150,11 @@ export function PolarisDepositEventCard({
             ? [
                 amountCell(
                   "burned",
-                  "Burned since previous touch",
+                  "Burned since previous event",
                   big(row.deposit_loss),
                   s,
                   cfg.stable.address,
-                  coord("Burned since previous touch — the DepositOperation's depositLossSinceLastOperation."),
+                  coord("Burned since previous event — the DepositOperation's depositLossSinceLastOperation."),
                 ),
               ]
             : []),
@@ -286,7 +286,7 @@ export function PolarisLoanEventCard({
             big(row.coll_after),
             FPETH.symbol,
             FPETH.address,
-            coord("Collateral after — the collateral before this touch plus its signed fpETH change."),
+            coord("Collateral after — the collateral before this event plus its signed fpETH change."),
             c !== ZERO,
           ),
           amountCell(
@@ -295,18 +295,18 @@ export function PolarisLoanEventCard({
             big(row.debt_after),
             POLARIS_WETH.symbol,
             POLARIS_WETH.address,
-            coord("Debt after — the loan's shares after this touch at the debt per share in force, rounded up."),
+            coord("Debt after — the loan's shares after this event at the debt per share in force, rounded up."),
           ),
           ...(fee != null && fee > ZERO
             ? [
                 amountCell(
                   "fee",
-                  "Fees since previous touch",
+                  "Fees since previous event",
                   fee,
                   POLARIS_WETH.symbol,
                   POLARIS_WETH.address,
                   coord(
-                    "Fees since previous touch — the shares before this touch at its index, less the debt after the previous touch.",
+                    "Fees since previous event — the shares before this event at its index, less the debt after the previous event.",
                   ),
                 ),
               ]
@@ -334,7 +334,7 @@ export function PolarisLoanEventCard({
           txCell({
             txHash: row.tx_hash,
             block: row.block_number,
-            info: coord("Block — the block this touch was logged in."),
+            info: coord("Block — the block this event was logged in."),
             chainId: POLARIS_CHAIN_ID,
           }),
         ];

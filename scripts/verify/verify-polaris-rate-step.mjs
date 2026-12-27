@@ -621,15 +621,15 @@ for (const key of ["usdp/296"]) {
     `"${text}"`,
   );
   check(
-    `5b. ${key}'s note says it stands for ${run.steps} of the position's touches, once opened`,
+    `5b. ${key}'s note says it stands for ${run.steps} of the position's events, once opened`,
     await (async () => {
       if (historical.length !== 1) return false;
       const row = page.locator(`[data-market-note="${historical[0]}"]`);
       await openNote(page, row);
       const opened = await rowText(page, historical[0]);
-      return opened.includes(`${run.steps} of the position's touches`);
+      return opened.includes(`${run.steps} of the position's events`);
     })(),
-    `wanted "${run.steps} of the position's touches" in the panel`,
+    `wanted "${run.steps} of the position's events" in the panel`,
   );
   await page.close();
 }
@@ -677,7 +677,7 @@ for (const key of ["usdp/296"]) {
       opened.includes(pointsSigned(CLOSED_FIXTURE.deltaPoints)) &&
       opened.includes(blk(CLOSED_FIXTURE.observedFromBlock)) &&
       opened.includes(blk(CLOSED_FIXTURE.observedToBlock)) &&
-      !opened.includes("of the position's touches"),
+      !opened.includes("of the position's events"),
     opened.slice(0, 220),
   );
   await page.close();

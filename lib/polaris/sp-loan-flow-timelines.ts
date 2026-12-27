@@ -261,14 +261,14 @@ function depositTimeline(
     addresses: { [s]: POLARIS_MARKET_CONFIG[market].stable.address, [PETH.symbol]: PETH.address },
     words: {
       held: "Held",
-      restBySide: { collateral: "Burned since the last touch", debt: "Paid in since the last touch" },
+      restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
       basis: {
         collateral: `Every figure is in ${s}, the pool's stablecoin.`,
         debt: `Every figure is in pETH. Nothing prices pETH in ${s} here.`,
       },
       heldBasis: {
-        collateral: `the deposit recorded at its last touch; the pool records a deposit only when it is touched.`,
-        debt: `the pETH stashed at the last touch.`,
+        collateral: `the deposit recorded at its last event; the pool records a deposit only at an event on it.`,
+        debt: `the pETH stashed at the last event.`,
       },
       linePrices: `with the deposit in ${s} and the pETH in pETH, each on its own scale`,
       moment: { tokensOnly: ["collateral", "debt"] },
@@ -467,7 +467,7 @@ export function loanFlows(
             unsure: [
               {
                 side: "collateral" as const,
-                why: "is valued at the first floor the loan's touches record, as this touch records none",
+                why: "is valued at the first floor the loan's events record, as this event records none",
                 held: true,
               },
             ],
@@ -533,30 +533,30 @@ export function loanFlows(
     ...(daily
       ? { priceSource: "the bonding curve's floor, the last FeesAccrued of each day" }
       : {
-          carriedWhy: { [A]: "the index records the floor only at this loan's touches" },
-          priceSource: "the bonding curve's floor, at the loan's touches and today",
+          carriedWhy: { [A]: "the index records the floor only at this loan's events" },
+          priceSource: "the bonding curve's floor, at the loan's events and today",
         }),
     today: o.open ? today : endDay,
     labels: { collateral: "Collateral at the floor", debt: "Debt" },
     addresses: { [FPETH.symbol]: FPETH.address, [POLARIS_WETH.symbol]: POLARIS_WETH.address },
     words: {
-      restBySide: { collateral: "Floor rise", debt: "Fees since the last touch" },
+      restBySide: { collateral: "Floor rise", debt: "Fees since the last event" },
       restNote: {
         collateral: "the rise in the floor since each fpETH came in",
-        debt: "the fees the index built since the loan's last touch",
+        debt: "the fees the index built since the loan's last event",
       },
       basis: {
-        collateral: `Each ${FPETH.symbol} flow is valued in ${POLARIS_WETH.symbol} at the floor in force at its touch.`,
+        collateral: `Each ${FPETH.symbol} flow is valued in ${POLARIS_WETH.symbol} at the floor in force at its event.`,
         debt: `Every figure is in ${POLARIS_WETH.symbol}.`,
       },
       heldBasis: {
         collateral: daily
-          ? `the ${FPETH.symbol} the loan held after its last touch, at the day's closing floor, and today at the chain's floor.`
-          : `the ${FPETH.symbol} the loan held after its last touch, at the floor: the floor in force at the loan's last touch on the days between, the chain's floor today.`,
-        debt: `the ${POLARIS_WETH.symbol} owed after the loan's last touch, at the fee index in force there.`,
+          ? `the ${FPETH.symbol} the loan held after its last event, at the day's closing floor, and today at the chain's floor.`
+          : `the ${FPETH.symbol} the loan held after its last event, at the floor: the floor in force at the loan's last event on the days between, the chain's floor today.`,
+        debt: `the ${POLARIS_WETH.symbol} owed after the loan's last event, at the fee index in force there.`,
       },
       linePrices: `in ${POLARIS_WETH.symbol}, the ${FPETH.symbol} at the floor`,
-      throughput: "each at the floor in force at its touch",
+      throughput: "each at the floor in force at its event",
     },
   };
   return { timeline, focus: loanFocusEvents(events, buckets, floors, G) };

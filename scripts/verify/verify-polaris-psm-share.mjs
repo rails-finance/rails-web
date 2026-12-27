@@ -183,7 +183,7 @@ function expectedProse(e) {
   const net = mrColl(e) * price - mrDebt(e);
   return {
     net,
-    text: `netted ${fmtFullLike(net)} USDp ${net < 0 ? "against the holder" : "for the holder"} since the previous touch at this block's price`,
+    text: `netted ${fmtFullLike(net)} USDp ${net < 0 ? "against the holder" : "for the holder"} since the previous event at this block's price`,
   };
 }
 

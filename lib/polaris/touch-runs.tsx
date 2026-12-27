@@ -2,7 +2,7 @@
 // touch is an adjust that moved neither collateral nor debt: the log writes
 // the pending legs into the CDP's figures and nothing the holder chose moves.
 // Two or more in a row, with no other event between them and one sender, draw
-// as one run row, "Touched CDP [9]" with the date range, opening to the
+// as one run row, "Balances updated 9 times" with the date range, opening to the
 // members, each keeping its page, number and share link (the shared event run,
 // `TimelineRunCard`). The node is the touch's fingerprint.
 //
@@ -30,11 +30,12 @@ const num = (s?: string): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** An adjust that moved neither collateral nor debt. */
+/** The cdpManager's touchCDP (operation 4), or an adjust that moved neither
+ *  collateral nor debt: the balances are updated and nothing else moves. */
 export function isPolarisTouch(e: BaseActivityEvent): boolean {
   if (!isPolarisEvent(e)) return false;
   const d = e.context.data;
-  return d.eventType === "adjust" && num(d.collChange) === 0 && num(d.debtChange) === 0;
+  return d.operation === 4 || (d.eventType === "adjust" && num(d.collChange) === 0 && num(d.debtChange) === 0);
 }
 
 /** The CDP's holder at each event, by event id: `ownerAtOpen` (or the open's
@@ -69,10 +70,10 @@ const signed = (n: number, fmt: (x: number) => string) => `${n < 0 ? "−" : "+"
 function sumProv(what: string, field: string, members: PolarisRow[], pick: (d: PolarisContext) => number): Provenance {
   return {
     kind: "derived",
-    summary: `${what} — the sum over the run of what each touch's CDPUpdated log wrote (${field}).`,
+    summary: `${what} — the sum over the run of what each update's CDPUpdated log wrote (${field}).`,
     formula: `Σ ${field}`,
     inputs: members.map((e) => ({
-      label: `touch at block ${e.blockNumber.toLocaleString("en-US")}`,
+      label: `update at block ${e.blockNumber.toLocaleString("en-US")}`,
       value: formatExact(pick(e.context.data)),
       kind: "chain" as const,
       pclass: "emitted" as const,
@@ -101,7 +102,7 @@ function touchRunLines(events: readonly BaseActivityEvent[]): ReactNode[] {
       <>
         {W.touch_run_interest}{" "}
         <Prov
-          info={sumProv("Interest written over the run", "_accruedInterest", members, (d) => num(d.accruedInterest))}
+          info={sumProv("Interest added over the run", "_accruedInterest", members, (d) => num(d.accruedInterest))}
           value={formatExact(interest)}
           symbol={stable}
         >
@@ -314,7 +315,8 @@ export function polarisTouchRuns(holderOf: (id: string) => string | undefined): 
                 covers: ["collateral", "debt"],
               }}
               mergeSheet={runMemo(events, mergeOf)}
-              kindWord={POLARIS_WORDS.t1_touched}
+              kindWord={W.t1_touched}
+              groupWord={`${W.t1_touched} ${events.length.toLocaleString("en-US")} ${W.touch_run_times}`}
               tone="neutral"
               spineIcon="touch"
               byOwner={!holder || !sender || holder === sender}

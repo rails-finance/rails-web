@@ -2,8 +2,8 @@
 # explanation and the "?" modals print on a Polaris page. The page reads this
 # file and nothing else; the code chooses which strings to say and fills their
 # figures (lib/polaris/event-prose.ts for an event,
-# components/protocol/polaris/polaris-position-explanation.tsx for the position
-# card).
+# components/protocol/polaris/polaris-position-notice.tsx for the position page's
+# notice).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should
@@ -80,7 +80,11 @@ placeholders:
   legs:
     rounding: text
     means: |-
-      the legs written in at this touch, named (interest, stability gains, reward pETH)
+      the legs written in at this event, named (interest, stability gains, reward pETH)
+  parts:
+    rounding: text
+    means: |-
+      each part a balance update brought in, named with its signed figure
   mcr:
     rounding: pct_whole
     means: |-
@@ -125,7 +129,7 @@ placeholders:
   owed:
     rounding: token
     means: |-
-      a debt below zero: the stablecoin the next touch mints to the holder
+      a debt below zero: the stablecoin the next event mints to the holder
   price:
     rounding: token
     means: |-
@@ -213,11 +217,11 @@ placeholders:
   psm_coll:
     rounding: units4_signed
     means: |-
-      the pETH the PSM share settled at this touch, signed as it moved the collateral
+      the pETH the PSM share settled at this event, signed as it moved the collateral
   psm_debt:
     rounding: token_signed
     means: |-
-      the stablecoin the PSM share settled at this touch, signed as it moved the debt
+      the stablecoin the PSM share settled at this event, signed as it moved the debt
   psm_net:
     rounding: token
     means: |-
@@ -265,7 +269,7 @@ words:
   t1_repaid: |-
     Repaid
   t1_touched: |-
-    Touched position
+    Balances updated
   t1_liquidated: |-
     Liquidated
   t1_claimable: |-
@@ -281,43 +285,54 @@ words:
   # A run of touches' Explanation (ui-jobs 404): who made them, the interest
   # they wrote, the PSM share they wrote and the stated figures across them.
   touch_noun: |-
-    touch
+    balance update
   touch_plural: |-
-    touches
+    balance updates
+  # A balance update's parts, each before its signed figure.
+  part_interest: |-
+    interest
+  part_gain: |-
+    stability gains
+  part_reward: |-
+    reward
+  part_market: |-
+    market trades
+  touch_run_times: |-
+    times
   touch_run_other: |-
     An account other than the holder,
   touch_run_made: |-
     made
   touch_run_interest: |-
-    They wrote
+    They added
   touch_run_interest_tail: |-
-    of interest into the debt.
+    of interest to the debt.
   touch_run_psm: |-
-    Their PSM share wrote
+    The market's trades moved
   touch_run_psm_coll: |-
-    into the collateral and
+    in the collateral and
   touch_run_psm_debt: |-
-    into the debt.
+    in the debt.
   touch_run_coll: |-
-    The stated collateral went from
+    The collateral went from
   touch_run_debt: |-
-    The stated debt went from
+    The debt went from
   touch_run_to: |-
-    before the first touch to
+    before the first update to
   touch_run_after: |-
     after the last.
   touch_sheet_before: |-
-    Before the first touch
+    Before the first update
   touch_sheet_after: |-
-    After the last touch
+    After the last update
   touch_sheet_interest: |-
-    Interest written
+    Interest added
   tip_touch_sheet_before: |-
-    The stated figure before the run's first touch, from the CDPManager's log.
+    The figure before the run's first update, from the CDPManager's log.
   tip_touch_sheet_sum: |-
-    Summed over the run's touches, each from its CDPUpdated log.
+    Summed over the run's updates, each from its CDPUpdated log.
   tip_touch_sheet_after: |-
-    The stated figure after the run's last touch, from the CDPManager's log.
+    The figure after the run's last update, from the CDPManager's log.
   # A touch the holder did not send: its sender after the kind (ui-jobs 404).
   t1_by: |-
     by
@@ -406,7 +421,7 @@ words:
   tip_coll_reward: |-
     The reward pETH the position's share of the bonding curve's rewards added to its collateral at this event, from the CDPManager's log.
   tip_coll_psm: |-
-    This touch wrote the position's share of the pETH the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
+    This event wrote the position's share of the pETH the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
   tip_coll_total: |-
     The position's pETH after this event, from the CDPManager's log, in dollars at this block's pETH price.
   tip_debt_last: |-
@@ -426,7 +441,7 @@ words:
   tip_debt_gain: |-
     The position's share of the market's revenue, credited against the debt at this event, from the CDPManager's log.
   tip_debt_psm: |-
-    This touch wrote the position's share of the debt the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
+    This event wrote the position's share of the debt the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
   tip_debt_settled: |-
     The stablecoin minted to the holder where the gains and the PSM share took the debt below zero, from the CDPManager's log.
   tip_debt_total: |-
@@ -485,7 +500,7 @@ words:
   psm_gap_debt: |-
     Debt share
   psm_gap_net: |-
-    Net, at the touch's feed
+    Net, at the event's feed
   psm_gap_trades: |-
     PSM mints and redemptions in the gap
   psm_gap_trades_word: |-
@@ -493,24 +508,24 @@ words:
   psm_gap_says: |-
     Each PSM mint or redemption changes the collateral and debt of every open position, each by its share. This position's share is recorded at its next event.
   psm_pro_rata: |-
-    A buy above the target upsizes the market, so every open position takes the new collateral, debt and fee pro rata; the touch that closes the gap writes this position's share into its stated figures.
+    A buy above the target upsizes the market, so every open position takes the new collateral, debt and fee pro rata; the event that closes the gap writes this position's share into its stated figures.
   tip_psm_gap_coll: |-
-    The pETH the closing touch added to the collateral as the position's share of the gap's PSM trades, from the CDPManager's log.
+    The pETH the closing event added to the collateral as the position's share of the gap's PSM trades, from the CDPManager's log.
   tip_psm_gap_debt: |-
-    The stablecoin the closing touch added to the debt as the position's share of the gap's PSM trades, from the CDPManager's log.
+    The stablecoin the closing event added to the debt as the position's share of the gap's PSM trades, from the CDPManager's log.
   tip_psm_gap_net: |-
-    The two shares as one figure in the market's stablecoin, the pETH at the feed for the closing touch's block less the debt.
+    The two shares as one figure in the market's stablecoin, the pETH at the feed for the closing event's block less the debt.
   tip_psm_gap_trades: |-
-    The market's PrimaryRateSet count at the closing touch less the count at the earlier one: the primary rate is re-set at every PSM mint and redemption.
+    The market's PrimaryRateSet count at the closing event less the count at the earlier one: the primary rate is re-set at every PSM mint and redemption.
   # The live window's sheet (ui-jobs 396): the figures as the last touch wrote
   # them, what is pending until the next touch, and the figures at the feed,
   # each a view call on the cdpManager at the head block.
   live_stated_open: |-
-    Stated at its open
+    At its open
   live_stated_touch: |-
-    Stated at its last touch
+    At its last event
   live_pending: |-
-    Pending until the next touch
+    Built up since, until the next event
   live_at_feed: |-
     At the feed
   live_cr_stated: |-
@@ -518,33 +533,33 @@ words:
   live_liq_stated: |-
     Liquidates at, as last written
   live_note_open: |-
-    This position has had no touch since its open, and its stated collateral and debt change only at a touch, so the figures at the feed are what its open wrote plus what is pending, and the breakdown is the whole of what moved its equity at the feed over its life. Its first touch writes the pending legs into the stated figures.
+    This position has had no event since its open, and its stated collateral and debt change only at an event, so the figures at the feed are what its open wrote plus what is pending, and the breakdown is the whole of what moved its equity at the feed over its life. Its first event writes the pending legs into the stated figures.
   live_note_touch: |-
-    A position's stated collateral and debt change only at a touch, so the figures at the feed are what its last touch wrote plus what is pending, and the breakdown is the whole of what moved its equity at the feed since then. The next touch writes the pending legs into the stated figures.
+    A position's stated collateral and debt change only at an event, so the figures at the feed are what its last event wrote plus what is pending, and the breakdown is the whole of what moved its equity at the feed since then. The next event writes the pending legs into the stated figures.
   live_legs: |-
-    The rows below show the protocol's legs, pending until the next touch.
+    The rows below show the protocol's legs, pending until the next event.
   live_change: |-
     Change in equity at the feed
   tip_live_coll_stated: |-
-    The pETH the position's last touch wrote to its collateral (getCDP), in dollars at the feed now. It moves only at a touch.
+    The pETH the position's last event wrote to its collateral (getCDP), in dollars at the feed now. It moves only at an event.
   tip_live_coll_pending: |-
-    The pETH pending since the last touch, the net PSM collateral share and the pETH reward, read from the cdpManager at the head block. The next touch writes it into the collateral.
+    The pETH pending since the last event, the net PSM collateral share and the pETH reward, read from the cdpManager at the head block. The next event writes it into the collateral.
   tip_live_coll_total: |-
     The position's collateral at the feed, the stated pETH with the pending PSM share and reward (getCDPEntireColl at the head block), in dollars at the feed now.
   tip_live_debt_stated: |-
-    The debt the position's last touch wrote (getCDP). It moves only at a touch.
+    The debt the position's last event wrote (getCDP). It moves only at an event.
   tip_live_debt_pending: |-
-    The debt pending since the last touch: interest charged, less the stability gain, with the net PSM debt share, read from the cdpManager at the head block. The next touch writes it into the debt.
+    The debt pending since the last event: interest charged, less the stability gain, with the net PSM debt share, read from the cdpManager at the head block. The next event writes it into the debt.
   tip_live_debt_total: |-
     The position's debt at the feed, the stated debt with the pending legs (getCDPEntireDebt at the head block), in dollars at the stablecoin's price now.
   tip_live_cr: |-
     The collateral at the feed divided by the debt at the feed, both in the market's stablecoin, at the pETH price read at the head block.
   tip_live_cr_stated: |-
-    The ratio on the figures the last touch wrote, at the pETH price at that touch's block.
+    The ratio on the figures the last event wrote, at the pETH price at that event's block.
   tip_live_liq: |-
     The pETH price, in the market's stablecoin, at which the ratio on the figures at the feed meets the minimum.
   tip_live_liq_stated: |-
-    The same price on the figures the last touch wrote.
+    The same price on the figures the last event wrote.
   tip_live_rate: |-
     The part of the market's interest rate that follows its stablecoin's peg, read from the cdpManager at the head block.
   tip_live_reserve: |-
@@ -579,29 +594,29 @@ position_words:
 shared_sentences:
   legs.written:
     when: |-
-      interest, stability gains or reward pETH were written in at this touch
+      interest, stability gains or reward pETH were written in at this event
     text: |-
-      The touch also wrote in the {legs} built up since the previous one.
+      The event also brought in the {legs} built up since the previous one.
   psm.share_pos:
     when: |-
-      a PSM share was written in at this touch, priced at its block, its net in the holder's favour
+      a PSM share was written in at this event, priced at its block, its net in the holder's favour
     text: |-
-      PSM trades, the market's peg defence, netted {psm_net} {stable} for the holder since the previous touch at this block's price.
+      PSM trades, the market's peg defence, netted {psm_net} {stable} for the holder since the previous event at this block's price.
   psm.share_neg:
     when: |-
-      a PSM share was written in at this touch, priced at its block, its net against the holder
+      a PSM share was written in at this event, priced at its block, its net against the holder
     text: |-
-      PSM trades, the market's peg defence, netted {psm_net} {stable} against the holder since the previous touch at this block's price.
+      PSM trades, the market's peg defence, netted {psm_net} {stable} against the holder since the previous event at this block's price.
   psm.share_unpriced:
     when: |-
-      a PSM share was written in at this touch and its block has no price
+      a PSM share was written in at this event and its block has no price
     text: |-
-      PSM trades, the market's peg defence, moved {psm_coll} pETH and {psm_debt} {stable} through this position since the previous touch.
+      PSM trades, the market's peg defence, moved {psm_coll} pETH and {psm_debt} {stable} through this position since the previous event.
   zero.settled:
     when: |-
-      the debt had gone below zero and this touch minted the difference to the holder
+      the debt had gone below zero and this event minted the difference to the holder
     text: |-
-      The debt had gone below zero, so this touch minted the {zero_mint} {stable} owed to the holder.
+      The debt had gone below zero, so this event minted the {zero_mint} {stable} owed to the holder.
 
 # ── Templates: one per kind of event ──
 #   id          the template's id
@@ -621,7 +636,7 @@ templates:
     title: |-
       Open
     when: |-
-      the position's first touch
+      the position's first event
     L5: open
     variants:
       with_debt: |-
@@ -670,13 +685,13 @@ templates:
     title: |-
       Adjust
     when: |-
-      a touch that is not the open, the close or a liquidation
+      an event that is not the open, the close or a liquidation
     L5: adjust
     variants:
       moved: |-
         the holder moved collateral or debt
       unmoved: |-
-        the touch moved neither
+        an update of the balances alone, or a change of neither
     sentences:
       adj.deposit:
         when: |-
@@ -700,14 +715,19 @@ templates:
           The holder repaid {debt_change} {stable}.
       adj.none:
         when: |-
-          unmoved
+          unmoved, with something built up
         text: |-
-          The holder touched this position without moving collateral or debt.
+          This event brought in what had built up since the last one: {parts}.
       adj.none_keeper:
         when: |-
-          unmoved, sent by an account that is not the holder
+          unmoved, with something built up, sent by an account that is not the holder
         text: |-
-          An account other than the holder touched this position without moving collateral or debt.
+          An account other than the holder sent this event, bringing in what had built up since the last one: {parts}.
+      adj.none_empty:
+        when: |-
+          unmoved, with nothing built up
+        text: |-
+          This event moved no collateral or debt, and nothing had built up since the last one.
     order:
       - adj.deposit
       - adj.withdraw
@@ -715,6 +735,7 @@ templates:
       - adj.repay
       - adj.none
       - adj.none_keeper
+      - adj.none_empty
       - legs.written
       - psm.share_pos
       - psm.share_neg
@@ -728,6 +749,7 @@ templates:
         - adj.repay
         - adj.none
         - adj.none_keeper
+        - adj.none_empty
       adds_up:
         - legs.written
         - psm.share_pos
@@ -737,12 +759,13 @@ templates:
     alternates:
       - [adj.deposit, adj.withdraw]
       - [adj.borrow, adj.repay]
+      - [adj.none, adj.none_keeper, adj.none_empty]
 
   - id: polaris.close
     title: |-
       Close
     when: |-
-      the touch that closed the position
+      the event that closed the position
     L5: close
     variants:
       both: |-
@@ -811,7 +834,7 @@ templates:
     title: |-
       Liquidation
     when: |-
-      the touch that liquidated the position
+      the event that liquidated the position
     L5: liquidation
     variants:
       pool: |-
@@ -1040,14 +1063,14 @@ L5:
     title: |-
       How adjusting a position works
     intro: |-
-      An adjustment adds or removes collateral, or borrows or repays debt, on an open position. Each one is a touch, which also writes in what built up since the previous touch.
+      An adjustment adds or removes collateral, or borrows or repays debt, on an open position. Each one also brings in what built up since the last event.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
-          Touch
+          Balances updated
         text: |-
-          any transaction on the position, which writes the interest, stability gains, reward pETH and PSM share that built up into its figures.
+          an event that only brings in what built up since the last one (a touch, in the docs).
       - bold: |-
           Stability gain
         text: |-
@@ -1063,7 +1086,7 @@ L5:
       - bold: |-
           Minted to the holder
         text: |-
-          where gains and a net PSM share take the debt below zero, the touch mints the difference to the holder.
+          where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.
     links:
       - label: |-
           Adaptive Peg Defense and position effects
@@ -1086,11 +1109,11 @@ L5:
       - bold: |-
           Interest at the close
         text: |-
-          interest accrued since the last touch is written into the debt at the close, so the amount repaid includes it.
+          interest accrued since the last event is written into the debt at the close, so the amount repaid includes it.
       - bold: |-
           Minted to the holder
         text: |-
-          where gains and a net PSM share take the debt below zero, the touch mints the difference to the holder.
+          where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.
       - bold: |-
           Defensive mode
         text: |-
@@ -1174,14 +1197,14 @@ L5:
     title: |-
       How a position changes
     intro: |-
-      A Polaris position changes through a touch: an open, an adjustment, a close or a liquidation. Moving its NFT to another holder changes only who can act on it.
+      A Polaris position changes at an event: an open, an adjustment, a balance update, a close or a liquidation. Moving its NFT to another holder changes only who can act on it.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
-          Touch
+          Balances updated
         text: |-
-          any transaction on the position; it writes in the interest, stability gains, reward pETH and PSM share that built up before it.
+          an event that only brings in the interest, stability gains, reward pETH and PSM share that built up (a touch, in the docs).
       - bold: |-
           The NFT
         text: |-
@@ -1217,7 +1240,7 @@ L5:
       - bold: |-
           Pending legs
         text: |-
-          interest, stability gains, reward pETH and PSM share built up since the last touch, all written in at the next one.
+          interest, stability gains, reward pETH and PSM share built up since the last event, all written in at the next one.
       - bold: |-
           Two rates
         text: |-
@@ -1247,19 +1270,19 @@ L5:
       - bold: |-
           Peak
         text: |-
-          the most pETH and debt the position held after any touch, once the legs that had built up were written in.
+          the most pETH and debt the position held after any event, once the legs that had built up were written in.
       - bold: |-
-          Interest at each touch
+          Interest at each event
         text: |-
-          interest accrued at the market's rate is written into the debt at every touch, the close included.
+          interest accrued at the market's rate is written into the debt at every event, the close included.
       - bold: |-
           The PSM share
         text: |-
-          traders' PSM mints and redemptions add or remove collateral and debt from every open position at a touch (the peg-defence fees, in the docs).
+          traders' PSM mints and redemptions add or remove collateral and debt from every open position at an event (the peg-defence fees, in the docs).
       - bold: |-
           Minted to the holder
         text: |-
-          where gains and a net PSM share take the debt below zero, the touch mints the difference to the holder.
+          where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.
     links:
       - label: |-
           The Base Rate
@@ -1291,7 +1314,7 @@ L5:
       - bold: |-
           Peak
         text: |-
-          the most pETH and debt the position held after any touch, the liquidation's included.
+          the most pETH and debt the position held after any event, the liquidation's included.
     links:
       - label: |-
           The liquidation process
@@ -1345,14 +1368,14 @@ L5:
     title: |-
       How a price move reaches a position
     intro: |-
-      A market note states something the market did while this position transacted nothing, and no count moves because of it. This kind states how the price feed moved between two touches.
+      A market note states something the market did while this position transacted nothing, and no count moves because of it. This kind states how the price feed moved between two events.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
           Oracle price
         text: |-
-          the market's price feed at each touch's block, in the market's unit (USDp or GOLDp).
+          the market's price feed at each event's block, in the market's unit (USDp or GOLDp).
       - bold: |-
           Collateral ratio
         text: |-
@@ -1364,7 +1387,7 @@ L5:
       - bold: |-
           Runway
         text: |-
-          how far the price could fall from the earlier touch before the ratio reached that line.
+          how far the price could fall from the earlier event before the ratio reached that line.
       - bold: |-
           Which stretches are stated
         text: |-
@@ -1384,14 +1407,14 @@ L5:
     title: |-
       How the primary rate moves a position
     intro: |-
-      A market note states something the market did while this position transacted nothing, and no count moves because of it. This kind states a step in the primary rate between two touches.
+      A market note states something the market did while this position transacted nothing, and no count moves because of it. This kind states a step in the primary rate between two events.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
           Primary rate
         text: |-
-          the Base Rate in the docs, set by the market's mints and redemptions; every touch carries the rate in force at its block.
+          the Base Rate in the docs, set by the market's mints and redemptions; every event carries the rate in force at its block.
       - bold: |-
           Which stretches are stated
         text: |-
@@ -1403,7 +1426,7 @@ L5:
       - bold: |-
           The interest figure
         text: |-
-          the yearly interest on the debt at the earlier touch at each end's rate, with the debt held fixed.
+          the yearly interest on the debt at the earlier event at each end's rate, with the debt held fixed.
       - bold: |-
           Secondary rate
         text: |-

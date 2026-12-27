@@ -94,7 +94,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       `the protocol's own testnet oracles. The position is an NFT in the ${stable} market; the holder is whoever ` +
       `holds the NFT. ALL UNITS ARE NATIVE: collateral in pETH (the protocol's own collateral token, bought with ETH from its bonding curve), debt in ` +
       `${stable}. Rates are algorithmic, set by the market. Interest accrues continuously ` +
-      `and is written into the debt at each touch; stability gains, reward pETH and the PSM's pro-rata shares are ` +
+      `and is written into the debt at each event; stability gains, reward pETH and the PSM's pro-rata shares are ` +
       `applied the same way. Not financial advice.`,
   );
   lines.push("");
@@ -117,7 +117,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
   if (notesLine) lines.push(notesLine);
   if (psmGaps.length > 0)
     lines.push(
-      `- **PSM trades between touches:** ${psmGaps.length} — gaps whose closing touch wrote this position's PSM share (see below)`,
+      `- **PSM trades between events:** ${psmGaps.length} — gaps whose closing event wrote this position's PSM share (see below)`,
     );
   lines.push("");
 
@@ -135,8 +135,8 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       view.debt > 0
         ? `- **Debt:** ${amt(view.debt)} ${stable}`
         : polarisDebtOwed(view.debt) > 0
-          ? `- **Debt:** Owed ${amt(polarisDebtOwed(view.debt))} ${stable} (below zero: the next touch mints it to the holder)`
-          : `- **Debt:** none${view.recordedDebt != null && view.recordedDebt > 0 ? ` (the pending legs clear the ${amt(view.recordedDebt)} ${stable} recorded at the last touch)` : ""}`,
+          ? `- **Debt:** Owed ${amt(polarisDebtOwed(view.debt))} ${stable} (below zero: the next event mints it to the holder)`
+          : `- **Debt:** none${view.recordedDebt != null && view.recordedDebt > 0 ? ` (the pending legs clear the ${amt(view.recordedDebt)} ${stable} recorded at the last event)` : ""}`,
     );
     if (view.icr != null)
       lines.push(
@@ -168,10 +168,10 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       `- **Market mode:** ${live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
     );
     if (live.accruedInterest > 0)
-      lines.push(`- **Interest pending since last touch:** ${amt(live.accruedInterest)} ${stable}`);
+      lines.push(`- **Interest pending since last event:** ${amt(live.accruedInterest)} ${stable}`);
     if (live.accruedStables > 0)
       lines.push(
-        `- **Stability gain pending:** ${amt(live.accruedStables)} ${stable} (credited against the debt at the next touch)`,
+        `- **Stability gain pending:** ${amt(live.accruedStables)} ${stable} (credited against the debt at the next event)`,
       );
     if (live.bcTokenGain > 0) lines.push(`- **Reward pETH pending:** ${amt(live.bcTokenGain)} pETH`);
     if (live.mintRedeemCollChange !== 0 || live.mintRedeemDebtChange !== 0)
@@ -224,7 +224,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
 
   const lifetime = events.length > 0 ? polarisLifetime(events) : null;
   if (lifetime && lifetime.rows > 0) {
-    lines.push("## Lifetime (summed from the position's own touches)");
+    lines.push("## Lifetime (summed from the position's own events)");
     lines.push("");
     lines.push(`- **Deposited / withdrawn:** ${amt(lifetime.deposited)} / ${amt(lifetime.withdrawn)} pETH`);
     lines.push(`- **Borrowed / repaid:** ${amt(lifetime.borrowed)} / ${amt(lifetime.repaid)} ${stable}`);
@@ -290,7 +290,7 @@ function againstHoldingSection(
         ? livePending
           ? "The live read was still loading, so this snapshot carries no figure against holding pETH."
           : "The live read was unavailable, so this snapshot carries no figure against holding pETH."
-        : "The index has not reached the position's latest touch, so this snapshot carries no figure against holding pETH.",
+        : "The index has not reached the position's latest event, so this snapshot carries no figure against holding pETH.",
       "",
     );
     return out;
@@ -313,7 +313,7 @@ function againstHoldingSection(
   out.push(
     `- **Borrowed / repaid:** ${amt(r.borrowed)} / ${amt(r.repaid)} ${stable}`,
     ...(r.settled > 0 ? [`- **Minted to the holder:** ${amt(r.settled)} ${stable}, where a debt went below zero`] : []),
-    `- **Debt now:** ${amt(r.debtNow)} ${stable}${r.closed ? " (closed)" : ` (getCDPEntireDebt at block ${r.feed.block}${r.debtNow < 0 ? ", below zero: the next touch mints it to the holder" : ""})`}`,
+    `- **Debt now:** ${amt(r.debtNow)} ${stable}${r.closed ? " (closed)" : ` (getCDPEntireDebt at block ${r.feed.block}${r.debtNow < 0 ? ", below zero: the next event mints it to the holder" : ""})`}`,
     `- **Feed:** ${amt(r.feed.pethInDebt)} ${stable} per pETH (previewPrice() at block ${r.feed.block})`,
     `- **Terms:** ${sAmt(r.collTerm)} pETH on the collateral side, ${sAmt(r.debtTerm)} ${stable} on the debt side (${sAmt(r.debtTermPeth)} pETH at the feed)`,
     "",
@@ -377,7 +377,7 @@ function liquidationForensicsSection(events: BaseActivityEvent[], market: Polari
 function marketNotesLine(notes: MarketNote[]): string | null {
   if (notes.length === 0) return null;
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)`;
-  return `- **Market notes:** ${notes.length} — stretches where the market's primary rate moved between two of this position's touches, and the live reading since its last touch (see below)`;
+  return `- **Market notes:** ${notes.length} — stretches where the market's primary rate moved between two of this position's events, and the live reading since its last event (see below)`;
 }
 
 /** The notes' own section: one paragraph each, with the two touches (and, when
@@ -389,16 +389,16 @@ function marketNotesSection(notes: MarketNote[], missing: string[]): string[] {
   if (notes.length === 0) return [...out, ...missing.flatMap((l) => [l, ""])];
   out.push(
     "Each note is a receipted fact about the market this position borrows in, observed between two of the position's own " +
-      "touches and stated between them, or between its last touch and the chain head for a live note. A note is " +
+      "events and stated between them, or between its last event and the chain head for a live note. A note is " +
       "not an event: this snapshot's totals leave it out, and the timeline table below reads as it " +
-      "would without any of them. The rate is not fetched for a historical note — every touch on this position " +
+      "would without any of them. The rate is not fetched for a historical note — every event on this position " +
       "already carries the market's primary rate in force at its block; a live note's later end is read from the " +
-      "market's own contracts at the head. The derived figures hold the earlier touch's debt fixed and move " +
+      "market's own contracts at the head. The derived figures hold the earlier event's debt fixed and move " +
       "only the rate, so the later one is what that debt came to cost. A note " +
       "leads with the rate at its later end — what the market charged by then — and consecutive stretches that " +
-      "moved the rate the same way are stated as one note, from the first touch to the last, with each step it " +
+      "moved the rate the same way are stated as one note, from the first event to the last, with each step it " +
       "took in named on its receipt. PSM gaps that meet end to end are stated as one note the same way, with each " +
-      "touch's share on its receipt.",
+      "event's share on its receipt.",
   );
   out.push("");
   // PSM gaps that meet end to end are stated once over their whole range
@@ -431,15 +431,13 @@ function missingRateNotes(
     out.push(
       touches.length === 1
         ? "This position opened before the market set its first primary rate, so there is no rate at open."
-        : "Every touch on this position came before the market set its first primary rate, so no touch carries a rate to compare.",
+        : "Every event on this position came before the market set its first primary rate, so no event carries a rate to compare.",
     );
   else if (rated.length === 1)
-    out.push(
-      "Only one of this position's touches carries the market's primary rate, so no two touches can be compared.",
-    );
+    out.push("Only one of this position's events carries the market's primary rate, so no two events can be compared.");
   else if (rated.length > 1 && !notes.some((n) => n.kind === "rate-step"))
     out.push(
-      `Between this position's touches the market's primary rate never moved by ${RATE_STEP_MIN_PP} percentage point or more.`,
+      `Between this position's events the market's primary rate never moved by ${RATE_STEP_MIN_PP} percentage point or more.`,
     );
   if (!open) return out;
   // The page's live-note gate (position-view.tsx): a fresh head read of an
@@ -449,7 +447,7 @@ function missingRateNotes(
   else if (rated.length > 0 && !liveNotes.some((n) => n.kind === "rate-step"))
     out.push(
       `At the latest block ${chain.blockNumber.toLocaleString("en-US")} the market's primary rate is ` +
-        `${formatRatePercent(chain.primaryRate)} per year, unchanged to two places since this position's last touch.`,
+        `${formatRatePercent(chain.primaryRate)} per year, unchanged to two places since this position's last event.`,
     );
   return out;
 }
@@ -514,7 +512,7 @@ function timelineTable(
   });
   out.push("");
   out.push(
-    "_Collateral after / Debt after are the position's resulting figures on each touch, as the cdpManager emitted them. A transfer row moves custody only. A liquidation row's debt and collateral went to the Earn Pool or were redistributed. pETH price at block is the market's own price feed at the END of that block, from the oracle-at-block lane — not necessarily the price the row's own transaction saw. PSM share at block price is the pETH leg at that price less the debt leg, the one figure the row's face states. Minted to the holder is the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\`: where the debt had gone below zero, the touch minted the difference to the holder (a Transfer from 0x0 in the same transaction) and wrote the debt at zero. Collateral ratio at block is the resulting collateral at that price over the resulting debt; on a liquidation row it is the ratio at the moment the liquidation fired, the entire seized collateral over the debt cleared; a row without a price, or without debt after it, carries none._",
+    "_Collateral after / Debt after are the position's resulting figures on each event, as the cdpManager emitted them. A transfer row moves custody only. A liquidation row's debt and collateral went to the Earn Pool or were redistributed. pETH price at block is the market's own price feed at the END of that block, from the oracle-at-block lane — not necessarily the price the row's own transaction saw. PSM share at block price is the pETH leg at that price less the debt leg, the one figure the row's face states. Minted to the holder is the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\`: where the debt had gone below zero, the event minted the difference to the holder (a Transfer from 0x0 in the same transaction) and wrote the debt at zero. Collateral ratio at block is the resulting collateral at that price over the resulting debt; on a liquidation row it is the ratio at the moment the liquidation fired, the entire seized collateral over the debt cleared; a row without a price, or without debt after it, carries none._",
   );
   out.push("");
   return out;

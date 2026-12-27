@@ -17,9 +17,11 @@ import {
   polarisLiquidationFigures,
 } from "@/components/protocol/polaris/polaris-liquidation-forensics";
 import { polarisModal, POLARIS_WORDS, PROSE, type PolarisL5Key } from "@/lib/polaris/event-templates";
+import { formatPeth } from "@/lib/polaris/figure-format";
 import { polarisPsmShareValue } from "@/lib/polaris/economics";
 import { PETH } from "@/lib/polaris/asset-catalog";
 import { polarisClaimPaidWholeBalance, polarisSurplusState } from "@/lib/polaris/surplus-claim";
+import { formatNumber } from "@/lib/utils/format";
 
 /** The receipt a figure echoes on the card. */
 export type PolarisEchoKey = "coll" | "debt" | "zero" | "psm_coll" | "psm_debt" | "psm_net" | "surplus" | "claimed";
@@ -127,6 +129,28 @@ export function polarisEventProse(input: PolarisProseInput): PolarisEventProse {
     v.psm_debt = mrDebt;
     sp.say("psm.share_unpriced", { psm_coll: "psm_coll", psm_debt: "psm_debt" });
   };
+  // What a balance update brought in: each part that moved, with its signed
+  // figure. The sheet holds the receipts.
+  const updated = (): string => {
+    const W = POLARIS_WORDS;
+    const by = (n: number, fmt: (x: number) => string, unit: string) =>
+      `${n < 0 ? "−" : "+"}${fmt(Math.abs(n))} ${unit}`;
+    const debt = (n: number) => by(n, formatNumber, ctx.stableSymbol);
+    const peth = (n: number) => by(n, formatPeth, PETH.symbol);
+    const moved = (n: number) => Math.abs(n) > EPS;
+    const [interest, gain, reward] = [num(ctx.accruedInterest), num(ctx.stableGain), num(ctx.bcTokenGain)];
+    const [coll, owed] = [num(ctx.mintRedeemCollGain), num(ctx.mintRedeemDebtGain)];
+    const market = [moved(coll) ? peth(coll) : "", moved(owed) ? debt(owed) : ""].filter(Boolean);
+    const parts = [
+      moved(interest) ? [W.part_interest, debt(interest)] : [],
+      moved(gain) ? [W.part_gain, debt(-gain)] : [],
+      moved(reward) ? [W.part_reward, peth(reward)] : [],
+      market.length > 0 ? [W.part_market, market.join(` ${W.and} `)] : [],
+    ]
+      .filter((x) => x.length > 0)
+      .map((x) => x.join(" "));
+    return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")}, ${W.and} ${parts[parts.length - 1]}`;
+  };
   // The surplus the liquidation left, by what became of it: claimed (and when),
   // unclaimed where the pool has been read past it, or not yet read.
   const saySurplus = () => {
@@ -164,15 +188,16 @@ export function polarisEventProse(input: PolarisProseInput): PolarisEventProse {
       break;
     }
     case "polaris.adjust": {
-      if (variant === "unmoved") sp.say(input.sentByOther ? "adj.none_keeper" : "adj.none");
-      else {
-        const dColl = num(ctx.collChange);
-        const dDebt = num(ctx.debtChange);
-        if (dColl > EPS) sp.say("adj.deposit", coll);
-        if (dColl < -EPS) sp.say("adj.withdraw", coll);
-        if (dDebt > EPS) sp.say("adj.borrow", debt);
-        if (dDebt < -EPS) sp.say("adj.repay", debt);
+      if (variant === "unmoved") {
+        v.parts = updated();
+        sp.say(!v.parts ? "adj.none_empty" : input.sentByOther ? "adj.none_keeper" : "adj.none");
+        saySettled();
+        break;
       }
+      if (num(ctx.collChange) > EPS) sp.say("adj.deposit", coll);
+      if (num(ctx.collChange) < -EPS) sp.say("adj.withdraw", coll);
+      if (num(ctx.debtChange) > EPS) sp.say("adj.borrow", debt);
+      if (num(ctx.debtChange) < -EPS) sp.say("adj.repay", debt);
       sayLegs();
       sayPsm();
       saySettled();

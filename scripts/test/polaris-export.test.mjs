@@ -125,7 +125,7 @@ test("gaps that meet end to end merge; a touch with no share ends the range", ()
   assert.equal(single.members, undefined);
   assert.match(
     psmGapSentence(range),
-    /^Between blocks 100 and 300, 6 PSM mints and redemptions moved the market; 2 of this position's touches wrote its share/,
+    /^Between blocks 100 and 300, 6 PSM mints and redemptions moved the market; 2 of this position's events wrote its share/,
   );
 });
 
@@ -144,7 +144,7 @@ test("each PSM note's receipt names the logs and raw fields, not the sentence", 
   assert.equal(receipts.length, 2);
   assert.match(
     receipts[0],
-    /CDPUpdated at each touch that wrote a share, raw — block 200, tx 0x[0-9a-f]+: `_mintRedeemCollGain` 0\.5e18, `_mintRedeemDebtGain` -12e18; block 300, tx 0x[0-9a-f]+: /,
+    /CDPUpdated at each event that wrote a share, raw — block 200, tx 0x[0-9a-f]+: `_mintRedeemCollGain` 0\.5e18, `_mintRedeemDebtGain` -12e18; block 300, tx 0x[0-9a-f]+: /,
   );
   assert.match(receipts[0], /PrimaryRateSet count at each end, 10 → 16\./);
   assert.match(
@@ -158,7 +158,7 @@ test("the timeline row points at the section instead of restating the note", () 
   const md = exportOf(EVENTS);
   const rows = md.split("\n").filter((l) => l.startsWith("| ") && l.includes("PSM note"));
   assert.equal(rows.length, 3);
-  assert.match(rows[0], /PSM note: 4 PSM mints and redemptions since the previous touch \(see Market notes\) \|$/);
+  assert.match(rows[0], /PSM note: 4 PSM mints and redemptions since the previous event \(see Market notes\) \|$/);
 });
 
 test("the id line names the market", () => {
@@ -239,7 +239,7 @@ test("an open position whose live read did not answer says the live read was una
 test("a live read with no move states the rate at the head", () => {
   const rated = [touch(1, 100, { type: "open" })];
   const section = notesSection(exportOf(rated, { view: OPEN_VIEW, chain: CHAIN, liveNotes: [] }));
-  assert.match(section, /Only one of this position's touches carries the market's primary rate/);
+  assert.match(section, /Only one of this position's events carries the market's primary rate/);
   assert.match(
     section,
     /At the latest block 900 the market's primary rate is 5\.00% per year, unchanged to two places/,

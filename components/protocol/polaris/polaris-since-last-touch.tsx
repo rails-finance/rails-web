@@ -130,21 +130,21 @@ export function PolarisSinceLastTouchRow({
     kind: "chain-derived",
     pclass: "oracle",
     summary:
-      `What the market's price feed did to the collateral. The figure this position stated at its last touch. The position's stated ` +
-      `collateral does not change between touches, so this is the whole of the feed's effect: the pETH price in ` +
-      `${stable} at the end of the touch's block (the oracle-at-block lane's previewPrice()) against the same feed ` +
-      `read at the head block, times the collateral the chain recorded at that touch.`,
-    formula: "coll (at the touch) × (previewPrice now − previewPrice at the touch)",
+      `What the market's price feed did to the collateral. The figure this position stated at its last event. The position's stated ` +
+      `collateral does not change between events, so this is the whole of the feed's effect: the pETH price in ` +
+      `${stable} at the end of the event's block (the oracle-at-block lane's previewPrice()) against the same feed ` +
+      `read at the head block, times the collateral the chain recorded at that event.`,
+    formula: "coll (at the event) × (previewPrice now − previewPrice at the event)",
     inputs: [
       {
-        label: "collateral at the touch",
+        label: "collateral at the event",
         value: formatExact(w.collAtTouch),
         kind: "chain",
         pclass: "state",
-        note: "getCDP(id).coll: the slot written at the last touch",
+        note: "getCDP(id).coll: the slot written at the last event",
       },
       {
-        label: `pETH in ${stable} at the touch`,
+        label: `pETH in ${stable} at the event`,
         value: formatExact(w.from.pethInDebt),
         kind: "chain-derived",
         pclass: "oracle",
@@ -168,7 +168,7 @@ export function PolarisSinceLastTouchRow({
     pclass: "oracle" as const,
     note: "the feed the pETH legs are valued at",
   };
-  const pendingNote = "pending until the position's next touch settles it into the stated figures";
+  const pendingNote = "pending until the position's next event settles it into the stated figures";
   /** One receipt per protocol leg: its getter, valued at the feed now. */
   const legProv = (key: PolarisProtocolLegKey): Provenance => {
     switch (key) {
@@ -177,7 +177,7 @@ export function PolarisSinceLastTouchRow({
           kind: "chain-derived",
           pclass: "state",
           summary:
-            `This position's net PSM share. Its pro-rata share of every PSM mint and redemption since that touch, valued ` +
+            `This position's net PSM share. Its pro-rata share of every PSM mint and redemption since that event, valued ` +
             `at the feed now; its two sides can move in opposite directions. The docs call these the peg-defence fees. ` +
             `It is ${pendingNote}.`,
           formula: "mintRedeemCollChange × price − mintRedeemDebtChange",
@@ -205,7 +205,7 @@ export function PolarisSinceLastTouchRow({
           pclass: "state",
           summary:
             `This position's pETH reward. The pETH the protocol has distributed to it in proportion to its debt since ` +
-            `that touch, valued at the feed now. The docs call it the pETH yield to minters. It is ${pendingNote}.`,
+            `that event, valued at the feed now. The docs call it the pETH yield to minters. It is ${pendingNote}.`,
           formula: "bcTokenGain × price",
           inputs: [
             {
@@ -222,7 +222,7 @@ export function PolarisSinceLastTouchRow({
         return {
           kind: "chain",
           pclass: "state",
-          summary: `Interest charged. The interest accrued on the debt since that touch, ${pendingNote}.`,
+          summary: `Interest charged. The interest accrued on the debt since that event, ${pendingNote}.`,
           formula: "− accruedInterest",
           inputs: [
             {
@@ -238,7 +238,7 @@ export function PolarisSinceLastTouchRow({
         return {
           kind: "chain",
           pclass: "state",
-          summary: `The stability gain. The Health Rate's credit against the debt since that touch, ${pendingNote}.`,
+          summary: `The stability gain. The Health Rate's credit against the debt since that event, ${pendingNote}.`,
           formula: "accruedStables",
           inputs: [
             {
@@ -256,13 +256,13 @@ export function PolarisSinceLastTouchRow({
   const totalProv: Provenance = {
     kind: "derived",
     summary:
-      `The whole change in this position's equity at the feed since its ${w.sinceOpen ? "open" : "last touch"}. The feed's ` +
+      `The whole change in this position's equity at the feed since its ${w.sinceOpen ? "open" : "last event"}. The feed's ` +
       `effect plus the protocol's legs. The holder did nothing inside this window, so no other cause exists. Equity ` +
       `here is a valuation at a block.`,
-    formula: "(entireColl × price now − entireDebt) − (coll × price at the touch − debt)",
+    formula: "(entireColl × price now − entireDebt) − (coll × price at the event − debt)",
     inputs: [
       {
-        label: "equity at the touch",
+        label: "equity at the event",
         value: formatExact(w.equityAtTouch),
         kind: "derived",
         note: "the stated slots at that block, at that block's feed",
@@ -472,7 +472,7 @@ function polarisLiveSheet(
         amount: pethFig(
           formatPeth(w.collAtTouch),
           view(
-            `The collateral the position's last touch wrote, the slot nothing rewrites until the next touch.`,
+            `The collateral the position's last event wrote, the slot nothing rewrites until the next event.`,
             "getCDP(id).coll",
             w.collAtTouch,
             "pETH",
@@ -492,7 +492,7 @@ function polarisLiveSheet(
                 {
                   kind: "chain",
                   pclass: "state",
-                  summary: `The pETH pending since the last touch. The position's net PSM collateral share and its pETH reward, two view calls on the cdpManager ${atHead}. The next touch writes them into the collateral.`,
+                  summary: `The pETH pending since the last event. The position's net PSM collateral share and its pETH reward, two view calls on the cdpManager ${atHead}. The next event writes them into the collateral.`,
                   formula: "getCDPMintRedeemCollChange(id) + getCDPBcTokenGain(id)",
                   contract: manager,
                   inputs: [
@@ -548,7 +548,7 @@ function polarisLiveSheet(
         amount: stableFig(
           formatNumber(w.debtAtTouch),
           view(
-            `The debt the position's last touch wrote, the slot nothing rewrites until the next touch.`,
+            `The debt the position's last event wrote, the slot nothing rewrites until the next event.`,
             "getCDP(id).debt",
             w.debtAtTouch,
             stable,
@@ -568,7 +568,7 @@ function polarisLiveSheet(
                 {
                   kind: "chain-derived",
                   pclass: "state",
-                  summary: `The debt pending since the last touch. Interest charged, less the stability gain, with the net PSM debt share, view calls on the cdpManager ${atHead}. The next touch writes them into the debt.`,
+                  summary: `The debt pending since the last event. Interest charged, less the stability gain, with the net PSM debt share, view calls on the cdpManager ${atHead}. The next event writes them into the debt.`,
                   formula: "getCDPAccruedInterest(id) − getCDPAccruedStables(id) + getCDPMintRedeemDebtChange(id)",
                   contract: manager,
                   inputs: [
@@ -649,10 +649,10 @@ function polarisLiveSheet(
   });
   const sinceStated: Provenance = {
     kind: "derived",
-    summary: "Change since the last touch. The value at the feed less the one the last touch wrote.",
+    summary: "Change since the last event. The value at the feed less the one the last event wrote.",
     formula: "at the feed − as last written",
   };
-  const fromTouch = `at the last touch's block ${w.from.block.toLocaleString("en-US")}`;
+  const fromTouch = `at the last event's block ${w.from.block.toLocaleString("en-US")}`;
   const risk: SheetStat[] = [
     {
       key: "ratio",

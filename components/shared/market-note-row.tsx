@@ -936,7 +936,7 @@ function rateStepBody(note: RateStepNote, readAt: LinkBlock): NoteBody {
     stats.push({
       label: "Stated over",
       figure: {
-        text: `${f.steps} of the position's touches`,
+        text: `${f.steps} of the position's events`,
         prov: rateStepProv(note, "steps"),
         exact: String(note.steps),
       },

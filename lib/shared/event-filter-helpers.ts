@@ -719,8 +719,8 @@ const LLAMALEND_OP_LABELS: Record<string, string> = {
 const POLARIS_OP_LABELS: Record<string, string> = {
   open: "Open",
   // An adjust keys by its row's leg names (lib/polaris/row-kinds.ts), which
-  // are their own labels; "adjust" is left for a touch that moved nothing.
-  adjust: "Adjust",
+  // are their own labels; "adjust" is left for one that only updated the balances.
+  adjust: "Balances updated",
   close: "Close",
   liquidate: "Liquidated",
   transfer: "Transfer",

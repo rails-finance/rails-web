@@ -424,7 +424,7 @@ test("a debt below zero is owed to the holder: the Debt line says Owed and the a
     events: evs,
     generatedAt: new Date(Date.UTC(2026, 10, 17)),
   });
-  assert.match(md, /- \*\*Debt:\*\* Owed 0\.7109 USDp \(below zero: the next touch mints it to the holder\)/);
+  assert.match(md, /- \*\*Debt:\*\* Owed 0\.7109 USDp \(below zero: the next event mints it to the holder\)/);
   assert.doesNotMatch(md, /- \*\*Debt:\*\* none/);
 });
 

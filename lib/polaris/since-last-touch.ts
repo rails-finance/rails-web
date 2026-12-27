@@ -263,7 +263,7 @@ export const signedFigure = (n: number, unit: string): string =>
 /** The window's label: "Since its open" where the last touch is the open,
  *  the one window where a whole-life statement is a fact. */
 export const polarisSinceLabel = (w: PolarisSinceLastTouch): string =>
-  w.sinceOpen ? "Since its open" : "Since its last touch";
+  w.sinceOpen ? "Since its open" : "Since its last event";
 
 export type PolarisProtocolLegKey = "psm" | "reward" | "interest" | "stabilityGain";
 

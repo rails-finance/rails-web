@@ -64,7 +64,7 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
   const effectProv: Provenance = {
     kind: "derived",
     summary:
-      "The net PSM shares' effect on this position's equity — valued at the feed at the end of the block each share settled onto this position at its own touch, never the price the PSM's own mints or redemptions used (the share accrued between touches at a different price, and the settling block's own feed is what this position's equity is judged against). Each row's share is the net of every mint and redemption since the previous touch; its effect is the pETH it added or took × that feed, minus the debt it added or cleared.",
+      "The net PSM shares' effect on this position's equity — valued at the feed at the end of the block each share settled onto this position at its own event, never the price the PSM's own mints or redemptions used (the share accrued between events at a different price, and the settling block's own feed is what this position's equity is judged against). Each row's share is the net of every mint and redemption since the previous event; its effect is the pETH it added or took × that feed, minus the debt it added or cleared.",
     formula: "Σ (mintRedeemCollGain × priceAtBlock − mintRedeemDebtGain)",
     inputs: [
       {

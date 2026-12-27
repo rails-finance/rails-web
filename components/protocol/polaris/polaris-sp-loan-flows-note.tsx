@@ -14,16 +14,16 @@ export function PolarisDepositFlowsNote({ stable }: { stable: string }): ReactNo
         The bars are the deposit&apos;s two tokens, each on its own scale. Nothing on this page prices pETH in {stable}.
       </p>
       <p>
-        The {stable} bar: deposited, with the {stable} yield the touches paid in, less withdrawn, burned by liquidations
+        The {stable} bar: deposited, with the {stable} yield the events paid in, less withdrawn, burned by liquidations
         and the yield claimed, is the deposit.
       </p>
       <p>
-        The pETH bar: the pETH the pool paid in for the burned {stable}, less claimed, is the pETH the next touch pays
+        The pETH bar: the pETH the pool paid in for the burned {stable}, less claimed, is the pETH the next event pays
         out.
       </p>
       <p>
-        The pool writes a deposit only when it is touched, and a liquidation reaches it at the next touch. Between
-        touches each figure stands as the last touch left it. Today each bar adds what the pool has done since then: the{" "}
+        The pool writes a deposit only at an event on it, and a liquidation reaches it at the next one. Between events
+        each figure stands as the last event left it. Today each bar adds what the pool has done since then: the{" "}
         {stable} burned, the yield and the pETH pending.
       </p>
     </div>
@@ -33,11 +33,11 @@ export function PolarisDepositFlowsNote({ stable }: { stable: string }): ReactNo
 export function polarisDepositFlowsContent(stable: string): LearnMoreContent {
   return {
     title: "About the lifetime flows",
-    intro: `The bars add up the deposit's touches, the deposit in ${stable} and the pETH paid in, and the line under them draws each at the end of each day.`,
+    intro: `The bars add up the deposit's events, the deposit in ${stable} and the pETH paid in, and the line under them draws each at the end of each day.`,
     stepsHeading: "How it's built:",
     steps: [
       `${stable}: deposited, plus the yield paid in, less withdrawn, burned by liquidations and the yield claimed, is the deposit.`,
-      "pETH: paid in by liquidations, less claimed, is the pETH the next touch pays out.",
+      "pETH: paid in by liquidations, less claimed, is the pETH the next event pays out.",
     ],
     detailsHeading: "Key concepts:",
     details: [
@@ -47,7 +47,7 @@ export function polarisDepositFlowsContent(stable: string): LearnMoreContent {
         sources: [{ label: "Polaris docs", url: DOCS }],
       },
       {
-        bold: "Touch",
+        bold: "Event",
         text: "an operation on the deposit (a deposit, a withdrawal or a claim). The pool writes what liquidations and yield did to the deposit only then.",
       },
     ],
@@ -67,16 +67,16 @@ export function PolarisLoanFlowsNote({
     <div className="space-y-2" data-polaris-loan-flows-note="" data-anatomy="F14">
       <p>
         Both bars are in WETH: the fpETH the loan holds at the bonding curve&apos;s floor, and the WETH it owes. Each
-        fpETH flow is valued at the floor in force at its touch; the floor only rises, and its rise since is the
+        fpETH flow is valued at the floor in force at its event; the floor only rises, and its rise since is the
         collateral&apos;s Floor rise.
         {dailyFloor
-          ? " Between touches the line takes each day's closing floor; today is the chain's floor."
-          : " The floor was read only at the loan's touches, so a day between keeps the last touch's floor, drawn dotted; today is the chain's floor."}
+          ? " Between events the line takes each day's closing floor; today is the chain's floor."
+          : " The floor was read only at the loan's events, so a day between keeps the last event's floor, drawn dotted; today is the chain's floor."}
       </p>
       <p>
-        The debt: borrowed, with the fees (dashed), less repaid, is what the loan owes. Each touch charges the fees the
-        index built on the debt since the touch before.
-        {accrued ? " Today the fees accrued since the last touch join the Fees line." : ""}
+        The debt: borrowed, with the fees (dashed), less repaid, is what the loan owes. Each event charges the fees the
+        index built on the debt since the event before.
+        {accrued ? " Today the fees accrued since the last event join the Fees line." : ""}
       </p>
     </div>
   );
@@ -86,10 +86,10 @@ export function polarisLoanFlowsContent(): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
-      "The bars add up the loan's touches in WETH, the collateral at the bonding curve's floor, and the line under them draws each at the end of each day.",
+      "The bars add up the loan's events in WETH, the collateral at the bonding curve's floor, and the line under them draws each at the end of each day.",
     stepsHeading: "How it's built:",
     steps: [
-      "Collateral: deposited, less returned, each at the floor at its touch, with the floor's rise since, is the fpETH the loan holds at the floor.",
+      "Collateral: deposited, less returned, each at the floor at its event, with the floor's rise since, is the fpETH the loan holds at the floor.",
       "Debt: borrowed, plus the fees, less repaid, is the WETH the loan owes.",
     ],
     detailsHeading: "Key concepts:",
@@ -101,7 +101,7 @@ export function polarisLoanFlowsContent(): LearnMoreContent {
       },
       {
         bold: "Fees",
-        text: "the index grows the debt per share; a touch writes the debt at the index in force.",
+        text: "the index grows the debt per share; an event writes the debt at the index in force.",
       },
     ],
     links: [{ label: "Polaris docs", url: DOCS }],
