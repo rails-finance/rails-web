@@ -1367,6 +1367,15 @@ export function SpineColumn({
       </>
     );
   };
+  /** A rate note's right flank, on the pill grid's columns so its arrow stands
+   *  under the coins and its rate under the amounts; no line, as the note
+   *  moved nothing. */
+  const noteRateFlank = (span: [number, number]) => (
+    <span className="col-span-2 flex items-center justify-self-start">
+      <span className="shrink-0 max-sm:hidden" style={{ width: PILL_STUB }} />
+      {rateFlank(span, true)}
+    </span>
+  );
   // The node: a glyph that states why there is no flow, else the token rows.
   const node: ReactNode = (() => {
     switch (effectiveIcon) {
@@ -1454,7 +1463,7 @@ export function SpineColumn({
             aria-hidden="true"
             data-spine-note-glyph={noteGlyph}
           />,
-          rateSpan ? rateFlank(rateSpan) : undefined,
+          rateSpan ? noteRateFlank(rateSpan) : undefined,
         );
       }
       case "protocol-change": {
