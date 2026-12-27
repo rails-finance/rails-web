@@ -283,7 +283,7 @@ export function usePaneScroll<R>({
       });
       const y0 = dock.getBoundingClientRect().top + y - stick + offset;
       map = paneMap(y0, utcDay(Date.now() / 1000), found);
-      tail(found.at(-1)?.y);
+      tail(map.rows.at(-1)?.y);
     };
 
     /** The room under the list that lets its last row reach the line, what

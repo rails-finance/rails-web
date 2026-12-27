@@ -63,3 +63,29 @@ test("an open group's head gives its older days to its members", () => {
   ]);
   assert.equal(m.rows[0].bottom, 40);
 });
+
+test("short rows over the line as the strip docks are each chosen, once and in order", () => {
+  for (const rows of [
+    [150, 110, 90, 60],
+    [60, 90],
+    [100, 100, 172],
+    [30, 60, 90, 400],
+  ].map((ys) => [...ys].sort((a, b) => a - b))) {
+    const m = paneMap(
+      100,
+      400,
+      rows.map((y, i) => ({ y, top: 390 - i * 10, bottom: 390 - i * 10 })),
+    );
+    const seen = [];
+    const held = [];
+    for (let y = 100; y <= 600; y++) {
+      const row = paneAt(m, y)?.row ?? -1;
+      if (row !== seen.at(-1)) seen.push(row);
+      held[row + 1] = (held[row + 1] ?? 0) + 1;
+    }
+    assert.ok(Math.min(...held.slice(1)) >= 6, `each is held over some px of the scroll: ${held}`);
+    assert.deepEqual(seen, [-1, ...rows.keys()], `rows at ${rows}`);
+    // The place a step goes to reads as the row it asked for.
+    m.rows.forEach((r, i) => assert.equal(paneAt(m, r.y).row, i));
+  }
+});

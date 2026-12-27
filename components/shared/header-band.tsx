@@ -260,7 +260,11 @@ const MEETING = 24;
 /** The position heading's rows, which stack as the page scrolls (Miles, 27 Dec
  *  2026): each `data-stack-row` sticks under the one before it as it meets it,
  *  at its own size, and the whole stack leaves together, pushed off by the
- *  strip that docks. A page with no such strip keeps the stack.
+ *  strip that docks. On a page with no such strip the stack stays from 768px;
+ *  on a phone nothing would take it away again, so there the rows, and the
+ *  profile control with them (`data-heading-free` on the root), scroll with
+ *  the page. While the page's placeholder stands a strip can still come, and
+ *  the rows stick.
  *
  *  Every row is sticky in one run that ends where the strip begins, so the
  *  browser moves them with the scroll. A row's bottom margin is the stack still
@@ -306,7 +310,6 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       });
       put(f, "--stack-lift", `${lift}px`);
       put(r, "--stack-h", `${stack}px`);
-      put(root, "--header-stuck-h", `${stack}px`);
       const { left, right } = r.getBoundingClientRect();
       put(g, "--stack-l", `${-left}px`);
       put(g, "--stack-r", `${right - root.clientWidth}px`);
@@ -314,9 +317,19 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     };
     let frame = 0;
     let length = NaN;
+    const wide = window.matchMedia(WIDE);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const place = () => {
       frame = 0;
+      const free = !panePage && !wide.matches && !document.querySelector("[data-page-cover]");
+      root.toggleAttribute("data-heading-free", free);
+      if (free) {
+        put(root, "--header-stuck-h", "0px");
+        put(r, "--stack-met", "0");
+        head?.removeAttribute("data-header-compact");
+        return;
+      }
+      put(root, "--header-stuck-h", `${stack}px`);
       const first = r.querySelector<HTMLElement>("[data-stack-row]");
       if (first) {
         const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - HEADING_STACK.top) / MEETING));
@@ -349,11 +362,18 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", soon, { passive: true });
     root.dataset.headerFixed = "";
+    const cover = document.querySelector("[data-page-cover]");
+    const lifted = new MutationObserver(() => {
+      if (!cover?.isConnected) place();
+    });
+    if (cover?.parentElement) lifted.observe(cover.parentElement, { childList: true });
     return () => {
       seen.disconnect();
+      lifted.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", soon);
+      root.removeAttribute("data-heading-free");
       delete root.dataset.headerFixed;
       root.style.removeProperty("--header-stuck-h");
       head?.removeAttribute("data-header-compact");

@@ -3635,6 +3635,15 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   top: var(--stack-top, 0px);
   margin-block: calc(var(--stack-gap, 0px) - var(--stack-lift, 0px)) var(--stack-rest, 0px);
 }
+/* On a phone's page with no strip the heading and the profile control scroll
+   with the page (HeadingStack). */
+[data-heading-free] :is([data-stack-ground], [data-stack-row]) {
+  position: relative;
+  top: auto;
+}
+[data-heading-free] [data-profile-frame] {
+  height: var(--site-run, 100%);
+}
 [data-stack-row],
 [data-header-compact] [data-stack-ground] {
   pointer-events: auto;

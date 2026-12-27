@@ -25,6 +25,8 @@ export interface PaneMap {
 const ROUNDING = 1;
 /** The share of the gap to the next row over which a row holds its day. */
 const HOLD = 0.15;
+/** The least way between two rows that crowd the line, px. */
+const LEAST = 12;
 
 const ease = (x: number) => x * x * (3 - 2 * x);
 const unease = (v: number) => 0.5 - Math.sin(Math.asin(1 - 2 * v) / 3);
@@ -42,6 +44,20 @@ export function paneMap(y0: number, today: number, rows: PaneRow[]): PaneMap {
     ceil = bottom;
     out.push({ y: Math.max(r.y, out[i - 1]?.y ?? y0), top, bottom });
   });
+  // Where the first row is far from the next as the strip docks, today gives way
+  // to it there. Where short rows crowd the line, they share the way to the next
+  // row evenly, so each is chosen in turn.
+  const over = out.filter((r) => r.y <= y0).length;
+  const way = (out[over]?.y ?? Infinity) - y0;
+  if (over > 1 || (over === 1 && way < 3 * LEAST)) {
+    const step = Number.isFinite(way) ? way / (over + 1) : LEAST;
+    let last = y0;
+    for (const [i, r] of out.entries()) {
+      const y = Math.max(i < over ? y0 + step * (i + 1) : r.y, last + LEAST);
+      if (i >= over && y === r.y) break;
+      r.y = last = y;
+    }
+  }
   return { y0, today, rows: out };
 }
 
