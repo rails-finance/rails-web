@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -962,8 +962,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
               "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceByMarket": {},
@@ -1581,6 +1581,222 @@
         "usdSource": "Moonwell Comptroller's oracle, debt at the wallet's last event in each market",
         "usdOwnOracle": true,
         "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-2",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=2",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "epoch": 2,
+            "status": "open",
+            "collateral": 210,
+            "debt": 305000,
+            "collateralRaw": "210000000000000000000",
+            "debtRaw": "305000000000000000000000",
+            "peakCollateral": 0,
+            "peakDebt": 0,
+            "lastActivityAt": 1797451178,
+            "lastBlockNumber": 26644700,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "txCount": 6,
+            "liquidationCount": 0,
+            "redemptionCount": 2,
+            "closedByRedemption": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Trove",
+        "kind": "troves",
+        "collateralUsd": 693000,
+        "debtUsd": 305000,
+        "usdSource": "the Liquity V1 PriceFeed, debt in LUSD",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "227.2%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 110%."
+        },
+        "buffer": 0.5158730158730158,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1",
+        "status": "closed",
+        "card": {
+          "kind": "liquity-v1",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "epoch": 1,
+            "status": "closed",
+            "collateral": 0,
+            "debt": 0,
+            "collateralRaw": "0",
+            "debtRaw": "0",
+            "peakCollateral": 48,
+            "peakDebt": 61000,
+            "lastActivityAt": 1745697578,
+            "lastBlockNumber": 22331900,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "txCount": 6,
+            "liquidationCount": 0,
+            "redemptionCount": 0,
+            "closedByRedemption": false
+          }
+        },
+        "headRead": "none",
+        "market": "Trove",
+        "history": {
+          "closedAt": 1745697578,
+          "txCount": 5
+        },
+        "kind": "troves"
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1-deposit",
+          "row": {
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "front_end": "0x0000000000000000000000000000000000000000",
+            "deposit_raw": "82000000000000000000000",
+            "deposited_raw": "90000000000000000000000",
+            "withdrawn_raw": "0",
+            "burned_raw": "8000000000000000000000",
+            "eth_gain_raw": "2400000000000000000",
+            "lqty_gain_raw": "1450000000000000000000",
+            "first_block": "1",
+            "first_timestamp": "1772481578",
+            "last_block": "26714900",
+            "last_timestamp": "1796327978",
+            "last_tx_hash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "op_count": 5,
+            "tx_count": 5
+          },
+          "head": {
+            "depositor": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723900,
+            "blockTimestamp": 1798401578,
+            "compoundedRaw": "80400000000000000000000",
+            "recordedRaw": "82000000000000000000000",
+            "ethGainRaw": "520000000000000000",
+            "lqtyGainRaw": "31000000000000000000",
+            "priceRaw": "3300000000000000000000",
+            "priceStale": false,
+            "totalDepositsRaw": null
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Stability Pool",
+        "kind": "deposits",
+        "collateralUsd": 82116,
+        "debtUsd": 0,
+        "usdSource": "LUSD's $1 face and the Liquity V1 PriceFeed",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "usdParts": [
+          {
+            "label": "deposit",
+            "usd": 80400,
+            "pclass": "state",
+            "source": "LUSD's $1 face"
+          },
+          {
+            "label": "ETH gain",
+            "usd": 1716,
+            "pclass": "oracle",
+            "source": "the Liquity V1 PriceFeed"
+          },
+          {
+            "label": "LQTY",
+            "usd": null,
+            "source": "not valued"
+          }
+        ]
+      },
+      {
+        "chain": 1,
+        "family": "liquity-v1",
+        "familyName": "Liquity V1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/liquity-v1/staking/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "liquity-v1-stake",
+          "row": {
+            "staker": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "stake_raw": "41000000000000000000000",
+            "staked_raw": "41000000000000000000000",
+            "unstaked_raw": "0",
+            "lusd_gain_raw": "310000000000000000000",
+            "eth_gain_raw": "200000000000000000",
+            "first_block": "1",
+            "first_timestamp": "1755201578",
+            "last_block": "2",
+            "last_timestamp": "1781985578",
+            "last_tx_hash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "op_count": 3,
+            "tx_count": 3
+          },
+          "head": {
+            "staker": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "blockNumber": 26723900,
+            "blockTimestamp": 1798401578,
+            "stakeRaw": "41000000000000000000000",
+            "lusdGainRaw": "212400000000000000000",
+            "ethGainRaw": "81000000000000000",
+            "totalStakedRaw": null,
+            "priceRaw": "3300000000000000000000",
+            "priceStale": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "Staking",
+        "kind": "stakes",
+        "collateralUsd": 479.7,
+        "debtUsd": 0,
+        "usdSource": "LUSD's $1 face and the Liquity V1 PriceFeed",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "usdParts": [
+          {
+            "label": "LUSD fees",
+            "usd": 212.4,
+            "pclass": "state",
+            "source": "LUSD's $1 face"
+          },
+          {
+            "label": "ETH fees",
+            "usd": 267.3,
+            "pclass": "oracle",
+            "source": "the Liquity V1 PriceFeed"
+          },
+          {
+            "label": "LQTY",
+            "usd": null,
+            "source": "not valued"
+          }
+        ]
       }
     ],
     "families": [
@@ -1683,9 +1899,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "liquity-v1",
+        "name": "Liquity V1",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 26,
+    "total": 30,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -1748,6 +1974,12 @@
         "slug": "moonwell",
         "name": "Moonwell",
         "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "liquity-v1",
+        "name": "Liquity V1",
+        "positions": 4,
         "testnet": false
       }
     ],
@@ -1954,6 +2186,38 @@
         "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "status": "open",
         "href": "/ethereum/moonwell/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-2",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=2",
+        "market": "Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-1",
+        "status": "closed",
+        "href": "/ethereum/liquity-v1/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?epoch=1",
+        "market": "Trove"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/stability-pool/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Stability Pool"
+      },
+      {
+        "chain": "ethereum",
+        "family": "liquity-v1",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/liquity-v1/staking/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Staking"
       }
     ]
   },

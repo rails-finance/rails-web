@@ -121,6 +121,16 @@ const EXPECTED = {
   ],
   dolomite: [table("dolomite", false, ["≈ $75.7K", "≈ $28.8K", "", "Open"], ["≈ $24.4K", "", "", "Open"])],
   moonwell: [table("moonwell", false, ["≈ $35.4K", "≈ $11.2K", "", "Open"])],
+  "liquity-v1": [
+    table(
+      "liquity-v1",
+      false,
+      ["≈ $693K", "≈ $305K", "227.2%", "Open"],
+      ["Peak collateral", "Peak debt", "—", "Closed"],
+    ),
+    table("liquity-v1-deposit", false, ["≈ $80.4K", "≈ $1.72K", "", "Open"]),
+    table("liquity-v1-stake", false, ["", "≈ $267", "", "Open"]),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {
