@@ -7,6 +7,7 @@
 // (the holder's gas), T3 the row in words (lib/polaris/sp-event-prose.ts,
 // lib/polaris/loan-event-prose.ts).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
@@ -83,9 +84,10 @@ export function PolarisDepositEventCard({
   holder: string | null;
   vaultHeld: boolean;
 }) {
+  const deployment = usePolarisDeployment();
   const cfg = POLARIS_MARKET_CONFIG[row.market];
   const s = cfg.stable.symbol;
-  const coord = (summary: string) => touchProv(summary, row.tx_hash, row.block_number, "pool", row.market);
+  const coord = (summary: string) => touchProv(deployment, summary, row.tx_hash, row.block_number, "pool", row.market);
   const change = big(row.top_up_or_withdrawal);
   const bcClaimed = big(row.bc_gain_claimed);
   const gainClaimed = big(row.stable_gain_claimed);
@@ -98,7 +100,7 @@ export function PolarisDepositEventCard({
   if (change !== ZERO)
     tokens.push({
       symbol: s,
-      address: cfg.stable.address,
+      address: deployment.contracts.markets[row.market].stable,
       direction: change > ZERO ? "right" : "left",
       popover: true,
       value: units(change > ZERO ? change : -change),
@@ -108,7 +110,7 @@ export function PolarisDepositEventCard({
   if (bcClaimed > ZERO)
     tokens.push({
       symbol: PETH.symbol,
-      address: PETH.address,
+      address: deployment.contracts.tokens.peth,
       direction: "left",
       popover: true,
       value: units(bcClaimed),
@@ -120,13 +122,13 @@ export function PolarisDepositEventCard({
   if (gainClaimed > ZERO)
     tokens.push({
       symbol: s,
-      address: cfg.stable.address,
+      address: deployment.contracts.markets[row.market].stable,
       direction: "left",
       popover: true,
       value: units(gainClaimed),
       verb: "claimed",
     });
-  if (tokens.length === 0) tokens.push({ symbol: s, address: cfg.stable.address });
+  if (tokens.length === 0) tokens.push({ symbol: s, address: deployment.contracts.markets[row.market].stable });
   const spine: SpineColumnProps = { tokens, isLast };
 
   const cells: EventCellSpec[] =
@@ -145,7 +147,7 @@ export function PolarisDepositEventCard({
             "Deposit after",
             big(row.new_deposit),
             s,
-            cfg.stable.address,
+            deployment.contracts.markets[row.market].stable,
             coord("Deposit after — the DepositUpdated's newDeposit, logged after this operation."),
           ),
           ...(big(row.deposit_loss) > ZERO
@@ -155,7 +157,7 @@ export function PolarisDepositEventCard({
                   "Burned since previous event",
                   big(row.deposit_loss),
                   s,
-                  cfg.stable.address,
+                  deployment.contracts.markets[row.market].stable,
                   coord("Burned since previous event — the DepositOperation's depositLossSinceLastOperation."),
                 ),
               ]
@@ -168,7 +170,7 @@ export function PolarisDepositEventCard({
                     `${s} gain paid`,
                     big(row.stable_gain_since),
                     s,
-                    cfg.stable.address,
+                    deployment.contracts.markets[row.market].stable,
                     coord(`${s} gain paid — the DepositOperation's stableTokenGainSinceLastOperation.`),
                   ),
                   sub: [{ content: `${formatCompact(units(gainClaimed))} claimed` }],
@@ -183,7 +185,7 @@ export function PolarisDepositEventCard({
                     "pETH paid",
                     big(row.bc_gain_since),
                     PETH.symbol,
-                    PETH.address,
+                    deployment.contracts.tokens.peth,
                     coord("pETH paid — the DepositOperation's bcTokenGainSinceLastOperation."),
                   ),
                   sub: [{ content: `${formatCompact(units(bcClaimed))} claimed` }],
@@ -216,7 +218,7 @@ export function PolarisDepositEventCard({
     },
     caption: label,
     cells,
-    sheet: polarisDepositSheet(row),
+    sheet: polarisDepositSheet(deployment, row),
     ledgers: { off: "A deposit's balance is the Deposit side's total.", standard: "S129" },
     price: { gas: row.event_type === "transfer" ? undefined : holderGas(row, holder), prices: [] },
     explainer: { body: bullets(spEventSentences(row, s, holder, vaultHeld ? cfg.vault.symbol : null)) },
@@ -239,7 +241,8 @@ export function PolarisLoanEventCard({
   eventNumber?: number;
   holder: string | null;
 }) {
-  const coord = (summary: string) => touchProv(summary, row.tx_hash, row.block_number, "loans");
+  const deployment = usePolarisDeployment();
+  const coord = (summary: string) => touchProv(deployment, summary, row.tx_hash, row.block_number, "loans");
   const c = big(row.coll_change);
   const d = big(row.debt_change);
   // The fpETH collateral's move with the borrower's wallet links the
@@ -249,7 +252,7 @@ export function PolarisLoanEventCard({
   if (c !== ZERO)
     tokens.push({
       symbol: FPETH.symbol,
-      address: FPETH.address,
+      address: deployment.contracts.tokens.fpeth,
       direction: c > ZERO ? "right" : "left",
       popover: true,
       value: units(c > ZERO ? c : -c),
@@ -261,14 +264,14 @@ export function PolarisLoanEventCard({
   if (d !== ZERO)
     tokens.push({
       symbol: POLARIS_WETH.symbol,
-      address: POLARIS_WETH.address,
+      address: deployment.contracts.tokens.weth,
       direction: d > ZERO ? "left" : "right",
       popover: true,
       value: units(d > ZERO ? d : -d),
       verb: d > ZERO ? "borrowed" : "repaid",
       side: "debt",
     });
-  if (tokens.length === 0) tokens.push({ symbol: FPETH.symbol, address: FPETH.address });
+  if (tokens.length === 0) tokens.push({ symbol: FPETH.symbol, address: deployment.contracts.tokens.fpeth });
 
   const fee = feeAtTouch(row, previous);
   const dps = row.debt_per_share;
@@ -288,7 +291,7 @@ export function PolarisLoanEventCard({
             "Collateral after",
             big(row.coll_after),
             FPETH.symbol,
-            FPETH.address,
+            deployment.contracts.tokens.fpeth,
             coord("Collateral after — the collateral before this event plus its signed fpETH change."),
             c !== ZERO,
           ),
@@ -297,7 +300,7 @@ export function PolarisLoanEventCard({
             "Debt after",
             big(row.debt_after),
             POLARIS_WETH.symbol,
-            POLARIS_WETH.address,
+            deployment.contracts.tokens.weth,
             coord("Debt after — the loan's shares after this event at the debt per share in force, rounded up."),
           ),
           ...(fee != null && fee > ZERO
@@ -307,7 +310,7 @@ export function PolarisLoanEventCard({
                   "Fees since previous event",
                   fee,
                   POLARIS_WETH.symbol,
-                  POLARIS_WETH.address,
+                  deployment.contracts.tokens.weth,
                   coord(
                     "Fees since previous event — the shares before this event at its index, less the debt after the previous event.",
                   ),
@@ -324,7 +327,7 @@ export function PolarisLoanEventCard({
                   value: {
                     after: {
                       text: (Number(big(dps)) / 1e27).toFixed(9),
-                      info: loanIndexProv(row.debt_per_share_tx_hash, row.debt_per_share_block),
+                      info: loanIndexProv(deployment, row.debt_per_share_tx_hash, row.debt_per_share_block),
                       value: dps,
                     },
                   },
@@ -360,7 +363,7 @@ export function PolarisLoanEventCard({
     },
     caption: label,
     cells,
-    sheet: polarisLoanSheet(row, previous),
+    sheet: polarisLoanSheet(deployment, row, previous),
     ledgers: { off: "A loan's balances are the Collateral and Debt totals.", standard: "S129" },
     price: { gas: row.event_type === "transfer" ? undefined : holderGas(row, holder), prices: [] },
     explainer: { body: bullets(loanEventSentences(row, previous, holder)) },

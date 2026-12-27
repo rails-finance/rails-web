@@ -133,13 +133,14 @@ function SvpethRewardsLine({
   svpeth: NonNullable<PethPlaces["svpeth"]>;
   headBlock: string | null;
 }) {
+  const deployment = usePolarisDeployment();
   const owed = svpethRewardsOwed(svpeth.raw, svpeth.supply, svpeth.claimable);
   if (owed == null) return null;
   return (
     <div className="text-xs text-rb-500" data-peth-svpeth-rewards="">
       {SVPETH_REWARDS_WORDS.before}{" "}
       <span className="tabular-nums text-foreground">
-        <Prov info={pethSvpethRewardsProv(headBlock)}>
+        <Prov info={pethSvpethRewardsProv(deployment, headBlock)}>
           <RawFigure raw={owed} symbol={PETH.symbol} />
         </Prov>{" "}
         {PETH.symbol}
@@ -264,8 +265,8 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={p.wallet}
                       symbol={PETH.symbol}
-                      address={PETH.address}
-                      info={pethHeadProv("pethHeld", headBlock)}
+                      address={deployment.contracts.tokens.peth}
+                      info={pethHeadProv(deployment, "pethHeld", headBlock)}
                     />
                   ) : (
                     headUnread
@@ -281,7 +282,7 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={p.cdp.total}
                       symbol={PETH.symbol}
-                      address={PETH.address}
+                      address={deployment.contracts.tokens.peth}
                       info={pethCdpTotalProv(storedAsOf === true)}
                     />
                   ) : (
@@ -315,8 +316,8 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={c.raw}
                       symbol={PETH.symbol}
-                      address={PETH.address}
-                      info={pethCdpPlaceProv(c.market, c.id, c.block, c.tx)}
+                      address={deployment.contracts.tokens.peth}
+                      info={pethCdpPlaceProv(deployment, c.market, c.id, c.block, c.tx)}
                     />
                   </>
                 ))}
@@ -330,7 +331,7 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={p.sp.total}
                       symbol={PETH.symbol}
-                      address={PETH.address}
+                      address={deployment.contracts.tokens.peth}
                       info={pethSpTotalProv(storedAsOf === true)}
                     />
                   ) : (
@@ -364,8 +365,8 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={s.raw}
                       symbol={PETH.symbol}
-                      address={PETH.address}
-                      info={pethSpPlaceProv(s.market, s.id, s.block, s.tx)}
+                      address={deployment.contracts.tokens.peth}
+                      info={pethSpPlaceProv(deployment, s.market, s.id, s.block, s.tx)}
                     />
                   </>
                 ))}
@@ -379,7 +380,7 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={p.loans.total}
                       symbol={FPETH.symbol}
-                      address={FPETH.address}
+                      address={deployment.contracts.tokens.fpeth}
                       info={pethLoanTotalProv(storedAsOf === true)}
                     />
                   ) : (
@@ -395,7 +396,12 @@ export function PolarisPethPlaces({
                       </Link>,
                       <EventsLink events={events} match={(p) => p.kind === "loan" && p.id === l.id} />,
                     )}
-                    <Figure raw={l.raw} symbol={FPETH.symbol} address={FPETH.address} info={pethLoanPlaceProv(l.id)} />
+                    <Figure
+                      raw={l.raw}
+                      symbol={FPETH.symbol}
+                      address={deployment.contracts.tokens.fpeth}
+                      info={pethLoanPlaceProv(deployment, l.id)}
+                    />
                   </>
                 ))}
               />
@@ -409,15 +415,15 @@ export function PolarisPethPlaces({
                       <Figure
                         raw={p.fpeth.raw}
                         symbol={FPETH.symbol}
-                        address={FPETH.address}
-                        info={pethHeadProv("fpethHeld", headBlock)}
+                        address={deployment.contracts.tokens.fpeth}
+                        info={pethHeadProv(deployment, "fpethHeld", headBlock)}
                       />
                       {p.fpeth.atFloor != null && p.fpeth.raw > ZERO && (
                         <Figure
                           raw={p.fpeth.atFloor}
                           symbol="ETH"
-                          address={POLARIS_WETH.address}
-                          info={pethValuedProv("fpethFloor", headBlock)}
+                          address={deployment.contracts.tokens.weth}
+                          info={pethValuedProv(deployment, "fpethFloor", headBlock)}
                         />
                       )}
                     </span>
@@ -435,7 +441,7 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={lpTotal}
                       symbol={PETH.symbol}
-                      address={PETH.address}
+                      address={deployment.contracts.tokens.peth}
                       info={pethLpTotalProv(headBlock)}
                     />
                   ) : (
@@ -452,8 +458,8 @@ export function PolarisPethPlaces({
                       <Figure
                         raw={x.share}
                         symbol={PETH.symbol}
-                        address={PETH.address}
-                        info={pethLpProv(x.venue as PolarisVenueKey, headBlock)}
+                        address={deployment.contracts.tokens.peth}
+                        info={pethLpProv(deployment, x.venue as PolarisVenueKey, headBlock)}
                       />
                     ) : (
                       headUnread
@@ -470,8 +476,8 @@ export function PolarisPethPlaces({
                     <Figure
                       raw={p.vpeth}
                       symbol={VPETH.symbol}
-                      address={VPETH.address}
-                      info={pethHeadProv("vpethHeld", headBlock)}
+                      address={deployment.contracts.tokens.vpeth}
+                      info={pethHeadProv(deployment, "vpethHeld", headBlock)}
                     />
                   ) : (
                     headUnread
@@ -494,15 +500,15 @@ export function PolarisPethPlaces({
                       <Figure
                         raw={p.svpeth.raw}
                         symbol={SVPETH.symbol}
-                        address={SVPETH.address}
-                        info={pethHeadProv("svpethHeld", headBlock)}
+                        address={deployment.contracts.tokens.svpeth}
+                        info={pethHeadProv(deployment, "svpethHeld", headBlock)}
                       />
                       {p.svpeth.vpeth != null && p.svpeth.raw > ZERO && (
                         <Figure
                           raw={p.svpeth.vpeth}
                           symbol={VPETH.symbol}
-                          address={VPETH.address}
-                          info={pethHeadProv("svpethVpeth", headBlock)}
+                          address={deployment.contracts.tokens.vpeth}
+                          info={pethHeadProv(deployment, "svpethVpeth", headBlock)}
                         />
                       )}
                     </span>

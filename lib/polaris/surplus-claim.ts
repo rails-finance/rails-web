@@ -11,16 +11,11 @@
 // the block the pool has been read to (`scanned_to_block`). A null claim means
 // "unclaimed" only where that block reaches the liquidation.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import type { PolarisSurplusContext } from "@/lib/shared/types/event-shape";
 import { POLARIS_CHAIN_ID, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-
-/** Each market's own CollSurplusPool (`cdpManager.collSurplusPool()`). */
-export const POLARIS_SURPLUS_POOL: Record<PolarisMarket, string> = {
-  usdp: "0x7ee20c8ab2cc3a83fc688db395820efcb137d52d",
-  goldp: "0xb651b6e343e6a8341d9ba1c32bbd291ccaeb8c7c",
-};
 
 export type PolarisSurplusState = "claimed" | "unclaimed" | "unread";
 
@@ -57,23 +52,27 @@ export interface PolarisSurplusCoords {
   blockNumber?: number;
 }
 
-const poolOf = (market: PolarisMarket) => ({
+const poolOf = (d: PolarisDeployment, market: PolarisMarket) => ({
   name: `Polaris ${market === "usdp" ? "USDp" : "GOLDp"} CollSurplusPool`,
-  address: POLARIS_SURPLUS_POOL[market],
+  address: d.contracts.markets[market].surplusPool,
 });
 
 const API = "rails-server /api/polaris/timeline";
 
 /** The credit: the pETH the liquidation left in the owner's balance in the
  *  market's CollSurplusPool. */
-export function polarisSurplusCreditProv(coords: PolarisSurplusCoords, s: PolarisSurplusContext): Provenance {
+export function polarisSurplusCreditProv(
+  d: PolarisDeployment,
+  coords: PolarisSurplusCoords,
+  s: PolarisSurplusContext,
+): Provenance {
   const state = polarisSurplusState(s);
   const blockPart = ` at block ${s.creditBlock.toLocaleString("en-US")}`;
   return {
     kind: "chain",
     pclass: "indexed",
     summary: `The pETH the liquidation credited to the owner in the market's CollSurplusPool${blockPart}. The SurplusAccounted log's amount, equal to the Liquidation log's \`_collSurplus\`. The index serves it as \`credit_amount\`.`,
-    contract: poolOf(coords.market),
+    contract: poolOf(d, coords.market),
     via: `${API} · surplus.liquidations[].credit_amount (SurplusAccounted, owner ${s.owner})`,
     ...(coords.txHash
       ? {
@@ -112,14 +111,18 @@ export function polarisSurplusCreditProv(coords: PolarisSurplusCoords, s: Polari
 }
 
 /** The claim: when the owner's CollSurplusClaimed fired, from the log's block time. */
-export function polarisSurplusClaimProv(coords: PolarisSurplusCoords, s: PolarisSurplusContext): Provenance | null {
+export function polarisSurplusClaimProv(
+  d: PolarisDeployment,
+  coords: PolarisSurplusCoords,
+  s: PolarisSurplusContext,
+): Provenance | null {
   const c = s.claim;
   if (!c) return null;
   return {
     kind: "chain",
     pclass: "indexed",
     summary: `When the owner claimed. The block time of the pool's CollSurplusClaimed log at block ${c.block.toLocaleString("en-US")}, the owner's first claim after the credit. A claim pays the owner's whole balance in the pool. The index serves it as \`claim_timestamp\`.`,
-    contract: poolOf(coords.market),
+    contract: poolOf(d, coords.market),
     via: `${API} · surplus.liquidations[].claim_timestamp, claim_tx_hash, claim_amount (CollSurplusClaimed)`,
     verify: {
       kind: "etherscan",
@@ -137,6 +140,7 @@ export function polarisSurplusClaimProv(coords: PolarisSurplusCoords, s: Polaris
 
 /** The read position of the pool, behind the liquidation: the state is not known. */
 export function polarisSurplusUnreadProv(
+  d: PolarisDeployment,
   coords: PolarisSurplusCoords,
   s: PolarisSurplusContext | undefined,
 ): Provenance {
@@ -145,7 +149,7 @@ export function polarisSurplusUnreadProv(
     pclass: "indexed",
     summary:
       "Claim state not read yet. The pool's claims have been read only to a block before this liquidation. The index serves that block as `scanned_to_block`.",
-    contract: poolOf(coords.market),
+    contract: poolOf(d, coords.market),
     via: `${API} · surplus.scanned_to_block`,
     inputs: [
       {

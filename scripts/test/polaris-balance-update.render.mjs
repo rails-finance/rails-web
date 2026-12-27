@@ -1,5 +1,6 @@
 // Run by scripts/test/polaris-balance-update.test.mjs through tsx: what a CDP's
 // rows are called, and a balance update's explanation, printed as JSON.
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { readPolarisPageFixture } from "@/lib/polaris/position-page-fixture";
 import { polarisEventHeading, polarisEventTitle } from "@/lib/polaris/explorer";
 import { polarisEventProse, polarisExplanationRuns, polarisT1Words } from "@/lib/polaris/event-prose";
@@ -8,7 +9,7 @@ import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helper
 import { buildPolarisTimeline } from "@/lib/sources/api/polaris-timeline";
 
 const saved = await readPolarisPageFixture("scripts/fixtures/polaris-position-page/sample.json", "usdp", "2420");
-const { events } = buildPolarisTimeline(saved.rows, "usdp", "2420", saved.totalEvents);
+const { events } = buildPolarisTimeline(POLARIS_2026_08, saved.rows, "usdp", "2420", saved.totalEvents);
 
 const says = (over, sentByOther = false) => {
   const ctx = {
@@ -38,7 +39,7 @@ process.stdout.write(
         e.actionLabel,
         polarisT1Words(e.context.data).kind,
         polarisEventHeading(e),
-        polarisEventTitle(e).kind,
+        polarisEventTitle(POLARIS_2026_08, e).kind,
         actionLabel(getEventActionKey(e), "polaris"),
       ],
     })),

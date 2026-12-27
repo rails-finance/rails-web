@@ -5,6 +5,8 @@
 // not answer or came late, and collateral a liquidation left the holder. The
 // words are content/polaris/event-prose.yaml's `position_words`.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
@@ -31,14 +33,14 @@ import { formatExact } from "@/lib/utils/format";
 const whole = (f: number) => `${Math.round(f * 100)}%`;
 
 /** What became of the collateral a liquidation left over. */
-function surplusSentences(v: PolarisPositionView): NoticeSentence[] {
+function surplusSentences(d: PolarisDeployment, v: PolarisPositionView): NoticeSentence[] {
   const info = v.surplusInfo;
   const credit = info?.ctx ? Number(info.ctx.credit) : (v.surplus ?? 0);
   if (!info || !(credit > 0)) return [];
   const coords = { market: v.market, cdpId: v.cdpId, txHash: info.txHash, blockNumber: info.blockNumber };
   const amount: ReactNode = <AmountText value={credit} />;
   const surplus = info.ctx ? (
-    <Prov info={polarisSurplusCreditProv(coords, info.ctx)} value={formatExact(credit)} symbol={PETH.symbol}>
+    <Prov info={polarisSurplusCreditProv(d, coords, info.ctx)} value={formatExact(credit)} symbol={PETH.symbol}>
       {amount}
     </Prov>
   ) : (
@@ -46,7 +48,7 @@ function surplusSentences(v: PolarisPositionView): NoticeSentence[] {
   );
   const state = polarisSurplusState(info.ctx);
   if (state === "claimed" && info.ctx?.claim) {
-    const prov = polarisSurplusClaimProv(coords, info.ctx);
+    const prov = polarisSurplusClaimProv(d, coords, info.ctx);
     const on = formatDate(info.ctx.claim.timestamp);
     return [
       {
@@ -64,7 +66,7 @@ function surplusSentences(v: PolarisPositionView): NoticeSentence[] {
     { id: "surplus-left", node: positionNodes("surplus_left", { surplus }) },
     {
       id: "surplus-claim-unread",
-      node: <Prov info={polarisSurplusUnreadProv(coords, info.ctx)}>{positionNodes("surplus_unread_claim")}</Prov>,
+      node: <Prov info={polarisSurplusUnreadProv(d, coords, info.ctx)}>{positionNodes("surplus_unread_claim")}</Prov>,
     },
   ];
 }
@@ -81,6 +83,7 @@ export function PolarisPositionNotice({
   /** The live read landed after the page had stood on the last event. */
   late: boolean;
 }) {
+  const deployment = usePolarisDeployment();
   const caution: NoticeSentence[] = [];
   const lines: NoticeSentence[] = [];
   if (v.status === "open") {
@@ -90,7 +93,7 @@ export function PolarisPositionNotice({
         caution.push({
           id: "below",
           node: positionNodes("below", {
-            mcr: <Prov info={liveMcrProv(chain.defensiveMode, chain.market)}>{whole(chain.mcr)}</Prov>,
+            mcr: <Prov info={liveMcrProv(deployment, chain.defensiveMode, chain.market)}>{whole(chain.mcr)}</Prov>,
           }),
         });
       if (chain.defensiveMode == null) lines.push({ id: "mode-unread", node: positionNodes("mode_unread") });
@@ -99,7 +102,7 @@ export function PolarisPositionNotice({
           id: "defensive",
           node: positionNodes("mode_defensive", {
             defensive: (
-              <Prov info={liveDefensiveMcrProv(chain.market)}>
+              <Prov info={liveDefensiveMcrProv(deployment, chain.market)}>
                 {chain.defensiveMcr != null ? whole(chain.defensiveMcr) : "—"}
               </Prov>
             ),
@@ -111,7 +114,11 @@ export function PolarisPositionNotice({
           id: "owed",
           node: positionNodes("owed", {
             owed: (
-              <Prov info={liveEntireProv("debt", chain.market)} value={formatExact(owed)} symbol={v.stableSymbol}>
+              <Prov
+                info={liveEntireProv(deployment, "debt", chain.market)}
+                value={formatExact(owed)}
+                symbol={v.stableSymbol}
+              >
                 <AmountText value={owed} />
               </Prov>
             ),
@@ -128,6 +135,6 @@ export function PolarisPositionNotice({
       });
     }
   }
-  if (v.status === "liquidated") lines.push(...surplusSentences(v));
+  if (v.status === "liquidated") lines.push(...surplusSentences(deployment, v));
   return <PositionNotice caution={caution} lines={lines} />;
 }

@@ -207,6 +207,8 @@ export type RateNoteWords = Record<RateMove, string>;
  *  `polarisPsmGapNotes` (lib/polaris/psm-gap.ts). */
 export interface PsmGapNote extends MarketNoteBase {
   kind: "psm-gap";
+  /** The testnet the position is on (`PolarisDeployment.apiId`). */
+  deployment: string;
   market: "usdp" | "goldp";
   cdpId: string;
   /** The PSM's mints and redemptions in the gap: the market's PrimaryRateSet

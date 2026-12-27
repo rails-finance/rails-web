@@ -23,7 +23,8 @@ import { MAKER_POSITIONS_TABLE, makerIlkPositionsTable } from "@/components/prot
 import { MOONWELL_POSITIONS_TABLE } from "@/components/protocol/moonwell/positions-table";
 import { MORPHO_BASE_POSITIONS_TABLE } from "@/components/protocol/morpho-base/positions-table";
 import { MORPHO_POSITIONS_TABLE } from "@/components/protocol/morpho/positions-table";
-import { POLARIS_POSITIONS_TABLE } from "@/components/protocol/polaris/positions-table";
+import { polarisPositionsTable } from "@/components/protocol/polaris/positions-table";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { SPARK_POSITIONS_TABLE } from "@/components/protocol/spark/positions-table";
 import { MORPHO_BASE_VAULTS } from "@/lib/morpho-base/vault-catalog";
 
@@ -267,7 +268,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     owner: who === ADDRESS ? LONGEST_VAULT : who,
     status,
   })),
-  polaris: table(POLARIS_POSITIONS_TABLE, (movedTo, status) => ({
+  polaris: table(polarisPositionsTable(POLARIS_2026_08), (movedTo, status) => ({
     market: "goldp",
     stableSymbol: "GOLDp",
     cdpId: "1284",

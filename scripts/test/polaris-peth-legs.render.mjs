@@ -59,10 +59,14 @@ const spine = (tokens) =>
 const out = {};
 for (const [k, row] of Object.entries(rows)) {
   const tokens = pethSpineTokens(POLARIS_2026_08, row);
-  const sheet = polarisPethSheet(row);
+  const sheet = polarisPethSheet(POLARIS_2026_08, row);
   out[k] = {
     tokens,
-    cells: pethLineCells(row).map((c) => ({ label: c.label, text: c.value?.after?.text, icon: c.value?.icon })),
+    cells: pethLineCells(POLARIS_2026_08, row).map((c) => ({
+      label: c.label,
+      text: c.value?.after?.text,
+      icon: c.value?.icon,
+    })),
     spine: spine(tokens),
     sheet: sheet?.sides.map((s) => ({
       id: s.id,
@@ -86,10 +90,11 @@ out.cardNoShape = card(undefined);
 // The receipts of the Swap router trade's legs, each way.
 const leg = (row, effect) => row.lines.find((l) => l.effect === effect);
 out.receipts = {
-  ethPaid: pethLineProv(rows.zapBuy, leg(rows.zapBuy, "eth_leg"), "WETH").summary,
-  ethReceived: pethLineProv(rows.zapBuy, { ...leg(rows.zapBuy, "eth_leg"), direction: "in" }, "WETH").summary,
-  swapReceived: pethLineProv(rows.swapLeg, leg(rows.swapLeg, "swap_leg"), "USDp").summary,
-  stored: pethLineProv(rows.zapBuy, rows.zapBuy.lines[0], "pETH").summary,
+  ethPaid: pethLineProv(POLARIS_2026_08, rows.zapBuy, leg(rows.zapBuy, "eth_leg"), "WETH").summary,
+  ethReceived: pethLineProv(POLARIS_2026_08, rows.zapBuy, { ...leg(rows.zapBuy, "eth_leg"), direction: "in" }, "WETH")
+    .summary,
+  swapReceived: pethLineProv(POLARIS_2026_08, rows.swapLeg, leg(rows.swapLeg, "swap_leg"), "USDp").summary,
+  stored: pethLineProv(POLARIS_2026_08, rows.zapBuy, rows.zapBuy.lines[0], "pETH").summary,
 };
 out.droppedWords = PETH_DROPPED_ZAP_WORDS;
 out.aboveWatermarkWords = PETH_ABOVE_WATERMARK_WORDS;

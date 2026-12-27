@@ -145,9 +145,11 @@ export function polarisLoanSlots(
     // The wallet page's stored row states the debt at the loan's last touch;
     // a listing row states it at the deployment's latest index.
     const atTouch = receipts?.debtAt === "touch";
-    const prov = (what: Parameters<typeof loanRowProv>[0], figure: ReactNode) =>
+    const prov = (what: Parameters<typeof loanRowProv>[1], figure: ReactNode) =>
       receipts ? (
-        <Prov info={loanRowProv(what, receipts.via, what === "coll" ? receipts.collBlock : receipts.debtBlock)}>
+        <Prov
+          info={loanRowProv(deployment, what, receipts.via, what === "coll" ? receipts.collBlock : receipts.debtBlock)}
+        >
           {figure}
         </Prov>
       ) : (
@@ -159,7 +161,7 @@ export function polarisLoanSlots(
             id: "cost",
             label: "Cost",
             value: prov(atTouch ? "costAtTouch" : "costAtIndex", <RawFigure raw={cost} symbol={W.symbol} />),
-            assets: tokenIcon(W.symbol, W.address, cost),
+            assets: tokenIcon(W.symbol, deployment.contracts.tokens.weth, cost),
           },
         ]
       : [
@@ -167,7 +169,7 @@ export function polarisLoanSlots(
             id: "collateral",
             label: "Collateral",
             value: prov("coll", <RawFigure raw={coll} symbol={F.symbol} />),
-            assets: tokenIcon(F.symbol, F.address, coll),
+            assets: tokenIcon(F.symbol, deployment.contracts.tokens.fpeth, coll),
           },
           {
             id: "debt",
@@ -177,13 +179,13 @@ export function polarisLoanSlots(
               : "At the deployment's latest fee index. Fees accrued since that log are left out.",
             labelTipOnListing: true,
             value: prov(atTouch ? "debtAtTouch" : "debtAtIndex", <RawFigure raw={debt} symbol={W.symbol} approx />),
-            assets: tokenIcon(W.symbol, W.address, debt),
+            assets: tokenIcon(W.symbol, deployment.contracts.tokens.weth, debt),
           },
           {
             id: "cost",
             label: "Cost so far",
             value: prov(atTouch ? "costAtTouch" : "costAtIndex", <RawFigure raw={cost} symbol={W.symbol} approx />),
-            assets: tokenIcon(W.symbol, W.address, cost),
+            assets: tokenIcon(W.symbol, deployment.contracts.tokens.weth, cost),
           },
         ];
     return {
@@ -222,9 +224,9 @@ export function polarisLoanSlots(
         {
           id: "borrowed",
           label: "Borrowed",
-          labelIcon: tokenIcon(W.symbol, W.address, l?.borrowed ?? BigInt(0), 16),
+          labelIcon: tokenIcon(W.symbol, deployment.contracts.tokens.weth, l?.borrowed ?? BigInt(0), 16),
           value: l ? (
-            <Prov info={loanSumProv("borrowed")}>
+            <Prov info={loanSumProv(deployment, "borrowed")}>
               <span className="text-rb-500">
                 <RawFigure raw={l.borrowed} symbol={W.symbol} />
               </span>
@@ -234,9 +236,9 @@ export function polarisLoanSlots(
         {
           id: "collateral-deposited",
           label: "Collateral deposited",
-          labelIcon: tokenIcon(F.symbol, F.address, l?.collDeposited ?? BigInt(0), 16),
+          labelIcon: tokenIcon(F.symbol, deployment.contracts.tokens.fpeth, l?.collDeposited ?? BigInt(0), 16),
           value: l ? (
-            <Prov info={loanSumProv("collDeposited")}>
+            <Prov info={loanSumProv(deployment, "collDeposited")}>
               <span className="text-rb-500">
                 <RawFigure raw={l.collDeposited} symbol={F.symbol} />
               </span>
@@ -257,7 +259,7 @@ export function polarisLoanSlots(
           ? {
               label: "Cost",
               value: (
-                <Prov info={loanSumProv("fees")}>
+                <Prov info={loanSumProv(deployment, "fees")}>
                   <RawFigure raw={l.feesAtTouches} symbol={W.symbol} />
                 </Prov>
               ),
@@ -272,35 +274,35 @@ export function polarisLoanSlots(
       id: "collateral",
       label: "Collateral",
       value: now ? (
-        <Prov info={loanLiveProv("coll")}>
+        <Prov info={loanLiveProv(deployment, "coll")}>
           <RawFigure raw={now.coll} symbol={F.symbol} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(F.symbol, F.address, now.coll) : undefined,
+      assets: now ? tokenIcon(F.symbol, deployment.contracts.tokens.fpeth, now.coll) : undefined,
     },
     {
       id: "debt",
       label: "Debt",
       value: now ? (
-        <Prov info={loanLiveProv("debt")}>
+        <Prov info={loanLiveProv(deployment, "debt")}>
           <RawFigure raw={now.debt} symbol={W.symbol} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(W.symbol, W.address, now.debt) : undefined,
+      assets: now ? tokenIcon(W.symbol, deployment.contracts.tokens.weth, now.debt) : undefined,
     },
     {
       id: "cost",
       label: "Cost so far",
       labelTip: "The fees the loan has been charged since it opened.",
       value: now ? (
-        <Prov info={loanCostProv()}>
+        <Prov info={loanCostProv(deployment)}>
           <RawFigure raw={now.cost} symbol={W.symbol} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(W.symbol, W.address, now.cost) : undefined,
+      assets: now ? tokenIcon(W.symbol, deployment.contracts.tokens.weth, now.cost) : undefined,
     },
   ];
 
@@ -315,9 +317,9 @@ export function polarisLoanSlots(
       value: (
         <span className="flex flex-wrap items-center gap-x-1.5" data-anatomy="C23·polaris" data-floor-line="">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <TokenFigure symbol={W.symbol} address={W.address}>
+            <TokenFigure symbol={W.symbol} address={deployment.contracts.tokens.weth}>
               <PanelFigure>
-                <Prov info={loanAtFloorProv()}>
+                <Prov info={loanAtFloorProv(deployment)}>
                   <RawFigure raw={now.atFloor} symbol={W.symbol} />
                 </Prov>
               </PanelFigure>
@@ -325,9 +327,9 @@ export function polarisLoanSlots(
             against
           </span>
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <TokenFigure symbol={W.symbol} address={W.address}>
+            <TokenFigure symbol={W.symbol} address={deployment.contracts.tokens.weth}>
               <PanelFigure>
-                <Prov info={loanLiveProv("debt")} echo>
+                <Prov info={loanLiveProv(deployment, "debt")} echo>
                   <RawFigure raw={now.debt} symbol={W.symbol} />
                 </Prov>
               </PanelFigure>

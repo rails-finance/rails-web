@@ -201,9 +201,9 @@ export default function DepositView({
       !flowsReady || nowSec == null
         ? null
         : wholeAsc
-          ? depositFlows(market, wholeAsc, { open, now, nowSec })
+          ? depositFlows(deployment, market, wholeAsc, { open, now, nowSec })
           : lifeDays
-            ? depositFlowsFromDays(market, lifeDays, { open, now, nowSec })
+            ? depositFlowsFromDays(deployment, market, lifeDays, { open, now, nowSec })
             : null,
     [flowsReady, wholeAsc, lifeDays, nowSec, open, market, now],
   );
@@ -250,12 +250,12 @@ export default function DepositView({
       ? [
           {
             symbol: PETH.symbol,
-            address: PETH.address,
+            address: deployment.contracts.tokens.peth,
             price: feed,
             unit: stable.symbol,
             label: `${PETH.symbol} at the ${stable.symbol} price feed`,
             triggerLabel: PETH.symbol,
-            info: spFeedProv(market),
+            info: spFeedProv(deployment, market),
           },
         ]
       : [];
@@ -301,7 +301,7 @@ export default function DepositView({
                 ),
                 wrap: chain?.owner
                   ? (pill) => (
-                      <Prov info={spLiveProv("owner", market)} value={chain.owner ?? undefined}>
+                      <Prov info={spLiveProv(deployment, "owner", market)} value={chain.owner ?? undefined}>
                         {pill}
                       </Prov>
                     )

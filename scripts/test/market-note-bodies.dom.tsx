@@ -4,8 +4,10 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { morphoVaultTermsNotes } from "@/components/protocol/morpho-base/vault-timeline";
+import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import { PolarisPsmGapRow } from "@/components/protocol/polaris/polaris-psm-gap-row";
 import { LiquityV2DepositLiquidationsRow } from "@/components/protocol/liquity/sp-liquidations";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { MarketNoteRow } from "@/components/shared/market-note-row";
 import { aaveVaultTermsNotes } from "@/components/vaults/aave-vault-timeline";
 import { ChainProvider } from "@/lib/shared/chain-context";
@@ -41,6 +43,7 @@ const psm = {
   ...between,
   kind: "psm-gap",
   id: "psm",
+  deployment: POLARIS_2026_08.apiId,
   market: "usdp",
   marketSymbol: "USDp",
   unitLabel: "USDp",
@@ -106,7 +109,7 @@ const rows = {
   morphoFee: note(morpho("fee", { newFee: "100000000000000000" })),
   morphoName: note(morpho("vault-name", { name: "Example USDC" })),
   morphoSymbol: note(morpho("vault-symbol", { symbol: "exUSDC" })),
-  psm: h(PolarisPsmGapRow, { note: psm }),
+  psm: h(PolarisDeploymentProvider, { apiId: POLARIS_2026_08.apiId, children: h(PolarisPsmGapRow, { note: psm }) }),
   liquidations: h(LiquityV2DepositLiquidationsRow, { note: stretch(true) }),
   liquidationsNone: h(LiquityV2DepositLiquidationsRow, { note: noLiquidation }),
   liquidationsShort: h(LiquityV2DepositLiquidationsRow, { note: stretch(false) }),

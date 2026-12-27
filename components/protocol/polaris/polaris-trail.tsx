@@ -8,11 +8,12 @@
 // protocol menu leads with the Polaris map of the whole wallet. A failed
 // read draws no trail.
 
+import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { Map as MapIcon } from "lucide-react";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
 import type { WalletCounts, WalletCountsPosition } from "@/lib/wallet/summary-counts";
-import { isPolarisProtocolAddress, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -57,7 +58,7 @@ export function polarisTrailPositions(
 ): WalletCountsPosition[] | null {
   if (!counts) return null;
   const w = wallet.toLowerCase();
-  const account: WalletCountsPosition[] = isPolarisProtocolAddress(w)
+  const account: WalletCountsPosition[] = isPolarisProtocolAddress(d.contracts, w)
     ? []
     : [
         {

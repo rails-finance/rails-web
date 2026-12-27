@@ -7,8 +7,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ROOT, mockSepoliaHost, polarisReads } from "./polaris-chain.fixture.mjs";
 
-const { POLARIS_MARKET_CONFIG } = await import(ROOT + "lib/polaris/asset-catalog.ts");
-const USDP_FEED = POLARIS_MARKET_CONFIG.usdp.priceFeed.toLowerCase();
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
+const USDP_FEED = POLARIS_2026_08.contracts.markets.usdp.priceFeed.toLowerCase();
 
 test("no code at the targets: each multicall result is a failure, never a 0", async (t) => {
   mockSepoliaHost(t, 11155111);

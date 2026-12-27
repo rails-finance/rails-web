@@ -5,12 +5,12 @@
 // address pill linked to before the menu took its place. The pETH account
 // page and the map page leave out the row that is the page.
 
+import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { Coins, ListFilter, Map as MapIcon } from "lucide-react";
 import type { WalletMenuItem } from "@/components/shared/wallet-menu";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu-item";
-import { isPolarisProtocolAddress } from "@/lib/polaris/asset-catalog";
 
 export function polarisOwnerMenuItems(
   d: PolarisDeployment,
@@ -24,7 +24,7 @@ export function polarisOwnerMenuItems(
   if (!wallet) return undefined;
   // A protocol contract (a savings vault holding a deposit) has no account
   // page and no map.
-  const account = !isPolarisProtocolAddress(wallet);
+  const account = !isPolarisProtocolAddress(d.contracts, wallet);
   return [
     ...(account && withAccount
       ? [

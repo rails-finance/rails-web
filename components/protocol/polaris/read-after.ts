@@ -6,6 +6,8 @@
 // at that price, the debt as recorded. A CDP owes its market's stablecoin
 // alone, and each row holds its whole debt.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import type { ReadAfter } from "@/components/shared/chart-after";
 import { useMemo } from "react";
 import { atBlockPriceProv, ledgerFieldProv } from "@/lib/polaris/event-provenance";
@@ -16,7 +18,7 @@ import { formatExact } from "@/lib/utils/format";
 import { polarisEchoCoords } from "./polaris-event-explainer";
 
 /** The CDP right after `event`, `scale` being the chart's unit. */
-export function polarisAfter(event: BaseActivityEvent, scale: number): AfterRead {
+export function polarisAfter(d: PolarisDeployment, event: BaseActivityEvent, scale: number): AfterRead {
   if (!isPolarisEvent(event)) return { status: "none", why: "not stated by this event" };
   const ctx = event.context.data;
   if (ctx.newColl == null || ctx.newDebt == null) return { status: "none", why: "not stated by this event" };
@@ -44,16 +46,16 @@ export function polarisAfter(event: BaseActivityEvent, scale: number): AfterRead
                   value: `${formatExact(price.pethInDebt)} ${ctx.stableSymbol}`,
                   kind: "chain",
                   pclass: "oracle",
-                  note: atBlockPriceProv(coords, price, ctx.market).via,
+                  note: atBlockPriceProv(d, coords, price, ctx.market).via,
                 },
               ],
             }
-          : ledgerFieldProv("newColl", coords, ctx.raw?.newColl),
+          : ledgerFieldProv(d, "newColl", coords, ctx.raw?.newColl),
         assets: coll > 0 ? [{ symbol: PETH.symbol, amount: coll, usd: worth * grains }] : [],
       },
       debt: {
         usd: debt * grains,
-        prov: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt),
+        prov: ledgerFieldProv(d, "newDebt", coords, ctx.raw?.newDebt),
         assets: debt > 0 ? [{ symbol: ctx.stableSymbol, amount: debt, usd: debt * grains }] : [],
       },
     },
@@ -61,11 +63,14 @@ export function polarisAfter(event: BaseActivityEvent, scale: number): AfterRead
 }
 
 /** `scale` unset while the page has no chart. */
-export const usePolarisReadAfter = (scale: number | undefined): ReadAfter =>
-  useMemo(
+export const usePolarisReadAfter = (scale: number | undefined): ReadAfter => {
+  const deployment = usePolarisDeployment();
+  return useMemo(
     () => ({
       held: () => true,
-      useRead: (event) => useMemo(() => (event && scale != null ? polarisAfter(event, scale) : null), [event, scale]),
+      useRead: (event) =>
+        useMemo(() => (event && scale != null ? polarisAfter(deployment, event, scale) : null), [event, scale]),
     }),
     [scale],
   );
+};

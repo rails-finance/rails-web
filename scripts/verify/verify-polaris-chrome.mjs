@@ -202,15 +202,16 @@ export async function resolve(spec, ctx, next) {
 }
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisLiquidationDeltas } = await import(ROOT + "lib/polaris/liquidation-legs.ts");
 const base = { eventType: "liquidate", market: "usdp", cdpId: "175", stableSymbol: "USDp", collLiquidated: "4.03", debtLiquidated: "16803.4" };
 const coords = { txHash: "0xab", blockNumber: 1, market: "usdp", cdpId: "175" };
 const strip = (d) => d.map(({ prov, ...r }) => r);
 console.log("RESULT " + JSON.stringify({
-  zero: strip(polarisLiquidationDeltas({ ...base, collSurplus: "0" }, coords)),
-  some: strip(polarisLiquidationDeltas({ ...base, collSurplus: "0.5", surplus: { read: true, claim: null } }, coords)),
-  claimed: strip(polarisLiquidationDeltas({ ...base, collSurplus: "0.5", surplus: { read: true, claim: { block: 1 } } }, coords)),
-  unread: strip(polarisLiquidationDeltas({ ...base, collSurplus: "0.5" }, coords)),
+  zero: strip(polarisLiquidationDeltas(POLARIS_2026_08, { ...base, collSurplus: "0" }, coords)),
+  some: strip(polarisLiquidationDeltas(POLARIS_2026_08, { ...base, collSurplus: "0.5", surplus: { read: true, claim: null } }, coords)),
+  claimed: strip(polarisLiquidationDeltas(POLARIS_2026_08, { ...base, collSurplus: "0.5", surplus: { read: true, claim: { block: 1 } } }, coords)),
+  unread: strip(polarisLiquidationDeltas(POLARIS_2026_08, { ...base, collSurplus: "0.5" }, coords)),
 }));
 `;
   const probe = spawnSync(

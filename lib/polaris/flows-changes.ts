@@ -5,12 +5,17 @@
 // sees are those in force at one of the CDP's touches; a set replaced before
 // the next touch is counted by the ordinals and named in the receipt.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 
-export function polarisFlowChanges(events: readonly BaseActivityEvent[], stable: string): FlowChange[] {
+export function polarisFlowChanges(
+  d: PolarisDeployment,
+  events: readonly BaseActivityEvent[],
+  stable: string,
+): FlowChange[] {
   const market = Object.values(POLARIS_MARKET_CONFIG).find((m) => m.stable.symbol === stable);
   const sets = new Map<number, { set: NonNullable<ReturnType<typeof rateSetOf>>; rate: number }>();
   for (const e of events) {
@@ -48,7 +53,10 @@ export function polarisFlowChanges(events: readonly BaseActivityEvent[], stable:
               ? `${unseen.toLocaleString("en-US")} set${unseen === 1 ? "" : "s"} came between it and the last set this CDP's rows carry (${pctWords(prev.rate * 100)} at block ${prev.set.block.toLocaleString("en-US")}), none in force at an event of this position, so the value just before it is not read.`
               : "No earlier set is in force at an event of this position, so the value before it is not read.") +
           " The secondary rate, a function of the market's debt-to-reserve ratio, is added on top and is not on this log.",
-        contract: { name: `Polaris ${stable} CDPManager`, address: market?.cdpManager },
+        contract: {
+          name: `Polaris ${stable} CDPManager`,
+          address: market && d.contracts.markets[market.key].cdpManager,
+        },
         via: "rails-server · the PrimaryRateSet in force at each of the CDP's rows",
         source: { block: set.block, txHash: set.txHash },
       },

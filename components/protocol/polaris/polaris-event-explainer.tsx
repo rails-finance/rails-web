@@ -7,6 +7,8 @@
 // group's heading. Each moved amount the header or the detail grid also prints
 // echoes that receipt.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { polarisPsmShareValue } from "@/lib/polaris/economics";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -50,48 +52,53 @@ export const exactLeg = (v: string | undefined): string => chainTruthDeltaValue(
  *  amounts (a bare magnitude on a labelled axis, signed on a close), the
  *  detail grid's settled-to-zero row, the sheet's two PSM share legs, and the
  *  PSM share's net at the block's price, which only the explanation states. */
-export function polarisEchoFor(key: PolarisEchoKey, ctx: PolarisContext, coords: PolarisCoords): ProseEcho | null {
+export function polarisEchoFor(
+  d: PolarisDeployment,
+  key: PolarisEchoKey,
+  ctx: PolarisContext,
+  coords: PolarisCoords,
+): ProseEcho | null {
   const labeled = ctx.eventType !== "close";
   switch (key) {
     case "coll":
       return {
-        info: ledgerFieldProv("collChange", coords, ctx.raw?.collChange),
+        info: ledgerFieldProv(d, "collChange", coords, ctx.raw?.collChange),
         value: chainTruthDeltaValue(num(ctx.collChange), labeled, ctx.collChange ?? undefined),
         symbol: "pETH",
       };
     case "debt":
       return {
-        info: ledgerFieldProv("debtChange", coords, ctx.raw?.debtChange),
+        info: ledgerFieldProv(d, "debtChange", coords, ctx.raw?.debtChange),
         value: chainTruthDeltaValue(num(ctx.debtChange), labeled, ctx.debtChange ?? undefined),
         symbol: ctx.stableSymbol,
       };
     case "zero":
       return {
-        info: ledgerFieldProv("stablesMintedToEnsureZeroDebt", coords, ctx.raw?.stablesMintedToEnsureZeroDebt),
+        info: ledgerFieldProv(d, "stablesMintedToEnsureZeroDebt", coords, ctx.raw?.stablesMintedToEnsureZeroDebt),
         value: exactLeg(ctx.stablesMintedToEnsureZeroDebt),
       };
     case "psm_coll":
       return {
-        info: ledgerFieldProv("mintRedeemCollGain", coords, ctx.raw?.mintRedeemCollGain),
+        info: ledgerFieldProv(d, "mintRedeemCollGain", coords, ctx.raw?.mintRedeemCollGain),
         value: exactLeg(ctx.mintRedeemCollGain),
         symbol: "pETH",
       };
     case "psm_debt":
       return {
-        info: ledgerFieldProv("mintRedeemDebtGain", coords, ctx.raw?.mintRedeemDebtGain),
+        info: ledgerFieldProv(d, "mintRedeemDebtGain", coords, ctx.raw?.mintRedeemDebtGain),
         value: exactLeg(ctx.mintRedeemDebtGain),
         symbol: ctx.stableSymbol,
       };
     case "surplus":
       return ctx.surplus
         ? {
-            info: polarisSurplusCreditProv(coords, ctx.surplus),
+            info: polarisSurplusCreditProv(d, coords, ctx.surplus),
             value: formatPeth(num(ctx.surplus.credit)),
             symbol: "pETH",
           }
         : null;
     case "claimed": {
-      const info = ctx.surplus ? polarisSurplusClaimProv(coords, ctx.surplus) : null;
+      const info = ctx.surplus ? polarisSurplusClaimProv(d, coords, ctx.surplus) : null;
       return info && ctx.surplus?.claim ? { info, value: dateTimeText(ctx.surplus.claim.timestamp) } : null;
     }
     case "psm_net": {
@@ -100,7 +107,7 @@ export function polarisEchoFor(key: PolarisEchoKey, ctx: PolarisContext, coords:
       const coll = num(ctx.mintRedeemCollGain);
       const debt = num(ctx.mintRedeemDebtGain);
       return {
-        info: psmShareNetProv(coords, {
+        info: psmShareNetProv(d, coords, {
           coll,
           debt,
           price,
@@ -131,9 +138,10 @@ export function PolarisExplainerTeaser({
 }
 
 export function PolarisEventExplainer({ ctx, txHash, blockNumber, sentByOther }: PolarisEventExplainerProps) {
+  const deployment = usePolarisDeployment();
   const prose = polarisEventProse({ ctx, sentByOther });
   const coords = polarisEchoCoords(ctx, txHash, blockNumber);
-  const echo = (key: PolarisEchoKey) => polarisEchoFor(key, ctx, coords);
+  const echo = (key: PolarisEchoKey) => polarisEchoFor(deployment, key, ctx, coords);
   const sentence = (s: PolarisEventProse["L4"][number]) => (
     <ProseSentenceText key={s.sentence_id} s={s} echo={echo} holderOf="polaris" />
   );

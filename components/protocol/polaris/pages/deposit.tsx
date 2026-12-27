@@ -47,7 +47,7 @@ export const depositPage = (record: PolarisDeployment | null) =>
       const initial = await loadPolarisDeposit(d, market, id);
       if (initial === "missing") notFound();
       return (
-        <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">
+        <AimGate keys={polarisMarketKeys(d, market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">
           <DepositView key={`${market}:${id}`} market={market} tokenId={id} initial={initial} />
         </AimGate>
       );

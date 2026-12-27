@@ -18,6 +18,7 @@
 //                claimed, "Surplus" while the pool's claims are unread.
 // Each leg carries the Liquidation log's own field as its receipt.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ChainTruthDelta } from "@/components/shared/chain-truth-event";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { liquidationFieldProv, type PolarisCoords } from "@/lib/polaris/event-provenance";
@@ -29,9 +30,13 @@ const num = (s?: string): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export function polarisLiquidationDeltas(ctx: PolarisContext, coords: PolarisCoords): ChainTruthDelta[] {
+export function polarisLiquidationDeltas(
+  d: PolarisDeployment,
+  ctx: PolarisContext,
+  coords: PolarisCoords,
+): ChainTruthDelta[] {
   const stable = ctx.stableSymbol;
-  const stableAddr = POLARIS_MARKET_CONFIG[ctx.market].stable.address;
+  const stableAddr = d.contracts.markets[ctx.market].stable;
   const seized = num(ctx.collLiquidated);
   const cleared = num(ctx.debtLiquidated);
   const surplus = num(ctx.collSurplus);
@@ -40,10 +45,10 @@ export function polarisLiquidationDeltas(ctx: PolarisContext, coords: PolarisCoo
     deltas.push({
       value: seized,
       symbol: PETH.symbol,
-      address: PETH.address,
+      address: d.contracts.tokens.peth,
       label: "Seized",
       tone: "caution",
-      prov: liquidationFieldProv("collLiquidated", coords, ctx.raw?.collLiquidated),
+      prov: liquidationFieldProv(d, "collLiquidated", coords, ctx.raw?.collLiquidated),
     });
   if (cleared > 0)
     deltas.push({
@@ -52,15 +57,15 @@ export function polarisLiquidationDeltas(ctx: PolarisContext, coords: PolarisCoo
       address: stableAddr,
       label: "Cleared",
       tone: "caution",
-      prov: liquidationFieldProv("debtLiquidated", coords, ctx.raw?.debtLiquidated),
+      prov: liquidationFieldProv(d, "debtLiquidated", coords, ctx.raw?.debtLiquidated),
     });
   if (surplus > 0)
     deltas.push({
       value: surplus,
       symbol: PETH.symbol,
-      address: PETH.address,
+      address: d.contracts.tokens.peth,
       label: polarisSurplusLabel(ctx.surplus),
-      prov: liquidationFieldProv("collSurplus", coords, ctx.raw?.collSurplus),
+      prov: liquidationFieldProv(d, "collSurplus", coords, ctx.raw?.collSurplus),
       noSpineCounterpart: true,
     });
   return deltas;

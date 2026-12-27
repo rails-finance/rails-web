@@ -30,6 +30,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { POLARIS_2026_08 } = await import("@/lib/polaris/deployments");
 const { polarisLiquidationLine } = await import("@/lib/polaris/liquidation-line");
 const { POLARIS_PAGE_FIXTURE_NAMES, polarisFixtureEvents, polarisPageFixturePath, readPolarisPageFixture } =
   await import("@/lib/polaris/position-page-fixture");
@@ -84,9 +85,9 @@ test("the route's read gives no events for another CDP, and null without a fixtu
   process.env.NODE_ENV = "development";
   try {
     const at = (fixture) => Promise.resolve({ fixture });
-    assert.equal(await polarisFixtureEvents(at(undefined), "usdp", "2420"), null);
-    assert.equal((await polarisFixtureEvents(at("sample"), "usdp", "1")).events, null);
-    const own = await polarisFixtureEvents(at("sample"), "usdp", "2420");
+    assert.equal(await polarisFixtureEvents(POLARIS_2026_08, at(undefined), "usdp", "2420"), null);
+    assert.equal((await polarisFixtureEvents(POLARIS_2026_08, at("sample"), "usdp", "1")).events, null);
+    const own = await polarisFixtureEvents(POLARIS_2026_08, at("sample"), "usdp", "2420");
     assert.equal(own.events.length, 43);
   } finally {
     if (was === undefined) delete process.env.NODE_ENV;

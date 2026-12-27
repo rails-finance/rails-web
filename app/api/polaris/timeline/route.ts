@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: `Backend error: ${response.statusText}` }, { status: response.status });
     }
     const json = ofPolarisDeployment(deployment, (await response.json()) as TimelineRowsResponse);
-    const data = buildPolarisTimeline(json.rows ?? [], market, id, json.totalEvents, json.surplus);
+    const data = buildPolarisTimeline(deployment, json.rows ?? [], market, id, json.totalEvents, json.surplus);
     return NextResponse.json(toTimelineWire(data, POLARIS_CHAIN_ID), {
       headers: proxyCacheControl(response, LISTING_CACHE_CONTROL),
     });

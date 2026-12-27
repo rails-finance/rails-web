@@ -9,6 +9,8 @@
 // draws "—" with the reason in its tip, so a read that lands late moves
 // nothing.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ReactNode } from "react";
 import {
   cardFirstViewSlots,
@@ -123,7 +125,7 @@ export interface PolarisFirstViewProps {
 
 /** The collateral's parts at the live read, then the gas compensation held
  *  beside it, under its tip. */
-function collateralParts(chain: PolarisChainResponse, cdpId: string): FirstViewTipFigure[] {
+function collateralParts(d: PolarisDeployment, chain: PolarisChainResponse, cdpId: string): FirstViewTipFigure[] {
   const { market } = chain;
   const parts = [
     [W.marketShare, chain.mintRedeemCollChange, "mintRedeemColl"],
@@ -133,26 +135,26 @@ function collateralParts(chain: PolarisChainResponse, cdpId: string): FirstViewT
   const apart = {
     label: W.setApart,
     value: POLARIS_LIQ_CONSTANTS.gasComp.label,
-    info: gasCompHeldProv({ market, cdpId }),
+    info: gasCompHeldProv(d, { market, cdpId }),
   };
   if (moved.length === 0) return [apart];
   return [
     {
       label: W.recorded,
       value: `${formatCompact(chain.recordedColl)} ${PETH.symbol}`,
-      info: liveRecordedCollProv(market),
+      info: liveRecordedCollProv(d, market),
     },
     ...moved.map(([label, n, leg]) => ({
       label,
       value: signed(n, PETH.symbol),
-      info: livePendingProv(leg, market),
+      info: livePendingProv(d, leg, market),
     })),
     apart,
   ];
 }
 
 /** The debt's parts at the live read, under its tip. */
-function debtParts(chain: PolarisChainResponse, stable: string): FirstViewTipFigure[] {
+function debtParts(d: PolarisDeployment, chain: PolarisChainResponse, stable: string): FirstViewTipFigure[] {
   const { market } = chain;
   const parts = [
     [W.interest, chain.accruedInterest, "accruedInterest"],
@@ -165,12 +167,12 @@ function debtParts(chain: PolarisChainResponse, stable: string): FirstViewTipFig
     {
       label: W.recorded,
       value: `${formatCompact(chain.recordedDebt)} ${stable}`,
-      info: liveRecordedDebtProv(market),
+      info: liveRecordedDebtProv(d, market),
     },
     ...moved.map(([label, n, leg]) => ({
       label,
       value: signed(n, stable),
-      info: livePendingProv(leg, market),
+      info: livePendingProv(d, leg, market),
     })),
   ];
 }
@@ -187,7 +189,8 @@ export function PolarisFirstView({
   pricesAt,
   menu,
 }: PolarisFirstViewProps) {
-  const card = polarisCardSlots({ v, surface: "detail", lifetime, againstHolding, exports: null });
+  const deployment = usePolarisDeployment();
+  const card = polarisCardSlots(deployment, { v, surface: "detail", lifetime, againstHolding, exports: null });
   const { market, stableSymbol: stable } = v;
   const { stable: token } = POLARIS_MARKET_CONFIG[market];
   const noun = POSITION_NOUN.polaris;
@@ -206,8 +209,10 @@ export function PolarisFirstView({
       ? { ...since, legs: polarisProtocolLegs(since), info: sinceLastEventProvs(since, market, stable) }
       : null;
 
-  const then = live && since && minimum != null ? atLastEvent(since, market, stable, minimum) : null;
-  const penalty = polarisParamStats({ market, cdpId: v.cdpId }).find((p) => p.key === "liquidation-penalty")?.value;
+  const then = live && since && minimum != null ? atLastEvent(deployment, since, market, stable, minimum) : null;
+  const penalty = polarisParamStats(deployment, { market, cdpId: v.cdpId }).find(
+    (p) => p.key === "liquidation-penalty",
+  )?.value;
 
   const amount = (n: number, symbol: string, address: string, info: Parameters<typeof Prov>[0]["info"]) => (
     <TokenFigure symbol={symbol} address={address}>
@@ -234,7 +239,11 @@ export function PolarisFirstView({
               ...(live && minimum != null
                 ? {
                     tipFigures: [
-                      { label: W.minimum, value: whole(minimum), info: liveMcrProv(live.defensiveMode, market) },
+                      {
+                        label: W.minimum,
+                        value: whole(minimum),
+                        info: liveMcrProv(deployment, live.defensiveMode, market),
+                      },
                       ...(then
                         ? [{ label: W.recorded, value: formatPolarisRatio(then.ratio), info: then.ratioProv }]
                         : []),
@@ -248,11 +257,15 @@ export function PolarisFirstView({
           ...f,
           tip: live.recordedDebt > 0 ? W.rateTip : W.rateNoneTip,
           tipFigures: [
-            { label: W.primaryRate, value: orDash(live.primaryRate, pct2), info: liveRateProv("primary", market) },
+            {
+              label: W.primaryRate,
+              value: orDash(live.primaryRate, pct2),
+              info: liveRateProv(deployment, "primary", market),
+            },
             {
               label: W.secondaryRate,
               value: orDash(live.secondaryRate, pct2),
-              info: liveRateProv("secondary", market),
+              info: liveRateProv(deployment, "secondary", market),
             },
             ...(live.recordedDebt > 0
               ? [
@@ -266,7 +279,7 @@ export function PolarisFirstView({
             {
               label: W.reserveToDebt,
               value: orDash(live.reserveToDebtRatio, (f) => `${(f * 100).toFixed(1)}%`),
-              info: liveReserveRatioProv(market),
+              info: liveReserveRatioProv(deployment, market),
             },
           ],
         };
@@ -284,7 +297,7 @@ export function PolarisFirstView({
         };
         return {
           label: f.label,
-          value: <Prov info={liquidationDropProv("drop", market, read)}>{fallText(line.drop)}</Prov>,
+          value: <Prov info={liquidationDropProv(deployment, "drop", market, read)}>{fallText(line.drop)}</Prov>,
           tip: W.dropTip(whole(live.mcr)),
           ...(line.priceAt != null && live.price && feed != null
             ? {
@@ -292,12 +305,19 @@ export function PolarisFirstView({
                   {
                     label: W.dropPrice,
                     value: `${formatPethPrice(line.priceAt)} ${stable}`,
-                    info: liquidationDropProv("price", market, read),
+                    info: liquidationDropProv(deployment, "price", market, read),
                   },
                   {
                     label: W.priceNow,
                     value: `${formatPethPrice(feed)} ${stable}`,
-                    info: livePethInDebtProv(market, false, live.blockNumber, live.price.xauState, live.price.ethState),
+                    info: livePethInDebtProv(
+                      deployment,
+                      market,
+                      false,
+                      live.blockNumber,
+                      live.price.xauState,
+                      live.price.ethState,
+                    ),
                   },
                   ...(then
                     ? [
@@ -319,7 +339,7 @@ export function PolarisFirstView({
       case W.equity: {
         const worth =
           live && feed != null && !missing
-            ? polarisEquity({
+            ? polarisEquity(deployment, {
                 market,
                 coll: live.entireColl,
                 debt: live.entireDebt,
@@ -346,7 +366,7 @@ export function PolarisFirstView({
                             {
                               label: W.fromBuiltUp,
                               value: signed(moves.protocol, stable),
-                              info: livePendingToSettleProv(market, live, feed),
+                              info: livePendingToSettleProv(deployment, market, live, feed),
                               echo: true,
                             },
                           ]
@@ -415,8 +435,8 @@ export function PolarisFirstView({
     amount(
       n,
       peth ? PETH.symbol : stable,
-      peth ? PETH.address : token.address,
-      lifetimeLegProv(kind, peth ? PETH.symbol : stable, market),
+      peth ? deployment.contracts.tokens.peth : deployment.contracts.markets[market].stable,
+      lifetimeLegProv(deployment, kind, peth ? PETH.symbol : stable, market),
     );
   const surplus = v.surplus ?? 0;
   const closedFigures = (): FirstViewFigure[] => [
@@ -440,9 +460,10 @@ export function PolarisFirstView({
                   value: amount(
                     surplus,
                     PETH.symbol,
-                    PETH.address,
+                    deployment.contracts.tokens.peth,
                     v.surplusInfo?.ctx
                       ? polarisSurplusCreditProv(
+                          deployment,
                           {
                             market,
                             cdpId: v.cdpId,
@@ -451,7 +472,7 @@ export function PolarisFirstView({
                           },
                           v.surplusInfo.ctx,
                         )
-                      : lifetimeLegProv(LIFETIME_LEGS.seized, PETH.symbol, market),
+                      : lifetimeLegProv(deployment, LIFETIME_LEGS.seized, PETH.symbol, market),
                   ),
                   tip: W.surplusTip,
                 },
@@ -504,7 +525,11 @@ export function PolarisFirstView({
       ...(unread ? { unavailable: NOT_READ } : {}),
       mark: minimum != null ? 1 / minimum : null,
       ...(live && minimum != null
-        ? { tipFigures: [{ label: W.minimum, value: whole(minimum), info: liveMcrProv(live.defensiveMode, market) }] }
+        ? {
+            tipFigures: [
+              { label: W.minimum, value: whole(minimum), info: liveMcrProv(deployment, live.defensiveMode, market) },
+            ],
+          }
         : {}),
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
@@ -552,14 +577,14 @@ export function PolarisFirstView({
           ...h,
           said: said(v.coll, PETH.symbol),
           tip: unread ? W.lastEventTip("pETH held", at) : W.collateralTip,
-          ...(live ? { tipFigures: collateralParts(live, v.cdpId) } : {}),
+          ...(live ? { tipFigures: collateralParts(deployment, live, v.cdpId) } : {}),
         };
       case "debt":
         return {
           ...h,
           said: said(Math.abs(v.debt), stable),
           tip: owed > 0 ? W.owedTip(stable) : unread ? W.lastEventTip("debt", at) : W.debtTip(stable),
-          ...(live ? { tipFigures: debtParts(live, stable) } : {}),
+          ...(live ? { tipFigures: debtParts(deployment, live, stable) } : {}),
         };
       case "peak-collateral":
       case "peak-debt": {

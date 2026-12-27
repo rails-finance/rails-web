@@ -4,12 +4,8 @@
 // (rails-ops briefs/polaris-new-testnet.md, W1).
 
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
-import {
-  POLARIS_CORE,
-  POLARIS_MARKET_CONFIG,
-  type PolarisMarket,
-  type PolarisMarketConfig,
-} from "@/lib/polaris/asset-catalog";
+import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { AUGUST_CONTRACTS, type PolarisContracts } from "@/lib/polaris/contracts";
 
 export interface PolarisDeployment {
   /** The `polaris_deployments` id: the `deployment` every api call names. */
@@ -20,10 +16,7 @@ export interface PolarisDeployment {
   lifecycle?: ProtocolLifecycle;
   /** The daily price store's series of each market's pETH price. */
   dailyPrices: Record<PolarisMarket, string>;
-  contracts: {
-    core: Record<keyof typeof POLARIS_CORE, string>;
-    markets: Record<PolarisMarket, PolarisMarketConfig>;
-  };
+  contracts: PolarisContracts;
 }
 
 /** The testnet of August 2026. It closed on 16 Nov 2026 (ui-jobs 621):
@@ -50,7 +43,7 @@ export const POLARIS_2026_08: PolarisDeployment = {
     },
   },
   dailyPrices: { usdp: "polaris:usdp", goldp: "polaris:goldp" },
-  contracts: { core: POLARIS_CORE, markets: POLARIS_MARKET_CONFIG },
+  contracts: AUGUST_CONTRACTS,
 };
 
 /** The testnet that replaces it, whose pages stand at

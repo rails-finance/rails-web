@@ -9,9 +9,11 @@ import { PendleTokenIcon } from "@/components/protocol/pendle/pendle-token-icon"
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { SpineColumn } from "@/components/shared/spine-column";
 import { OnSepolia } from "./kind-rings.sepolia.tsx";
-import { FPETH, PETH, SVPETH, VPETH } from "@/lib/polaris/asset-catalog";
+import { polarisTokens } from "@/lib/polaris/contracts";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { OTHER_CHIPS, PENDLE_ICONS, PT_CHIPS, SPINES } from "./kind-rings.cases.mjs";
 
+const { peth: PETH, fpeth: FPETH, vpeth: VPETH, svpeth: SVPETH } = polarisTokens(POLARIS_2026_08.contracts);
 const render = (cases, C) => Object.entries(cases).map(([k, p]) => [k, renderToStaticMarkup(h(C, p))]);
 const pendle = Object.fromEntries([
   ...render(PENDLE_ICONS, PendleTokenIcon),

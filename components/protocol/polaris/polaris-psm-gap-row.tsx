@@ -10,6 +10,7 @@
 // their net, each on the touch's own receipt, the count of trades, and the
 // pro-rata sentence with the market's read-more.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { CountChip } from "@/components/shared/count-chip";
 import { HeadingTip } from "@/components/shared/tip-label";
@@ -43,8 +44,9 @@ function gapRange(from: number, to: number): string {
 const signed = (n: number, text: string) => `${n < 0 ? "−" : "+"}${text}`;
 
 export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; isLast?: boolean }) {
+  const deployment = usePolarisDeployment();
   const stable = note.marketSymbol;
-  const stableAddr = POLARIS_MARKET_CONFIG[note.market].stable.address;
+  const stableAddr = deployment.contracts.markets[note.market].stable;
   const coords = { market: note.market, cdpId: note.cdpId, txHash: note.to.txHash, blockNumber: note.to.block };
   // A run of touches' row sums its members' shares (ui-jobs 404).
   const sumProv = (side: "coll" | "debt"): Provenance => ({
@@ -58,8 +60,12 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
       pclass: "emitted" as const,
     })),
   });
-  const collProv = note.members ? sumProv("coll") : ledgerFieldProv("mintRedeemCollGain", coords, note.collShareRaw);
-  const debtProv = note.members ? sumProv("debt") : ledgerFieldProv("mintRedeemDebtGain", coords, note.debtShareRaw);
+  const collProv = note.members
+    ? sumProv("coll")
+    : ledgerFieldProv(deployment, "mintRedeemCollGain", coords, note.collShareRaw);
+  const debtProv = note.members
+    ? sumProv("debt")
+    : ledgerFieldProv(deployment, "mintRedeemDebtGain", coords, note.debtShareRaw);
   const collText = signed(note.collShare, formatPeth(Math.abs(note.collShare)));
   const debtText = signed(note.debtShare, formatNumber(Math.abs(note.debtShare)));
   const net = note.priceAtTouch != null ? note.collShare * note.priceAtTouch - note.debtShare : null;
@@ -71,7 +77,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
   if (note.collShare !== 0)
     tokens.push({
       symbol: PETH.symbol,
-      address: PETH.address,
+      address: deployment.contracts.tokens.peth,
       direction: note.collShare > 0 ? "right" : "left",
       value: Math.abs(note.collShare),
       ...spineTiny(note.collShare),

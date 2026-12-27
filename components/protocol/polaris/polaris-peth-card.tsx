@@ -8,6 +8,7 @@
 // floor, the gap between them, and the two prices (ui-jobs 865). No profit or
 // loss, no percentage, no gain or loss colour (the equity-at-the-feed ruling).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Link2 } from "lucide-react";
@@ -87,17 +88,20 @@ export interface PolarisPethCardProps {
   explanation: ReactNode;
 }
 
-export function polarisPethSlots({
-  address,
-  figures: f,
-  ledgerGap,
-  headRead,
-  scannedTo,
-  unchecked = false,
-  headBlock,
-  lastAt,
-  explanation,
-}: PolarisPethCardProps): PositionCardSlots {
+export function polarisPethSlots(
+  d: PolarisDeployment,
+  {
+    address,
+    figures: f,
+    ledgerGap,
+    headRead,
+    scannedTo,
+    unchecked = false,
+    headBlock,
+    lastAt,
+    explanation,
+  }: PolarisPethCardProps,
+): PositionCardSlots {
   const ledgerHead = (
     id: string,
     label: string,
@@ -112,7 +116,7 @@ export function polarisPethSlots({
     labelTip,
     value:
       raw != null ? (
-        <Prov info={pethLedgerSumProv(what, scannedTo, unchecked)}>
+        <Prov info={pethLedgerSumProv(d, what, scannedTo, unchecked)}>
           <RawFigure raw={raw} symbol={symbol} />
         </Prov>
       ) : null,
@@ -133,7 +137,7 @@ export function polarisPethSlots({
       "ETH in",
       f.ethIn,
       ETH,
-      W.address,
+      d.contracts.tokens.weth,
       "ethIn",
       "The ETH and WETH this address paid for pETH and fpETH.",
     ),
@@ -142,7 +146,7 @@ export function polarisPethSlots({
       "ETH out",
       f.ethOut,
       ETH,
-      W.address,
+      d.contracts.tokens.weth,
       "ethOut",
       "The ETH and WETH this address received for pETH and fpETH.",
     ),
@@ -151,7 +155,7 @@ export function polarisPethSlots({
       "Curve fees paid",
       f.curveFees,
       PETH.symbol,
-      PETH.address,
+      d.contracts.tokens.peth,
       "curveFees",
       "The fees the bonding curve took on this address's trades, in pETH.",
     ),
@@ -161,12 +165,12 @@ export function polarisPethSlots({
       labelTip: "The pETH in this address's wallet now.",
       value:
         f.pethHeld != null ? (
-          <Prov info={pethHeadProv("pethHeld", headBlock)}>
+          <Prov info={pethHeadProv(d, "pethHeld", headBlock)}>
             <RawFigure raw={f.pethHeld} symbol={PETH.symbol} />
           </Prov>
         ) : null,
       unavailable: f.pethHeld == null ? (headRead ? true : PETH_UNREAD.head) : undefined,
-      assets: f.pethHeld != null ? tokenIcon(PETH.symbol, PETH.address, f.pethHeld) : undefined,
+      assets: f.pethHeld != null ? tokenIcon(PETH.symbol, d.contracts.tokens.peth, f.pethHeld) : undefined,
     },
   ];
 
@@ -180,7 +184,8 @@ export function polarisPethSlots({
     id,
     label,
     tip,
-    asset: raw != null ? { symbol: ETH, address: W.address, figure: `${exactUnits(raw)} ${ETH}` } : undefined,
+    asset:
+      raw != null ? { symbol: ETH, address: d.contracts.tokens.weth, figure: `${exactUnits(raw)} ${ETH}` } : undefined,
     value:
       raw != null ? (
         <Prov info={info}>
@@ -196,26 +201,29 @@ export function polarisPethSlots({
       "at-spot",
       "pETH held at spot",
       f.atSpot,
-      pethValuedProv("pethSpot", headBlock),
+      pethValuedProv(d, "pethSpot", headBlock),
       "The pETH held, at the bonding curve's price now.",
     ),
     ethRow(
       "at-floor",
       "pETH held at the floor",
       f.atFloor,
-      pethValuedProv("pethFloor", headBlock),
+      pethValuedProv(d, "pethFloor", headBlock),
       "The pETH held, at the floor price the protocol only raises.",
     ),
     {
       id: "spot-over-floor",
       label: "Spot over the floor",
       tip: "The holding's value at spot less its value at the floor.",
-      asset: gap != null ? { symbol: ETH, address: W.address, figure: `${exactUnits(gap)} ${ETH}` } : undefined,
+      asset:
+        gap != null
+          ? { symbol: ETH, address: d.contracts.tokens.weth, figure: `${exactUnits(gap)} ${ETH}` }
+          : undefined,
       value:
         gap != null ? (
           <Prov
             info={{
-              ...pethValuedProv("pethSpot", headBlock),
+              ...pethValuedProv(d, "pethSpot", headBlock),
               summary:
                 "Spot over the floor — pETH held at spot less pETH held at the floor, both at the head block, in ETH.",
               formula: "balanceOf(address) × (currentPrice() − floorPrice()) ÷ 10¹⁸",
@@ -228,12 +236,18 @@ export function polarisPethSlots({
     },
   ];
   const right: PositionPanelRow[] = [
-    ethRow("spot", "Spot price", f.spot, pethHeadProv("spot", headBlock), "One pETH in ETH at the bonding curve now."),
+    ethRow(
+      "spot",
+      "Spot price",
+      f.spot,
+      pethHeadProv(d, "spot", headBlock),
+      "One pETH in ETH at the bonding curve now.",
+    ),
     ethRow(
       "floor",
       "Floor price",
       f.floor,
-      pethHeadProv("floor", headBlock),
+      pethHeadProv(d, "floor", headBlock),
       "One pETH in ETH at the floor, which the protocol only raises.",
     ),
   ];
@@ -259,5 +273,6 @@ export function polarisPethSlots({
 }
 
 export function PolarisPethCard(props: PolarisPethCardProps) {
-  return <PositionCard slots={polarisPethSlots(props)} />;
+  const deployment = usePolarisDeployment();
+  return <PositionCard slots={polarisPethSlots(deployment, props)} />;
 }

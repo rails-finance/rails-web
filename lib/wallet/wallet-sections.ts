@@ -32,9 +32,9 @@
 // read with dollars (`storedSubtotal`);
 // a section mixing stored and head figures states none (rule 743).
 
+import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { isPolarisProtocolAddress } from "@/lib/polaris/asset-catalog";
 import type { HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { liquityV2HolderStrip } from "@/lib/liquity-v2/holder-strip";
@@ -615,7 +615,7 @@ export function walletSections(
     }
     if (!opts.bands) band = { ...band, positions: 0 };
     // Polaris's section links the wallet's pETH account (N7.4, ui-jobs 865).
-    if (slug === "polaris" && opts.address && !isPolarisProtocolAddress(opts.address))
+    if (slug === "polaris" && opts.address && !isPolarisProtocolAddress(POLARIS_2026_08.contracts, opts.address))
       band = {
         ...band,
         accountLink: { href: polarisPethAccountHref(POLARIS_2026_08, opts.address), label: "pETH account" },

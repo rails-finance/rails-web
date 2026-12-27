@@ -45,6 +45,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { polarisAgainstHolding, isAgainstHoldingNone, againstHoldingText } = await import(
   ROOT + "lib/polaris/against-holding.ts"
 );
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisSinceLastTouch } = await import(ROOT + "lib/polaris/since-last-touch.ts");
 const { polarisPositionToMarkdown } = await import(ROOT + "lib/polaris/position-to-markdown.ts");
 const { againstHoldingProv } = await import(ROOT + "lib/polaris/live-provenance.ts");
@@ -183,12 +184,12 @@ test("a surplus whose claim was not read says so in the export and the receipt, 
     const events = evs(surplus);
     const r = polarisAgainstHolding(events, chain);
     close(r.gain, -2.0375);
-    const rows = againstHoldingProv(r, "usdp").inputs.filter((i) => i.label.startsWith("surplus"));
+    const rows = againstHoldingProv(POLARIS_2026_08, r, "usdp").inputs.filter((i) => i.label.startsWith("surplus"));
     assert.deepEqual(
       rows.map((i) => [i.label, i.value]),
       [[label, "0.5"]],
     );
-    const md = polarisPositionToMarkdown({
+    const md = polarisPositionToMarkdown(POLARIS_2026_08, {
       view: {
         market: "usdp",
         cdpId: "8",
@@ -236,7 +237,7 @@ test("a missing, stale or unpriced live read states no figure; so does an index 
   assert.ok(isAgainstHoldingNone(polarisAgainstHolding(evs, null)));
   assert.equal(polarisAgainstHolding([], null), null);
   // The export says the same.
-  const md = polarisPositionToMarkdown({
+  const md = polarisPositionToMarkdown(POLARIS_2026_08, {
     view: {
       market: "usdp",
       cdpId: "8",
@@ -264,7 +265,7 @@ test("each market's debt side converts at its feed: pETH in USDp, pETH in GOLDp"
   const g = polarisAgainstHolding(goldp, head(goldp[0], { entireDebt: 4.08, price: { pethInDebt: 0.8 } }));
   close(u.gain, -200 / 2000);
   close(g.gain, -0.08 / 0.8);
-  const md = polarisPositionToMarkdown({
+  const md = polarisPositionToMarkdown(POLARIS_2026_08, {
     view: {
       market: "goldp",
       cdpId: "8",
@@ -401,7 +402,7 @@ test("the export's timeline and lifetime state the stables each touch minted to 
     row(2, "close", { collChange: -9.5, debtChange: 0, mrColl: -0.5, mrDebt: -1040, settled: 40 }),
   ];
   for (const e of evs) e.actionLabel = e.context.data.eventType;
-  const md = polarisPositionToMarkdown({
+  const md = polarisPositionToMarkdown(POLARIS_2026_08, {
     view: {
       market: "usdp",
       cdpId: "8",
@@ -434,7 +435,7 @@ test("the export's against-holding section states the stables minted to the hold
     row(2, "close", { collChange: -9.5, debtChange: 0, mrColl: -0.5, mrDebt: -1040, settled: 40 }),
   ];
   for (const e of evs) e.actionLabel = e.context.data.eventType;
-  const md = polarisPositionToMarkdown({
+  const md = polarisPositionToMarkdown(POLARIS_2026_08, {
     view: {
       market: "usdp",
       cdpId: "8",
@@ -467,7 +468,7 @@ test("a debt below zero is owed to the holder: the Debt line says Owed and the a
   assert.equal(polarisDebtOwed(0), 0);
   assert.equal(polarisDebtOwed(27.38), 0);
   const evs = [row(1, "open", { collChange: 0.0025, debtChange: 0.0000867, newColl: 0.0025, newDebt: 0.0000867 })];
-  const md = polarisPositionToMarkdown({
+  const md = polarisPositionToMarkdown(POLARIS_2026_08, {
     view: {
       market: "usdp",
       cdpId: "34812",
@@ -526,7 +527,7 @@ test("a debt at zero adds nothing; a debt below zero counts as the stables the n
 test("an export taken while the head read is in flight says it was loading", () => {
   const evs = [row(1, "open", { collChange: 10, debtChange: 10000, newColl: 10, newDebt: 10000 })];
   const md = (livePending) =>
-    polarisPositionToMarkdown({
+    polarisPositionToMarkdown(POLARIS_2026_08, {
       view: {
         market: "usdp",
         cdpId: "8",

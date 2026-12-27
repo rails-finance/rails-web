@@ -16,6 +16,7 @@
 // MARKET'S own unit (USDp / GOLDp at the feed's price at the event's block),
 // never in dollars.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
 import {
@@ -89,6 +90,7 @@ const num = (s?: string): number => {
 };
 
 function transitionOf(
+  d: PolarisDeployment,
   after: string | undefined,
   before: string | undefined,
   what: "coll" | "debt",
@@ -104,10 +106,10 @@ function transitionOf(
   return {
     before: formatNumber(beforeN),
     beforeExact: formatExact(beforeN),
-    beforeProv: beforeProv(what, coords, rawBefore),
+    beforeProv: beforeProv(d, what, coords, rawBefore),
     change: `${sign}${formatNumber(Math.abs(changeN))}`,
     changeExact: `${sign}${formatExact(Math.abs(changeN))}`,
-    changeProv: netChangeProv(what, coords),
+    changeProv: netChangeProv(d, what, coords),
   };
 }
 
@@ -116,6 +118,7 @@ function transitionOf(
  *  points (U+2212 minus). Undefined on the open (no debt before), on a
  *  liquidation (the at-fire figure has no before) and where nothing moved. */
 function crTransitionOf(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   cr: PolarisCrAtEvent,
   coords: PolarisCoords,
@@ -128,20 +131,21 @@ function crTransitionOf(
   return {
     before: crPct1(cr.beforePct),
     beforeExact: crPct2(cr.beforePct),
-    beforeProv: crBeforeAtEventProv(coords, {
+    beforeProv: crBeforeAtEventProv(d, coords, {
       collBefore: `${formatExact(num(ctx.collBefore))} ${PETH.symbol}`,
       priceInDebt: `${formatExact(cr.price)} ${stable}`,
       debtBefore: `${formatExact(num(ctx.debtBefore))} ${stable}`,
     }),
     change: `${sign}${Math.abs(change).toFixed(1)} pts`,
     changeExact: `${sign}${Math.abs(change).toFixed(2)} pts`,
-    changeProv: crChangeAtEventProv(coords),
+    changeProv: crChangeAtEventProv(d, coords),
   };
 }
 
 /** `ledgers`: the page ties its timeline to the Lifetime flows panel, so the
  *  Collateral and Debt cells open into their ledgers. */
 export function polarisEventBody(
+  d: PolarisDeployment,
   ctx: PolarisContext,
   coords: PolarisCoords,
   ledgers: boolean,
@@ -151,14 +155,14 @@ export function polarisEventBody(
   prevBlock?: number,
 ): PolarisEventBody {
   const stable = ctx.stableSymbol;
-  const stableAddr = POLARIS_MARKET_CONFIG[ctx.market].stable.address;
+  const stableAddr = d.contracts.markets[ctx.market].stable;
 
   if (ctx.eventType === "transfer") {
     return {
       cells: { none: "a transfer moves no collateral or debt" },
       notes: (
         <div className="px-5 py-2 text-xs text-rb-500">
-          <Prov info={transferProv(coords)}>
+          <Prov info={transferProv(d, coords)}>
             <span>
               Custody moved
               {ctx.fromAddr ? (
@@ -200,7 +204,7 @@ export function polarisEventBody(
       display: `${signedN < 0 ? "−" : "+"}${fmt(v)}`,
       symbol,
       address,
-      prov: ledgerFieldProv(field, coords, ctx.raw?.[field]),
+      prov: ledgerFieldProv(d, field, coords, ctx.raw?.[field]),
     });
   };
   const liq = (field: PolarisLiquidationField, label: string, symbol: string, address: string): void => {
@@ -213,7 +217,7 @@ export function polarisEventBody(
       display: fmt(v),
       symbol,
       address,
-      prov: liquidationFieldProv(field, coords, ctx.raw?.[field]),
+      prov: liquidationFieldProv(d, field, coords, ctx.raw?.[field]),
     });
   };
 
@@ -226,9 +230,9 @@ export function polarisEventBody(
       value: formatExact(num(ctx.newColl)),
       display: fmt(ctx.newColl),
       symbol: PETH.symbol,
-      address: PETH.address,
-      prov: ledgerFieldProv("newColl", coords, ctx.raw?.newColl),
-      transition: transitionOf(ctx.newColl, ctx.collBefore, "coll", coords, ctx.raw?.collBefore),
+      address: d.contracts.tokens.peth,
+      prov: ledgerFieldProv(d, "newColl", coords, ctx.raw?.newColl),
+      transition: transitionOf(d, ctx.newColl, ctx.collBefore, "coll", coords, ctx.raw?.collBefore),
       changed: ctx.newColl !== ctx.collBefore,
       ...(ledgers ? { ledger: "collateral" as const } : {}),
     });
@@ -241,8 +245,8 @@ export function polarisEventBody(
       display: fmt(ctx.newDebt),
       symbol: stable,
       address: stableAddr,
-      prov: ledgerFieldProv("newDebt", coords, ctx.raw?.newDebt),
-      transition: transitionOf(ctx.newDebt, ctx.debtBefore, "debt", coords, ctx.raw?.debtBefore),
+      prov: ledgerFieldProv(d, "newDebt", coords, ctx.raw?.newDebt),
+      transition: transitionOf(d, ctx.newDebt, ctx.debtBefore, "debt", coords, ctx.raw?.debtBefore),
       changed: ctx.newDebt !== ctx.debtBefore,
       ...(ledgers ? { ledger: "debt" as const } : {}),
     });
@@ -256,13 +260,13 @@ export function polarisEventBody(
   {
     const cr = polarisCrAtEvent(ctx);
     if (cr) {
-      const r = polarisCrReceipt(ctx, coords, cr);
+      const r = polarisCrReceipt(d, ctx, coords, cr);
       stats.push({
         label: "Collateral ratio",
         value: crPct1(cr.pct),
         symbol: "",
         prov: r.info,
-        transition: crTransitionOf(ctx, cr, coords),
+        transition: crTransitionOf(d, ctx, cr, coords),
         changed: cr.source !== "formula" || ctx.newColl !== ctx.collBefore || ctx.newDebt !== ctx.debtBefore,
       });
     } else {
@@ -270,7 +274,7 @@ export function polarisEventBody(
         label: "Collateral ratio",
         value: "—",
         symbol: "",
-        prov: crAtEventProv(coords, {
+        prov: crAtEventProv(d, coords, {
           newColl: ctx.newColl != null ? `${formatExact(num(ctx.newColl))} ${PETH.symbol}` : "—",
           priceInDebt: ctx.priceAtBlock ? `${formatExact(ctx.priceAtBlock.pethInDebt)} ${stable}` : "—",
           newDebt: ctx.newDebt != null ? `${formatExact(num(ctx.newDebt))} ${stable}` : "—",
@@ -291,18 +295,18 @@ export function polarisEventBody(
     // One sum that closes: the seized collateral, then the three places it
     // went. The gas compensation comes last and apart — it is the escrow the
     // CDP set aside at opening, outside the seized figure.
-    liq("collLiquidated", "Collateral seized", PETH.symbol, PETH.address);
+    liq("collLiquidated", "Collateral seized", PETH.symbol, d.contracts.tokens.peth);
     if (figures?.path === "sp")
       stats.push({
         label: "Of which to the Earn Pool",
         value: formatNumber(figures.leg),
         symbol: PETH.symbol,
-        address: PETH.address,
-        prov: polarisPoolLegProv(ctx, coords),
+        address: d.contracts.tokens.peth,
+        prov: polarisPoolLegProv(d, ctx, coords),
       });
-    liq("collRedistributed", "Of which redistributed to other positions", PETH.symbol, PETH.address);
-    liq("collateralComp", "Of which to the liquidator (0.5%)", PETH.symbol, PETH.address);
-    liq("collSurplus", "Of which surplus for the owner to claim", PETH.symbol, PETH.address);
+    liq("collRedistributed", "Of which redistributed to other positions", PETH.symbol, d.contracts.tokens.peth);
+    liq("collateralComp", "Of which to the liquidator (0.5%)", PETH.symbol, d.contracts.tokens.peth);
+    liq("collSurplus", "Of which surplus for the owner to claim", PETH.symbol, d.contracts.tokens.peth);
     liq("debtLiquidated", "Debt absorbed by the pool", stable, stableAddr);
     liq("debtRedistributed", "Debt redistributed", stable, stableAddr);
     if (ctx.flatComp != null && num(ctx.flatComp) !== 0) {
@@ -313,8 +317,8 @@ export function polarisEventBody(
         value: flat,
         display: flat,
         symbol: PETH.symbol,
-        address: PETH.address,
-        prov: liquidationFieldProv("flatComp", coords, ctx.raw?.flatComp),
+        address: d.contracts.tokens.peth,
+        prov: liquidationFieldProv(d, "flatComp", coords, ctx.raw?.flatComp),
       });
     }
   }
@@ -323,8 +327,8 @@ export function polarisEventBody(
   // stables minted to the holder.
   leg("accruedInterest", "Interest charged · debt", stable, stableAddr);
   leg("stableGain", "Stability gain · debt", stable, stableAddr, true);
-  leg("bcTokenGain", "Reward pETH · collateral", PETH.symbol, PETH.address);
-  leg("mintRedeemCollGain", "Net PSM share · collateral", PETH.symbol, PETH.address);
+  leg("bcTokenGain", "Reward pETH · collateral", PETH.symbol, d.contracts.tokens.peth);
+  leg("mintRedeemCollGain", "Net PSM share · collateral", PETH.symbol, d.contracts.tokens.peth);
   leg("mintRedeemDebtGain", "Net PSM share · debt", stable, stableAddr);
   leg("stablesMintedToEnsureZeroDebt", "Minted to the holder", stable, stableAddr);
 
@@ -341,13 +345,13 @@ export function polarisEventBody(
       value: String(POLARIS_LIQ_CONSTANTS.gasComp.amount),
       display: `${close ? "−" : "+"}${POLARIS_LIQ_CONSTANTS.gasComp.amount}`,
       symbol: PETH.symbol,
-      address: PETH.address,
-      prov: close ? gasCompReturnProv(coords) : gasCompEscrowProv(coords),
+      address: d.contracts.tokens.peth,
+      prov: close ? gasCompReturnProv(d, coords) : gasCompEscrowProv(d, coords),
     });
   }
 
   const forensics =
-    ctx.eventType === "liquidate" ? buildPolarisLiquidationForensics(ctx, coords, ctx.market) : undefined;
+    ctx.eventType === "liquidate" ? buildPolarisLiquidationForensics(d, ctx, coords, ctx.market) : undefined;
 
   // The forensics block carries the at-block price pill, so the price
   // row's pill is withheld wherever it renders: one price pill on a row,
@@ -356,15 +360,15 @@ export function polarisEventBody(
     ctx.priceAtBlock && !forensics
       ? {
           symbol: PETH.symbol,
-          address: PETH.address,
+          address: d.contracts.tokens.peth,
           usd: ctx.priceAtBlock.pethInDebt,
-          info: atBlockPriceProv(coords, ctx.priceAtBlock, ctx.market),
+          info: atBlockPriceProv(d, coords, ctx.priceAtBlock, ctx.market),
           unit: { format: priceFormat(ctx.market) },
           named: { note: "oracle at block" },
         }
       : undefined;
 
-  const sheet = polarisSheet(ctx, coords, prev, prevBlock);
+  const sheet = polarisSheet(d, ctx, coords, prev, prevBlock);
 
   // The sheet states the primary rate in its Limits panel and the escrow in
   // a panel of its own; the cells carry both in the grid.
@@ -373,7 +377,7 @@ export function polarisEventBody(
     ctx.eventType === "liquidate" && ctx.liquidator ? (
       <div className="px-5 py-1 text-xs text-rb-500" data-liquidator="">
         {POLARIS_WORDS.liquidated_by}{" "}
-        <Prov info={liquidatorProv(coords)} value={ctx.liquidator}>
+        <Prov info={liquidatorProv(d, coords)} value={ctx.liquidator}>
           <LinkedAddress address={ctx.liquidator} />
         </Prov>
       </div>
@@ -388,7 +392,10 @@ export function polarisEventBody(
           // edge. The figure only: the "set by the market, not the holder"
           // clause lives in the explanation bullet and the receipt.
           <div className="px-5 py-1 text-xs text-rb-500 tabular-nums">
-            <Prov info={rateInForceProv(coords, ctx.raw?.primaryRate)} value={`${(ctx.primaryRate * 100).toFixed(2)}%`}>
+            <Prov
+              info={rateInForceProv(d, coords, ctx.raw?.primaryRate)}
+              value={`${(ctx.primaryRate * 100).toFixed(2)}%`}
+            >
               <span>{(ctx.primaryRate * 100).toFixed(2)}%</span>
             </Prov>{" "}
             <TipLabel text="primary rate in force" tip={PRIMARY_RATE_TIP} />

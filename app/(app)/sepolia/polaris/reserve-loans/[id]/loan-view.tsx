@@ -134,7 +134,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   }, [deployment]);
   const flowsReady = data != null && chainSettled && nowSec != null && floorDays !== undefined;
   const flows = useMemo(
-    () => (flowsReady && nowSec != null ? loanFlows(touches, { open, chain, nowSec, floorDays }) : null),
+    () => (flowsReady && nowSec != null ? loanFlows(deployment, touches, { open, chain, nowSec, floorDays }) : null),
     [flowsReady, touches, open, chain, nowSec, floorDays],
   );
   const flowFocus = useFlowFocusValue(useFlowFocusRoot(flows?.focus ?? NO_FOCUS), flows?.timeline ?? null);
@@ -146,12 +146,12 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
       ? [
           {
             symbol: FPETH.symbol,
-            address: FPETH.address,
+            address: deployment.contracts.tokens.fpeth,
             price: floor,
             unit: "WETH",
             label: `${FPETH.symbol} at the floor`,
             triggerLabel: FPETH.symbol,
-            info: loanLiveProv("floor"),
+            info: loanLiveProv(deployment, "floor"),
           },
         ]
       : [];
@@ -212,7 +212,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
               ),
               wrap: chain?.owner
                 ? (pill) => (
-                    <Prov info={loanLiveProv("owner")} value={chain.owner ?? undefined}>
+                    <Prov info={loanLiveProv(deployment, "owner")} value={chain.owner ?? undefined}>
                       {pill}
                     </Prov>
                   )

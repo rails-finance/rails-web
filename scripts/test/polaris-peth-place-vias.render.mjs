@@ -1,6 +1,7 @@
 // Run by scripts/test/polaris-peth-place-vias.test.mjs through tsx (the
 // receipts import through `@/`): every places and valued receipt's via line,
 // by builder, printed as JSON.
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import {
   pethCdpPlaceProv,
   pethCdpTotalProv,
@@ -16,30 +17,30 @@ import {
 
 const B = "12";
 const via = {
-  pethHeld: pethHeadProv("pethHeld", B).via,
-  fpethHeld: pethHeadProv("fpethHeld", B).via,
-  vpethHeld: pethHeadProv("vpethHeld", B).via,
-  svpethHeld: pethHeadProv("svpethHeld", B).via,
-  svpethVpeth: pethHeadProv("svpethVpeth", B).via,
-  pethSpot: pethValuedProv("pethSpot", B).via,
-  pethFloor: pethValuedProv("pethFloor", B).via,
-  fpethFloor: pethValuedProv("fpethFloor", B).via,
-  cdp: pethCdpPlaceProv("usdp", "1", B, "0x01").via,
+  pethHeld: pethHeadProv(POLARIS_2026_08, "pethHeld", B).via,
+  fpethHeld: pethHeadProv(POLARIS_2026_08, "fpethHeld", B).via,
+  vpethHeld: pethHeadProv(POLARIS_2026_08, "vpethHeld", B).via,
+  svpethHeld: pethHeadProv(POLARIS_2026_08, "svpethHeld", B).via,
+  svpethVpeth: pethHeadProv(POLARIS_2026_08, "svpethVpeth", B).via,
+  pethSpot: pethValuedProv(POLARIS_2026_08, "pethSpot", B).via,
+  pethFloor: pethValuedProv(POLARIS_2026_08, "pethFloor", B).via,
+  fpethFloor: pethValuedProv(POLARIS_2026_08, "fpethFloor", B).via,
+  cdp: pethCdpPlaceProv(POLARIS_2026_08, "usdp", "1", B, "0x01").via,
   cdpTotal: pethCdpTotalProv(false, B).via,
   cdpTotalStored: pethCdpTotalProv(true).via,
-  sp: pethSpPlaceProv("goldp", "2", B, "0x02").via,
+  sp: pethSpPlaceProv(POLARIS_2026_08, "goldp", "2", B, "0x02").via,
   spTotal: pethSpTotalProv(false, B).via,
   spTotalStored: pethSpTotalProv(true).via,
-  loan: pethLoanPlaceProv("3").via,
+  loan: pethLoanPlaceProv(POLARIS_2026_08, "3").via,
   loanTotal: pethLoanTotalProv(false).via,
   loanTotalStored: pethLoanTotalProv(true).via,
   lpTotal: pethLpTotalProv(B).via,
-  lpCurve: pethLpProv("venue_curve_tripool", B).via,
-  lpPolar: pethLpProv("venue_univ2_polar_peth", B).via,
-  lpWeth: pethLpProv("venue_univ2_peth_weth", B).via,
+  lpCurve: pethLpProv(POLARIS_2026_08, "venue_curve_tripool", B).via,
+  lpPolar: pethLpProv(POLARIS_2026_08, "venue_univ2_polar_peth", B).via,
+  lpWeth: pethLpProv(POLARIS_2026_08, "venue_univ2_peth_weth", B).via,
 };
 const checks = {
-  cdp: pethCdpPlaceProv("usdp", "1", B, "0x01").verify?.text,
-  sp: pethSpPlaceProv("goldp", "2", B, "0x02").verify?.text,
+  cdp: pethCdpPlaceProv(POLARIS_2026_08, "usdp", "1", B, "0x01").verify?.text,
+  sp: pethSpPlaceProv(POLARIS_2026_08, "goldp", "2", B, "0x02").verify?.text,
 };
 process.stdout.write(JSON.stringify({ via, checks }));

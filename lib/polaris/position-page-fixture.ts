@@ -5,6 +5,7 @@
 // listed, reads the backend. scripts/verify/build-polaris-page-fixtures.mjs
 // writes the files from saved CDPs.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import path from "node:path";
 import type { PolarisChainResponse } from "../api/fetch-polaris-position";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
@@ -76,6 +77,7 @@ export async function readPolarisPageFixture(
 /** A page's `?fixture=`: null where it names none in force, else its events and
  *  live read, `events` null where the file holds another CDP. */
 export async function polarisFixtureEvents(
+  d: PolarisDeployment,
   searchParams: Promise<Record<string, string | string[] | undefined>> | undefined,
   market: PolarisMarket,
   id: string,
@@ -86,6 +88,6 @@ export async function polarisFixtureEvents(
   if (!name || !file) return null;
   const saved = await readPolarisPageFixture(file, market, id);
   if (!saved) return { name, events: null };
-  const { events } = buildPolarisTimeline(saved.rows, market, id, saved.totalEvents);
+  const { events } = buildPolarisTimeline(d, saved.rows, market, id, saved.totalEvents);
   return { name, events, chain: saved.chain, now: saved.now };
 }

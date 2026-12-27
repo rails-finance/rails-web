@@ -39,9 +39,9 @@ export const pethPage = (record: PolarisDeployment | null) =>
     }
 
     const KEYS = [
-      assetKey(POLARIS_CHAIN_ID, PETH.address),
-      assetKey(POLARIS_CHAIN_ID, FPETH.address),
-      assetKey(POLARIS_CHAIN_ID, POLARIS_WETH.address),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.peth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.fpeth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.weth),
     ];
 
     async function Page({ params }: Props) {

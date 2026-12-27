@@ -37,7 +37,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
       if (
         market &&
         id &&
-        !(await polarisFixtureEvents(searchParams, market, id)) &&
+        !(await polarisFixtureEvents(d, searchParams, market, id)) &&
         (await loadPolarisPositionTail(d, market, id)).missing
       ) {
         return {
@@ -68,7 +68,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
 
       // A fixture of another CDP is a 404: a fixture page never falls through to
       // live reads.
-      const fixture = await polarisFixtureEvents(searchParams, market, id);
+      const fixture = await polarisFixtureEvents(d, searchParams, market, id);
       if (fixture) {
         const { name, events } = fixture;
         if (!events) notFound();
@@ -108,7 +108,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
       // Focus (ui-jobs 557): the position is held behind the gate when neither its
       // market's stablecoin nor pETH is in focus; its events' addresses draw this page.
       return (
-        <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris position">
+        <AimGate keys={polarisMarketKeys(d, market)} chain={POLARIS_CHAIN_ID} what="This Polaris position">
           <CdpPage
             key={`${market}:${id}`}
             market={market}

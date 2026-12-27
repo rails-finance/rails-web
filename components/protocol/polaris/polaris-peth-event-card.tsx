@@ -20,15 +20,7 @@ import { txCell } from "@/components/shared/event-tx-cell";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { Provenance } from "@/components/shared/provenance";
 import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
-import {
-  FPETH,
-  PETH,
-  POLARIS_TOKENS_BY_ADDRESS,
-  POLARIS_VENUES,
-  POLARIS_WETH,
-  SVPETH,
-  VPETH,
-} from "@/lib/polaris/asset-catalog";
+import { FPETH, PETH, POLARIS_VENUES, POLARIS_WETH, SVPETH, VPETH } from "@/lib/polaris/asset-catalog";
 import {
   big,
   exactUnits,
@@ -51,17 +43,15 @@ import {
 } from "@/lib/polaris/peth-ledger";
 import { pethLineProv, pethRowEthProv, pethRowPriceProv, pethRowValuationProv } from "@/lib/polaris/peth-provenance";
 import { PETH_PLACE_NAMES, pethPlaceHref } from "@/lib/polaris/peth-place-links";
+import { polarisTokens, polarisTokensByAddress, polarisVenues } from "@/lib/polaris/contracts";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { PethLedgerRow } from "@/lib/sources/api/polaris-peth";
 import { polarisPethSheet } from "./polaris-peth-sheet";
 
-export const PETH_NAMES: PethTokenNames = {
-  peth: { symbol: PETH.symbol, address: PETH.address },
-  fpeth: { symbol: FPETH.symbol, address: FPETH.address },
-  vpeth: { symbol: VPETH.symbol, address: VPETH.address },
-  svpeth: { symbol: SVPETH.symbol, address: SVPETH.address },
-  weth: { symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address },
-  others: POLARIS_TOKENS_BY_ADDRESS,
+/** The pETH family's tokens on one testnet, by the ledger's names for them. */
+export const pethNames = (d: PolarisDeployment): PethTokenNames => {
+  const { peth, fpeth, vpeth, svpeth, weth } = polarisTokens(d.contracts);
+  return { peth, fpeth, vpeth, svpeth, weth, others: polarisTokensByAddress(d.contracts) };
 };
 
 /** The flanks' words on a phone, in each row's spoken label: a pETH row's
@@ -153,7 +143,7 @@ export function pethSpineTokens(d: PolarisDeployment, row: PethLedgerRow): Spine
   // Keyed by token address, symbol (native ETH wears WETH's address) and
   // direction, as `primary` below is.
   for (const l of lines) {
-    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+    const t = pethLineToken(l.token, pethNames(d), polarisVenues(d.contracts));
     const k = `${t.address}:${t.symbol}:${l.direction}`;
     const prev = byToken.get(k);
     byToken.set(k, { ...t, raw: (prev?.raw ?? ZERO) + big(l.amount_raw), dir: l.direction });
@@ -169,7 +159,7 @@ export function pethSpineTokens(d: PolarisDeployment, row: PethLedgerRow): Spine
     lines
       .filter((l) => pethIsPrimaryLine(row, l))
       .map((l) => {
-        const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+        const t = pethLineToken(l.token, pethNames(d), polarisVenues(d.contracts));
         return `${t.address}:${t.symbol}:${l.direction}`;
       }),
   );
@@ -190,16 +180,16 @@ export function pethSpineTokens(d: PolarisDeployment, row: PethLedgerRow): Spine
 
 /** The row's lines as T2 cells, one each, in line order: a Swap router trade's legs
  *  among them, its change left out. */
-export function pethLineCells(row: PethLedgerRow): EventCellSpec[] {
+export function pethLineCells(d: PolarisDeployment, row: PethLedgerRow): EventCellSpec[] {
   return pethRowLines(row).map((l, i) => {
-    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+    const t = pethLineToken(l.token, pethNames(d), polarisVenues(d.contracts));
     return amountCell(
       `line-${i}`,
       pethLineLabel(l, t.symbol),
       big(l.amount_raw),
       t.symbol,
       t.address,
-      pethLineProv(row, l, t.symbol),
+      pethLineProv(d, row, l, t.symbol),
     );
   });
 }
@@ -217,6 +207,7 @@ export function PolarisPethEventCard({
    *  api before its ui-jobs 881 deploy) draws as before. */
   shape?: 2;
 }) {
+  const deployment = usePolarisDeployment();
   const label = pethKindLabel(row.kind);
   const effect = pethRowEffect(row);
   const lines = pethRowLines(row);
@@ -226,7 +217,7 @@ export function PolarisPethEventCard({
   const v = row.valuation;
 
   const tokens = pethSpineTokens(usePolarisDeployment(), row);
-  const lineCells = pethLineCells(row);
+  const lineCells = pethLineCells(deployment, row);
 
   const cells: EventCellSpec[] = [
     {
@@ -238,12 +229,41 @@ export function PolarisPethEventCard({
     },
     ...lineCells,
     ...(ethIn > ZERO
-      ? [amountCell("eth-in", "ETH in", ethIn, "ETH", POLARIS_WETH.address, pethRowEthProv(row, "ethIn"))]
+      ? [
+          amountCell(
+            "eth-in",
+            "ETH in",
+            ethIn,
+            "ETH",
+            deployment.contracts.tokens.weth,
+            pethRowEthProv(deployment, row, "ethIn"),
+          ),
+        ]
       : []),
     ...(ethOut > ZERO
-      ? [amountCell("eth-out", "ETH out", ethOut, "ETH", POLARIS_WETH.address, pethRowEthProv(row, "ethOut"))]
+      ? [
+          amountCell(
+            "eth-out",
+            "ETH out",
+            ethOut,
+            "ETH",
+            deployment.contracts.tokens.weth,
+            pethRowEthProv(deployment, row, "ethOut"),
+          ),
+        ]
       : []),
-    ...(fee > ZERO ? [amountCell("fee", "Curve fee", fee, PETH.symbol, PETH.address, pethRowEthProv(row, "fee"))] : []),
+    ...(fee > ZERO
+      ? [
+          amountCell(
+            "fee",
+            "Curve fee",
+            fee,
+            PETH.symbol,
+            deployment.contracts.tokens.peth,
+            pethRowEthProv(deployment, row, "fee"),
+          ),
+        ]
+      : []),
     ...(row.event_price_raw
       ? [
           {
@@ -255,7 +275,7 @@ export function PolarisPethEventCard({
             value: {
               after: {
                 text: `${pethAmountText(big(row.event_price_raw))} ETH`,
-                info: pethRowPriceProv(row),
+                info: pethRowPriceProv(deployment, row),
                 value: exactUnits(big(row.event_price_raw)),
               },
             },
@@ -269,8 +289,8 @@ export function PolarisPethEventCard({
             v.kind === "psm_mint" ? "Valued then" : "Valued at the floor then",
             big(v.eth_raw),
             "ETH",
-            POLARIS_WETH.address,
-            pethRowValuationProv(row, "eth"),
+            deployment.contracts.tokens.weth,
+            pethRowValuationProv(deployment, row, "eth"),
           ),
         ]
       : []),
@@ -281,8 +301,8 @@ export function PolarisPethEventCard({
             "Valued at spot then",
             big(v.eth_at_spot_raw),
             "ETH",
-            POLARIS_WETH.address,
-            pethRowValuationProv(row, "spot"),
+            deployment.contracts.tokens.weth,
+            pethRowValuationProv(deployment, row, "spot"),
           ),
         ]
       : []),
@@ -293,8 +313,8 @@ export function PolarisPethEventCard({
             "Valued at the floor then",
             big(v.eth_at_floor_raw),
             "ETH",
-            POLARIS_WETH.address,
-            pethRowValuationProv(row, "floor"),
+            deployment.contracts.tokens.weth,
+            pethRowValuationProv(deployment, row, "floor"),
           ),
         ]
       : []),
@@ -312,8 +332,10 @@ export function PolarisPethEventCard({
   ];
 
   const headline = lines.find((l) => !pethIsZapLeg(l)) ?? lines[0];
-  const headToken = headline ? pethLineToken(headline.token, PETH_NAMES, POLARIS_VENUES) : null;
-  const bullets = pethRowBullets(row, PETH_NAMES);
+  const headToken = headline
+    ? pethLineToken(headline.token, pethNames(deployment), polarisVenues(deployment.contracts))
+    : null;
+  const bullets = pethRowBullets(row, pethNames(deployment));
   const slots: EventCardSlots = {
     event: {
       id: pethRowId(row),
@@ -338,14 +360,14 @@ export function PolarisPethEventCard({
                 address: headToken.address,
                 exact: exactUnits(big(headline.amount_raw)),
                 display: pethAmountText(big(headline.amount_raw)),
-                prov: pethLineProv(row, headline, headToken.symbol),
+                prov: pethLineProv(deployment, row, headline, headToken.symbol),
               },
             ]
           : [],
     },
     caption: label,
     cells,
-    sheet: polarisPethSheet(row),
+    sheet: polarisPethSheet(deployment, row),
     ledgers: { off: "Each balance is its side's total.", standard: "S129" },
     explainer: {
       body: (

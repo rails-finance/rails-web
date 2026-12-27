@@ -34,6 +34,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisPethUsd, polarisDebtUsd, polarisEquity } = await import(ROOT + "lib/polaris/usd-receipt.ts");
 const { shownComposedPrice } = await import(ROOT + "lib/shared/shown-usd.ts");
 
@@ -42,7 +43,7 @@ const row = (prov, label) => prov.inputs.find((i) => i.label === label);
 const BLOCK = 9_123_456;
 
 test("collateral rows multiply out to the cent, a 7-decimal pETH at a high price among them", () => {
-  const r = polarisPethUsd({
+  const r = polarisPethUsd(POLARIS_2026_08, {
     what: "x",
     coll: 12.3456789,
     amountNote: "",
@@ -59,7 +60,7 @@ test("collateral rows multiply out to the cent, a 7-decimal pETH at a high price
 });
 
 test("pETH in dollars is one composed row, each factor shown and the block named", () => {
-  const r = polarisPethUsd({
+  const r = polarisPethUsd(POLARIS_2026_08, {
     what: "x",
     coll: 1,
     amountNote: "",
@@ -75,10 +76,22 @@ test("pETH in dollars is one composed row, each factor shown and the block named
 });
 
 test("USDp stands at its $1 face; GOLDp at XAU/USD at its block", () => {
-  const usdp = polarisDebtUsd({ market: "usdp", debt: 1234.5678919, xauUsd: null, block: BLOCK, via: "" });
+  const usdp = polarisDebtUsd(POLARIS_2026_08, {
+    market: "usdp",
+    debt: 1234.5678919,
+    xauUsd: null,
+    block: BLOCK,
+    via: "",
+  });
   assert.equal(row(usdp.prov, "USDp price").note, "$1 a USDp, by construction of the market's feed");
   assert.equal(usdp.usd, 1234.57);
-  const gold = polarisDebtUsd({ market: "goldp", debt: 1.2345678, xauUsd: 2650.987654, block: BLOCK, via: "" });
+  const gold = polarisDebtUsd(POLARIS_2026_08, {
+    market: "goldp",
+    debt: 1.2345678,
+    xauUsd: 2650.987654,
+    block: BLOCK,
+    via: "",
+  });
   assert.match(
     row(gold.prov, "GOLDp price").note,
     /XAU\/USD, the medianiser's previewExternalPrice\(\), at block 9,123,456/,
@@ -87,7 +100,7 @@ test("USDp stands at its $1 face; GOLDp at XAU/USD at its block", () => {
 });
 
 test("the equity rebuilds from its rows: to the cent on USDp, to six decimals on GOLDp", () => {
-  const u = polarisEquity({
+  const u = polarisEquity(POLARIS_2026_08, {
     market: "usdp",
     coll: 3.1234567,
     debt: 4000.1234567,
@@ -98,20 +111,39 @@ test("the equity rebuilds from its rows: to the cent on USDp, to six decimals on
   assert.equal(u.worth, worth);
   assert.equal(u.equity, Math.round((worth - 4000.123457) * 100) / 100);
   assert.match(row(u.equityProv, "pETH price").note, /previewPrice\(\), at block 9,123,456/);
-  const g = polarisEquity({ market: "goldp", coll: 3.1234567, debt: 2.5, pethInDebt: 3.2345678, block: BLOCK });
+  const g = polarisEquity(POLARIS_2026_08, {
+    market: "goldp",
+    coll: 3.1234567,
+    debt: 2.5,
+    pethInDebt: 3.2345678,
+    block: BLOCK,
+  });
   assert.equal(g.equity, Math.round((Math.round(3.123457 * 3.234568 * 1e6) / 1e6 - 2.5) * 1e6) / 1e6);
 });
 
 test("a missing price draws no figure", () => {
   assert.equal(
-    polarisPethUsd({ what: "x", coll: 1, amountNote: "", curve: null, ethUsd: 3000, block: BLOCK, via: "" }),
+    polarisPethUsd(POLARIS_2026_08, {
+      what: "x",
+      coll: 1,
+      amountNote: "",
+      curve: null,
+      ethUsd: 3000,
+      block: BLOCK,
+      via: "",
+    }),
     null,
   );
-  assert.equal(polarisDebtUsd({ market: "goldp", debt: 1, xauUsd: null, block: BLOCK, via: "" }), null);
-  assert.equal(polarisEquity({ market: "usdp", coll: 1, debt: 1, pethInDebt: null, block: BLOCK }), null);
+  assert.equal(
+    polarisDebtUsd(POLARIS_2026_08, { market: "goldp", debt: 1, xauUsd: null, block: BLOCK, via: "" }),
+    null,
+  );
+  assert.equal(
+    polarisEquity(POLARIS_2026_08, { market: "usdp", coll: 1, debt: 1, pethInDebt: null, block: BLOCK }),
+    null,
+  );
 });
 
-const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 
 test("the holder strip and the card give the same position the same collateral cents", () => {
@@ -133,7 +165,7 @@ test("the holder strip and the card give the same position the same collateral c
   const row = { market: "usdp", cdpId: "1", status: "open", coll: 0.0349341234, debt: 31.65, formerHold: false };
   const strip = polarisHolderStrip(POLARIS_2026_08, [row], 1, markets, 100);
   const stripUsd = strip.legs.find((l) => l.id === "collateral").figure.usd;
-  const card = polarisPethUsd({
+  const card = polarisPethUsd(POLARIS_2026_08, {
     what: "x",
     coll: row.coll,
     amountNote: "",

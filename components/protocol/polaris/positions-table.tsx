@@ -3,7 +3,8 @@
 
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
-import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
+import { polarisStable, polarisTokens } from "@/lib/polaris/contracts";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisStoredFallbackNote } from "@/lib/polaris/price-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, passedOn, POSITION_STATUS } from "@/lib/shared/positions-table-words";
@@ -20,7 +21,7 @@ const collTitle = (p: PolarisPositionSummary) => priceTitle(p) + polarisStoredFa
 const debtTitle = (p: PolarisPositionSummary) =>
   priceTitle(p) + (p.market === "goldp" ? polarisStoredFallbackNote("xau", p.priceLive?.xau) : "");
 
-export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary> = {
+export const polarisPositionsTable = (d: PolarisDeployment): PositionsTableParts<PolarisPositionSummary> => ({
   caption: "Polaris positions",
   owner: (p) => p.formerHold?.movedTo ?? (p.owner || null),
   tags: (p) => [p.stableSymbol, `ID ${p.cdpId}`, p.formerHold && passedOn(p.formerHold.movedAt)],
@@ -29,25 +30,25 @@ export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary
       label: CARD_VOCAB.collateral,
       word: "collateral",
       empty: "No collateral",
-      held: (p) => held(PETH, p.coll),
+      held: (p) => held(polarisTokens(d.contracts).peth, p.coll),
       value: {
         of: (p) => p.collUsd ?? null,
         title: collTitle,
         missing: "No stored price for this market.",
       },
-      peak: { label: CARD_VOCAB.peakCollateral, held: (p) => held(PETH, p.peakColl) },
+      peak: { label: CARD_VOCAB.peakCollateral, held: (p) => held(polarisTokens(d.contracts).peth, p.peakColl) },
     },
     {
       label: CARD_VOCAB.debt,
       word: "debt",
       empty: "No debt",
-      held: (p) => held(POLARIS_MARKET_CONFIG[p.market].stable, p.debt),
+      held: (p) => held(polarisStable(d.contracts, p.market), p.debt),
       value: {
         of: (p) => p.debtUsd ?? null,
         title: debtTitle,
         missing: "No stored price for this market.",
       },
-      peak: { label: CARD_VOCAB.peakDebt, held: (p) => held(POLARIS_MARKET_CONFIG[p.market].stable, p.peakDebt) },
+      peak: { label: CARD_VOCAB.peakDebt, held: (p) => held(polarisStable(d.contracts, p.market), p.peakDebt) },
     },
   ],
   measure: NO_MEASURE,
@@ -55,4 +56,4 @@ export const POLARIS_POSITIONS_TABLE: PositionsTableParts<PolarisPositionSummary
   pastLiquidations: { none: "A liquidation ends a CDP, so an open one has none.", standard: "S23" },
   lastActivity: (p) => p.lastTs,
   changedSince: NO_LATER_EVENT,
-};
+});

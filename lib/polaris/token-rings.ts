@@ -1,11 +1,13 @@
 // Polaris's split tokens, which have no artwork: each draws pETH's mark in its
 // kind ring at every size (components/shared/token-kind-ring.tsx; ui-jobs 871),
 // and the tip names the token. The token chip resolves them here
-// by the catalog's address, or by symbol on the Polaris chain where a caller
+// by a testnet's address, or by symbol on the Polaris chain where a caller
 // passes no address.
 
 import type { TokenKindRing } from "@/components/shared/token-kind-ring";
-import { FPETH, PETH, POLARIS_CHAIN_ID, SVPETH, VPETH, type PolarisTokenMeta } from "@/lib/polaris/asset-catalog";
+import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
+import { polarisTokens, type PolarisTokenMeta } from "@/lib/polaris/contracts";
+import { POLARIS_DEPLOYMENTS } from "@/lib/polaris/deployments";
 
 export interface PolarisRingedToken {
   ring: TokenKindRing;
@@ -15,11 +17,15 @@ export interface PolarisRingedToken {
   tip: string;
 }
 
-const RINGED: [PolarisTokenMeta, PolarisRingedToken][] = [
-  [FPETH, { ring: "fpeth", base: PETH, tip: "fpETH, the floor part of pETH" }],
-  [VPETH, { ring: "vpeth", base: PETH, tip: "vpETH, the part of pETH above the floor" }],
-  [SVPETH, { ring: "svpeth", base: PETH, tip: "svpETH, staked vpETH" }],
-];
+/** Each testnet's split tokens, the August one's first. */
+const RINGED: [PolarisTokenMeta, PolarisRingedToken][] = POLARIS_DEPLOYMENTS.flatMap((d) => {
+  const { peth: base, fpeth, vpeth, svpeth } = polarisTokens(d.contracts);
+  return [
+    [fpeth, { ring: "fpeth", base, tip: "fpETH, the floor part of pETH" }],
+    [vpeth, { ring: "vpeth", base, tip: "vpETH, the part of pETH above the floor" }],
+    [svpeth, { ring: "svpeth", base, tip: "svpETH, staked vpETH" }],
+  ] satisfies [PolarisTokenMeta, PolarisRingedToken][];
+});
 
 const BY_ADDRESS = new Map(RINGED.map(([t, r]) => [t.address.toLowerCase(), r]));
 const BY_SYMBOL = new Map(RINGED.map(([t, r]) => [t.symbol, r]));

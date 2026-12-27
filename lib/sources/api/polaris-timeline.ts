@@ -29,6 +29,7 @@
 //
 // SERVER-ONLY — imported from the /api/polaris/* route handlers.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type {
   BaseActivityEvent,
   AssetFlow,
@@ -236,6 +237,7 @@ const LABELS: Record<PolarisEventType, string> = {
  * presentation live here.
  */
 export function buildPolarisTimeline(
+  d: PolarisDeployment,
   rows: PolarisTimelineRow[],
   market: PolarisMarket,
   cdpId: string,
@@ -373,7 +375,7 @@ export function buildPolarisTimeline(
       if (dColl != null && dColl !== ZERO) {
         const mag = dColl < ZERO ? -dColl : dColl;
         flows.push({
-          token: PETH.address,
+          token: d.contracts.tokens.peth,
           tokenSymbol: PETH.symbol,
           tokenDecimals: 18,
           amount: mag.toString(),
@@ -384,7 +386,7 @@ export function buildPolarisTimeline(
       if (dDebt != null && dDebt !== ZERO) {
         const mag = dDebt < ZERO ? -dDebt : dDebt;
         flows.push({
-          token: cfg.stable.address,
+          token: d.contracts.markets[market].stable,
           tokenSymbol: cfg.stable.symbol,
           tokenDecimals: 18,
           amount: mag.toString(),

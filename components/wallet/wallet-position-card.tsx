@@ -232,7 +232,7 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
       // The board gives the ratio; the wallet page states no Polaris dollars.
       return onPolaris(
         <PolarisPositionCard
-          v={{ ...polarisView(card.row, card.markets, false), collUsd: null, debtUsd: null }}
+          v={{ ...polarisView(POLARIS_2026_08, card.row, card.markets, false), collUsd: null, debtUsd: null }}
           surface="listing"
         />,
       );

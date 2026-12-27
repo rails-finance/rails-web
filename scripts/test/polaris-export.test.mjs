@@ -43,6 +43,7 @@ export async function resolve(spec, ctx, next) {
 }`;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisPositionToMarkdown } = await import(ROOT + "lib/polaris/position-to-markdown.ts");
 const { polarisPsmGapNotes } = await import(ROOT + "lib/polaris/psm-gap.ts");
 const { mergePsmGapRanges, psmGapSentence } = await import(ROOT + "lib/shared/market-note.ts");
@@ -98,14 +99,14 @@ const EVENTS = [
   touch(4, 400, { ordinal: 16 }),
   touch(5, 500, { psm: ["-0.1", "4"], ordinal: 19 }),
 ];
-const GAPS = polarisPsmGapNotes(EVENTS, "20");
+const GAPS = polarisPsmGapNotes(POLARIS_2026_08, EVENTS, "20");
 
 const exportOf = (events, extra = {}) =>
-  polarisPositionToMarkdown({
+  polarisPositionToMarkdown(POLARIS_2026_08, {
     view: VIEW,
     chain: null,
     events,
-    notes: polarisPsmGapNotes(events, "20"),
+    notes: polarisPsmGapNotes(POLARIS_2026_08, events, "20"),
     generatedAt: new Date(Date.UTC(2026, 10, 17)),
     ...extra,
   });

@@ -15,8 +15,9 @@
 // Every figure is a Sepolia TESTNET figure. The receipts say so once, on the
 // USD legs, where a reader would otherwise take the number for money.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
-import { POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import { formatExact } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
 import {
@@ -38,17 +39,17 @@ const readVia = (block?: number | null): string =>
 const BOARD_VIA = "GET /api/chain/polaris/markets";
 
 const stableOf = (market: PolarisMarket): string => POLARIS_MARKET_CONFIG[market].stable.symbol;
-const manager = (market: PolarisMarket) => ({
+const manager = (d: PolarisDeployment, market: PolarisMarket) => ({
   name: `Polaris ${stableOf(market)} CDPManager`,
-  address: POLARIS_MARKET_CONFIG[market].cdpManager,
+  address: d.contracts.markets[market].cdpManager,
 });
-const feed = (market: PolarisMarket) => ({
+const feed = (d: PolarisDeployment, market: PolarisMarket) => ({
   name: `Polaris ${stableOf(market)} PriceFeed`,
-  address: POLARIS_MARKET_CONFIG[market].priceFeed,
+  address: d.contracts.markets[market].priceFeed,
 });
-const pool = (market: PolarisMarket) => ({
+const pool = (d: PolarisDeployment, market: PolarisMarket) => ({
   name: `Polaris ${stableOf(market)} StabilityPool`,
-  address: POLARIS_MARKET_CONFIG[market].stabilityPool,
+  address: d.contracts.markets[market].stabilityPool,
 });
 
 const recompute = (method: string): ProvVerify => ({
@@ -57,7 +58,7 @@ const recompute = (method: string): ProvVerify => ({
 });
 
 /** getCDPEntireColl / getCDPEntireDebt — the whole figure, pending legs in. */
-export function liveEntireProv(what: "coll" | "debt", market: PolarisMarket): Provenance {
+export function liveEntireProv(d: PolarisDeployment, what: "coll" | "debt", market: PolarisMarket): Provenance {
   const stable = stableOf(market);
   return {
     kind: "chain",
@@ -67,7 +68,7 @@ export function liveEntireProv(what: "coll" | "debt", market: PolarisMarket): Pr
       what === "coll"
         ? "pETH the position holds NOW — the cdpManager's own getCDPEntireColl(id) at the latest block: the recorded collateral plus every pending leg (the PSM share and reward pETH accrued since the last event). The identity the contract keeps, and the verifier asserts: entireColl = coll + mintRedeemCollChange + bcTokenGain."
         : `${stable} the position owes NOW — the cdpManager's own getCDPEntireDebt(id) at the latest block: the recorded debt with interest accrued since the last event, the pending PSM share, and the pending stability gain netted off. The identity the contract keeps: entireDebt = debt + accruedInterest + mintRedeemDebtChange − accruedStables. The getter is signed: when the pending legs clear more than the recorded debt it answers below zero, and the position is owed the difference. Its next event mints that difference in ${stable} to the holder of the position's NFT and writes the debt at zero.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · ${what === "coll" ? "getCDPEntireColl" : "getCDPEntireDebt"}(id) @ head`,
   };
 }
@@ -108,39 +109,39 @@ const PENDING: Record<PolarisPendingLeg, { method: string; summary: (stable: str
 };
 
 /** getCDP(id).coll — the collateral as the last touch wrote it. */
-export function liveRecordedCollProv(market: PolarisMarket): Provenance {
+export function liveRecordedCollProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("getCDP(id).coll"),
     summary:
       "pETH collateral as the position's last event recorded it — the cdpManager's own getCDP(id).coll at the latest block, before the pending legs.",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · getCDP(id).coll @ head`,
   };
 }
 
 /** getCDP(id).debt — the debt as the last touch wrote it, the base the
  *  contract accrues interest on. */
-export function liveRecordedDebtProv(market: PolarisMarket): Provenance {
+export function liveRecordedDebtProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("getCDP(id).debt"),
     summary: `${stableOf(market)} debt as the position's last event recorded it — the cdpManager's own getCDP(id).debt at the latest block, before the pending legs. Interest accrues on this figure, so the yearly cost is stated on it.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · getCDP(id).debt @ head`,
   };
 }
 
 /** One pending leg — a state read the next touch will write into the ledger. */
-export function livePendingProv(leg: PolarisPendingLeg, market: PolarisMarket): Provenance {
+export function livePendingProv(d: PolarisDeployment, leg: PolarisPendingLeg, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute(PENDING[leg].method),
     summary: PENDING[leg].summary(stableOf(market)),
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · ${PENDING[leg].method} @ head`,
   };
 }
@@ -149,6 +150,7 @@ export function livePendingProv(leg: PolarisPendingLeg, market: PolarisMarket): 
  *  "Not recorded yet" (lib/polaris/economics.ts `polarisPendingAtFeed`). Each
  *  leg is its own getter, listed in native units with the feed price. */
 export function livePendingToSettleProv(
+  d: PolarisDeployment,
   market: PolarisMarket,
   legs: {
     accruedInterest: number;
@@ -172,7 +174,7 @@ export function livePendingToSettleProv(
     pclass: "oracle",
     verify: recompute("the five pending getters and previewPrice()"),
     summary: `What settles into the position at its next event, as one figure in ${stable} at the latest block. The pending stability gain less the pending interest, plus the pending PSM share (its pETH at the feed less its debt) and the pending reward pETH at the feed. Each leg is the cdpManager's own getter; the netting is computed in the browser.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · pending getters × previewPrice() @ head`,
     formula:
       "accruedStables − accruedInterest + (mintRedeemCollChange × pethInDebt − mintRedeemDebtChange) + bcTokenGain × pethInDebt",
@@ -195,6 +197,7 @@ export function livePendingToSettleProv(
 
 /** getICR(id) — the contract's own collateral ratio at its own price. */
 export function liveIcrProv(
+  d: PolarisDeployment,
   market: PolarisMarket,
   /** The feed's price as read, and its block: the price row's value. */
   price?: { pethInDebt: number; block: number | null } | null,
@@ -204,7 +207,7 @@ export function liveIcrProv(
     pclass: "state",
     verify: recompute("getICR(id)"),
     summary: `Collateral ratio — the cdpManager's own getICR(id) at the latest block: entire collateral × the market's price feed ÷ entire debt, computed by the contract. The protocol judging its own position against MCR, the floor in every mode; the verifier asserts the identity entireColl × price ÷ entireDebt.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · getICR(id) @ head (÷ 1e18)`,
     formula: "entireColl × price ÷ entireDebt",
     inputs: [
@@ -225,6 +228,7 @@ export function liveIcrProv(
 
 /** The rate in force — getInterestRate() = primaryRate() + secondaryRate(). */
 export function liveRateProv(
+  d: PolarisDeployment,
   which: "combined" | "primary" | "secondary",
   market: PolarisMarket,
   board = false,
@@ -240,7 +244,7 @@ export function liveRateProv(
         : which === "primary"
           ? "The primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on the PSM's mints and redemptions."
           : "The secondary rate — the cdpManager's own secondaryRate() at the latest block: the Health Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · ${method} @ head (÷ 1e18)`,
     ...(which === "combined"
       ? {
@@ -294,7 +298,12 @@ export function polarisAnnualCostProv(market: PolarisMarket): Provenance {
 
 /** MCR() — the minimum collateral ratio, the floor in every mode. In
  *  defensive mode the receipt cites DEFENSIVE_MODE_MCR() as the open gate. */
-export function liveMcrProv(defensive: boolean | null, market: PolarisMarket, board = false): Provenance {
+export function liveMcrProv(
+  d: PolarisDeployment,
+  defensive: boolean | null,
+  market: PolarisMarket,
+  board = false,
+): Provenance {
   return {
     kind: "chain",
     pclass: "state",
@@ -302,7 +311,7 @@ export function liveMcrProv(defensive: boolean | null, market: PolarisMarket, bo
     summary: defensive
       ? "The minimum collateral ratio — the cdpManager's own MCR() (115%) at the latest block. A position below it can be liquidated in either mode. While isDefensiveMode() is true, opening a new position needs DEFENSIVE_MODE_MCR() (150%)."
       : "The minimum collateral ratio — the cdpManager's own MCR() (115%) at the latest block. A position below it can be liquidated. In defensive mode, opening a new position needs DEFENSIVE_MODE_MCR() (150%).",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · MCR() @ head (÷ 1e18)`,
   };
 }
@@ -316,6 +325,7 @@ const liquidationRatioNote = (market: PolarisMarket): string =>
 /** How far pETH can fall before the ratio reaches the line, and the price at
  *  which it does (lib/polaris/liquidation-line.ts). */
 export function liquidationDropProv(
+  d: PolarisDeployment,
   what: "drop" | "price",
   market: PolarisMarket,
   read: { icr: number; mcr: number; pethInDebt: number | null; block: number },
@@ -345,7 +355,7 @@ export function liquidationDropProv(
       what === "drop"
         ? `Liquidates on a drop of. How far the pETH price can fall from its price ${readAt(read.block)} before the collateral ratio reaches the minimum. The debt keeps building interest, which brings the line closer.`
         : `Liquidates at. The pETH price, in ${stable}, at which the collateral ratio reaches the minimum, with the collateral and the debt as they are ${readAt(read.block)}.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${LANE_VIA} · getICR(id), MCR() @ ${readVia(read.block)}`,
     formula: what === "drop" ? "1 − minimum ratio ÷ collateral ratio" : "price × minimum ratio ÷ collateral ratio",
     inputs:
@@ -365,59 +375,59 @@ export function liquidationDropProv(
 }
 
 /** DEFENSIVE_MODE_MCR() — what opening a new position needs in defensive mode. */
-export function liveDefensiveMcrProv(market: PolarisMarket, board = false): Provenance {
+export function liveDefensiveMcrProv(d: PolarisDeployment, market: PolarisMarket, board = false): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("DEFENSIVE_MODE_MCR()"),
     summary:
       "The ratio a new position needs to open in defensive mode — the cdpManager's own DEFENSIVE_MODE_MCR() (150%) at the latest block. The contract checks it on opening only; liquidation stays at MCR() (115%).",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · DEFENSIVE_MODE_MCR() @ head (÷ 1e18)`,
   };
 }
 
 /** isDefensiveMode() — the market's mode. */
-export function liveModeProv(market: PolarisMarket, board = false): Provenance {
+export function liveModeProv(d: PolarisDeployment, market: PolarisMarket, board = false): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("isDefensiveMode()"),
     summary:
       "Whether the market is in defensive mode — the cdpManager's own isDefensiveMode() at the latest block. On when the reserve-to-debt ratio is below 1.10; until it recovers, borrowing, withdrawing and closing with debt are blocked, and a new position needs DEFENSIVE_MODE_MCR() (150%) to open. Below 1.00 the market is in recovery.",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · isDefensiveMode() @ head`,
   };
 }
 
 /** getReserveToDebtRatio() — the market's reserve backing its debt. */
-export function liveReserveRatioProv(market: PolarisMarket, board = false): Provenance {
+export function liveReserveRatioProv(d: PolarisDeployment, market: PolarisMarket, board = false): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("getReserveToDebtRatio()"),
     summary:
       "The reserve-to-debt ratio — the cdpManager's own getReserveToDebtRatio() at the latest block, 1e18 = 1.00: the market's reserve against the debt it backs. The defensive-mode threshold is 1.10 and recovery is 1.00, both the contract's own constants.",
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · getReserveToDebtRatio() @ head (÷ 1e18)`,
   };
 }
 
 /** ownerOf(id) — the current holder, from the NFT itself. */
-export function liveOwnerProv(market: PolarisMarket): Provenance {
+export function liveOwnerProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("cdpNft.ownerOf(id)"),
     summary:
       "The position's current holder — the cdpNft's own ownerOf(id) at the latest block. The position is an NFT, so this is who may act on it now; the index's owner is the last Transfer's recipient, and the two agree on every open position (the verifier asserts it). Reverts once the NFT is burned.",
-    contract: { name: `Polaris ${stableOf(market)} CDP NFT`, address: POLARIS_MARKET_CONFIG[market].cdpNft },
+    contract: { name: `Polaris ${stableOf(market)} CDP NFT`, address: d.contracts.markets[market].cdpNft },
     via: `${LANE_VIA} · ownerOf(id) @ head`,
   };
 }
 
 /** getTotalColl() / getTotalDebt() — the market's whole book at head. */
-export function liveTotalProv(what: "coll" | "debt", market: PolarisMarket): Provenance {
+export function liveTotalProv(d: PolarisDeployment, what: "coll" | "debt", market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
@@ -426,32 +436,32 @@ export function liveTotalProv(what: "coll" | "debt", market: PolarisMarket): Pro
       what === "coll"
         ? "All pETH in the market's positions — the cdpManager's own getTotalColl() at the latest block: the active collateral the manager accounts for, the chain's own figure."
         : `All ${stableOf(market)} owed across the market's positions — the cdpManager's own getTotalDebt() at the latest block: the recorded debt the manager accounts for, before interest pending on each position since its last event.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: `${BOARD_VIA} · ${what === "coll" ? "getTotalColl" : "getTotalDebt"}() @ head`,
   };
 }
 
 /** stabilityPool.getTotalStableTokenDeposits() — the pool's depth. */
-export function liveSpDepositsProv(market: PolarisMarket): Provenance {
+export function liveSpDepositsProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("stabilityPool.getTotalStableTokenDeposits()"),
     summary: `${stableOf(market)} deposited in the Earn Pool — the pool's own getTotalStableTokenDeposits() at the latest block: what stands ready to absorb a liquidation's debt in exchange for its collateral.`,
-    contract: pool(market),
+    contract: pool(d, market),
     via: `${BOARD_VIA} · getTotalStableTokenDeposits() @ head`,
   };
 }
 
 /** stabilityPool.P() — the pool's running product. */
-export function liveSpPProv(market: PolarisMarket): Provenance {
+export function liveSpPProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: recompute("stabilityPool.P()"),
     summary:
       "The Earn Pool's running product P — the pool's own P() at the latest block, 1e36 at deploy: each liquidation the pool absorbs scales it down by the share of deposits consumed, which is how every depositor's compounded deposit is derived. Liquity V2's own mechanism, verbatim. The card states it as the fraction of deploy still standing; the value beside this receipt is the contract's raw integer.",
-    contract: pool(market),
+    contract: pool(d, market),
     via: `${BOARD_VIA} · P() @ head`,
   };
 }
@@ -460,6 +470,7 @@ export function liveSpPProv(market: PolarisMarket): Provenance {
 
 /** priceFeed.previewPrice() — pETH in the market's debt unit. */
 export function livePethInDebtProv(
+  d: PolarisDeployment,
   market: PolarisMarket,
   board = false,
   /** The read's block, named on the receipt (ui-jobs 743). */
@@ -477,7 +488,7 @@ export function livePethInDebtProv(
       market === "usdp"
         ? `pETH's price in ${stable} — the market's own PriceFeed ${readAt(block)} (previewPrice(), the view twin of the getPrice() the manager calls): the bonding curve's pETH-in-ETH price × the ETH/USD medianiser. The price the ICR is judged at. A Sepolia testnet feed — the medianiser reads Sepolia oracles, and the figure is a test figure.`
         : `pETH's price in ${stable} — the market's own PriceFeed ${readAt(block)} (previewPrice(), the view twin of the getPrice() the manager calls): the bonding curve's pETH-in-ETH price × ETH/USD ÷ XAU/USD, so the unit is troy ounces of gold. The price the ICR is judged at. A Sepolia testnet feed, and a test figure.`,
-    contract: feed(market),
+    contract: feed(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · previewPrice() @ ${readVia(block)} (÷ 1e18)`,
     formula: market === "usdp" ? "curve × ETH/USD" : "curve × ETH/USD ÷ XAU/USD",
     inputs: [
@@ -509,26 +520,26 @@ export function livePethInDebtProv(
 }
 
 /** bondingCurve.currentPrice() — pETH in ETH. */
-export function liveCurvePriceProv(board = false, block?: number | null): Provenance {
+export function liveCurvePriceProv(d: PolarisDeployment, board = false, block?: number | null): Provenance {
   return {
     kind: "chain",
     pclass: "oracle",
     verify: recompute("bondingCurve.currentPrice()"),
     summary: `pETH's price in ETH — the bonding curve's own currentPrice() ${readAt(block)}. pETH is minted on the curve against ETH, and this is the curve's spot price for it (1e18 = 1 ETH); the first leg of every price the protocol values pETH at.`,
-    contract: { name: "Polaris BondingCurve", address: POLARIS_CORE.bondingCurve },
+    contract: { name: "Polaris BondingCurve", address: d.contracts.core.bondingCurve },
     via: `${board ? BOARD_VIA : LANE_VIA} · currentPrice() @ ${readVia(block)} (÷ 1e18)`,
   };
 }
 
 /** The same curve price at a past block — a closed CDP's closing row, read by
  *  the oracle-at-block lane. */
-export function curvePriceAtBlockProv(block: number): Provenance {
+export function curvePriceAtBlockProv(d: PolarisDeployment, block: number): Provenance {
   return {
     kind: "chain",
     pclass: "oracle",
     verify: recompute("bondingCurve.currentPrice()"),
     summary: `pETH's price in ETH — the bonding curve's own currentPrice() at the closing row's block ${block.toLocaleString("en-US")}. pETH is minted on the curve against ETH (1e18 = 1 ETH).`,
-    contract: { name: "Polaris BondingCurve", address: POLARIS_CORE.bondingCurve },
+    contract: { name: "Polaris BondingCurve", address: d.contracts.core.bondingCurve },
     via: `oracle-at-block lane · currentPrice() @ ${block} (÷ 1e18)`,
   };
 }
@@ -539,6 +550,7 @@ export function curvePriceAtBlockProv(block: number): Provenance {
  *  count, says which price it answers only when none is flagged live, and
  *  makes no claim when the count is unknown. */
 export function liveMedianiserProv(
+  d: PolarisDeployment,
   which: "eth" | "xau",
   board = false,
   block?: number | null,
@@ -556,8 +568,8 @@ export function liveMedianiserProv(
         : `Gold in USD — the XAU/USD medianiser's previewExternalPrice() ${readAt(block)}.${how} A testnet price: a test figure, not the market.`,
     contract:
       which === "eth"
-        ? { name: "Polaris ETH/USD Medianiser", address: POLARIS_CORE.ethUsdMedianiser }
-        : { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
+        ? { name: "Polaris ETH/USD Medianiser", address: d.contracts.core.ethUsdMedianiser }
+        : { name: "Polaris XAU/USD Medianiser", address: d.contracts.core.xauUsdMedianiser },
     via: `${board ? BOARD_VIA : LANE_VIA} · previewExternalPrice() @ ${readVia(block)} (÷ 1e18)${slots}`,
   };
 }
@@ -568,7 +580,7 @@ export function liveMedianiserProv(
 // figures. The CDP's own page states the contract's getICR(id) instead.
 
 /** coll × the market's feed ÷ debt on the row's last emitted figures. */
-export function listingIcrProv(market: PolarisMarket): Provenance {
+export function listingIcrProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   const stable = stableOf(market);
   return {
     kind: "chain-derived",
@@ -579,7 +591,7 @@ export function listingIcrProv(market: PolarisMarket): Provenance {
     },
     summary:
       "Collateral ratio, approximate — the position's last emitted collateral × the market's price feed at the time of the listing read ÷ its last emitted debt. The same formula the cdpManager's getICR computes, but on the last stated figures: interest accrued since the last event and the PSM's pending share are settled only at the position's next event, so the contract's own figure can differ. The position's page states getICR(id).",
-    contract: feed(market),
+    contract: feed(d, market),
     via: `${BOARD_VIA} · last emitted coll × previewPrice() ÷ last emitted debt`,
     formula: "coll × price ÷ debt",
     inputs: [
@@ -632,7 +644,7 @@ export function holderCollProv(): Provenance {
 
 /** Σ last emitted debt over the wallet's open CDPs in ONE market — one token,
  *  so the sum is a quantity of it and nothing is converted. */
-export function holderDebtSumProv(market: PolarisMarket): Provenance {
+export function holderDebtSumProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
   const stable = stableOf(market);
   return {
     kind: "chain",
@@ -642,7 +654,7 @@ export function holderDebtSumProv(market: PolarisMarket): Provenance {
       text: `Add the last emitted debt of each open position the wallet holds in the ${stable} market — every one of them is on the page under this strip.`,
     },
     summary: `${stable} the wallet's open positions owe — the sum of each position's last emitted debt, from the index. The wallet borrows in this market only, so the sum is a quantity of one token and nothing was converted to reach it. The interest, stability gains and PSM shares built up since each position's last event are not in it; they settle at that position's next event.`,
-    contract: manager(market),
+    contract: manager(d, market),
     via: "GET /api/polaris/positions?wallet=… · Σ last emitted debt over the open rows",
     formula: `Σ debt over the wallet's open ${stable} positions`,
     inputs: [
@@ -659,7 +671,7 @@ export function holderDebtSumProv(market: PolarisMarket): Provenance {
 /** "Against holding pETH" (ui-jobs 695): the position's quantities now and
  *  over its life, against the pETH it deposited, its debt side converted at
  *  the feed now. Each term is an operand row with its source. */
-export function againstHoldingProv(r: PolarisAgainstHolding, market: PolarisMarket): Provenance {
+export function againstHoldingProv(d: PolarisDeployment, r: PolarisAgainstHolding, market: PolarisMarket): Provenance {
   const stable = stableOf(market);
   const at = `at block ${r.feed.block.toLocaleString("en-US")}`;
   const lifetime = (what: string, leg: string): string =>
@@ -712,7 +724,7 @@ export function againstHoldingProv(r: PolarisAgainstHolding, market: PolarisMark
       `say the pAsset is minted to settle it and do not name who receives it.`,
     formula:
       "(coll now + withdrawn + surplus − escrow lost − deposited) + (borrowed + settled − repaid − debt now) ÷ feed",
-    contract: feed(market),
+    contract: feed(d, market),
     inputs: [
       {
         label: "collateral now",
@@ -789,7 +801,7 @@ export function againstHoldingProv(r: PolarisAgainstHolding, market: PolarisMark
         kind: "chain",
         pclass: "oracle",
         note: `the market's price feed, previewPrice() ${at}`,
-        contract: feed(market),
+        contract: feed(d, market),
       },
     ],
     source: { block: r.feed.block },

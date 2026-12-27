@@ -13,8 +13,9 @@ import { createElement as h } from "react";
 import { renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { OnChain, OnEventPage } from "./family-links.providers.tsx";
 import { InTimeline } from "./spine-flank-caption.providers.tsx";
-import { PETH_NAMES, PolarisPethEventCard } from "@/components/protocol/polaris/polaris-peth-event-card";
-import { POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
+import { pethNames, PolarisPethEventCard } from "@/components/protocol/polaris/polaris-peth-event-card";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { polarisVenues } from "@/lib/polaris/contracts";
 import { pethRowBullets, pethTimelineEvent } from "@/lib/polaris/peth-ledger";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
@@ -29,8 +30,10 @@ for (const f of FILES) {
     const card = { row, isLast: false, eventNumber: 1, shape: d.shape };
     out[`${k}:row`] = sepolia(h(InTimeline, null, h(PolarisPethEventCard, card)));
     out[`${k}:page`] = sepolia(h(OnEventPage, null, h(PolarisPethEventCard, card)));
-    out[`${k}:event`] = JSON.stringify(pethTimelineEvent(row, PETH_NAMES, POLARIS_VENUES, PETH_PLACE_NAMES));
-    out[`${k}:bullets`] = JSON.stringify(pethRowBullets(row, PETH_NAMES));
+    out[`${k}:event`] = JSON.stringify(
+      pethTimelineEvent(row, pethNames(POLARIS_2026_08), polarisVenues(POLARIS_2026_08.contracts), PETH_PLACE_NAMES),
+    );
+    out[`${k}:bullets`] = JSON.stringify(pethRowBullets(row, pethNames(POLARIS_2026_08)));
   }
 }
 process.stdout.write(JSON.stringify(out));

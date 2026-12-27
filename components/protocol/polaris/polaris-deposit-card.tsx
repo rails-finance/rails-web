@@ -68,9 +68,14 @@ export interface PolarisDepositCardProps {
 
 /** The vault-held tag (C22·polaris). */
 export function VaultHeldTag({ market }: { market: PolarisMarket }) {
+  const deployment = usePolarisDeployment();
   const vault = POLARIS_MARKET_CONFIG[market].vault;
   return (
-    <span className="text-xs text-rb-500" data-anatomy="C22·polaris" data-vault-held={vault.address}>
+    <span
+      className="text-xs text-rb-500"
+      data-anatomy="C22·polaris"
+      data-vault-held={deployment.contracts.markets[market].vault}
+    >
       <HeadingTip
         text={`Held by the ${vault.symbol} vault`}
         tip={`The ${vault.symbol} savings vault deposits its holders' ${POLARIS_MARKET_CONFIG[market].stable.symbol} through this one position. Rails does not list the vault's holders.`}
@@ -144,8 +149,8 @@ export function polarisDepositSlots(
 
   if (!detail) {
     const recorded = big(row.deposit_raw);
-    const prov = (what: Parameters<typeof spRowProv>[0], figure: ReactNode) =>
-      receipts ? <Prov info={spRowProv(what, m, receipts.via, receipts.block)}>{figure}</Prov> : figure;
+    const prov = (what: Parameters<typeof spRowProv>[1], figure: ReactNode) =>
+      receipts ? <Prov info={spRowProv(deployment, what, m, receipts.via, receipts.block)}>{figure}</Prov> : figure;
     const heads: PositionCardHead[] = [
       {
         id: "deposit",
@@ -153,19 +158,19 @@ export function polarisDepositSlots(
         labelTip: "As of the last deposit, withdrawal or claim. Liquidations since then have not been taken out.",
         labelTipOnListing: true,
         value: closed ? null : prov("recorded", <RawFigure raw={recorded} symbol={s} approx />),
-        assets: closed ? undefined : tokenIcon(s, stable.address, recorded),
+        assets: closed ? undefined : tokenIcon(s, deployment.contracts.markets[m].stable, recorded),
       },
       {
         id: "peth-paid",
         label: "pETH paid in",
         value: prov("bcGain", <RawFigure raw={big(row.bc_gain_raw)} symbol={PETH.symbol} />),
-        assets: tokenIcon(PETH.symbol, PETH.address, big(row.bc_gain_raw)),
+        assets: tokenIcon(PETH.symbol, deployment.contracts.tokens.peth, big(row.bc_gain_raw)),
       },
       {
         id: "stable-gain",
         label: `${s} gain`,
         value: prov("stableGain", <RawFigure raw={big(row.stable_gain_raw)} symbol={s} />),
-        assets: tokenIcon(s, stable.address, big(row.stable_gain_raw)),
+        assets: tokenIcon(s, deployment.contracts.markets[m].stable, big(row.stable_gain_raw)),
       },
     ];
     return {
@@ -208,9 +213,9 @@ export function polarisDepositSlots(
         {
           id: "deposited",
           label: "Deposited",
-          labelIcon: tokenIcon(s, stable.address, l?.deposited ?? BigInt(0), 16),
+          labelIcon: tokenIcon(s, deployment.contracts.markets[m].stable, l?.deposited ?? BigInt(0), 16),
           value: l ? (
-            <Prov info={spSumProv("deposited", m)}>
+            <Prov info={spSumProv(deployment, "deposited", m)}>
               <span className="text-rb-500">
                 <RawFigure raw={l.deposited} symbol={s} />
               </span>
@@ -220,9 +225,9 @@ export function polarisDepositSlots(
         {
           id: "peth-paid",
           label: "pETH paid in",
-          labelIcon: tokenIcon(PETH.symbol, PETH.address, l?.bcGain ?? BigInt(0), 16),
+          labelIcon: tokenIcon(PETH.symbol, deployment.contracts.tokens.peth, l?.bcGain ?? BigInt(0), 16),
           value: l ? (
-            <Prov info={spSumProv("bcGain", m)}>
+            <Prov info={spSumProv(deployment, "bcGain", m)}>
               <span className="text-rb-500">
                 <RawFigure raw={l.bcGain} symbol={PETH.symbol} />
               </span>
@@ -246,12 +251,12 @@ export function polarisDepositSlots(
       id: "deposit-now",
       label: "Deposit now",
       value: now ? (
-        <Prov info={spLiveProv("compounded", m)}>
+        <Prov info={spLiveProv(deployment, "compounded", m)}>
           <RawFigure raw={now.now} symbol={s} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(s, stable.address, now.now) : undefined,
+      assets: now ? tokenIcon(s, deployment.contracts.markets[m].stable, now.now) : undefined,
     },
     {
       id: "pending-peth",
@@ -259,24 +264,24 @@ export function polarisDepositSlots(
       labelTip:
         "What the next deposit, withdrawal or claim pays the deposit in pETH: the pETH liquidations have paid it since the last, and what earlier ones left unclaimed.",
       value: now ? (
-        <Prov info={spLiveProv("pendingPeth", m)}>
+        <Prov info={spLiveProv(deployment, "pendingPeth", m)}>
           <RawFigure raw={now.pendingPeth} symbol={PETH.symbol} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(PETH.symbol, PETH.address, now.pendingPeth) : undefined,
+      assets: now ? tokenIcon(PETH.symbol, deployment.contracts.tokens.peth, now.pendingPeth) : undefined,
     },
     {
       id: "pending-stable",
       label: `Pending ${s} gain`,
       labelTip: `The yield the deposit has earned since the last deposit, withdrawal or claim. The next one pays it.`,
       value: now ? (
-        <Prov info={spLiveProv("stableGain", m)}>
+        <Prov info={spLiveProv(deployment, "stableGain", m)}>
           <RawFigure raw={now.pendingStable} symbol={s} />
         </Prov>
       ) : null,
       pending: now == null && pending,
-      assets: now ? tokenIcon(s, stable.address, now.pendingStable) : undefined,
+      assets: now ? tokenIcon(s, deployment.contracts.markets[m].stable, now.pendingStable) : undefined,
     },
   ];
 
@@ -287,9 +292,9 @@ export function polarisDepositSlots(
       id: "recorded",
       label: "At the last deposit, withdrawal or claim",
       tip: `The ${s} the deposit held after the last deposit, withdrawal or claim.`,
-      asset: { symbol: s, address: stable.address },
+      asset: { symbol: s, address: deployment.contracts.markets[m].stable },
       value: (
-        <Prov info={spSumProv("recorded", m)}>
+        <Prov info={spSumProv(deployment, "recorded", m)}>
           <RawFigure raw={lifetime.recorded} symbol={s} />
         </Prov>
       ),
@@ -299,9 +304,9 @@ export function polarisDepositSlots(
         id: "yield-kept",
         label: "Yield kept",
         tip: `${s} gain the events did not claim. It stays in the deposit and compounds.`,
-        asset: { symbol: s, address: stable.address },
+        asset: { symbol: s, address: deployment.contracts.markets[m].stable },
         value: (
-          <Prov info={spSumProv("kept", m)}>
+          <Prov info={spSumProv(deployment, "kept", m)}>
             <RawFigure raw={lifetime.kept} symbol={s} />
           </Prov>
         ),
@@ -312,9 +317,9 @@ export function polarisDepositSlots(
       id: "burned-since",
       label: "Burned by liquidations",
       tip: `${s} liquidations have used from the deposit since the last deposit, withdrawal or claim, in exchange for the pETH pending. The next one writes it.`,
-      asset: { symbol: s, address: stable.address },
+      asset: { symbol: s, address: deployment.contracts.markets[m].stable },
       value: (
-        <Prov info={spPendingLossProv(m)}>
+        <Prov info={spPendingLossProv(deployment, m)}>
           <RawFigure raw={now.pendingLoss} symbol={s} />
         </Prov>
       ),

@@ -35,7 +35,10 @@ export const loanPage = (record: PolarisDeployment | null) =>
       });
     }
 
-    const KEYS = [assetKey(POLARIS_CHAIN_ID, FPETH.address), assetKey(POLARIS_CHAIN_ID, POLARIS_WETH.address)];
+    const KEYS = [
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.fpeth),
+      assetKey(POLARIS_CHAIN_ID, d.contracts.tokens.weth),
+    ];
 
     async function Page({ params }: Props) {
       const { id: rawId } = await params;
