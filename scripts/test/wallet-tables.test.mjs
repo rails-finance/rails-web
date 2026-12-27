@@ -67,6 +67,18 @@ const EXPECTED = {
       ["Peak supplied", "Peak debt", "—", "Closed"],
     ),
   ],
+  // A supply alone has no LTV, and a row whose read failed says why.
+  morpho: [
+    table(
+      "morpho",
+      true,
+      ["", "", "87.7%", "At risk"],
+      ["", "", "62.0%", "Open"],
+      ["Supplied", "", "—", "Open"],
+      ["", "", "—", "Open"],
+      ["Peak collateral", "Peak debt", "—", "Liquidated"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

@@ -68,9 +68,9 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
               "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -226,6 +226,285 @@
           "closedAt": 1786305578,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+            "marketLabel": "wstETH / USDC",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "wstETH",
+            "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 85,
+              "amountRaw": "85000000000000000000"
+            },
+            "borrowed": {
+              "amount": 214000,
+              "amountRaw": "214000000000"
+            },
+            "currentDebt": {
+              "amount": 214000
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1798055978,
+              "txCount": 7,
+              "eventCount": 8
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "wstETH / USDC",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "62.0%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 86.0%."
+        },
+        "buffer": 0.2790697674418604,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+            "marketLabel": "WBTC / USDT",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "WBTC",
+            "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+            "loanSymbol": "USDT",
+            "loanToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "collateral": {
+              "amount": 4.2,
+              "amountRaw": "420000000"
+            },
+            "borrowed": {
+              "amount": 361000,
+              "amountRaw": "361000000000"
+            },
+            "currentDebt": {
+              "amount": 361000
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1798315178,
+              "txCount": 4,
+              "eventCount": 5
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC / USDT",
+        "usdOwnOracle": false,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "87.7%",
+          "label": "LTV",
+          "limit": "Can be liquidated above 86.0%."
+        },
+        "buffer": -0.019767441860465196,
+        "liquidatable": true
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "6464646464646464646464646464646464646464646464646464646464646464",
+            "marketLabel": "sUSDe / USDC",
+            "lltv": 0.915,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "sUSDe",
+            "collateralToken": "0x9d39a5de30e57443bff2a8307a4256c8797a3497",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "borrowed": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "currentDebt": {
+              "amount": 0
+            },
+            "borrowSharesRaw": "0",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1795809578,
+              "txCount": 33,
+              "eventCount": 34
+            },
+            "supply": {
+              "amount": 52000,
+              "index": {
+                "atHead": true,
+                "readAt": null
+              }
+            }
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "sUSDe / USDC",
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a",
+            "marketLabel": "cbBTC / USDC",
+            "lltv": 0.86,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "cbBTC",
+            "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "loanSymbol": "USDC",
+            "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "collateral": {
+              "amount": 1.1,
+              "amountRaw": "110000000"
+            },
+            "borrowed": {
+              "amount": 40250,
+              "amountRaw": "40250000000"
+            },
+            "currentDebt": {
+              "amount": 40250
+            },
+            "borrowSharesRaw": "1",
+            "peak": {
+              "collateral": 0,
+              "borrowed": 0
+            },
+            "status": "open",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1797883178,
+              "txCount": 9,
+              "eventCount": 10
+            }
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "cbBTC / USDC"
+      },
+      {
+        "chain": 1,
+        "family": "morpho",
+        "familyName": "Morpho Blue",
+        "positionId": "xc5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "liquidated",
+        "card": {
+          "kind": "morpho",
+          "row": {
+            "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "marketId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+            "marketLabel": "weETH / WETH",
+            "lltv": 0.945,
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "collateralSymbol": "weETH",
+            "collateralToken": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+            "loanSymbol": "WETH",
+            "loanToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "borrowed": {
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "currentDebt": {
+              "amount": 0
+            },
+            "borrowSharesRaw": "0",
+            "peak": {
+              "collateral": 210,
+              "borrowed": 188
+            },
+            "status": "liquidated",
+            "everLiquidated": false,
+            "badDebt": 0,
+            "isIdle": false,
+            "activity": {
+              "lastTs": 1790193578,
+              "txCount": 98,
+              "eventCount": 99
+            }
+          }
+        },
+        "headRead": "none",
+        "market": "weETH / WETH",
+        "history": {
+          "closedAt": 1790193578,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -238,9 +517,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "morpho",
+        "name": "Morpho Blue",
+        "chain": 1,
+        "positions": 5,
+        "open": 4,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 3,
+    "total": 8,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -249,6 +538,12 @@
         "slug": "aave-v3",
         "name": "Aave V3",
         "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "morpho",
+        "name": "Morpho Blue",
+        "positions": 5,
         "testnet": false
       }
     ],
@@ -276,6 +571,46 @@
         "status": "closed",
         "href": "/ethereum/aave-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a?market=etherfi",
         "market": "EtherFi"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "wstETH / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "WBTC / USDT"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/6464646464646464646464646464646464646464646464646464646464646464-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "sUSDe / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/morpho/3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cbBTC / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "morpho",
+        "positionId": "xc5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "liquidated",
+        "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "weETH / WETH"
       }
     ]
   },
