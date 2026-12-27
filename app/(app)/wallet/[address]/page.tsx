@@ -36,7 +36,7 @@ import { explorerName, protocolForPathname } from "@/lib/shared/protocols";
 import { holderListingMetadata } from "@/lib/shared/page-metadata";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { lookUpEnsAddress, resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
-import { readCowWalletEntry } from "@/lib/sources/api/cow";
+import { readCowWallet } from "@/lib/sources/api/cow";
 import { readWalletPageFixture, walletPageFixturePath } from "@/lib/wallet/wallet-page-fixture";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
@@ -123,9 +123,11 @@ export default async function WalletPage({ params, searchParams }: Props) {
           address={address}
           ensName={fixture.ensName}
           read={fixture.read}
-          cow={fixture.cow && Promise.resolve(fixture.cow)}
+          cow={
+            fixture.read.protocol ? null : Promise.resolve({ entry: fixture.cow, failed: fixture.cowFailed ?? false })
+          }
           liquidity={fixture.liquidity && Promise.resolve(fixture.liquidity)}
-          notRead={[]}
+          notRead={fixture.read.protocol ? [] : walletUnreadExplorers(address)}
           back={back}
           kinds={parseKinds(sp.get("kind") ?? undefined)}
           status={parseStatus(sp.get("status") ?? undefined)}
@@ -152,7 +154,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
   const [read, names] = await Promise.all([wallet, ens.names]);
   // A wallet with no protocol to draw: the page is its CoW trades (W7) and its
   // liquidity (W9), which stream in under their own Suspense.
-  const cow = read.protocol ? null : readCowWalletEntry(address, ip);
+  const cow = read.protocol ? null : readCowWallet(address, ip);
   const liquidity = read.protocol ? null : readWalletLiquidity(address, ip, pageStart);
   return (
     <WalletView

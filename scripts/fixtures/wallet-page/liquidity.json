@@ -1,0 +1,124 @@
+{
+  "_note": "The sample wallet's liquidity alone.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [],
+    "families": [],
+    "total": 0,
+    "readAt": 1798401578,
+    "serverMs": 12,
+    "ms": 312,
+    "held": [],
+    "trail": []
+  },
+  "cow": null,
+  "liquidity": {
+    "positions": [
+      {
+        "chain": 1,
+        "family": "uniswap-v3",
+        "familyName": "Uniswap V3",
+        "market": "BOLD / USDC",
+        "positionId": "v3:991911",
+        "href": "/ethereum/uniswap-v3/position/991911",
+        "status": "open",
+        "card": {
+          "kind": "uniswap",
+          "protocol": "uniswap",
+          "read": {
+            "version": "v3",
+            "id": "991911",
+            "token0": {
+              "address": "0x6440f144b7e50D6a8439336510312d2F54beB01D",
+              "symbol": "BOLD",
+              "decimals": 18
+            },
+            "token1": {
+              "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+              "symbol": "USDC",
+              "decimals": 6
+            },
+            "fee": 500,
+            "liquidity": "72898267432723146030",
+            "pool": "0x1E4DBb639eBBF725fd243A6190dF5440eE38740E",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "tickLower": -276520,
+            "tickUpper": -276130,
+            "tickSpacing": null,
+            "hooks": null,
+            "hasSubscriber": false,
+            "now": {
+              "sqrtPriceX96": "79768154690893867828262",
+              "tick": -276189,
+              "activeLiquidity": "72898267432723146030",
+              "feeGrowthGlobal0X128": "36265429084543895073145568390480246306421",
+              "feeGrowthGlobal1X128": "37280053043268566019237468733",
+              "feeGrowthInside0X128": "36265429084543895073145568390480246306421",
+              "feeGrowthInside1X128": "37280053043268566019237468733",
+              "positionFeeGrowthInside0LastX128": "26956892021700386581242655004828235562866",
+              "positionFeeGrowthInside1LastX128": "27026969720815713717902335282",
+              "tokensOwed0": "0",
+              "tokensOwed1": "0",
+              "balance0": "212403365171851642544135",
+              "balance1": "1209832664106",
+              "protocolFee": 68,
+              "lpFee": 500
+            },
+            "chainId": 1,
+            "head": {
+              "block": 26723888,
+              "time": 1798401347
+            },
+            "then": {
+              "block": 26723888,
+              "time": 1798401347
+            },
+            "provider": "",
+            "past": null,
+            "opened": null,
+            "daily": [],
+            "history": null
+          }
+        },
+        "headRead": "read",
+        "readAtBlock": 26723888,
+        "readAt": 1798401347
+      }
+    ],
+    "sources": [
+      {
+        "key": "uniswap:1",
+        "what": "Uniswap V3 and V4 on Ethereum",
+        "chainId": 1,
+        "name": "Uniswap V3 and V4",
+        "chainName": "Ethereum",
+        "href": "/ethereum/uniswap-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 1,
+        "drawn": 1,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      },
+      {
+        "key": "balancer:1",
+        "what": "Balancer V3 on Ethereum",
+        "chainId": 1,
+        "name": "Balancer V3",
+        "chainName": "Ethereum",
+        "href": "/ethereum/balancer-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 0,
+        "drawn": 0,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      }
+    ],
+    "ms": 7
+  }
+}

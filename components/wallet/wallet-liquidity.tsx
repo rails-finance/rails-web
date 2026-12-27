@@ -17,6 +17,7 @@ import { UnansweredLine } from "@/components/shared/unanswered-line";
 import { useScopedRows } from "@/components/shared/asset-scope-note";
 import { walletPositionAssetKeys } from "@/lib/wallet/aim-assets";
 import { andList, LIQUIDITY_NO_TOTAL, READ_AT_VISIT } from "@/lib/wallet/wallet-sections";
+import { failedLiquidity } from "@/lib/wallet/elsewhere";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { chainMeta } from "@/lib/shared/chains";
@@ -68,25 +69,20 @@ function MoreLine({ s }: { s: LiquiditySourceRead }) {
   );
 }
 
-/** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
-const unreadWhat = (s: LiquiditySourceRead) =>
-  s.state === "ok" ? `${s.failed} ${s.name} ${s.failed === 1 ? "position" : "positions"} on ${s.chainName}` : s.what;
-
-/** What the section draws from one answer: the positions in focus and the routes whose lines it states. */
-function useLiquidityView(l: WalletLiquidity) {
+/** What the section draws from one answer: the positions in focus and the routes whose lines it states.
+ *  `named`: the page names the failed reads over the section. */
+function useLiquidityView(l: WalletLiquidity, named: boolean) {
   // Focus (ui-jobs 557): a position stays where a token of its pool is in focus.
   const scoped = useScopedRows(l.positions, walletPositionAssetKeys, (p) => p.chain as number);
   // Under Focus, the lines name only the routes on a chain in focus, as W3's do.
   const scope = useAssetScope();
   const focused = scoped.on && !scoped.peek;
   const sources = focused ? l.sources.filter((s) => scope.chainOk(s.chainId)) : l.sources;
-  const unread = sources.filter(
-    (s) => s.state === "failed" || s.state === "refused" || (s.state === "ok" && s.failed > 0),
-  );
+  const unread = named ? [] : failedLiquidity(sources);
   const ceiling = sources.some((s) => s.state === "ceiling");
   const truncated = sources.filter((s) => s.state === "ok" && s.truncated);
   const through = sources.filter((s) => s.state === "ok" && s.foundThrough != null);
-  const v4Unread = sources.filter((s) => s.state === "ok" && s.v4Unread);
+  const v4Unread = named ? [] : sources.filter((s) => s.state === "ok" && s.v4Unread);
   const more = sources.filter((s) => s.state === "ok" && s.held > s.drawn + s.failed);
   const lines =
     unread.length > 0 ||
@@ -98,16 +94,9 @@ function useLiquidityView(l: WalletLiquidity) {
   return { scoped, unread, ceiling, truncated, through, v4Unread, more, lines };
 }
 
-/** `children` once the liquidity read has settled with no position drawn and every route
- *  answered: the empty wallet's sentence (W3), which a listed or unread position would contradict. */
-export function WhenLiquidityEmpty({ read, children }: { read: Promise<WalletLiquidity>; children: ReactNode }) {
-  const { scoped, lines } = useLiquidityView(use(read));
-  return scoped.rows.length === 0 && !lines ? children : null;
-}
-
-export function LiquiditySection({ read }: { read: Promise<WalletLiquidity> }) {
+export function LiquiditySection({ read, named = false }: { read: Promise<WalletLiquidity>; named?: boolean }) {
   const l = use(read);
-  const { scoped, unread, ceiling, truncated, through, v4Unread, more, lines } = useLiquidityView(l);
+  const { scoped, unread, ceiling, truncated, through, v4Unread, more, lines } = useLiquidityView(l, named);
   if (scoped.rows.length === 0 && !lines) return null;
   return (
     <section
@@ -147,8 +136,8 @@ export function LiquiditySection({ read }: { read: Promise<WalletLiquidity> }) {
       )}
       <div className="flex flex-col gap-1">
         {unread.length > 0 && (
-          <p className={LINE} data-wallet-liquidity-unanswered={unread.map((s) => s.key).join(",")}>
-            {andList(unread.map(unreadWhat))} could not be read.
+          <p className={LINE} data-wallet-liquidity-unanswered={unread.length}>
+            {andList(unread)} could not be read.
           </p>
         )}
         {ceiling && (

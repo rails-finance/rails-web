@@ -16,8 +16,9 @@ import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { INLINE_LINK, NEW_HEADING } from "@/lib/shared/ui-grammar";
-import { Suspense, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { WalletHeader, WalletProtocolHeader } from "@/components/wallet/wallet-header";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { protocolEntryOf } from "@/lib/wallet/position-protocol";
@@ -60,10 +61,12 @@ import {
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
+import { TryAgain } from "@/components/shared/try-again";
+import { FOUND_LINE, walletFound } from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
+import type { readCowWallet } from "@/lib/sources/api/cow";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
-import type { CowWalletEntry } from "@/lib/cow/types";
 import type { WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
 import { ArrowDown, Vault } from "lucide-react";
 import {
@@ -85,12 +88,14 @@ import {
   LiquidityBoundary,
   LiquidityReading,
   LiquiditySection,
-  WhenLiquidityEmpty,
 } from "@/components/wallet/wallet-liquidity";
 import type { WalletLiquidity } from "@/lib/wallet/types";
 import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
+
+/** The trades, telling none from a read that failed. */
+type CowRead = Awaited<ReturnType<typeof readCowWallet>>;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -286,8 +291,8 @@ const cowHref = (address: string) => `/ethereum/cow/${address}`;
  *  linking to the wallet's CoW page. Streamed: the page passes the read
  *  unawaited, and a wallet with no trade, or a read that failed or ran past
  *  its budget, draws nothing. */
-function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry | null> }) {
-  const entry = use(cow);
+function Trades({ address, cow }: { address: string; cow: Promise<CowRead> }) {
+  const { entry } = use(cow);
   if (!entry) return null;
   const { summary: s, asOf } = entry;
   const count = (
@@ -339,9 +344,57 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry
   );
 }
 
-/** `children` where the wallet has no CoW trade, which the page would list. */
-function WhenNoTrades({ cow, children }: { cow: Promise<CowWalletEntry | null>; children: ReactNode }) {
-  return use(cow) ? null : children;
+/** What stands under the address of a wallet with no protocol to draw (W3): what
+ *  the reads found, or the ones that failed, with the button that reads them
+ *  again; then the explorers the page does not read. */
+function Found({
+  cow,
+  liquidity,
+  partial,
+  notRead,
+  hidden,
+}: {
+  cow: Promise<CowRead>;
+  liquidity: Promise<WalletLiquidity>;
+  partial: string[];
+  notRead: UnreadExplorer[];
+  /** A line says the wallet's testnet positions are hidden: none says it has no others. */
+  hidden: boolean;
+}) {
+  const { found, unread } = walletFound(use(liquidity), use(cow), partial);
+  const router = useRouter();
+  const [reading, start] = useTransition();
+  return (
+    <>
+      {unread.length > 0 ? (
+        <p className="text-sm text-foreground/80" data-wallet-found="unread">
+          {reading ? (
+            <span role="status">Reading the wallet’s positions…</span>
+          ) : (
+            <TryAgain ask={() => start(router.refresh)}>{andList(unread)} could not be read.</TryAgain>
+          )}
+        </p>
+      ) : (
+        found &&
+        !hidden && (
+          <p className="text-sm text-foreground/80" data-wallet-reads="" data-wallet-found={found}>
+            {found === "nothing" ? (
+              <>
+                Rails found no positions for this wallet on the{" "}
+                <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+                  protocols and chains it covers
+                </Link>
+                .
+              </>
+            ) : (
+              FOUND_LINE[found]
+            )}
+          </p>
+        )
+      )}
+      {notRead.length > 0 && <NotReadLine explorers={notRead} />}
+    </>
+  );
 }
 
 const familyChain = (r: WalletFamilyRead) => `${r.name} on ${chainMeta(r.chain).name}`;
@@ -414,9 +467,9 @@ export function WalletView({
    *  reverse record does not name it, else null. Null for no `?ens=`. */
   searchedName?: Promise<string | null> | null;
   read: WalletRead;
-  /** The wallet's CoW trades, unawaited (`readCowWalletEntry`); W7. Null
+  /** The wallet's CoW trades, unawaited (`readCowWallet`); W7. Null
    *  where one protocol is chosen, which is read alone. */
-  cow: Promise<CowWalletEntry | null> | null;
+  cow: Promise<CowRead> | null;
   /** The wallet's liquidity positions, read at visit after the page's main read and
    *  unawaited (`readWalletLiquidity`); W9. Null where one protocol is chosen. */
   liquidity: Promise<WalletLiquidity> | null;
@@ -567,27 +620,9 @@ export function WalletView({
       }
     >
       <Suspense fallback={<LiquidityReading />}>
-        <LiquiditySection read={liquidity} />
+        <LiquiditySection read={liquidity} named={!read.error} />
       </Suspense>
     </LiquidityBoundary>
-  );
-  // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
-  // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
-  const noPositions = cow && (
-    <Suspense fallback={null}>
-      <WhenNoTrades cow={cow}>
-        {!hiddenLine && (
-          <p className="text-sm text-foreground/80" data-wallet-reads="">
-            Rails found no positions for this wallet on the{" "}
-            <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-              protocols and chains it covers
-            </Link>
-            .
-          </p>
-        )}
-        {notRead.length > 0 && <NotReadLine explorers={notRead} />}
-      </WhenNoTrades>
-    </Suspense>
   );
   const filterBar = (
     <WalletFilterBar
@@ -713,7 +748,7 @@ export function WalletView({
                         {hiddenLine}
                       </p>
                     )}
-                    {missing.length > 0 ? (
+                    {chosen && missing.length > 0 ? (
                       <p className="text-sm text-foreground/80" data-wallet-unanswered="">
                         {andList(missing)} could not be read.
                       </p>
@@ -751,15 +786,21 @@ export function WalletView({
                             : `Rails holds no ${chosen.name} position for this wallet.`}
                         </p>
                       )
-                    ) : liquidity && liquiditySection ? (
-                      // Drawn once the liquidity read settles with none (W9 lists any it finds).
-                      <LiquidityBoundary fallback={null}>
-                        <Suspense fallback={null}>
-                          <WhenLiquidityEmpty read={liquidity}>{noPositions}</WhenLiquidityEmpty>
-                        </Suspense>
-                      </LiquidityBoundary>
                     ) : (
-                      noPositions
+                      cow &&
+                      liquidity && (
+                        <LiquidityBoundary fallback={null}>
+                          <Suspense fallback={null}>
+                            <Found
+                              cow={cow}
+                              liquidity={liquidity}
+                              partial={read.trailPartial ?? missing}
+                              notRead={notRead}
+                              hidden={hiddenLine != null}
+                            />
+                          </Suspense>
+                        </LiquidityBoundary>
+                      )
                     )}
                     {hiddenLine && chosen && (
                       <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">

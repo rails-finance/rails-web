@@ -1,11 +1,12 @@
 // What a wallet holds outside the protocols the wallet page draws, for the
 // heading's panel (H13.7): liquidity positions and CoW trades, a row each that
 // opens that explorer's page for the wallet; what of them could not be read; and
-// the explorers no wallet read covers, by name. Client-safe: types and one pure
-// function (scripts/test/wallet-elsewhere.test.mjs).
+// the explorers no wallet read covers, by name. And, for a wallet with no protocol
+// to draw, what the page says the reads found. Client-safe: types and pure
+// functions (scripts/test/wallet-elsewhere.test.mjs).
 
 import type { CowWalletEntry } from "@/lib/cow/types";
-import type { WalletLiquidity } from "@/lib/wallet/types";
+import type { LiquiditySourceRead, WalletLiquidity } from "@/lib/wallet/types";
 
 export interface ElsewhereRow {
   /** Its explorer's icon (ProtocolIcon) and its row's key. */
@@ -81,3 +82,48 @@ export function walletElsewhere(
   if (cow.failed) unread.push("CoW trades");
   return { rows, unread, notRead };
 }
+
+/** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
+const unreadWhat = (s: LiquiditySourceRead) =>
+  s.state === "ok" ? `${count(s.failed, `${s.name} position`)} on ${s.chainName}` : s.what;
+
+/** The liquidity reads that failed, by name: a route, or rows of its answer. The
+ *  read ceiling is no failure to try again, and has its line. */
+export const failedLiquidity = (sources: LiquiditySourceRead[]): string[] =>
+  sources
+    .filter((s) => s.state === "failed" || s.state === "refused" || (s.state === "ok" && s.failed > 0))
+    .map(unreadWhat);
+
+/** What a wallet with no protocol to draw holds, from its other reads: the line's
+ *  kind where every read answered, else null with the ones that failed. */
+export function walletFound(
+  liquidity: WalletLiquidity,
+  cow: { entry: CowWalletEntry | null; failed: boolean },
+  /** The protocol reads that did not answer. */
+  partial: string[],
+): { found: "liquidity" | "trades" | "both" | "nothing" | null; unread: string[] } {
+  const { sources } = liquidity;
+  const unread = [
+    ...new Set([
+      ...partial,
+      ...failedLiquidity(sources),
+      ...sources.filter((s) => s.state === "ok" && s.v4Unread).map((s) => `Uniswap V4 on ${s.chainName}`),
+      ...(cow.failed ? ["CoW trades"] : []),
+    ]),
+  ];
+  if (unread.length > 0 || sources.some((s) => s.state === "ceiling")) return { found: null, unread };
+  const trades = cow.entry != null;
+  if (liquidity.positions.length > 0 || sources.some((s) => s.held > 0))
+    return { found: trades ? "both" : "liquidity", unread };
+  // An answer cut short may have missed one: the section says so, and no line
+  // says there are none.
+  if (sources.some((s) => s.truncated || s.foundThrough != null)) return { found: null, unread };
+  return { found: trades ? "trades" : "nothing", unread };
+}
+
+/** The line, but for a wallet with nothing, whose sentence links the coverage. */
+export const FOUND_LINE = {
+  liquidity: "Rails found liquidity positions for this wallet and no others.",
+  trades: "Rails found CoW Protocol trades for this wallet and no positions.",
+  both: "Rails found liquidity positions and CoW Protocol trades for this wallet, and no other positions.",
+} as const;
