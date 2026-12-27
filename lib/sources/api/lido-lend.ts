@@ -17,6 +17,7 @@
 // (app/api/lido-lend/positions), never from the browser bundle.
 
 import { answeredEveryRow, leaveOutContracts } from "@/lib/shared/listed-contracts";
+import { explorerIsFixture } from "@/lib/shared/page-is-fixture";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { isIncompleteAnswer, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import {
@@ -50,7 +51,7 @@ export const LIDO_LEND_API = {
 
 /** The fixture switch: development only. */
 export function lidoLendFixtures(): boolean {
-  return process.env.NODE_ENV !== "production" && process.env.LIDO_LEND_FIXTURES === "1";
+  return explorerIsFixture("lido-lend");
 }
 
 export class LidoLendReadError extends Error {

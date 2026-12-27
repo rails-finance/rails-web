@@ -184,7 +184,7 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
 function marketNotesLine(notes: MarketNote[]): string | null {
   if (notes.length === 0) return null;
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)`;
-  return `- **Market notes:** ${notes.length} — stretches where the ilk's stability fee moved between two of this vault's own events, and the live reading since its last event (see below)`;
+  return `- **Market notes:** ${notes.length} — stretches where the ilk's stability fee moved between two of this vault's events, and the live reading since its last event (see below)`;
 }
 
 /** The notes' own section: one paragraph each, with the drip (and the Jug read
@@ -195,13 +195,13 @@ function marketNotesSection(notes: MarketNote[]): string[] {
   const out: string[] = ["## Market notes", ""];
   out.push(
     "Each note is a receipted fact about the collateral type this vault borrows against, observed between two of " +
-      "the vault's own events and stated between them, or between its last event and the chain head for a live " +
+      "the vault's events and stated between them, or between its last event and the chain head for a live " +
       "note. A note is not an event: this snapshot's totals leave it out, and the timeline table below reads " +
       "as it would without any of them. MakerDAO states no stability fee anywhere a row can carry it — " +
-      "governance files a duty on the Jug and the spell's own block is not indexed — so the fee in force at an event " +
+      "governance files a duty on the Jug and the spell's block is not indexed — so the fee in force at an event " +
       "is the ilk's last rate SET at or before it: the first Jug.drip that compounded at a new duty, derived from " +
       "that drip's own delta on the Vat's rate accumulator and then CONFIRMED by reading the Jug's duty at the " +
-      "drip's block. The confirmed figure is the one stated. The interest figures hold the earlier event's own debt " +
+      "drip's block. The confirmed figure is the one stated. The interest figures hold the earlier event's debt " +
       "fixed and move only the fee, so the later one is what that debt came to cost, not a second reading of the " +
       "vault.",
   );

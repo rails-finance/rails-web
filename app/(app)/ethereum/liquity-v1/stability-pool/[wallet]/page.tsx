@@ -15,6 +15,8 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import DepositView from "./deposit-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -40,6 +42,8 @@ export default async function LiquityV1DepositPage({ params }: Props) {
   const { wallet: rawWallet } = await params;
   const depositor = normalizeDepositor(rawWallet);
   if (!depositor) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: null });
   const initial = await loadLiquityV1Deposit(depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is LUSD, the ETH it is paid and its LQTY.
@@ -49,8 +53,10 @@ export default async function LiquityV1DepositPage({ params }: Props) {
     assetKey(MAINNET_CHAIN_ID, TOKEN_ADDRESSES.LQTY),
   ];
   return (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 deposit">
-      <DepositView key={depositor} depositor={depositor} initial={initial} />
-    </AimGate>
+    <HolderFactsGate read={holder}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 deposit">
+        <DepositView key={depositor} depositor={depositor} initial={initial} />
+      </AimGate>
+    </HolderFactsGate>
   );
 }

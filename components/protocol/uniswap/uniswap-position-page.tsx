@@ -12,6 +12,8 @@ import { notFound } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { HistoryTitleRow } from "@/components/shared/history-tag";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { AimGate } from "@/components/shared/aim-gate";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { UniswapPositionCard } from "@/components/protocol/uniswap/uniswap-position-card";
@@ -143,48 +145,51 @@ export async function UniswapPositionPage({
   const r = answer.data;
   const p = poolPosition(r, protocol);
   const title = POSITION_PAGE.title(p);
+  const facts = startHolderFacts(p.holder, chainId, { explorer: session, sample: null });
   const holderHref = `${home}/${p.holder.toLowerCase()}`;
   const page = (
-    <div className="min-h-screen">
-      <div className="py-8">
-        <header className="mb-5" data-skel-section="page-header">
-          <DetailTopRow
-            session={session}
-            fallbackHref={holderHref}
-            showStamp={false}
-            assets={poolAssets({
-              base: p.base,
-              quote: p.quote,
-              valueNow: p.valueNow,
-              price: p.price,
-              closed: isClosed(p),
-              worthInfo: cardProv("worth", { p, r }),
-              priceInfo: cardProv("price", { p, r }),
-            })}
-            priceReason={ORACLE_USD_REASON[session]}
-            owner={{
-              wallet: p.holder,
-              filterProtocol: null,
-              href: holderHref,
-              ...(chainId === 1 ? {} : { chain: chainId }),
-            }}
-            tools={false}
-          />
-          <HistoryTitleRow id={session}>
-            <h2 className="text-lg font-semibold text-foreground" data-uniswap-position={`${version}:${id}`}>
-              {title}
-            </h2>
-          </HistoryTitleRow>
-          <p className="text-xs text-rb-500">{POSITION_PAGE.sub(p)}</p>
-        </header>
-        <div className="flex flex-col gap-6">
-          <UniswapPositionCard r={r} protocol={protocol} />
-          <UniswapReadout r={r} title={title} protocol={protocol} />
-          <UniswapV4History r={r} title={title} protocol={protocol} />
+    <HolderFactsGate read={facts}>
+      <div className="min-h-screen">
+        <div className="py-8">
+          <header className="mb-5" data-skel-section="page-header">
+            <DetailTopRow
+              session={session}
+              fallbackHref={holderHref}
+              showStamp={false}
+              assets={poolAssets({
+                base: p.base,
+                quote: p.quote,
+                valueNow: p.valueNow,
+                price: p.price,
+                closed: isClosed(p),
+                worthInfo: cardProv("worth", { p, r }),
+                priceInfo: cardProv("price", { p, r }),
+              })}
+              priceReason={ORACLE_USD_REASON[session]}
+              owner={{
+                wallet: p.holder,
+                filterProtocol: null,
+                href: holderHref,
+                ...(chainId === 1 ? {} : { chain: chainId }),
+              }}
+              tools={false}
+            />
+            <HistoryTitleRow id={session}>
+              <h2 className="text-lg font-semibold text-foreground" data-uniswap-position={`${version}:${id}`}>
+                {title}
+              </h2>
+            </HistoryTitleRow>
+            <p className="text-xs text-rb-500">{POSITION_PAGE.sub(p)}</p>
+          </header>
+          <div className="flex flex-col gap-6">
+            <UniswapPositionCard r={r} protocol={protocol} />
+            <UniswapReadout r={r} title={title} protocol={protocol} />
+            <UniswapV4History r={r} title={title} protocol={protocol} />
+          </div>
         </div>
+        <ProvInspectorLayer />
       </div>
-      <ProvInspectorLayer />
-    </div>
+    </HolderFactsGate>
   );
   // Focus (ui-jobs 557): the position is in focus when either side of its pair is.
   // The Base and Arbitrum routes gate the page themselves (uniswap-focus.tsx).

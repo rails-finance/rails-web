@@ -10,6 +10,8 @@ import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { FxFixtureReadsProvider } from "@/lib/fx/fixture-reads";
 import { fxFixturePath, readFxFixture } from "@/lib/fx/position-page-fixture";
 import FxPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ position: string }>;
@@ -73,23 +75,31 @@ export default async function FxPositionPage({ params, searchParams }: Props) {
     );
 
   // The index head beside the tail: the block the card states (ui-jobs 512).
+  // The holder's name and kind, read once the page's read names the holder.
+  const facts = startHolderFacts(
+    () => loadFxPositionTail(parsed.pool, parsed.positionId).then((t) => t.position?.owner),
+    MAINNET_CHAIN_ID,
+    { explorer: "fx", sample: null },
+  );
   const [tail, read] = await Promise.all([
     loadFxPositionTail(parsed.pool, parsed.positionId),
     indexReadAt(MAINNET_CHAIN_ID),
   ]);
 
   return (
-    <PositionReadProvider focus={{ source: tail.position }} key={slug} read={tail.position ? read : null}>
-      <FxPositionView
-        // Keyed on the slug so a client-side navigation to another position
-        // remounts with that position's server tail as its initial state.
-        key={slug}
-        slug={slug}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-      />
-    </PositionReadProvider>
+    <HolderFactsGate read={facts}>
+      <PositionReadProvider focus={{ source: tail.position }} key={slug} read={tail.position ? read : null}>
+        <FxPositionView
+          // Keyed on the slug so a client-side navigation to another position
+          // remounts with that position's server tail as its initial state.
+          key={slug}
+          slug={slug}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }

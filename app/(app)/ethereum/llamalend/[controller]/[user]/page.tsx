@@ -10,6 +10,8 @@ import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { loadLlamalendPositionTail } from "@/lib/llamalend/position-page-data";
 import { llamalendPageFixturePath, readLlamalendPageFixture } from "@/lib/llamalend/position-page-fixture";
 import LlamalendPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ controller: string; user: string }>;
@@ -63,6 +65,8 @@ export default async function LlamalendPositionPage({ params, searchParams }: Pr
   const fixtureFile = llamalendPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readLlamalendPageFixture(fixtureFile, controller, user) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(user, MAINNET_CHAIN_ID, { explorer: "llamalend", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadLlamalendPositionTail(controller, user),
     // A fixture page states its newest event's block in place of the index head.
@@ -74,26 +78,28 @@ export default async function LlamalendPositionPage({ params, searchParams }: Pr
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${controller}:${user}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <LlamalendPositionView
-          // Keyed on the pair so a client-side navigation to another position
-          // remounts with that position's server tail as its initial state.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${controller}:${user}`}
-          controller={controller}
-          user={user}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixtureReads={fixture?.reads}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <LlamalendPositionView
+            // Keyed on the pair so a client-side navigation to another position
+            // remounts with that position's server tail as its initial state.
+            key={`${controller}:${user}`}
+            controller={controller}
+            user={user}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureReads={fixture?.reads}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

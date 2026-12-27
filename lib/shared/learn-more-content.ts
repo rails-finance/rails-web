@@ -959,7 +959,7 @@ export function fluidEventFallbackContent(): LearnMoreContent {
     details: [
       {
         bold: "Chain-read",
-        text: "amounts come from the event log; running balances are the replayed sum of the position's own events plus attributed liquidation impacts.",
+        text: "amounts come from the event log; running balances are the replayed sum of the position's events plus attributed liquidation impacts.",
       },
     ],
     links: [{ label: "Fluid docs", url: FLUID_DOC_URL }],
@@ -1507,7 +1507,7 @@ export function marketNoteVaultTermsContent(): LearnMoreContent {
     details: [
       {
         bold: "Why it is a note and not a row",
-        text: "a row in a holder's vault timeline is something that holder did: a share transfer the vault emitted about that address. A configuration event was emitted about the vault, and it moved every holder's terms at the same moment. Placing it among the rows by block is what shows when the terms moved relative to this address's own events; keeping it out of every count is what stops it being read as one of them.",
+        text: "a row in a holder's vault timeline is something that holder did: a share transfer the vault emitted about that address. A configuration event was emitted about the vault, and it moved every holder's terms at the same moment. Placing it among the rows by block is what shows when the terms moved relative to this address's events; keeping it out of every count is what stops it being read as one of them.",
       },
       {
         bold: "The words are the contract's",
@@ -1531,7 +1531,7 @@ export function marketNoteRateStepContent(protocol: RateStepProtocol): LearnMore
       const spark = protocol === "spark";
       return {
         title: `How ${spark ? "SparkLend" : "Aave V3"} rates move an account`,
-        intro: `${marketNoteLead("account")} This kind states a step in one reserve's rate, on one side of it, between two of the account's own events.`,
+        intro: `${marketNoteLead("account")} This kind states a step in one reserve's rate, on one side of it, between two of the account's events.`,
         detailsHeading: "Key concepts:",
         details: [
           {
@@ -1540,7 +1540,7 @@ export function marketNoteRateStepContent(protocol: RateStepProtocol): LearnMore
           },
           {
             bold: "Where the rate is read",
-            text: "the rate the Pool recorded for the reserve around the account's own transactions: at or before its earlier action, and before its next event but never from inside that event's transaction, so a move the account caused is not stated as the market's.",
+            text: "the rate the Pool recorded for the reserve around the account's transactions: at or before its earlier action, and before its next event but never from inside that event's transaction, so a move the account caused is not stated as the market's.",
           },
           {
             bold: "Which stretches are stated",

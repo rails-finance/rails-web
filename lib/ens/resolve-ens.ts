@@ -141,16 +141,16 @@ function cachedName(key: string): { name: string | null } | null {
   return cached && cached.expires > Date.now() ? { name: cached.name } : null;
 }
 
-/** The chain read for one address the server did not find. */
-async function resolveOne(addr: string): Promise<string | null> {
+/** The chain read for one address the server did not find; undefined, and
+ *  nothing cached, where it did not answer or there is no endpoint to read. */
+async function resolveOne(addr: string): Promise<string | null | undefined> {
   const key = addr.toLowerCase();
-  // No endpoint to read: no name, and nothing is cached.
-  if (!client) return null;
-  let name: string | null = null;
+  if (!client) return undefined;
+  let name: string | null;
   try {
     name = await client.getEnsName({ address: getAddress(addr) });
   } catch {
-    name = null;
+    return undefined;
   }
 
   nameCache.set(key, {
@@ -170,14 +170,25 @@ async function resolveOne(addr: string): Promise<string | null> {
  * answer). Names are cached in-process so repeat pages don't re-resolve.
  */
 export async function resolveEnsNames(addresses: string[]): Promise<Record<string, string | null>> {
-  const unique = Array.from(
-    new Set(addresses.filter((a) => ADDR_RE.test(a.trim())).map((a) => a.trim().toLowerCase())),
-  );
-  const out: Record<string, string | null> = {};
+  const found = await lookUpEnsNames(addresses);
+  return Object.fromEntries(wellFormed(addresses).map((a) => [a, found.get(a) ?? null]));
+}
+
+const wellFormed = (addresses: string[]) =>
+  Array.from(new Set(addresses.filter((a) => ADDR_RE.test(a.trim())).map((a) => a.trim().toLowerCase())));
+
+/**
+ * The same lookup, telling an address with no name (null) from one whose
+ * lookup did not answer (absent). A failure is not cached, so the next ask
+ * tries again.
+ */
+export async function lookUpEnsNames(addresses: string[]): Promise<Map<string, string | null>> {
+  const unique = wellFormed(addresses);
+  const out = new Map<string, string | null>();
   const ask: string[] = [];
   for (const addr of unique) {
     const hit = cachedName(addr);
-    if (hit) out[addr] = hit.name;
+    if (hit) out.set(addr, hit.name);
     else ask.push(addr);
   }
   const served = ask.length ? await serverEnsNames(ask) : new Map<string, string | null>();
@@ -186,8 +197,11 @@ export async function resolveEnsNames(addresses: string[]): Promise<Record<strin
       if (served.has(addr)) {
         const name = served.get(addr) ?? null;
         nameCache.set(addr, { name, expires: Date.now() + (name ? HIT_TTL_MS : MISS_TTL_MS) });
-        out[addr] = name;
-      } else out[addr] = await resolveOne(addr);
+        out.set(addr, name);
+        return;
+      }
+      const name = await resolveOne(addr);
+      if (name !== undefined) out.set(addr, name);
     }),
   );
   return out;

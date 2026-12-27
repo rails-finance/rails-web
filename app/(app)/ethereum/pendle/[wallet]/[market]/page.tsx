@@ -8,6 +8,8 @@ import { readPendleWallet } from "@/lib/sources/api/pendle";
 import { marketName } from "@/lib/pendle/format";
 import { PendlePositionView } from "@/components/protocol/pendle/pendle-position-view";
 import { PendleWalletView } from "@/components/protocol/pendle/pendle-wallet-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 // One wallet's position in one Pendle market. The wallet's answer carries every
 // market it names; the page draws the one in the URL.
@@ -48,9 +50,15 @@ export default async function PendlePositionPage({ params }: Props) {
   if (!ADDRESS.test(rawWallet) || !ADDRESS.test(rawMarket)) notFound();
   const wallet = rawWallet.toLowerCase();
   const market = rawMarket.toLowerCase();
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(wallet, 1, { explorer: "pendle", sample: null });
   const ip = readerIpFromRequest({ headers: await headers() });
   const read = await loadPendlePosition(wallet, ip, market);
   if (!read.ok) return <PendleWalletView wallet={wallet} data={null} failure={read} />;
   if (!read.data.positions.some((p) => p.tokens.market.address === market)) notFound();
-  return <PendlePositionView key={`${wallet}:${market}`} data={read.data} market={market} />;
+  return (
+    <HolderFactsGate read={facts}>
+      <PendlePositionView key={`${wallet}:${market}`} data={read.data} market={market} />
+    </HolderFactsGate>
+  );
 }

@@ -15,6 +15,8 @@ import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { aaveFamilySeed, NO_PLACE } from "@/lib/aave-v3/family-place";
 import SparkPositionDetail from "./position-view";
 import { fullMapShown } from "@/lib/shared/position-maps";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string; eventId?: string }>;
@@ -73,6 +75,8 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
   const fixtureFile = sparkPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readSparkPageFixture(fixtureFile, wallet) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "spark", sample: fixture });
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? {
@@ -105,26 +109,28 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
           : null
       }
     >
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${wallet}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <SparkPositionDetail
-          // Keyed on the wallet AND the shape of its history, so a client-side
-          // navigation to either remounts with the new server tail as its initial
-          // state, rather than holding the previous account's numbers — or the
-          // previous partition — in state under new props.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${wallet}:${grouped ? "rows" : "events"}`}
-          wallet={wallet}
-          initialPosition={tail.position}
-          seed={aaveFamilySeed(tail)}
-          boxFilter={boxFilter}
-          boxAsked={boxAsked(sp)}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixtureFlows={fixture?.flows ?? undefined}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <SparkPositionDetail
+            // Keyed on the wallet AND the shape of its history, so a client-side
+            // navigation to either remounts with the new server tail as its initial
+            // state, rather than holding the previous account's numbers — or the
+            // previous partition — in state under new props.
+            key={`${wallet}:${grouped ? "rows" : "events"}`}
+            wallet={wallet}
+            initialPosition={tail.position}
+            seed={aaveFamilySeed(tail)}
+            boxFilter={boxFilter}
+            boxAsked={boxAsked(sp)}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureFlows={fixture?.flows ?? undefined}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

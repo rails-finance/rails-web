@@ -19,6 +19,8 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import RedeemerView from "./redeemer-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ address: string }>;
@@ -49,6 +51,8 @@ export default async function LiquityV2RedeemerPage({ params, searchParams }: Pr
   const fixture = name && railFixturesAllowed(process.env) ? name : null;
   if (address !== raw)
     redirect(`${liquityV2RedeemerHref(address)}${fixture ? `?fixture=${encodeURIComponent(fixture)}` : ""}`);
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(address, MAINNET_CHAIN_ID, { explorer: "liquity-v2", sample: fixture });
   const initial = fixture
     ? redeemerFixture(fixture)
       ? await redeemerRowsFixture(address)
@@ -64,9 +68,11 @@ export default async function LiquityV2RedeemerPage({ params, searchParams }: Pr
     ...branches.map((b) => assetKey(MAINNET_CHAIN_ID, LIQUITY_V2_BRANCHES[b.toLowerCase()].collateralAddr)),
   ];
   const page = (
-    <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 redeemer">
-      <RedeemerView key={address} address={address} initial={initial} />
-    </AimGate>
+    <HolderFactsGate read={facts}>
+      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V2 redeemer">
+        <RedeemerView key={address} address={address} initial={initial} />
+      </AimGate>
+    </HolderFactsGate>
   );
   return fixture ? <PageFixtureProvider value={{ name: fixture }}>{page}</PageFixtureProvider> : page;
 }

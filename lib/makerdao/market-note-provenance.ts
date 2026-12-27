@@ -1,6 +1,6 @@
 // Receipts for a MakerDAO rate-step market note — the ilk's stability fee
-// between two of a vault's own events, and the yearly interest the earlier
-// event's own debt would cost at each end's fee.
+// between two of a vault's events, and the yearly interest the earlier
+// event's debt would cost at each end's fee.
 // ----------------------------------------------------------------------------
 // Shaped after lib/polaris/market-note-provenance.ts (the rate-step precedent):
 // one builder per figure family, each returning the same Provenance shape
@@ -10,7 +10,7 @@
 //   MAKER STATES NO RATE ANYWHERE A ROW CAN CARRY IT. A polaris event carries
 //   `primaryRate` and its receipt only has to name which PrimaryRateSet the
 //   figure came from. A Maker frob carries no fee at all: governance files a
-//   `duty` on the Jug, the spell's own block is not indexed, and the only
+//   `duty` on the Jug, the spell's block is not indexed, and the only
 //   evidence in the index is the Vat's rate accumulator moving. So the
 //   HISTORICAL end names a DRIP — the first Jug.drip that compounded at a new
 //   duty, reached through /api/makerdao/ilks/<ilk>/rate-log — and the LIVE end
@@ -57,7 +57,7 @@ const observedOf = (note: RateStepNote, which: "earlier" | "later"): RateSetLog 
 const pointOf = (note: RateStepNote, which: "earlier" | "later"): MarketNotePoint =>
   which === "earlier" ? note.from : note.to;
 
-/** One end of the step in prose: which of the vault's own events it is. */
+/** One end of the step in prose: which of the vault's events it is. */
 const touchClause = (point: MarketNotePoint): string =>
   `this vault's ${makerRateEndLabel(point)} at block ${point.block}`;
 
@@ -139,7 +139,7 @@ export const makerRateStepProv = (
         `vault's own collateral or debt enters it.`
     : part === "rate"
       ? `The ${ilk} stability fee at each end of the stretch. MakerDAO indexes no fee — governance files a duty on ` +
-        `the Jug and the spell's own block is not indexed — so the fee in force at an event is the ilk's last RATE ` +
+        `the Jug and the spell's block is not indexed — so the fee in force at an event is the ilk's last RATE ` +
         `SET at or before it, and a set is the first Jug.drip that compounded at a new duty. Each set's figure is ` +
         `derived from that drip's own delta on the Vat's rate accumulator and then CONFIRMED by reading the Jug at ` +
         `the drip's block; the confirmed figure is what is stated here.${between} ` +
@@ -148,7 +148,7 @@ export const makerRateStepProv = (
         `both confirmed at the Jug at their own blocks. It is the move in the fee alone: nothing about this ` +
         `vault's own collateral or debt enters it.`;
   // A merged note's every face says so: the two ends are two events with more
-  // of this vault's own events between them, and the receipt names each
+  // of this vault's events between them, and the receipt names each
   // stretch rather than leaving the reader to take the run on trust.
   const merged =
     note.members && note.members.length > 1
@@ -208,14 +208,14 @@ const groupedSentence = (note: RateStepNote): string => {
   const g = note.grouped!;
   const folders = g.folders === 1 ? "one folder" : `${g.folders.toLocaleString("en-US")} folders`;
   return (
-    `${g.events.toLocaleString("en-US")} of this vault's own events sit between the two ends, held in ${folders} on ` +
+    `${g.events.toLocaleString("en-US")} of this vault's events sit between the two ends, held in ${folders} on ` +
     `this page rather than drawn as rows; the ends are the two events drawn as rows, and the fee's path across the ` +
     `stretch is read from the ilk's rate log.`
   );
 };
 
 /**
- * A grouped page's stretch: how many of the vault's own events it encloses
+ * A grouped page's stretch: how many of the vault's events it encloses
  * that the page holds as folders. The flat page (`?folders=0`) would cut the
  * stretch at each of them and state a note wherever the fee moved between two
  * neighbours; here the two ends are the rows drawn, and the folder's span
@@ -286,7 +286,7 @@ const stepsProv = (note: RateStepNote): Provenance => {
       `at those two ends. A stretch that moved the fee the other way ends the run and begins the next note; a move ` +
       `too small to be stated at all never breaks one. The steps themselves are listed below.`,
     ...jugContract(note),
-    via: "consecutive same-direction stretches between this vault's own events",
+    via: "consecutive same-direction stretches between this vault's events",
     formula: "one note per run of stretches whose move shares a sign",
     verify: {
       kind: "recompute",
@@ -464,7 +464,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
         `interest figures beside it move only the fee.`
       : `The yearly interest this vault's debt at block ${note.from.block} would cost at the ` +
         `${part === "before" ? "earlier" : "later"} fee (${pct(rate)} per year) — debt × fee. The chain never stated ` +
-        `this figure: it holds the earlier event's own debt fixed and moves only the fee. Interest actually charged ` +
+        `this figure: it holds the earlier event's debt fixed and moves only the fee. Interest actually charged ` +
         `is compounded continuously into the ilk's rate accumulator and settles on ${
           part === "after" && note.live ? "this vault's own next event, once it happens" : "the vault's own next event"
         }.`;

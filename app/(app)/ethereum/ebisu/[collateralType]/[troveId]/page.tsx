@@ -11,6 +11,8 @@ import { fixtureReadOf } from "@/lib/shared/fixture-read";
 import { loadEbisuTroveTail } from "@/lib/ebisu/trove-page-data";
 import EbisuTroveDetail from "./trove-view";
 import { resolveBranch } from "@/lib/ebisu/asset-catalog";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
@@ -57,6 +59,12 @@ export default async function EbisuTrovePage({ params, searchParams }: Props) {
   const fixture = await readForkTroveFixture("ebisu", query.fixture, collateralType, troveId);
   if (fixture && !fixture.tail) notFound();
   // The index head beside the tail: the block the card states (ui-jobs 512).
+  // The holder's name and kind, read once the page's read names the holder.
+  const facts = startHolderFacts(
+    () => loadEbisuTroveTail(collateralType, troveId, grouped).then((t) => t.trove?.owner ?? t.trove?.lastOwner),
+    MAINNET_CHAIN_ID,
+    { explorer: "ebisu", sample: fixture },
+  );
   const [tail, read] = await Promise.all([
     fixture?.tail ?? loadEbisuTroveTail(collateralType, troveId, grouped),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
@@ -71,26 +79,28 @@ export default async function EbisuTrovePage({ params, searchParams }: Props) {
   const fixtureRead = fixture ? fixtureReadOf(tail) : null;
   return (
     <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.trove }}
-        key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
-        read={tail.trove ? (fixtureRead ? { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <EbisuTroveDetail
-          // Keyed on the trove so a client-side navigation to another position
-          // remounts with the new server tail as its initial state, rather than
-          // holding the previous trove's numbers in state under new props.
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: tail.trove }}
           key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
-          collateralType={collateralType}
-          troveId={troveId}
-          initialTrove={tail.trove}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialGrouped={tail.grouped}
-          initialChain={fixture?.chain}
-        />
-      </PositionReadProvider>
+          read={tail.trove ? (fixtureRead ? { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <EbisuTroveDetail
+            // Keyed on the trove so a client-side navigation to another position
+            // remounts with the new server tail as its initial state, rather than
+            // holding the previous trove's numbers in state under new props.
+            key={`${collateralType}:${troveId}:${grouped ? "rows" : "events"}`}
+            collateralType={collateralType}
+            troveId={troveId}
+            initialTrove={tail.trove}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialGrouped={tail.grouped}
+            initialChain={fixture?.chain}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

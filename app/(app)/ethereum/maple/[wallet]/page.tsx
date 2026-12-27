@@ -9,6 +9,8 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { getCcipEscrow } from "@/lib/shared/known-infrastructure";
 import { loadMaplePositionTail } from "@/lib/maple/position-page-data";
 import MaplePositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -49,6 +51,8 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
   // learn nothing.
   // Rows by default; `?folders=0` reads the flat window.
   const grouped = servedFoldersFromParam((await searchParams).folders);
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "maple", sample: null });
   const [tail, indexRead] = await Promise.all([
     getCcipEscrow(wallet) ? null : loadMaplePositionTail(wallet, grouped),
     indexReadAt(MAINNET_CHAIN_ID),
@@ -58,24 +62,26 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
   const read = tail?.position ? (poolRead ?? indexRead) : null;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail?.position }}
-      key={`${wallet}:${grouped ? "rows" : "events"}`}
-      read={read}
-    >
-      <MaplePositionView
-        // Keyed on the wallet so a client-side navigation to another lender
-        // remounts with that lender's server tail as its initial state.
+    <HolderFactsGate read={holder}>
+      <PositionReadProvider
+        focus={{ source: tail?.position }}
         key={`${wallet}:${grouped ? "rows" : "events"}`}
-        wallet={wallet}
-        initialPosition={tail?.position ?? null}
-        initialPoolState={tail?.poolState ?? null}
-        initialEvents={tail?.events ?? null}
-        initialCutoffBlock={tail?.cutoffBlock ?? null}
-        initialOpening={tail?.opening ?? null}
-        initialGrouped={tail?.grouped ?? null}
-        initialPositionsFailed={tail?.positionsFailed ?? false}
-      />
-    </PositionReadProvider>
+        read={read}
+      >
+        <MaplePositionView
+          // Keyed on the wallet so a client-side navigation to another lender
+          // remounts with that lender's server tail as its initial state.
+          key={`${wallet}:${grouped ? "rows" : "events"}`}
+          wallet={wallet}
+          initialPosition={tail?.position ?? null}
+          initialPoolState={tail?.poolState ?? null}
+          initialEvents={tail?.events ?? null}
+          initialCutoffBlock={tail?.cutoffBlock ?? null}
+          initialOpening={tail?.opening ?? null}
+          initialGrouped={tail?.grouped ?? null}
+          initialPositionsFailed={tail?.positionsFailed ?? false}
+        />
+      </PositionReadProvider>
+    </HolderFactsGate>
   );
 }

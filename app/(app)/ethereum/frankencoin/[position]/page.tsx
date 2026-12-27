@@ -10,6 +10,8 @@ import { normalizePositionAddress } from "@/lib/frankencoin/asset-catalog";
 import { loadFrankencoinPositionTail } from "@/lib/frankencoin/position-page-data";
 import { frankencoinPageFixturePath, readFrankencoinPageFixture } from "@/lib/frankencoin/position-page-fixture";
 import FrankencoinPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ position: string }>;
@@ -56,6 +58,12 @@ export default async function FrankencoinPositionPage({ params, searchParams }: 
   const fixtureFile = frankencoinPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readFrankencoinPageFixture(fixtureFile, position) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read once the page's read names the holder.
+  const facts = startHolderFacts(
+    () => loadFrankencoinPositionTail(position).then((t) => t.position?.owner),
+    MAINNET_CHAIN_ID,
+    { explorer: "frankencoin", sample: fixture },
+  );
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadFrankencoinPositionTail(position),
     // A fixture page states its newest event's block in place of the index head.
@@ -67,25 +75,27 @@ export default async function FrankencoinPositionPage({ params, searchParams }: 
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={position}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <FrankencoinPositionView
-          // Keyed on the contract so a client-side navigation to another position
-          // remounts with that position's server tail as its initial state.
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={position}
-          position={position}
-          initialSummary={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixtureReads={fixture?.reads}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <FrankencoinPositionView
+            // Keyed on the contract so a client-side navigation to another position
+            // remounts with that position's server tail as its initial state.
+            key={position}
+            position={position}
+            initialSummary={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureReads={fixture?.reads}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

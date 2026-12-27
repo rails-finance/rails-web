@@ -9,6 +9,8 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadMoonwellPositionTail } from "@/lib/moonwell/position-page-data";
 import { moonwellPageFixturePath, readMoonwellPageFixture } from "@/lib/moonwell/position-page-fixture";
 import MoonwellPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -54,6 +56,8 @@ export default async function MoonwellPositionPage({ params, searchParams }: Pro
   if (fixtureFile && !fixture) notFound();
   // The index head beside the tail: the block the page states. A fixture page
   // states its newest event's block in its place.
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "moonwell", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadMoonwellPositionTail(wallet),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
@@ -64,25 +68,27 @@ export default async function MoonwellPositionPage({ params, searchParams }: Pro
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={wallet}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <MoonwellPositionView
-          // Keyed on the wallet so a client-side navigation to another account
-          // remounts with that account's server tail as its initial state.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={wallet}
-          wallet={wallet}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixturePrices={fixture?.prices}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <MoonwellPositionView
+            // Keyed on the wallet so a client-side navigation to another account
+            // remounts with that account's server tail as its initial state.
+            key={wallet}
+            wallet={wallet}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixturePrices={fixture?.prices}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

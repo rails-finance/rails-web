@@ -9,6 +9,8 @@ import { cowPageFixture, cowTradeFixture } from "@/lib/cow/page-fixture";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { cowTradeDescription, cowTradeHeading } from "@/lib/cow/explorer";
 import CowTradeEventView from "./event-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 // One CoW trade's page (ui-jobs 988): the trade card in its page mode with the
 // shared side column, the settlement read when the card opens, a link back to
@@ -28,20 +30,26 @@ export const dynamic = "force-dynamic";
 
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
-async function read({ params, searchParams }: Props) {
+/** What the URL asks for: the trade, and the saved sample when it names one. */
+async function askedFor({ params, searchParams }: Props) {
   const { wallet: raw, eventId } = await params;
   const id = decodeEventId(eventId);
   if (!ADDRESS.test(raw) || !isCowTradeId(id)) return null;
   const wallet = raw.toLowerCase();
   const { fixture } = (await searchParams) ?? {};
   const name = Array.isArray(fixture) ? fixture[0] : fixture;
-  if (name && cowPageFixture(name)) return { wallet, id, fixture: name, ...(await cowTradeFixture(wallet, id)) };
+  return { wallet, id, fixture: name && cowPageFixture(name) ? name : null };
+}
+
+async function read({ wallet, id, fixture }: NonNullable<Awaited<ReturnType<typeof askedFor>>>) {
+  if (fixture) return { wallet, id, fixture, ...(await cowTradeFixture(wallet, id)) };
   const ip = readerIpFromRequest({ headers: await headers() });
   return { wallet, id, fixture: null, settlement: null, read: await loadCowTrade(wallet, id, ip, true) };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const r = await read(props);
+  const asked = await askedFor(props);
+  const r = asked && (await read(asked));
   const found = r?.read.kind === "found" ? r.read : null;
   return eventMetadata({
     session: "cow",
@@ -55,17 +63,23 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function CowTradeEventPage(props: Props) {
-  const r = await read(props);
-  if (!r || r.read.kind === "missing") notFound();
+  const asked = await askedFor(props);
+  if (!asked) notFound();
+  // The holder's name and kind, read beside the page's reads; a sample asks for neither.
+  const facts = startHolderFacts(asked.wallet, 1, { explorer: "cow", sample: asked.fixture });
+  const r = await read(asked);
+  if (r.read.kind === "missing") notFound();
   return (
     <PageFixtureProvider value={r.fixture ? { name: r.fixture } : null}>
-      <CowTradeEventView
-        key={`${r.wallet}:${r.id}`}
-        wallet={r.wallet}
-        tradeId={r.id}
-        read={r.read}
-        settlement={r.settlement}
-      />
+      <HolderFactsGate read={facts}>
+        <CowTradeEventView
+          key={`${r.wallet}:${r.id}`}
+          wallet={r.wallet}
+          tradeId={r.id}
+          read={r.read}
+          settlement={r.settlement}
+        />
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

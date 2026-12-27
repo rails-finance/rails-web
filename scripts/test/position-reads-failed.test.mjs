@@ -158,7 +158,10 @@ test("no market's page answers 'not found' where every read failed, and the list
 });
 
 test("a Morpho market in neither list is 'not found' where the newer markets were read", () => {
-  assert.deepEqual(run(200, [MARKETS[1]]), [[MARKETS[1][0], "not found"]]);
+  assert.deepEqual(
+    run(200, [MARKETS[1]]).map((r) => r.slice(0, 2)),
+    [[MARKETS[1][0], "not found"]],
+  );
 });
 
 test("a vault path that is no address is 'not found', whatever the lists answered", () => {

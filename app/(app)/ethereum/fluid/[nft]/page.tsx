@@ -12,6 +12,8 @@ import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import { loadFluidPositionTail } from "@/lib/fluid/position-page-data";
 import { fluidTailPair } from "@/lib/fluid/share-card";
 import FluidPositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ nft: string; eventId?: string }>;
@@ -64,6 +66,11 @@ export default async function FluidPositionPage({ params, searchParams }: Props)
   const fixtureFile = fluidPageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readFluidPageFixture(fixtureFile, nft) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read once the page's read names the holder.
+  const facts = startHolderFacts(() => loadFluidPositionTail(nft).then((t) => t.position?.owner), MAINNET_CHAIN_ID, {
+    explorer: "fluid",
+    sample: fixture,
+  });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadFluidPositionTail(nft),
     // A fixture page states its newest event's block in place of the index head.
@@ -83,25 +90,27 @@ export default async function FluidPositionPage({ params, searchParams }: Props)
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={nft}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <FluidPositionView
-          // Keyed on the id so a client-side navigation to another position
-          // remounts with that position's server tail as its initial state.
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={nft}
-          nftId={nft}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixtureReads={fixture?.reads}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <FluidPositionView
+            // Keyed on the id so a client-side navigation to another position
+            // remounts with that position's server tail as its initial state.
+            key={nft}
+            nftId={nft}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureReads={fixture?.reads}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

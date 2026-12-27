@@ -34,6 +34,8 @@ import { gateRefusal } from "@/lib/sky-savings/types";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import SkySavingsPositionView from "./position-view";
 import { SkyGateRefusal } from "@/components/protocol/sky-savings/sky-savings-gate-refusal";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +90,8 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   // A fixture made for another holder is a 404: a fixture page never falls
   // through to live reads.
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(holder, MAINNET_CHAIN_ID, { explorer: "sky-savings", sample: fixture });
   const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
 
@@ -99,28 +103,30 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: data.position.data }}
-        key={holder}
-        read={
-          fixture
-            ? chainRead(data.asOf.block, data.asOf.timestamp)
-            : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
-        }
-      >
-        <SkySavingsPositionView
+      <HolderFactsGate read={facts}>
+        <PositionReadProvider
+          focus={{ source: data.position.data }}
           key={holder}
-          position={data.position.data}
-          asOf={data.asOf}
-          gate={data.position.gate!}
-          events={data.timeline.events}
-          totalEvents={data.timeline.total}
-          rateNotes={data.timeline.marketNotes}
-          days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
-          rates={data.rates}
-          todayDay={Math.floor(Date.now() / 86_400_000)}
-        />
-      </PositionReadProvider>
+          read={
+            fixture
+              ? chainRead(data.asOf.block, data.asOf.timestamp)
+              : await timedRead(chainRead(data.asOf.block, data.asOf.timestamp), MAINNET_CHAIN_ID)
+          }
+        >
+          <SkySavingsPositionView
+            key={holder}
+            position={data.position.data}
+            asOf={data.asOf}
+            gate={data.position.gate!}
+            events={data.timeline.events}
+            totalEvents={data.timeline.total}
+            rateNotes={data.timeline.marketNotes}
+            days={data.days ?? skyDaysFromEvents(data.timeline.events, data.timeline.total)}
+            rates={data.rates}
+            todayDay={Math.floor(Date.now() / 86_400_000)}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

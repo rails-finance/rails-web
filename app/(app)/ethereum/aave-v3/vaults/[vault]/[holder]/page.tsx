@@ -73,6 +73,8 @@ import { BlockRef } from "@/components/shared/block-ref";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { VaultHealthSection } from "@/components/vaults/vault-health-section";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 // Every figure is a call at the head with the holder in the path — nothing
 // about this is cacheable across requests.
@@ -451,6 +453,8 @@ export default async function AaveEthereumVaultPositionPage({ params }: Props) {
   const lookup = await resolveAaveVaultHolder(typed);
   // The tail GET runs beside the vault read.
   if (lookup.address) void loadTail(address, lookup.address);
+  // The holder's name and kind, read beside the page's reads.
+  const facts = startHolderFacts(lookup.address, 1, { explorer: "aave-v3", sample: null });
   const data = await load(address, lookup.address ?? undefined);
   // `served: false` is a CHAIN answer — the enumerators ran and did not name
   // this address. A read that FAILED leaves it true, so a bad minute on the RPC
@@ -503,128 +507,130 @@ export default async function AaveEthereumVaultPositionPage({ params }: Props) {
   ) : null;
 
   return (
-    <FocusSourceGate source={data.vault} chain={1} what="This vault">
-      <div className="min-h-screen">
-        <div className="py-8">
-          <header className="mb-5" data-skel-section="page-header">
-            {/* Smart-back returns the reader wherever they came from; a fresh tab
+    <HolderFactsGate read={facts}>
+      <FocusSourceGate source={data.vault} chain={1} what="This vault">
+        <div className="min-h-screen">
+          <div className="py-8">
+            <header className="mb-5" data-skel-section="page-header">
+              {/* Smart-back returns the reader wherever they came from; a fresh tab
               lands on the vault section's listing. The price and recency strip
               sits in the holder's address row, Back stands alone, and Tools
               closes the row. The share is quoted in the vault's asset. */}
-            <DetailTopRow
-              session="aave-v3"
-              fallbackHref={ethereumVaultsListingHref()}
-              assets={shareAssets}
-              priceReason={AAVE_VAULT_USD_REASON}
-              owner={{
-                wallet: lookup.address,
-                ensName: lookup.ensName,
-                filterProtocol: null,
-                position: { market: data.vault.symbol, noun: "Holding" },
-                // The bookmark the card's wallet pill carried: the position page's
-                // card leaves the wallet to this row.
-              }}
-              // The card's ⋮ carries the menu; an event page draws no Tools.
-              tools={false}
-            />
-            {!onEventPage && (
-              <>
-                <h2
-                  className="text-2xl font-semibold text-foreground"
-                  data-vault-page={address}
-                  data-vault-family={data.vault.family}
-                >
-                  {/* The wallet heading above names a resolved holder. */}
-                  {!lookup.address && <span className="font-mono">{subject}</span>}
-                  <span className={`${lookup.address ? "" : "ml-2 "}text-base font-normal text-rb-500`}>
-                    in {vaultName}
-                  </span>
-                </h2>
-                {/* How the subject was REACHED — a fact about the page rather than
+              <DetailTopRow
+                session="aave-v3"
+                fallbackHref={ethereumVaultsListingHref()}
+                assets={shareAssets}
+                priceReason={AAVE_VAULT_USD_REASON}
+                owner={{
+                  wallet: lookup.address,
+                  ensName: lookup.ensName,
+                  filterProtocol: null,
+                  position: { market: data.vault.symbol, noun: "Holding" },
+                  // The bookmark the card's wallet pill carried: the position page's
+                  // card leaves the wallet to this row.
+                }}
+                // The card's ⋮ carries the menu; an event page draws no Tools.
+                tools={false}
+              />
+              {!onEventPage && (
+                <>
+                  <h2
+                    className="text-2xl font-semibold text-foreground"
+                    data-vault-page={address}
+                    data-vault-family={data.vault.family}
+                  >
+                    {/* The wallet heading above names a resolved holder. */}
+                    {!lookup.address && <span className="font-mono">{subject}</span>}
+                    <span className={`${lookup.address ? "" : "ml-2 "}text-base font-normal text-rb-500`}>
+                      in {vaultName}
+                    </span>
+                  </h2>
+                  {/* How the subject was REACHED — a fact about the page rather than
               about the address, and stated here because the header is always
               drawn. The card below carries the identity itself; the census has
               no row for an address it has never seen, so a card is not
               somewhere this note could always live. */}
-                {lookup.kind === "ens" && lookup.address && (
-                  <p className="mt-1 text-[11px] text-rb-500" data-holder-ens={lookup.typed}>
-                    {lookup.typed} · resolved through mainnet ENS
-                  </p>
-                )}
-              </>
-            )}
-            {data.chainStale ? (
-              <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-rb-500">
-                This vault could not be read from chain just now, so no figure is stated for this address in it.
-              </p>
-            ) : onEventPage ? null : (
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-rb-500">
-                {/* The family; the card names the block. */}
-                <span data-vault-block={data.blockNumber}>
-                  {AAVE_FAMILY_SINGULAR[data.vault.family]}, deployed by Aave
-                </span>
-                <Link
-                  href={ethereumVaultHref(address)}
-                  className={`text-xs font-semibold ${FOOT_LINK}`}
-                  prefetch={false}
-                  data-link="vault-market"
-                >
-                  {vaultName}
-                </Link>
-                <Link
-                  href={ethereumVaultsListingHref({ vault: address })}
-                  className={`text-xs font-semibold ${FOOT_LINK}`}
-                  prefetch={false}
-                  data-link="vault-positions"
-                  data-positions-vault={address}
-                >
-                  Every holder
-                </Link>
-              </p>
-            )}
-          </header>
+                  {lookup.kind === "ens" && lookup.address && (
+                    <p className="mt-1 text-[11px] text-rb-500" data-holder-ens={lookup.typed}>
+                      {lookup.typed} · resolved through mainnet ENS
+                    </p>
+                  )}
+                </>
+              )}
+              {data.chainStale ? (
+                <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-rb-500">
+                  This vault could not be read from chain just now, so no figure is stated for this address in it.
+                </p>
+              ) : onEventPage ? null : (
+                <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-rb-500">
+                  {/* The family; the card names the block. */}
+                  <span data-vault-block={data.blockNumber}>
+                    {AAVE_FAMILY_SINGULAR[data.vault.family]}, deployed by Aave
+                  </span>
+                  <Link
+                    href={ethereumVaultHref(address)}
+                    className={`text-xs font-semibold ${FOOT_LINK}`}
+                    prefetch={false}
+                    data-link="vault-market"
+                  >
+                    {vaultName}
+                  </Link>
+                  <Link
+                    href={ethereumVaultsListingHref({ vault: address })}
+                    className={`text-xs font-semibold ${FOOT_LINK}`}
+                    prefetch={false}
+                    data-link="vault-positions"
+                    data-positions-vault={address}
+                  >
+                    Every holder
+                  </Link>
+                </p>
+              )}
+            </header>
 
-          {/* An input that named no address is a stated reading, not a 404: the
+            {/* An input that named no address is a stated reading, not a 404: the
             vault is real, the question was asked, and this is the answer to
             what was typed. */}
-          {lookup.error === "invalid" && (
-            <p className="mb-6 max-w-3xl text-[13px] leading-relaxed text-rb-500" data-lookup-error="invalid">
-              That is neither of the two accepted forms. A holding is opened with a 20-byte address starting{" "}
-              <code>0x</code>, or an ENS name ending <code>.eth</code>.
-            </p>
-          )}
-          {lookup.error === "unresolved" && (
-            <p className="mb-6 max-w-3xl text-[13px] leading-relaxed text-rb-500" data-lookup-error="unresolved">
-              No address is recorded for {lookup.typed} on Ethereum mainnet at the time of this read.
-            </p>
-          )}
+            {lookup.error === "invalid" && (
+              <p className="mb-6 max-w-3xl text-[13px] leading-relaxed text-rb-500" data-lookup-error="invalid">
+                That is neither of the two accepted forms. A holding is opened with a 20-byte address starting{" "}
+                <code>0x</code>, or an ENS name ending <code>.eth</code>.
+              </p>
+            )}
+            {lookup.error === "unresolved" && (
+              <p className="mb-6 max-w-3xl text-[13px] leading-relaxed text-rb-500" data-lookup-error="unresolved">
+                No address is recorded for {lookup.typed} on Ethereum mainnet at the time of this read.
+              </p>
+            )}
 
-          {!data.chainStale && !onEventPage && data.holder && (
-            <Suspense
-              fallback={
-                <div className="mb-6" data-skel-section="vault-position-card-pending">
-                  <SkeletonBlock height={120} />
-                </div>
-              }
-            >
-              <HoldingCardSection data={data} holder={data.holder.address} />
-            </Suspense>
-          )}
-          {!data.chainStale && !onEventPage && data.holder && (
-            <Suspense
-              fallback={
-                <div className="mb-6" data-skel-section="vault-health-pending">
-                  <SkeletonBlock height={220} />
-                </div>
-              }
-            >
-              <HealthSection data={data} />
-            </Suspense>
-          )}
-          {!data.chainStale && timelineSlot && <HoldingReceiptsScope>{timelineSlot}</HoldingReceiptsScope>}
+            {!data.chainStale && !onEventPage && data.holder && (
+              <Suspense
+                fallback={
+                  <div className="mb-6" data-skel-section="vault-position-card-pending">
+                    <SkeletonBlock height={120} />
+                  </div>
+                }
+              >
+                <HoldingCardSection data={data} holder={data.holder.address} />
+              </Suspense>
+            )}
+            {!data.chainStale && !onEventPage && data.holder && (
+              <Suspense
+                fallback={
+                  <div className="mb-6" data-skel-section="vault-health-pending">
+                    <SkeletonBlock height={220} />
+                  </div>
+                }
+              >
+                <HealthSection data={data} />
+              </Suspense>
+            )}
+            {!data.chainStale && timelineSlot && <HoldingReceiptsScope>{timelineSlot}</HoldingReceiptsScope>}
 
-          <ProvInspectorLayer />
+            <ProvInspectorLayer />
+          </div>
         </div>
-      </div>
-    </FocusSourceGate>
+      </FocusSourceGate>
+    </HolderFactsGate>
   );
 }

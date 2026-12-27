@@ -112,6 +112,32 @@ test("a name whose call failed is asked for again while its pill waits, three ca
   }
 });
 
+test(
+  "the page's holder takes the name and label the page came with, and what is missing is not asked for",
+  opts,
+  async () => {
+    const addr = `0x${"cd".repeat(20)}`;
+    const other = `0x${"ce".repeat(20)}`;
+    const { page } = await open();
+    const asks = [];
+    await page.route("**/api/**", (r) => {
+      asks.push(new URL(r.request().url()).pathname);
+      return r.fulfill({ json: { names: { [other]: "other.eth" }, vaults: {} } });
+    });
+    const facts = { address: addr, chainId: 1, name: "rails.eth", kind: undefined, ipor: { name: "Vault" } };
+    await page.evaluate(([a, f]) => window.t.holder(a, f), [addr, facts]);
+    await text(page, "holder", "rails.eth Vault");
+    await page.evaluate(([a, f]) => window.t.holder(a, f), [addr, { ...facts, name: undefined, ipor: null }]);
+    await page.waitForTimeout(300);
+    await text(page, "holder", "none none");
+    assert.deepEqual(asks, []);
+    // Another address on the page is asked for as before.
+    await page.evaluate(([a, f]) => window.t.holder(a, f), [other, facts]);
+    await text(page, "holder", "other.eth none");
+    assert.deepEqual(asks.sort(), ["/api/ens/reverse", "/api/ipor-fusion/vaults"]);
+  },
+);
+
 test("a LlamaLend card joins the read the Lifetime flows made, and asks again where it failed", opts, async () => {
   for (const failures of [0, 1]) {
     const { page } = await open();

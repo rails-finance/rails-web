@@ -23,6 +23,7 @@
 //
 // SERVER-ONLY.
 
+import { unstable_cache } from "next/cache";
 import { parseAbi } from "viem";
 import { chainClient } from "./rpc";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -513,5 +514,39 @@ export async function readAddressKind(addressRaw: string, chainId: ChainId): Pro
   } catch (error) {
     console.error("Address kind read failed:", error);
     return null;
+  }
+}
+
+const KEPT_S = 3600;
+const kept = new Map<string, { kind: Promise<AddressKind>; expires: number }>();
+const KEPT_MAX = 5_000;
+
+/** The same read for a page's server half, kept an hour as the route's answer
+ *  is: in process, then in Next's data cache, which every instance shares. A
+ *  read that failed is undefined and is not kept. */
+export async function keptAddressKind(addressRaw: string, chainId: ChainId): Promise<AddressKind | undefined> {
+  const address = addressRaw.toLowerCase();
+  const key = `${chainId}:${address}`;
+  const now = Date.now();
+  let hit = kept.get(key);
+  if (!hit || hit.expires <= now) {
+    const kind = unstable_cache(
+      async () => {
+        const read = await readAddressKind(address, chainId);
+        if (!read) throw new Error("address kind not read");
+        return read;
+      },
+      ["address-kind", "1", String(chainId), address],
+      { revalidate: KEPT_S },
+    )();
+    hit = { kind, expires: now + KEPT_S * 1000 };
+    if (kept.size >= KEPT_MAX) kept.delete(kept.keys().next().value!);
+    kept.set(key, hit);
+  }
+  try {
+    return await hit.kind;
+  } catch {
+    if (kept.get(key) === hit) kept.delete(key);
+    return undefined;
   }
 }

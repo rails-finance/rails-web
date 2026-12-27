@@ -17,6 +17,8 @@ import {
 } from "@/lib/compound-v2/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import CompoundV2PositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string; eventId?: string }>;
@@ -65,6 +67,8 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   const fixtureFile = compoundV2PageFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readCompoundV2PageFixture(fixtureFile, wallet) : null;
   if (fixtureFile && !fixture) notFound();
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "compound-v2", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture
       ? {
@@ -92,31 +96,33 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <PositionReadProvider
-        focus={{ source: tail.position }}
-        key={`${wallet}:${grouped ? "rows" : "events"}`}
-        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
-      >
-        <CompoundV2PositionView
-          // Keyed on the wallet so a client-side navigation to another account
-          // remounts with that account's server tail as its initial state.
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider
+          focus={{ source: tail.position }}
           key={`${wallet}:${grouped ? "rows" : "events"}`}
-          wallet={wallet}
-          initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialGrouped={tail.grouped}
-          initialPlace={tail.place}
-          initialDays={tail.days}
-          initialRound={tail.round}
-          tooLong={tail.tooLong}
-          initialPositionsFailed={tail.positionsFailed}
-          fixtureChain={fixture ? fixture.chain : undefined}
-          fixturePrices={fixture?.prices}
-          fixtureLife={fixture?.life}
-        />
-      </PositionReadProvider>
+          read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+        >
+          <CompoundV2PositionView
+            // Keyed on the wallet so a client-side navigation to another account
+            // remounts with that account's server tail as its initial state.
+            key={`${wallet}:${grouped ? "rows" : "events"}`}
+            wallet={wallet}
+            initialPosition={tail.position}
+            initialEvents={tail.events}
+            initialCutoffBlock={tail.cutoffBlock}
+            initialOpening={tail.opening}
+            initialGrouped={tail.grouped}
+            initialPlace={tail.place}
+            initialDays={tail.days}
+            initialRound={tail.round}
+            tooLong={tail.tooLong}
+            initialPositionsFailed={tail.positionsFailed}
+            fixtureChain={fixture ? fixture.chain : undefined}
+            fixturePrices={fixture?.prices}
+            fixtureLife={fixture?.life}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }

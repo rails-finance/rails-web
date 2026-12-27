@@ -90,7 +90,8 @@ import {
 import { sentByOther, type SentFacts } from "@/lib/shared/external-actor";
 import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-context";
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
-import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
+import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind";
+import { useHolderFacts } from "@/components/shared/holder-facts";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { SPINE_DISC } from "@/lib/shared/spine-metrics";
@@ -521,10 +522,13 @@ const CARD_TABS: { key: CardTab; label: string }[] = [
   { key: "figures", label: "Figures" },
 ];
 
+const keyControlled = (k: AddressKind) => k.kind === "account" || k.kind === "delegated";
+
 /** Whether the owner the sender test judges against is a key-controlled
  *  account, read from its code (one cached request per address) only where
  *  the sender alone decides: no caller, and another address sent the
- *  transaction. Undefined until known, which judges nothing. */
+ *  transaction. The page's holder takes the kind the page came with, unasked.
+ *  Undefined until known, which judges nothing. */
 function useOwnerIsAccount(sent: SentFacts | undefined): boolean | undefined {
   const owner = sent?.owner?.toLowerCase();
   const asks =
@@ -536,17 +540,19 @@ function useOwnerIsAccount(sent: SentFacts | undefined): boolean | undefined {
   const chainId = sent?.chainId ?? MAINNET_CHAIN_ID;
   const [kind, setKind] = useState<{ owner: string; account: boolean } | null>(null);
   const fixture = usePageFixture() != null;
+  const given = useHolderFacts(owner, chainId);
   useEffect(() => {
-    if (!asks || !owner) return;
+    if (!asks || !owner || given) return;
     let live = true;
     fetchAddressKind(owner, chainId, fixture).then((k) => {
-      if (live && k) setKind({ owner, account: k.kind === "account" || k.kind === "delegated" });
+      if (live && k) setKind({ owner, account: keyControlled(k) });
     });
     return () => {
       live = false;
     };
-  }, [asks, owner, chainId, fixture]);
+  }, [asks, owner, chainId, fixture, given]);
   if (sent?.ownerIsAccount !== undefined) return sent.ownerIsAccount;
+  if (given) return asks && given.kind ? keyControlled(given.kind) : undefined;
   return kind && kind.owner === owner ? kind.account : undefined;
 }
 

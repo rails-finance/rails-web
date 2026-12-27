@@ -11,6 +11,8 @@ import { resolveSpokeSegment } from "@/lib/aave-v4/spoke-meta";
 import { loadAaveV4SpokeTail } from "@/lib/aave-v4/spoke-position-page-data";
 import { aaveV4PageFixturePath, readAaveV4PageFixture } from "@/lib/aave-v4/position-page-fixture";
 import AaveV4PositionView from "./position-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ spoke: string; wallet: string }>;
@@ -81,6 +83,8 @@ export default async function AaveV4SpokePage({ params, searchParams }: Props) {
 
   // The index head beside the tail: a fixture page states its newest event's
   // block in its place.
+  // The holder's name and kind, read beside the page's reads.
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "aave-v4", sample: fixture });
   const [tail, indexRead] = await Promise.all([
     fixture ?? loadAaveV4SpokeTail(wallet, spokeName),
     fixture ? fixtureRead && ({ kind: "index", ...fixtureRead } as const) : indexReadAt(MAINNET_CHAIN_ID),
@@ -94,24 +98,26 @@ export default async function AaveV4SpokePage({ params, searchParams }: Props) {
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture ? { name: String(sp.fixture) } : null}>
-      <PositionReadProvider focus={{ source: tail.spokePositions }} key={`${spokeSlug}:${wallet}`} read={read}>
-        <AaveV4PositionView
-          // Keyed on the pair so a client-side navigation to another spoke or
-          // account remounts with that position's server tail as its initial state.
-          key={`${spokeSlug}:${wallet}`}
-          wallet={wallet}
-          spokeName={spokeName}
-          spokeSlug={spokeSlug}
-          initialChain={tail.chain}
-          initialEvents={tail.events}
-          initialPositionsFailed={tail.positionsFailed}
-          initialSpokeTotalEvents={tail.spokeTotalEvents}
-          initialLeftOutUnknown={tail.leftOutUnknown}
-          initialServedStatus={tail.servedStatus}
-          fixtureOracle={fixture?.oracle}
-          fixtureSeries={fixture?.series}
-        />
-      </PositionReadProvider>
+      <HolderFactsGate read={holder}>
+        <PositionReadProvider focus={{ source: tail.spokePositions }} key={`${spokeSlug}:${wallet}`} read={read}>
+          <AaveV4PositionView
+            // Keyed on the pair so a client-side navigation to another spoke or
+            // account remounts with that position's server tail as its initial state.
+            key={`${spokeSlug}:${wallet}`}
+            wallet={wallet}
+            spokeName={spokeName}
+            spokeSlug={spokeSlug}
+            initialChain={tail.chain}
+            initialEvents={tail.events}
+            initialPositionsFailed={tail.positionsFailed}
+            initialSpokeTotalEvents={tail.spokeTotalEvents}
+            initialLeftOutUnknown={tail.leftOutUnknown}
+            initialServedStatus={tail.servedStatus}
+            fixtureOracle={fixture?.oracle}
+            fixtureSeries={fixture?.series}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
     </PageFixtureProvider>
   );
 }
