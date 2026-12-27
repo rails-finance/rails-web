@@ -1,0 +1,97 @@
+"use client";
+
+// A Lido stake's overview on the shared first view
+// (components/shared/first-view/): the stake and what it has earned, its two
+// tokens, the share rate and what sits in the withdrawal queue, in ETH. The
+// figures are the stake card's (lido-stake-card.tsx), with their receipts.
+
+import type { ReactNode } from "react";
+import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { firstViewFromCard } from "@/components/shared/first-view/slots";
+import { lidoStakeSlots, type LidoEarned } from "@/components/protocol/lido/lido-stake-card";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { formatDate } from "@/lib/date";
+import { lidoStake } from "@/lib/lido/stake";
+import type { LidoStakeRead } from "@/lib/lido/types";
+import { FIRST_VIEW, num } from "@/lib/lido/words";
+import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+
+// check:prov reads this.
+const PROV_EXEMPT = "drawn through FirstViewWithReceipts, which holds the receipts scope its figures draw in";
+
+/** An amount the headlines or figures state with its receipt, said in the summary. */
+const plain = (x: number): ReactNode => <span data-prov-exempt="">{num(x)}</span>;
+
+export function LidoFirstView({
+  r,
+  earned,
+  transfers,
+  menu,
+}: {
+  r: LidoStakeRead;
+  earned: LidoEarned | null;
+  /** The transfers held and the newest one's time; null where the history was not read. */
+  transfers: { count: number; capped: boolean; last: number } | null;
+  menu: ReactNode;
+}) {
+  const card = lidoStakeSlots(r, earned, transfers);
+  if (card.surface !== "detail") return null;
+  const s = lidoStake(r);
+  const slots = firstViewFromCard(card, {
+    hook: "lido-first-view",
+    noun: POSITION_NOUN.lido,
+    heading: {
+      protocol: { icon: "lido", text: "Lido", label: "Lido", tip: FIRST_VIEW.protocolTip },
+      market: { text: FIRST_VIEW.market, label: FIRST_VIEW.market, tip: FIRST_VIEW.marketTip },
+      // A stake is its wallet's, which the heading above names.
+      id: null,
+      menu,
+    },
+    glance: null,
+    headlines: ["stake", "earned"],
+    figures: ["steth", "wsteth", "rate", "waiting", "claimable"],
+    foot: {
+      readBlock: r.head.block,
+      readAt: r.head.time,
+      prices: { assets: [], reason: ORACLE_USD_REASON.lido, subject: POSITION_NOUN.lido },
+    },
+    map: null,
+  });
+  const values = {
+    stake: plain(s.now.eth),
+    steth: plain(s.now.stethEth),
+    wsteth: plain(s.now.wsteth),
+    earned: earned ? plain(Math.abs(earned.eth)) : null,
+    since: earned?.since != null ? formatDate(earned.since) : null,
+    waiting: plain(s.waitingSteth),
+    claimable: plain(s.claimableEth),
+  };
+  const legs =
+    s.now.stethShares > 0 && s.now.wsteth > 0
+      ? FIRST_VIEW.both
+      : s.now.wsteth > 0
+        ? FIRST_VIEW.wsteth
+        : FIRST_VIEW.steth;
+  const earnedWords = !earned
+    ? ""
+    : earned.since == null
+      ? earned.eth > 0
+        ? FIRST_VIEW.earnedMonth
+        : ""
+      : earned.eth < 0
+        ? FIRST_VIEW.lostLife
+        : FIRST_VIEW.earnedLife;
+  const queue = `${s.waitingSteth > 0 ? FIRST_VIEW.waiting : ""}${s.claimableEth > 0 ? FIRST_VIEW.claimable : ""}`;
+  const words = (s.now.shares > 0 ? FIRST_VIEW.summary : FIRST_VIEW.summaryNone)
+    .replace("{legs}", legs)
+    .replace("{earned}", earnedWords)
+    .replace("{queue}", queue)
+    .trim();
+  const used = Object.fromEntries(Object.entries(values).filter(([k]) => words.includes(`{${k}}`)));
+  return (
+    <FirstViewWithReceipts
+      slots={{ ...slots, summary: fillNodes(words, used as Record<string, ReactNode>, "the Lido overview's summary") }}
+    />
+  );
+}

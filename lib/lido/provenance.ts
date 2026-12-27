@@ -196,6 +196,25 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
   };
 }
 
+/** The stETH waiting, or the ETH ready to claim, over the held requests. */
+export function queueProv(key: "waiting" | "claimable", rows: LidoRequestRow[], r: LidoStakeRead): Provenance {
+  const waiting = key === "waiting";
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    source: { block: r.head.block },
+    summary: waiting
+      ? `Waiting to withdraw. The stETH locked in this wallet's ${n(rows.length)} requests the queue has not finalized at ${at(r.head)}.`
+      : `Ready to claim. The ETH the queue pays for this wallet's ${n(rows.length)} finalized requests at ${at(r.head)}.`,
+    contract: queueC(r),
+    via: headVia(r),
+    formula: waiting
+      ? "Σ amountOfStETH over the requests not finalized"
+      : "Σ getClaimableEther over the finalized requests",
+    inputs: rows.slice(0, 12).map((q) => chain(`request ${q.id}`, fig(waiting ? q.steth : (q.claimable ?? 0)))),
+  };
+}
+
 /** The requests section's finder: the ids the queue holds for the wallet. */
 export function requestsFinderProv(r: LidoStakeRead): Provenance {
   const ever = r.requests.everOwnedCount;

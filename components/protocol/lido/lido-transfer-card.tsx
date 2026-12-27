@@ -9,7 +9,8 @@
 //        amount in its token with its worth in ETH beside it where an oracle
 //        report rates it.
 //   T2 — the amount, the stETH shares it moved where logged, and its worth in
-//        ETH, each with its receipt.
+//        ETH, each with its receipt; the stake before and after it as a sheet
+//        where the page knows what the wallet held (lido-sheet.tsx).
 //   T3 — what the transfer did, and why a share or ETH figure is missing.
 //
 // Spine: the wallet on the left. A token in comes left and a token out goes
@@ -37,7 +38,9 @@ import {
 } from "@/lib/lido/history";
 import { transferProv } from "@/lib/lido/provenance";
 import { lidoTransferBullets } from "@/lib/lido/explainer-clauses";
-import { STETH, WSTETH } from "@/lib/lido/types";
+import type { RowStake } from "@/lib/lido/stake-after";
+import { STETH, WSTETH, type LidoStakeRead } from "@/lib/lido/types";
+import { lidoSheet } from "@/components/protocol/lido/lido-sheet";
 import { HISTORY, num } from "@/lib/lido/words";
 
 const ETH = { symbol: "ETH", address: "0x0000000000000000000000000000000000000000" };
@@ -56,6 +59,7 @@ export function LidoTransferCard({
   row,
   kind,
   read,
+  held,
   id,
   eventNumber,
   isLast,
@@ -64,6 +68,8 @@ export function LidoTransferCard({
   /** The row's kind among its neighbours (lib/lido/history.ts `transferKinds`). */
   kind: LidoTransferKind;
   read: Pick<LidoHistoryRead, "owner" | "checkpoint">;
+  /** What the wallet held around the transfer, and the read it is worked back from. */
+  held?: { stake: RowStake; r: LidoStakeRead };
   id: string;
   eventNumber?: number;
   isLast?: boolean;
@@ -167,6 +173,7 @@ export function LidoTransferCard({
   const spine: SpineColumnProps =
     tokens.length === 0 ? { icon: "no-change", isLast: !!isLast } : { tokens, isLast: !!isLast };
 
+  const sheet = held && lidoSheet({ row, kind, stake: held.stake, read, r: held.r });
   const slots: EventCardSlots = {
     event: {
       id,
@@ -182,6 +189,7 @@ export function LidoTransferCard({
     // A transfer received: the sender acted.
     actor: kind === "received" ? { byOwner: false } : undefined,
     cells: toCells(stats),
+    ...(sheet ? { sheet } : {}),
     ledgers: {
       off: "Lido's transfer cells draw no ledger: no ledger provider is built for them yet.",
       standard: "S129",

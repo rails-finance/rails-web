@@ -1,22 +1,22 @@
 "use client";
 
-// A wallet's Lido stake (U7; rails-ops ui-jobs 570), on the shared position
-// card: the stake in ETH, its stETH and wstETH legs, and the share rate over
+// A wallet's Lido stake (rails-ops ui-jobs 570), as the shared position card's
+// slots, which the page's overview draws from: the stake in ETH, its stETH and wstETH legs, and the share rate over
 // 30 days. Every figure in ETH at Lido's share rate, each with its receipt.
 // The (i) tells this wallet's stake in words; the ? (C4) is "How Lido staking
 // works", the same on every wallet.
 
-import { PositionLinkRow } from "@/components/shared/first-view/menu-rows";
+import { formatDate } from "@/lib/date";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { Prov } from "@/components/shared/provenance";
-import { PositionCard, type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
 import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
 import { PoolReadStamp } from "@/components/protocol/uniswap/uniswap-readout";
 import { lidoStake } from "@/lib/lido/stake";
-import { cardProv, readContracts, type LidoReceiptContext } from "@/lib/lido/provenance";
+import { cardProv, queueProv, readContracts, type LidoReceiptContext } from "@/lib/lido/provenance";
 import type { LidoStakeRead } from "@/lib/lido/types";
-import { CARD_WORDS, LIDO_LEARN_MORE, cardExplainer, num, rateText } from "@/lib/lido/words";
+import { CARD_WORDS, HISTORY, LIDO_LEARN_MORE, WINDOW_NOTE, cardExplainer, num, rateText } from "@/lib/lido/words";
 
 /** Every figure's read stamp on a Lido stake page. */
 export function LidoReadStamp({ c, what }: { c: LidoReceiptContext; what: string }) {
@@ -74,20 +74,53 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
   ];
 }
 
-function slots(r: LidoStakeRead): PositionCardSlots {
+/** What the stake has earned: over its whole history, since its first
+ *  transfer (unix seconds), or over the 30 days between the page's two reads. */
+export interface LidoEarned {
+  eth: number;
+  since: number | null;
+  info: Provenance;
+}
+
+/** The stake's slots, from which the page's overview is built (lido-first-view.tsx). */
+export function lidoStakeSlots(
+  r: LidoStakeRead,
+  earned: LidoEarned | null,
+  transfers: { count: number; capped: boolean; last: number } | null,
+): PositionCardSlots {
   const s = lidoStake(r);
   const c = { s, r };
+  const waits = s.requests.filter((q) => q.state === "waiting");
+  const ready = s.requests.filter((q) => q.state === "claimable");
+  const heads: PositionCardHead[] = [
+    ...lidoStakeHeads(c),
+    {
+      id: "earned",
+      label: earned?.since == null ? CARD_WORDS.earnedMonth : CARD_WORDS.earnedLifeTitle,
+      labelTip: earned?.since == null ? CARD_WORDS.earnedMonthTip : CARD_WORDS.earnedLife(formatDate(earned.since)),
+      tier: "amount",
+      value: earned ? <Prov info={earned.info}>{`${num(earned.eth)} ETH`}</Prov> : "—",
+      ...(earned ? {} : { below: s.windowState === "opened" ? WINDOW_NOTE.opened : WINDOW_NOTE.changed }),
+    },
+  ];
   return {
     readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: s.now.shares === 0 ? { word: CARD_WORDS.closed, tone: "muted", tip: CARD_WORDS.none } : null,
-    heads: lidoStakeHeads(c),
-    counters: null,
+    heads,
+    counters: transfers
+      ? {
+          lastActivityAt: transfers.last,
+          eventCount: transfers.count,
+          eventCountNoun: "transfer",
+          ...(transfers.capped ? { countTip: HISTORY.truncated(transfers.count) } : {}),
+        }
+      : null,
     // The stake's name: the wallet (lib/shared/position-name.ts).
     name: positionName({ noun: POSITION_NOUN.lido, id: r.wallet }),
     menu: {
-      leading: () => <PositionLinkRow pagePath={`/ethereum/lido/${r.wallet.toLowerCase()}`} />,
+      leading: () => null,
       exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     stamp: <LidoReadStamp c={c} what="Every figure on this card" />,
@@ -105,19 +138,30 @@ function slots(r: LidoStakeRead): PositionCardSlots {
       ),
     },
     learnMore: LIDO_LEARN_MORE,
-    panel: [[], []],
+    panel: [
+      [
+        ...(waits.length > 0
+          ? [
+              {
+                id: "waiting",
+                label: CARD_WORDS.waiting,
+                tip: CARD_WORDS.waitingTip,
+                value: <Prov info={queueProv("waiting", waits, r)}>{`${num(s.waitingSteth)} stETH`}</Prov>,
+              },
+            ]
+          : []),
+        ...(ready.length > 0
+          ? [
+              {
+                id: "claimable",
+                label: CARD_WORDS.claimable,
+                tip: CARD_WORDS.claimableTip,
+                value: <Prov info={queueProv("claimable", ready, r)}>{`${num(s.claimableEth)} ETH`}</Prov>,
+              },
+            ]
+          : []),
+      ],
+      [],
+    ],
   };
-}
-
-export function LidoStakeCard({ r }: { r: LidoStakeRead }) {
-  return (
-    <div
-      data-anatomy="U7"
-      data-position-card={r.wallet.toLowerCase()}
-      data-shares-raw={(BigInt(r.now.stethShares) + BigInt(r.now.wstethBalance)).toString()}
-      data-live-block={r.head.block}
-    >
-      <PositionCard slots={slots(r)} />
-    </div>
-  );
 }

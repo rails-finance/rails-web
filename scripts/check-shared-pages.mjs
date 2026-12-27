@@ -156,6 +156,12 @@ const MOVED = {
     fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
     tabs: ["Overview", "Debt", "Risk and limits"],
   },
+  "ethereum/lido/[wallet]": {
+    file: "components/protocol/lido/position-page.tsx",
+    component: "LidoPositionPage",
+    fixture: "/ethereum/lido/0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d?fixture=sample",
+    tabs: [],
+  },
   "ethereum/lido-lend/[positionId]": {
     file: "components/protocol/lido-lend/position-page.tsx",
     component: "LidoLendPositionPage",
@@ -192,7 +198,6 @@ const NOT_YET = [
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
-  "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",

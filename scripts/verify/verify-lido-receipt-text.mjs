@@ -7,7 +7,7 @@
 // leaves the one derived row "worth in ETH (wei)".
 //
 // The receipts are read on the wallet page, in each row's card
-// (`[data-event-id="<tx>:<token>:<n>"]`): the inspector does not arm on Lido's
+// (`[data-event-id="<token>-<block>-<txIndex>-<logIndex>"]`): the inspector does not arm on Lido's
 // event page (lib/shared/prov-preference-off.ts).
 //
 // §1 opens the sample fixture's wallet page (`?fixture=sample`, nothing read
@@ -38,8 +38,9 @@ const FORMULA = "shares × postTotalPooledEther ÷ postTotalShares";
 const { check, skip, end } = tally();
 
 const digits = (s) => s.replace(/[\s,]/g, "");
-/** A row's card on the wallet page: its id is the transaction, the token and its place. */
-const card = (page, row) => page.locator(`[data-event-id^="${row.txHash}:${row.token}:"]`).first();
+/** A row's card on the wallet page, by its event id. */
+const card = (page, row) =>
+  page.locator(`[data-event-id="${row.token}-${row.block}-${row.txIndex}-${row.logIndex}"]`).first();
 
 /** The text of the receipt in `scope` whose summary opens "Worth in ETH", or null. */
 async function worthReceipt(scope) {

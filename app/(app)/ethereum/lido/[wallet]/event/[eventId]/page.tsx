@@ -1,9 +1,10 @@
-// One transfer of a Lido wallet's history (components/protocol/lido/lido-event-page.tsx);
+// One transfer of a Lido wallet's history: the wallet's page with that transfer chosen
+// (components/protocol/lido/lido-stake-page.tsx; lib/shared/event-landing.ts);
 // `?fixture=sample` reads the fixture (lib/lido/history-fixture.ts).
 
 import type { Metadata } from "next";
 import { decodeEventId, eventMetadata } from "@/lib/shared/page-metadata";
-import { LidoEventPage, loadLidoEvent } from "@/components/protocol/lido/lido-event-page";
+import { LidoStakePage, loadLidoEvent } from "@/components/protocol/lido/lido-stake-page";
 import { lidoEventPageDescription, lidoEventPageTitle, lidoEventHref } from "@/lib/lido/explorer";
 import { eventRowId, transferKind, transferKinds } from "@/lib/lido/history";
 
@@ -22,15 +23,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const fixture = one(((await searchParams) ?? {}).fixture);
   const load = await loadLidoEvent(wallet, eventId, fixture);
   const ok = load.kind === "ok" ? load : null;
-  const at = ok ? ok.read.rows.findIndex((r) => eventRowId(r) === ok.id) : -1;
-  const row = ok && at >= 0 ? ok.read.rows[at] : null;
-  // The page's rule: a lone row's kind is read alone (lido-history.tsx).
-  const kind = ok && row ? (ok.place === "unplaced" ? transferKind(row) : transferKinds(ok.read.rows)[at]) : null;
+  const row = ok?.row ?? null;
+  // A row the list does not hold has no neighbours, so its kind is read alone.
+  const kind = ok && row ? (ok.listed ? transferKinds(ok.rows)[ok.at] : transferKind(row)) : null;
   const w = wallet.toLowerCase();
   return eventMetadata({
     session: "lido",
     subject: /^0x[0-9a-f]{40}$/.test(w) ? short(w) : w,
-    canonicalPath: lidoEventHref(w, ok?.id ?? decodeEventId(eventId)),
+    canonicalPath: lidoEventHref(w, row ? eventRowId(row) : decodeEventId(eventId)),
     event: row && kind ? { actionLabel: lidoEventPageTitle(row, kind), timestamp: row.time } : null,
     description: row ? lidoEventPageDescription(w, row.time) : undefined,
     image: "explorer",
@@ -40,5 +40,5 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function Page({ params, searchParams }: Props) {
   const { wallet, eventId } = await params;
   const fixture = one(((await searchParams) ?? {}).fixture);
-  return <LidoEventPage wallet={wallet} eventId={eventId} fixture={fixture} />;
+  return <LidoStakePage wallet={wallet} eventId={eventId} fixture={fixture} />;
 }

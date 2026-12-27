@@ -65,6 +65,19 @@ export const CARD_WORDS = {
     "The ETH one stETH share is worth. It moves at each oracle report, about once a day: normally up, and down after slashing or penalties.",
   none: "This wallet holds no stETH or wstETH now.",
   closed: "Closed",
+  open: "Open",
+  earned: "Earned",
+  earnedLife: (since: string) =>
+    `What the stake has earned since the wallet's first transfer, ${since}: the stake now and what left, less what came in, each at the share rate when it moved. It is in ETH, so ETH's dollar price is outside it.`,
+  earnedLifeTitle: "Earned so far",
+  earnedMonth: "Earned over 30 days",
+  earnedMonthTip:
+    "The rise in the ETH the wallet's shares are worth since 30 days ago. Its history is not held whole here, so what it earned before is not stated.",
+  waiting: "Waiting to withdraw",
+  waitingTip:
+    "stETH in this wallet's withdrawal requests that Lido has not finalized yet. It left the stake when each request was made.",
+  claimable: "Ready to claim",
+  claimableTip: "ETH in finalized requests, which the wallet claims with a transaction.",
   sharesSub: (shares: number) => `${num(shares)} shares`,
   wstethSub: (eth: number) => `worth ${num(eth)} ETH`,
   rateSub: (s: LidoStake) => `${pct(s.rateGrowth, 3)} over 30 days`,
@@ -226,6 +239,8 @@ export const REQUESTS = {
         : null,
   /** The requests the wallet owned and no longer holds, read from the index. */
   formerTitle: "No longer in this wallet",
+  all: (n: number) => `Show all ${n.toLocaleString("en-US")}`,
+  fewer: "Show fewer",
   formerTruncated: (count: number, held: number, former: number) => {
     const shown = [
       held > 0 ? `the ${held} it owns now` : null,
@@ -418,11 +433,12 @@ export const LIDO_LEARN_MORE: LearnMoreContent = {
 
 /** The wallet's history (lib/lido/history.ts, components/protocol/lido/lido-history.tsx). */
 export const HISTORY = {
-  title: "History",
+  hidden: "This wallet's transfers are not shown here yet.",
+  /** On the page of an event older than the capped list. */
+  older: "The transfer this address names is older, and stands at the end.",
   /** Over a fixture's page (lib/lido/history-fixture.ts). */
   fixture: "Fixture data: this wallet is made up, to show its history before Rails serves Lido's.",
   /** The toolbar's leading words. */
-  leading: "stETH and wstETH transfers",
   empty: "No stETH or wstETH transfer names this wallet.",
   incomplete: "Rails is still indexing Lido, so this wallet's history is not shown yet.",
   truncated: (shown: number) => `This list holds this wallet's newest ${shown.toLocaleString("en-US")} transfers.`,
@@ -453,4 +469,66 @@ export const HISTORY = {
   } as const,
   worth: "worth",
   cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },
+};
+
+/** The overview (components/protocol/lido/lido-first-view.tsx). */
+export const FIRST_VIEW = {
+  protocolTip:
+    "Lido stakes ether on Ethereum's validators and gives each depositor stETH, a token whose balance tracks their stake.",
+  market: "Stake",
+  marketTip: "A wallet's stETH and wstETH together. One wstETH is one stETH share.",
+  summary: "This wallet has {stake} ETH staked with Lido{legs}. {earned}{queue}",
+  summaryNone: "This wallet holds no stETH or wstETH now. {earned}{queue}",
+  both: ", as {steth} stETH and {wsteth} wstETH",
+  steth: ", all as stETH",
+  wsteth: ", all as {wsteth} wstETH",
+  earnedLife: "It has earned {earned} ETH since {since}.",
+  lostLife: "It is worth {earned} ETH less than what went in since {since}.",
+  earnedMonth: "Its shares earned {earned} ETH over the last 30 days.",
+  waiting: " Another {waiting} stETH waits in Lido's withdrawal queue.",
+  claimable: " {claimable} ETH is ready to claim.",
+};
+
+/** A transfer's Figures (components/protocol/lido/lido-sheet.tsx). */
+export const SHEET = {
+  side: "Stake",
+  rewards: "Rewards since last event",
+  shares: "Shares",
+  sharesHeld: "Shares held after",
+  rate: "Share rate",
+  moved: (kind: string, symbol: string) => `${symbol} ${kind}`,
+  worth: "Worth in ETH",
+  tips: {
+    last: "The ETH the stake was worth after the wallet's previous transfer, at the share rate then.",
+    rewards:
+      "How the ETH the shares are worth moved between the two transfers, as oracle reports moved the share rate.",
+    before: "The ETH the stake was worth just before this transaction, at its share rate.",
+    moved: "What this transfer moved, from the token's Transfer log.",
+    worth: "The transfer's shares in ETH, at the last oracle report by its block.",
+    total:
+      "The wallet's stETH and wstETH after this transaction, in ETH at its share rate. Worked back from the stake now through each transfer since.",
+    sharesHeld: "The stETH shares and wstETH the wallet held after this transaction. One wstETH is one share.",
+    rate: "The ETH one stETH share was worth at the last oracle report by this block.",
+  },
+};
+
+/** The Chart tab (lib/lido/flows.ts). */
+export const FLOWS = {
+  held: "Still staked",
+  rewards: "Staking rewards",
+  opening: "Held when this list starts",
+  staked: "Staked",
+  received: "Received",
+  queued: "Sent to the withdrawal queue",
+  sent: "Sent",
+  basis:
+    "Every figure is in ETH at Lido's share rate, wstETH counted as the stETH it unwraps to. Wrapping and unwrapping move nothing.",
+  heldBasis: "the shares held after the last transfer by then, at the latest share rate read by then.",
+  carried:
+    "the share rate is known here at this wallet's transfers, 30 days ago and now, so a day between keeps the last one.",
+  unread: "Its shares then are not known: stETH logged no shares before 28 May 2022.",
+  unmet:
+    "This wallet's transfers do not yet add up to the stake it holds now, so the chart is not drawn. A transfer in the last few minutes may still be on its way.",
+  unmetCapped:
+    "This list holds the wallet's newest 500 transfers and does not reach back 30 days, so what it held after each is not known and the chart is not drawn.",
 };
