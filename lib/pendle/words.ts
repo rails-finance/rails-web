@@ -13,6 +13,8 @@ export const PENDLE_WORDS = {
     "Pendle's docs: the fixed APY a trade effectively returns, after price impact and swap fees. Here, each PT buy's rate, weighted by the PT bought.",
   tradeApyTip: "Pendle's docs: the fixed APY this trade effectively returns, after price impact and swap fees.",
   noPtHeld: "no PT held",
+  /** An Effective Fixed APY over the bound in rules.ts `fixedApyWithheld`. */
+  fixedApyOver: "over 10,000%",
   /** P3: the token a market splits; "YT" alone is the Yield Token. */
   yieldBearingToken: "Yield-bearing token",
   /** P6: the docs' consumer pages call a YT's earnings yield. */

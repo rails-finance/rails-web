@@ -17,7 +17,7 @@ import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { PendleReadNotice } from "@/components/protocol/pendle/pendle-read-notice";
 import { SyZeroApy, UnderlyingLabel, positionClosed } from "@/components/protocol/pendle/pendle-position-card";
-import { assetValues, ptHolding, syRateZero } from "@/lib/pendle/rules";
+import { assetValues, fixedApyWithheld, ptHolding, syRateZero } from "@/lib/pendle/rules";
 import {
   PENDLE_CHAIN_ID,
   amountText,
@@ -78,7 +78,11 @@ function ListingCard({ p, w }: { p: PendlePosition; w: PendleWalletPositions }) 
         id: "entry-apy",
         label: PENDLE_WORDS.effectiveFixedApy,
         value:
-          p.apy.entry.ptWeighted == null || ptHolding(p) !== "held" ? null : (
+          p.apy.entry.ptWeighted == null || ptHolding(p) !== "held" ? null : fixedApyWithheld(
+              p.apy.entry.ptWeighted,
+            ) ? (
+            `— ${PENDLE_WORDS.fixedApyOver}`
+          ) : (
             <Prov info={entryApyProv(p.apy.entry.buys, p.apy.entry.unpriced)} value={p.apy.entry.ptWeighted.toFixed(6)}>
               {apyText(p.apy.entry.ptWeighted)}
             </Prov>

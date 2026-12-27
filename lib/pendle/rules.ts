@@ -68,3 +68,10 @@ export function emptyPool(
     return false;
   }
 }
+
+/** The largest Effective Fixed APY stated, a fraction: 10,000%. A PT bought for almost nothing, as in a
+ *  drained market, raises its ratio to a year and gives a number with no meaning. */
+const FIXED_APY_MAX = 100;
+
+/** Whether an Effective Fixed APY is withheld: over the bound, or not a finite number. */
+export const fixedApyWithheld = (apy: number): boolean => !Number.isFinite(apy) || apy > FIXED_APY_MAX;

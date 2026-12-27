@@ -32,6 +32,7 @@ import {
   units,
 } from "@/lib/pendle/format";
 import { eventAssetProv, legProv, tradeApyProv } from "@/lib/pendle/provenance";
+import { fixedApyWithheld } from "@/lib/pendle/rules";
 import { PENDLE_WORDS } from "@/lib/pendle/words";
 import type {
   PendleMarketTokens,
@@ -161,7 +162,9 @@ export function PendleEventCard({
       key: "apy",
       label: PENDLE_WORDS.effectiveFixedApy,
       changed: false,
-      value: { after: { text: apyText(row.impliedApy), info: tradeApyProv(row), value: row.impliedApy.toFixed(6) } },
+      value: fixedApyWithheld(row.impliedApy)
+        ? { none: `— ${PENDLE_WORDS.fixedApyOver}` }
+        : { after: { text: apyText(row.impliedApy), info: tradeApyProv(row), value: row.impliedApy.toFixed(6) } },
     });
   const router = ROUTER_NAME[row.router];
   cells.push({
@@ -272,7 +275,14 @@ export function PendleEventCard({
           )}
           {row.impliedApy != null && (
             <li>
-              The PT in this trade was priced at an Effective Fixed APY of {apyText(row.impliedApy)}.{" "}
+              {fixedApyWithheld(row.impliedApy) ? (
+                <>
+                  The PT in this trade cost almost nothing, so its Effective Fixed APY is {PENDLE_WORDS.fixedApyOver}{" "}
+                  and is not stated.
+                </>
+              ) : (
+                <>The PT in this trade was priced at an Effective Fixed APY of {apyText(row.impliedApy)}.</>
+              )}{" "}
               {PENDLE_WORDS.tradeApyTip}
             </li>
           )}

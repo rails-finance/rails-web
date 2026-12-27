@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyPool, ptHolding } from "../../lib/pendle/rules.ts";
+import { emptyPool, fixedApyWithheld, ptHolding } from "../../lib/pendle/rules.ts";
 
 test("a PT balance of 0 reads as none held", () => {
   assert.equal(ptHolding({ balances: { pt: "0", yt: "5", lp: null } }), "none");
@@ -87,4 +87,10 @@ test("with the SY above 0, the backend's values stand", () => {
     value: { asset },
   };
   assert.equal(assetValues(p), asset);
+});
+
+// ui-jobs 755: buys after the sBOLD drain paid about 7e-9 BOLD for 553k PT.
+test("an Effective Fixed APY over 10,000%, or not finite, is withheld", () => {
+  for (const apy of [2.897138526530096e84, 100.01, Infinity, NaN]) assert.equal(fixedApyWithheld(apy), true, `${apy}`);
+  for (const apy of [100, 0.081, 0, -0.2]) assert.equal(fixedApyWithheld(apy), false, `${apy}`);
 });
