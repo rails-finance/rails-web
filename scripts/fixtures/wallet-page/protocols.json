@@ -68,8 +68,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
               "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -963,8 +963,8 @@
             "txCount": 21,
             "priceByAddress": {
               "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -1382,6 +1382,136 @@
           "closedAt": 1763841578,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "dolomite",
+        "familyName": "Dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "status": "open",
+        "card": {
+          "kind": "dolomite",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "ceth",
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "amount": 22,
+                "current": 22,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "marketId": 1
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 3100,
+                "current": 3100,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "marketId": 1
+              }
+            ],
+            "borrows": [
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 28800,
+                "current": 28800,
+                "tokens": true,
+                "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "marketId": 1,
+                "rateBlock": 26723900
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "accountNumber": "0",
+            "accountLabel": "Account 0"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 75700,
+        "debtUsd": 28800,
+        "usdSource": "Dolomite's getMarketPrice at the head block",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "dolomite",
+        "familyName": "Dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "status": "open",
+        "card": {
+          "kind": "dolomite",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "wsteth",
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "amount": 6,
+                "current": 6,
+                "tokens": true,
+                "rateBlock": 26723900,
+                "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "marketId": 1
+              }
+            ],
+            "borrows": [],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 1,
+            "borrowCount": 0,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "accountNumber": "87142273507301491546594869769469556221191943811042234974226220181932990285269",
+            "accountLabel": "Account 871422"
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 24360,
+        "debtUsd": 0,
+        "usdSource": "Dolomite's getMarketPrice at the head block",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
       }
     ],
     "families": [
@@ -1464,9 +1594,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "dolomite",
+        "name": "Dolomite",
+        "chain": 1,
+        "positions": 2,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 23,
+    "total": 25,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -1517,6 +1657,12 @@
         "slug": "makerdao",
         "name": "MakerDAO",
         "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "dolomite",
+        "name": "Dolomite",
+        "positions": 2,
         "testnet": false
       }
     ],
@@ -1702,6 +1848,20 @@
         "status": "closed",
         "href": "/ethereum/makerdao/18222",
         "market": "WBTC-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0",
+        "status": "open",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-0"
+      },
+      {
+        "chain": "ethereum",
+        "family": "dolomite",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269",
+        "status": "open",
+        "href": "/ethereum/dolomite/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a-87142273507301491546594869769469556221191943811042234974226220181932990285269"
       }
     ]
   },

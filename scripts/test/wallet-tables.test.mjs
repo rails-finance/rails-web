@@ -119,6 +119,7 @@ const EXPECTED = {
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
   ],
+  dolomite: [table("dolomite", false, ["≈ $75.7K", "≈ $28.8K", "", "Open"], ["≈ $24.4K", "", "", "Open"])],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {
