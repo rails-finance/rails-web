@@ -124,6 +124,37 @@ test("the request past the limit is not sent, and a new view starts a new count"
   }
 });
 
+test("a load counts once where the page it leaves states its address again before it lands", async (t) => {
+  const site = await serve(t, (req, res) => {
+    res.setHeader("content-type", "text/html");
+    const page = () => res.end(`<script>setInterval(() => history.replaceState(null, "", location.href), 20)</script>`);
+    if (req.url === "/first") page();
+    else setTimeout(page, 250);
+  });
+  host.treatAsOursForTest(new URL(site.origin).host);
+  const dir = mkdtempSync(path.join(os.tmpdir(), "views-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, "views.jsonl");
+  const { chromium: plain } = await import("playwright");
+  const browser = await plain.launch();
+  t.after(() => browser.close());
+  const ctx = await browser.newContext();
+  await watchContext(ctx, { api: 30, loads: Infinity, log });
+  const page = await ctx.newPage();
+  for (const at of ["/first", "/second", "/first"]) await page.goto(site.origin + at);
+  // Once landed, a move back to the page it left is a view of its own.
+  await page.evaluate(() => history.pushState(null, "", "/second"));
+  await page.waitForTimeout(100);
+  await ctx.close();
+  assert.deepEqual(
+    readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l).view),
+    ["/first", "/second", "/first", "/second"],
+  );
+});
+
 test("a script's own route is held to the limit, and an answer it makes up is not counted", async (t) => {
   const site = await serve(t, asking(4));
   host.treatAsOursForTest(new URL(site.origin).host);
