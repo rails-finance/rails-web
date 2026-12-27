@@ -36,7 +36,8 @@ const status = Number(process.argv[2]);
 for (const k of Object.keys(process.env)) if (/_URL$|RPC|_KEY$|_TOKEN$/.test(k)) delete process.env[k];
 for (const k of ["RAILS_API_URL", "ALCHEMY_URL", "ENS_RPC_URL"]) process.env[k] = "http://127.0.0.1:1";
 // At 200 the body is an empty list of the markets created since the census.
-const body = status === 200 ? '{"markets":[],"indexedTo":null}' : "{}";
+// API_BODY answers every read in its place.
+const body = process.env.API_BODY ?? (status === 200 ? '{"markets":[],"indexedTo":null}' : "{}");
 let asked = [];
 let kind = null;
 globalThis.fetch = async (url, init) => {
@@ -69,6 +70,7 @@ async function server(node) {
 }
 
 const out = [];
+// A route is under /ethereum, or whole where it starts with a slash.
 for (const [route, params, query = {}] of JSON.parse(process.argv[3])) {
   asked = [];
   const requests = asked;
@@ -76,7 +78,7 @@ for (const [route, params, query = {}] of JSON.parse(process.argv[3])) {
   kind = null;
   const did = (what) => out.push([route, what, requests, kind]);
   try {
-    const page = await import(path.join(REPO, "app/(app)/ethereum", route, "page.tsx"));
+    const page = await import(path.join(REPO, "app/(app)", route.startsWith("/") ? "" : "ethereum", route, "page.tsx"));
     const drawn = await page.default({ params: Promise.resolve(params), searchParams: Promise.resolve(query) });
     await server(drawn);
     did("page");

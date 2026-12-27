@@ -58,14 +58,20 @@ export type AddressKind =
       block: number;
     };
 
+const KIND_CHAINS: readonly number[] = [1, 4663, 8453, 42161] satisfies ChainId[];
+
+/** Whether an account's kind is read on this chain: the production chains. A
+ *  testnet address states nothing. The browser's read, its route and the
+ *  page's own lookups (holder-facts-server.ts) all ask here. */
+export const readsKindOn = (chainId: number): boolean => KIND_CHAINS.includes(chainId);
+
 const cache = new Map<string, Promise<AddressKind | null>>();
 
 /** What `address` is on `chainId`, or null. On a fixture page (`fixture`,
  *  components/shared/page-fixture.tsx) the address is made up: null, and no
  *  request. */
 export function fetchAddressKind(address: string, chainId: ChainId, fixture = false): Promise<AddressKind | null> {
-  // The route reads the production chains; a testnet address states nothing.
-  if (fixture || ![1, 4663, 8453, 42161].includes(chainId)) return Promise.resolve(null);
+  if (fixture || !readsKindOn(chainId)) return Promise.resolve(null);
   const key = `${chainId}:${address.toLowerCase()}`;
   let p = cache.get(key);
   if (!p) {

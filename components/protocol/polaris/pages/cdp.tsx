@@ -12,6 +12,9 @@ import { polarisSummaryFromEvents } from "@/lib/polaris/summary-from-events";
 import { AimGate } from "@/components/shared/aim-gate";
 import { polarisMarketKeys } from "@/lib/polaris/focus-keys";
 import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { foundPosition } from "@/lib/shared/holder-facts";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { openPage } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
@@ -92,7 +95,12 @@ export const cdpPage = (record: PolarisDeployment | null) =>
 
       // The index lane only. The chain lane — the CDP's own getters at head, and
       // this page's primary truth — stays in the client half; see the loader.
-      const tail = await loadPolarisPositionTail(d, market, id);
+      const tailRead = loadPolarisPositionTail(d, market, id);
+      const holder = startHolderFacts(() => tailRead.then((t) => t.position?.owner), POLARIS_CHAIN_ID, {
+        explorer: d.session,
+        sample: null,
+      });
+      const tail = await tailRead;
 
       // A number nobody ever minted on this market. Only the index ANSWERING with
       // nothing, confirmed against head state, reaches this — a backend that
@@ -109,14 +117,16 @@ export const cdpPage = (record: PolarisDeployment | null) =>
       // market's stablecoin nor pETH is in focus; its events' addresses draw this page.
       return (
         <AimGate keys={polarisMarketKeys(d, market)} chain={POLARIS_CHAIN_ID} what="This Polaris position">
-          <CdpPage
-            key={`${market}:${id}`}
-            market={market}
-            cdpId={id}
-            initialSummary={tail.position}
-            initialEvents={tail.events}
-            initialPositionsFailed={tail.positionsFailed}
-          />
+          <HolderFactsGate read={holder} found={foundPosition(tail)}>
+            <CdpPage
+              key={`${market}:${id}`}
+              market={market}
+              cdpId={id}
+              initialSummary={tail.position}
+              initialEvents={tail.events}
+              initialPositionsFailed={tail.positionsFailed}
+            />
+          </HolderFactsGate>
         </AimGate>
       );
     }

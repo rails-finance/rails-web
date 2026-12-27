@@ -13,6 +13,8 @@ import { polarisMarketKeys } from "@/lib/polaris/focus-keys";
 import { polarisDepositHref } from "@/lib/polaris/routes";
 import { loadPolarisDeposit } from "@/lib/polaris/sp-loan-page-data";
 import DepositView from "@/app/(app)/sepolia/polaris/stability-pool/[market]/[id]/deposit-view";
+import { startHolderFacts } from "@/lib/shared/holder-facts-server";
+import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { openPage } from "./open-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
@@ -44,11 +46,19 @@ export const depositPage = (record: PolarisDeployment | null) =>
       const market = normalizeMarket(rawMarket);
       const id = normalizeCdpId(rawId);
       if (!market || !id) notFound();
-      const initial = await loadPolarisDeposit(d, market, id);
+      const read = loadPolarisDeposit(d, market, id);
+      const holder = startHolderFacts(
+        () => read.then((r) => (r === "missing" ? null : r?.position?.holder)),
+        POLARIS_CHAIN_ID,
+        { explorer: d.session, sample: null },
+      );
+      const initial = await read;
       if (initial === "missing") notFound();
       return (
         <AimGate keys={polarisMarketKeys(d, market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">
-          <DepositView key={`${market}:${id}`} market={market} tokenId={id} initial={initial} />
+          <HolderFactsGate read={holder} found={initial?.position != null}>
+            <DepositView key={`${market}:${id}`} market={market} tokenId={id} initial={initial} />
+          </HolderFactsGate>
         </AimGate>
       );
     }
