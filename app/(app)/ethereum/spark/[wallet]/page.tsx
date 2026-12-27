@@ -15,6 +15,7 @@ import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { aaveFamilySeed, NO_PLACE } from "@/lib/aave-v3/family-place";
 import SparkPositionDetail from "./position-view";
 import { fullMapShown } from "@/lib/shared/position-maps";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -109,7 +110,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
           : null
       }
     >
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${wallet}:${grouped ? "rows" : "events"}`}

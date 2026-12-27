@@ -17,6 +17,7 @@ import {
 } from "@/lib/compound-v2/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import CompoundV2PositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -96,7 +97,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${wallet}:${grouped ? "rows" : "events"}`}

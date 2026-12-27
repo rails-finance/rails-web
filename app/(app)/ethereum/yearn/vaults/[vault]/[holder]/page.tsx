@@ -389,7 +389,7 @@ export default async function YearnVaultHoldingPage({ params }: Props) {
   ];
 
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found={(data.holder?.shares.raw ?? "0") !== "0"}>
       <FocusSourceGate source={data.vault} chain={1} what="This vault">
         <div className="min-h-screen">
           <div className="py-8">

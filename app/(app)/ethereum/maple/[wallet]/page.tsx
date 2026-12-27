@@ -9,6 +9,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { getCcipEscrow } from "@/lib/shared/known-infrastructure";
 import { loadMaplePositionTail } from "@/lib/maple/position-page-data";
 import MaplePositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -62,7 +63,7 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
   const read = tail?.position ? (poolRead ?? indexRead) : null;
 
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={tail == null || foundPosition(tail)}>
       <PositionReadProvider
         focus={{ source: tail?.position }}
         key={`${wallet}:${grouped ? "rows" : "events"}`}

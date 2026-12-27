@@ -139,7 +139,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
           : null
       }
     >
-      <HolderFactsGate read={facts}>
+      <HolderFactsGate read={facts} found>
         <PositionReadProvider
           focus={{ source: tail.trove }}
           key={`${collateralType}:${troveId}`}

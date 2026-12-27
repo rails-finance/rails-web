@@ -24,9 +24,12 @@ const STAND_IN = {
   "next/headers": { headers, cookies: async () => new Map() },
 };
 const load = Module._load;
-// `after` needs a request too: what a page leaves running is not waited for here.
+// `after` needs a request too: what a page hands it runs once the page is drawn.
+let afterwards = [];
 Module._load = (id, ...rest) =>
-  id === "next/server" ? { ...load(id, ...rest), after: () => {} } : (STAND_IN[id] ?? load(id, ...rest));
+  id === "next/server"
+    ? { ...load(id, ...rest), after: (task) => void afterwards.push(task) }
+    : (STAND_IN[id] ?? load(id, ...rest));
 
 const status = Number(process.argv[2]);
 // No read leaves this process, whatever the environment names.
@@ -37,6 +40,16 @@ const body = status === 200 ? '{"markets":[],"indexedTo":null}' : "{}";
 let asked = [];
 globalThis.fetch = async (url, init) => {
   const { method = "GET", body: sent } = url instanceof Request ? url : (init ?? {});
+  // CHAIN_ANSWERS=1: a chain whose addresses hold no code, and which refuses every call.
+  if (process.env.CHAIN_ANSWERS === "1" && typeof sent === "string" && sent.includes('"jsonrpc"')) {
+    const one = ({ id, method: m }) => {
+      asked.push(`rpc ${m}`);
+      const result = { eth_chainId: "0x1", eth_blockNumber: "0x64", eth_getCode: "0x" }[m];
+      return { jsonrpc: "2.0", id, ...(result ? { result } : { error: { code: -32603, message: "refused" } }) };
+    };
+    const calls = JSON.parse(sent);
+    return Response.json(Array.isArray(calls) ? calls.map(one) : one(calls));
+  }
   asked.push(`${method} ${url instanceof Request ? url.url : url}${typeof sent === "string" ? ` ${sent}` : ""}`);
   return new Response(body, { status, headers: { "content-type": "application/json" } });
 };
@@ -56,6 +69,7 @@ const out = [];
 for (const [route, params, query = {}] of JSON.parse(process.argv[3])) {
   asked = [];
   const requests = asked;
+  afterwards = [];
   const did = (what) => out.push([route, what, requests]);
   try {
     const page = await import(path.join(REPO, "app/(app)/ethereum", route, "page.tsx"));
@@ -66,6 +80,7 @@ for (const [route, params, query = {}] of JSON.parse(process.argv[3])) {
     const digest = String(e?.digest ?? "");
     did(digest.includes("404") ? "not found" : digest || `threw: ${e?.message}`);
   }
+  await Promise.all(afterwards.map((task) => (typeof task === "function" ? task() : task)));
   // A read the page started and left running.
   await new Promise((r) => setTimeout(r, 20));
 }

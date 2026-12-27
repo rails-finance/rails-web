@@ -10,6 +10,7 @@ import { accountNumberId, dolomiteNameParts, normalizeAccountNumber } from "@/li
 import { loadDolomitePositionTail } from "@/lib/dolomite/position-page-data";
 import { dolomitePageFixturePath, readDolomitePageFixture } from "@/lib/dolomite/position-page-fixture";
 import DolomitePositionView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -77,7 +78,7 @@ export default async function DolomitePositionPage({ params, searchParams }: Pro
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).
     <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
-      <HolderFactsGate read={holder}>
+      <HolderFactsGate read={holder} found={foundPosition(tail)}>
         <PositionReadProvider
           focus={{ source: tail.position }}
           key={`${owner}:${accountNumber}`}

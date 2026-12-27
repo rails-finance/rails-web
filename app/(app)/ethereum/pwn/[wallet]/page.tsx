@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadPwnPositionTail } from "@/lib/pwn/position-page-data";
 import PwnLoanView from "./position-view";
+import { foundPosition } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -56,7 +57,7 @@ export default async function PwnLoanPage({ params, searchParams }: Props) {
   const [tail, read] = await Promise.all([loadPwnPositionTail(wallet), indexReadAt(MAINNET_CHAIN_ID)]);
 
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={foundPosition(tail)}>
       <PositionReadProvider focus={{ source: tail.summaries }} key={wallet} read={tail.summaries ? read : null}>
         <PwnLoanView
           // Keyed on the wallet so a client-side navigation to another party

@@ -8,11 +8,15 @@ import { HolderFactsProvider } from "@/components/shared/holder-facts";
 
 export async function HolderFactsGate({
   read,
+  found,
   children,
 }: {
   /** Null on a fixture page, whose address is made up. */
   read: HolderFactsRead | null;
+  /** Whether the page's reads found its position: only then is the chain asked
+   *  about its holder, and the answer stored. */
+  found: boolean;
   children: ReactNode;
 }) {
-  return <HolderFactsProvider value={(await read?.settle()) ?? null}>{children}</HolderFactsProvider>;
+  return <HolderFactsProvider value={(await read?.settle(found)) ?? null}>{children}</HolderFactsProvider>;
 }

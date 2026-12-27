@@ -57,7 +57,7 @@ export default async function PendlePositionPage({ params }: Props) {
   if (!read.ok) return <PendleWalletView wallet={wallet} data={null} failure={read} />;
   if (!read.data.positions.some((p) => p.tokens.market.address === market)) notFound();
   return (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <PendlePositionView key={`${wallet}:${market}`} data={read.data} market={market} />
     </HolderFactsGate>
   );

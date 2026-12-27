@@ -145,10 +145,10 @@ export async function UniswapPositionPage({
   const r = answer.data;
   const p = poolPosition(r, protocol);
   const title = POSITION_PAGE.title(p);
-  const facts = startHolderFacts(p.holder, chainId, { explorer: session, sample: null });
+  const facts = startHolderFacts(() => p.holder, chainId, { explorer: session, sample: null });
   const holderHref = `${home}/${p.holder.toLowerCase()}`;
   const page = (
-    <HolderFactsGate read={facts}>
+    <HolderFactsGate read={facts} found>
       <div className="min-h-screen">
         <div className="py-8">
           <header className="mb-5" data-skel-section="page-header">

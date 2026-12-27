@@ -132,7 +132,7 @@ export async function ForkSpDepositPage({ fork, params }: SpDepositParams & { fo
   // Under Focus the deposit is the fork's stablecoin and its branch's collateral.
   const keys = [assetKey(dep.chainId, dep.stable.address), assetKey(dep.chainId, pool.collateralAddr)];
   return (
-    <HolderFactsGate read={holder}>
+    <HolderFactsGate read={holder} found={initial != null}>
       <AimGate keys={keys} chain={dep.chainId} what={`This ${dep.name} deposit`}>
         <SpDepositPage
           key={`${pool.symbol}:${depositor}`}
