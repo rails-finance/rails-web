@@ -113,7 +113,12 @@ export default async function WalletPage({ params, searchParams }: Props) {
   if (fixtureFile && !fixture) notFound();
   if (fixture)
     return (
-      <PageFixtureProvider value={{ name: sp.get("fixture") ?? "", elsewhere: fixture.elsewhere }}>
+      <PageFixtureProvider
+        value={{
+          name: sp.get("fixture") ?? "",
+          elsewhere: { ...fixture.elsewhere, notRead: walletUnreadExplorers(address) },
+        }}
+      >
         <WalletView
           address={address}
           ensName={fixture.ensName}

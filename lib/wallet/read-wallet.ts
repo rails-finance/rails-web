@@ -72,6 +72,7 @@ import { SP_DEPLOYMENTS } from "@/lib/liquity-v2/sp-deployment";
 import { countedRow, withBudget, type WalletSummaryAnswer, type WalletSummaryRow } from "@/lib/wallet/summary-row";
 import type { HeadRead, WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
 import {
+  isVaultRoot,
   VAULT_SHARES_FAMILY,
   vaultRootOfCensus,
   type WalletCounts,
@@ -96,7 +97,7 @@ import {
 } from "@/lib/wallet/presence";
 import { chainClient } from "@/lib/sources/chain/rpc";
 import { apiHop, inChain, inWalletRead } from "@/lib/wallet/api-hop";
-import { kindOfRow, WALLET_PROTOCOLS } from "@/lib/wallet/wallet-filters";
+import { kindOfRow, WALLET_PROTOCOLS, walletProtocol } from "@/lib/wallet/wallet-filters";
 
 /** The whole read's budget, the summary route's time included. */
 export const WALLET_BUDGET_MS = 8000;
@@ -289,10 +290,11 @@ export interface UnreadExplorer {
   href: string;
 }
 
-/** The launched explorers with no index that no wallet read covers (decision 0073 point 4): a
- *  roster entry with `history: "none"` that no switched-on family or visit module and no liquidity
- *  source reads, in roster order, each linked to its wallet route at `address`. Read at each call, so an
- *  entry joins at its launch and leaves with the change that reads it. */
+/** The launched explorers no wallet read covers (decision 0073 point 4): a roster
+ *  entry that no switched-on family or visit module and no liquidity source reads,
+ *  and no listing of the wallet page covers, in roster order, each linked to its
+ *  wallet route at `address`. Read at each call, so an entry joins at its launch
+ *  and leaves with the change that reads it. */
 export function walletUnreadExplorers(address: string): UnreadExplorer[] {
   const read = new Set<string>([
     ...WALLET_FAMILIES.filter(moduleOnWallet).map((f) => f.id),
@@ -301,13 +303,17 @@ export function walletUnreadExplorers(address: string): UnreadExplorer[] {
     ...LIQUIDITY_SOURCES.flatMap((s) => s.explorers),
   ]);
   const wallet = address.toLowerCase();
-  return PROTOCOLS.filter(
-    (p) => isShownChain(p.chainId) && !p.unlaunched && p.history === "none" && !read.has(p.id),
-  ).map((p) => ({
-    id: p.id,
-    name: explorerName(p),
-    href: `${p.href}/${wallet}`,
-  }));
+  // An indexed explorer is covered where the wallet page or CoW's row lists it:
+  // Pendle's positions are on its own wallet page alone.
+  const listed = (p: (typeof PROTOCOLS)[number]) =>
+    p.history !== "none" && (walletProtocol(p.slug) != null || isVaultRoot(p.slug) || p.slug === "cow");
+  return PROTOCOLS.filter((p) => isShownChain(p.chainId) && !p.unlaunched && !listed(p) && !read.has(p.id)).map(
+    (p) => ({
+      id: p.id,
+      name: explorerName(p),
+      href: `${p.href}/${wallet}`,
+    }),
+  );
 }
 
 /** A listing read that did not answer, or answered part of the wallet: its

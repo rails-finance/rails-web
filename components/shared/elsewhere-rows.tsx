@@ -18,18 +18,17 @@ import type { WalletElsewhere } from "@/lib/wallet/elsewhere";
 
 const reads = new Map<string, Promise<WalletElsewhere | null>>();
 
-/** The wallet's read, asked once; one that failed or is missing a part is asked again. */
-export function askElsewhere(address: string): Promise<WalletElsewhere | null> {
+const WAIT_MS = 15_000;
+
+/** The wallet's read, asked once, whatever it answers; `again` asks anew. */
+export function askElsewhere(address: string, again = false): Promise<WalletElsewhere | null> {
   const key = address.toLowerCase();
-  let read = reads.get(key);
+  let read = again ? undefined : reads.get(key);
   if (!read) {
-    read = fetch(`/api/chain/wallet/${key}/elsewhere`)
+    read = fetch(`/api/chain/wallet/${key}/elsewhere`, { signal: AbortSignal.timeout(WAIT_MS) })
       .then((r) => (r.ok ? (r.json() as Promise<WalletElsewhere>) : null))
       .catch(() => null);
     reads.set(key, read);
-    void read.then((e) => {
-      if (!e || e.unread.length) reads.delete(key);
-    });
   }
   return read;
 }
@@ -58,12 +57,15 @@ export function ElsewhereRows({
   const fixture = usePageFixture();
   const sample = fixture ? (fixture.elsewhere ?? NONE) : undefined;
   const [answer, setAnswer] = useState<WalletElsewhere | null | undefined>(sample);
-  const ask = useCallback(() => {
-    if (sample) return;
-    setAnswer(undefined);
-    void askElsewhere(address).then(setAnswer);
-  }, [address, sample]);
-  useEffect(ask, [ask]);
+  const ask = useCallback(
+    (again: boolean) => {
+      if (sample) return;
+      setAnswer(undefined);
+      void askElsewhere(address, again).then(setAnswer);
+    },
+    [address, sample],
+  );
+  useEffect(() => ask(false), [ask]);
   const unread = [...missing, ...(answer === null ? ["Liquidity positions", "CoW trades"] : (answer?.unread ?? []))];
   return (
     <div
@@ -101,7 +103,7 @@ export function ElsewhereRows({
         <div className={HEADING_PROTOCOL.menuLine} data-wallet-elsewhere-unread="">
           <TryAgain
             ask={() => {
-              ask();
+              ask(true);
               if (missing.length > 0) askMissing();
             }}
           >
@@ -115,16 +117,18 @@ export function ElsewhereRows({
       ) : null}
       {(answer?.notRead.length ?? 0) > 0 && (
         <div className={HEADING_PROTOCOL.menuLine} data-wallet-elsewhere-not-read="">
-          Not read here:{" "}
-          {answer!.notRead.map((e, i) => (
-            <span key={e.id}>
-              {i > 0 && ", "}
-              <Link href={e.href} prefetch={false} onClick={close} className={INLINE_LINK}>
-                {e.name}
-              </Link>
-            </span>
-          ))}
-          .
+          <span>
+            Not read here:{" "}
+            {answer!.notRead.map((e, i) => (
+              <span key={e.id}>
+                {i > 0 && ", "}
+                <Link href={e.href} prefetch={false} onClick={close} className={INLINE_LINK}>
+                  {e.name}
+                </Link>
+              </span>
+            ))}
+            .
+          </span>
         </div>
       )}
     </div>

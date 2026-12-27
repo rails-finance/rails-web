@@ -47,6 +47,10 @@ async function capture(page, name) {
     }
     await page.locator(sel).click();
     await page.waitForSelector(key === "positionsMenu" ? "[role=menu] [data-wallet-positions-menu]" : "[role=menu]");
+    if (key === "positionsMenu")
+      await page.waitForSelector(
+        '[role=menu] [data-wallet-elsewhere-rows]:not([data-wallet-elsewhere-rows="reading"])',
+      );
     out[key] = stable(await page.locator("[role=menu]").evaluate((e) => e.outerHTML));
     await page.keyboard.press("Escape");
     await page.waitForSelector("[role=menu]", { state: "detached" });
@@ -63,7 +67,14 @@ test("the Liquity V2 and Aave V3 headings, their wallet group, position heading 
     const { page } = await openPage(browser, {
       html,
       js,
-      json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
+      json: {
+        [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
+        [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
+          rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
+          unread: [],
+          notRead: [],
+        },
+      },
     });
     const got = { liquity: await capture(page, "liquity"), aave: await capture(page, "aave") };
     assert.match(got.liquity.heading, /data-position-heading="position"/);
