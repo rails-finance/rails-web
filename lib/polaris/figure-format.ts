@@ -16,12 +16,13 @@ export const formatPeth = (value: number): string => {
 export const spineTiny = (value: number): { display?: string } =>
   Math.abs(value) < 0.0001 ? { display: "<0.0001" } : {};
 
-/** An amount's link on the spine. One leaving the position with six characters
- *  or more fills its flank to the row's frame, so its link draws no border. */
+/** An amount's link on the spine. A tiny amount, or one leaving the position
+ *  with six characters or more, fills its flank to the row's frame, so its link
+ *  draws no border. */
 export const spineLink = <L extends { marked?: boolean }>(link: L | undefined, moved: number): { amountLink?: L } =>
   !link
     ? {}
     : {
         amountLink:
-          moved < 0 && (spineTiny(moved).display ?? fmtSpine(-moved)).length >= 6 ? { ...link, marked: false } : link,
+          spineTiny(moved).display || (moved < 0 && fmtSpine(-moved).length >= 6) ? { ...link, marked: false } : link,
       };

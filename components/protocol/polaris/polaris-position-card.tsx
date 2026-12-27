@@ -815,7 +815,7 @@ export function polarisCardSlots({
     if ([p.interest, p.stabilityGain, p.psm, p.reward].some((x) => x !== 0))
       right.push({
         id: "pending-to-settle",
-        label: "Pending to settle",
+        label: "Not recorded yet",
         // A pointer at the timeline's live row, which sets out each leg (ui-jobs 396).
         tip: `What the next event writes into the stated figures, netted at the feed in ${stable}.`,
         value: (

@@ -303,7 +303,7 @@ if (inPart("fixtures")) {
       gains != null && close(parseSigned(gains[1]), f.life.stabilityGains) && gains[2] === stable,
       gains?.[0] ?? "line absent",
     );
-    const mdPending = /- \*\*Pending to settle:\*\* ([+−][\d,.]+) (\w+) at the feed/.exec(md);
+    const mdPending = /- \*\*Not recorded yet:\*\* ([+−][\d,.]+) (\w+) at the feed/.exec(md);
     check(
       `h5. ${name}: the export states the same pending figure`,
       mdPending != null && close(parseSigned(mdPending[1]), f.pending) && mdPending[2] === stable,

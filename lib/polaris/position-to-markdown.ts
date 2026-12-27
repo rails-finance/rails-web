@@ -167,23 +167,22 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     lines.push(
       `- **Market mode:** ${live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
     );
-    if (live.accruedInterest > 0)
-      lines.push(`- **Interest pending since last event:** ${amt(live.accruedInterest)} ${stable}`);
+    if (live.accruedInterest > 0) lines.push(`- **Interest not recorded yet:** ${amt(live.accruedInterest)} ${stable}`);
     if (live.accruedStables > 0)
       lines.push(
-        `- **Stability gain pending:** ${amt(live.accruedStables)} ${stable} (credited against the debt at the next event)`,
+        `- **Stability gain not recorded yet:** ${amt(live.accruedStables)} ${stable} (credited against the debt at the next event)`,
       );
-    if (live.bcTokenGain > 0) lines.push(`- **Reward pETH pending:** ${amt(live.bcTokenGain)} pETH`);
+    if (live.bcTokenGain > 0) lines.push(`- **Reward pETH not recorded yet:** ${amt(live.bcTokenGain)} pETH`);
     if (live.mintRedeemCollChange !== 0 || live.mintRedeemDebtChange !== 0)
       lines.push(
-        `- **PSM share pending:** ${sAmt(live.mintRedeemCollChange)} pETH / ${sAmt(live.mintRedeemDebtChange)} ${stable}`,
+        `- **PSM share not recorded yet:** ${sAmt(live.mintRedeemCollChange)} pETH / ${sAmt(live.mintRedeemDebtChange)} ${stable}`,
       );
     if (live.price) {
-      // The card's "Pending to settle": the four legs above netted at the feed.
+      // The page's "Not recorded yet": the four legs above netted at the feed.
       const p = polarisPendingAtFeed(live, live.price.pethInDebt);
       if ([p.interest, p.stabilityGain, p.psm, p.reward].some((x) => x !== 0))
         lines.push(
-          `- **Pending to settle:** ${sAmt(p.total)} ${stable} at the feed (interest ${sAmt(p.interest)}, stability gain ${sAmt(p.stabilityGain)}, PSM share ${sAmt(p.psm)}, reward pETH ${sAmt(p.reward)}, each in ${stable})`,
+          `- **Not recorded yet:** ${sAmt(p.total)} ${stable} at the feed (interest ${sAmt(p.interest)}, stability gain ${sAmt(p.stabilityGain)}, PSM share ${sAmt(p.psm)}, reward pETH ${sAmt(p.reward)}, each in ${stable})`,
         );
     }
     if (live.price) {

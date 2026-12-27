@@ -88,7 +88,7 @@ export function sinceLastEventProvs(
     pclass: "oracle" as const,
     note: "the feed the pETH legs are valued at",
   };
-  const pendingNote = "pending until the position's next event settles it into the stated figures";
+  const pendingNote = "not recorded until the position's next event adds it to the stated figures";
   /** One receipt per protocol leg: its getter, valued at the feed now. */
   const legProv = (key: PolarisProtocolLegKey): Provenance => {
     switch (key) {
@@ -177,8 +177,7 @@ export function sinceLastEventProvs(
     kind: "derived",
     summary:
       `The whole change in this position's equity at the feed since its ${w.sinceOpen ? "open" : "last event"}. The feed's ` +
-      `effect plus the protocol's legs. The holder did nothing inside this window, so no other cause exists. Equity ` +
-      `here is a valuation at a block.`,
+      `effect plus the protocol's legs. Equity here is a valuation at a block.`,
     formula: "equity now − equity at the event",
     inputs: [
       {
@@ -250,7 +249,7 @@ export function atLastEvent(
     priceProv: {
       kind: "chain-derived",
       pclass: "state",
-      summary: `Liquidation price at the last event. The price of pETH, in ${stable}, at which the collateral and debt that event wrote meet the minimum ratio.`,
+      summary: `Liquidation price at the last event. The price of pETH, in ${stable}, at which the collateral and debt that event wrote meet the minimum ratio the market has now.`,
       formula: "debt × minimum ratio ÷ collateral",
       contract,
       inputs: [
@@ -260,7 +259,7 @@ export function atLastEvent(
           value: `${Math.round(minimum * 100)}%`,
           kind: "chain",
           pclass: "state",
-          note: "MCR()",
+          note: "MCR() at the head block",
         },
         coll,
       ],

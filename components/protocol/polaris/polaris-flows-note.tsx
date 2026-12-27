@@ -54,7 +54,7 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
             Each event states collateral and debt; every part&apos;s line meets those figures
           </ExplainBullet>
           <ExplainBullet>Interest, reward pETH, PSM shares and stability gains build up between events</ExplainBullet>
-          <ExplainBullet>Each side runs straight from one event to what the next wrote in</ExplainBullet>
+          <ExplainBullet>Each side runs in a line from one event to what the next wrote in</ExplainBullet>
           {facts?.pendingToday && (
             <ExplainBullet>Today adds what built up since the last event, as the next would</ExplainBullet>
           )}

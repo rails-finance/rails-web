@@ -4,7 +4,7 @@ import { againstHoldingShareText } from "./against-holding";
 
 export const POLARIS_FIRST_VIEW = {
   protocolTip:
-    "Polaris lends USDp and GOLDp against pETH. Each market sets its own interest rate, and its trades change every open position's collateral and debt.",
+    "Polaris lends USDp and GOLDp against pETH. Each market sets its interest rate, and its trades change every open position's collateral and debt.",
   marketTip: (stable: string, unit: string) => `The market that lends ${stable}, which tracks ${unit}.`,
   idTip: "The position's number in its market. The position is an NFT, and whoever holds it controls the position.",
   glance: "At a glance",
@@ -47,7 +47,7 @@ export const POLARIS_FIRST_VIEW = {
   drop: "Liquidates on a drop of",
   dropTip: (minimum: string) =>
     `How far the pETH price can fall before the collateral ratio reaches the ${minimum} minimum.`,
-  dropPastTip: "The collateral ratio is under the minimum already.",
+  dropPastTip: "The collateral ratio is under the minimum.",
   dropOtherTip: (mcr: string, known: string) =>
     `The market gives ${mcr} as its minimum ratio. The liquidation check was read at ${known}, so this figure is not shown.`,
   dropPrice: "Liquidates at",

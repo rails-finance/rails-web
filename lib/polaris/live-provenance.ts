@@ -145,8 +145,8 @@ export function livePendingProv(leg: PolarisPendingLeg, market: PolarisMarket): 
   };
 }
 
-/** The four pending legs netted at the feed in the debt unit — the card's
- *  "Pending to settle" (lib/polaris/economics.ts `polarisPendingAtFeed`). Each
+/** The four pending legs netted at the feed in the debt unit — the page's
+ *  "Not recorded yet" (lib/polaris/economics.ts `polarisPendingAtFeed`). Each
  *  leg is its own getter, listed in native units with the feed price. */
 export function livePendingToSettleProv(
   market: PolarisMarket,

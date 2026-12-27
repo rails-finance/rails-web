@@ -261,8 +261,8 @@ if (inPart("fixtures")) {
   {
     const page = await openSample(ctx, polarisSample("sample"));
     await page.locator("[data-event-id]").first().waitFor({ state: "attached", timeout: 60000 });
-    const box = await page.locator('[data-live-window="polaris-since-touch"]').count();
-    check("5b. sample: no box of its own stands on the timeline", box === 0, `${box} drawn`);
+    const box = await page.locator("[data-live-window]").count();
+    check("5b. sample: no live window stands over the timeline", box === 0, `${box} drawn`);
     await page.close();
   }
   await ctx.close();
