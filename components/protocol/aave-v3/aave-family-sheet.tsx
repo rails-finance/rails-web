@@ -968,7 +968,10 @@ export function aaveRowSheet({
       totalTip: TIPS.rowTotal,
     };
   });
-  return { sides, panels: fee ? [] : accountUnread({ none: ROW_SHEET_WORDS.account }) };
+  return {
+    sides,
+    panels: fee ? [] : accountUnread({ none: ROW_SHEET_WORDS.account }).map((p) => ({ ...p, unread: true as const })),
+  };
 }
 
 /** One balance an Aave-family row states, for its group's sheet: the reserve

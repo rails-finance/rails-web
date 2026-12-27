@@ -60,11 +60,11 @@ const heldSide = (s: HeldSide) =>
  *  something, or that the event moved, and its risk or limits. */
 export function heldParts(sheet: {
   sides: readonly HeldSide[];
-  panels: readonly { panel: string; rows: readonly unknown[] }[];
+  panels: readonly { panel: string; rows: readonly unknown[]; unread?: true }[];
 }): FigurePart[] {
   return FIGURE_PARTS.filter((p) =>
     p === "risk"
-      ? sheet.panels.some((x) => x.panel !== "to-date" && x.rows.length > 0)
+      ? sheet.panels.some((x) => x.panel !== "to-date" && !x.unread && x.rows.length > 0)
       : sheet.sides.some((s) => s.side === p && heldSide(s)),
   );
 }
