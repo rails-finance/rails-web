@@ -12,7 +12,6 @@ import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { aaveV4UnlistedDebts } from "@/lib/aave-v4/unlisted-debt";
 import { type ReactNode } from "react";
 import Link from "next/link";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { AaveV4FirstView, AaveV4HeadingMenuRows } from "@/components/protocol/aave-v4/aave-v4-first-view";
 import { AaveV4PositionNotice } from "@/components/protocol/aave-v4/aave-v4-position-notice";
 import { AaveV4PositionPage } from "@/components/protocol/aave-v4/position-page";
@@ -51,9 +50,6 @@ export default function AaveV4PositionView({
   fixtureSeries?: FlowSeries;
 }) {
   const { wallet, spokeName, spokeSlug } = input;
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
-  const onEventPage = useOnEventPage();
   const p = useAaveV4SpokePosition(input);
   const { activeCard, activeGroup, chainPosition, positionsLeg, oracleRead, historyComplete, stripAssets } = p;
   const { closed, openUnknown } = { closed: activeCard?.isClosed ?? false, openUnknown: activeCard?.openUnknown };
@@ -64,7 +60,7 @@ export default function AaveV4PositionView({
   const flows = useAaveV4SpokeFlows({
     wallet,
     spokeName,
-    read: !onEventPage && activeGroup != null,
+    read: activeGroup != null,
     reserves: activeGroup?.result.reserves ?? NO_RESERVES,
     prices: p.prices,
     oraclePrices: p.oraclePrices,
@@ -93,7 +89,8 @@ export default function AaveV4PositionView({
       assets={stripAssets}
       closed={closed}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -214,7 +211,6 @@ export default function AaveV4PositionView({
             externalActivity={p.externalActivity}
           />
         }
-        onEventPage={onEventPage}
         position={p}
         flows={flows}
         levels={levels}

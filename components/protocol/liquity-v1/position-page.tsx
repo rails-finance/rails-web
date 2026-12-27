@@ -5,19 +5,13 @@
 // Trove, the latest or the one `?epoch=` names.
 
 import type { ReactNode } from "react";
-import { useParams } from "next/navigation";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
 import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
-import {
-  PositionEventPage,
-  PositionPage,
-  type PositionTimeline,
-} from "@/components/shared/position-page/position-page";
+import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
@@ -30,16 +24,13 @@ import { LiquityV1TroveLinkRow } from "@/components/protocol/liquity-v1/liquity-
 import { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";
 import { COLLATERAL_ADDRESS } from "@/lib/liquity-v1/asset-catalog";
 import { liquityV1RedemptionOutcome } from "@/lib/liquity-v1/economics-explanation";
-import { redemptionSplit } from "@/lib/liquity-v1/event-figures";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
 import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
 import { liquityV1Explorer } from "@/lib/liquity-v1/explorer";
 import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { LIQUITY_V1_REDEMPTION_RUNS } from "@/lib/liquity-v1/timeline-runs";
-import { useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { LiquityV1FlowsNote } from "@/lib/shared/liquity-flows-explanation";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { decodeEventId } from "@/lib/shared/page-metadata";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -57,13 +48,6 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
   const { wallet } = seed;
   const t = useLiquityV1Trove(seed);
   const { view, chain, live, surplus, events, historyWindow, closingTx, priceNow, flows } = t;
-  const rawEventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = useOnEventPage();
-  // An event page's full redemption: its title states the ETH left over, from
-  // the read its card makes too.
-  const pinnedId = onEventPage && rawEventId != null ? decodeEventId(rawEventId) : null;
-  const pinned = events.find((e) => e.id === pinnedId && redemptionSplit(e.context.data)?.full);
-  const pinnedSurplus = useLiquityV1Surplus(pinned?.txHash, wallet);
   const closed = view != null && view.status !== "open";
 
   const assets: LatestPriceAsset[] =
@@ -101,7 +85,8 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
       closed={closed}
       closing={closing}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (t.loading)
@@ -123,7 +108,6 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
       liquityV1Explorer.eventPage({
         ...slot,
         wallet,
-        surplusRaw: slot.event.id === pinned?.id ? (pinnedSurplus?.surplusRaw ?? null) : null,
       }),
     closed: view ? closed : undefined,
     tl: t.tl,
@@ -154,8 +138,6 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
       {list}
     </CollSurplusCtx.Provider>
   );
-  if (onEventPage)
-    return <PositionEventPage heading={heading} timeline={timeline} around={around} focus={flows.focus} />;
 
   const named = { noun: POSITION_NOUN["liquity-v1"], id: wallet };
   const identityText = () => positionTitle("Liquity V1", named);

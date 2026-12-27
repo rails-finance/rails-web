@@ -444,7 +444,14 @@ async function verifyLandingPage(label, url, expectedId, positionPath, width) {
     );
   } else {
     const other = (await eventIds(page)).find((id) => id !== expectedId);
-    if (other && (await selectRow(page, other))) {
+    // With every other event in a group, a step takes the page off this one.
+    const chosen = other
+      ? await selectRow(page, other)
+      : await page.click('[data-flow-step]:not([aria-disabled="true"])', { timeout: 10000 }).then(
+          () => true,
+          () => false,
+        );
+    if (chosen) {
       await page.waitForTimeout(500);
       const after = await at();
       check(

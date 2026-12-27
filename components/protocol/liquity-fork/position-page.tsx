@@ -6,7 +6,6 @@
 // written in its route's `trove-view.tsx`.
 
 import type { ReactNode } from "react";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import {
   useLiquityForkTrove,
   type LiquityForkTroveReads,
@@ -17,11 +16,7 @@ import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-r
 import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
-import {
-  PositionEventPage,
-  PositionPage,
-  type PositionTimeline,
-} from "@/components/shared/position-page/position-page";
+import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
@@ -92,7 +87,6 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   const t = useLiquityForkTrove(fork, seed);
   const after = useForkReadAfter(debtSymbol);
   const { view, chain, shutdown, surplus, flows, events, folders, opening, historyWindow } = t;
-  const onEventPage = useOnEventPage();
 
   const holder = view?.owner ?? view?.lastOwner ?? null;
   const symbol = view?.collateralType ?? collateralType;
@@ -165,7 +159,8 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
       closed={closed}
       closing={closing}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (t.loading)
@@ -221,8 +216,6 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
       {list}
     </CollSurplusCtx.Provider>
   );
-  if (onEventPage)
-    return <PositionEventPage heading={heading} timeline={timeline} around={around} focus={flows.focus} />;
 
   const noun = POSITION_NOUN[protocol];
   const named = { market: fork.branch(symbol)?.symbol ?? symbol, noun, id: troveId };

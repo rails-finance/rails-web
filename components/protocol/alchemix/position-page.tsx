@@ -37,7 +37,7 @@ import type { AlchemixPositionSummary } from "@/types/api/alchemix";
 const PROV_EXEMPT =
   "a page's parts: its figures render inside the overview, the pane and the event cards, which hold the receipts scopes";
 
-export interface AlchemixPositionPageProps extends Pick<LendingPageServed, "heading" | "overview" | "onEventPage"> {
+export interface AlchemixPositionPageProps extends Pick<LendingPageServed, "heading" | "overview"> {
   deployment: AlchemixDeployment;
   position: AlchemixPositionSummary;
   state: AlchemistPositionState;

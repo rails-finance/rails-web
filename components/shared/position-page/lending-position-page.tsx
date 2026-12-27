@@ -10,7 +10,6 @@
 
 import type { ReactNode } from "react";
 import {
-  PositionEventPage,
   PositionPage,
   type PositionFlows,
   type PositionParts,
@@ -37,13 +36,10 @@ export interface LendingPageServed
     | "readFolderMembers"
     | "emptyLabel"
     | "retryHistory"
-    | "pinnedRead"
   > {
   heading: ReactNode;
   /** The overview, or the position's slot while its read is out. */
   overview: ReactNode;
-  /** The page is one event's: its card alone. */
-  onEventPage: boolean;
 }
 
 export interface LendingPositionPageProps
@@ -66,7 +62,6 @@ export function LendingPositionPage({
   heading,
   overview,
   positionNotice,
-  onEventPage,
   flows,
   focus,
   around = null,
@@ -78,7 +73,6 @@ export function LendingPositionPage({
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     ...family,
   };
-  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={around} focus={focus} />;
   return (
     <PositionPage
       heading={heading}

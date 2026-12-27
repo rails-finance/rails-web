@@ -17,7 +17,6 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -122,9 +121,6 @@ export default function MorphoPositionView({
   fixture,
   marketOracle,
 }: MorphoPositionViewProps) {
-  // The event route: the sub-nav and the event's card in page mode with the
-  // shared column.
-  const onEventPage = useOnEventPage();
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -507,9 +503,10 @@ export default function MorphoPositionView({
       priceReason={ORACLE_USD_REASON.morpho}
       closed={closed}
       closing={closing}
-      // The heading's ⋯ carries the menu; an event page draws no Tools.
+      // The heading's ⋯ carries the menu.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (loading)
@@ -593,7 +590,6 @@ export default function MorphoPositionView({
         supplyOnly={supplyOnly != null}
         heading={topRow}
         overview={overview}
-        onEventPage={onEventPage}
         events={morphoEvents}
         folders={servedFolders}
         flows={flows}

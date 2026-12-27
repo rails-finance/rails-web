@@ -6,7 +6,6 @@
 // (alchemist-position-view.tsx).
 
 import { useMemo } from "react";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import {
   alchemixEnded,
   AlchemixFirstView,
@@ -32,9 +31,6 @@ const PROV_EXEMPT =
 
 export function AlchemixPositionView(props: AlchemistPositionProps) {
   const { deployment, lineKey, tokenId, position, v2History = null } = props;
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
-  const onEventPage = useOnEventPage();
   const asking = useLevelsAsked();
   const state = useAlchemistPosition({ ...props, levelsAsked: asking.asked });
   const { live, livePending, flows, sym, mytSymbol } = state;
@@ -58,7 +54,6 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
       state={state}
       levels={levels}
       ended={ended}
-      onEventPage={onEventPage}
       heading={
         <DetailTopRow
           closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
@@ -69,7 +64,8 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
           priceReason={state.priceReason}
           closed={ended}
           tools={false}
-          {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+          showPrices={false}
+          showStamp={false}
         />
       }
       overview={

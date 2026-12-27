@@ -212,7 +212,7 @@ const isSurplusRead = (d: unknown): d is CollSurplusRead =>
 const shift = (raw: string) => Number(raw) / 1e18;
 
 /** The CollSurplusPool read's URL for one transaction and owner, both lower-cased: every caller of
- *  `useLiquityV1Surplus` (the card, the event page's title, the position page) builds this one string, so the
+ *  `useLiquityV1Surplus` (the card, the position page) builds this one string, so the
  *  page cache answers them all from one request. Null without both. */
 export function collSurplusUrl(txHash?: string | null, owner?: string | null): string | null {
   return txHash && owner

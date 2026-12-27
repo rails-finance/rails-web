@@ -44,7 +44,6 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
@@ -148,11 +147,8 @@ export default function CompoundV2PositionView({
   fixturePrices,
   fixtureLife,
 }: CompoundV2PositionViewProps) {
-  // The event route draws the heading and the event's card in page mode with
-  // the shared column.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
   const viewed = eventId ? decodeEventId(eventId) : undefined;
-  const onEventPage = useOnEventPage();
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -482,7 +478,8 @@ export default function CompoundV2PositionView({
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -556,7 +553,6 @@ export default function CompoundV2PositionView({
           )
         }
         positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
-        onEventPage={onEventPage}
         siblings={siblingsByTx}
         read={liveView != null}
         flows={flows}

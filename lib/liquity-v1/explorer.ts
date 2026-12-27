@@ -30,8 +30,6 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export interface LiquityV1EventPageInput extends EventPageSlot {
   wallet: string;
-  /** The CollSurplusPool credit in wei the event page holds for a full redemption: the card's read. */
-  surplusRaw?: string | null;
 }
 
 /** The event's title: T1's word and the amounts its head states (an open's and
@@ -126,9 +124,9 @@ export function liquityV1EventPageDescription(wallet: string, timestamp: number)
 }
 
 export const liquityV1Explorer: ExplorerAdapter<LiquityV1EventPageInput> = {
-  eventPage: ({ wallet, event, surplusRaw, ...slot }) => ({
+  eventPage: ({ wallet, event, ...slot }) => ({
     heading: liquityV1EventHeading(event),
-    title: liquityV1EventTitle(event, surplusRaw),
+    title: liquityV1EventTitle(event),
     facts: [
       { key: "market", label: WORDS.market, value: WORDS.market_value },
       {

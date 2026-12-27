@@ -15,7 +15,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { LandingRowContext, useOnEventPage } from "@/hooks/useOnEventPage";
+import { LandingRowContext } from "@/hooks/useOnEventPage";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent, type FluidContext } from "@/lib/shared/types/event-shape";
@@ -215,13 +215,9 @@ export default function FluidPositionView({
   // operation's opening or round trip was.
   const siblingsByTx = useMemo(() => groupEventsByTx(fluidEvents), [fluidEvents]);
   const merged = useMemo(() => fluidRows(fluidEvents), [fluidEvents]);
-  // An event that stands in another's row opens the page on that row; on an
-  // event page, the list holds every event.
+  // An event that stands in another's row opens the page on that row.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = useOnEventPage();
   const landingRow = eventId != null ? (merged.rowOf.get(decodeEventId(eventId)) ?? null) : null;
-  const inRow = onEventPage && landingRow != null;
-  const rows = inRow ? fluidEvents : merged.rows;
   const historyComplete = historyWindow.state === "whole";
   const { life } = useMemo(
     () => fluidLifeOf(fluidEvents, historyComplete, view?.status === "open"),
@@ -233,7 +229,7 @@ export default function FluidPositionView({
   const vaultType = fluidEvents[0]?.context.data.vaultType ?? chain?.vaultType ?? null;
   const poolShares = vaultType != null && vaultKindOf(vaultType) !== "t1";
 
-  const tl = useTimelineEvents(rows, {
+  const tl = useTimelineEvents(merged.rows, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fluid-${nftId}`,
     protocolKey: "fluid",
@@ -429,9 +425,10 @@ export default function FluidPositionView({
       priceReason={ORACLE_USD_REASON.fluid}
       closed={closed}
       closing={closing}
-      // The overview's menu holds the exports; an event page draws no Tools.
+      // The overview's menu holds the exports.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   // A page with no position to draw: its heading over what the reads said.
@@ -516,8 +513,6 @@ export default function FluidPositionView({
             />
           )
         }
-        onEventPage={onEventPage}
-        unnumbered={inRow}
         siblingsByTx={siblingsByTx}
         mintOf={merged.mintOf}
         sheet={sheetFacts}

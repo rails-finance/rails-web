@@ -238,23 +238,3 @@ function AskWhenShown({ ask }: { ask: () => void }) {
   }, [waiting, seen, ask]);
   return null;
 }
-
-/** One event of the position at its address: its card, opened, under the
- *  position's heading. */
-export function PositionEventPage({
-  heading,
-  timeline,
-  around,
-  focus,
-}: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
-  const card = <ChainTruthTimeline {...timeline} />;
-  return (
-    <FlowFocusContext.Provider value={focus}>
-      <div className="space-y-6 py-8">
-        {heading}
-        {around ? around(card) : card}
-        <ProvInspectorLayer />
-      </div>
-    </FlowFocusContext.Provider>
-  );
-}

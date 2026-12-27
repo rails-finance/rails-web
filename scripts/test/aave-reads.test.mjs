@@ -1,8 +1,5 @@
-// What an Aave V3 account's page and an event's page ask for. The account's
-// page reads the day rows once: its bars and its line share them
-// (lib/api/fetch-aave-v3-flow-series.ts). An event's page reads neither them
-// nor the configurator log (hooks/useAaveFamilyHealth.ts): its card names the
-// assets the account no longer holds from the page's events. Run: npm test
+// What an Aave V3 account's page asks for. It reads the day rows once: its bars and its line share them
+// (lib/api/fetch-aave-v3-flow-series.ts), on an event's address too. Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -71,7 +68,7 @@ const STATE = {
 };
 
 /** The page and the paths it asked for. */
-async function open({ eventId, cutoffBlock = null, base, folder = 503 } = {}) {
+async function open({ eventId, folder = 503 } = {}) {
   const { page, ctx } = await openPage(browser, { html: shell(""), js });
   const asked = [];
   await page.route("**/api/**", (r) => {
@@ -83,10 +80,7 @@ async function open({ eventId, cutoffBlock = null, base, folder = 503 } = {}) {
       return r.fulfill({ status: 404, json: { code: "NOT_IN_A_FOLDER", message: "No group holds it." } });
     return r.fulfill({ status: 503, json: {} });
   });
-  await page.evaluate(
-    ([id, cut, at]) => window.t.mount(id, cut ?? null, at ?? undefined),
-    [eventId, cutoffBlock, base],
-  );
+  await page.evaluate((id) => window.t.mount(id), eventId);
   await page.waitForTimeout(1500);
   return { page, ctx, count: (p) => asked.filter((a) => a === p).length, asked };
 }
@@ -94,8 +88,6 @@ async function open({ eventId, cutoffBlock = null, base, folder = 503 } = {}) {
 const DAYS = "/api/aave-v3/flows";
 const LINE = "/api/aave-v3/flows/series";
 const LOG = "/api/chain/aave-v3/config-log";
-/** An explorer whose events have a page of their own (lib/shared/event-landing.ts). */
-const OWN_PAGE = "/base/aave-v3";
 
 test("an account's page reads its day rows once, for the bars and the line", opts, async () => {
   const { page, ctx, count } = await open();
@@ -135,37 +127,11 @@ test("an event whose read got no answer says it could not be read", opts, async 
   await ctx.close();
 });
 
-test(
-  "an event's page names the assets no longer held from its own events, and asks for no day rows and no log",
-  opts,
-  async () => {
-    const { page, ctx, count, asked } = await open({ eventId: event.id, base: OWN_PAGE });
-    assert.equal(count(DAYS), 0);
-    assert.equal(count(LOG), 0);
-    assert.ok(asked.some((a) => a.endsWith("/position-state")));
-    const words = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
-    assert.equal(words.length, 2);
-    assert.match(words[0], /^1 asset no longer held/m);
-    assert.match(words[0], /PT-sUSDE-27NOV2025/);
-    await ctx.close();
-  },
-);
-
-test("an event's page that opened on part of the history counts at least that many", opts, async () => {
-  const { page, ctx } = await open({ eventId: event.id, cutoffBlock: 1, base: OWN_PAGE });
-  const [words] = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
-  assert.match(words, /^At least 1 asset no longer held/m);
-  await ctx.close();
-});
-
 test("the logs that mark a family's chart are not read on an event's page", () => {
   const src = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   for (const [p, guard] of [
     ["hooks/useAaveFamilyHealth.ts", /const market = onEventPage \? null : asked;/],
     ["hooks/useFactorChanges.ts", /const url = onEventPage \? null : asked;/],
-    ["hooks/useDolomiteFlows.ts", /\|\| onEventPage\) return;/],
-    ["hooks/useMakerFlows.ts", /const feedIlk = !onEventPage &&/],
-    ["hooks/useFxFlows.ts", /p\.enabled && !onEventPage &&/],
   ])
     assert.match(src(p), guard, p);
 });

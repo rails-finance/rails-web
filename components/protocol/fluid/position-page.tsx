@@ -34,8 +34,6 @@ export interface FluidPositionPageProps extends LendingPageServed {
   chain: FluidPositionChainResponse | null;
   /** What puts the position at risk now. */
   positionNotice: ReactNode;
-  /** That event stands in another's row on the timeline, so it has no number. */
-  unnumbered: boolean;
   /** Each event's transaction, whole. */
   siblingsByTx: ReadonlyMap<string, FluidEvent[]>;
   /** The mint an opening's row carries, by the row's id. */
@@ -51,7 +49,6 @@ export function FluidPositionPage({
   nftId,
   view,
   chain,
-  unnumbered,
   siblingsByTx,
   mintOf,
   sheet,
@@ -98,7 +95,6 @@ export function FluidPositionPage({
       eventPage={(slot) =>
         fluidExplorer.eventPage({
           ...slot,
-          unnumbered,
           nftId,
           pair: view ? fluidPairText(view, chain) : null,
           vault: view?.vault ?? null,
@@ -113,7 +109,7 @@ export function FluidPositionPage({
             eventNumber={meta.eventNumber}
             isLast={meta.isLast}
             siblings={siblingsByTx.get(event.txHash) ?? [event]}
-            openedBy={page.onEventPage ? undefined : mintOf.get(event.id)}
+            openedBy={mintOf.get(event.id)}
           />
         ) : null
       }

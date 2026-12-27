@@ -7,7 +7,6 @@
 // parts are drawn by components/protocol/lido-lend/position-page.tsx.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { lidoLendTrail } from "@/components/protocol/lido-lend/lido-lend-trail";
 import { LidoLendFirstView, LidoLendHeadingMenuRows } from "@/components/protocol/lido-lend/lido-lend-first-view";
@@ -54,7 +53,6 @@ export default function LidoLendPositionView({
   fixturePrices?: LidoLendFixturePrices;
 }) {
   const { market, account, position: served, timeline } = data;
-  const onEventPage = useOnEventPage();
   const events = useMemo(() => (timeline?.events ?? []).filter(isLidoLendEvent) as LidoLendEvent[], [timeline]);
   const total = timeline?.totalEvents ?? events.length;
   const tl = useTimelineEvents(events, {
@@ -63,7 +61,7 @@ export default function LidoLendPositionView({
     protocolKey: "lido-lend",
     olderCount: Math.max(0, total - events.length),
   });
-  // The head read: the position page only, off the critical render path.
+  // The head read, off the critical render path.
   const [live, setLive] = useState<LidoLendHeadResponse | null>(fixtureLive ?? null);
   const fixtured = fixtureLive !== undefined;
   const [liveFailed, setLiveFailed] = useState(fixtureLive === null);
@@ -85,7 +83,7 @@ export default function LidoLendPositionView({
   }, [attached]);
 
   useEffect(() => {
-    if (onEventPage || !served || fixtured) return;
+    if (!served || fixtured) return;
     let cancelled = false;
     fetchLidoLendHead({ market: market.id, user: account })
       .then((r) => !cancelled && setLive(r))
@@ -93,7 +91,7 @@ export default function LidoLendPositionView({
     return () => {
       cancelled = true;
     };
-  }, [onEventPage, served, market.id, account, fixtured]);
+  }, [served, market.id, account, fixtured]);
 
   // The heading's stamp names the head read's block once it lands.
   useReportPositionRead(
@@ -187,7 +185,6 @@ export default function LidoLendPositionView({
         marketId={market.id}
         account={account}
         open={open}
-        onEventPage={onEventPage}
         tl={tl}
         flows={flows}
         rows={flowRows}
@@ -204,7 +201,8 @@ export default function LidoLendPositionView({
               closed={position != null && !open}
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               tools={false}
-              {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+              showPrices={false}
+              showStamp={false}
             />
           </>
         }

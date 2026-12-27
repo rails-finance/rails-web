@@ -18,7 +18,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { useParams } from "next/navigation";
-import { useOnEventPage } from "@/hooks/useOnEventPage";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
@@ -434,9 +433,7 @@ export default function MakerVaultDetailView({
   );
   const flowColl = view?.collateralSymbol ?? null;
   const flowDebt = ilk ? ilkDebtSymbol(ilk) : null;
-  // The event route draws the sub-nav and the event's card beside the shared column (ui-jobs 236).
   const eventId = useParams<{ eventId?: string }>()?.eventId;
-  const onEventPage = useOnEventPage();
   const flows = useMakerFlows({
     ilk,
     pending: loading,
@@ -602,9 +599,10 @@ export default function MakerVaultDetailView({
       assets={priceAssets}
       closed={closed}
       closing={closing}
-      // The overview's menu holds the exports; an event page draws no Tools.
+      // The overview's menu holds the exports.
       tools={false}
-      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
     />
   );
   if (loading)
@@ -667,7 +665,6 @@ export default function MakerVaultDetailView({
       heading={topRow}
       overview={overview}
       positionNotice={cardView ? makerVaultNotice(cardView, matThen, returnedWaiting) : null}
-      onEventPage={onEventPage}
       history={vaultHistory}
       prices={flows.prices}
       facts={flows.facts}
