@@ -12,37 +12,30 @@
 //
 // §1 opens the sample fixture's wallet page (`?fixture=sample`, nothing read
 // live) and holds two rows' receipts to the fixture's figures. §2 opens a live
-// wallet, the first on the Lido listing (or WALLET=), and reads its first ROWS
-// rows until one has a worth receipt with a formula; that receipt must list the
-// totals, so the api's answer carries them.
+// wallet (WALLET=, a stETH holder unless set: Lido's front door links none) and
+// reads its first ROWS rows until one has a worth receipt with a formula; that
+// receipt must list the totals, so the api's answer carries them.
 //
-// Reads: §1 one view, none upstream. §2 one listing view (none with WALLET=)
-// and one wallet view, each the page's own /api reads; LIVE=0 skips §2.
+// Reads: two page views, §1's with no /api read and §2's with its own; LIVE=0
+// skips §2. The run sends at most API_MAX (25) /api reads: the next is not
+// sent, and what it left unread is NOT CHECKED.
 //
 // Usage: BASE=http://localhost:3000 [LIVE=0] [WALLET=0x…] [ROWS=12] node scripts/verify/verify-lido-receipt-text.mjs
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { inspectorState, receiptIn, restoreInspector } from "./lib/prov-inspector.mjs";
+import { tally } from "./lib/tally.mjs";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("../fixtures/lido-history/sample.json", import.meta.url), "utf8"));
 const LIVE = process.env.LIVE !== "0";
 const ROWS = Number(process.env.ROWS ?? 12);
+const WALLET = process.env.WALLET ?? "0x176f3dab24a159341c0509bb36b833e7fdd0a132";
+const API_MAX = Number(process.env.API_MAX ?? 25);
+const ORIGIN = new URL(BASE).origin;
 const FORMULA = "shares × postTotalPooledEther ÷ postTotalShares";
 
-let passed = 0;
-let failed = 0;
-let notChecked = 0;
-function check(label, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "  ✓" : "  ✗ FAIL"} ${label}${!ok && detail ? ` — ${detail}` : ""}`);
-  return ok;
-}
-function skip(label, why) {
-  notChecked++;
-  console.log(`  · NOT CHECKED ${label} — ${why}`);
-}
+const { check, skip, end } = tally();
 
 const digits = (s) => s.replace(/[\s,]/g, "");
 /** A row's card on the wallet page: its id is the transaction, the token and its place. */
@@ -59,16 +52,32 @@ async function worthReceipt(scope) {
   return null;
 }
 
+let api = 0;
+let stopped = false;
+/** A page with the run's /api reads held to API_MAX, and the status it answered. */
 async function open(ctx, path) {
   const page = await ctx.newPage();
-  await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.route(
+    (url) => url.origin === ORIGIN && url.pathname.startsWith("/api/"),
+    (route) => {
+      if (api >= API_MAX) {
+        stopped = true;
+        return route.abort();
+      }
+      api++;
+      return route.fallback();
+    },
+  );
+  const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 120_000 }).catch(() => null);
   await page
     .locator("main span.prov-locate-box")
     .first()
     .waitFor({ timeout: 60_000 })
     .catch(() => {});
   await page.waitForTimeout(800);
-  return page;
+  const landed = new URL(page.url()).pathname;
+  const ok = !!res && res.status() < 400 && landed === new URL(path, "http://x").pathname;
+  return { page, ok, why: res ? `answered ${res.status()} at ${landed}` : "did not load" };
 }
 
 const browser = await chromium.launch();
@@ -79,7 +88,7 @@ console.log("§1 the sample fixture's transfers valued at a report");
 const rows = FIXTURE.history.rows.filter((r) => r.postTotalPooledEther && r.postTotalShares).slice(0, 2);
 check("1.0 the fixture holds rows with a report's totals", rows.length === 2, `${rows.length}`);
 {
-  const page = await open(ctx, `/ethereum/lido/${FIXTURE.address.toLowerCase()}?fixture=sample`);
+  const { page } = await open(ctx, `/ethereum/lido/${FIXTURE.address.toLowerCase()}?fixture=sample`);
   const found = await inspectorState(page);
   try {
     for (const row of rows) {
@@ -111,20 +120,11 @@ check("1.0 the fixture holds rows with a report's totals", rows.length === 2, `$
 // ── §2 a live wallet ──
 if (LIVE) {
   console.log("\n§2 a live wallet: the api's answer carries the report's totals");
-  let wallet = process.env.WALLET ?? null;
-  if (!wallet) {
-    const listing = await open(ctx, "/ethereum/lido");
-    wallet = await listing
-      .locator("a[href^='/ethereum/lido/0x']")
-      .first()
-      .getAttribute("href")
-      .then((h) => h?.match(/0x[0-9a-fA-F]{40}/)?.[0] ?? null)
-      .catch(() => null);
-    await listing.close();
-  }
-  if (!wallet) skip("2.0 a wallet to open", "the listing linked none");
-  else {
-    const page = await open(ctx, `/ethereum/lido/${wallet.toLowerCase()}`);
+  const { page, ok, why } = await open(ctx, `/ethereum/lido/${WALLET.toLowerCase()}`);
+  if (!ok) {
+    skip("2.0 the wallet's page", why);
+    await page.close();
+  } else {
     const found = await inspectorState(page);
     let held = null;
     let read = 0;
@@ -140,9 +140,14 @@ if (LIVE) {
       await restoreInspector(page, found);
       await page.close();
     }
-    if (!held) skip(`2.1 ${wallet}: a transfer valued at a report`, `none in its first ${read} row(s)`);
+    console.log(`  · ${api} /api reads`);
+    if (!held)
+      skip(
+        `2.1 ${WALLET}: a transfer valued at a report`,
+        stopped ? `the run's ${API_MAX} /api reads were spent` : `none in its first ${read} row(s)`,
+      );
     else {
-      console.log(`  · ${wallet}, row ${held.id}`);
+      console.log(`  · ${WALLET}, row ${held.id}`);
       check(
         "2.1 the receipt lists postTotalPooledEther and postTotalShares",
         held.text.includes("postTotalPooledEther") && held.text.includes("postTotalShares"),
@@ -155,5 +160,4 @@ if (LIVE) {
 }
 
 await browser.close();
-console.log(`\n${passed} passed, ${failed} failed${notChecked ? `, ${notChecked} not checked` : ""}`);
-process.exit(failed ? 1 : passed === 0 || notChecked ? 2 : 0);
+end();

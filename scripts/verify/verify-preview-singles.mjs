@@ -11,16 +11,20 @@
 //    flight and gives up the turn. A Liquity V1 Trove opens; while one of its
 //    groups is in flight the page goes in the app to a LlamaLend position, and
 //    the check is whether that page's first group waits behind the first page's.
+//    A group aborted on leaving gave up its turn (lib/queue-wait.mjs).
 // 2. On that LlamaLend page, once it is quiet: at most 36 blocks it has not
 //    stored are asked for (lib/llamalend/flows.ts LLAMALEND_BLOCK_READS, three
 //    groups of 12). Under 36, every unstored block was asked for and the page
 //    says of no event that it did not ask (lib/shared/not-asked.ts); at 36 the
 //    Explanation counts the events it did not ask about, unless exactly 36
-//    blocks were unstored, which a read from outside cannot tell.
-// 3. An active Aave V3 core wallet: a past figure that counts a debt the events
-//    do not show reads "—" with its reason (components/shared/
-//    unlisted-debt-context.tsx). Where the wallet has no such debt, nothing
-//    says so, and that is stated.
+//    blocks were unstored, which a read from outside cannot tell. A page that
+//    draws no Explanation ([data-llamalend-flows-note]) is NOT CHECKED.
+// 3. An active Aave V3 core wallet: whether the Pool's read finds a debt its
+//    events do not show (lib/unseen-debt.mjs), and whether the overview says so
+//    of each such debt and of none where there is none. With one, a past figure
+//    that counts it reads "—" with a reason naming the asset
+//    (components/shared/unlisted-debt-context.tsx): the ROWS_3 newest rows'
+//    Figures are opened for it, and NOT CHECKED where none of them says it.
 // 4. Receipts' listed numbers (the `inputs=1` answers): a MakerDAO vault's rows
 //    and a Morpho position's opened folder, read off each receipt's props as
 //    verify-receipt-inputs does. A Maker receipt whose formula names an input
@@ -34,14 +38,19 @@
 // for the Trove (its opening reads and its event reads 12 a request), 11 for
 // the LlamaLend position (3 grouped block reads at most), 16 for the Aave V3
 // wallet, about 9 and 10 for the Maker vault and the Morpho position, and 8 for
-// each asset load: about 75 in all.
+// each asset load: about 75 in all. A wallet with a debt its events miss adds
+// what its opened events read.
 //
 // Usage: BASE=https://… node scripts/verify/verify-preview-singles.mjs [CASES=1,2,3,4,5]
 import { tsImport } from "tsx/esm/api";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { askedOf } from "./lib/level-reads.mjs";
+import { figuresText, openPaneTab, selectRow } from "./lib/event-pane.mjs";
 import { GROUP_PILL } from "./lib/group-rows.mjs";
+import { queueWait, settleRead } from "./lib/queue-wait.mjs";
+import { tally } from "./lib/tally.mjs";
+import { unseenDebts } from "./lib/unseen-debt.mjs";
 
 const { untracedInputs } = await tsImport("../../lib/shared/prov-untraced.ts", import.meta.url);
 
@@ -59,23 +68,17 @@ const MORPHO =
   "/ethereum/morpho/ebd23a871b52e0a8c92bd719f4413600101b69e946cb72923b3a33fb5bc6ec85-0xebb870a0aaaa7bc55ead925d03a4af4a8db79a03";
 const ASSET = process.env.ASSET ?? "/ethereum/aave-v3/assets/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const RELEASE_MS = 500;
+const ROWS_3 = 3;
+/** A past figure's reason, and the overview's line for the same debt. */
 const UNSEEN = "that the account's events do not show";
+const UNSEEN_NOW = "that the events we hold do not show";
+const LLAMA_READ = /^\/api\/chain\/llamalend\//;
 
-let passed = 0;
-let failed = 0;
-let notChecked = 0;
-function check(label, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "  ✓" : "  ✗ FAIL"} ${label}${!ok && detail ? ` — ${detail}` : ""}`);
-  return ok;
-}
-function skip(label, why) {
-  notChecked++;
-  console.log(`  · NOT CHECKED ${label} — ${why}`);
-}
+const { check, skip, end } = tally();
 const note = (s) => console.log(`  · ${s}`);
 
+/** When a read ended, however it did (lib/queue-wait.mjs), or null. */
+const endOf = (r) => r.done ?? r.aborted ?? r.broke ?? null;
 const isGroup = (u) => u.searchParams.has("blocks") || u.searchParams.has("block");
 
 /** A view's /api reads with their start and answer times (ms from `t0`), each
@@ -95,22 +98,23 @@ async function watched(page) {
       return route.fallback();
     },
   );
-  const settle = (req) => {
-    const r = w.reads.find((x) => x.req === req && x.done == null);
-    if (r) r.done = Date.now() - w.t0;
+  const settle = (req, failure) => {
+    const r = w.reads.find((x) => x.req === req);
+    if (r) settleRead(r, { at: Date.now() - w.t0, failure });
   };
-  page.on("requestfinished", settle);
-  page.on("requestfailed", settle);
+  page.on("requestfinished", (req) => settle(req, null));
+  page.on("requestfailed", (req) => settle(req, req.failure()?.errorText ?? "unknown"));
   return w;
 }
 
-/** Until no /api read has started or ended for `quiet` ms, at most `cap` ms. */
+/** Until every /api read has ended and none has started or ended for `quiet` ms,
+ *  at most `cap` ms. */
 async function quiet(page, w, { quiet: q = 3000, cap = 90_000 } = {}) {
   const start = Date.now();
-  const lastMove = () => Math.max(0, ...w.reads.map((r) => Math.max(r.at, r.done ?? 0))) + w.t0;
+  const lastMove = () => Math.max(0, ...w.reads.map((r) => Math.max(r.at, endOf(r) ?? 0))) + w.t0;
   while (Date.now() - start < cap) {
     await page.waitForTimeout(500);
-    if (Date.now() - Math.max(lastMove(), start) >= q) return true;
+    if (w.reads.every((r) => endOf(r) != null) && Date.now() - Math.max(lastMove(), start) >= q) return true;
   }
   return false;
 }
@@ -132,7 +136,7 @@ async function open(ctx, path) {
 /** Each receipt drawn now, off the figure's React props (verify-receipt-inputs). */
 const drawn = (page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
+    [...document.querySelectorAll("span.prov-locate-box")].flatMap((el) => {
       const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
       for (let f = key && el[key], i = 0; f && i < 12; f = f.return, i++) {
         const info = f.memoizedProps?.info;
@@ -176,7 +180,7 @@ if (CASES.has("1") || CASES.has("2")) {
     const t = Date.now();
     let inFlight = null;
     while (!inFlight && Date.now() - t < 60_000 && !w.stopped) {
-      inFlight = w.reads.find((r) => r.phase === 1 && isGroup(r.url) && r.done == null) ?? null;
+      inFlight = w.reads.find((r) => r.phase === 1 && isGroup(r.url) && endOf(r) == null) ?? null;
       if (!inFlight) await page.waitForTimeout(100);
     }
     const p1 = w.reads.filter((r) => r.phase === 1);
@@ -201,40 +205,27 @@ if (CASES.has("1") || CASES.has("2")) {
         .waitForURL((u) => u.pathname === new URL(LLAMA, "http://x").pathname, { timeout: 30_000 })
         .catch(() => {});
       const settled = await quiet(page, w);
-      const first2 = w.reads.find((r) => r.phase === 2 && isGroup(r.url));
-      const lastAnswer1 = inFlight.done;
+      const first2 = w.reads.find((r) => r.phase === 2 && isGroup(r.url) && LLAMA_READ.test(r.url.pathname));
+      const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
       note(
-        `link at ${(at / 1000).toFixed(1)} s; the Trove's group in flight then answered at ${
-          lastAnswer1 == null ? "never" : `${(lastAnswer1 / 1000).toFixed(1)} s`
-        }; LlamaLend's first group started at ${first2 ? `${(first2.at / 1000).toFixed(1)} s` : "never"}`,
+        `link at ${sec(at)}; the Trove's group in flight then ${
+          inFlight.done != null
+            ? `answered at ${sec(inFlight.done)}`
+            : inFlight.aborted != null
+              ? `was aborted at ${sec(inFlight.aborted)}`
+              : inFlight.broke != null
+                ? `failed at ${sec(inFlight.broke)}`
+                : "never ended"
+        }; LlamaLend's first group started at ${first2 ? sec(first2.at) : "never"}`,
       );
       if (w.stopped) skip("1. the queue", `a view's ${VIEW_MAX} /api reads were spent`);
       else if (!first2) skip("1. the queue", "the LlamaLend page asked for no grouped read");
       else {
-        // A start within RELEASE_MS of the Trove's answer was released by it; one
-        // well after may be the page's own loading, and is not put down to the queue.
-        const sinceLink = (first2.at - at) / 1000;
-        const sinceAnswer = lastAnswer1 == null ? null : first2.at - lastAnswer1;
-        note(
-          `LlamaLend's first group: ${sinceLink.toFixed(1)} s after the link, ${
-            sinceAnswer == null
-              ? "the Trove's group never answered"
-              : `${(sinceAnswer / 1000).toFixed(1)} s after the Trove's answer`
-          }`,
-        );
-        if (sinceAnswer == null || sinceAnswer < 0)
-          check("1. the second page's first grouped read does not wait behind the first page's", true);
-        else if (sinceAnswer < RELEASE_MS)
-          check(
-            "1. the second page's first grouped read does not wait behind the first page's",
-            false,
-            `it started ${sinceAnswer} ms after the Trove's group answered: released by it`,
-          );
+        const { waited, why } = queueWait({ before: inFlight, first: first2, releaseMs: RELEASE_MS });
+        if (waited == null) skip("1. the queue", `${why}: not attributable`);
         else
-          skip(
-            "1. the queue",
-            `LlamaLend's first group started ${(sinceAnswer / 1000).toFixed(1)} s after the Trove's answer: not attributable`,
-          );
+          check("1. the second page's first grouped read does not wait behind the first page's", !waited, why) &&
+            note(why);
       }
 
       // ── 2. LlamaLend's reads, on the page the link opened ──
@@ -244,13 +235,15 @@ if (CASES.has("1") || CASES.has("2")) {
         const groups = p2.filter((r) => isGroup(r.url));
         const names = new Set(groups.flatMap((r) => askedOf(r.url.toString())));
         note(`${p2.length} /api, ${groups.length} grouped, ${names.size} blocks asked for`);
-        if (!settled) skip("2. the block reads", "INCOMPLETE — the page was still reading after 90 s");
+        if (!settled) skip("2. the block reads", "the page was still reading after 90 s");
         else if (w.stopped) skip("2. the block reads", `the view's ${VIEW_MAX} /api reads were spent`);
         else check("2. at most 36 unstored blocks are asked for", names.size <= 36, `${names.size}`);
         // The Explanation is kept mounted behind its closed tab and a closed
         // <details>: read each paragraph's textContent, which hidden text is in.
+        const NOTE = "main [data-llamalend-flows-note]";
+        const noted = await page.locator(NOTE).count();
         const said = await page
-          .$$eval("main p, main li", (els) => els.map((e) => e.textContent ?? ""))
+          .$$eval(`${NOTE} p, ${NOTE} li`, (els) => els.map((e) => e.textContent ?? ""))
           .then((ps) =>
             ps
               .flatMap((t) => t.split(/(?<=[.!?])\s+/))
@@ -263,8 +256,8 @@ if (CASES.has("1") || CASES.has("2")) {
         for (const s of [...new Set(said ?? [])].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
         const notAsked = (said ?? []).some((s) => /did not ask for/i.test(s));
         if (!settled || w.stopped) skip("2b. what the page did not ask for", "the block reads were not checked");
-        else if (said == null)
-          skip("2b. what the page did not ask for", "INCOMPLETE — the Explanation could not be read");
+        else if (noted === 0) skip("2b. what the page did not ask for", "the page draws no Explanation");
+        else if (said == null) skip("2b. what the page did not ask for", "the Explanation could not be read");
         else if (names.size < 36)
           check(
             "2b. under 36 blocks asked for, the page says of no event that it did not ask",
@@ -291,17 +284,70 @@ if (CASES.has("3")) {
   if (!ok) skip("3. the wallet", why);
   else {
     const settled = await quiet(page, w);
-    const text = await page
+    const { read, symbols } = await page
+      .evaluate(unseenDebts, "aave-v3-first-view")
+      .catch(() => ({ read: null, symbols: null }));
+    const lines = await page
       .locator("main")
-      .innerText()
-      .catch(() => "");
-    const reasons = text.split(UNSEEN).length - 1;
-    note(`${w.reads.length} /api; the reason "${UNSEEN}" stands ${reasons} time(s) on the page as drawn`);
+      .evaluate((main, words) => {
+        const says = (el) => (el.textContent ?? "").includes(words);
+        return [...main.querySelectorAll("*")]
+          .filter((el) => says(el) && ![...el.children].some(says))
+          .map((el) => el.textContent.trim());
+      }, UNSEEN_NOW)
+      .catch(() => null);
+    note(`${w.reads.length} /api on opening`);
     if (w.stopped) skip("3. the wallet", `its ${VIEW_MAX} /api reads were spent`);
-    else if (!settled) skip("3. the wallet", "INCOMPLETE — still reading after 90 s");
-    else if (reasons === 0)
-      note('no debt the events miss on this wallet: nothing reads "—" for it, which is right on an ordinary wallet');
-    else check("3. the reason names the debt's asset", /finds debt in \S/.test(text), "the reason names no asset");
+    else if (!settled) skip("3. the wallet", "still reading after 90 s");
+    else if (!read || symbols == null || lines == null)
+      skip(
+        "3. the debts the Pool's read finds",
+        read === false ? "the page holds no Pool read" : "the page's tree could not be read",
+      );
+    else if (symbols.length === 0)
+      check(
+        "3. the Pool's read finds no debt the events miss, and the overview says of none",
+        lines.length === 0,
+        lines[0],
+      );
+    else {
+      note(`the Pool's read finds debt in ${symbols.join(", ")} that the events do not show`);
+      check(
+        "3. the overview names each debt the events miss",
+        symbols.every((x) => lines.some((l) => l.includes(x))),
+        lines[0] ?? "no line says so",
+      );
+      // The reason is a tip's words in an event's Figures, kept there as hidden text.
+      const ids = await page
+        .locator("[data-event-id]")
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id")));
+      let reason = null;
+      let opened = 0;
+      for (const id of ids.slice(0, ROWS_3)) {
+        if (reason || w.stopped) break;
+        const text = (await selectRow(page, id).catch(() => false))
+          ? (await openPaneTab(page, "figures"), await quiet(page, w), await figuresText(page, id).catch(() => null))
+          : null;
+        if (text == null) continue;
+        opened++;
+        reason =
+          text.match(/The latest read finds debt in .{1,200}?that the account's events do not show/)?.[0] ?? null;
+      }
+      note(`${w.reads.length} /api with ${opened} event(s)' Figures opened`);
+      if (reason)
+        check(
+          "3b. a past figure's reason names each debt",
+          symbols.every((x) => reason.includes(x)),
+          reason,
+        );
+      else
+        skip(
+          `3b. the reason "${UNSEEN}"`,
+          w.stopped
+            ? `the view's ${VIEW_MAX} /api reads were spent`
+            : `not in the Figures of the ${opened} newest event(s) opened`,
+        );
+    }
   }
   await ctx.close();
 }
@@ -355,7 +401,7 @@ if (CASES.has("5")) {
     }
     const dom = Date.now() - t;
     const figures = await page
-      .locator("main [data-prov-covered]")
+      .locator("main span.prov-locate-box")
       .first()
       .waitFor({ timeout: 60_000 })
       .then(
@@ -375,5 +421,4 @@ if (CASES.has("5")) {
 }
 
 await browser.close();
-console.log(`\n${passed} passed, ${failed} failed${notChecked ? `, ${notChecked} not checked` : ""}`);
-process.exit(failed ? 1 : passed === 0 || notChecked ? 2 : 0);
+end();

@@ -22,12 +22,13 @@
 // read past it is not sent and the run ends NOT CHECKED. A gap in the matches
 // is read only on a scroll or a pick (pane-scroll.tsx, pane-select.tsx), so an
 // account with more matches than one answer holds keeps the line, and §2 is
-// NOT CHECKED (INCOMPLETE) there. The liquidation button is never pressed: on
+// NOT CHECKED there. The liquidation button is never pressed: on
 // this account its reads are about 60.
 //
 // Usage: BASE=http://localhost:3000 [PAGE=/ethereum/compound-v2/0x…] [KEEP=Repay] node scripts/verify/verify-filter-fade-wait.mjs
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
+import { tally } from "./lib/tally.mjs";
 import { axisRows, keepOnly, openAxis, optionsOf } from "./lib/timeline-pills.mjs";
 
 const PAGE = process.env.PAGE ?? "/ethereum/compound-v2/0x8888882f8f843896699869179fb6e4f7e3b58888";
@@ -37,23 +38,7 @@ const API_MAX = Number(process.env.API_MAX ?? 22);
 const LINE = "All days shown until every match is loaded";
 const ORIGIN = new URL(BASE).origin;
 
-let passed = 0;
-let failed = 0;
-let notChecked = 0;
-function check(label, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "  ✓" : "  ✗ FAIL"} ${label}${!ok && detail ? ` — ${detail}` : ""}`);
-  return ok;
-}
-function skip(label, why) {
-  notChecked++;
-  console.log(`  · NOT CHECKED ${label} — ${why}`);
-}
-function end() {
-  console.log(`\n${passed} passed, ${failed} failed${notChecked ? `, ${notChecked} not checked` : ""}`);
-  process.exit(failed ? 1 : passed === 0 || notChecked ? 2 : 0);
-}
+const { check, skip, end } = tally();
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
@@ -166,7 +151,7 @@ else {
   );
 }
 if (stopped) skip("2. the second state", `the run's ${API_MAX} /api reads were spent before every match was known`);
-else if (last.line) skip("2. the second state", `INCOMPLETE — the line still shows ${WAIT_S} s after the apply`);
+else if (last.line) skip("2. the second state", `the line still shows ${WAIT_S} s after the apply`);
 else {
   check("2. once every match is known, the line goes", !last.line);
   check(
