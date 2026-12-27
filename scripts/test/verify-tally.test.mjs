@@ -46,7 +46,8 @@ const ended = (event) => {
   settleRead(read, event);
   return read;
 };
-const wait = (before, at) => queueWait({ before, first: { at }, releaseMs: 500 }).waited;
+const waitAfter = (befores, at) => queueWait({ befores, first: { at }, releaseMs: 500 }).waited;
+const wait = (before, at) => waitAfter([before], at);
 
 test("a read that starts as the page left aborts its group did not wait", () => {
   assert.equal(wait(ended({ at: 3000, failure: "net::ERR_ABORTED" }), 3040), false);
@@ -63,6 +64,15 @@ test("a read that starts before the answer did not wait; one long after cannot s
   assert.equal(wait(ended({ at: 9000 }), 4000), false);
   assert.equal(wait({ at: 1000, done: null }, 4000), false);
   assert.equal(wait(ended({ at: 9000 }), 12000), null);
+});
+
+test("a group of the page left that was sent after the link holds the queue too", () => {
+  const aborted = ended({ at: 3000, failure: "net::ERR_ABORTED" });
+  const late = (at, end) => ({ ...ended({ at: end }), at });
+  assert.equal(waitAfter([aborted, late(3010, 6000)], 6040), true);
+  // Two of them, the second ended after the read had started.
+  assert.equal(waitAfter([aborted, late(3010, 6000), late(6010, 9000)], 6040), true);
+  assert.equal(waitAfter([aborted, late(3010, 4000)], 6040), null);
 });
 
 test("a read keeps the first end it is given", () => {

@@ -11,7 +11,8 @@
 //    flight and gives up the turn. A Liquity V1 Trove opens; while one of its
 //    groups is in flight the page goes in the app to a LlamaLend position, and
 //    the check is whether that page's first group waits behind the first page's.
-//    A group aborted on leaving gave up its turn (lib/queue-wait.mjs).
+//    A group aborted on leaving gave up its turn; one of the first page's
+//    still sent after the link holds it (lib/queue-wait.mjs).
 // 2. On that LlamaLend page, once it is quiet: at most 36 blocks it has not
 //    stored are asked for (lib/llamalend/flows.ts LLAMALEND_BLOCK_READS, three
 //    groups of 12). Under 36, every unstored block was asked for and the page
@@ -205,7 +206,10 @@ if (CASES.has("1") || CASES.has("2")) {
         .waitForURL((u) => u.pathname === new URL(LLAMA, "http://x").pathname, { timeout: 30_000 })
         .catch(() => {});
       const settled = await quiet(page, w);
-      const first2 = w.reads.find((r) => r.phase === 2 && isGroup(r.url) && LLAMA_READ.test(r.url.pathname));
+      const isLlama = (r) => isGroup(r.url) && LLAMA_READ.test(r.url.pathname);
+      const first2 = w.reads.find((r) => r.phase === 2 && isLlama(r));
+      // The Trove's groups sent after the link: ones the queue still held.
+      const late = w.reads.filter((r) => r.phase === 2 && isGroup(r.url) && !isLlama(r));
       const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
       note(
         `link at ${sec(at)}; the Trove's group in flight then ${
@@ -218,10 +222,11 @@ if (CASES.has("1") || CASES.has("2")) {
                 : "never ended"
         }; LlamaLend's first group started at ${first2 ? sec(first2.at) : "never"}`,
       );
+      if (late.length) note(`${late.length} of the Trove's groups were sent after the link`);
       if (w.stopped) skip("1. the queue", `a view's ${VIEW_MAX} /api reads were spent`);
       else if (!first2) skip("1. the queue", "the LlamaLend page asked for no grouped read");
       else {
-        const { waited, why } = queueWait({ before: inFlight, first: first2, releaseMs: RELEASE_MS });
+        const { waited, why } = queueWait({ befores: [inFlight, ...late], first: first2, releaseMs: RELEASE_MS });
         if (waited == null) skip("1. the queue", `${why}: not attributable`);
         else
           check("1. the second page's first grouped read does not wait behind the first page's", !waited, why) &&
@@ -232,7 +237,7 @@ if (CASES.has("1") || CASES.has("2")) {
       if (CASES.has("2")) {
         console.log(`\n2. LlamaLend's unstored blocks and their Explanation: ${LLAMA}`);
         const p2 = w.reads.filter((r) => r.phase === 2);
-        const groups = p2.filter((r) => isGroup(r.url));
+        const groups = p2.filter(isLlama);
         const names = new Set(groups.flatMap((r) => askedOf(r.url.toString())));
         note(`${p2.length} /api, ${groups.length} grouped, ${names.size} blocks asked for`);
         if (!settled) skip("2. the block reads", "the page was still reading after 90 s");

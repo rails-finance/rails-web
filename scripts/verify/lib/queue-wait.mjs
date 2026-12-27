@@ -18,8 +18,15 @@ export function settleRead(read, { at, failure = null }) {
 const SKEW_MS = 200;
 
 /** `{ waited, why }`: true where `first` started within `releaseMs` of the end
- *  of `before`, false where it did not wait, null where the times cannot say. */
-export function queueWait({ before, first, releaseMs }) {
+ *  of any of `befores`, the first page's groups, whichever of them it sent
+ *  last. Else what the last one sent says: false where `first` did not wait,
+ *  null where the times cannot say. */
+export function queueWait({ befores, first, releaseMs }) {
+  const said = [...befores].sort((a, b) => a.at - b.at).map((before) => waitOn({ before, first, releaseMs }));
+  return said.find((x) => x.waited) ?? said.at(-1);
+}
+
+function waitOn({ before, first, releaseMs }) {
   const s = (ms) => `${(ms / 1000).toFixed(1)} s`;
   if (before.aborted != null)
     return { waited: false, why: `the first page's group was aborted at ${s(before.aborted)}, on leaving it` };
