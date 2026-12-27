@@ -79,6 +79,15 @@ const EXPECTED = {
       ["Peak collateral", "Peak debt", "—", "Liquidated"],
     ),
   ],
+  "aave-v4": [
+    table(
+      "aave-v4",
+      true,
+      ["≈ $147K", "≈ $101K", "1.09", "Open"],
+      ["≈ $247K", "≈ $92K", "2.14", "Open"],
+      ["", "", "—", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

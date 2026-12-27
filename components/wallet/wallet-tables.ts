@@ -5,6 +5,7 @@
 // on. A kind with no entry here draws its cards, as its listing does.
 
 import { AAVE_V3_WALLET_TABLE } from "@/components/wallet/tables/aave-v3";
+import { AAVE_V4_WALLET_TABLE } from "@/components/wallet/tables/aave-v4";
 import { LIQUITY_V2_WALLET_TABLES } from "@/components/wallet/tables/liquity-v2";
 import { MORPHO_WALLET_TABLE } from "@/components/wallet/tables/morpho";
 import type { WalletTable } from "@/components/wallet/tables/parts";
@@ -15,6 +16,7 @@ export const WALLET_TABLES: readonly WalletTable[] = [
   ...LIQUITY_V2_WALLET_TABLES,
   AAVE_V3_WALLET_TABLE,
   MORPHO_WALLET_TABLE,
+  AAVE_V4_WALLET_TABLE,
 ];
 
 /** The table a position lists in: Ethereum's alone, since a kind can hold

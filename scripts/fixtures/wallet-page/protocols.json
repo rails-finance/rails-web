@@ -69,8 +69,8 @@
             "peakReserves": [],
             "priceByAddress": {
               "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -213,8 +213,8 @@
               }
             ],
             "priceByAddress": {
-              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -505,6 +505,164 @@
           "closedAt": 1790193578,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:main",
+        "href": "/ethereum/aave-v4/main/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Main",
+            "spoke": "0x1111111111111111111111111111111111111111",
+            "status": "open",
+            "chainHfStale": false,
+            "healthFactor": 2.14,
+            "reserves": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "decimals": 18,
+                "supplyBalanceRaw": "60000000000000000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 3300,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "supplyBalanceRaw": "12000000000000000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 4060,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "92000000000",
+                "usdPrice": 1,
+                "priceBlock": 26723860
+              }
+            ],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1798228778
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "market": "Main",
+        "collateralUsd": 246720,
+        "debtUsd": 92000,
+        "usdSource": "Aave V4 oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723860,
+        "riskFigure": {
+          "value": "2.14",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.5327102803738317,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:bluechip",
+        "href": "/ethereum/aave-v4/bluechip/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Bluechip",
+            "spoke": "0x1212121212121212121212121212121212121212",
+            "status": "open",
+            "chainHfStale": false,
+            "healthFactor": 1.09,
+            "reserves": [
+              {
+                "symbol": "cbBTC",
+                "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+                "decimals": 8,
+                "supplyBalanceRaw": "150000000",
+                "debtBalanceRaw": "0",
+                "usdPrice": 98000,
+                "priceBlock": 26723860
+              },
+              {
+                "symbol": "USDT",
+                "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+                "decimals": 6,
+                "supplyBalanceRaw": "0",
+                "debtBalanceRaw": "101000000000",
+                "usdPrice": 1,
+                "priceBlock": 26723860
+              }
+            ],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797364778
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "stored",
+        "readAt": 1798401578,
+        "market": "Bluechip",
+        "collateralUsd": 147000.0,
+        "debtUsd": 101000,
+        "usdSource": "Aave V4 oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723860,
+        "riskFigure": {
+          "value": "1.09",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.0825688073394496,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "aave-v4",
+        "familyName": "Aave V4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:ethena",
+        "href": "/ethereum/aave-v4/ethena/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "aave-v4",
+          "lane": "ethereum",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "spokeName": "Ethena",
+            "spoke": "0x1313131313131313131313131313131313131313",
+            "status": "closed",
+            "chainHfStale": false,
+            "healthFactor": null,
+            "reserves": [],
+            "txCount": 6,
+            "liquidationCount": 0,
+            "lastActivityAt": 1792353578
+          },
+          "storedAtBlock": 26723860
+        },
+        "headRead": "none",
+        "market": "Ethena",
+        "history": {
+          "closedAt": 1792353578,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -527,9 +685,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "aave-v4",
+        "name": "Aave V4",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 8,
+    "total": 11,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -544,6 +712,12 @@
         "slug": "morpho",
         "name": "Morpho Blue",
         "positions": 5,
+        "testnet": false
+      },
+      {
+        "slug": "aave-v4",
+        "name": "Aave V4",
+        "positions": 3,
         "testnet": false
       }
     ],
@@ -611,6 +785,30 @@
         "status": "liquidated",
         "href": "/ethereum/morpho/c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5-0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "market": "weETH / WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:main",
+        "status": "open",
+        "href": "/ethereum/aave-v4/main/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Main"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:bluechip",
+        "status": "open",
+        "href": "/ethereum/aave-v4/bluechip/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Bluechip"
+      },
+      {
+        "chain": "ethereum",
+        "family": "aave-v4",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a:ethena",
+        "status": "closed",
+        "href": "/ethereum/aave-v4/ethena/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "Ethena"
       }
     ]
   },
