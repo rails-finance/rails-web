@@ -262,6 +262,7 @@ export const SHEET_WORDS = {
   interest: "Interest since last event",
   market: "Market move",
   before: "Before this event",
+  after: "After this event",
 };
 
 /** The total line's USD cell on a family whose page carries no dollar
@@ -349,7 +350,7 @@ const WORDS = {
   risk: "Risk",
   limits: "Limits",
   untouched: "Not changed by this event",
-  after: "After this event",
+  after: SHEET_WORDS.after,
   // The headings' read-mores (decision 0038), the same on every family.
   tipCollateral: "The position's collateral: what this event moved, then the total it stands at after.",
   tipDebt: "The position's debt: what this event moved, then the total it stands at after, interest included.",
