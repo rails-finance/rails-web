@@ -656,6 +656,7 @@ export default function SparkPositionDetail({
         tooLong={seed.tooLong}
         readFolderMembers={readMembers}
         emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
+        retryHistory={read.tailFailed ? read.retryTail : undefined}
         notice={
           lineFilter.clear && boxFilter ? (
             <RailRouteFilterNotice

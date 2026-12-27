@@ -13,15 +13,18 @@ import { positionPathOf } from "@/lib/shared/event-page-href";
 /** What the timeline says where it could not land on the event. */
 export const LANDING_MISSED = "[data-event-not-found], [data-pinned-read-failed]";
 
-/** The address becomes the position's, in place: no page is loaded and the
- *  history gains no entry. */
+/** The address becomes the position's, with no page loaded and no history
+ *  entry. Next is told of it (`__NA` marks a write of its router's, which it
+ *  does not read), so a later refresh keeps it. */
 function leaveEvent() {
   const { pathname, search, hash } = window.location;
   const to = positionPathOf(pathname);
   if (to === pathname) return;
-  window.history.replaceState(window.history.state, "", `${to}${search}${hash}`);
+  window.history.replaceState({ ...window.history.state, __NA: undefined }, "", `${to}${search}${hash}`);
   window.dispatchEvent(new Event(ADDRESS_LEFT));
 }
+/** What a reader scrolls or presses with. A click alone is a screen reader's. */
+const ACTS = ["wheel", "touchmove", "pointerdown", "keydown", "click"] as const;
 const ADDRESS_LEFT = "rails:event-address-left";
 
 /** The tab's title goes with the address: the event's, or the position's. */
@@ -57,12 +60,20 @@ export function useEventAddress(id: string | null, waiting: boolean): void {
   useEffect(() => {
     if (!pane || !id || waiting) return;
     let was = pane.get().at;
-    return pane.subscribe(() => {
+    // Rows that settle under a landing choose nothing: the reader does.
+    let acted = false;
+    const act = () => (acted = true);
+    for (const type of ACTS) window.addEventListener(type, act, { capture: true, passive: true });
+    const stop = pane.subscribe(() => {
       const { at } = pane.get();
-      if (samePlace(at, was)) return;
+      if (!acted || samePlace(at, was)) return;
       was = at;
       if (at?.href && eventIdIn(at.href) === id) return;
       leaveEvent();
     });
+    return () => {
+      stop();
+      for (const type of ACTS) window.removeEventListener(type, act, { capture: true });
+    };
   }, [pane, id, waiting]);
 }

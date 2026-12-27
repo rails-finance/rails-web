@@ -50,14 +50,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 // The Trove's page with this event chosen (lib/shared/event-landing.ts). The
-// page draws one of the wallet's Troves, so an address that names none goes to
-// the one the event is in.
+// page draws one of the wallet's Troves, so an address that names another than
+// the event's, or names none where the latest is not it, goes to the event's.
 export default async function LiquityV1EventPage({ params, searchParams }: Props) {
   const { wallet, tail, event } = await readEvent({ params, searchParams });
   const query = await searchParams;
   const epoch = event && isLiquityV1Event(event) ? event.context.data.epoch : null;
   const latest = Math.max(...(tail?.summaries ?? []).map((s) => s.epoch));
-  if (query.epoch == null && event && epoch != null && epoch < latest) {
+  if (event && epoch != null && epoch !== (query.epoch == null ? latest : Number(query.epoch))) {
     const named = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => [v ?? []].flat().map((x) => [k, x])));
     named.set("epoch", String(epoch));
     redirect(`/ethereum/liquity-v1/${wallet}/event/${encodeURIComponent(event.id)}?${named}`);

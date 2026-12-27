@@ -278,7 +278,7 @@ const TOO_LONG_NOT_LOADED =
 
 /** The same on a page that loads only the newest rows of a longer history. */
 const notInNewest = (n: number) =>
-  `This event couldn\u2019t be found among the newest ${n.toLocaleString("en-US")} events Rails has served for this position.`;
+  `This event isn\u2019t among the newest ${n.toLocaleString("en-US")} events of this position.`;
 
 /** An event, pinned or landed on, that the page's read could not return. */
 function EventReadFailedNotice({ again }: { again?: () => void }) {
@@ -477,6 +477,9 @@ export interface ChainTruthTimelineProps {
    *  whose history read did not answer passes the index notice here
    *  (components/shared/index-notice.tsx, ui-jobs 461). */
   emptyLabel?: ReactNode;
+  /** Reads the history again. Passed only where its read failed, by a page
+   *  whose list can hold rows from another read all the same. */
+  retryHistory?: () => void;
   /** Run-collapse specs, in match order (see RUN-COLLAPSE above). Hoist the
    *  array to module scope — a fresh identity per render recomputes the rows. */
   runs?: TimelineRunSpec[];
@@ -1055,6 +1058,7 @@ function ChainTruthTimelineBody({
   countDetail,
   displayItems = CHAIN_TRUTH_DISPLAY_ITEMS,
   emptyLabel = "No transaction history available.",
+  retryHistory,
   runs,
   folderRegister,
   notes,
@@ -1415,6 +1419,13 @@ function ChainTruthTimelineBody({
       setLandingWantedId(null);
       return;
     }
+    // Beside rows from another read, a history that failed cannot say the
+    // event is not in it.
+    if (retryHistory) {
+      setLandingFailedId(landingWantedId);
+      setLandingWantedId(null);
+      return;
+    }
     // A list read by place reads the rows round the event first, once.
     if (placed && placedLanding.current?.id !== landingWantedId) {
       const landing: PlacedLanding = { id: landingWantedId, read: false, at: null };
@@ -1473,14 +1484,14 @@ function ChainTruthTimelineBody({
     // list and is idempotent once the id has resolved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landingWantedId, tl.sortedEvents, tl.reach, folders.enabled, landingTries]);
-  // Rows the page adds from a read of their own (an account's e-mode changes)
+  // Rows the page adds from another read (an account's e-mode changes)
   // can come after the event was given up on. The page lands on it then, while
   // the address still names it.
   useEffect(() => {
-    if (!landingId || landingNotFoundId !== landingId) return;
+    if (!landingId || (landingNotFoundId !== landingId && landingFailedId !== landingId)) return;
     if (eventIdIn(window.location.pathname) !== landingId) return;
     if (tl.sortedEvents.some((e) => e.id === landingId)) startLanding(landingId);
-  }, [landingId, landingNotFoundId, tl.sortedEvents, startLanding]);
+  }, [landingId, landingNotFoundId, landingFailedId, tl.sortedEvents, startLanding]);
 
   // Pinned mode: the route's id against the served list first. On a page that
   // serves folders, a member of one is not among the served events until
@@ -2944,7 +2955,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notFoundWords} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         );
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
@@ -3013,7 +3024,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notFoundWords} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         )}
       </div>
     );
@@ -3212,6 +3223,7 @@ function ChainTruthTimelineBody({
             {landingFailedId && (
               <EventReadFailedNotice
                 again={() => {
+                  if (retryHistory) return retryHistory();
                   placedLanding.current = null;
                   setLandingFailedId(null);
                   setLandingWantedId(landingFailedId);

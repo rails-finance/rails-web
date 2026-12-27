@@ -68,7 +68,8 @@ export function usePageWait(
           root.querySelector('[data-pane-slot="chart"] canvas') != null,
         landed:
           !at ||
-          isBare.current ||
+          // A page with no event has no row to land on.
+          (landing != null && isBare.current && historyReadsOut() === 0) ||
           (landing ? pane.get().landed === landing : !new URLSearchParams(window.location.search).has("at")) ||
           root.querySelector(LANDING_MISSED) != null,
       };

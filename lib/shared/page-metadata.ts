@@ -328,7 +328,7 @@ export function eventMetadata(opts: {
   market?: string;
   /** Overrides the session's noun, as `positionMetadata`'s does. */
   noun?: string;
-  /** The position's noun in its own title, where the event's title leaves it
+  /** The position's noun in its title, where the event's title leaves it
    *  out (a Dolomite borrow position). */
   positionNoun?: string;
   canonicalPath: string;

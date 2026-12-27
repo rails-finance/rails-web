@@ -7,26 +7,25 @@
 // each with a vault block of its own at the foot of this file.
 //
 // What it holds, per family:
-//   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
-//      Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and Dolomite, whose
-//      rows have no menu, the pane's foot, "Open event page" for the row selected); the
-//      clipboard (the link's href) receives an absolute URL of the form
+//   1. The position page states its event's address: the share button at the
+//      pane's foot on a page whose rows have no menu, the event menu's
+//      "Open event page" elsewhere. It is an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
-//   2. Opening that URL in a FRESH context renders exactly one event card,
-//      its `data-event-id` equals the id, its detail panel is open, the
-//      View in timeline tile points at `<position path>?at=<encoded id>`,
-//      and the toolbar (its Date and sort controls) is absent.
+//   2. Opening that URL in a FRESH context: on a landing family
+//      (lib/shared/event-landing.ts) the position page, with the event chosen
+//      beside the timeline or over a phone's screen, and the position's
+//      address once another event is chosen; elsewhere one event card, its
+//      detail panel open, its View in timeline tile pointing at
+//      `<position path>?at=<encoded id>`, and no toolbar.
 //   3. `og:image` on the event page resolves — 200 `image/png`,
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
-//   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`. On Liquity V1
-//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and
-//      Dolomite the row is the one selected and its explanation stands in the pane.
-//   5. A fabricated event id on the event route renders the notice line, no
-//      card, no page error.
+//   4. On a page with one card, following the View in timeline tile lands with
+//      that card scrolled into view, its detail open, and `at` gone from
+//      `location.search`.
+//   5. A fabricated event id draws the notice line and no page error: over the
+//      timeline on a landing family, with no card elsewhere.
 //   6. Check 2 still holds at 390px width.
 //
 // And, in its own section below the family sweep, SERVED FOLDERS — the same
@@ -107,6 +106,7 @@ import {
   parseCountLine,
   NAMES_THE_CAP,
 } from "../lib/timeline-draw.mjs";
+import { tsImport } from "tsx/esm/api";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { spawnSync } from "node:child_process";
@@ -401,31 +401,11 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
 }
 
 /** The families whose event address opens the position's page with the event
- *  chosen (lib/shared/event-landing.ts, ui-jobs 1204). */
-const LANDS = new Set([
-  "aave-v3",
-  "aave-v4",
-  "alchemix",
-  "asymmetry",
-  "compound-v2",
-  "compound-v3",
-  "dolomite",
-  "dolomite-closed",
-  "ebisu",
-  "fluid",
-  "frankencoin",
-  "fx",
-  "lido-lend",
-  "liquity-v1",
-  "liquity-v2",
-  "llamalend",
-  "llamalend-closed",
-  "makerdao",
-  "moonwell",
-  "morpho",
-  "sky-savings",
-  "spark",
-]);
+ *  chosen (lib/shared/event-landing.ts, ui-jobs 1204), a second subject of one
+ *  (`dolomite-closed`) with it. */
+const { LANDING_ROUTES } = await tsImport("../../lib/shared/event-landing.ts", import.meta.url);
+const LANDING_FAMILIES = new Set(LANDING_ROUTES.map((route) => route.split("/")[1]));
+const familyLands = (name) => LANDING_FAMILIES.has(name.replace(/-closed$/, ""));
 
 /** That page: the event chosen beside the timeline, or over a phone's screen;
  *  its address on the share button; and the position's address once another
@@ -1430,7 +1410,7 @@ async function verifySheetSubject(name, s) {
   if (s.first && !flag("swaps")) skip("with no previous event the values are plain", s.why.swaps);
   else if (s.first) {
     const { ctx, page } = await open(1280, eventPage(s.first));
-    inPane = LANDS.has(name);
+    inPane = familyLands(name);
     if (check(`${tag} first event, event page: the card draws its sheet`, await waitSheet(page, s.first))) {
       const at = await readSheet(page, s.first);
       check(
@@ -1513,7 +1493,7 @@ async function verifySheetSubject(name, s) {
   }
 
   // ── The event page: the breakdown always on, no switch ──
-  if (LANDS.has(name)) skip("the event page's sheet", "the event's address opens the position page, read above");
+  if (familyLands(name)) skip("the event page's sheet", "the event's address opens the position page, read above");
   else {
     const { ctx, page, errors } = await open(1280, eventPage(s.event));
     if (check(`${tag} event page: the card draws its sheet`, await waitSheet(page, s.event))) {
@@ -1800,7 +1780,7 @@ async function verifyFamilyOnce(
   if (!decodedId) return null;
 
   // ── Check 2 + 6: the pinned page, at 1280px and 390px ────────────────
-  const lands = LANDS.has(name);
+  const lands = familyLands(name);
   const verifyPage = lands ? verifyLandingPage : verifyPinnedPage;
   const pinned2 = await verifyPage(name, link, decodedId, positionPath, 1280);
   await pinned2.ctx.close();
@@ -1875,7 +1855,7 @@ async function verifyFamilyOnce(
   // absent, so this waits for the notice rather than for 400 ms — the same
   // reason `verifyPinnedPage` waits for its card. A page that never draws it
   // still fails, 60 s later, on the assertion below.
-  const NOTICE = /isn.t among the events Rails has served for this position|couldn.t be found among the newest/;
+  const NOTICE = /isn.t among the events Rails has served for this position|isn.t among the newest/;
   await nfPage
     .getByText(NOTICE)
     .first()
@@ -2178,12 +2158,12 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
     const q = subject.toString();
     const eventUrl = `${BASE}${positionPath}/event/${encodeURIComponent(memberId)}${q ? `?${q}` : ""}`;
     const { ctx: pinCtx, page: pinPage } = await open(1280, eventUrl);
-    const lands = LANDS.has(name.replace(/-folders$/, ""));
+    const lands = familyLands(name.replace(/-folders$/, ""));
     await pinPage
       .waitForFunction(
         (chosen) =>
           document.querySelector(chosen) != null ||
-          /isn.t among the events Rails has served|couldn.t be found among the newest/.test(document.body.innerText),
+          /isn.t among the events Rails has served|isn.t among the newest/.test(document.body.innerText),
         lands ? "[data-pane-selected]" : "[data-event-id]",
         { timeout: 90000 },
       )

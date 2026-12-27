@@ -41,7 +41,7 @@ export function ShareEvent({ href }: { href: string }) {
   };
   const words = said && (said === "copied" ? W.link_copied : W.link_not_copied);
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center">
       <button
         type="button"
         onClick={() => void share()}
@@ -52,7 +52,7 @@ export function ShareEvent({ href }: { href: string }) {
       >
         {said === "copied" ? <Check size={16} aria-hidden /> : <Share size={16} aria-hidden />}
       </button>
-      <span className="whitespace-nowrap text-rb-500" role="status" data-event-share-said="">
+      <span className="whitespace-nowrap text-rb-500 not-empty:ml-1.5" role="status" data-event-share-said="">
         {words}
       </span>
     </span>

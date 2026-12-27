@@ -36,6 +36,7 @@ export interface LendingPageServed
     | "placed"
     | "readFolderMembers"
     | "emptyLabel"
+    | "retryHistory"
     | "pinnedRead"
   > {
   heading: ReactNode;

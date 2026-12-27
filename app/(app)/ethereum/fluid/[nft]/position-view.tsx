@@ -215,8 +215,8 @@ export default function FluidPositionView({
   // operation's opening or round trip was.
   const siblingsByTx = useMemo(() => groupEventsByTx(fluidEvents), [fluidEvents]);
   const merged = useMemo(() => fluidRows(fluidEvents), [fluidEvents]);
-  // An event that stands in another's row opens the page on that row; on a page
-  // of its own, the list holds every event.
+  // An event that stands in another's row opens the page on that row; on an
+  // event page, the list holds every event.
   const eventId = useParams<{ eventId?: string }>()?.eventId;
   const onEventPage = useOnEventPage();
   const landingRow = eventId != null ? (merged.rowOf.get(decodeEventId(eventId)) ?? null) : null;
