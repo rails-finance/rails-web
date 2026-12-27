@@ -7,11 +7,11 @@
 // (lib/shared/ui-grammar.ts).
 //
 // The protocol's name is plain text, with no menu and no link. The
-// heading is the position's name, with no status dot, and its ⋯ (the card's
-// ⋮, or the first view's ⋯) at the line's end. An event page's heading is its
+// heading is the position's name, with no status dot, and its share button (the card's
+// ⋮, or the first view's) at the line's end. An event page's heading is its
 // position's name, linking back to it, from what the page read
 // (`PositionOwner.position`); a map page's is the map's title, with
-// no ⋯; a page with no position name draws none. The wallet's other
+// no share button; a page with no position name draws none. The wallet's other
 // protocols (H13.2) are rows of the address menu (`positionsRows`).
 //
 // The words come from the position card strip's store: a first view's
@@ -324,7 +324,7 @@ export function ProtocolName({ h, asTitle }: { h: PositionHeadingModel; asTitle:
   );
 }
 
-/** The position's heading under the group: the page's h1, its ⋯ at the end
+/** The position's heading under the group: the page's h1, its share button at the end
  *  and no status dot (Miles, 18 Dec 2026). One element in every stage: from
  *  md it scrolls up and docks on a line under the group (header-band.tsx).
  *  An event page's links to its position and is no h1: the event's title

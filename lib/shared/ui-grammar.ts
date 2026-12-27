@@ -383,7 +383,7 @@ export const HEADING_PROTOCOL = {
     "flex min-w-0 items-center gap-x-2 text-xl font-light text-rb-600 dark:text-rb-300 md:text-2xl md:leading-8",
   icon: "size-5 shrink-0 md:size-6",
   /** The position heading: 48px under the group (the mock's 45px, 18 Dec
-   *  2026), its ⋯ at the line's end. */
+   *  2026), its share button at the line's end. */
   titleGap: "mt-12",
   /** The same gap in `scroll`, which header-band.tsx closes with the
    *  page (`--header-title-gap`). */

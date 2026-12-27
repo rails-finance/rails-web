@@ -59,7 +59,7 @@ export interface FirstViewHeading {
   name?: PositionName;
   /** The status the menu's header states; `null` for a live position. */
   status: PositionCardStatus | null;
-  /** The ⋯ after the ID (`DetailMenu` with `pill`). */
+  /** The share button after the ID (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }
 

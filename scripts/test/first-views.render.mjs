@@ -793,7 +793,7 @@ const sparkRow = (i, held, ts) => ({
   },
 });
 /** The words the position heading reads off the card: without them it draws
- *  no heading and no ⋯. */
+ *  no heading and no share button. */
 function sparkHeading() {
   let said = null;
   const Read = () => {

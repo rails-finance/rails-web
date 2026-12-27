@@ -4,7 +4,7 @@
 // opened for a reader new to its protocol, on the page background with no
 // raised card. Top to bottom: the headline (the headlines and the glance at
 // their right, the summary beside the figures, the info bar) and the map row. The
-// heading's words (protocol, market, ID, the ⋯ menu) go to the position
+// heading's words (protocol, market, ID, the share menu) go to the position
 // heading (position-heading.tsx), which draws them. The shell owns the layout and its values (`FIRST_VIEW` in
 // lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
 // carry the figures and words.

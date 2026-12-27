@@ -393,7 +393,7 @@ export interface PositionOwner {
 /** The position heading on position and event pages (Miles's mock, 26 Dec 2026;
  *  `NEW_HEADING`): the wallet row ("who"): the facehash, the address with its
  *  menu, its kind; then "what": the protocol's mark and name as the title and
- *  the position's name beneath it, its ⋯ at the line's end. The facehash, the
+ *  the position's name beneath it, its share button at the line's end. The facehash, the
  *  protocol's mark and the position line share one left edge, the figures'.
  *  As the page scrolls the three stick one under another and stay so until the
  *  timeline's strip pushes them off (`HeadingStack`); the marker before them
@@ -502,8 +502,8 @@ export function PositionWalletHeading({
   // A wallet is its address menu (ui-jobs 271); a vault or a page that links
   // the address elsewhere (PWN's other side) keeps the pill.
   const plain = !owner.vault && (!owner.href || (owner.menuItems?.length ?? 0) > 0);
-  // The address draws its menu at every width; the card's ⋮ or the first
-  // view's ⋯ carries its copy and save on a touch screen as well.
+  // The address draws its menu at every width; the card's ⋮ or the
+  // share menu carries its copy and save on a touch screen as well.
   usePublishHeadingWallet(owner.wallet, bookmark);
   const menuWallet = useMemo(
     () => (owner.wallet ? { wallet: owner.wallet, bookmark } : null),

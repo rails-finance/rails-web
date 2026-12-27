@@ -37,15 +37,16 @@ const browser = await chromium.launch();
 // header): one site header (H2) at every width, on the app and the site pages
 // alike, see-through at rest and on glass once stuck, and no brand rail. The
 // Rails glyph (H15.1) stands at its top left and opens the wallet panel,
-// which carries the search, the chooser and a Home link; H20 stands at its
-// top right, the theme in its menu. Where the content has a sticky head (a
-// position page's wallet band) that head pushes the header off the screen;
-// elsewhere the header stays. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
+// which carries the search, the chooser and a Home link; H20 stands level with
+// it at the top right in a sticky frame beside the header, the theme in its
+// menu. Where the content has a sticky head (a position page's heading) that
+// head pushes the header off the screen, and H20 stays until the timeline's
+// strip takes the top; elsewhere both stay. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
 // opens the wallet panel, where the bookmarks are listed, so its locator stays
 // only to turn the table red if the button comes back.
 const SITE_HEADER = "[data-site-header]";
 /** The site header (H2, components/nav/site-header.tsx) on `path`: drawn at
- *  every width, sticky, carrying the Rails glyph and H20 and nothing else. */
+ *  every width, sticky, carrying the Rails glyph and nothing else. */
 async function chromeState(page, path) {
   await page.goto(BASE + path, { waitUntil: "networkidle" });
   const header = page.locator(SITE_HEADER);
@@ -258,7 +259,7 @@ await narrow.goto(BASE + "/blog", { waitUntil: "networkidle" });
 const geo = await narrow.evaluate(() => {
   const header = document.querySelector("[data-site-header]");
   const container = header.querySelector("div");
-  const cluster = header.querySelector("[data-profile-corner]");
+  const cluster = document.querySelector("[data-profile-corner]");
   const cr = cluster.getBoundingClientRect();
   const cc = container.getBoundingClientRect();
   return {
@@ -278,9 +279,8 @@ await narrow.close();
 
 // ── The site header as the page scrolls (TO-DO-ui-jobs 1140, the sticky site header) ──
 // Where nothing in the content sticks, the header stays: it rises
-// --site-rise (8px) and then wears its glass. On a position page the wallet
-// band (and on a phone the docked strip) is a sticky head below it, which
-// pushes the whole header up off the screen. The fixture page reads no /api/.
+// --site-rise (8px) and then wears its glass. On a position page the heading
+// is a sticky head below it, which pushes the header up off the screen. The fixture page reads no /api/.
 const STICKY_PAGE = "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample";
 console.log("[the site header as the page scrolls]");
 {
@@ -319,86 +319,96 @@ console.log("[the site header as the page scrolls]");
   await p.close();
 }
 
-// ── The position heading: who, then what, and the docked line (H13, ui-jobs 1193) ──
+// ── The position heading: three rows that stack (H13; Miles, 27 Dec 2026) ──
 // The wallet row (the facehash, the address menu, its kind and tags), then
-// the protocol's name and the position's under it, one h1. Scrolled past
-// it, the protocol and the position dock as one line on the glass, with the ⋯
-// inside the window at every width. Nothing runs wider than the window at 320.
-console.log("[the position heading and its docked line]");
+// the protocol's name and the position's under it, one h1, its share button
+// at the end. As the page scrolls each row sticks under the one before it,
+// at its size, the facehash going from 24px to 16px, until the timeline's
+// strip pushes the three off together. The profile control stays over them
+// and leaves with them. Nothing runs wider than the window at 320.
+console.log("[the position heading and its stack]");
 {
   const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   for (const width of [1280, 390, 320]) {
     await p.setViewportSize({ width, height: 900 });
     await p.goto(BASE + STICKY_PAGE, { waitUntil: "load" });
     await p.waitForSelector("[data-heading-what] [data-heading-protocol]", { timeout: 60000 }).catch(() => {});
-    // The ⋯ buttons a keyboard or screen reader reaches under `sel`.
-    const reachable = (sel) =>
-      `[...document.querySelectorAll("${sel} button")].filter((b) => !b.closest('[inert], [aria-hidden="true"]')).length`;
-    const rest = await p.evaluate(
-      (n) => ({
-        protocol: document
-          .querySelector("[data-heading-what] [data-heading-protocol]")
-          ?.getAttribute("data-heading-protocol"),
-        menus: (0, eval)(n),
-        who: !!document.querySelector("[data-heading-who] [data-wallet-address-trigger]"),
-        h1: document.querySelectorAll("main h1").length,
-        wide: document.documentElement.scrollWidth - window.innerWidth,
-        dock: document.querySelector("[data-dock-line]")?.getAttribute("data-dock-line") ?? null,
-      }),
-      reachable("[data-position-heading-menu]"),
-    );
-    // Just past the heading, before the timeline's strip arrives to push the
-    // line off (a pane page's run).
-    await p.evaluate(() => {
-      const what = document.querySelector("[data-heading-what]");
-      if (what) window.scrollBy(0, what.getBoundingClientRect().bottom - 20);
-    });
-    await p.waitForTimeout(600);
-    const docked = await p.evaluate(
-      (n) => {
-        const line = document.querySelector('[data-dock-line="on"]');
-        const r = line?.getBoundingClientRect();
-        const buttons = line ? [...line.querySelectorAll("button")] : [];
-        const last = buttons.at(-1)?.getBoundingClientRect();
-        // The position's words: cut only where they do not fit beside the ⋯.
-        const words = line?.querySelector("[data-dock-words]");
+    const read = () =>
+      p.evaluate(() => {
+        const box = (el) => {
+          const r = el?.getBoundingClientRect();
+          return r ? { top: Math.round(r.top), h: Math.round(r.height), right: Math.round(r.right) } : null;
+        };
+        const menus = [...document.querySelectorAll("[data-position-heading-menu] button")].filter(
+          (b) => !b.closest('[inert], [aria-hidden="true"]'),
+        );
+        const share = menus[0];
         return {
-          menus: (0, eval)(n),
-          cutWithRoom:
-            words && last && words.scrollWidth > words.clientWidth
-              ? Math.round(last.left - words.getBoundingClientRect().right) > 16
-              : false,
-          on: !!line,
-          top: r ? Math.round(r.top) : null,
-          height: r ? Math.round(r.height) : null,
-          menuRight: last ? Math.round(last.right) : null,
+          rows: [...document.querySelectorAll("[data-heading-stack] [data-stack-row]")].map(box),
+          stack: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-stuck-h")),
+          face: box(document.querySelector("[data-heading-face] :is(svg, img, a, span)"))?.h ?? null,
+          profile: box(document.querySelector("[data-profile-corner]")),
+          menus: menus.length,
+          share: share && { ...box(share), name: share.getAttribute("aria-label") },
+          protocol: document
+            .querySelector("[data-heading-what] [data-heading-protocol]")
+            ?.getAttribute("data-heading-protocol"),
+          who: !!document.querySelector("[data-heading-who] [data-wallet-address-trigger]"),
+          h1: document.querySelectorAll("main h1").length,
+          wide: document.documentElement.scrollWidth - window.innerWidth,
           width: window.innerWidth,
         };
-      },
-      `${reachable("[data-position-heading-menu]")} + ${reachable("[data-dock-line]")}`,
-    );
-    console.log("   ", width, JSON.stringify({ rest, docked }));
-    check(rest.who, `position heading @${width}: the wallet row holds the address menu`);
+      });
+    const rest = await read();
+    // Past the heading, before the timeline's strip arrives.
+    await p.evaluate(() => {
+      const what = document.querySelector("[data-heading-stack] [data-stack-row]:last-child, [data-position-heading]");
+      if (what) window.scrollBy(0, what.getBoundingClientRect().bottom - 60);
+    });
+    await p.waitForTimeout(600);
+    const stuck = await read();
+    await p.evaluate(() => window.scrollTo(0, 3000));
+    await p.waitForTimeout(600);
+    const gone = await read();
+    const docked = await p.evaluate(() => document.documentElement.hasAttribute("data-pane-docked"));
+    console.log("   ", width, JSON.stringify({ rest, stuck, gone: gone.rows, docked }));
+    const at = `position heading @${width}`;
+    check(rest.who, `${at}: the wallet row holds the address menu`);
+    check(rest.protocol === "compound-v2", `${at}: the protocol line names the explorer (${rest.protocol})`);
     check(
-      rest.protocol === "compound-v2",
-      `position heading @${width}: the protocol line names the explorer (${rest.protocol})`,
+      rest.menus === 1 && rest.share?.name === "Share and export",
+      `${at}: one share button, named for what it does (${rest.menus}, ${rest.share?.name})`,
     );
-    check(rest.menus === 1, `position heading @${width}: one ⋯ reachable at rest (${rest.menus})`);
-    check(rest.h1 === 1, `position heading @${width}: one h1 (${rest.h1})`);
-    check(rest.wide <= 0, `position heading @${width}: nothing wider than the window (${rest.wide}px over)`);
-    check(rest.dock === "off", `position heading @${width}: no docked line at rest (${rest.dock})`);
+    check(rest.h1 === 1, `${at}: one h1 (${rest.h1})`);
+    check(rest.wide <= 0, `${at}: nothing wider than the window (${rest.wide}px over)`);
+    check(rest.rows.length === 3, `${at}: three rows (${rest.rows.length})`);
+    const [who, what, position] = stuck.rows;
     check(
-      docked.on && docked.top === 0 && docked.height === 56,
-      `position heading @${width}: scrolled, the protocol and position dock as one 56px line at the top (${JSON.stringify(docked)})`,
+      who?.top === 15 &&
+        Math.abs(what?.top - (who.top + who.h)) <= 1 &&
+        Math.abs(position?.top - (what.top + what.h)) <= 1 &&
+        Math.abs(stuck.stack - (position.top + position.h + 10)) <= 1,
+      `${at}: scrolled, the rows stand one under another from 15px, 10px of ground under them (${JSON.stringify(stuck.rows)}, ${stuck.stack})`,
     );
     check(
-      docked.menuRight != null && docked.menuRight <= docked.width,
-      `position heading @${width}: the docked line's ⋯ stands inside the window (${docked.menuRight} of ${docked.width})`,
+      stuck.rows.every((row, i) => row.h === rest.rows[i].h),
+      `${at}: scrolled, each row keeps its height`,
     );
-    check(docked.menus === 1, `position heading @${width}: docked, one ⋯ reachable (${docked.menus})`);
     check(
-      !docked.cutWithRoom,
-      `position heading @${width}: docked, the position's words are cut only for want of room`,
+      rest.face === 24 && stuck.face === 16,
+      `${at}: the facehash goes from 24px to 16px (${rest.face}, ${stuck.face})`,
+    );
+    check(
+      stuck.menus === 1 && stuck.share.right <= stuck.width,
+      `${at}: scrolled, the share button stands inside the window (${stuck.share?.right} of ${stuck.width})`,
+    );
+    check(
+      stuck.profile?.top >= 0 && stuck.profile.top + stuck.profile.h <= stuck.stack,
+      `${at}: scrolled, the profile control stays over the stack (${JSON.stringify(stuck.profile)})`,
+    );
+    check(
+      docked && gone.rows.every((row) => row.top + row.h <= 0) && gone.profile.top + gone.profile.h <= 0,
+      `${at}: the timeline's strip has pushed the stack and the profile control off (${JSON.stringify([...gone.rows, gone.profile])})`,
     );
   }
   await p.close();
@@ -528,7 +538,7 @@ const mSwitcherAll = await mob.locator("button[data-chooser-trigger]").count();
 check(mSwitcherAll === 0, `mobile draws no grid glyph, ui-jobs 503 (${mSwitcherAll})`);
 const mOrder = await mob.evaluate(() => {
   const c = document.querySelector('header button[data-search-launcher="corner"]');
-  const f = document.querySelector('header [data-anatomy="H20"]');
+  const f = document.querySelector('[data-profile-corner] [data-anatomy="H20"]');
   return !!c && !!f && c.getBoundingClientRect().right <= f.getBoundingClientRect().left && !!c.querySelector("svg");
 });
 check(mOrder, "mobile header: the Rails glyph at the left, H20 at the right (ui-jobs 1140)");
@@ -577,7 +587,7 @@ check(!panelShut, "home @390: a second press on the launcher's place closes the 
 // (closed until opened, the inspector switch inside), no other group, then the
 // theme row (ui-jobs 1140); a full-width sheet at the foot of the screen (ui-jobs 507)
 // below md; Escape closes it and returns focus.
-const h20 = mHomePage.locator('header [data-anatomy="H20"]');
+const h20 = mHomePage.locator('[data-profile-corner] [data-anatomy="H20"]');
 check((await h20.getAttribute("aria-haspopup")) === "menu", "H20 is a menu button");
 await h20.click();
 // The sheet rises over 220ms; read it where it settles.

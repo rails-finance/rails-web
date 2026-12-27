@@ -1,7 +1,7 @@
 // The wallet heading's protocol row is shared by every
 // family: a Liquity V2 Trove page's and an Aave V3 account page's heading,
 // with no protocol menu (H13.5: the name is plain text) and
-// the ⋯ pill's positions (H13.2), drawn in a
+// the address menu's positions (H13.2), drawn in a
 // browser (dom-harness.mjs) from one summary answer, match the snapshot.
 // UPDATE_SNAPSHOTS=1 writes the snapshot. Skipped without a launchable
 // Chromium, a failure with REQUIRE_BROWSER=1.
@@ -18,8 +18,13 @@ const SNAPSHOT = path.join(REPO, "scripts/fixtures/wallet-trail/header-snapshots
 
 const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
 
-/** The markup with React's generated ids made stable. */
-const stable = (s) => s.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/«r[0-9a-z]+»/g, "«r»");
+/** The markup with React's generated ids made stable, and the heights the
+ *  heading's stack measures in the browser left out. */
+const stable = (s) =>
+  s
+    .replace(/_r_[0-9a-z]+_/g, "_r_")
+    .replace(/«r[0-9a-z]+»/g, "«r»")
+    .replace(/ style="--stack-[^"]*"/g, "");
 
 /** The pill's trigger and the protocol name's: the menus the row opens. */
 const MENUS = [
@@ -181,7 +186,11 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
 
     const map = await trailText(page, "polaris-map");
     assert.deepEqual(map.crumbs, ["Polaris", "Polaris map"]);
-    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "a map page's heading draws no ⋯");
+    assert.equal(
+      await page.locator("[data-position-heading-menu]").count(),
+      0,
+      "a map page's heading draws no share button",
+    );
     assert.equal(map.back, 0);
     assert.equal(map.protocolMenu, undefined, "no protocol menu");
 
@@ -201,7 +210,7 @@ test("Polaris pages on the shared heading: Polaris over the position, no protoco
     await page.waitForSelector("[data-position-wallet-row]");
     await page.waitForTimeout(300);
     assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no protocol menu");
-    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "no ⋯");
+    assert.equal(await page.locator("[data-position-heading-menu]").count(), 0, "no share button");
     assert.equal(await page.locator("[data-back-row] button").count(), 0, "no Back");
     assert.equal(await page.locator("[data-wallet-facehash-link]").count(), 1, "the facehash links the dashboard");
     await page.evaluate(() => window.probe.render(null));
