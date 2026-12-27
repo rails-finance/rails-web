@@ -3,8 +3,9 @@
 // family's listing resolver is handed in (components/shared/linked-address.tsx
 // passes listingHrefForWallet).
 //
-// RULE: a holder of a family the wallet page reads opens /wallet/<address>,
-// with ?from=<the page it was opened from> for the wallet page's back link;
+// RULE: a holder of a family the wallet page reads opens /wallet/<address>
+// at that family's positions (?protocol=, which each session's id is), with
+// &from=<the page it was opened from> for the wallet page's back link;
 // a holder of any other family opens that family's listing filtered to the
 // wallet; null leaves the block explorer.
 
@@ -24,8 +25,8 @@ export function holderHref<S extends string>(
   from?: string | null,
 ): string | null {
   if (WALLET_PAGE_SESSIONS.has(session)) {
-    const page = `/wallet/${address.toLowerCase()}`;
-    return from ? `${page}?from=${encodeURIComponent(from)}` : page;
+    const page = `/wallet/${address.toLowerCase()}?protocol=${session}`;
+    return from ? `${page}&from=${encodeURIComponent(from)}` : page;
   }
   return listingFor(session, address);
 }

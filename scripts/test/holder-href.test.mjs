@@ -15,16 +15,16 @@ const listing = (session, address) =>
   ({ polaris: `/sepolia/polaris?q=${address}`, frankencoin: `/ethereum/frankencoin?q=${address}` })[session] ?? null;
 
 test("Liquity V2 and MakerDAO holders open the wallet page, lowercased", () => {
-  assert.equal(holderHref("liquity-v2", MIXED, listing), `/wallet/${LOWER}`);
-  assert.equal(holderHref("makerdao", MIXED, listing), `/wallet/${LOWER}`);
+  assert.equal(holderHref("liquity-v2", MIXED, listing), `/wallet/${LOWER}?protocol=liquity-v2`);
+  assert.equal(holderHref("makerdao", MIXED, listing), `/wallet/${LOWER}?protocol=makerdao`);
   for (const fork of ["ebisu", "asymmetry", "basedollar"])
-    assert.equal(holderHref(fork, MIXED, listing), `/wallet/${LOWER}`);
+    assert.equal(holderHref(fork, MIXED, listing), `/wallet/${LOWER}?protocol=${fork}`);
 });
 
 test("the wallet page link carries the page it was opened from", () => {
   assert.equal(
     holderHref("liquity-v2", MIXED, listing, "/ethereum/liquity-v2/trove/wstETH/1"),
-    `/wallet/${LOWER}?from=%2Fethereum%2Fliquity-v2%2Ftrove%2FwstETH%2F1`,
+    `/wallet/${LOWER}?protocol=liquity-v2&from=%2Fethereum%2Fliquity-v2%2Ftrove%2FwstETH%2F1`,
   );
 });
 
