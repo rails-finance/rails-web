@@ -108,7 +108,7 @@ export function SpListing(props: {
       title="Polaris Earn Pool deposits"
       noun="Deposits"
       basePath={polarisPaths(deployment).deposits}
-      identity={<RailHeader session="polaris" venue="subPage" stamp />}
+      identity={<RailHeader session={deployment.session} venue="subPage" stamp />}
       titleHidden
       countLine={depositCountLine}
       defaults={DEPOSIT_LIST_DEFAULTS}

@@ -117,7 +117,7 @@ export const polarisExplorer: ExplorerAdapter<PolarisEventPageInput> = {
               value: shortAddress(holder),
               full: holder,
               mono: true,
-              href: listingHrefForWallet("polaris", holder) ?? undefined,
+              href: listingHrefForWallet(deployment.session, holder) ?? undefined,
             },
           ]
         : []),

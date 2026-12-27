@@ -220,7 +220,7 @@ export default function DepositView({
 
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-sp-${market}-${tokenId}`,
+    storageKey: `${deployment.session}-sp-${market}-${tokenId}`,
     protocolKey: "polaris-sp",
     olderCount,
   });
@@ -281,7 +281,7 @@ export default function DepositView({
           <div className="py-8 space-y-6" style={PAID_IN_VARS}>
             <DetailTopRow
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-              session="polaris"
+              session={deployment.session}
               wallet={holder}
               owner={{
                 wallet: holder,

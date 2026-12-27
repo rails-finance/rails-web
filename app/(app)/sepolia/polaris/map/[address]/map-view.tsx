@@ -35,7 +35,7 @@ export default function MapView({ address, state }: { address: string; state: Ma
   return (
     <div className="py-8 space-y-6" data-polaris-map-page="">
       <DetailTopRow
-        session="polaris"
+        session={deployment.session}
         wallet={address}
         owner={{
           wallet: address,

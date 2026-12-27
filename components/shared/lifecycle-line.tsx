@@ -6,7 +6,9 @@
 // position page's wallet heading and on the home tile. Nothing for a live
 // explorer.
 
+import Link from "next/link";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { lifecycleDay, lifecycleProv, lifecycleWord, type ProtocolLifecycle } from "@/lib/shared/lifecycle";
 
@@ -55,6 +57,14 @@ export function LifecycleLine({ id, className = "" }: { id: string; className?: 
         <span>
           {lc.lead} <Prov info={lifecycleProv(entry.label, lc)}>{lifecycleDay(lc)}</Prov>
           {lc.rest}
+          {lc.next && (
+            <>
+              {" "}
+              <Link href={lc.next.href} className={INLINE_LINK}>
+                {lc.next.text}
+              </Link>
+            </>
+          )}
         </span>
       </p>
     </ProvReceiptsScope>

@@ -36,7 +36,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useChainId } from "@/lib/shared/chain-context";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
-import { getTokenAddress, TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
+import { getTokenContract, TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import { BoldPopoverPrice } from "@/components/assets/bold-live-price";
@@ -104,7 +104,7 @@ export function AssetPopover({
   const panelId = useId();
   const pageChain = useChainId();
   const chain = chainId ?? pageChain;
-  const contract = address ?? getTokenAddress(symbol, chain);
+  const contract = address ?? getTokenContract(symbol, chain);
   const label = WORDS.about(symbol);
   // Inside another control (the position card's breakdown button) the icon
   // opens nothing: a button may not sit in a button.
@@ -247,7 +247,7 @@ function hasPage(list: AssetPriceList, chain: number, token: string): boolean {
 export function useAssetPageHref(symbol: string, address?: string): string | null {
   const pageChain = useChainId();
   const pathname = usePathname();
-  const contract = address ?? getTokenAddress(symbol, pageChain) ?? (symbol === "ETH" ? NATIVE : null);
+  const contract = address ?? getTokenContract(symbol, pageChain) ?? (symbol === "ETH" ? NATIVE : null);
   const [href, setHref] = useState<string | null>(null);
   const fixture = usePageFixture() != null;
   useEffect(() => {

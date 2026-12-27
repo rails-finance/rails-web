@@ -36,13 +36,16 @@ export const LANDING_ROUTES: readonly string[] = [
  *  the map has none. */
 const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans|map)\//;
 
+/** The new Polaris testnet's pages are the August one's at another address. */
+const twinOf = (pathname: string) => pathname.replace(/^\/sepolia\/polaris-testnet(?=\/)/, "/sepolia/polaris");
+
 const LANDS = LANDING_ROUTES.map((route) => new RegExp(`^/${route.replace(/\[\w+\]/g, "[^/]+")}(/event/[^/]+)?/?$`));
 
 /** Whether an event's address under this path opens the position's page. The
  *  same for the position's address, which the page takes once another event is
  *  chosen. */
 export const eventLands = (pathname: string | null): boolean =>
-  pathname != null && !BESIDE.test(pathname) && LANDS.some((route) => route.test(pathname));
+  pathname != null && !BESIDE.test(twinOf(pathname)) && LANDS.some((route) => route.test(twinOf(pathname)));
 
 /** The meta tag an event's page names its position's title in, for the tab once
  *  the address is the position's (lib/shared/page-metadata.ts). */

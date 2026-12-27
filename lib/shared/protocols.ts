@@ -20,6 +20,7 @@ import { CHAINS, MAINNET_CHAIN_ID, isShownChain, type ChainId, type ChainMeta } 
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { POLARIS_TESTNET_OPEN } from "@/lib/polaris/testnet";
 import { walletProtocolHref, WALLET_SEARCH_FAMILIES } from "@/lib/wallet/wallet-filters";
 
 /** A roster entry as it is written down. `href` is NOT here: it is derived from
@@ -127,6 +128,9 @@ type ProtocolSpec = {
    *  is the one that puts it back in the nav, the sitemap and the matrix.
    *  Omitted means launched; `true` is the only other value. */
   unlaunched?: true;
+  /** Its pages answer 404 and no surface may name it: left out of `PROTOCOLS`
+   *  too (lib/polaris/testnet.ts). */
+  unopened?: true;
   /** How far back Rails's index of this explorer reaches (rails-ops decisions
    *  0061 and 0063), drawn as the history tag (`HistoryTag`) on every surface
    *  that shows the roster:
@@ -938,6 +942,25 @@ const SPECS: ProtocolSpec[] = [
     // ui-jobs 621).
     desc: "Polaris on the Sepolia testnet, closed on 16 Nov 2026: USDp and GOLDp minted against pETH, every position from the market's events, liquidations absorbed by Earn Pools",
     lifecycle: POLARIS_2026_08.lifecycle,
+    // Off the lists once the testnet that replaces it is open; its pages stay.
+    unlaunched: POLARIS_TESTNET_OPEN || undefined,
+    subPages: [
+      { segment: "markets", label: "Markets overview", tab: "Markets" },
+      { segment: "stability-pool", label: "Earn Pool deposits", tab: "Earn Pool" },
+      { segment: "reserve-loans", label: "Floor Loans", tab: "Floor Loans" },
+    ],
+  },
+  {
+    id: "polaris-testnet",
+    session: "polaris-testnet",
+    label: "Polaris",
+    chainId: 11155111,
+    slug: "polaris-testnet",
+    brand: 211.5,
+    type: "cdp",
+    tags: ["CDP", "Stablecoin"],
+    desc: "Polaris on the Sepolia testnet: USDp and GOLDp minted against pETH, every position from the market's events, liquidations absorbed by Earn Pools",
+    unopened: !POLARIS_TESTNET_OPEN || undefined,
     subPages: [
       { segment: "markets", label: "Markets overview", tab: "Markets" },
       { segment: "stability-pool", label: "Earn Pool deposits", tab: "Earn Pool" },
@@ -1227,7 +1250,7 @@ for (const spec of SPECS) {
 
 /** The roster, each entry carrying the routes derived from its chain, slug and
  *  sub-page segment. */
-export const PROTOCOLS: ProtocolEntry[] = SPECS.map((spec) => {
+export const PROTOCOLS: ProtocolEntry[] = SPECS.filter((spec) => !spec.unopened).map((spec) => {
   const href = explorerHref(spec.chainId, spec.slug);
   const sub = (s: SubPageSpec): SubPageEntry => ({ ...s, href: `${href}/${s.segment}` });
   const [first, ...rest] = spec.subPages;
@@ -1400,6 +1423,7 @@ export const POSITION_NOUN: Record<SessionProtocol, string> = {
   // Polaris calls the position a CDP; the page says position and teaches the
   // acronym once (rails-ops TO-DO-ui-jobs 405).
   polaris: "Position",
+  "polaris-testnet": "Position",
   // A holder address of sUSDS (rails-ops TO-DO-sky-savings-scoping §1).
   "sky-savings": "Position",
   // A wallet's trades: the page titles name them, and nothing lists positions.
@@ -1530,7 +1554,7 @@ export function protocolIconSrc(id: string): string {
   // chain ("aave-v3-base") but the brand does not, and no `<id>-base.png`
   // exists — without the strip, every Base entry rendered a broken image. An
   // Arbitrum deployment ("aave-v3-arbitrum") is the same case.
-  const brand = id.replace(/-(base|arbitrum)$/, "");
+  const brand = id.replace(/-(base|arbitrum|testnet)$/, "");
   // Compound V3 on Arbitrum is keyed by its server lane, `compound-v3-arbitrum`;
   // its mark is Compound's, as Base's (`compound-base`) is.
   // Uniswap V4 takes Uniswap's mark; the repo holds no V4 image of its own.

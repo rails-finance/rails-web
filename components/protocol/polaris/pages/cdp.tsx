@@ -50,7 +50,7 @@ export const cdpPage = (record: PolarisDeployment | null) =>
         };
       }
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         market: market ? POLARIS_MARKET_CONFIG[market].stable.symbol : undefined,
         canonicalPath: market && id ? polarisPositionHref(d, market, id) : `${d.basePath}/${rawMarket}/${rawId}`,

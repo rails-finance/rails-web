@@ -140,7 +140,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
   const wallet = view?.owner ?? null;
   const heading = (
     <DetailTopRow
-      session="polaris"
+      session={deployment.session}
       wallet={wallet}
       owner={{
         wallet,

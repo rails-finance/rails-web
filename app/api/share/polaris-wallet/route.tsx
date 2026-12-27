@@ -58,11 +58,11 @@ export async function GET(req: Request) {
   const asked = new URL(req.url).searchParams;
   const q = (asked.get("q") ?? "").trim();
   const readerIp = readerIpFromRequest(req);
+  const d = requestedPolarisDeployment(asked);
   return positionImage({
-    session: "polaris",
+    session: d?.session ?? "polaris",
     load: async () => {
       // A request that names no testnet draws the static card.
-      const d = requestedPolarisDeployment(asked);
       if (!d) return null;
       const { ownerAddress, ownerEns } = parsePolarisSearch(q);
       // A CDP number, free text, or nothing at all names no wallet — there is

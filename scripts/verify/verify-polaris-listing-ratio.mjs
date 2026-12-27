@@ -150,16 +150,16 @@ const live = { blockNumber: 1, chainStale: false, markets: [{ market: "usdp", pr
 const stale = { blockNumber: 1, chainStale: true, markets: [] };
 const win = (sinceOpen) => ({ sinceOpen, feed: 1200, protocol: -300, total: 900, to: { timestamp: 1760000000 } });
 const closed = { ...row, status: "closed" };
-const opened = polarisShareCardModel(row, live, win(true));
+const opened = polarisShareCardModel(POLARIS_2026_08, row, live, win(true));
 console.log("RESULT " + JSON.stringify({
-  withBoard: polarisShareCardModel(row, live).stats,
-  stale: polarisShareCardModel(row, stale).stats,
-  absent: polarisShareCardModel(row).stats,
+  withBoard: polarisShareCardModel(POLARIS_2026_08, row, live).stats,
+  stale: polarisShareCardModel(POLARIS_2026_08, row, stale).stats,
+  absent: polarisShareCardModel(POLARIS_2026_08, row).stats,
   windowOpen: opened.stats,
   windowAsOf: opened.asOf.getTime(),
-  windowTouch: polarisShareCardModel(row, live, win(false)).stats,
-  closedPlain: polarisShareCardModel(closed, live).stats,
-  closedWindow: polarisShareCardModel(closed, live, win(true)).stats,
+  windowTouch: polarisShareCardModel(POLARIS_2026_08, row, live, win(false)).stats,
+  closedPlain: polarisShareCardModel(POLARIS_2026_08, closed, live).stats,
+  closedWindow: polarisShareCardModel(POLARIS_2026_08, closed, live, win(true)).stats,
 }));
 `;
 const probe = spawnSync(

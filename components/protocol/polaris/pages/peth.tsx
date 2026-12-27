@@ -30,7 +30,7 @@ export const pethPage = (record: PolarisDeployment | null) =>
       const { address: raw } = await params;
       const address = pethAddressForMetadata(raw);
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: address ? `${address.slice(0, 6)}…${address.slice(-4)}` : decodeURIComponent(raw),
         noun: "pETH account",
         canonicalPath: polarisPethAccountHref(d, address ?? decodeURIComponent(raw)),

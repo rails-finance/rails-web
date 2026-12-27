@@ -46,6 +46,15 @@ test("a route beside or below one on the list keeps its event page", () => {
   assert.equal(eventLands("/sepolia/polaris/map/0x11"), false);
 });
 
+test("the new Polaris testnet's pages follow the August one's rule", () => {
+  const at = "/sepolia/polaris-testnet";
+  assert.equal(eventLands(`${at}/usdp/7/event/0xab-1`), true);
+  assert.equal(eventLands(`${at}/usdp/7`), true);
+  for (const kept of ["peth/0x11", "reserve-loans/7", "stability-pool/usdp/7"])
+    assert.equal(eventLands(`${at}/${kept}/event/0xab-1`), false, kept);
+  assert.equal(eventLands(`${at}/map/0x11`), false);
+});
+
 test("the event is read from its address, decoded", () => {
   assert.equal(eventIdIn(`${POSITION}/event/supply%3A0xab%3A7?market=prime#x`), "supply:0xab:7");
   assert.equal(eventIdIn(`https://rails.example${POSITION}/event/0xab-1`), "0xab-1");

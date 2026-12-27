@@ -12,6 +12,7 @@ const ROOTS = [
   "lib/polaris",
   "components/protocol/polaris",
   "app/(app)/sepolia/polaris",
+  "app/(app)/sepolia/polaris-testnet",
   "lib/sources/api/polaris-peth.ts",
   "lib/shared/rail-map",
   "components/shared/rail-map",

@@ -335,7 +335,7 @@ function rowsOf(f, i) {
       const market = MORPHO.market.slice(0, -2) + k.toString(16).padStart(2, "0");
       return row(f, `${market}-${W}`, { ...MORPHO, market });
     });
-  if (f.id === "polaris") return POLARIS.map((card, k) => row(f, `polaris-${k}`, card));
+  if (f.name === "Polaris") return POLARIS.map((card, k) => row(f, `polaris-${k}`, card));
   return [row(f, `p${i}`, CARDS[f.id] ?? {})];
 }
 

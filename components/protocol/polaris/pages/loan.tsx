@@ -26,7 +26,7 @@ export const loanPage = (record: PolarisDeployment | null) =>
       const { id: rawId } = await params;
       const id = normalizeCdpId(rawId);
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         noun: "Floor Loan",
         canonicalPath: id ? polarisLoanHref(d, id) : `${d.basePath}/reserve-loans/${rawId}`,

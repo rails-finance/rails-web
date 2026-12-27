@@ -34,7 +34,7 @@ export const cdpEventPage = (record: PolarisDeployment | null) =>
       const id = normalizeCdpId(rawId);
       if (!market || !id) {
         return positionMetadata({
-          session: "polaris",
+          session: d.session,
           subject: `#${rawId}`,
           canonicalPath: `${d.basePath}/${rawMarket}/${rawId}`,
           image: "dynamic",
@@ -45,7 +45,7 @@ export const cdpEventPage = (record: PolarisDeployment | null) =>
       const events = fixture ? fixture.events : (await loadPolarisPositionTail(d, market, id)).events;
       const event = events?.find((e) => e.id === decoded) ?? null;
       return eventMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id}`,
         market: POLARIS_MARKET_CONFIG[market].stable.symbol,
         canonicalPath: `${polarisPositionHref(d, market, id)}/event/${encodeURIComponent(decoded)}`,

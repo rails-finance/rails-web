@@ -171,7 +171,7 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
 
   const tl = useTimelineEvents(polarisEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-${market}-${cdpId}`,
+    storageKey: `${deployment.session}-${market}-${cdpId}`,
     protocolKey: "polaris",
   });
 

@@ -199,6 +199,21 @@ const EULER_MARK: Glyph = {
   ],
 };
 
+// Polaris's mark is a four-point star with concave sides (the site's own
+// favicon, a white PNG). Redrawn as one closed path — four cubic curves
+// bowing inward between the points — so it paints in currentColor like every
+// other glyph rather than shipping a white bitmap that vanishes on the
+// light theme.
+const POLARIS_MARK: Glyph = {
+  viewBox: "0 0 100 100",
+  inset: 0.08,
+  paths: [
+    {
+      d: "M 50 3 C 54.5 30 70 45.5 97 50 C 70 54.5 54.5 70 50 97 C 45.5 70 30 54.5 3 50 C 30 45.5 45.5 30 50 3 Z",
+    },
+  ],
+};
+
 const GLYPHS: Record<string, Glyph> = {
   // sBOLD (ui-jobs 781; Miles's sBOLD-monochrome.svg): the disc with its "s"
   // and "b" knocked out, as one evenodd path (the circle, the b with its
@@ -505,20 +520,8 @@ const GLYPHS: Record<string, Glyph> = {
       },
     ],
   },
-  // Polaris's mark is a four-point star with concave sides (the site's own
-  // favicon, a white PNG). Redrawn as one closed path — four cubic curves
-  // bowing inward between the points — so it paints in currentColor like every
-  // other glyph rather than shipping a white bitmap that vanishes on the
-  // light theme.
-  polaris: {
-    viewBox: "0 0 100 100",
-    inset: 0.08,
-    paths: [
-      {
-        d: "M 50 3 C 54.5 30 70 45.5 97 50 C 70 54.5 54.5 70 50 97 C 45.5 70 30 54.5 3 50 C 30 45.5 45.5 30 50 3 Z",
-      },
-    ],
-  },
+  polaris: POLARIS_MARK,
+  "polaris-testnet": POLARIS_MARK,
   seamless: {
     viewBox: "0 0 512 512",
     paths: [

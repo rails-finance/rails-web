@@ -5,6 +5,8 @@
 
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import type { SessionProtocol } from "@/lib/shared/sessions";
+import { POLARIS_TESTNET_PATH, PUBLISHED_TESTNET } from "@/lib/polaris/testnet";
 import { AUGUST_CONTRACTS, type PolarisContracts } from "@/lib/polaris/contracts";
 
 export interface PolarisDeployment {
@@ -12,6 +14,9 @@ export interface PolarisDeployment {
   apiId: string;
   /** Where its pages stand. */
   basePath: string;
+  /** Its roster entry's session, which the wallet's rows and links file its
+   *  positions under too. */
+  session: Extract<SessionProtocol, "polaris" | "polaris-testnet">;
   /** What Polaris said of it, where it closed. */
   lifecycle?: ProtocolLifecycle;
   /** The daily price store's series of each market's pETH price. */
@@ -26,12 +31,14 @@ export interface PolarisDeployment {
 export const POLARIS_2026_08: PolarisDeployment = {
   apiId: "sepolia-2026-08",
   basePath: "/sepolia/polaris",
+  session: "polaris",
   lifecycle: {
     state: "closed",
     word: "Testnet closed",
     at: 1_794_787_200,
     lead: "Polaris closed this testnet on",
     rest: ". Its positions don't carry over to the new one; their history stays here.",
+    next: PUBLISHED_TESTNET ? { href: POLARIS_TESTNET_PATH, text: "Open the new testnet" } : undefined,
     source: {
       by: "Polaris",
       quote:
@@ -46,10 +53,20 @@ export const POLARIS_2026_08: PolarisDeployment = {
   contracts: AUGUST_CONTRACTS,
 };
 
-/** The testnet that replaces it, whose pages stand at
- *  `/sepolia/polaris-testnet`. Null until Polaris publishes its contracts: its
- *  pages answer 404 and the site's routes refuse its id. */
-export const POLARIS_TESTNET: PolarisDeployment | null = null;
+/** The testnet that replaces it. Null until lib/polaris/testnet.ts holds its
+ *  addresses: its pages answer 404 and the site's routes refuse its id. */
+export const POLARIS_TESTNET: PolarisDeployment | null = PUBLISHED_TESTNET && {
+  ...PUBLISHED_TESTNET,
+  basePath: POLARIS_TESTNET_PATH,
+  session: "polaris-testnet",
+  dailyPrices: {
+    usdp: `polaris:${PUBLISHED_TESTNET.apiId}:usdp`,
+    goldp: `polaris:${PUBLISHED_TESTNET.apiId}:goldp`,
+  },
+};
+
+/** The testnet the site lists, and the one the wallet page reads. */
+export const POLARIS_LISTED: PolarisDeployment = POLARIS_TESTNET ?? POLARIS_2026_08;
 
 /** The testnets with a record. */
 export const POLARIS_DEPLOYMENTS: readonly PolarisDeployment[] = [POLARIS_2026_08, POLARIS_TESTNET].filter(

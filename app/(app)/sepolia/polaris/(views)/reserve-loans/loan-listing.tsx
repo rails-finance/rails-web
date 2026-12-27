@@ -87,7 +87,7 @@ export function LoanListing(props: {
       title="Polaris Floor Loans"
       noun="Loans"
       basePath={polarisPaths(deployment).loans}
-      identity={<RailHeader session="polaris" venue="subPage" stamp />}
+      identity={<RailHeader session={deployment.session} venue="subPage" stamp />}
       titleHidden
       countLine={loanCountLine}
       defaults={LOAN_LIST_DEFAULTS}

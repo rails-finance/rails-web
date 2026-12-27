@@ -63,7 +63,7 @@ export function polarisTrailPositions(
     : [
         {
           chain: "sepolia",
-          family: "polaris",
+          family: d.session,
           positionId: `peth:${w}`,
           status: "open",
           href: polarisPethAccountHref(d, w),
@@ -72,7 +72,7 @@ export function polarisTrailPositions(
         },
       ];
   const rows = (counts?.uncounted ?? [])
-    .filter((p) => p.chain === "sepolia" && p.family === "polaris" && p.href)
+    .filter((p) => p.chain === "sepolia" && p.family === d.session && p.href)
     .map((p) => ({ p, row: polarisTrailRow(d, p.href!) }))
     .filter((x): x is { p: WalletCountsPosition; row: NonNullable<typeof x.row> } => x.row != null)
     .sort(
@@ -95,7 +95,7 @@ export function polarisTrail(d: PolarisDeployment, wallet: string | null | undef
     input = {
       positions: (counts) => polarisTrailPositions(d, w, counts),
       map: {
-        family: "polaris",
+        family: d.session,
         title: POLARIS_MAP_MENU.title,
         href: polarisMapHref(d, w),
         icon: <MapIcon size={14} />,

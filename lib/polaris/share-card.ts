@@ -44,6 +44,7 @@ const STATUS_WORD: Record<PolarisPositionStatus, string> = {
  *  the card carries the indexed summary as before, its collateral and debt
  *  marked ≈ because they stand as of the last touch (ui-jobs 690). */
 export function polarisShareCardModel(
+  d: PolarisDeployment,
   position: PolarisPositionSummary | null,
   markets?: PolarisMarketsChainResponse | null,
   liveWindow?: PolarisSinceLastTouch | null,
@@ -75,7 +76,7 @@ export function polarisShareCardModel(
       stats.push({ label: CARD_VOCAB.peakDebt, value: `${formatCompact(position.peakDebt)} ${position.stableSymbol}` });
   }
   return {
-    session: "polaris",
+    session: d.session,
     subject: `#${position.cdpId}`,
     market: position.stableSymbol,
     status: STATUS_WORD[position.status],
@@ -114,9 +115,9 @@ export function polarisHolderCardModel(
 ): PositionCardModel | null {
   if (rows.length === 0 || !markets || markets.chainStale) return null;
   return holderCardModel(polarisHolderStrip(d, rows, total, markets, perPage, 0, undefined, others), {
-    session: "polaris",
+    session: d.session,
     subject,
     total,
-    plural: positionNounPlural("polaris"),
+    plural: positionNounPlural(d.session),
   });
 }

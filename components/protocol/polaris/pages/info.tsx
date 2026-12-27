@@ -13,7 +13,7 @@ import type { PolarisDeployment } from "@/lib/polaris/deployments";
 
 export const infoPage = (record: PolarisDeployment | null) =>
   openPage<object>(record, (d) => {
-    const metadata = infoMetadata("polaris");
+    const metadata = infoMetadata(d.session);
 
     const H = "mt-5 text-sm font-semibold text-foreground";
     const UL = "mt-1.5 list-disc space-y-1 pl-5";
@@ -144,7 +144,7 @@ export const infoPage = (record: PolarisDeployment | null) =>
     );
 
     function Page() {
-      return <ProtocolInfoShell session="polaris">{intro}</ProtocolInfoShell>;
+      return <ProtocolInfoShell session={d.session}>{intro}</ProtocolInfoShell>;
     }
 
     return {

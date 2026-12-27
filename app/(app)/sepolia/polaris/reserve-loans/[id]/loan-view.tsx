@@ -160,7 +160,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   const rowById = useMemo(() => new Map(touches.map((r) => [r.event_key, r])), [touches]);
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-loan-${loanId}`,
+    storageKey: `${deployment.session}-loan-${loanId}`,
     protocolKey: "polaris-loan",
   });
   const previousOf = useMemo(() => {
@@ -192,7 +192,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
         <div className="py-8 space-y-6">
           <DetailTopRow
             closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="polaris"
+            session={deployment.session}
             wallet={holder}
             owner={{
               wallet: holder,

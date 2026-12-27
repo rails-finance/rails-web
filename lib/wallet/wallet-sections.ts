@@ -33,7 +33,7 @@
 // a section mixing stored and head figures states none (rule 743).
 
 import { isPolarisProtocolAddress } from "@/lib/polaris/contracts";
-import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { POLARIS_LISTED } from "@/lib/polaris/deployments";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import type { HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
@@ -615,12 +615,16 @@ export function walletSections(
     }
     if (!opts.bands) band = { ...band, positions: 0 };
     // Polaris's section links the wallet's pETH account (N7.4, ui-jobs 865).
-    if (slug === "polaris" && opts.address && !isPolarisProtocolAddress(POLARIS_2026_08.contracts, opts.address))
+    if (
+      slug === POLARIS_LISTED.session &&
+      opts.address &&
+      !isPolarisProtocolAddress(POLARIS_LISTED.contracts, opts.address)
+    )
       band = {
         ...band,
-        accountLink: { href: polarisPethAccountHref(POLARIS_2026_08, opts.address), label: "pETH account" },
+        accountLink: { href: polarisPethAccountHref(POLARIS_LISTED, opts.address), label: "pETH account" },
         // The map of how the wallet used Polaris (ui-jobs 931).
-        mapLink: { href: polarisMapHref(POLARIS_2026_08, opts.address), label: "Polaris map" },
+        mapLink: { href: polarisMapHref(POLARIS_LISTED, opts.address), label: "Polaris map" },
       };
     sections.push({
       slug,

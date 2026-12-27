@@ -261,7 +261,7 @@ export function polarisHolderStrip(
       truncated: true,
       positions: held + other.positions,
       wallet,
-      protocol: "polaris",
+      protocol: d.session,
       // The other kinds are whole pages of their own: still counted.
       ...kinds,
       ...accountLink,
@@ -459,7 +459,7 @@ export function polarisHolderStrip(
     truncated: false,
     positions: held + other.positions,
     wallet,
-    protocol: "polaris",
+    protocol: d.session,
     ...kinds,
     ...accountLink,
   };

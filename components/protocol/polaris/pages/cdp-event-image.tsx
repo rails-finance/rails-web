@@ -33,7 +33,7 @@ export const cdpEventImage = (record: PolarisDeployment | null) => {
   return async ({ params }: Props) => {
     const { market: rawMarket, id: rawId, eventId } = await params;
     return eventImage({
-      session: "polaris",
+      session: d.session,
       load: async () => {
         // The page's own gate, applied here BEFORE the tail is read: a
         // malformed market or a non-numeric id must cost zero outbound
@@ -46,7 +46,7 @@ export const cdpEventImage = (record: PolarisDeployment | null) => {
         const event = tail.events?.find((e) => e.id === decoded);
         if (!event) return null;
         return eventCardModel(event, {
-          session: "polaris",
+          session: d.session,
           subject: `#${id}`,
           market: POLARIS_MARKET_CONFIG[market].stable.symbol,
         });

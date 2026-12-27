@@ -322,7 +322,7 @@ export default function PethView({
 
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
-    storageKey: `polaris-peth-${address}`,
+    storageKey: `${deployment.session}-peth-${address}`,
     protocolKey: "polaris-peth",
     olderCount,
     hideIds,
@@ -380,7 +380,7 @@ export default function PethView({
     return (
       <div className="py-8 space-y-6">
         <DetailTopRow
-          session="polaris"
+          session={deployment.session}
           wallet={address}
           owner={{
             wallet: address,
@@ -422,7 +422,7 @@ export default function PethView({
       {/* The wallet heading under Back (H13), as the Trove page draws it: the
           address is the heading, so the card leaves it out. */}
       <DetailTopRow
-        session="polaris"
+        session={deployment.session}
         wallet={address}
         owner={{
           wallet: address,

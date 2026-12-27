@@ -168,13 +168,13 @@ export function polarisEventBody(
               {ctx.fromAddr ? (
                 <>
                   {" "}
-                  from <LinkedAddress address={ctx.fromAddr} holderOf="polaris" />
+                  from <LinkedAddress address={ctx.fromAddr} holderOf={d.session} />
                 </>
               ) : null}
               {ctx.toAddr ? (
                 <>
                   {" "}
-                  to <LinkedAddress address={ctx.toAddr} holderOf="polaris" />
+                  to <LinkedAddress address={ctx.toAddr} holderOf={d.session} />
                 </>
               ) : null}
               : the position&rsquo;s collateral and debt did not change.

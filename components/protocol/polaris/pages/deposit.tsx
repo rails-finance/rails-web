@@ -28,7 +28,7 @@ export const depositPage = (record: PolarisDeployment | null) =>
       const id = normalizeCdpId(rawId);
       const stable = market ? POLARIS_MARKET_CONFIG[market].stable.symbol : rawMarket;
       return positionMetadata({
-        session: "polaris",
+        session: d.session,
         subject: `#${id ?? rawId}`,
         market: `${stable} Earn Pool`,
         noun: "Deposit",

@@ -29,10 +29,14 @@ const run = (script) =>
 const ssr = run("scripts/test/polaris-rail-map.render.mjs");
 const extra = run("scripts/test/polaris-rail-map.golden.render.mjs");
 
+// The closed line links to the new testnet once that is open
+// (lib/polaris/testnet.ts); the recorded files are from before.
+const NEXT = /<!-- --> <a [^>]*href="\/sepolia\/polaris-testnet">Open the new testnet<\/a>/g;
+
 /** Each golden file's name and its text now. */
 const files = [
-  ...Object.entries(ssr).map(([k, html]) => [`${k}.html`, html]),
-  ...Object.entries(extra.html).map(([k, html]) => [`${k}.html`, html]),
+  ...Object.entries(ssr).map(([k, html]) => [`${k}.html`, html.replace(NEXT, "")]),
+  ...Object.entries(extra.html).map(([k, html]) => [`${k}.html`, html.replace(NEXT, "")]),
   ...Object.entries(extra.models).map(([k, m]) => [`model-${k}.json`, `${JSON.stringify(m, null, 1)}\n`]),
 ];
 

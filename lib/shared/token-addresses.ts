@@ -6,8 +6,9 @@
 // Addresses are lowercased; consumers checksum at lookup time when needed
 // (Trust Wallet CDN URLs require EIP-55 case).
 
-import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID, SEPOLIA_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { BASE_TOKEN_ADDRESSES } from "@/lib/shared/token-addresses.base";
+import { POLARIS_TESTNET_OPEN } from "@/lib/polaris/testnet";
 import { SEPOLIA_TOKEN_ADDRESSES } from "@/lib/shared/token-addresses.sepolia";
 
 export const TOKEN_ADDRESSES: Record<string, string> = {
@@ -142,6 +143,14 @@ const TABLES: Record<ChainId, Record<string, string>> = {
   4663: {},
   11155111: SEPOLIA_TOKEN_ADDRESSES,
 };
+
+/** The contract a symbol names on `chainId`, or null where it names more than
+ *  one: each Polaris testnet has a pETH, a USDp and a GOLDp of its own. An
+ *  icon may still take `getTokenAddress`'s, the mark being the same. */
+export const getTokenContract = (symbol: string, chainId: ChainId = MAINNET_CHAIN_ID): string | null =>
+  POLARIS_TESTNET_OPEN && chainId === SEPOLIA_CHAIN_ID && symbol in SEPOLIA_TOKEN_ADDRESSES
+    ? null
+    : getTokenAddress(symbol, chainId);
 
 /** The address a symbol names on `chainId` — Ethereum's hand-kept table, the
  *  generated Base one (token-addresses.base.ts), or Sepolia's three-row one.

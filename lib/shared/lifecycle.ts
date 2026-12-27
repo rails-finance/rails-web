@@ -23,6 +23,8 @@ export interface ProtocolLifecycle {
   /** The header line around the date: `lead` + the date + `rest`. */
   lead: string;
   rest: string;
+  /** What took its place, where the site has it. */
+  next?: { href: string; text: string };
   /** The receipt: the team's announcement, word for word, and where it is read. */
   source: {
     by: string;

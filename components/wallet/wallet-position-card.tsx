@@ -14,7 +14,7 @@
 // (ui-jobs 802).
 
 import type { ReactNode } from "react";
-import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { POLARIS_LISTED } from "@/lib/polaris/deployments";
 import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import Link from "next/link";
 import { PositionCardEdgeContext, type PositionCardEdge } from "@/components/shared/position-card-edge";
@@ -125,7 +125,7 @@ const MORPHO_BASE_RECEIPTS = {
 
 /** A Polaris card in its testnet's context, for the links it draws. */
 const onPolaris = (card: ReactNode) => (
-  <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>{card}</PolarisDeploymentProvider>
+  <PolarisDeploymentProvider apiId={POLARIS_LISTED.apiId}>{card}</PolarisDeploymentProvider>
 );
 
 /** `state`: the position's branch shutdown as the card draws it
@@ -232,7 +232,7 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
       // The board gives the ratio; the wallet page states no Polaris dollars.
       return onPolaris(
         <PolarisPositionCard
-          v={{ ...polarisView(POLARIS_2026_08, card.row, card.markets, false), collUsd: null, debtUsd: null }}
+          v={{ ...polarisView(POLARIS_LISTED, card.row, card.markets, false), collUsd: null, debtUsd: null }}
           surface="listing"
         />,
       );

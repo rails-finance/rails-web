@@ -133,8 +133,9 @@ export function PolarisExplainerTeaser({
   prose: PolarisEventProse;
   echo: (key: PolarisEchoKey) => ProseEcho | null;
 }) {
+  const deployment = usePolarisDeployment();
   const lead = prose.L4[0];
-  return lead ? <ProseSentenceText s={lead} echo={echo} holderOf="polaris" /> : null;
+  return lead ? <ProseSentenceText s={lead} echo={echo} holderOf={deployment.session} /> : null;
 }
 
 export function PolarisEventExplainer({ ctx, txHash, blockNumber, sentByOther }: PolarisEventExplainerProps) {
@@ -143,7 +144,7 @@ export function PolarisEventExplainer({ ctx, txHash, blockNumber, sentByOther }:
   const coords = polarisEchoCoords(ctx, txHash, blockNumber);
   const echo = (key: PolarisEchoKey) => polarisEchoFor(deployment, key, ctx, coords);
   const sentence = (s: PolarisEventProse["L4"][number]) => (
-    <ProseSentenceText key={s.sentence_id} s={s} echo={echo} holderOf="polaris" />
+    <ProseSentenceText key={s.sentence_id} s={s} echo={echo} holderOf={deployment.session} />
   );
 
   if (isGroupedExplanation(prose))

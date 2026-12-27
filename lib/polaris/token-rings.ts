@@ -5,9 +5,9 @@
 // passes no address.
 
 import type { TokenKindRing } from "@/components/shared/token-kind-ring";
-import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
+import { POLARIS_CHAIN_ID, POLARIS_MARKETS } from "@/lib/polaris/asset-catalog";
 import { polarisTokens, type PolarisTokenMeta } from "@/lib/polaris/contracts";
-import { POLARIS_DEPLOYMENTS } from "@/lib/polaris/deployments";
+import { POLARIS_2026_08, POLARIS_DEPLOYMENTS } from "@/lib/polaris/deployments";
 
 export interface PolarisRingedToken {
   ring: TokenKindRing;
@@ -29,6 +29,21 @@ const RINGED: [PolarisTokenMeta, PolarisRingedToken][] = POLARIS_DEPLOYMENTS.fla
 
 const BY_ADDRESS = new Map(RINGED.map(([t, r]) => [t.address.toLowerCase(), r]));
 const BY_SYMBOL = new Map(RINGED.map(([t, r]) => [t.symbol, r]));
+
+/** Another testnet's pETH, USDp and GOLDp → the August token of the same name,
+ *  whose address the artwork is filed under (public/icons/tokens). */
+const ARTWORK = new Map(
+  POLARIS_DEPLOYMENTS.filter((d) => d !== POLARIS_2026_08).flatMap(({ contracts: c }) => {
+    const august = POLARIS_2026_08.contracts;
+    return [
+      [c.tokens.peth, august.tokens.peth],
+      ...POLARIS_MARKETS.map((m) => [c.markets[m].stable, august.markets[m].stable]),
+    ].map(([to, from]) => [to.toLowerCase(), from] as const);
+  }),
+);
+
+/** The address a token's local artwork is filed under. */
+export const artworkAddress = (address: string): string => ARTWORK.get(address.toLowerCase()) ?? address;
 
 /** The ring and mark a Polaris split token draws, or undefined for any other
  *  token. */

@@ -27,7 +27,7 @@ export const cdpImage = (record: PolarisDeployment | null) => {
   return async ({ params }: Props) => {
     const { market: rawMarket, id: rawId } = await params;
     return positionImage({
-      session: "polaris",
+      session: d.session,
       load: async () => {
         const market = normalizeMarket(rawMarket);
         const id = normalizeCdpId(rawId);
@@ -45,7 +45,7 @@ export const cdpImage = (record: PolarisDeployment | null) => {
         ]);
         const events = (tail.events ?? []).filter(isPolarisEvent);
         const liveWindow = chain && events.length > 0 ? polarisSinceLastTouch(chain, events) : null;
-        return polarisShareCardModel(tail.position, markets, liveWindow);
+        return polarisShareCardModel(d, tail.position, markets, liveWindow);
       },
     });
   };

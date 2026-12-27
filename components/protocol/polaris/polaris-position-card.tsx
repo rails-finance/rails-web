@@ -499,10 +499,10 @@ export function polarisCardSlots(
       <RevealTip tip={movedToTip(v.formerHold.movedAt)} focusable className="text-rb-400 focus-ring rounded-sm">
         moved to
       </RevealTip>
-      <WalletPill wallet={v.formerHold.movedTo} ensName={null} filterProtocol="polaris" bookmark />
+      <WalletPill wallet={v.formerHold.movedTo} ensName={null} filterProtocol={d.session} bookmark />
     </span>
   ) : (
-    v.owner && <WalletPill wallet={v.owner} ensName={null} filterProtocol="polaris" bookmark />
+    v.owner && <WalletPill wallet={v.owner} ensName={null} filterProtocol={d.session} bookmark />
   );
 
   const ended = v.status === "closed" || v.status === "liquidated";
