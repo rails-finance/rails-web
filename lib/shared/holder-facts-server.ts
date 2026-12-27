@@ -8,8 +8,8 @@ import type { ChainId } from "@/lib/shared/chains";
 import { readHolderFacts, type HolderFactsRead } from "@/lib/shared/holder-facts";
 import { keptAddressKind } from "@/lib/sources/chain/address-kind";
 
-/** Start the reads for the page's holder. Call it beside the page's own reads;
- *  `HolderFactsGate` waits for it. A page that learns its holder from its own
+/** Start the reads for the page's holder. Call it beside the page's reads;
+ *  `HolderFactsGate` waits for it. A page that learns its holder from its
  *  read passes that read's promise. */
 export function startHolderFacts(owner: Parameters<typeof readHolderFacts>[0], chainId: ChainId): HolderFactsRead {
   const read = readHolderFacts(owner, chainId, {

@@ -1,4 +1,4 @@
-// A page's content under its holder's facts. Rendered once the page's own
+// A page's content under its holder's facts. Rendered once the page's
 // reads are done, so the wait counts from there (lib/shared/holder-facts.ts).
 // SERVER-ONLY.
 

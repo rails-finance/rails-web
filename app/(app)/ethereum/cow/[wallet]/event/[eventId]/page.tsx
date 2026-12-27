@@ -30,20 +30,26 @@ export const dynamic = "force-dynamic";
 
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
-async function read({ params, searchParams }: Props) {
+/** What the URL asks for: the trade, and the saved sample when it names one. */
+async function askedFor({ params, searchParams }: Props) {
   const { wallet: raw, eventId } = await params;
   const id = decodeEventId(eventId);
   if (!ADDRESS.test(raw) || !isCowTradeId(id)) return null;
   const wallet = raw.toLowerCase();
   const { fixture } = (await searchParams) ?? {};
   const name = Array.isArray(fixture) ? fixture[0] : fixture;
-  if (name && cowPageFixture(name)) return { wallet, id, fixture: name, ...(await cowTradeFixture(wallet, id)) };
+  return { wallet, id, fixture: name && cowPageFixture(name) ? name : null };
+}
+
+async function read({ wallet, id, fixture }: NonNullable<Awaited<ReturnType<typeof askedFor>>>) {
+  if (fixture) return { wallet, id, fixture, ...(await cowTradeFixture(wallet, id)) };
   const ip = readerIpFromRequest({ headers: await headers() });
   return { wallet, id, fixture: null, settlement: null, read: await loadCowTrade(wallet, id, ip, true) };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const r = await read(props);
+  const asked = await askedFor(props);
+  const r = asked && (await read(asked));
   const found = r?.read.kind === "found" ? r.read : null;
   return eventMetadata({
     session: "cow",
@@ -57,14 +63,15 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function CowTradeEventPage(props: Props) {
-  // The holder's name and kind, read beside the page's reads.
-  const { wallet } = await props.params;
-  const facts = startHolderFacts(wallet, 1);
-  const r = await read(props);
-  if (!r || r.read.kind === "missing") notFound();
+  const asked = await askedFor(props);
+  if (!asked) notFound();
+  // The holder's name and kind, read beside the page's reads; a sample asks for neither.
+  const facts = asked.fixture ? null : startHolderFacts(asked.wallet, 1);
+  const r = await read(asked);
+  if (r.read.kind === "missing") notFound();
   return (
     <PageFixtureProvider value={r.fixture ? { name: r.fixture } : null}>
-      <HolderFactsGate read={r.fixture ? null : facts}>
+      <HolderFactsGate read={facts}>
         <CowTradeEventView
           key={`${r.wallet}:${r.id}`}
           wallet={r.wallet}

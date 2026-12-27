@@ -2,7 +2,7 @@
 // short, bounded time for them, and what is late or failed is "not known". Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readHolderFacts } from "../../lib/shared/holder-facts.ts";
@@ -90,4 +90,21 @@ test("every Ethereum position page hands its holder's facts to the heading", () 
       `${route} does not hand over its holder's facts`,
     );
   }
+});
+
+test("a page decides on its sample before the reads start, never at the gate", () => {
+  const files = ["app", "components", "lib"].flatMap((dir) =>
+    readdirSync(path.join(REPO, dir), { recursive: true })
+      .filter((f) => f.endsWith(".tsx"))
+      .map((f) => path.join(dir, f)),
+  );
+  const gates = files.flatMap((f) =>
+    [...readFileSync(path.join(REPO, f), "utf8").matchAll(/<HolderFactsGate read=\{([^}]*)\}/g)].map((m) => [f, m[1]]),
+  );
+  assert.ok(gates.length > 30);
+  assert.deepEqual(
+    gates.filter(([, read]) => /\?/.test(read)),
+    [],
+    "reads that have started run on after the gate is given null",
+  );
 });

@@ -1,6 +1,6 @@
 // What the page states about its holder beside the address: the ENS name, what
 // the address is, and whether it is an IPOR Fusion vault. The server reads
-// them beside the page's own reads and hands them over with the page (rails-ops
+// them beside the page's reads and hands them over with the page (rails-ops
 // ui-jobs 1212), so nothing is added to the heading after it has shown.
 //
 // `name` and `kind` are undefined where the read failed or had not answered in
@@ -19,7 +19,7 @@ export interface HolderFacts {
   ipor: IporFusionVaultHit | null;
 }
 
-/** How long the page waits for the name and the kind once its own reads are
+/** How long the page waits for the name and the kind once its reads are
  *  done and the holder is known. */
 export const HOLDER_FACTS_WAIT_MS = 150;
 
@@ -31,7 +31,7 @@ export interface HolderReaders {
 }
 
 export interface HolderFactsRead {
-  /** Called when the page's own reads are done: what has answered, waiting
+  /** Called when the page's reads are done: what has answered, waiting
    *  `HOLDER_FACTS_WAIT_MS` at most from this call or from the holder being
    *  known, the later of the two. Null where there is no holder. */
   settle: () => Promise<HolderFacts | null>;
