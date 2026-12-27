@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-const said = JSON.parse(
+const { words: said, receipts } = JSON.parse(
   execFileSync(process.execPath, ["--import", "tsx", "--no-warnings", "scripts/test/market-note-words.render.mjs"], {
     cwd: path.resolve(import.meta.dirname, "../.."),
     encoding: "utf8",
@@ -44,4 +44,10 @@ test("no explanation runs past three sentences, or names a log or a block", () =
     assert.ok(words.split(/\.(?= |$)/).filter(Boolean).length <= 3, `${kind}: ${words}`);
     assert.doesNotMatch(words, /block|log\b|ReserveDataUpdated|PrimaryRateSet|Jug|[A-Z]{3,} [A-Z]{2,}/, kind);
   }
+});
+
+test("GHO's live rate receipt says nothing of what sets it (ui-jobs 1200)", () => {
+  assert.match(receipts.usdt, /belongs to the reserve: how much of it every account has borrowed sets it/);
+  assert.match(receipts.gho, /belongs to the reserve\. A live note/);
+  assert.doesNotMatch(receipts.gho, /borrowed sets|nobody picks/);
 });

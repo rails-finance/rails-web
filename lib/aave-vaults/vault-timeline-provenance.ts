@@ -225,8 +225,7 @@ export const vaultTimelineCooldownProv = (c: VaultTimelineCoords): Provenance =>
 // ── the notes ────────────────────────────────────────────────────────────────
 
 const NOTE_CLAUSE: Record<AaveVaultNote["kind"], string> = {
-  "target-rate":
-    "Target rate update — the rate the risk council set on the vault, in the basis points the contract stores",
+  "target-rate": "Target rate update — the rate set on the vault, in the basis points the contract stores",
   "cooldown-config":
     "Cooldown change — the seconds every holder must wait between starting a cooldown and being able to redeem",
   "unstake-window-config":

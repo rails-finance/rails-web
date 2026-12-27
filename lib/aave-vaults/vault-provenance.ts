@@ -222,15 +222,16 @@ const aaveVaultSharePriceProv_ = (c: AaveVaultCoords, shareDecimals: number): Pr
 
 // ── the per-family mechanic, each leg its own read ───────────────────────────
 
-/** sGHO `targetRate()` — a governance CONFIGURATION read, in basis points as
+/** sGHO `targetRate()` — a CONFIGURATION read, in basis points as
  *  stored. Deliberately not turned into a yearly percentage or into anyone's
- *  earnings: that is a forecast of what the risk council will leave it at. */
+ *  earnings: that is a forecast of what it will be left at. Aave's docs name
+ *  nobody as its setter or the supply cap's, so no sentence here does. */
 const aaveVaultTargetRateProv_ = (c: AaveVaultCoords, bps: number): Provenance => ({
   kind: "chain",
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("targetRate()", c),
-  summary: `Target rate — ${bps} basis points${atBlock(c)}, which the card states as ${(bps / 100).toFixed(2)}%: the rate the risk council has set on the vault. It is the setting at this block and forecasts nothing a holder earns.`,
+  summary: `Target rate — ${bps} basis points${atBlock(c)}, which the card states as ${(bps / 100).toFixed(2)}%: the rate set on the vault. It is the setting at this block and forecasts nothing a holder earns.`,
   contract: vaultContract(c),
   via: `${LANE} · targetRate() @ the pinned block`,
 });
@@ -241,7 +242,7 @@ const aaveVaultSupplyCapProv_ = (c: AaveVaultCoords): Provenance => ({
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("supplyCap()", c),
-  summary: `Supply cap — the ceiling the risk council has set on what this vault will hold${atBlock(c)}, in ${asset(c)}. What is left of it is the cap less total assets, which the vault answers as its remaining capacity. The council can move the cap.`,
+  summary: `Supply cap — the ceiling set on what this vault will hold${atBlock(c)}, in ${asset(c)}. What is left of it is the cap less total assets, which the vault answers as its remaining capacity. The cap can be moved.`,
   contract: vaultContract(c),
   via: `${LANE} · supplyCap() @ the pinned block`,
 });
@@ -344,7 +345,7 @@ const aaveSghoCapacityProv_ = (c: AaveVaultCoords): Provenance => ({
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("maxDeposit()", c),
-  summary: `Remaining capacity — what the vault will still accept${atBlock(c)}, in ${asset(c)}, as the vault answers it. It is the ceiling at this block; the council can move the cap.`,
+  summary: `Remaining capacity — what the vault will still accept${atBlock(c)}, in ${asset(c)}, as the vault answers it. It is the ceiling at this block; the cap can be moved.`,
   contract: vaultContract(c),
   via: `${LANE} · maxDeposit() @ the pinned block`,
 });
