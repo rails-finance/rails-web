@@ -1079,8 +1079,8 @@ export function eventSideSumByAsset(
     kind: "in",
     seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: sum.interestUsd, legs },
     dollars,
-    sign: dollars < 0 ? "−" : "+",
-    amount: wholeUsd(dollars, unitOf(model, sum.side)),
+    sign: (inCents ? sum.interestUsd : dollars) < 0 ? "−" : "+",
+    amount: wholeUsd(inCents ? sum.interestUsd : dollars, unitOf(model, sum.side)),
     hl: false,
     ...(inCents ? { cents: sum.interestUsd } : {}),
   };

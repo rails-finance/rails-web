@@ -80,7 +80,7 @@ export function getEventActionLegs(e: BaseActivityEvent): string[] | null {
   if (peth) return peth;
   if (isLiquityEvent(e)) {
     const ctx = e.context.data;
-    if (ctx.operation !== "adjustTrove" || !ctx.troveOperation || isNoChangeAdjust(ctx)) return null;
+    if (ctx.operation !== "adjustTrove" || !ctx.troveOperation || ctx.noChangeRun || isNoChangeAdjust(ctx)) return null;
     const coll = ctx.troveOperation.collChangeFromOperation;
     const debt = ctx.troveOperation.debtChangeFromOperation;
     const legs: string[] = [];
@@ -179,6 +179,7 @@ export function getEventActionKey(e: BaseActivityEvent): string {
     // Zero-delta adjusts (bot keep-alive touches) get their own bucket so a
     // reader can hide the spam without hiding real adjustments.
     if (isNoChangeAdjust(e.context.data)) return "adjustTrove_noChange";
+    if (e.context.data.noChangeRun) return "adjustTrove_small";
     return e.context.data.operation ?? e.actionType ?? "unknown";
   }
   if (isAaveV4Event(e)) {
@@ -418,6 +419,7 @@ const LIQUITY_OP_LABELS: Record<string, string> = {
   liquidate: "Liquidated",
   adjustTrove: "Adjust",
   adjustTrove_noChange: "No change",
+  adjustTrove_small: "Small adjustments",
   adjustTroveInterestRate: "Interest rate",
   applyPendingDebt: "Apply debt",
   redeemCollateral: "Redeemed",
@@ -921,7 +923,12 @@ export const DEMOTED_ACTIONS: Record<string, string[]> = {
   // a redemption is the reason the position's own events no longer add up, so
   // burying it would hide the one row that explains the rest.
   "alchemix-v3": ["transfer", "repayment_fee"],
-  "liquity-v2-troves": ["setBatchManagerAnnualInterestRate", "applyPendingDebt", "adjustTrove_noChange"],
+  "liquity-v2-troves": [
+    "setBatchManagerAnnualInterestRate",
+    "applyPendingDebt",
+    "adjustTrove_noChange",
+    "adjustTrove_small",
+  ],
   // Standalone collateral toggles (not merged into a supply) are rare and
   // mostly noise — surface but demoted. The merged "supply + collateral"
   // variant stays prominent because it represents a real state change.

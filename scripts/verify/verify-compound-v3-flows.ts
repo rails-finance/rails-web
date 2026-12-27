@@ -296,7 +296,7 @@ for (const name of NAMES) {
         // In cents where the legs carry their parts (ui-jobs 743).
         if (r.total.cents != null && !r.lines.some((l) => l.cents == null))
           assert.equal(
-            centsOfLines(r.lines, "compound-v3"),
+            centsOfLines(r.lines, "compound-v3", r.total.cents),
             Math.round(r.total.cents * 100) || 0,
             `${name} ${side} at stop ${stop}: lines add in cents`,
           );
@@ -338,7 +338,7 @@ for (const name of NAMES) {
         // In cents where the legs carry their parts: the lines add to the cent.
         if (usd.total.cents != null)
           assert.equal(
-            centsOfLines(usd.lines, "compound-v3"),
+            centsOfLines(usd.lines, "compound-v3", usd.total.cents),
             Math.round(usd.total.cents * 100) || 0,
             `${name} ${fe.id} ${side}: lines add in cents`,
           );

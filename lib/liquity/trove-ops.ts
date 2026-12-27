@@ -1,3 +1,4 @@
+import { runMoves } from "@/lib/liquity/run-moves";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 
 /** Display epsilon shared by the header labels, spine icons, and filter keys —
@@ -20,9 +21,8 @@ export const LIQUITY_MIN_DEBT = 2000;
  *  and explainer all route through this one predicate. */
 export function isNoChangeAdjust(ctx: LiquityContext): boolean {
   if (ctx.operation !== "adjustTrove" || !ctx.troveOperation) return false;
-  // A server-collapsed run IS a no-change event regardless of its summed
-  // deltas — 1,400 dust repays can total more than the display epsilon.
-  if (ctx.noChangeRun) return true;
+  // A run the api served as one row, where its balances did not change.
+  if (ctx.noChangeRun) return runMoves(ctx) === "none";
   return (
     Math.abs(ctx.troveOperation.debtChangeFromOperation) < TROVE_DELTA_EPSILON &&
     Math.abs(ctx.troveOperation.collChangeFromOperation) < TROVE_DELTA_EPSILON

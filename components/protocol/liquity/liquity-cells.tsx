@@ -993,6 +993,11 @@ export function useLiquityCells({
           tip: TIP.collMarket,
         });
     }
+    // A group of small adjustments with no row for its move: the total says it
+    // is unchanged only where the page compared it and it is.
+    const run = ctx.noChangeRun;
+    const collUntouched = run && run.collNet !== 0 ? SHEET_WORDS.after : undefined;
+    const debtUntouched = run && run.totalDebtChange !== 0 ? SHEET_WORDS.after : undefined;
     const collSide: EventSheet["sides"][number] = {
       side: "collateral",
       icons: [collSym],
@@ -1024,6 +1029,7 @@ export function useLiquityCells({
             },
       totalAmount: { text: formatColl(collAfter), symbol: collSym, info: collAfterProv },
       totalTip: TIP.collTotal,
+      untouched: collUntouched,
     };
 
     // The gas compensation escrow: a footnote under Risk and Limits on every
@@ -1190,6 +1196,7 @@ export function useLiquityCells({
       },
       totalAmount: { text: toLocaleStringHelper(debtAfter), symbol: debtSym, info: debtAfterProv },
       totalTip: TIP.debtTotal,
+      untouched: debtUntouched,
     };
 
     // Risk: the collateral ratio and the price that liquidates the Trove;

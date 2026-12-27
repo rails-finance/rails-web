@@ -36,10 +36,12 @@ await page.waitForSelector("[data-pane-at]", { timeout: 30_000 }).catch(() => {}
 const rows = await page.$$eval("[data-event-id]", (els) => els.map((e) => e.getAttribute("data-event-id")));
 check("the timeline draws its rows", rows.length > 2, `${rows.length}`);
 check("the page opens on the close", (await at()) === rows[0], `${await at()}`);
-// The first press docks the page on its first row; each one after is a row.
-const seen = [];
-for (let i = 0; i < rows.length; i++) {
-  await page.getByRole("button", { name: "Previous event" }).first().click();
+// The page opens on its first row, so each press is the next one.
+const back = page.getByRole("button", { name: "Previous event" }).first();
+const seen = [await at()];
+for (let i = 1; i < rows.length; i++) {
+  if ((await back.getAttribute("aria-disabled")) === "true") break;
+  await back.click();
   await page
     .waitForFunction(
       (id) =>
@@ -51,6 +53,7 @@ for (let i = 0; i < rows.length; i++) {
   seen.push(await at());
 }
 check("each step back is the next row, down to the opening", seen.join() === rows.join(), seen.join(" → "));
+check("the opening has no step before it", (await back.getAttribute("aria-disabled")) === "true");
 
 await browser.close();
 if (failed) {

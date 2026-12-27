@@ -328,6 +328,9 @@ export interface NoChangeRunSummary {
   lastBlock: number;
   /** Summed debtChangeFromOperation across the run (BOLD, usually tiny negative dust). */
   totalDebtChange: number;
+  /** The collateral after the run less the collateral before it, where the
+   *  page holds the event before (lib/liquity/run-moves.ts sets it). */
+  collNet?: number;
   totalGasEth: number;
   totalGasUsd: number;
 }

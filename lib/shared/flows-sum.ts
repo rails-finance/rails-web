@@ -27,7 +27,7 @@ import {
   type FlowUnit,
   type MarketMove,
 } from "@/lib/shared/flows-timeline";
-import { numberText } from "@/lib/utils/format";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 export type SumSign = "" | "+" | "−";
 
@@ -109,8 +109,16 @@ export function wholeUsd(v: number, unit?: FlowUnit): string {
     const d = unit.scale;
     return `${numberText(x, { minimumFractionDigits: d, maximumFractionDigits: d })} ${unit.symbol}`;
   }
-  return `$${numberText(Math.round(Math.abs(v)))}`;
+  // An amount that would round to $0 keeps its cents: "$0.03", "< $0.01".
+  const a = Math.abs(v);
+  return a > 0 && a < 0.5 ? formatUsdValue(a) : `$${numberText(Math.round(a))}`;
 }
+
+/** Signed; no "−" on a figure that prints as zero, nor before "< $0.01". */
+export const signedUsd = (dollars: number, unit?: FlowUnit): string => {
+  const face = wholeUsd(dollars, unit);
+  return `${dollars < 0 && !face.startsWith("<") && /[1-9]/.test(face) ? "−" : ""}${face}`;
+};
 
 /** The side's sum at a stop, as the panel prints it. */
 export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
@@ -158,7 +166,21 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
     sign: (i === 0 && l.dollars > 0 ? "" : l.dollars < 0 ? "−" : "+") as SumSign,
     amount: wholeUsd(l.dollars, unit),
   }));
-  return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars, unit), seg: held } };
+  return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars || st.now, unit), seg: held } };
+}
+
+const printsCents = (v: number): boolean => Math.abs(v) >= 0.005 && Math.abs(v) < 0.5;
+
+/** Whether a market move of `cents` has a row beside `lines` and their
+ *  `total`: always from half a dollar up. A smaller one is left out where every
+ *  figure prints in whole dollars and those add to the printed total within
+ *  $1, on a side of $10 or more, or closed; else it has its row from a cent,
+ *  so a reader adding the rows up is not left short (ui-jobs 1215). */
+export function marketDrawn(cents: number, lines: readonly number[], total: number, unit?: FlowUnit): boolean {
+  if (roundAway(cents) !== 0) return true;
+  if (unit || Math.abs(cents) < 0.005) return false;
+  if ((total > 0 && total < 10) || [...lines, total].some(printsCents)) return true;
+  return Math.abs(lines.reduce((a, v) => a + roundAway(v), 0) - roundAway(total)) > 1;
 }
 
 /** The side's sum in cents (ui-jobs 743): each line the sum of its legs'
@@ -234,7 +256,15 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         amount: NO_FIGURE,
         none: market.none,
       });
-    else if (Math.abs(market.cents) >= 0.005)
+    else if (
+      rest.label.startsWith("Market move")
+        ? marketDrawn(
+            market.cents,
+            raw.map((l) => l.cents ?? 0),
+            total,
+          )
+        : Math.abs(market.cents) >= 0.005
+    )
       raw.push({
         key: rest.key,
         label: rest.label,

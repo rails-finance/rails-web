@@ -8,6 +8,7 @@ import {
   ChartLine,
   ChartPie,
   CircleEqual,
+  CircleHelp,
   Clock,
   Hourglass,
   Gauge,
@@ -70,6 +71,7 @@ export type SpineIcon =
   | "dead-end" // Debt repaid from the position's collateral, with nothing else moved — an Alchemix V2 `Liquidate`: the account holder selling their own collateral shares to clear their own debt, never a third party (rails-ops reference/alchemix-v2-frozen-record.md) — lucide `arrow-right-to-line`, neutral ink: a holder action, never a hazard
   | "touch" // A touch that moved nothing the holder chose and rewrote the position's figures (a Polaris CDP's interest and PSM share written in, ui-jobs 404) — lucide `fingerprint-pattern`, neutral ink
   | "no-change" // Operation that moved nothing (zero-delta adjust) — lucide `circle-equal`
+  | "unknown" // What the operation moved is not known on this page (a Liquity V2 run with nothing before it to compare) — lucide `circle-help`, neutral ink
   | "custody" // Position moved between accounts (a receipt-token transfer run, or a position NFT's transfer: a Liquity V2 Trove, a Polaris position) — the paper plane in a neutral disc, the same custody mark a single row wears as `badge: "send"`
   | "swap" // A position swap: one asset became another under an order the owner signed, both legs staying in the position (rails-ops TO-DO-ui-jobs §15, §19) — a bare arrow-down-up at 45° in its axis hues, the legs stacked on the right flank (`swapLegs`)
   | "market" // A market note — a receipted fact about the MARKET between two of the account's events (components/shared/market-note-row.tsx): the glyph `noteGlyph` names (a rate's `chart-line`, a vault's terms `scroll-text`, a PSM share `chart-pie`), thin neutral ink, never a party colour
@@ -1436,6 +1438,8 @@ export function SpineColumn({
         return nodeRow(<BurnIcon size={T} />);
       case "extend":
         return nodeRow(<Hourglass size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
+      case "unknown":
+        return nodeRow(<CircleHelp size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
       case "no-change":
         return nodeRow(<CircleEqual size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
       case "touch":

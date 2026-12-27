@@ -6,6 +6,10 @@
 // informative fact there), and that maple/makerdao no longer hide a header
 // delta into a spine row that does not exist.
 //
+// ONE CASE IS EXPECTED. A Liquity V2, Ebisu or Asymmetry Trove whose pending debt was
+// applied for under 0.01 moved less than the page draws, so its row has no leg. The
+// debt it moved is read off the row's event, and the case is counted apart.
+//
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-no-blank-spine.mjs
 //   ROUTE_FILTER=alchemix BASE=… node scripts/verify/verify-no-blank-spine.mjs
@@ -99,7 +103,20 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   await page.waitForTimeout(1500);
   const r = await page.evaluate(
     ({ CARD, SPINE }) => {
-      const out = { cards: 0, blank: 0, glyph: 0, tokens: 0, stations: 0, blankSamples: [], handovers: [] };
+      // The debt an applied-pending-debt row moved, or null for any other row.
+      const appliedDebt = (card) => {
+        const id = card.getAttribute("data-event-id");
+        const key = Object.keys(card).find((k) => k.startsWith("__reactFiber$"));
+        let tl = null;
+        for (let f = key && card[key], i = 0; f && !tl && i < 80; f = f.return, i++) tl = f.memoizedProps?.tl;
+        const lists = Object.values(tl ?? {}).filter((v) => Array.isArray(v));
+        const event = id && lists.flat().find((e) => e?.id === id && e.context);
+        if (!event) return null;
+        const d = event.context.data ?? event.context;
+        if ((d.operation ?? d.eventType) !== "applyPendingDebt") return null;
+        return Math.abs(Number(d.debtDelta ?? (d.stateAfter?.debt ?? NaN) - (d.stateBefore?.debt ?? NaN)));
+      };
+      const out = { cards: 0, blank: 0, dust: 0, glyph: 0, tokens: 0, stations: 0, blankSamples: [], handovers: [] };
       for (const card of document.querySelectorAll(CARD)) {
         const spine = card.querySelector(SPINE);
         if (!spine) continue;
@@ -133,6 +150,8 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
           out.glyph++;
         } else if (junction) {
           out.stations++;
+        } else if ((appliedDebt(card) ?? Infinity) < 0.01) {
+          out.dust++;
         } else {
           out.blank++;
           if (out.blankSamples.length < 3)
@@ -169,7 +188,7 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   if (r.blank === 0) {
     pass++;
     console.log(
-      `PASS  ${label}: ${r.cards} cards, 0 blank spine slots (${r.tokens} token, ${r.glyph} glyph, ${r.stations} junction)`,
+      `PASS  ${label}: ${r.cards} cards, 0 blank spine slots (${r.tokens} token, ${r.glyph} glyph, ${r.stations} junction${r.dust ? `, ${r.dust} applied debt under 0.01` : ""})`,
     );
   } else {
     fail++;

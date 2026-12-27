@@ -226,6 +226,24 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
     return rows.length > 0 ? rows : undefined;
   })();
 
+  const runRows = ((): SpineTokenRow[] => {
+    const run = ctx.noChangeRun;
+    const row = (net: number, side: "collateral" | "debt", symbol: string, out: string, into: string) => ({
+      symbol,
+      address: soleFlowAddress(event.flows, symbol),
+      direction: (side === "collateral") === net < 0 ? ("left" as const) : ("right" as const),
+      verb: net < 0 ? out : into,
+      value: Math.abs(net),
+      side,
+    });
+    return [
+      ...(run?.collNet ? [row(run.collNet, "collateral", ctx.collateralType, "withdrawn", "gained")] : []),
+      ...(run?.totalDebtChange
+        ? [row(run.totalDebtChange, "debt", ctx.assetType ?? "BOLD", "repaid", "borrowed")]
+        : []),
+    ];
+  })();
+
   return isWarning
     ? // A redemption changes the Trove without the owner acting: caution
       // (color-grammar.md §5). Liquidation stays critical red.
@@ -247,10 +265,16 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
             : // A mint, a burn or an empty Trove: the custody plane in its
               // neutral disc (detail-page-anatomy.md, "The custody row").
               { icon: "custody", isLast }
-          : isNoChangeAdjust(ctx)
-            ? // Zero-delta touch: no flows to draw, but an empty spine slot
-              // reads as a rendering hole — mark the event with the neutral
-              // "nothing moved" glyph.
-              { icon: "no-change", isLast }
-            : { tokens: tokenRows(), ...(isOpen ? rateFlank : {}), isLast };
+          : ctx.noChangeRun && !isNoChangeAdjust(ctx)
+            ? // Small adjustments: the net each side moved, or the "not known"
+              // glyph where the page cannot compare them.
+              runRows.length
+              ? { tokens: runRows, isLast }
+              : { icon: "unknown", isLast }
+            : isNoChangeAdjust(ctx)
+              ? // Zero-delta touch: no flows to draw, but an empty spine slot
+                // reads as a rendering hole — mark the event with the neutral
+                // "nothing moved" glyph.
+                { icon: "no-change", isLast }
+              : { tokens: tokenRows(), ...(isOpen ? rateFlank : {}), isLast };
 }

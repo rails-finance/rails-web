@@ -289,7 +289,7 @@ for (const name of NAMES) {
           );
         } else if (r.total.cents != null)
           assert.equal(
-            centsOfLines(r.lines, "aave-v3-base"),
+            centsOfLines(r.lines, "aave-v3-base", r.total.cents),
             Math.round(r.total.cents * 100) || 0,
             `${name} ${side} at stop ${stop}: lines add in cents`,
           );

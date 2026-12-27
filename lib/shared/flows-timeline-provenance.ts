@@ -19,6 +19,7 @@ import {
   noPriceWords,
   noUnitFigure,
   segLeftOut,
+  signedUsd,
   wholeUsd,
 } from "@/lib/shared/flows-sum";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
@@ -511,7 +512,7 @@ function segmentProv(
             formula: "length − sources",
             inputs: [
               operand("length", s.of && wholeUsd(s.of.whole, unit), "everything that came in"),
-              operand("sources", s.of && signedWhole(s.of.beside, unit), "the sources beside it, added up"),
+              operand("sources", s.of && signedUsd(s.of.beside, unit), "the sources beside it, added up"),
             ],
           }),
     };
@@ -525,8 +526,6 @@ function segmentProv(
     s.adds && (() => s.adds!()),
   );
 }
-
-const signedWhole = (v: number, unit?: FlowUnit): string => `${v < 0 ? "−" : ""}${wholeUsd(Math.abs(v), unit)}`;
 
 /** A side held in a token's units: each asset's balance and its price in the
  *  unit, added up. */
@@ -568,12 +567,12 @@ export function flowRemainderProv(
       operand(
         "flows",
         of &&
-          signedWhole(
+          signedUsd(
             of.lines.reduce((a, l) => a + l.dollars, 0),
             unit,
           ),
         of &&
-          `the other lines: ${of.lines.map((l) => `${l.label} ${signedWhole(l.dollars, unit)}`).join(", ") || "none"}`,
+          `the other lines: ${of.lines.map((l) => `${l.label} ${signedUsd(l.dollars, unit)}`).join(", ") || "none"}`,
       ),
     ],
   };

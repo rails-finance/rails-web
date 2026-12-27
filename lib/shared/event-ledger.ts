@@ -18,8 +18,10 @@
 import {
   apportionSigned,
   LEFT_OUT_REST,
+  marketDrawn,
   NO_FIGURE,
   noPriceWords,
+  signedUsd,
   wholeUsd,
   type LeftOut,
 } from "@/lib/shared/flows-sum";
@@ -117,6 +119,8 @@ export interface Ledger {
    *  the side, and after. */
   tokens: { before: string | null; after: string; units: number } | null;
   usd: { before: string | null; after: string; dollars: number; cents?: number } | null;
+  /** The unit the money column counts, where it is not dollars. */
+  unit?: FlowUnit;
   /** The token's price at the event, where the builder is given it: the
    *  off-par stablecoin rule reads it (lib/shared/usd-display.ts). */
   price?: number | null;
@@ -214,8 +218,47 @@ function notesFor(rows: LedgerRow[]): string[] | undefined {
 
 export const signedTokens = (units: number, decimals: number): string =>
   `${units < 0 ? "−" : ""}${fmtTokens(units / 10 ** decimals, decimals)}`;
-export const signedUsd = (dollars: number, unit?: FlowUnit): string =>
-  `${dollars < 0 ? "−" : ""}${wholeUsd(dollars, unit)}`;
+export { signedUsd };
+
+const marketRowOf = (key: string, usd: LedgerUsd): LedgerRow => ({
+  key,
+  line: key,
+  label: "Market move",
+  role: "market",
+  seg: null,
+  tokens: null,
+  usd,
+});
+
+/** Whether a gap of `cents` is the rounding of the rows' legs to the cent on a
+ *  side at its $1 face (`tokens` held or owed, every leg at $1): no price
+ *  moved, so it is no Market move. */
+function faceRounding(rows: readonly LedgerRow[], total: number, tokens: number | null, cents: number): boolean {
+  const legs = rows.flatMap((r) => r.usd?.legs ?? []);
+  if (tokens == null || legs.length === 0 || legs.some((g) => g.price !== 1)) return false;
+  return Math.abs(total - tokens) < 0.011 && Math.abs(cents) <= 0.005 * (legs.length + rows.length) + 1e-9;
+}
+
+/** Leave the Market move row out of `rows`, or put it in, as `marketDrawn` has
+ *  it for the rows the ledger prints: a line split into an earlier part and
+ *  the event's may print in cents where the whole line did not. A ledger with
+ *  a row of no figure is left as it is. */
+function settleMarket(
+  rows: LedgerRow[],
+  total: number,
+  key: string,
+  { tokens = null, unit }: { tokens?: number | null; unit?: FlowUnit } = {},
+): void {
+  if (rows.some((r) => r.usd?.cents == null)) return;
+  const at = rows.findIndex((r) => r.role === "market");
+  const lines = rows.filter((r) => r.role !== "market").map((r) => r.usd?.cents ?? 0);
+  const sum = toCents(lines.reduce((a, v) => a + v, 0));
+  const cents = toCents(total - sum);
+  const drawn = marketDrawn(cents, lines, total, unit) && !faceRounding(rows, total, tokens, cents);
+  if (at >= 0 && !drawn) rows.splice(at, 1);
+  if (at < 0 && drawn)
+    rows.push(marketRowOf(key, centsUsd(cents, { market: { cents, held: total, lines: sum } }, unit)));
+}
 
 /** The event's row, by the name the timeline gives the event that fills
  *  its bucket. */
@@ -453,6 +496,8 @@ export function tokenLedger({
         ),
       );
     }
+  if (usd && inCents)
+    settleMarket(rows, usd.cents ?? usd.dollars, `${side}-market`, { tokens: sum.total.units / scale });
   let before = sum.before;
   if (accrualLabel && ev?.sides) {
     // The accrual counts in the event's move: the before is the balance the
@@ -624,6 +669,7 @@ export function dollarLedger({
       row(`${l.key}#event`, l.key, words.event, "event", seg, evUsd);
     } else row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, whole);
   }
+  if (inCents) settleMarket(rows, cents ?? dollars, `${side}-market`, { unit });
   const notes = inCents ? notesFor(rows) : undefined;
   return {
     side,
@@ -632,6 +678,7 @@ export function dollarLedger({
     rows,
     tokens: null,
     usd: usdTotal(dollars, before, unit, inCents ? (cents ?? dollars) : undefined),
+    ...(unit ? { unit } : {}),
     ...(notes ? { notes } : {}),
   };
 }
@@ -708,7 +755,9 @@ export function assetLedgers({
     const price = onePrice(sum.balances.find((x) => x.symbol === symbol));
     return tokenLedger({ model, side, ev, sum: t, usd, symbolFilter: symbol, price });
   });
-  return { assets, usd: usdTotal(total, heldBefore) };
+  const usd = usdTotal(total, heldBefore);
+  // Under half a dollar held or owed is not nothing.
+  return { assets, usd: total === 0 ? { ...usd, after: wholeUsd(held) } : usd };
 }
 
 function assetLedgersInCents({
@@ -831,15 +880,7 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
   const moved = l.rows.reduce((a, r) => a + (r.role === "event" ? (r.tokens?.units ?? 0) : 0), 0);
   const rows = l.rows.filter((r) => r.role !== "market");
   const key = l.rows.find((r) => r.role === "market")?.key ?? `${l.side}-${l.symbol ?? "usd"}-market`;
-  const marketRow = (usd: LedgerUsd): LedgerRow => ({
-    key,
-    line: key,
-    label: "Market move",
-    role: "market",
-    seg: null,
-    tokens: null,
-    usd,
-  });
+  const marketRow = (usd: LedgerUsd): LedgerRow => marketRowOf(key, usd);
   if (l.usd.cents != null) {
     // In cents (ui-jobs 743): the total is the tokens as shown times today's
     // price as shown; Market move the difference of it and the rows' cents,
@@ -848,8 +889,6 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
     const cents = shownUsd(amount, price);
     const before = l.tokens.before != null ? shownUsd((l.tokens.units - moved) / scale, price) : null;
     const blocked = rows.some((r) => r.usd != null && r.usd.cents == null);
-    const lineSum = toCents(rows.reduce((a, r) => a + (r.usd?.cents ?? 0), 0));
-    const market = toCents(cents - lineSum);
     const noInterest = rows.some((r) => r.role === "interest" && r.usd?.market && "none" in r.usd.market);
     if (blocked)
       rows.push(
@@ -863,8 +902,7 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
       );
     else if (rows.some((r) => r.usd?.leftOutBy || r.usd?.legs?.some((g) => g.leftOut)))
       rows.push(marketRow(noFigure({ market: { none: LEFT_OUT_REST } })));
-    else if (Math.abs(market) >= 0.005)
-      rows.push(marketRow(centsUsd(market, { market: { cents: market, held: cents, lines: lineSum } })));
+    else settleMarket(rows, cents, key, { tokens: amount });
     return {
       ...l,
       rows,
@@ -881,18 +919,31 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
 }
 
 /** The rows' sums, for the checks: every column adds to its total, the
- *  dollars to the cent where the rows are in cents. A ledger with a row of
- *  no figure has no dollar sum to check. */
+ *  dollars to the cent where the rows are in cents, or short of it by a
+ *  Market move that `marketDrawn` leaves out. A ledger with a row of no
+ *  figure has no dollar sum to check. */
 export function ledgerAdds(l: Ledger): { tokens: boolean; usd: boolean } {
   const tok = l.rows.reduce((a, r) => a + (r.tokens?.units ?? 0), 0);
   const cents = l.usd?.cents != null;
+  const market = l.rows.some((r) => r.role === "market");
   const none = l.rows.some((r) => r.usd != null && r.usd.text === NO_FIGURE);
+  const held = l.tokens && l.decimals != null ? l.tokens.units / 10 ** l.decimals : null;
   const usd = l.rows.reduce((a, r) => a + (cents ? (r.usd?.cents ?? 0) : (r.usd?.dollars ?? 0)), 0);
   return {
     tokens: l.tokens == null || tok === l.tokens.units,
     usd:
       l.usd == null ||
       none ||
-      (cents ? roundAway(usd * 100) === roundAway((l.usd.cents as number) * 100) : usd === l.usd.dollars),
+      (!cents
+        ? usd === l.usd.dollars
+        : market
+          ? roundAway(usd * 100) === roundAway((l.usd.cents as number) * 100)
+          : faceRounding(l.rows, l.usd.cents as number, held, toCents((l.usd.cents as number) - usd)) ||
+            !marketDrawn(
+              toCents((l.usd.cents as number) - usd),
+              l.rows.map((r) => r.usd?.cents ?? 0),
+              l.usd.cents as number,
+              l.unit,
+            )),
   };
 }

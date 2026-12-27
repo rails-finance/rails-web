@@ -5,6 +5,7 @@
 // (app/api/liquity-v2/event-prose/route.ts) call it with what they read; it
 // reads nothing.
 
+import { settleRunMoves } from "@/lib/liquity/run-moves";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
@@ -30,7 +31,7 @@ export interface LiquityProseRow {
 /** A trove's Liquity V2 events in the trove page's order, the order they
  *  happened (lib/shared/event-order.ts). */
 export function liquityTroveHistory(events: BaseActivityEvent[]): LiquityEvent[] {
-  return events.filter(isLiquityEvent).sort(compareEventsInOrder);
+  return settleRunMoves(events).filter(isLiquityEvent).sort(compareEventsInOrder);
 }
 
 export interface LiquityPositionInput {

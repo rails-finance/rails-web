@@ -40,6 +40,7 @@ import {
 } from "@/lib/liquity-v2/trove-event-lines";
 import { liquitySpine, type LiquitySpineEvent } from "@/components/protocol/liquity/liquity-spine";
 import { liquityHeadSpec } from "@/components/protocol/liquity/liquity-head";
+import { settleRunMoves } from "@/lib/liquity/run-moves";
 import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
 import { DetailMenu } from "@/components/shared/position-card";
 import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
@@ -177,7 +178,8 @@ export default function TroveView({
   const fixture = usePageFixture() != null;
 
   const [troveData, setTroveData] = useState<TroveSummary | null>(initialTrove);
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
+  const [readEvents, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
+  const events = useMemo(() => settleRunMoves(readEvents), [readEvents]);
   // The whole count when the fetch's `limit` cut the list — the boundary card
   // and the numbering offset (rails-ops decision 0019). Null = whole history.
   const [totalEvents, setTotalEvents] = useState<number | null>(initialTotalEvents);

@@ -334,11 +334,27 @@ placeholders:
   dust:
     rounding: amount
     means: |-
-      the debt a no-change adjustment repaid
+      the debt a no-change adjustment repaid, or a run repaid or borrowed in all
   run_count:
     rounding: count
     means: |-
-      how many no-change adjustments the row stands for
+      how many adjustments the row stands for
+  run_subject:
+    rounding: text
+    means: |-
+      "It" for one adjustment, "Together they" for more
+  run_what:
+    rounding: text
+    means: |-
+      "the adjustment" for one, "the adjustments" for more
+  run_when:
+    rounding: text
+    means: |-
+      "on Nov 23" where they fall on one day, "from Nov 20 to Nov 23" otherwise
+  run_coll:
+    rounding: amount
+    means: |-
+      the collateral after the run less the collateral before it, unsigned
   run_first:
     rounding: day_short
     means: |-
@@ -442,6 +458,22 @@ L1_words:
     No change
   no_change_run: |-
     No change ×{run_count}
+  run_one: |-
+    It
+  run_many: |-
+    Together they
+  run_what_one: |-
+    the adjustment
+  run_what_many: |-
+    the adjustments
+  run_day: |-
+    on {run_first}
+  run_days: |-
+    from {run_first} to {run_last}
+  small_adjust: |-
+    Small adjustment
+  small_adjust_run: |-
+    Small adjustments ×{run_count}
   rate_up: |-
     Increase interest rate
   rate_down: |-
@@ -1496,7 +1528,7 @@ templates:
     title: |-
       No change
     when: |-
-      adjustTrove that moved neither side past display precision, or the server's run of them
+      adjustTrove that moved neither side past display precision, or the server's run of them where the balances after it are those before it
     L5: adjust
     variants:
       single: |-
@@ -1510,12 +1542,12 @@ templates:
         when: |-
           variant run
         text: |-
-          This row stands for the adjustments from {run_first} to {run_last}, none of which changed the trove.
-      nochange.run_repaid:
+          This row stands for {run_what} {run_when}.
+      nochange.run_same:
         when: |-
-          variant run, debt repaid
+          variant run
         text: |-
-          Together they repaid {dust} {debt_symbol}, the interest that accrued between events.
+          The trove's collateral was the same after as before, and borrowing or repayment came to under 0.01 {debt_symbol} net.
       nochange.dust:
         when: |-
           variant single, debt repaid
@@ -1543,7 +1575,7 @@ templates:
           Repeated no-change adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nothing.
     order:
       - nochange.run
-      - nochange.run_repaid
+      - nochange.run_same
       - nochange.dust
       - nochange.none
       - nochange.capped_run
@@ -1551,11 +1583,82 @@ templates:
       - nochange.bot
       - same_block
     groups:
-      happened: [nochange.run, nochange.dust, nochange.none, nochange.bot, same_block]
-      adds_up: [nochange.run_repaid]
-      leaves: [nochange.capped_run, nochange.capped]
+      happened: [nochange.run, nochange.run_same, nochange.dust, nochange.none, nochange.bot]
+      leaves: [nochange.capped_run, nochange.capped, same_block]
     alternates:
       - [nochange.dust, nochange.none]
+
+  - id: liquity2.adjust.small
+    title: |-
+      Small adjustments
+    when: |-
+      the server's run of adjustTrove events under 0.01 of either token, where a balance moved or the page cannot compare it with the event before
+    L5: adjust
+    variants:
+      moved: |-
+        the collateral after the run differs from before it, or the run moved debt
+      unknown: |-
+        the page does not hold the event before the run, or cannot order it within its block
+    L1:
+      - - figure: label
+    sentences:
+      small.one:
+        when: |-
+          one adjustment
+        text: |-
+          This row stands for {run_what} {run_when}, under 0.01 {coll_symbol} and 0.01 {debt_symbol}.
+      small.run:
+        when: |-
+          more than one
+        text: |-
+          This row stands for {run_what} {run_when}, each under 0.01 {coll_symbol} and 0.01 {debt_symbol}.
+      small.coll_out:
+        when: |-
+          the collateral after is lower
+        text: |-
+          {run_subject} took out {run_coll} {coll_symbol} net.
+      small.coll_in:
+        when: |-
+          the collateral after is higher, by a deposit or a redistribution
+        text: |-
+          The trove's collateral rose by {run_coll} {coll_symbol} net.
+      small.unknown:
+        when: |-
+          variant unknown
+        text: |-
+          The page cannot compare this row with the event before it, so its effect on the collateral is not known.
+      small.repaid:
+        when: |-
+          debt repaid
+        text: |-
+          {run_subject} repaid {dust} {debt_symbol} net.
+      small.borrowed:
+        when: |-
+          debt borrowed
+        text: |-
+          {run_subject} borrowed {dust} {debt_symbol} net.
+      small.capped:
+        when: |-
+          debt repaid, the debt after is the minimum
+        text: |-
+          The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the event before.
+    order:
+      - small.one
+      - small.run
+      - small.coll_out
+      - small.coll_in
+      - small.unknown
+      - small.repaid
+      - small.borrowed
+      - small.capped
+      - same_block
+    groups:
+      happened: [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed]
+      leaves: [small.capped, same_block]
+    alternates:
+      - [small.one, small.run]
+      - [small.coll_out, small.coll_in, small.unknown]
+      - [small.repaid, small.borrowed]
 
   - id: liquity2.adjust.rate
     title: |-
