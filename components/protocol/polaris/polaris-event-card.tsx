@@ -86,7 +86,8 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         value: Math.abs(dColl),
         ...spineTiny(dColl),
         side: "collateral",
-        ...(pethPath ? { amountLink: pethPath } : {}),
+        // A tiny amount's words fill the flank: its link draws no border.
+        ...(pethPath ? { amountLink: spineTiny(dColl).display ? { ...pethPath, marked: false } : pethPath } : {}),
       },
     });
   if (isTouch && dDebt !== 0)

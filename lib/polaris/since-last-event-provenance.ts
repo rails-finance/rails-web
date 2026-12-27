@@ -3,7 +3,7 @@
 // price made and each part built up since. The overview's tips state them.
 
 import type { Provenance } from "@/components/shared/provenance";
-import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisHeadFallbackNote } from "@/lib/polaris/price-notes";
 import type { PolarisProtocolLegKey, PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -199,4 +199,72 @@ export function sinceLastEventProvs(
   };
 
   return { feed: feedProv, total: totalProv, leg: legProv };
+}
+
+/** The collateral ratio and the liquidation price at the last event, each with
+ *  its receipt; the ratio in the contract's scale (1.15 = 115%). Null where the
+ *  event left no debt. */
+export function atLastEvent(
+  w: PolarisSinceLastTouch,
+  market: PolarisMarket,
+  stable: string,
+  minimum: number,
+): { ratio: number; ratioProv: Provenance; price: number; priceProv: Provenance } | null {
+  if (!(w.debtAtTouch > 0) || !(w.collAtTouch > 0)) return null;
+  const { cdpManager, stable: token } = POLARIS_MARKET_CONFIG[market];
+  const contract = { name: `Polaris ${token.symbol} CDPManager`, address: cdpManager };
+  const coll = {
+    label: "collateral",
+    value: `${formatExact(w.collAtTouch)} pETH`,
+    kind: "chain" as const,
+    pclass: "state" as const,
+    note: "getCDP(id).coll: the slot written at the last event",
+  };
+  const debt = {
+    label: "debt",
+    value: `${formatExact(w.debtAtTouch)} ${stable}`,
+    kind: "chain" as const,
+    pclass: "state" as const,
+    note: "getCDP(id).debt: the slot written at the last event",
+  };
+  return {
+    ratio: (w.collAtTouch * w.from.pethInDebt) / w.debtAtTouch,
+    ratioProv: {
+      kind: "chain-derived",
+      pclass: "oracle",
+      summary: `Collateral ratio at the last event. The collateral that event wrote times the market's pETH price in ${stable} at its block, over the debt it wrote.`,
+      formula: "coll × pETH price ÷ debt",
+      contract,
+      inputs: [
+        coll,
+        {
+          label: `pETH in ${stable} at the event`,
+          value: formatExact(w.from.pethInDebt),
+          kind: "chain-derived",
+          pclass: "oracle",
+          note: `previewPrice() at the end of block ${w.from.block.toLocaleString("en-US")}`,
+        },
+        debt,
+      ],
+    },
+    price: (w.debtAtTouch * minimum) / w.collAtTouch,
+    priceProv: {
+      kind: "chain-derived",
+      pclass: "state",
+      summary: `Liquidation price at the last event. The price of pETH, in ${stable}, at which the collateral and debt that event wrote meet the minimum ratio.`,
+      formula: "debt × minimum ratio ÷ collateral",
+      contract,
+      inputs: [
+        debt,
+        {
+          label: "minimum ratio",
+          value: `${Math.round(minimum * 100)}%`,
+          kind: "chain",
+          pclass: "state",
+          note: "MCR()",
+        },
+        coll,
+      ],
+    },
+  };
 }

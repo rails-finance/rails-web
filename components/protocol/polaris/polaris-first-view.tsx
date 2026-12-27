@@ -32,6 +32,8 @@ import {
   formatPethPrice,
   type PolarisPositionView,
 } from "@/components/protocol/polaris/polaris-position-card";
+import { POLARIS_LIQ_CONSTANTS } from "@/components/protocol/polaris/polaris-liquidation-forensics";
+import { polarisParamStats } from "@/components/protocol/polaris/polaris-sheet";
 import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import {
   isAgainstHoldingNone,
@@ -40,7 +42,12 @@ import {
 } from "@/lib/polaris/against-holding";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { polarisDebtOwed, type PolarisLifetime } from "@/lib/polaris/economics";
-import { LIFETIME_LEGS, lifetimeLegProv, type PolarisLifetimeLeg } from "@/lib/polaris/event-provenance";
+import {
+  gasCompHeldProv,
+  LIFETIME_LEGS,
+  lifetimeLegProv,
+  type PolarisLifetimeLeg,
+} from "@/lib/polaris/event-provenance";
 import { POLARIS_FIRST_VIEW as W } from "@/lib/polaris/first-view-words";
 import { POLARIS_LIQUIDATION_RATIO, polarisLiquidationLine } from "@/lib/polaris/liquidation-line";
 import {
@@ -56,7 +63,7 @@ import {
   liveReserveRatioProv,
   polarisAnnualCostProv,
 } from "@/lib/polaris/live-provenance";
-import { sinceLastEventProvs } from "@/lib/polaris/since-last-event-provenance";
+import { atLastEvent, sinceLastEventProvs } from "@/lib/polaris/since-last-event-provenance";
 import { polarisProtocolLegs, type PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { polarisSurplusCreditProv } from "@/lib/polaris/surplus-claim";
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
@@ -111,15 +118,21 @@ export interface PolarisFirstViewProps {
   menu: ReactNode;
 }
 
-/** The collateral's parts at the live read, under its tip. */
-function collateralParts(chain: PolarisChainResponse): FirstViewTipFigure[] {
+/** The collateral's parts at the live read, then the gas compensation held
+ *  beside it, under its tip. */
+function collateralParts(chain: PolarisChainResponse, cdpId: string): FirstViewTipFigure[] {
   const { market } = chain;
   const parts = [
     [W.marketShare, chain.mintRedeemCollChange, "mintRedeemColl"],
     [W.reward, chain.bcTokenGain, "bcTokenGain"],
   ] as const;
   const moved = parts.filter(([, n]) => n !== 0);
-  if (moved.length === 0) return [];
+  const apart = {
+    label: W.setApart,
+    value: POLARIS_LIQ_CONSTANTS.gasComp.label,
+    info: gasCompHeldProv({ market, cdpId }),
+  };
+  if (moved.length === 0) return [apart];
   return [
     {
       label: W.recorded,
@@ -131,6 +144,7 @@ function collateralParts(chain: PolarisChainResponse): FirstViewTipFigure[] {
       value: signed(n, PETH.symbol),
       info: livePendingProv(leg, market),
     })),
+    apart,
   ];
 }
 
@@ -190,6 +204,9 @@ export function PolarisFirstView({
       ? { ...since, legs: polarisProtocolLegs(since), info: sinceLastEventProvs(since, market, stable) }
       : null;
 
+  const then = live && since && minimum != null ? atLastEvent(since, market, stable, minimum) : null;
+  const penalty = polarisParamStats({ market, cdpId: v.cdpId }).find((p) => p.key === "liquidation-penalty")?.value;
+
   const amount = (n: number, symbol: string, address: string, info: Parameters<typeof Prov>[0]["info"]) => (
     <TokenFigure symbol={symbol} address={address}>
       <Prov info={info} value={formatExact(n)} symbol={symbol}>
@@ -216,6 +233,9 @@ export function PolarisFirstView({
                 ? {
                     tipFigures: [
                       { label: W.minimum, value: whole(minimum), info: liveMcrProv(live.defensiveMode, market) },
+                      ...(then
+                        ? [{ label: W.recorded, value: `${(then.ratio * 100).toFixed(1)}%`, info: then.ratioProv }]
+                        : []),
                     ],
                   }
                 : {}),
@@ -273,6 +293,18 @@ export function PolarisFirstView({
                     value: `${formatPethPrice(live.price.pethInDebt)} ${stable}`,
                     info: livePethInDebtProv(market, false, live.blockNumber, live.price.xauState, live.price.ethState),
                   },
+                  ...(then
+                    ? [
+                        {
+                          label: W.dropPriceThen,
+                          value: `${formatPethPrice(then.price)} ${stable}`,
+                          info: then.priceProv,
+                        },
+                      ]
+                    : []),
+                  ...(penalty && "text" in penalty && typeof penalty.text === "string" && penalty.info
+                    ? [{ label: W.penalty, value: penalty.text, info: penalty.info }]
+                    : []),
                 ],
               }
             : {}),
@@ -514,7 +546,7 @@ export function PolarisFirstView({
           ...h,
           said: said(v.coll, PETH.symbol),
           tip: unread ? W.lastEventTip("pETH held", at) : W.collateralTip,
-          ...(live ? { tipFigures: collateralParts(live) } : {}),
+          ...(live ? { tipFigures: collateralParts(live, v.cdpId) } : {}),
         };
       case "debt":
         return {

@@ -42,6 +42,8 @@ export const POLARIS_FIRST_VIEW = {
   secondaryRate: "Secondary rate",
   yearly: "A year at this rate",
   reserveToDebt: "Market's reserve against its debt",
+  penalty: "Penalty if liquidated",
+  setApart: "Set apart until it closes",
   drop: "Liquidates on a drop of",
   dropTip: (minimum: string) =>
     `How far the pETH price can fall before the collateral ratio reaches the ${minimum} minimum.`,
@@ -49,6 +51,7 @@ export const POLARIS_FIRST_VIEW = {
   dropOtherTip: (mcr: string, known: string) =>
     `The market gives ${mcr} as its minimum ratio. The liquidation check was read at ${known}, so this figure is not shown.`,
   dropPrice: "Liquidates at",
+  dropPriceThen: "At the last event",
   priceNow: "pETH price now",
   equity: "Equity",
   equityTip: "The collateral's value at the market's pETH price, less the debt.",

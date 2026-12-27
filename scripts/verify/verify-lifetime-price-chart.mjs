@@ -1023,7 +1023,7 @@ const PAGES = [
     path: "/sepolia/polaris/usdp/2420",
     lwOnly: true,
     // The first set inside the life; the set before it is in force at no row.
-    changes: { day: 20704, name: "Primary rate", from: "", to: "4.37 %", block: 11660977 },
+    changes: { day: 20704, name: "Primary rate", from: "", to: "4.37%", block: 11660977 },
     level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "the market's minimum"] },
   },
   {
