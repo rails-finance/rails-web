@@ -1542,7 +1542,12 @@ templates:
         when: |-
           variant run
         text: |-
-          This row stands for {run_what} {run_when}. The trove's collateral was the same after as before, and what was borrowed or repaid comes to under 0.01 {debt_symbol} net.
+          This row stands for {run_what} {run_when}.
+      nochange.run_same:
+        when: |-
+          variant run
+        text: |-
+          The trove's collateral was the same after as before, and borrowing or repayment came to under 0.01 {debt_symbol} net.
       nochange.dust:
         when: |-
           variant single, debt repaid
@@ -1570,6 +1575,7 @@ templates:
           Repeated no-change adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nothing.
     order:
       - nochange.run
+      - nochange.run_same
       - nochange.dust
       - nochange.none
       - nochange.capped_run
@@ -1577,8 +1583,8 @@ templates:
       - nochange.bot
       - same_block
     groups:
-      happened: [nochange.run, nochange.dust, nochange.none, nochange.bot, same_block]
-      leaves: [nochange.capped_run, nochange.capped]
+      happened: [nochange.run, nochange.run_same, nochange.dust, nochange.none, nochange.bot]
+      leaves: [nochange.capped_run, nochange.capped, same_block]
     alternates:
       - [nochange.dust, nochange.none]
 
@@ -1620,7 +1626,7 @@ templates:
         when: |-
           variant unknown
         text: |-
-          The page cannot compare this row with the event before it, so what it did to the collateral is not known.
+          The page cannot compare this row with the event before it, so its effect on the collateral is not known.
       small.repaid:
         when: |-
           debt repaid
@@ -1647,9 +1653,8 @@ templates:
       - small.capped
       - same_block
     groups:
-      happened:
-        [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed, same_block]
-      leaves: [small.capped]
+      happened: [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed]
+      leaves: [small.capped, same_block]
     alternates:
       - [small.one, small.run]
       - [small.coll_out, small.coll_in, small.unknown]

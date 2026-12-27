@@ -996,9 +996,8 @@ export function useLiquityCells({
     // A group of small adjustments with no row for its move: the total says it
     // is unchanged only where the page compared it and it is.
     const run = ctx.noChangeRun;
-    const runCompared = run?.collNet != null;
-    const collUntouched = run && !(runCompared && run.collNet === 0) ? SHEET_WORDS.after : undefined;
-    const debtUntouched = run && !(runCompared && run.totalDebtChange === 0) ? SHEET_WORDS.after : undefined;
+    const collUntouched = run && run.collNet !== 0 ? SHEET_WORDS.after : undefined;
+    const debtUntouched = run && run.totalDebtChange !== 0 ? SHEET_WORDS.after : undefined;
     const collSide: EventSheet["sides"][number] = {
       side: "collateral",
       icons: [collSym],

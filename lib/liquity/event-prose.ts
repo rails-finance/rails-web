@@ -163,7 +163,7 @@ export const explanationRuns = PROSE.explanationRuns;
 
 // ── L1 ───────────────────────────────────────────────────────────────────────
 
-/** A run's title: "No change ×3", or "Small adjustments ×3" where it moved a
+/** What a run is titled, "No change ×3", or "Small adjustments ×3" where it moved a
  *  balance or cannot be compared. */
 function runTitle(ctx: LiquityContext): string {
   const run_count = ctx.noChangeRun?.count ?? 1;
@@ -603,6 +603,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
         v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
         v.run_when = runWhen(run);
         sp.say("nochange.run");
+        sp.say("nochange.run_same");
       } else if (dust < 0) sp.say("nochange.dust");
       else sp.say("nochange.none");
       if (Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON)

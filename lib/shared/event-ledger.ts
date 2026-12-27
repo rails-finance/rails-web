@@ -119,6 +119,8 @@ export interface Ledger {
    *  the side, and after. */
   tokens: { before: string | null; after: string; units: number } | null;
   usd: { before: string | null; after: string; dollars: number; cents?: number } | null;
+  /** The unit the money column counts, where it is not dollars. */
+  unit?: FlowUnit;
   /** The token's price at the event, where the builder is given it: the
    *  off-par stablecoin rule reads it (lib/shared/usd-display.ts). */
   price?: number | null;
@@ -676,6 +678,7 @@ export function dollarLedger({
     rows,
     tokens: null,
     usd: usdTotal(dollars, before, unit, inCents ? (cents ?? dollars) : undefined),
+    ...(unit ? { unit } : {}),
     ...(notes ? { notes } : {}),
   };
 }
@@ -940,6 +943,7 @@ export function ledgerAdds(l: Ledger): { tokens: boolean; usd: boolean } {
               toCents((l.usd.cents as number) - usd),
               l.rows.map((r) => r.usd?.cents ?? 0),
               l.usd.cents as number,
+              l.unit,
             )),
   };
 }
