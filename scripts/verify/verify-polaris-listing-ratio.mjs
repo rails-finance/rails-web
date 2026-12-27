@@ -193,14 +193,13 @@ if (!probeLine) {
       got.absent.length === 2,
     JSON.stringify({ stale: got.stale, absent: got.absent }),
   );
-  // The live window's card: the row's words (components/protocol/polaris/
-  // polaris-since-last-touch.tsx — "The feed:", "The protocol's legs",
-  // "Change in equity at the feed", and "Since its open" / "Since its last
-  // touch"), in the row's order, the signs written out, and no percentage.
+  // The live window's card, in the CDP page's words (`polarisSinceLabel` and
+  // POLARIS_FIRST_VIEW.pending in lib/polaris): the signs written out, and no
+  // percentage.
   const labels = (stats) => stats.map((s) => s.label);
-  const wantLabels = (since) => [`${since}, the feed`, "The protocol\u2019s legs", "Change in equity at the feed"];
+  const wantLabels = (since) => [`${since}, the pETH price`, "Not recorded yet", "Change in equity"];
   check(
-    "5d. with a live window an open CDP's card states the feed, the protocol's legs and the change, in the row's words",
+    "5d. with a live window an open CDP's card states the pETH price's part, what is not recorded yet and the change, in the page's words",
     JSON.stringify(labels(got.windowOpen)) === JSON.stringify(wantLabels("Since its open")) &&
       JSON.stringify(labels(got.windowTouch)) === JSON.stringify(wantLabels("Since its last event")) &&
       /^\+.* USDp$/.test(got.windowOpen[0].value) &&
