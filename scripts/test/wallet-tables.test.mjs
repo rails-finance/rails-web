@@ -174,6 +174,9 @@ const EXPECTED = {
       ["", "", "", "Closed"],
     ),
   ],
+  frankencoin: [
+    table("frankencoin", false, ["", "", "", "Open"], ["", "", "", "Open"], ["Peak collateral", "", "", "Denied"]),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

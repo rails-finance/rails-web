@@ -69,8 +69,8 @@
             "peakReserves": [],
             "priceByAddress": {
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -213,8 +213,8 @@
               }
             ],
             "priceByAddress": {
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -893,8 +893,8 @@
             "lastActivityAt": 1797710378,
             "txCount": 21,
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceByMarket": {},
             "priceBlock": 26723900
@@ -963,8 +963,8 @@
             "txCount": 21,
             "priceByAddress": {
               "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -2732,6 +2732,137 @@
           "closedAt": 1792699178,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7171717171717171717171717171717171717171",
+        "href": "/ethereum/frankencoin/0x7171717171717171717171717171717171717171",
+        "status": "open",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7171717171717171717171717171717171717171",
+            "hub": "v2",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+            "collateralSymbol": "WBTC",
+            "collateralDecimals": 18,
+            "collateral": 1.35,
+            "minted": 82000,
+            "liqPrice": null,
+            "peakCollateral": 1.35,
+            "peakMinted": 82000,
+            "status": "open",
+            "challengeCount": 1,
+            "challengeSucceededCount": 0,
+            "everChallenged": true,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1797364778,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WBTC",
+        "readAtBlock": 26723400
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7272727272727272727272727272727272727272",
+        "href": "/ethereum/frankencoin/0x7272727272727272727272727272727272727272",
+        "status": "open",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7272727272727272727272727272727272727272",
+            "hub": "v2",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "collateralSymbol": "WETH",
+            "collateralDecimals": 18,
+            "collateral": 19,
+            "minted": 34500,
+            "liqPrice": null,
+            "peakCollateral": 20,
+            "peakMinted": 36000,
+            "status": "open",
+            "challengeCount": 0,
+            "challengeSucceededCount": 0,
+            "everChallenged": false,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1794945578,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WETH",
+        "readAtBlock": 26723400
+      },
+      {
+        "chain": 1,
+        "family": "frankencoin",
+        "familyName": "Frankencoin",
+        "positionId": "0x7373737373737373737373737373737373737373",
+        "href": "/ethereum/frankencoin/0x7373737373737373737373737373737373737373",
+        "status": "closed",
+        "card": {
+          "kind": "frankencoin",
+          "row": {
+            "position": "0x7373737373737373737373737373737373737373",
+            "hub": "v1",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "original": null,
+            "isClone": false,
+            "collateralToken": "0x5052d3cc819f53116641e89b96ff4cd1ee80b182",
+            "collateralSymbol": "WFPS",
+            "collateralDecimals": 18,
+            "collateral": 0,
+            "minted": 0,
+            "liqPrice": null,
+            "peakCollateral": 12000,
+            "peakMinted": 0,
+            "status": "denied",
+            "challengeCount": 0,
+            "challengeSucceededCount": 0,
+            "everChallenged": false,
+            "everChallengeSucceeded": false,
+            "everForcedSale": false,
+            "openedAt": 1781121578,
+            "lastActivityAt": 1771617578,
+            "lastBlockNumber": 26723900,
+            "stateBlock": 26723400,
+            "lastTxHash": "0x0707070707070707070707070707070707070707070707070707070707070707",
+            "eventCount": 4,
+            "txCount": 4
+          }
+        },
+        "headRead": "none",
+        "market": "WFPS",
+        "history": {
+          "closedAt": 1771617578,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -2884,9 +3015,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "frankencoin",
+        "name": "Frankencoin",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 49,
+    "total": 52,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -2979,6 +3120,12 @@
         "slug": "fx",
         "name": "f(x) Protocol",
         "positions": 4,
+        "testnet": false
+      },
+      {
+        "slug": "frankencoin",
+        "name": "Frankencoin",
+        "positions": 3,
         "testnet": false
       }
     ],
@@ -3369,6 +3516,30 @@
         "status": "closed",
         "href": "/ethereum/fx/wsteth/1502",
         "market": "wstETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7171717171717171717171717171717171717171",
+        "status": "open",
+        "href": "/ethereum/frankencoin/0x7171717171717171717171717171717171717171",
+        "market": "WBTC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7272727272727272727272727272727272727272",
+        "status": "open",
+        "href": "/ethereum/frankencoin/0x7272727272727272727272727272727272727272",
+        "market": "WETH"
+      },
+      {
+        "chain": "ethereum",
+        "family": "frankencoin",
+        "positionId": "0x7373737373737373737373737373737373737373",
+        "status": "closed",
+        "href": "/ethereum/frankencoin/0x7373737373737373737373737373737373737373",
+        "market": "WFPS"
       }
     ]
   },
