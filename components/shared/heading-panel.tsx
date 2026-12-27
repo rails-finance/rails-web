@@ -94,7 +94,7 @@ export function HeadingPanelsProvider({ children }: { children: ReactNode }) {
     <Panels.Provider value={value}>
       {children}
       {/* Under the last row: a row of the stack with no height. */}
-      <div data-stack-row="" data-heading-part="">
+      <div data-stack-row="" data-heading-part="" data-anatomy="H13.7">
         <div>
           <OpeningPart open={open}>
             <div ref={setNode} />
