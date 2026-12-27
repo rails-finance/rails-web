@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { VaultLead } from "@/components/vaults/vault-heads";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
@@ -52,7 +53,12 @@ function Card({ c }: { c: AssetCard }) {
   const w = ASSET_DOOR.card;
   return (
     <div className="h-full">
-      <Link href={c.href} className={CARD} data-asset-card={c.key} data-asset-card-hidden={c.hidden ? "" : undefined}>
+      <ListLink
+        href={c.href}
+        className={CARD}
+        data-asset-card={c.key}
+        data-asset-card-hidden={c.hidden ? "" : undefined}
+      >
         <div className="mb-3 flex items-center gap-2.5">
           <VaultLead vault={c.vault} size={28} />
           <div className="min-w-0">
@@ -77,7 +83,7 @@ function Card({ c }: { c: AssetCard }) {
             sub={c.withdrawals ? (c.withdrawals.sub ?? undefined) : w.notRead}
           />
         </dl>
-      </Link>
+      </ListLink>
     </div>
   );
 }

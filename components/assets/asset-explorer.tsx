@@ -6,7 +6,7 @@
 // explorers' marks and a priceless card's figure.
 // The cross-protocol /assets list they were first drawn for is retired.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { memo, useContext } from "react";
 import { BoldCardPrice, BoldReadContext, holdsBold } from "@/components/assets/bold-live-price";
@@ -195,7 +195,7 @@ export function ExplorerMarks({
   return (
     <span className="flex items-center gap-1" data-asset-chips={chips.length}>
       {chips.slice(0, shown).map((ch) => (
-        <Link
+        <ListLink
           key={ch.explorer}
           href={ch.href}
           title={`${symbol} on ${ch.label}`}
@@ -212,7 +212,7 @@ export function ExplorerMarks({
           ) : (
             <ProtocolIcon id={ch.explorer} className="h-3.5 w-3.5" />
           )}
-        </Link>
+        </ListLink>
       ))}
       {more > 0 && (
         <span

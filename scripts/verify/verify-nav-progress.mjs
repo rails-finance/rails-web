@@ -6,15 +6,10 @@
 // on purpose: the RSC request a click makes is held for HOLD_MS, and the
 // target is a Maple wallet page, a route with no `loading.tsx`, so the old page
 // stays up until the server answers. Every RSC request made before the click is
-// held until the click, then HOLD_MS more: on a production build (preview) the
-// listing prefetches each row's page whole as it loads — a plain RSC request,
-// no `next-router-prefetch` header — and the click then commits in ~120 ms
-// from cache (measured 2026-09-21), so the bar correctly draws nothing and
-// "visible before the URL changes" goes red for a reason that is not a fault.
-// Held, the prefetch is still in flight at the click, which is the case the bar
-// is for. (Refusing it instead made Next fall back to a full-document load on
-// the click, which no bar survives.) `next dev` does not prefetch, so there the
-// hold covers only the click's own request.
+// held until the click, then HOLD_MS more: a listing's rows do not prefetch
+// (components/shared/list-link.tsx), but the header's links do on a production
+// build. (Refusing one instead made Next fall back to a full-document load on
+// the click, which no bar survives.)
 //
 // What is read: a per-frame recorder in the page samples the bar's declared
 // state (`data-nav-progress`: "running" / "done" / absent), its computed opacity

@@ -11,7 +11,7 @@
 // filters, pagination, motion — this tier is deliberately the minimal one.
 
 import { useEffect, useRef, type ReactNode } from "react";
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ListToolbar } from "@/components/shared/filter-bar/list-toolbar";
 import { PaginationControls, ResultCountLine } from "@/components/shared/pagination-controls";
 import { ChainTruthListLoadingSkeleton } from "@/components/shared/chain-truth-list-loading-skeleton";
@@ -359,26 +359,15 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
 /** One row's link to its position: the listing's rows, and the wallet's
  *  other kinds under them (`components/shared/holder-kinds.tsx`).
  *
- *  Default prefetch, on purpose. On Next 16.4 `prefetch={true}` asks for a Full
- *  prefetch (`next/dist/client/app-dir/link.js`, `getFetchStrategyFromPrefetchIntent`),
- *  which sends no `next-router-prefetch` header
- *  (`next/dist/client/components/segment-cache/cache.js`), so the server
- *  renders the whole position page, data reads included, for every row that
- *  scrolls into view. The default runs on this app (no Partial Prefetching)
- *  as a LoadingBoundary prefetch
- *  (`next/dist/client/components/segment-cache/scheduler.js`): the server
- *  renders only down to the first `loading.tsx`, and for a route with none it
- *  sends the route tree and renders nothing
- *  (`next/dist/server/app-render/walk-tree-with-flight-router-state.js`).
- *  Position routes carry no `loading.tsx` (a boundary would pin a missing
- *  position's status at 200, `components/shared/listing-route-loading.tsx`),
- *  so a click waits for the server render and the route's chunks under the
- *  navigation progress bar (`components/nav/navigation-progress.tsx`). The
- *  Morpho wallet's cards and the Compound V3 overview cards link the same way. */
+ *  No prefetch (`ListLink`). Position routes carry no `loading.tsx` (a
+ *  boundary would pin a missing position's status at 200,
+ *  `components/shared/listing-route-loading.tsx`), so a click waits for the
+ *  server render and the route's chunks under the navigation progress bar
+ *  (`components/nav/navigation-progress.tsx`). */
 export function ListingRowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
+    <ListLink href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
       {children}
-    </Link>
+    </ListLink>
   );
 }

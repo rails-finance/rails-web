@@ -12,7 +12,7 @@
 // plain search over every text column and a chip per set filter; a line reads
 // as a card. Held to the focus as every list is.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { useMemo, useState } from "react";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
@@ -252,9 +252,9 @@ function ProtocolAssetRow({ row: { card: c, line: l, markets, also } }: { row: P
           // Above the line's cover, so each opens its page.
           <span className="relative z-[1] flex flex-col items-start gap-0.5 text-sm whitespace-nowrap">
             {markets.map((m) => (
-              <Link key={m.href + m.label} href={m.href} className={INLINE_LINK} data-asset-market={m.href}>
+              <ListLink key={m.href + m.label} href={m.href} className={INLINE_LINK} data-asset-market={m.href}>
                 {m.label}
-              </Link>
+              </ListLink>
             ))}
           </span>
         ) : (
