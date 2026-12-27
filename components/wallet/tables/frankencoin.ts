@@ -7,5 +7,6 @@ import { cardOf, overWallet, type WalletTable } from "./parts";
 export const FRANKENCOIN_WALLET_TABLE: WalletTable = {
   kind: "frankencoin",
   heading: "Positions",
+  owes: (p) => cardOf("frankencoin")(p).row.minted,
   parts: overWallet(FRANKENCOIN_POSITIONS_TABLE, (p) => cardOf("frankencoin")(p).row),
 };

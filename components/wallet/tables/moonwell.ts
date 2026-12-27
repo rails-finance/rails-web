@@ -10,6 +10,7 @@ const PRICES = "the Comptroller's oracle prices";
 export const MOONWELL_WALLET_TABLE: WalletTable = {
   kind: "moonwell",
   heading: "Positions",
+  owes: (p) => p.debtUsd,
   parts: valued(
     overWallet(MOONWELL_POSITIONS_TABLE, (p) => cardOf("moonwell")(p).row),
     walletUsd("collateralUsd", PRICES),

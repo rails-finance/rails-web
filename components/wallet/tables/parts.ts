@@ -15,6 +15,9 @@ export interface WalletTable {
   /** Which fork's deposits, whose rows share a kind. */
   fork?: string;
   heading: string;
+  /** What each open position owes, in one unit across the table, where the page
+   *  reads no figure to rank its risk by: the largest debt then comes first. */
+  owes?: (p: WalletPosition) => number | null | undefined;
   parts: PositionsTableParts<WalletPosition>;
 }
 
@@ -105,6 +108,14 @@ export const cardOf =
     if (p.card.kind !== kind) throw new Error(`a ${p.card.kind} row in the ${kind} table`);
     return p.card as Extract<WalletCard, { kind: K }>;
   };
+
+/** A table's rows in the order it says: by risk as the section holds them, or
+ *  the open ones by what they owe. */
+export const inOrder = (rows: WalletPosition[], owes: WalletTable["owes"]): WalletPosition[] => {
+  if (!owes) return rows;
+  const open = rows.filter((p) => p.status === "open");
+  return [...open.sort((a, b) => (owes(b) ?? -1) - (owes(a) ?? -1)), ...rows.filter((p) => p.status !== "open")];
+};
 
 /** The figure the rows are sorted by, under the name its card gives it. A row
  *  whose read failed says so in place of the figure. */

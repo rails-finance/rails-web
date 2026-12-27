@@ -11,6 +11,7 @@ const MISSING = "An asset in this account has no price.";
 export const DOLOMITE_WALLET_TABLE: WalletTable = {
   kind: "dolomite",
   heading: "Accounts",
+  owes: (p) => p.debtUsd,
   parts: valued(
     overWallet(DOLOMITE_POSITIONS_TABLE, (p) => cardOf("dolomite")(p).row),
     walletUsd("collateralUsd", PRICES, MISSING),

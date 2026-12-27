@@ -46,6 +46,7 @@ import { WalletLookup } from "@/components/shared/wallet-lookup";
 import { StartHereLine } from "@/components/start/start-here-line";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { WalletPositionCard, atRisk } from "@/components/wallet/wallet-position-card";
+import { inOrder } from "@/components/wallet/tables/parts";
 import { WALLET_TABLES, walletTableOf } from "@/components/wallet/wallet-tables";
 import { PositionsTable } from "@/components/shared/positions-table";
 import { ChainGlyph } from "@/components/icons/chain-glyphs";
@@ -125,9 +126,13 @@ function Section({
 }) {
   const unstated = unstatedRiskLine(s.open);
   const id = `wallet-section-${s.slug}`;
-  const tables = WALLET_TABLES.map((t) => ({ ...t, rows: s.positions.filter((p) => walletTableOf(p) === t) })).filter(
-    (t) => t.rows.length > 0,
-  );
+  const tables = WALLET_TABLES.map((t) => ({
+    ...t,
+    rows: inOrder(
+      s.positions.filter((p) => walletTableOf(p) === t),
+      t.owes,
+    ),
+  })).filter((t) => t.rows.length > 0);
   const cards = s.positions.filter((p) => !walletTableOf(p));
   /** The sort's name over a group of rows, where the read ranked any of them. */
   const sorted = (rows: WalletPosition[]) => {
@@ -178,7 +183,9 @@ function Section({
                     {t.rows.length.toLocaleString("en-US")}
                   </span>
                 </h3>
-                {sorted(t.rows)}
+                {t.owes
+                  ? t.rows.filter((p) => p.status === "open").length > 1 && <Sorted>Largest debt first</Sorted>
+                  : sorted(t.rows)}
               </div>
               <PositionsTable
                 rows={t.rows}

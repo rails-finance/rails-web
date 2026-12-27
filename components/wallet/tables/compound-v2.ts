@@ -9,6 +9,7 @@ const PRICES = "the Comptroller's oracle prices";
 export const COMPOUND_V2_WALLET_TABLE: WalletTable = {
   kind: "compound-v2",
   heading: "Positions",
+  owes: (p) => p.debtUsd,
   parts: valued(
     overWallet(COMPOUND_V2_POSITIONS_TABLE, (p) => cardOf("compound-v2")(p).row),
     walletUsd("collateralUsd", PRICES),

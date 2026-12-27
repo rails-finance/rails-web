@@ -42,7 +42,7 @@ const tables = (html) =>
     .slice(1)
     .map((t) => ({
       kind: attr(t, "data-wallet-table"),
-      sort: /Riskiest first/.test(t),
+      sort: /data-wallet-sorted[\s\S]*?<span>(Riskiest|Largest debt) first/.exec(t)?.[1] ?? null,
       rows: t
         .split(/(?=<tr[^>]*data-wallet-position=)/)
         .slice(1)
@@ -61,7 +61,7 @@ const EXPECTED = {
   "aave-v3": [
     table(
       "aave-v3",
-      true,
+      "Riskiest",
       ["≈ $162K", "≈ $140K", "0.98", "At risk"],
       ["≈ $421K", "≈ $241K", "1.36", "Open"],
       ["Peak supplied", "Peak debt", "—", "Closed"],
@@ -71,7 +71,7 @@ const EXPECTED = {
   morpho: [
     table(
       "morpho",
-      true,
+      "Riskiest",
       ["", "", "87.7%", "At risk"],
       ["", "", "62.0%", "Open"],
       ["Supplied", "", "—", "Open"],
@@ -82,7 +82,7 @@ const EXPECTED = {
   "aave-v4": [
     table(
       "aave-v4",
-      true,
+      "Riskiest",
       ["≈ $147K", "≈ $101K", "1.09", "Open"],
       ["≈ $247K", "≈ $92K", "2.14", "Open"],
       ["", "", "—", "Closed"],
@@ -92,18 +92,18 @@ const EXPECTED = {
   "compound-v3": [
     table(
       "compound-v3",
-      true,
+      "Riskiest",
       ["≈ $319K", "≈ $182K", "1.44", "Open"],
       ["≈ $46.9K", "", "—", "Open"],
       ["Peak supplied", "Peak debt", "—", "Closed"],
     ),
   ],
-  "compound-v2": [table("compound-v2", false, ["≈ $102K", "≈ $40.1K", "", "Open"])],
-  spark: [table("spark", false, ["≈ $398K", "≈ $187K", "1.69", "Open"])],
+  "compound-v2": [table("compound-v2", null, ["≈ $102K", "≈ $40.1K", "", "Open"])],
+  spark: [table("spark", null, ["≈ $398K", "≈ $187K", "1.69", "Open"])],
   fluid: [
     table(
       "fluid",
-      true,
+      "Riskiest",
       ["", "", "87.1%", "Open"],
       ["", "", "50.4%", "Open"],
       ["Peak collateral", "Peak debt", "—", "Closed"],
@@ -112,52 +112,52 @@ const EXPECTED = {
   makerdao: [
     table(
       "makerdao",
-      true,
+      "Riskiest",
       ["≈ $223K", "≈ $149K", "150.4%", "Open"],
       ["≈ $1.35M", "≈ $502K", "269.5%", "Open"],
       ["—", "≈ $9K", "—", "Open"],
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
   ],
-  dolomite: [table("dolomite", false, ["≈ $75.7K", "≈ $28.8K", "", "Open"], ["≈ $24.4K", "", "", "Open"])],
-  moonwell: [table("moonwell", false, ["≈ $35.4K", "≈ $11.2K", "", "Open"])],
+  dolomite: [table("dolomite", "Largest debt", ["≈ $75.7K", "≈ $28.8K", "", "Open"], ["≈ $24.4K", "", "", "Open"])],
+  moonwell: [table("moonwell", null, ["≈ $35.4K", "≈ $11.2K", "", "Open"])],
   "liquity-v1": [
     table(
       "liquity-v1",
-      false,
+      null,
       ["≈ $693K", "≈ $305K", "227.2%", "Open"],
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
-    table("liquity-v1-deposit", false, ["≈ $80.4K", "≈ $1.72K", "", "Open"]),
-    table("liquity-v1-stake", false, ["", "≈ $267", "", "Open"]),
+    table("liquity-v1-deposit", null, ["≈ $80.4K", "≈ $1.72K", "", "Open"]),
+    table("liquity-v1-stake", null, ["", "≈ $267", "", "Open"]),
   ],
   // Every Ebisu branch was shut down and its pool emptied: no dollars, no ratio.
   ebisu: [
     table(
       "ebisu",
-      false,
+      null,
       ["—", "≈ $61K", "", "Shut down"],
       ["—", "≈ $41K", "", "Shut down"],
       ["Peak collateral", "Peak debt", "", "Closed"],
     ),
-    table("fork-deposit", false, ["", "", "", "Shut down"], ["Deposited", "Collateral paid in", "", "Closed"]),
+    table("fork-deposit", null, ["", "", "", "Shut down"], ["Deposited", "Collateral paid in", "", "Closed"]),
   ],
   asymmetry: [
     table(
       "asymmetry",
-      true,
+      "Riskiest",
       ["≈ $31.8K", "≈ $27.4K", "86.2%", "Open"],
       ["≈ $98.1K", "≈ $71K", "72.4%", "Open"],
       ["≈ $205K", "≈ $120K", "58.6%", "Open"],
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
-    table("fork-deposit", false, ["", "", "", "Open"], ["Deposited", "Collateral paid in", "", "Closed"]),
+    table("fork-deposit", null, ["", "", "", "Open"], ["Deposited", "Collateral paid in", "", "Closed"]),
   ],
   // The first loan's dollars count what the AMM has converted.
   llamalend: [
     table(
       "llamalend",
-      true,
+      "Riskiest",
       ["≈ $52.8K", "≈ $48.9K", "2.1%", "In soft-liquidation"],
       ["≈ $122K", "≈ $71K", "41.2%", "Open"],
       ["—", "—", "—", "Open"],
@@ -167,7 +167,7 @@ const EXPECTED = {
   fx: [
     table(
       "fx",
-      false,
+      "Largest debt",
       ["≈ $81.8K", "", "", "Open"],
       ["≈ $60.8K", "", "", "Open"],
       ["—", "", "", "The chain has not been read for this position yet."],
@@ -175,7 +175,13 @@ const EXPECTED = {
     ),
   ],
   frankencoin: [
-    table("frankencoin", false, ["", "", "", "Open"], ["", "", "", "Open"], ["Peak collateral", "", "", "Denied"]),
+    table(
+      "frankencoin",
+      "Largest debt",
+      ["", "", "", "Open"],
+      ["", "", "", "Open"],
+      ["Peak collateral", "", "", "Denied"],
+    ),
   ],
 };
 
