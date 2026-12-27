@@ -89,7 +89,7 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
   if (!branch || !depositor) notFound();
   const query = await searchParams;
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID, { explorer: "liquity-v2", sample: null });
   const [initial, routeTxs] = await Promise.all([
     loadLiquityV2Deposit(branch, depositor),
     loadLiquityRouteTxs(query, depositor, null),

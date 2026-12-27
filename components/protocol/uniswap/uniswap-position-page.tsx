@@ -145,7 +145,7 @@ export async function UniswapPositionPage({
   const r = answer.data;
   const p = poolPosition(r, protocol);
   const title = POSITION_PAGE.title(p);
-  const facts = startHolderFacts(p.holder, chainId);
+  const facts = startHolderFacts(p.holder, chainId, { explorer: session, sample: null });
   const holderHref = `${home}/${p.holder.toLowerCase()}`;
   const page = (
     <HolderFactsGate read={facts}>

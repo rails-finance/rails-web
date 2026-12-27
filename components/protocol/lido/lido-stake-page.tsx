@@ -44,7 +44,7 @@ export async function LidoStakePage({ wallet: raw, fixture: fixtureName }: { wal
   const fixtureFile = lidoHistoryFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readLidoHistoryFixture(fixtureFile) : null;
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixture ? null : startHolderFacts(wallet, 1);
+  const facts = startHolderFacts(wallet, 1, { explorer: "lido", sample: fixture });
   const [answer, history]: [Awaited<ReturnType<typeof loadLidoStake>>, LidoHistoryAnswer] = fixture
     ? [
         { kind: "ok", data: fixture.stake },

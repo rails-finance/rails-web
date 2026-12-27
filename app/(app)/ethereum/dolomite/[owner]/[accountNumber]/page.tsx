@@ -65,7 +65,7 @@ export default async function DolomitePositionPage({ params, searchParams }: Pro
   const fixture = fixtureFile ? await readDolomitePageFixture(fixtureFile, owner, accountNumber) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(owner, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(owner, MAINNET_CHAIN_ID, { explorer: "dolomite", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadDolomitePositionTail(owner, accountNumber),
     // A fixture page states its newest event's block in place of the index head.

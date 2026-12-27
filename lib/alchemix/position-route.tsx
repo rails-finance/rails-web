@@ -136,7 +136,10 @@ export async function AlchemixPositionPage({
   // come from, and its absence leaves a slot that says so rather than a stored
   // figure standing in for one.
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(tail.position.owner, deployment.chainId);
+  const facts = startHolderFacts(tail.position.owner, deployment.chainId, {
+    explorer: deployment.session,
+    sample: null,
+  });
   const [live, indexRead] = await Promise.all([
     loadAlchemistLiveState(deployment.chainId, lineKey, tokenId),
     indexReadAt(deployment.chainId),

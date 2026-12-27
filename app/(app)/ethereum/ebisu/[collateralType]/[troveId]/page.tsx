@@ -60,12 +60,11 @@ export default async function EbisuTrovePage({ params, searchParams }: Props) {
   if (fixture && !fixture.tail) notFound();
   // The index head beside the tail: the block the card states (ui-jobs 512).
   // The holder's name and kind, read once the page's read names the holder.
-  const facts = fixture
-    ? null
-    : startHolderFacts(
-        loadEbisuTroveTail(collateralType, troveId, grouped).then((t) => t.trove?.owner ?? t.trove?.lastOwner),
-        MAINNET_CHAIN_ID,
-      );
+  const facts = startHolderFacts(
+    () => loadEbisuTroveTail(collateralType, troveId, grouped).then((t) => t.trove?.owner ?? t.trove?.lastOwner),
+    MAINNET_CHAIN_ID,
+    { explorer: "ebisu", sample: fixture },
+  );
   const [tail, read] = await Promise.all([
     fixture?.tail ?? loadEbisuTroveTail(collateralType, troveId, grouped),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),

@@ -60,12 +60,11 @@ export default async function AsymmetryTrovePage({ params, searchParams }: Props
   if (fixture && !fixture.tail) notFound();
   // The index head beside the tail: the block the card states (ui-jobs 512).
   // The holder's name and kind, read once the page's read names the holder.
-  const facts = fixture
-    ? null
-    : startHolderFacts(
-        loadAsymmetryTroveTail(collateralType, troveId, grouped).then((t) => t.trove?.owner ?? t.trove?.lastOwner),
-        MAINNET_CHAIN_ID,
-      );
+  const facts = startHolderFacts(
+    () => loadAsymmetryTroveTail(collateralType, troveId, grouped).then((t) => t.trove?.owner ?? t.trove?.lastOwner),
+    MAINNET_CHAIN_ID,
+    { explorer: "asymmetry", sample: fixture },
+  );
   const [tail, read] = await Promise.all([
     fixture?.tail ?? loadAsymmetryTroveTail(collateralType, troveId, grouped),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),

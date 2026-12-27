@@ -57,7 +57,7 @@ export default async function MoonwellPositionPage({ params, searchParams }: Pro
   // The index head beside the tail: the block the page states. A fixture page
   // states its newest event's block in its place.
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "moonwell", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadMoonwellPositionTail(wallet),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),

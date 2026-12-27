@@ -59,12 +59,11 @@ export default async function FrankencoinPositionPage({ params, searchParams }: 
   const fixture = fixtureFile ? await readFrankencoinPageFixture(fixtureFile, position) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read once the page's read names the holder.
-  const facts = fixture
-    ? null
-    : startHolderFacts(
-        loadFrankencoinPositionTail(position).then((t) => t.position?.owner),
-        MAINNET_CHAIN_ID,
-      );
+  const facts = startHolderFacts(
+    () => loadFrankencoinPositionTail(position).then((t) => t.position?.owner),
+    MAINNET_CHAIN_ID,
+    { explorer: "frankencoin", sample: fixture },
+  );
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadFrankencoinPositionTail(position),
     // A fixture page states its newest event's block in place of the index head.

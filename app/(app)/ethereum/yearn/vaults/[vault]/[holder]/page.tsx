@@ -355,7 +355,7 @@ export default async function YearnVaultHoldingPage({ params }: Props) {
   const typed = decodeURIComponent(holder);
   const lookup = await resolveYearnVaultHolder(typed);
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(lookup.address, 1);
+  const facts = startHolderFacts(lookup.address, 1, { explorer: "yearn", sample: null });
   const data = await load(address, lookup.address ?? undefined);
 
   const vaultName = data.vault.name ?? data.vault.censusName;

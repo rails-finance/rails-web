@@ -85,7 +85,10 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
   // The index head beside the tail: the block the page states. A fixture page
   // states its newest event's block.
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixture ? null : startHolderFacts(splitMorphoPositionId(positionId).user, MAINNET_CHAIN_ID);
+  const facts = startHolderFacts(splitMorphoPositionId(positionId).user, MAINNET_CHAIN_ID, {
+    explorer: "morpho",
+    sample: fixture,
+  });
   const [tail, read] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, positionsFailed: false }

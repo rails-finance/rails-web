@@ -43,7 +43,7 @@ export default async function LiquityV1DepositPage({ params }: Props) {
   const depositor = normalizeDepositor(rawWallet);
   if (!depositor) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: null });
   const initial = await loadLiquityV1Deposit(depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is LUSD, the ETH it is paid and its LQTY.

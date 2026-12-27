@@ -66,7 +66,7 @@ export default async function CowTradeEventPage(props: Props) {
   const asked = await askedFor(props);
   if (!asked) notFound();
   // The holder's name and kind, read beside the page's reads; a sample asks for neither.
-  const facts = asked.fixture ? null : startHolderFacts(asked.wallet, 1);
+  const facts = startHolderFacts(asked.wallet, 1, { explorer: "cow", sample: asked.fixture });
   const r = await read(asked);
   if (r.read.kind === "missing") notFound();
   return (

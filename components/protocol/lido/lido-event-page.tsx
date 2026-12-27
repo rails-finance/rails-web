@@ -93,7 +93,7 @@ export async function LidoEventPage({
   fixture?: string;
 }) {
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixtureName ? null : startHolderFacts(raw, 1);
+  const facts = startHolderFacts(raw, 1, { explorer: "lido", sample: fixtureName });
   const load = await loadLidoEvent(raw, eventId, fixtureName);
   if (load.kind === "missing") notFound();
   const session = "lido";

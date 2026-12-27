@@ -51,7 +51,7 @@ export default async function PendlePositionPage({ params }: Props) {
   const wallet = rawWallet.toLowerCase();
   const market = rawMarket.toLowerCase();
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(wallet, 1);
+  const facts = startHolderFacts(wallet, 1, { explorer: "pendle", sample: null });
   const ip = readerIpFromRequest({ headers: await headers() });
   const read = await loadPendlePosition(wallet, ip, market);
   if (!read.ok) return <PendleWalletView wallet={wallet} data={null} failure={read} />;

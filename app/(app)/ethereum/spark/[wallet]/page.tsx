@@ -76,7 +76,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
   const fixture = fixtureFile ? await readSparkPageFixture(fixtureFile, wallet) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "spark", sample: fixture });
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? {

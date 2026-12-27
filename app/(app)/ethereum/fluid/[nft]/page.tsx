@@ -67,12 +67,10 @@ export default async function FluidPositionPage({ params, searchParams }: Props)
   const fixture = fixtureFile ? await readFluidPageFixture(fixtureFile, nft) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read once the page's read names the holder.
-  const facts = fixture
-    ? null
-    : startHolderFacts(
-        loadFluidPositionTail(nft).then((t) => t.position?.owner),
-        MAINNET_CHAIN_ID,
-      );
+  const facts = startHolderFacts(() => loadFluidPositionTail(nft).then((t) => t.position?.owner), MAINNET_CHAIN_ID, {
+    explorer: "fluid",
+    sample: fixture,
+  });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadFluidPositionTail(nft),
     // A fixture page states its newest event's block in place of the index head.

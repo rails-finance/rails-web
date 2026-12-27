@@ -42,7 +42,7 @@ export default async function CowWalletPage({ params, searchParams }: Props) {
   const query = parseCowTradesQuery(usp);
   const landing = parseCowLanding(typeof sp.at === "string" ? sp.at : null);
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(wallet, 1);
+  const facts = startHolderFacts(wallet, 1, { explorer: "cow", sample: null });
   const ip = readerIpFromRequest({ headers: await headers() });
   const [tokens, trades] = await Promise.allSettled([
     readCowTokens(wallet, ip),

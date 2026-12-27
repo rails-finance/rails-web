@@ -52,7 +52,7 @@ export default async function LiquityV2RedeemerPage({ params, searchParams }: Pr
   if (address !== raw)
     redirect(`${liquityV2RedeemerHref(address)}${fixture ? `?fixture=${encodeURIComponent(fixture)}` : ""}`);
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixture ? null : startHolderFacts(address, MAINNET_CHAIN_ID);
+  const facts = startHolderFacts(address, MAINNET_CHAIN_ID, { explorer: "liquity-v2", sample: fixture });
   const initial = fixture
     ? redeemerFixture(fixture)
       ? await redeemerRowsFixture(address)

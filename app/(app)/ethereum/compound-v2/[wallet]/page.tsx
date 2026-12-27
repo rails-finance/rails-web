@@ -68,7 +68,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   const fixture = fixtureFile ? await readCompoundV2PageFixture(fixtureFile, wallet) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "compound-v2", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture
       ? {

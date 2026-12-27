@@ -126,7 +126,7 @@ export async function ForkSpDepositPage({ fork, params }: SpDepositParams & { fo
   const { pool, depositor } = named(dep, rawBranch, rawWallet);
   if (!pool || !depositor) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(depositor, dep.chainId);
+  const holder = startHolderFacts(depositor, dep.chainId, { explorer: dep.session, sample: null });
   const initial = await loadSpDeposit(dep.id, pool.symbol, depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is the fork's stablecoin and its branch's collateral.

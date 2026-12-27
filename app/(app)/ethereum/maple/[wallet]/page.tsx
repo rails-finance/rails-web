@@ -52,7 +52,7 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
   // Rows by default; `?folders=0` reads the flat window.
   const grouped = servedFoldersFromParam((await searchParams).folders);
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "maple", sample: null });
   const [tail, indexRead] = await Promise.all([
     getCcipEscrow(wallet) ? null : loadMaplePositionTail(wallet, grouped),
     indexReadAt(MAINNET_CHAIN_ID),

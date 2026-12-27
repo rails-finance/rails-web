@@ -72,7 +72,7 @@ export default async function LidoLendPositionPage({ params, searchParams }: Pro
   const fixture = fixtureFile ? await readLidoLendPageFixture(fixtureFile, id) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixture ? null : startHolderFacts(splitLidoLendPositionId(id).account, 1);
+  const facts = startHolderFacts(splitLidoLendPositionId(id).account, 1, { explorer: "lido-lend", sample: fixture });
   const data = fixture ? fixtureData(id, fixture) : await loadLidoLendPosition(id);
   if (data?.loading)
     return (

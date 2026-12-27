@@ -84,7 +84,7 @@ export default async function AaveV4SpokePage({ params, searchParams }: Props) {
   // The index head beside the tail: a fixture page states its newest event's
   // block in its place.
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "aave-v4", sample: fixture });
   const [tail, indexRead] = await Promise.all([
     fixture ?? loadAaveV4SpokeTail(wallet, spokeName),
     fixture ? fixtureRead && ({ kind: "index", ...fixtureRead } as const) : indexReadAt(MAINNET_CHAIN_ID),

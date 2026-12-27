@@ -49,7 +49,7 @@ export default async function SboldHoldingRoute({ params }: Props) {
   const typed = decodeURIComponent(holder);
   const lookup = await resolveYearnVaultHolder(typed);
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(lookup.address, 1);
+  const facts = startHolderFacts(lookup.address, 1, { explorer: "vaults", sample: null });
   const data = lookup.address ? await loadSboldHolding(lookup.address) : null;
   const subject = lookup.address ? shortAddress(lookup.address) : typed;
 

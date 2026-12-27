@@ -61,8 +61,9 @@ export async function TransmuterPositionPage({
   // The holder's name and kind, read once the page's read names the holder.
   const loading = loadTransmuterPosition(deployment.chainId, lineKey, nftId);
   const facts = startHolderFacts(
-    loading.then(({ position: p }) => p?.owner ?? p?.claim?.claimer),
+    () => loading.then(({ position: p }) => p?.owner ?? p?.claim?.claimer),
     deployment.chainId,
+    { explorer: deployment.session, sample: null },
   );
   const [read, indexRead] = await Promise.all([loading, indexReadAt(deployment.chainId)]);
   if (read.missing) notFound();

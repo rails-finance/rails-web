@@ -113,8 +113,9 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
   // The card states the Vat read where the figures stand on it, else the index head (ui-jobs 512).
   // The holder's name and kind, read once the page's read names the holder.
   const facts = startHolderFacts(
-    loadMakerVaultTail(vault, grouped).then((t) => t.summary?.owner),
+    () => loadMakerVaultTail(vault, grouped).then((t) => t.summary?.owner),
     MAINNET_CHAIN_ID,
+    { explorer: "makerdao", sample: null },
   );
   const [tail, indexRead, searched] = await Promise.all([
     loadMakerVaultTail(vault, grouped),

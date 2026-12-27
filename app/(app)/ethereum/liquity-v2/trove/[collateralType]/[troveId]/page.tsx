@@ -90,14 +90,12 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const view = positionView(maps && !eventId ? query?.view : undefined, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   // The holder's name and kind, read once the page's read names the holder.
-  const facts = fixture
-    ? null
-    : startHolderFacts(
-        (eventId ? loadTroveEventTail : loadTroveTail)(collateralType, troveId).then(
-          (t) => troveHolder(t.trove).address,
-        ),
-        MAINNET_CHAIN_ID,
-      );
+  const facts = startHolderFacts(
+    () =>
+      (eventId ? loadTroveEventTail : loadTroveTail)(collateralType, troveId).then((t) => troveHolder(t.trove).address),
+    MAINNET_CHAIN_ID,
+    { explorer: "liquity-v2", sample: fixture },
+  );
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? (eventId ? loadTroveEventTail : loadTroveTail)(collateralType, troveId),
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),

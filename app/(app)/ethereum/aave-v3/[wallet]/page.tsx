@@ -108,7 +108,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const view = positionView(maps && !eventId ? sp.view : undefined, false);
   const first = !view.detail;
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "aave-v3", sample: fixture });
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }

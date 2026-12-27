@@ -77,8 +77,9 @@ export default async function FxPositionPage({ params, searchParams }: Props) {
   // The index head beside the tail: the block the card states (ui-jobs 512).
   // The holder's name and kind, read once the page's read names the holder.
   const facts = startHolderFacts(
-    loadFxPositionTail(parsed.pool, parsed.positionId).then((t) => t.position?.owner),
+    () => loadFxPositionTail(parsed.pool, parsed.positionId).then((t) => t.position?.owner),
     MAINNET_CHAIN_ID,
+    { explorer: "fx", sample: null },
   );
   const [tail, read] = await Promise.all([
     loadFxPositionTail(parsed.pool, parsed.positionId),

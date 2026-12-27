@@ -454,7 +454,7 @@ export default async function AaveEthereumVaultPositionPage({ params }: Props) {
   // The tail GET runs beside the vault read.
   if (lookup.address) void loadTail(address, lookup.address);
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(lookup.address, 1);
+  const facts = startHolderFacts(lookup.address, 1, { explorer: "aave-v3", sample: null });
   const data = await load(address, lookup.address ?? undefined);
   // `served: false` is a CHAIN answer — the enumerators ran and did not name
   // this address. A read that FAILED leaves it true, so a bad minute on the RPC

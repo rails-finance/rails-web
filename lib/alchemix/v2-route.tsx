@@ -55,7 +55,7 @@ export async function AlchemixV2PositionPage({
 }) {
   const { lineKey, account } = params;
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(account, deployment.chainId);
+  const holder = startHolderFacts(account, deployment.chainId, { explorer: deployment.session, sample: null });
   const read = await loadAlchemixV2Position(deployment.chainId, lineKey, account);
   if (read.missing) notFound();
   if (!read.position) {

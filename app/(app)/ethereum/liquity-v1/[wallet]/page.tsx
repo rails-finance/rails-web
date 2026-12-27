@@ -61,7 +61,7 @@ export default async function LiquityV1TrovePage({ params, searchParams }: Props
 
   // The index head beside the tail: the block the page states.
   // The holder's name and kind, read beside the page's reads.
-  const facts = drawn ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const facts = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: drawn });
   const [tail, read] = drawn
     ? [{ ...drawn, cutoffBlock: null, opening: null, positionsFailed: false }, null]
     : await Promise.all([loadLiquityV1PositionTail(wallet), indexReadAt(MAINNET_CHAIN_ID)]);

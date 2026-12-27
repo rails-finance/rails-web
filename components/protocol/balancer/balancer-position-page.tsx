@@ -56,7 +56,7 @@ export async function BalancerPositionPage({
   if (!isWallet(pool) || !isWallet(raw)) notFound();
   const wallet = raw.toLowerCase();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(wallet, chainId);
+  const holder = startHolderFacts(wallet, chainId, { explorer: BAL_CHAINS[chainId].session, sample: null });
   const answer = await loadBalancerPosition(chainId, pool.toLowerCase(), wallet);
   if (answer.kind === "not-found") notFound();
   const chain = BAL_CHAINS[chainId];

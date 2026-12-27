@@ -78,7 +78,7 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
   const fixture = fixtureFile ? await readCompoundPageFixture(fixtureFile, market, wallet) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "compound-v3", sample: fixture });
   const [tail, read, boxFilter] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, positionsFailed: false }

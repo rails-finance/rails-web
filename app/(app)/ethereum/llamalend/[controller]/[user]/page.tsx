@@ -66,7 +66,7 @@ export default async function LlamalendPositionPage({ params, searchParams }: Pr
   const fixture = fixtureFile ? await readLlamalendPageFixture(fixtureFile, controller, user) : null;
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = fixture ? null : startHolderFacts(user, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(user, MAINNET_CHAIN_ID, { explorer: "llamalend", sample: fixture });
   const [tail, read] = await Promise.all([
     fixture ? { ...fixture, opening: null, positionsFailed: false } : loadLlamalendPositionTail(controller, user),
     // A fixture page states its newest event's block in place of the index head.

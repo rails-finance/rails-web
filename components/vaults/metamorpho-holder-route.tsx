@@ -465,7 +465,7 @@ export async function MetaMorphoHolderRoute({ chainId, params }: Props & { chain
   const typed = decodeURIComponent(holder);
   const lookup = await resolveHolder(typed);
   // The holder's name and kind, read beside the page's reads.
-  const facts = startHolderFacts(lookup.address, chainId);
+  const facts = startHolderFacts(lookup.address, chainId, { explorer: session, sample: null });
   const data = await load(chainId, address, lookup.address ?? undefined);
 
   const vaultName = data.vault.name || shortAddr(address);

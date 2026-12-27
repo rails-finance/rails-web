@@ -51,7 +51,7 @@ export default async function PwnLoanPage({ params, searchParams }: Props) {
   const rawLoan = Array.isArray(sp.loan) ? sp.loan[0] : sp.loan;
 
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "pwn", sample: null });
   // The index head beside the tail: the block the card states (ui-jobs 512).
   const [tail, read] = await Promise.all([loadPwnPositionTail(wallet), indexReadAt(MAINNET_CHAIN_ID)]);
 

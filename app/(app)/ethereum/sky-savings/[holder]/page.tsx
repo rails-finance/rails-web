@@ -91,7 +91,7 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
   // through to live reads.
   if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const facts = fixture ? null : startHolderFacts(holder, MAINNET_CHAIN_ID);
+  const facts = startHolderFacts(holder, MAINNET_CHAIN_ID, { explorer: "sky-savings", sample: fixture });
   const data = fixture ?? (await loadSkyPosition(holder));
   if (!data) notFound();
 

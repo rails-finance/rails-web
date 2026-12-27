@@ -42,7 +42,7 @@ export default async function LiquityV1StakePage({ params }: Props) {
   const staker = normalizeStaker(rawWallet);
   if (!staker) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(staker, MAINNET_CHAIN_ID);
+  const holder = startHolderFacts(staker, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: null });
   const initial = await loadLiquityV1Stake(staker);
   if (initial === "missing") notFound();
   // Under Focus the stake is LQTY and the LUSD and ETH it is paid.
