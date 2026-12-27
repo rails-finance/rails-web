@@ -12,6 +12,9 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 import { exactUnits, units } from "@/lib/polaris/sp-loan-math";
 
+/** A figure of an open deposit or loan whose live read failed. */
+export const LIVE_UNREAD = "live read did not answer";
+
 /** A raw 1e18 amount, compact on the face and exact in the tip. */
 export function RawFigure({ raw, symbol, approx = false }: { raw: bigint; symbol: string; approx?: boolean }) {
   const exact = exactUnits(raw);

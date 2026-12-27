@@ -44,7 +44,7 @@ import {
   type PolarisRowVia,
 } from "@/lib/polaris/sp-loan-provenance";
 import type { PolarisDepositRow } from "@/lib/sources/api/polaris-sp-loans";
-import { RawFigure, tokenIcon } from "./polaris-sp-loan-parts";
+import { LIVE_UNREAD, RawFigure, tokenIcon } from "./polaris-sp-loan-parts";
 import { positionLink } from "@/lib/shared/position-link";
 
 const NOUN = "Deposit";
@@ -256,6 +256,7 @@ export function polarisDepositSlots(
         </Prov>
       ) : null,
       pending: now == null && pending,
+      unavailable: now == null && !pending ? LIVE_UNREAD : undefined,
       assets: now ? tokenIcon(s, deployment.contracts.markets[m].stable, now.now) : undefined,
     },
     {
@@ -269,6 +270,7 @@ export function polarisDepositSlots(
         </Prov>
       ) : null,
       pending: now == null && pending,
+      unavailable: now == null && !pending ? LIVE_UNREAD : undefined,
       assets: now ? tokenIcon(PETH.symbol, deployment.contracts.tokens.peth, now.pendingPeth) : undefined,
     },
     {
@@ -281,6 +283,7 @@ export function polarisDepositSlots(
         </Prov>
       ) : null,
       pending: now == null && pending,
+      unavailable: now == null && !pending ? LIVE_UNREAD : undefined,
       assets: now ? tokenIcon(s, deployment.contracts.markets[m].stable, now.pendingStable) : undefined,
     },
   ];
