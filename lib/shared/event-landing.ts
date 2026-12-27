@@ -29,7 +29,11 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/morpho/[positionId]",
   "ethereum/sky-savings/[holder]",
   "ethereum/spark/[wallet]",
+  "sepolia/polaris/[market]/[id]",
 ];
+
+/** Polaris's pages at the depth of its CDP's, which keep their event pages. */
+const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans)\//;
 
 const LANDS = LANDING_ROUTES.map((route) => new RegExp(`^/${route.replace(/\[\w+\]/g, "[^/]+")}(/event/[^/]+)?/?$`));
 
@@ -37,7 +41,7 @@ const LANDS = LANDING_ROUTES.map((route) => new RegExp(`^/${route.replace(/\[\w+
  *  same for the position's address, which the page takes once another event is
  *  chosen. */
 export const eventLands = (pathname: string | null): boolean =>
-  pathname != null && LANDS.some((route) => route.test(pathname));
+  pathname != null && !BESIDE.test(pathname) && LANDS.some((route) => route.test(pathname));
 
 /** The meta tag an event's page names its position's title in, for the tab once
  *  the address is the position's (lib/shared/page-metadata.ts). */

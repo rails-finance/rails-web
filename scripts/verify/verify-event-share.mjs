@@ -140,7 +140,7 @@ const SAMPLE_OF = new Map(
   [
     ...(await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
       .split("const NOT_YET")[0]
-      .matchAll(/^  "ethereum\/([^/"]+)[^"]*": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
+      .matchAll(/^  "(?:ethereum|sepolia)\/([^/"]+)[^"]*": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
   ].map(([, name, fixture]) => [name, fixture]),
 );
 const SAMPLE_FAMILIES = [...SAMPLE_OF.keys()].join(",");
@@ -746,6 +746,7 @@ const SHEET_SUBJECTS = {
     {
       label: "usdp/166",
       path: "/sepolia/polaris/usdp/166",
+      pane: true,
       // 27 Aug 2026, a Withdraw; the liquidation above it keeps the cells.
       event: "cdp_updated:0xc12e8b48a67cb713800b900f19091df1a8bafff6c3b7a0f3f42bac9d0c3e5999:10",
       second: "cdp_updated:0x9e33142311ce234052410e8d2455045035c59370eae3e72c35a633fe6caec872:14",
@@ -2578,6 +2579,7 @@ await verifySheet("morpho-base");
 await verifyFamily("polaris", {
   listingPath: "/sepolia/polaris",
   rowHrefRe: /^\/sepolia\/polaris\/(usdp|goldp)\/\d+$/,
+  linkFrom: "pane",
 });
 await verifyPolarisOwn();
 await verifySheet("polaris");
@@ -2611,6 +2613,7 @@ await verifySheet("polaris");
  *  and calling `eventCardModel` on the event — the same mapper the image
  *  route calls. */
 async function verifyPolarisOwn() {
+  if (SAMPLES) return skipLive("polaris: its two named CDPs");
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has("polaris")) return;
   console.log("\n── polaris · own ─────────────────────────");
   const staticBytes = await readFile(path.join(REPO, "public/og/explore-polaris.png"));
