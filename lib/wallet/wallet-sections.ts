@@ -58,10 +58,14 @@ export const DUST_USD = 10;
 
 /** The dollars the floor reads: the card's, or a rank-only figure. */
 const dustFigure = (p: WalletPosition) => p.collateralUsd ?? p.dustUsd;
-/** A stake's dollars are its fees pending, the LQTY not valued, so they say
- *  nothing of its size: no stake is dust. */
+/** A Compound V3 account that lends: the wallet read's collateral leaves the
+ *  loan out. */
+const lends = ({ card }: WalletPosition) =>
+  card.kind === "compound-v3" && (card.row.current ?? card.row).side === "lend";
+/** A stake's dollars are its fees pending, the LQTY not valued, and a lender's
+ *  leave out what it lends, so they say nothing of its size: neither is dust. */
 export const isDust = (p: WalletPosition) => {
-  if (p.kind === "stakes") return false;
+  if (p.kind === "stakes" || lends(p)) return false;
   const d = dustFigure(p);
   return d != null && d < DUST_USD;
 };

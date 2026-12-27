@@ -88,6 +88,16 @@ const EXPECTED = {
       ["", "", "—", "Closed"],
     ),
   ],
+  // The second account lends: its dollars are the loan's, and it is no dust.
+  "compound-v3": [
+    table(
+      "compound-v3",
+      true,
+      ["≈ $319K", "≈ $182K", "1.44", "Open"],
+      ["≈ $46.9K", "", "—", "Open"],
+      ["Peak supplied", "Peak debt", "—", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

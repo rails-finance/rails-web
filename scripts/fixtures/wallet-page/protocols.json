@@ -68,9 +68,9 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
               "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -213,8 +213,8 @@
               }
             ],
             "priceByAddress": {
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580
+              "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee": 3580,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -663,6 +663,191 @@
           "closedAt": 1792353578,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0xc3d688b66703497daa19211eedff47f25384cdc3:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cUSDCv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cUSDCv3",
+            "marketLabel": "cUSDCv3",
+            "comet": "0xc3d688b66703497daa19211eedff47f25384cdc3",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "base": {
+              "symbol": "USDC",
+              "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount": 182000,
+              "amountRaw": "182000000000"
+            },
+            "side": "borrow",
+            "current": {
+              "amount": -182000,
+              "side": "borrow",
+              "block": 26723870
+            },
+            "collateral": [
+              {
+                "symbol": "WETH",
+                "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+                "amount": 70
+              },
+              {
+                "symbol": "WBTC",
+                "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+                "amount": 0.9
+              }
+            ],
+            "peak": {
+              "collateral": [],
+              "lentBase": 0,
+              "borrowedBase": 0
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1797969578,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
+              "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 98000
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "cUSDCv3",
+        "collateralUsd": 319200,
+        "debtUsd": 182000,
+        "usdSource": "Compound V3 Comet prices",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.44",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.3055555555555556,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0xa17581a9e3356d9a858b789d68b4d866e593ae94:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cWETHv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cWETHv3",
+            "marketLabel": "cWETHv3",
+            "comet": "0xa17581a9e3356d9a858b789d68b4d866e593ae94",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "base": {
+              "symbol": "WETH",
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount": 14.2,
+              "amountRaw": "14200000000000000000"
+            },
+            "side": "lend",
+            "current": {
+              "amount": 14.2,
+              "side": "lend",
+              "block": 26723870
+            },
+            "collateral": [],
+            "peak": {
+              "collateral": [],
+              "lentBase": 0,
+              "borrowedBase": 0
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1795550378,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "cWETHv3",
+        "collateralUsd": 0,
+        "debtUsd": 0,
+        "usdSource": "Compound V3 Comet prices",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "compound-v3",
+        "familyName": "Compound V3",
+        "positionId": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/compound-v3/cUSDTv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "card": {
+          "kind": "compound-v3",
+          "lane": "ethereum",
+          "row": {
+            "market": "cUSDTv3",
+            "marketLabel": "cUSDTv3",
+            "comet": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840",
+            "account": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "base": {
+              "symbol": "USDT",
+              "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+              "amount": 0,
+              "amountRaw": "0"
+            },
+            "side": "flat",
+            "current": null,
+            "collateral": [],
+            "peak": {
+              "collateral": [
+                {
+                  "symbol": "wstETH",
+                  "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                  "amount": 55
+                }
+              ],
+              "lentBase": 0,
+              "borrowedBase": 120000
+            },
+            "everLiquidated": false,
+            "liquidationCount": 0,
+            "lastLiquidationAt": null,
+            "lastActivityAt": 1781121578,
+            "txCount": 7,
+            "priceByAddress": {
+              "0xdac17f958d2ee523a2206206994597c13d831ec7": 1
+            },
+            "priceFactors": {},
+            "priceBlock": 26723900
+          }
+        },
+        "headRead": "none",
+        "market": "cUSDTv3",
+        "history": {
+          "closedAt": 1781121578,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -695,9 +880,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "compound-v3",
+        "name": "Compound V3",
+        "chain": 1,
+        "positions": 3,
+        "open": 2,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 11,
+    "total": 14,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -717,6 +912,12 @@
       {
         "slug": "aave-v4",
         "name": "Aave V4",
+        "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "compound-v3",
+        "name": "Compound V3",
         "positions": 3,
         "testnet": false
       }
@@ -809,6 +1010,30 @@
         "status": "closed",
         "href": "/ethereum/aave-v4/ethena/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "market": "Ethena"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0xc3d688b66703497daa19211eedff47f25384cdc3:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/compound-v3/cUSDCv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cUSDCv3"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0xa17581a9e3356d9a858b789d68b4d866e593ae94:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/compound-v3/cWETHv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cWETHv3"
+      },
+      {
+        "chain": "ethereum",
+        "family": "compound-v3",
+        "positionId": "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840:0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "closed",
+        "href": "/ethereum/compound-v3/cUSDTv3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "market": "cUSDTv3"
       }
     ]
   },
