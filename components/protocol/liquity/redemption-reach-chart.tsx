@@ -38,6 +38,7 @@ import type {
   UTCTimestamp,
 } from "lightweight-charts";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
+import { flatLine, followLink, linkedChartOptions, sendPointer } from "@/components/shared/linked-chart";
 import { ScrubberMark, closeTs, xOf, type MarkState } from "@/components/shared/lifetime-flows-lw";
 import type { ProtocolActivityChartProps } from "@/components/shared/protocol-activity-chart";
 import { RowHelp } from "@/components/shared/row-help";
@@ -327,36 +328,15 @@ export function RedemptionReachChart({
     const el = box.current;
     if (!lib || !el) return;
     const c = lib.createChart(el, {
-      autoSize: true,
+      ...linkedChartOptions(lib, gridRef),
       layout: {
         background: { type: lib.ColorType.Solid, color: "transparent" },
         attributionLogo: false,
         fontSize: 10,
         panes: { enableResize: false, separatorColor: "transparent", separatorHoverColor: "transparent" },
       },
-      crosshair: { mode: lib.CrosshairMode.Normal },
-      grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       rightPriceScale: { borderVisible: false },
       leftPriceScale: { visible: true, borderVisible: false, minimumWidth: AMOUNTS_W },
-      timeScale: {
-        borderVisible: false,
-        rightOffset: 0,
-        lockVisibleTimeRangeOnResize: true,
-        minBarSpacing: 0.05,
-        maxBarSpacing: 60,
-        tickMarkFormatter: (t: Time, type: number) => lwTickLabel(t, type),
-      },
-      localization: {
-        locale: "en-GB",
-        timeFormatter: (t: Time) => {
-          const g = gridRef.current;
-          const ts = !g || g.step >= DAY_S ? (t as number) + (g?.step ?? DAY_S) - 1 : (t as number);
-          return `${shortDate(ts)} ${shortDateYear(ts)}`;
-        },
-      },
-      handleScroll: false,
-      handleScale: false,
-      kineticScroll: { mouse: false, touch: false },
     });
     const unseen = {
       priceLineVisible: false,
@@ -409,26 +389,7 @@ export function RedemptionReachChart({
     b.attachPrimitive({ priceAxisViews: L.amounts });
     r.attachPrimitive(L.rates);
     r.attachPrimitive(m1);
-    const onHover = (e: MouseEventParams<Time>) => {
-      if (e.sourceEvent) linkRef.current?.hover(e.time == null ? null : (e.time as number));
-    };
-    c.subscribeCrosshairMove(onHover);
-    const onLeave = () => linkRef.current?.hover(null);
-    const onWheel = (e: WheelEvent) => linkRef.current?.wheel(e);
-    const onGesture = (e: Event) => linkRef.current?.gesture(e);
-    let crossMode: number = lib.CrosshairMode.Normal;
-    const onPointer = (e: PointerEvent) => {
-      const mode = e.pointerType === "mouse" ? lib.CrosshairMode.Normal : lib.CrosshairMode.Hidden;
-      if (mode === crossMode && !linkHover.current) return;
-      crossMode = mode;
-      linkHover.current = false;
-      c.applyOptions({ crosshair: { mode, horzLine: { visible: true, labelVisible: true } } });
-    };
-    el.addEventListener("pointerleave", onLeave);
-    el.addEventListener("wheel", onWheel, { passive: false });
-    for (const e of ["gesturestart", "gesturechange"]) el.addEventListener(e, onGesture, { passive: false });
-    el.addEventListener("pointerdown", onPointer);
-    el.addEventListener("pointermove", onPointer);
+    const unsend = sendPointer(lib, c, el, linkRef, linkHover);
     chart.current = c;
     flat.current = [
       { s: p, v: 1 },
@@ -438,12 +399,7 @@ export function RedemptionReachChart({
     parts.current = [L.price, L.bars, L.rates, m0, m1];
     setReady((n) => n + 1);
     return () => {
-      c.unsubscribeCrosshairMove(onHover);
-      el.removeEventListener("pointerleave", onLeave);
-      el.removeEventListener("wheel", onWheel);
-      for (const e of ["gesturestart", "gesturechange"]) el.removeEventListener(e, onGesture);
-      el.removeEventListener("pointerdown", onPointer);
-      el.removeEventListener("pointermove", onPointer);
+      unsend();
       chart.current = null;
       flat.current = [];
       parts.current = [];
@@ -457,52 +413,19 @@ export function RedemptionReachChart({
     if (!c || !link) return;
     const g = link.grid;
     gridRef.current = g;
-    for (const { s, v } of flat.current)
-      s.setData(Array.from({ length: g.count }, (_, i) => ({ time: cellTime(g, i) as UTCTimestamp, value: v })));
+    for (const { s, v } of flat.current) s.setData(flatLine(g, v));
     c.applyOptions({ timeScale: { timeVisible: g.step < DAY_S, secondsVisible: false } });
     markState.current.grid = g;
     st.current.grid = g;
-    let raf: number | null = null;
-    // Both plots one width: the wider value axis sets the other's.
-    const align = () => {
-      if (raf != null) return;
-      raf = requestAnimationFrame(() => {
-        raf = null;
-        const mw = link.chart.priceScale("right").width();
-        const sw = c.priceScale("right", 1).width();
-        if (mw > sw) c.applyOptions({ rightPriceScale: { minimumWidth: mw } });
-        else if (sw > mw) link.chart.applyOptions({ rightPriceScale: { minimumWidth: sw } });
-      });
-    };
-    const sync = () => {
-      const r = link.chart.timeScale().getVisibleLogicalRange();
-      if (r) c.timeScale().setVisibleLogicalRange(r);
+    const unfollow = followLink(c, link, linkHover, {
+      series: flat.current[2].s,
+      pane: 1,
       // The library keeps a label it has written: a new function has them read again.
-      c.applyOptions({ timeScale: { tickMarkFormatter: (t: Time, type: number) => wholeLabel(c, t, type) } });
-      align();
-    };
-    const mirror = (p: MouseEventParams<Time>) => {
-      if (!p.sourceEvent) return;
-      if (p.time == null) return c.clearCrosshairPosition();
-      if (!linkHover.current) {
-        linkHover.current = true;
-        c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });
-      }
-      c.setCrosshairPosition(0, p.time, flat.current[2].s);
-    };
-    sync();
+      onWindow: () =>
+        c.applyOptions({ timeScale: { tickMarkFormatter: (t: Time, type: number) => wholeLabel(c, t, type) } }),
+    });
     redraw();
-    link.chart.timeScale().subscribeVisibleLogicalRangeChange(sync);
-    link.chart.timeScale().subscribeSizeChange(sync);
-    link.chart.subscribeCrosshairMove(mirror);
-    c.timeScale().subscribeSizeChange(align);
-    return () => {
-      c.timeScale().unsubscribeSizeChange(align);
-      if (raf != null) cancelAnimationFrame(raf);
-      link.chart.timeScale().unsubscribeVisibleLogicalRangeChange(sync);
-      link.chart.timeScale().unsubscribeSizeChange(sync);
-      link.chart.unsubscribeCrosshairMove(mirror);
-    };
+    return unfollow;
   }, [link, ready]);
 
   useEffect(() => {
