@@ -62,6 +62,7 @@ import {
   llamalendStateBlocks,
   llamalendFlowEvents,
   llamalendFlowFacts,
+  llamalendHasConv,
   llamalendFlowReplay,
   llamalendFlowTimeline,
   llamalendFocusEvents,
@@ -316,6 +317,23 @@ test("the AMM's trades between events: sold and bought back where the collateral
       }
     }
   }
+});
+
+test("the debt met from the bands is one figure on the bar and in the Explanation", () => {
+  let carried = 0;
+  for (const name of MODE_NAMES) {
+    const all = rows(fx(name));
+    if (!llamalendHasConv(all)) continue;
+    // Each self-liquidation's balance as stored, then as not stored yet.
+    for (const evs of [all, all.map((e) => (e.kind === "liquidation" && e.self ? { ...e, convAfter: null } : e))]) {
+      if (!llamalendHasConv(evs)) continue;
+      const rp = llamalendFlowReplay(evs, opts(fx(name)));
+      const bar = rp.replayed.flatMap((r) => r.legs).reduce((a, l) => a + (l.bucket === LL.metDebt ? l.amount : 0), 0);
+      if (evs !== all && bar > 0) carried++;
+      assert.ok(near(bar, llamalendFlowFacts(rp, null).metDebt), `${name}: ${bar}`);
+    }
+  }
+  assert.ok(carried > 0, "a carried self-liquidation");
 });
 
 test("a hard liquidation's lines are its amounts; a self-liquidation is Repaid and Withdrawn", () => {

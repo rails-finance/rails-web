@@ -38,7 +38,7 @@ import {
   syZeroProv,
   valueProv,
 } from "@/lib/pendle/provenance";
-import { PENDLE_WORDS } from "@/lib/pendle/words";
+import { PENDLE_WORDS, fixedApyReason } from "@/lib/pendle/words";
 import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { PendlePosition, PendleWalletPositions } from "@/lib/pendle/types";
 import type { PendleReadFailure } from "@/lib/sources/api/pendle";
@@ -81,7 +81,7 @@ function ListingCard({ p, w }: { p: PendlePosition; w: PendleWalletPositions }) 
           p.apy.entry.ptWeighted == null || ptHolding(p) !== "held" ? null : fixedApyWithheld(
               p.apy.entry.ptWeighted,
             ) ? (
-            `— ${PENDLE_WORDS.fixedApyOver}`
+            `— ${fixedApyReason(p.apy.entry.ptWeighted)}`
           ) : (
             <Prov info={entryApyProv(p.apy.entry.buys, p.apy.entry.unpriced)} value={p.apy.entry.ptWeighted.toFixed(6)}>
               {apyText(p.apy.entry.ptWeighted)}

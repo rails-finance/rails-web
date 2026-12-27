@@ -293,10 +293,9 @@ export function buildLlamalendTimeline(
 
     // Token flows: the signed amounts, each in its own token and signed as the
     // wallet's (llamalendSpineLegs): a deposit goes out, collateral handed
-    // back comes in. A borrower-side
-    // hard liquidation carries NO flow chip — a taking is not a send the
-    // borrower made; self-liquidations and liquidator-side rows are the
-    // subject's own acts and flow normally.
+    // back comes in. A borrower-side hard liquidation carries NO flow chip — a
+    // taking is not a send the borrower made; self-liquidations and
+    // liquidator-side rows are the subject's own acts and flow normally.
     const flows: AssetFlow[] = [];
     const isBorrowerLoss = kind === "liquidation" && role === "borrower";
     if (!isBorrowerLoss && m != null) {

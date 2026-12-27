@@ -52,7 +52,7 @@ import { UNDERLYING_LABEL_TIP, underlyingProtocol } from "@/lib/pendle/underlyin
 import type { PendlePosition, PendleTimelineRow, PendleToken } from "@/lib/pendle/types";
 import { pendleMarketHref } from "@/lib/pendle/routes";
 import { assetValues, fixedApyWithheld, ptHolding, syRateZero } from "@/lib/pendle/rules";
-import { LP_SYMBOL_NOTE, PENDLE_WORDS as W, lpName } from "@/lib/pendle/words";
+import { LP_SYMBOL_NOTE, PENDLE_WORDS as W, fixedApyReason, lpName } from "@/lib/pendle/words";
 
 /** Whether the wallet holds nothing in the market at the block. */
 export function positionClosed(p: PendlePosition): boolean {
@@ -160,7 +160,7 @@ export function PendlePositionCard({
       labelTip: W.effectiveFixedApyTip,
       value:
         entry.ptWeighted == null || !holdsPt ? null : fixedApyWithheld(entry.ptWeighted) ? (
-          `— ${W.fixedApyOver}`
+          `— ${fixedApyReason(entry.ptWeighted)}`
         ) : (
           <Prov info={entryApyProv(entry.buys, entry.unpriced)} value={entry.ptWeighted.toFixed(6)}>
             {apyText(entry.ptWeighted)}
@@ -378,7 +378,7 @@ export function PendlePositionCard({
         <p>
           This wallet bought {amountText(entry.ptBought, t.pt.decimals)} PT through Pendle&rsquo;s routers for{" "}
           {amountText(entry.assetPaid, dec)} {asset}, an Effective Fixed APY{" "}
-          {fixedApyWithheld(entry.ptWeighted) ? W.fixedApyOver : <>of {apyText(entry.ptWeighted)}</>}
+          {fixedApyWithheld(entry.ptWeighted) ? fixedApyReason(entry.ptWeighted) : <>of {apyText(entry.ptWeighted)}</>}
           {p.apy.current != null && !zero ? `; the market prices PT at ${apyText(p.apy.current)} now` : ""}.
         </p>
       )}

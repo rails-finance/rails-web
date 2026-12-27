@@ -875,7 +875,7 @@ function flowRows(
     // A leg whose token has no price at this block.
     const unsure: FlowUnsure[] = [];
     if (r.whole) {
-      const why = `The ${r.ev.symbol} balance after this event was not read, so the amount is counted whole here. Interest, or a part on the other side, shows once it is read.`;
+      const why = `The ${r.ev.symbol} balance after this event was not read, so the amount is counted whole. Interest, or a part on the other side, shows once it is read.`;
       unsure.push({ side: "collateral", why, untilNext: true }, { side: "debt", why, untilNext: true });
     }
     for (const l of r.legs) {

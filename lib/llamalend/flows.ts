@@ -620,9 +620,12 @@ export function replayLlamalend(events: LlamalendFlowEvent[]): LlamalendReplayed
       } else {
         // Not stored: carried, less what the row took; the next stored row
         // settles it.
+        // A liquidation that took more than was carried shows the AMM had
+        // received at least the difference since the row before.
         const left = conv - took;
+        if (left < ZERO) add(LL.softReceived, -left, dd, true);
         convAfter = left > ZERO ? left : ZERO;
-        takeOut(conv - convAfter);
+        takeOut(took);
         const settled = events[i + 1]?.block === ev.block;
         convUnread = !settled && (convAfter > ZERO || collGap !== ZERO);
       }

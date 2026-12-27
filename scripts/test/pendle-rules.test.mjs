@@ -2,6 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { emptyPool, fixedApyWithheld, ptHolding } from "../../lib/pendle/rules.ts";
 
 test("a PT balance of 0 reads as none held", () => {
@@ -93,4 +94,12 @@ test("with the SY above 0, the backend's values stand", () => {
 test("an Effective Fixed APY over 10,000%, or not finite, is withheld", () => {
   for (const apy of [2.897138526530096e84, 100.01, Infinity, NaN]) assert.equal(fixedApyWithheld(apy), true, `${apy}`);
   for (const apy of [100, 0.081, 0, -0.2]) assert.equal(fixedApyWithheld(apy), false, `${apy}`);
+});
+
+test("a withheld APY says why: over the bound, or no rate at all", async () => {
+  registerAppResolver();
+  const { fixedApyReason } = await import("../../lib/pendle/words.ts");
+  assert.equal(fixedApyReason(2.9e84), "over 10,000%");
+  assert.equal(fixedApyReason(Infinity), "over 10,000%");
+  for (const apy of [NaN, -Infinity]) assert.equal(fixedApyReason(apy), "no rate from these amounts");
 });

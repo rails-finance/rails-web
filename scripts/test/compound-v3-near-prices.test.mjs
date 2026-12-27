@@ -331,7 +331,7 @@ test("a withdrawal past the known supply with no balance after it is counted who
   );
   assert.equal(rp.roles.debt ?? false, false);
   const day = compoundFlowTimeline(rows, lender).days.at(-1);
-  assert.ok(JSON.stringify(day).includes("was not read, so the amount is counted whole here"));
+  assert.ok(JSON.stringify(day).includes("was not read, so the amount is counted whole"));
 });
 
 test("a withdrawal past the supply with its balance stated is part borrowed", () => {
