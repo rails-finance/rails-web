@@ -461,6 +461,56 @@ console.log("[the heading on a page with no strip]");
   await p.close();
 }
 
+// ── What the heading opens stands over every row ──
+// Each row is a layer of its own, so a menu opened from one could pass under the
+// next. Every point of an open menu is the menu, at rest and stuck.
+console.log("[the heading's menus over its rows]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  const OPENERS = {
+    "the address": "[data-wallet-address-trigger]",
+    "the share button": "[data-position-heading-menu] button",
+    "the profile control": "[data-profile-corner] button",
+  };
+  for (const width of [768, 1000, 1440])
+    for (const y of [0, 200]) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.goto(BASE + NO_STRIP_PAGE, { waitUntil: "load" });
+      await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      await p.evaluate((to) => window.scrollTo(0, to), y);
+      await p.waitForTimeout(400);
+      for (const [name, opener] of Object.entries(OPENERS)) {
+        const box = await p.locator(opener).first().boundingBox();
+        await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await p.waitForTimeout(500);
+        // The pointer on another row: a row under the pointer rises too.
+        await p.mouse.move(60, y ? 55 : 140);
+        await p.waitForTimeout(150);
+        const got = await p.evaluate(() => {
+          const open = [...document.querySelectorAll('[role="menu"], [data-profile-menu]')].find((e) => e.offsetHeight);
+          if (!open) return null;
+          const r = open.getBoundingClientRect();
+          const under = [];
+          for (let i = 1; i < 12; i++)
+            for (let j = 1; j < 16; j++) {
+              const at = [r.left + (r.width * i) / 12, r.top + (r.height * j) / 16];
+              if (at[1] < innerHeight && !open.contains(document.elementFromPoint(...at)))
+                under.push(at.map(Math.round));
+            }
+          return under;
+        });
+        check(
+          got != null && got.length === 0,
+          `${name}'s menu @${width}, scrolled ${y}px: every point of it is the menu (${got == null ? "not open" : `${got.length} covered${got.length ? `, first at ${got[0]}` : ""}`})`,
+        );
+        await p.keyboard.press("Escape");
+        await p.waitForTimeout(400);
+      }
+    }
+  await p.close();
+}
+
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as

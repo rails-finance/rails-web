@@ -3626,6 +3626,14 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   z-index: 30;
   flex: none;
 }
+/* What a row opens stands over every row: the row in use over the rest, and the
+   one whose menu is open over that. */
+[data-stack-row]:is(:hover, :focus-within) {
+  z-index: 31;
+}
+[data-stack-row]:has([aria-expanded="true"]) {
+  z-index: 32;
+}
 [data-stack-ground] {
   top: 0;
   height: var(--stack-h, 0px);
