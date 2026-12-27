@@ -109,6 +109,16 @@ const EXPECTED = {
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
   ],
+  makerdao: [
+    table(
+      "makerdao",
+      true,
+      ["≈ $223K", "≈ $149K", "150.4%", "Open"],
+      ["≈ $1.35M", "≈ $502K", "269.5%", "Open"],
+      ["—", "≈ $9K", "—", "Open"],
+      ["Peak collateral", "Peak debt", "—", "Closed"],
+    ),
+  ],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

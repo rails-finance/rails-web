@@ -68,9 +68,9 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
               "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -963,8 +963,8 @@
             "txCount": 21,
             "priceByAddress": {
               "0x6b175474e89094c44da98b954eedeac495271d0f": 1,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceByMarket": {},
             "priceBlock": 26723900,
@@ -1123,6 +1123,265 @@
           "closedAt": 1788206378,
           "txCount": 5
         }
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "31245",
+        "href": "/ethereum/makerdao/31245",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "31245",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-C",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 410,
+              "amountRaw": "410000000000000000000",
+              "symbol": "WETH",
+              "valueUsd": 1353000
+            },
+            "debt": {
+              "dai": 502000,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 3300
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1796673578
+            },
+            "lse": false,
+            "lseIndex": null
+          },
+          "chain": {
+            "cdpId": "31245",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-C",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ink": 410,
+            "art": 502000,
+            "rate": 1,
+            "debtDai": 502000,
+            "priceUsd": 3300,
+            "collateralUsd": 1353000,
+            "atBlock": 26723900,
+            "matRatio": 1.7,
+            "lse": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "ETH-C",
+        "collateralUsd": 1353000,
+        "debtUsd": 502000,
+        "usdSource": "MakerDAO OSM price, debt in DAI",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "269.5%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 170%."
+        },
+        "buffer": 0.36925351071692536,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "30118",
+        "href": "/ethereum/makerdao/30118",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "30118",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WSTETH-A",
+            "collateralSymbol": "wstETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 55,
+              "amountRaw": "55000000000000000000",
+              "symbol": "wstETH",
+              "valueUsd": 223300
+            },
+            "debt": {
+              "dai": 148500,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 4060
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1798142378
+            },
+            "lse": false,
+            "lseIndex": null
+          },
+          "chain": {
+            "cdpId": "30118",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WSTETH-A",
+            "collateralSymbol": "wstETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "ink": 55,
+            "art": 148500,
+            "rate": 1,
+            "debtDai": 148500,
+            "priceUsd": 4060,
+            "collateralUsd": 223300,
+            "atBlock": 26723900,
+            "matRatio": 1.5,
+            "lse": false
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "market": "WSTETH-A",
+        "collateralUsd": 223300,
+        "debtUsd": 148500,
+        "usdSource": "MakerDAO OSM price, debt in DAI",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "150.4%",
+          "label": "Collateral ratio",
+          "limit": "Can be liquidated below 150%."
+        },
+        "buffer": 0.0024630541871921707,
+        "liquidatable": false
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "29077",
+        "href": "/ethereum/makerdao/29077",
+        "status": "open",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "29077",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "ETH-A",
+            "collateralSymbol": "WETH",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "collateral": {
+              "amount": 12,
+              "amountRaw": "12000000000000000000",
+              "symbol": "WETH",
+              "valueUsd": 39600
+            },
+            "debt": {
+              "dai": 9000,
+              "artRaw": "1"
+            },
+            "peak": {
+              "collateral": 0,
+              "debtDai": 0
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 3300
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1796673578
+            },
+            "lse": false,
+            "lseIndex": null
+          }
+        },
+        "headRead": "failed",
+        "readAt": 1798401578,
+        "market": "ETH-A"
+      },
+      {
+        "chain": 1,
+        "family": "makerdao",
+        "familyName": "MakerDAO",
+        "positionId": "18222",
+        "href": "/ethereum/makerdao/18222",
+        "status": "closed",
+        "card": {
+          "kind": "makerdao",
+          "row": {
+            "cdpId": "18222",
+            "urn": "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+            "ilk": "WBTC-A",
+            "collateralSymbol": "WBTC",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "closed",
+            "collateral": {
+              "amount": 0,
+              "amountRaw": "0",
+              "symbol": "WBTC",
+              "valueUsd": null
+            },
+            "debt": {
+              "dai": 0,
+              "artRaw": "0"
+            },
+            "peak": {
+              "collateral": 3.1,
+              "debtDai": 101000
+            },
+            "ilkState": {
+              "rate": null,
+              "priceUsd": 98000
+            },
+            "everLiquidated": false,
+            "activity": {
+              "firstBlock": 1,
+              "lastBlock": 26723900,
+              "eventCount": 9,
+              "txCount": 9,
+              "lastEventAt": 1763841578
+            },
+            "lse": false,
+            "lseIndex": null
+          }
+        },
+        "headRead": "none",
+        "market": "WBTC-A",
+        "history": {
+          "closedAt": 1763841578,
+          "txCount": 5
+        }
       }
     ],
     "families": [
@@ -1195,9 +1454,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "makerdao",
+        "name": "MakerDAO",
+        "chain": 1,
+        "positions": 4,
+        "open": 3,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 19,
+    "total": 23,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -1242,6 +1511,12 @@
         "slug": "fluid",
         "name": "Fluid",
         "positions": 3,
+        "testnet": false
+      },
+      {
+        "slug": "makerdao",
+        "name": "MakerDAO",
+        "positions": 4,
         "testnet": false
       }
     ],
@@ -1395,6 +1670,38 @@
         "status": "closed",
         "href": "/ethereum/fluid/6120",
         "market": "WBTC / USDC"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "31245",
+        "status": "open",
+        "href": "/ethereum/makerdao/31245",
+        "market": "ETH-C"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "30118",
+        "status": "open",
+        "href": "/ethereum/makerdao/30118",
+        "market": "WSTETH-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "29077",
+        "status": "open",
+        "href": "/ethereum/makerdao/29077",
+        "market": "ETH-A"
+      },
+      {
+        "chain": "ethereum",
+        "family": "makerdao",
+        "positionId": "18222",
+        "status": "closed",
+        "href": "/ethereum/makerdao/18222",
+        "market": "WBTC-A"
       }
     ]
   },
