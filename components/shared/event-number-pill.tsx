@@ -9,7 +9,7 @@
 // (`?at=`). `data-event-number` carries the number (a range's first) for the
 // verifiers.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventShareHref } from "@/components/shared/event-share-context";
@@ -172,7 +172,7 @@ export function NumberPill({
   const onPage = pathname != null && decoded(pathname) === decoded(shareHref.split("?")[0]);
   const action = onPage ? "View in timeline" : "View event page";
   return (
-    <Link
+    <ListLink
       href={onPage ? timelineHrefOf(shareHref) : shareHref}
       className={`${EVENT_NUMBER_PILL} ${LINKED}${className ? ` ${className}` : ""}`}
       aria-label={`${action}, ${which}`}
@@ -186,6 +186,6 @@ export function NumberPill({
       onKeyDown={(e) => e.stopPropagation()}
     >
       {text}
-    </Link>
+    </ListLink>
   );
 }

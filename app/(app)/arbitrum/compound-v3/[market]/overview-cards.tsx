@@ -6,7 +6,7 @@
 // paging. The receipts name the Arbitrum lane the market page names
 // (components/protocol/compound/compound-wallet-page.tsx, MarketSection).
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { CompoundPositionCard, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_ARBITRUM_PAGE } from "@/lib/compound-arbitrum/page-deployment";
@@ -54,8 +54,12 @@ export function CompoundArbitrumOverviewCards({
       <ScopeNote scoped={scoped} noun={["market", "markets"]} />
       {scoped.rows.map(({ key, href, view, live }) => (
         <div key={key} data-overview-market={key}>
-          {/* Default prefetch; the reason is at `ListingRowLink` (components/shared/chain-truth-listing.tsx). */}
-          <Link href={href} className="group/listing-row block" data-anatomy="N2" onClick={() => markNavStart(href)}>
+          <ListLink
+            href={href}
+            className="group/listing-row block"
+            data-anatomy="N2"
+            onClick={() => markNavStart(href)}
+          >
             <CompoundPositionCard
               v={view}
               surface="listing"
@@ -65,7 +69,7 @@ export function CompoundArbitrumOverviewCards({
               lane={D.lane ? { ...D.lane, source: captureSource } : undefined}
               pagePath={href}
             />
-          </Link>
+          </ListLink>
         </div>
       ))}
     </div>

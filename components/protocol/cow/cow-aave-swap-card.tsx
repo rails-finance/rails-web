@@ -8,7 +8,7 @@
 // position and the settlement transaction; T3 the swap in words. The amounts
 // are the swap's legs as the position's timeline pairs them.
 
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineColumnProps, SpineSwapLeg } from "@/components/shared/spine-column";
@@ -221,9 +221,9 @@ export function CowAaveSwapCard({
             <li>No trade is read for this swap&rsquo;s settlement yet, so it is in neither figure.</li>
           )}
           <li>
-            <Link href={cowSwapEventHref(family, s)} className={INLINE_LINK}>
+            <ListLink href={cowSwapEventHref(family, s)} className={INLINE_LINK}>
               Open the swap on the position&rsquo;s timeline
-            </Link>
+            </ListLink>
           </li>
         </ul>
       ),

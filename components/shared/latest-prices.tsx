@@ -23,7 +23,7 @@
 // `oracleUsd: { why }` cell shows) in place of the generic "not yet".
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { ListLink } from "@/components/shared/list-link";
 import { ChevronDown, Coins } from "lucide-react";
 import { fmtNative, fmtPrice, PricePill } from "@/components/shared/price-pill";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -354,13 +354,13 @@ function AssetPageLink({ symbol, address, children }: { symbol: string; address?
   const href = useAssetPageHref(symbol, address);
   if (!href) return <>{children}</>;
   return (
-    <Link
+    <ListLink
       href={href}
       role="menuitem"
       className="flex rounded-md hover:bg-[var(--surface-hover)] focus-ring [&>span]:cursor-pointer"
       data-latest-prices-asset={symbol}
     >
       {children}
-    </Link>
+    </ListLink>
   );
 }

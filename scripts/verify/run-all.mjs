@@ -382,6 +382,8 @@ const SKIPS = {
     "live only: requests queued exports from the deployed site and the onboarding box " +
     "(BASE=https://rails.finance), spends test readers' daily quota, and with " +
     "RESTART_CMD redeploys the api. Run it by hand.",
+  "verify-list-prefetch.mjs":
+    "loads a production build started with its api at the script's own proxy; a dev server prefetches nothing",
   "verify-timeline-429.mjs":
     "needs a dev server whose RAILS_API_URL is the api proxy this script starts " +
     "(http://127.0.0.1:3196), so the server's tail read meets the refusals it makes. Run it by hand.",
