@@ -280,13 +280,14 @@ const hideFirstOption = (page, label) => hideOption(page, label, 0);
 // ── 5. Phone width ──────────────────────────────────────────────────────
 {
   const { ctx, page } = await open(390, `${BASE}${PAGE}?from=2025-01-01&to=2025-01-31`);
+  // Before an event opens: its view covers the position's menu on a phone.
+  const link = await copyLink(page);
+  const sp = new URL(link).searchParams;
+  check("phone: link carries the view", sp.get("from") === "2025-01-01" && sp.get("to") === "2025-01-31", link);
   const shown = await openExplanation(page);
   if (drawsPane(PAGE)) check("phone: the pane opens on the event's explanation", shown);
   const btn = page.locator('button[aria-label="Copy a link to this view"]');
   check("phone: the card's pane draws no copy-link control (ui-jobs 807)", (await btn.count()) === 0);
-  const link = await copyLink(page);
-  const sp = new URL(link).searchParams;
-  check("phone: link carries the view", sp.get("from") === "2025-01-01" && sp.get("to") === "2025-01-31", link);
   await ctx.close();
 }
 

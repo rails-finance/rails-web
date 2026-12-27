@@ -47,8 +47,15 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
-import { showNoteRows } from "./lib/market-notes.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import {
+  figureTabKeys,
+  openFigureTab,
+  openPaneTab,
+  paneBody,
+  standsPane,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const RATE_STEP_MIN_PP = 1;
@@ -220,6 +227,18 @@ function collapseRuns(steps) {
 
 const polarisUrl = (market, id) => `${BASE}/sepolia/polaris/${market}/${id}`;
 
+/** The pages whose whole list is drawn by way of Sync timeline. */
+const synced = new Set();
+/** A note stands by its row, and a long list draws only the rows near the
+ *  window: draw it whole before a note is read or pressed. */
+async function drawAll(page) {
+  if ((await drawWholeList(page)).synced) synced.add(page);
+}
+/** With Sync on the scroll chooses the event, so it goes off once a note is chosen. */
+async function letSyncGo(page) {
+  if (synced.delete(page)) await restoreNearRows(page, true);
+}
+
 async function open(context, url) {
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
@@ -230,7 +249,8 @@ async function open(context, url) {
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
-  await page.waitForTimeout(1200);
+  await standsPane(page);
+  await drawAll(page);
   return page;
 }
 
@@ -240,27 +260,35 @@ async function open(context, url) {
 // page carries.
 const RATE_STEP_SELECTOR = '[data-market-note^="rate-step:"]';
 
-/** Open every rate-step note's header, then its "(i) how this note was
- *  derived" panel — the stat grid mounts on the header click, the
- *  derivation prose (which names the PrimaryRateSet log) only on the
- *  disclosure click. Re-asserts the open state after each poll, since a
- *  pre-hydration click vanishes rather than replaying. */
-async function openNotesAndDerivations(page) {
-  const rows = page.locator(RATE_STEP_SELECTOR);
-  const n = await rows.count();
-  for (let i = 0; i < n; i += 1) {
-    const row = rows.nth(i);
-    await row.scrollIntoViewIfNeeded();
-    await row.getByRole("button", { expanded: false }).first().click();
-    await page.waitForTimeout(150);
-    const derivationTrigger = row.getByRole("button", { name: /what this note says/i });
-    if (await derivationTrigger.count()) {
-      await derivationTrigger.click();
-    }
+/** Choose a rate-step note and read what the pane then says of it: its figures
+ *  on Overview, and its explanation with the blocks it was read at. Null where
+ *  the row was never chosen or either part is missing. A press before
+ *  hydration is lost, so it presses until the row reads as chosen. */
+async function chosenNote(page, noteId) {
+  const row = page.locator(`[data-market-note="${noteId}"]`).first();
+  const chosen = async () =>
+    (await row.getAttribute("data-pane-selected", { timeout: 5000 }).catch(() => null)) != null;
+  await drawAll(page);
+  for (let i = 0; i < 6 && !(await chosen()); i += 1) {
+    await row.scrollIntoViewIfNeeded().catch(() => {});
+    await row
+      .locator(".pane-row-title")
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    await page.waitForTimeout(500);
   }
-  await page.waitForTimeout(300);
-  const openCount = await page.locator(`${RATE_STEP_SELECTOR}[data-market-note-open]`).count();
-  return n > 0 && openCount === n;
+  await letSyncGo(page);
+  if (!(await chosen()) || !(await openPaneTab(page, "figures"))) return null;
+  if ((await figureTabKeys(page)).includes("overview") && !(await openFigureTab(page, "overview"))) return null;
+  const said = [];
+  for (const part of ["figures", "explanation"]) {
+    const words = await paneBody(page, part, `note:${noteId}`)
+      .textContent({ timeout: 5000 })
+      .catch(() => null);
+    if (!words) return null;
+    said.push(words);
+  }
+  return said.join(" ").replace(/\s+/g, " ").trim();
 }
 
 console.log("Polaris primary-rate step market note — on the page\n");
@@ -370,8 +398,8 @@ const context = await browser.newContext({
   viewport: { width: 1440, height: 1400 },
   permissions: ["clipboard-read", "clipboard-write"],
 });
-// Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
-await showNoteRows(context);
+// A run of like events is one row beside the pane, and holds no event's id.
+await ungroupBesidePane(context);
 
 // ── 1. counts on each fixture page ──────────────────────────────────────────
 
@@ -443,21 +471,6 @@ for (const f of FIXTURES) {
 // is not on the row at rest.
 
 const page27 = await open(context, polarisUrl("usdp", "27"));
-/** Open one note row: a press before hydration is lost, so the header is
- *  pressed until the row carries `data-market-note-open`. */
-async function openNote(page, row) {
-  for (let i = 0; i < 6; i += 1) {
-    if ((await row.getAttribute("data-market-note-open").catch(() => null)) !== null) return true;
-    await row
-      .getByRole("button", { expanded: false })
-      .first()
-      .click({ timeout: 5000 })
-      .catch(() => {});
-    await page.waitForTimeout(500);
-  }
-  return (await row.getAttribute("data-market-note-open").catch(() => null)) !== null;
-}
-
 const rowText = async (page, noteId) =>
   ((await page.locator(`[data-market-note="${noteId}"]`).textContent()) ?? "").replace(/\s+/g, " ").trim();
 // `textContent` runs the elements together with no space between them, so the
@@ -505,13 +518,16 @@ check(
 // ── 3. open one note, and its derivation — the pinned PrimaryRateSet block
 //    and the interest figures ────────────────────────────────────────────
 
-const openedAll = await openNotesAndDerivations(page27);
-check("3. every note on usdp/27 opens, and stays open across the poll", openedAll);
-const openNoteA = await rowText(page27, want27[0].id);
+const openNoteB = await chosenNote(page27, want27[1].id);
+const openNoteA = await chosenNote(page27, want27[0].id);
 check(
-  "3a. the opened first note's stat grid states the rate before/after",
+  "3. each of usdp/27's two notes takes the pane when chosen, with its figures and its explanation",
+  openNoteA != null && openNoteB != null,
+);
+check(
+  "3a. the chosen first note's figures state the rate before/after",
   openNoteA != null && openNoteA.includes(ratePct(want27[0].rateA)) && openNoteA.includes(ratePct(want27[0].rateB)),
-  openNoteA ? openNoteA.slice(0, 200) : "note not found once opened",
+  openNoteA ? openNoteA.slice(0, 200) : "the pane did not draw the note",
 );
 check(
   '3b. the note\'s "Read at" line names the pinned PrimaryRateSet block (11,512,518)',
@@ -528,43 +544,43 @@ check(
     ? `wanted "${stableAmount(want27[0].interest.debt)}", "${stableAmount(want27[0].interest.before)}", "${stableAmount(want27[0].interest.after)}"`
     : "",
 );
-// Re-assert the open state after the poll above — a pre-hydration click is
-// lost, not replayed, so this is the guard against a false positive.
-const stillOpen = await page27.locator(`${RATE_STEP_SELECTOR}[data-market-note-open]`).count();
 check(
-  "3d. both rate-step notes are still open after reading them (no silent close)",
-  stillOpen === 2,
-  `${stillOpen} open`,
+  "3d. one note stands in the pane at a time: the first, chosen last, and not the second",
+  (await page27.locator(`${RATE_STEP_SELECTOR}[data-pane-selected]`).count()) === 1 &&
+    (await paneBody(page27, "figures", `note:${want27[1].id}`).count()) === 0,
 );
 check(
   "3e. the opened note states the move itself, signed, in POINTS — the figure the header no longer carries",
-  openNoteA.includes(pointsSigned(want27[0].deltaPp)),
+  openNoteA?.includes(pointsSigned(want27[0].deltaPp)) === true,
   `wanted "${pointsSigned(want27[0].deltaPp)}" in the panel`,
 );
 // The unit word, everywhere on the page at once: "pp" is finance's shorthand
-// and no reader outside it writes it (Miles, 2026-09-10). Every note is open
-// at this point, so this reads the panels and the derivation prose too.
+// and no reader outside it writes it (Miles, 2026-09-10). The pane holds the
+// first note here, and the second note's words were read above.
 // innerText, not textContent: the body's inline scripts carry the RSC payload,
 // where a chunk boundary can split "app/(app)" into "…a" + "pp)…".
 const bodyText = ((await page27.locator("body").innerText()) ?? "").replace(/\s+/g, " ");
 check(
   '3f. the word "pp" appears nowhere on the position page',
-  !/\bpp\b/i.test(bodyText),
-  bodyText.match(/.{0,60}\bpp\b.{0,60}/i)?.[0] ?? "",
+  openNoteB != null && !/\bpp\b/i.test(`${bodyText} ${openNoteB}`),
+  `${bodyText} ${openNoteB}`.match(/.{0,60}\bpp\b.{0,60}/i)?.[0] ?? "",
 );
 
-// ── 4. the markdown export — "Market notes: 2" and the row annotations ────
-// usdp/27 carries its 2 rate-step notes; the export's "Market notes:" line
-// counts every note.
+// ── 4. the markdown export — the note count and the row annotations ────
+// The export's "Market notes:" line counts the page's rate-step notes: the two
+// historical ones, and the live one where the market has moved since.
 
 const copyMarkdown = async (page) => {
   return copyPositionMarkdown(page);
 };
 const md = await copyMarkdown(page27);
+await drawAll(page27);
+const drawn27 = await page27.locator(RATE_STEP_SELECTOR).count();
+const saidNotes = Number(md.match(/\*\*Market notes:\*\*\s*(\d+)\b/)?.[1] ?? NaN);
 const tableRows = (m) => (m.match(/^\| \d+ \| /gm) ?? []).length;
 check(
-  '4. the markdown export states "Market notes: 2" and adds no row to the event table',
-  /\*\*Market notes:\*\*\s*2\b/.test(md) && tableRows(md) === fixtureNotes["usdp/27"].count,
+  `4. the markdown export's "Market notes" states the ${drawn27} the page draws, and adds no row to the event table`,
+  drawn27 >= want27.length && saidNotes === drawn27 && tableRows(md) === fixtureNotes["usdp/27"].count,
   `table rows ${tableRows(md)}, route says ${fixtureNotes["usdp/27"].count}; "Market notes" line ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "absent"}`,
 );
 const annotationCount = (md.match(/market note: the USDp market's primary rate was /g) ?? []).length;
@@ -624,10 +640,8 @@ for (const key of ["usdp/296"]) {
     `5b. ${key}'s note says it stands for ${run.steps} of the position's events, once opened`,
     await (async () => {
       if (historical.length !== 1) return false;
-      const row = page.locator(`[data-market-note="${historical[0]}"]`);
-      await openNote(page, row);
-      const opened = await rowText(page, historical[0]);
-      return opened.includes(`${run.steps} of the position's events`);
+      const opened = await chosenNote(page, historical[0]);
+      return opened != null && opened.includes(`${run.steps} of the position's events`);
     })(),
     `wanted "${run.steps} of the position's events" in the panel`,
   );
@@ -662,13 +676,7 @@ for (const key of ["usdp/296"]) {
   );
   let opened = "";
   if (allIds.length === 1) {
-    const row = page.locator(`[data-market-note="${allIds[0]}"]`);
-    await openNote(page, row);
-    // The blocks sit in the (i) since 2026-09-27.
-    const trigger = row.getByRole("button", { name: /what this note says/i });
-    if (await trigger.count()) await trigger.first().click();
-    await page.waitForTimeout(200);
-    opened = await rowText(page, allIds[0]);
+    opened = (await chosenNote(page, allIds[0])) ?? "";
   }
   check(
     `6b. opened, it states both rates, the move (${pointsSigned(CLOSED_FIXTURE.deltaPoints)}) and the blocks it was read at, and claims no merged touches`,
