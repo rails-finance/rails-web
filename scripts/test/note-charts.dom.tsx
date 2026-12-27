@@ -185,7 +185,8 @@ const t = {
    *  a read before that sets the new label against the old dates. */
   settled: async () => {
     let [seen, still] = ["", 0];
-    while (still < 10) {
+    for (let frame = 0; still < 10; frame++) {
+      if (frame === 600) throw new Error(`the chart was still moving after 600 frames: ${seen}`);
       await new Promise(requestAnimationFrame);
       const now = JSON.stringify([
         t.read(),
