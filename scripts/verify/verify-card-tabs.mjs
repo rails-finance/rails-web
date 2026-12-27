@@ -7,8 +7,8 @@
 // `data-card-tab-open`. Each card keeps its own tab; the Display preference
 // "Figures first" (`figuresFirst` in localStorage `timeline-display-v3`) is the
 // tab a card opens on. The event page draws no strip: the explanation (T3)
-// stands open above the sheet. This script proves, on a Polaris, a Basedollar
-// and a SparkLend card:
+// stands open above the sheet. This script proves, on a PWN and a Maple card,
+// which open in place:
 //
 //   a. an opened card draws the strip with exactly the two tabs, Explanation
 //      then Figures, open on Explanation (1280; and at 390, opened by a tap);
@@ -28,7 +28,7 @@
 //      the sheet; on Explanation the card holds no switch;
 //   h. at 390 the strip holds the switch on Figures too.
 //
-// On a Liquity V2 and an Ebisu Trove and an Aave V3 account the tabs are the
+// On a Liquity V2 and an Ebisu Trove, an Aave V3 and a SparkLend account the tabs are the
 // pane's beside the timeline (P), at 1280 and 390:
 //
 //   p. the strip under the pane's cards reads Chart, Figures, Redemptions (on a
@@ -39,7 +39,9 @@
 //      breakdown off and its explanation under it, Learn more inside; under
 //      each part the sheet stands with its breakdown on and the explanation
 //      hidden; on Chart the chart is in view and Figures is not. The pane
-//      draws no breakdown switch;
+//      draws no breakdown switch. At 390 the event view has one row, the
+//      event's tabs and then Redemptions and Map, and the chart stands over it
+//      whichever is chosen;
 //   q. selecting another event keeps both tabs and shows that event's sheet.
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
@@ -50,16 +52,19 @@ import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
 import { figureTabWords, openFigureTab, openPaneTab, paneBody, paneReadLands, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
 
+/** The families whose cards open in place and whose events have a page of
+ *  their own (lib/shared/event-landing.ts names the others), each with a
+ *  sheet. The first has the two events `b` opens. */
 const SUBJECTS = [
   {
-    name: "Polaris usdp/166",
-    path: "/sepolia/polaris/usdp/166",
-    id: "cdp_updated:0x4a7513ae28ac742b88cc9a88e4a6ddce7ab815da3dc7f4893582824252e37233:307",
+    name: "PWN loan 20",
+    path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
+    id: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
   },
   {
-    name: "Basedollar wstETH …500874",
-    path: "/base/basedollar/wstETH/35503968854505941585891917177059866138830265432583817156640567483056892500874",
-    id: "0x81c3c97a12ae9b68adfa808ef542f7cfb157f5fd0890e7eb37b21336e5e0f757-2",
+    name: "Maple 0xd2f8…aa97",
+    path: "/ethereum/maple/0xd2f8d420b06328b50b3593da1a60f362053aaa97",
+    id: "request:83c49c5687101aed6a0a1494933bb2ba8e0c85bc8d5ecabc144491332b6ee471:5",
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
@@ -102,8 +107,8 @@ const PART_OF = { Collateral: "collateral", Debt: "debt", "Risk and limits": "ri
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
 const SHEET = "[data-sheet]";
-const landing = (s) => `${s.path}?at=${encodeURIComponent(s.id)}`;
-const eventPage = (s) => `${s.path}/event/${encodeURIComponent(s.id)}`;
+const landing = (s) => `${s.path}${s.path.includes("?") ? "&" : "?"}at=${encodeURIComponent(s.id)}`;
+const eventPage = (s) => s.path.replace(/(\?|$)/, `/event/${encodeURIComponent(s.id)}$1`);
 const rowSel = (id) => `[data-event-id="${id}"]`;
 
 let checked = 0;
@@ -118,7 +123,7 @@ function check(name, ok, detail = "") {
 // A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
 const shown = (s) => shownRoute(s.path);
 for (const s of SUBJECTS.filter((s) => !shown(s)))
-  notChecked(`${s.name}: a fork's card opened in place (a, c, e, f, g) and its event page (d)`);
+  notChecked(`${s.name}: a card opened in place (a, c, e, f, g) and its event page (d)`);
 
 const browser = await chromium.launch();
 
@@ -452,7 +457,9 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     page.evaluate(
       ([id, learnMore, sheet]) => {
         const pane = document.querySelector("[data-event-pane]");
-        const list = document.querySelector('[data-pane-head] [role="tablist"]');
+        const list =
+          document.querySelector('[data-pane-head] [role="tablist"]') ??
+          pane.querySelector('[role="tablist"][aria-label="Figures"]');
         const cards = [...pane.querySelectorAll("[data-swipe-card]")].filter((c) => !c.closest("[inert]"));
         const shown = (e) => {
           const r = e.getBoundingClientRect();
@@ -502,8 +509,19 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
       [id, LEARN_MORE, SHEET],
     );
   const TABS = s.tabs;
+  const phone = width < 768;
   const tabsOk = (r, open) => {
     const words = r.tabs.map((t) => t.text);
+    if (phone) {
+      const row = [...s.figureTabs, ...TABS.filter((t) => t !== "Chart" && t !== "Figures")];
+      return (
+        (words.join() === row.join() || (s.map === true && words.join() === [...row, "Map"].join())) &&
+        // The event view reads "chart" and "figures" alike: both stand in it.
+        ["chart", "figures"].includes(r.open) &&
+        r.chart &&
+        r.tabs.filter((t) => t.selected === "true").length === 1
+      );
+    }
     return (
       (words.join() === TABS.join() || (s.map === true && words.join() === [...TABS, "Map"].join())) &&
       r.open === open &&
@@ -524,7 +542,7 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
   const second = await figureTabWords(page);
   const want = s.figureTabs;
   check(
-    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${want.join(", ")}, with a headline for each side`,
+    `p. ${s.name} @${width}: the pane's tabs read ${phone ? `${want.join(", ")}, then the page's others, under the chart` : `${TABS.join(", ")}, Figures chosen, and under it ${want.join(", ")}`}, with a headline for each side`,
     !!over &&
       tabsOk(over, "figures") &&
       over.figure === "overview" &&
@@ -563,13 +581,16 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
       said(r),
     );
   }
-  await openPaneTab(page, "chart");
-  const chart = await readPane(s.id).catch(() => null);
-  check(
-    `p. ${s.name} @${width}: on Chart the chart is in view, the figures and the explanation are not`,
-    !!chart && tabsOk(chart, "chart") && chart.chart && !chart.sheetShown && !chart.why,
-    said(chart),
-  );
+  // At 390 the chart has no tab: `tabsOk` reads it over the row.
+  if (!phone) {
+    await openPaneTab(page, "chart");
+    const chart = await readPane(s.id).catch(() => null);
+    check(
+      `p. ${s.name} @${width}: on Chart the chart is in view, the figures and the explanation are not`,
+      !!chart && tabsOk(chart, "chart") && chart.chart && !chart.sheetShown && !chart.why,
+      said(chart),
+    );
+  }
   await openPaneTab(page, "figures");
   await openFigureTab(page, "debt");
   const other = await page
@@ -599,7 +620,6 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
 }
 
 // ── d: the event page stands the explanation above the sheet, no strip ───
-// Subjects whose events have a page of their own (lib/shared/event-landing.ts).
 for (const s of SUBJECTS.slice(0, 2).filter(shown)) {
   const { ctx, page, errors } = await open(1280, eventPage(s));
   await page

@@ -70,10 +70,12 @@ const SECRET_KEY = "VERCEL_AUTOMATION_BYPASS_SECRET";
 const HEADER = "x-vercel-protection-bypass";
 
 /** This project's hosts: the only ones the secret is sent to. rails.finance
- *  and its subdomains, and the project aliases rails-web.vercel.app and
- *  rails-web-onboarding.vercel.app. A deployment's own vercel.app URL is not
- *  one: another account can name a project to match its pattern. */
-const OWN_HOST = /(^|\.)rails\.finance$|^rails-web(-onboarding)?\.vercel\.app$/;
+ *  and its subdomains, the project aliases rails-web.vercel.app and
+ *  rails-web-onboarding.vercel.app, and the `preview` branch's alias by its
+ *  full name, which preview's share images are addressed to. A deployment's own
+ *  vercel.app URL is not one: another account can name a project to match its
+ *  pattern. The branch's alias comes off this list if the branch is deleted. */
+const OWN_HOST = /(^|\.)rails\.finance$|^rails-web(-onboarding|-git-preview-team-rails)?\.vercel\.app$/;
 
 /** True when `url` (a string, URL, or anything with a hostname) is one of our hosts. */
 export function isOwnHost(url) {

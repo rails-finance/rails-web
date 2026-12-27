@@ -45,8 +45,10 @@ const WIDTHS = (process.env.WIDTHS ?? "1280,390").split(",").map(Number);
 
 const SHARED = ["T1", "T2", "T2.1", "T3", "T4", "T5", "T6"];
 /** T4's selector (scripts/anatomy-shots.mjs FALLBACKS), plus the code where a
- *  family passes `anatomy` to its LearnMore. */
-const T4_SELECTOR = '[data-anatomy~="T4"], [data-anatomy~="T6"] button[aria-label^="Learn more"]';
+ *  family passes `anatomy` to its LearnMore, and the "?" at the right of the
+ *  explanation in a pane. */
+const T4_SELECTOR =
+  '[data-anatomy~="T4"], [data-anatomy~="T6"] button[aria-label^="Learn more"], [data-event-explanation] button[aria-label^="Learn more"]';
 
 // ── The positions ────────────────────────────────────────────────────────────
 // `path` is the position; `listing` + `rowHref` pick the first position the
@@ -143,6 +145,7 @@ const IN_PANE = {
   T2: "a row opens no card in place: its figures are the pane's Figures tab (Z3.1)",
   "T2.1": NO_LEDGER_SHEET,
   T5: "a row opens no card in place, so it has no chevron: a press selects it",
+  T6: 'the pane\'s explanation has its "?" at its right, and no foot',
 };
 const NA = {
   "liquity-v2": IN_PANE,
@@ -162,6 +165,7 @@ const NA = {
   makerdao: IN_PANE,
   fluid: IN_PANE,
   fx: IN_PANE,
+  polaris: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
@@ -178,9 +182,10 @@ const NA = {
 
 /** The families whose page has a pane beside its timeline, and the codes it
  *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
- *  foot, Z3.5 the event's name over its card, Z4 a row's title, under 768px
- *  Z3.3, the sheet's handle, and on every family but those of ONE_FIGURES_TAB
- *  Z3.4, the tabs under Figures. */
+ *  foot, Z3.5 the event's name over its card, Z4 a row's title, and on every
+ *  family but those of ONE_FIGURES_TAB Z3.4, the tabs under Figures. Under
+ *  768px the event view (Z3.6, its head Z3.6.1 and foot bar Z3.6.2) stands in
+ *  place of the pane and its tabs, with Z3.3, the panel at the foot. */
 const PANE_FAMILIES = new Set([
   "liquity-v2",
   "liquity-v1",
@@ -200,6 +205,7 @@ const PANE_FAMILIES = new Set([
   "dolomite",
   "fx",
   "alchemix-v3",
+  "polaris",
 ]);
 /** A pinned position whose first row draws cells and no sheet, and the label
  *  of one: Frankencoin's is a Challenge Started row. */
@@ -207,8 +213,8 @@ const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
 /** Families whose Figures has no second row of tabs (lib/shared/figure-tabs.ts). */
 const ONE_FIGURES_TAB = new Set(["sky-savings"]);
 const paneCodes = (width, family) => [
-  ...["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z3.5", "Z4"],
-  ...(width < 768 ? ["Z3.3"] : []),
+  ...["Z1", "Z2", "Z3.2", "Z3.5", "Z4"],
+  ...(width < 768 ? ["Z3.3", "Z3.6", "Z3.6.1", "Z3.6.2"] : ["Z3", "Z3.1"]),
   ...(!ONE_FIGURES_TAB.has(family) ? ["Z3.4"] : []),
 ];
 

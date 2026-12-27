@@ -24,7 +24,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
-import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
+import { marketNoteCount, openedNote, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -100,16 +100,6 @@ async function open(url, waitForNoteMs = 15000) {
   return page;
 }
 
-async function openNote(row) {
-  await row.scrollIntoViewIfNeeded();
-  await row.getByRole("button", { expanded: false }).first().click();
-  await row.page().waitForTimeout(250);
-  const trig = row.getByRole("button", { name: /what this note says/i });
-  if (await trig.count()) await trig.click();
-  await row.page().waitForTimeout(200);
-  return (await row.innerText()).replace(/\s+/g, " ");
-}
-
 // ── 1. usdp/8 — the live rate note in the head slot ─────────────────────────
 
 const chain8 = await api("/api/chain/polaris/position?market=usdp&id=8");
@@ -142,7 +132,7 @@ check(
 );
 
 const rateRow8 = page8.locator('[data-market-note="rate-step:usdp:11610231-head"]');
-const rateText8 = await openNote(rateRow8.first());
+const rateText8 = await openedNote(rateRow8.first());
 
 // Fresh read, right before the assertion — the live end is never pinned. It
 // is the independent cross-check (2c below proves the page's figure
@@ -276,9 +266,9 @@ check(
 check(
   `9b. the export's PSM line counts the page's gap rows, ${PSM_GAP_COUNT_8}`,
   PSM_GAP_COUNT_8 === 0
-    ? !md8.includes("PSM trades between touches")
-    : new RegExp(`\\*\\*PSM trades between touches:\\*\\*\\s*${PSM_GAP_COUNT_8}\\b`).test(md8),
-  md8.match(/\*\*PSM trades between touches:\*\*[^\n]*/)?.[0] ?? "absent",
+    ? !md8.includes("PSM trades between events")
+    : new RegExp(`\\*\\*PSM trades between events:\\*\\*\\s*${PSM_GAP_COUNT_8}\\b`).test(md8),
+  md8.match(/\*\*PSM trades between events:\*\*[^\n]*/)?.[0] ?? "absent",
 );
 check(
   "9c. the export's Market notes section carries the rate live sentence",
