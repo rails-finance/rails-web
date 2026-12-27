@@ -10,6 +10,7 @@
 // event and says so. A page opened from a fixture is handed its live read and
 // makes no read.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { useReportPositionRead } from "@/components/shared/position-read";
@@ -77,6 +78,7 @@ function withLiquidation(v: PolarisPositionView, events: BaseActivityEvent[]): P
 
 export function usePolarisCdp(seed: PolarisCdpSeed) {
   const { market, cdpId, fixtureChain, fixtureNow } = seed;
+  const deployment = usePolarisDeployment();
   const fixture = usePageFixture() != null;
   const stable = POLARIS_MARKET_CONFIG[market].stable.symbol;
 
@@ -94,9 +96,9 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
   const retry = useCallback(() => setTries((n) => n + 1), []);
 
   const { chain, settled: chainSettled } = useLivePosition<PolarisChainResponse>({
-    position: `${market}:${cdpId}`,
+    position: `${deployment.apiId}:${market}:${cdpId}`,
     fixture: fixture ? (fixtureChain ?? null) : undefined,
-    read: () => fetchPolarisChainPosition({ market, cdpId }),
+    read: () => fetchPolarisChainPosition(deployment, { market, cdpId }),
   });
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // The wait ended before the read did, and the read has landed since.
@@ -108,8 +110,8 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
     let cancelled = false;
     (async () => {
       const got = await readTailLegs(need.current, {
-        positions: () => fetchPolarisPositionSummary(market, cdpId),
-        timeline: () => fetchPolarisTimeline(market, cdpId),
+        positions: () => fetchPolarisPositionSummary(deployment, market, cdpId),
+        timeline: () => fetchPolarisTimeline(deployment, market, cdpId),
       });
       if (cancelled) return;
       need.current = got.failed;
@@ -127,7 +129,7 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
     return () => {
       cancelled = true;
     };
-  }, [fixture, market, cdpId, tries]);
+  }, [fixture, deployment, market, cdpId, tries]);
 
   const view = useMemo<PolarisPositionView | null>(() => {
     if (chain) {
@@ -185,7 +187,7 @@ export function usePolarisCdp(seed: PolarisCdpSeed) {
   );
   // The rate now against the last event's, on an open CDP.
   const liveNotes = useMemo<MarketNote[]>(() => {
-    if (!chain?.isOpen || !chain.price) return [];
+    if (!chain?.isOpen || !chain.price || chain.primaryRate == null) return [];
     const note = liveRateStepNote(tl.sortedEvents, rateKey, {
       rate: chain.primaryRate,
       block: chain.blockNumber,

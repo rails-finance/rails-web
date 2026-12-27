@@ -217,8 +217,8 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1600
 // ═══ POLARIS ═══════════════════════════════════════════════════════════════
 console.log("── Polaris ──────────────────────────────────────────────────────");
 
-const boardBefore = await api("/api/chain/polaris/markets");
-const wallet = await api(`/api/polaris/positions?wallet=${POLARIS_WALLET}&limit=50`);
+const boardBefore = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+const wallet = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${POLARIS_WALLET}&limit=50`);
 const pRows = wallet.data ?? [];
 const pTotal = wallet.pagination?.total ?? 0;
 check(
@@ -267,7 +267,7 @@ info(
 {
   const page = await openListing(context, `${BASE}/sepolia/polaris?q=${POLARIS_WALLET}`);
   const strip = await readStrip(page);
-  const boardAfter = await api("/api/chain/polaris/markets");
+  const boardAfter = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
 
   if (!check("P2. the wallet view draws the strip", strip != null, JSON.stringify(strip))) {
     await page.close();
@@ -608,6 +608,7 @@ export async function resolve(spec, ctx, next) {
 }
 \`;
 register("data:text/javascript," + encodeURIComponent(hook));
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisHolderStrip } = await import(ROOT + "lib/polaris/holder-strip.ts");
 const { liquityV2HolderStrip } = await import(ROOT + "lib/liquity-v2/holder-strip.ts");
 
@@ -629,8 +630,8 @@ const board = {
 };
 const pRows = [row("usdp", "1", "open", 10, 30000), row("goldp", "2", "open", 2, 5), row("usdp", "3", "closed", 0, 0)];
 // The wallet the search names is an argument (lib/polaris/holder-strip.ts).
-const polaris = polarisHolderStrip(pRows, 3, board, 20, 0, "0x1");
-const polarisTruncated = polarisHolderStrip(pRows, 21, board, 20, 0, "0x1");
+const polaris = polarisHolderStrip(POLARIS_2026_08, pRows, 3, board, 20, 0, "0x1");
+const polarisTruncated = polarisHolderStrip(POLARIS_2026_08, pRows, 21, board, 20, 0, "0x1");
 
 const trove = (id, ct, coll, debt) => ({
   id, collateralType: ct, status: "open", isZombie: false,

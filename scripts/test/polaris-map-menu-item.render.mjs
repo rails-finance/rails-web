@@ -2,7 +2,7 @@
 // are .tsx and import through `@/`): each Polaris card's ⋮ rows, with and
 // without the header's wallet (ui-jobs 942), printed as JSON.
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { POLARIS_2026_08, renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { CdpMenuRows } from "@/components/protocol/polaris/polaris-position-card";
 import { LoanMenuRows } from "@/components/protocol/polaris/polaris-loan-card";
 import { DepositMenuRows } from "@/components/protocol/polaris/polaris-deposit-card";
@@ -23,9 +23,9 @@ process.stdout.write(
     // The address menu's Polaris rows (H13.6; ui-jobs 944): a position page,
     // the pETH account page and the map page.
     ownerRows: {
-      position: polarisOwnerMenuItems(W)?.map((i) => [i.key, i.href]),
-      peth: polarisOwnerMenuItems(W, undefined, false)?.map((i) => [i.key, i.href]),
-      map: polarisOwnerMenuItems(W, undefined, true, false)?.map((i) => [i.key, i.href]),
+      position: polarisOwnerMenuItems(POLARIS_2026_08, W)?.map((i) => [i.key, i.href]),
+      peth: polarisOwnerMenuItems(POLARIS_2026_08, W, undefined, false)?.map((i) => [i.key, i.href]),
+      map: polarisOwnerMenuItems(POLARIS_2026_08, W, undefined, true, false)?.map((i) => [i.key, i.href]),
     },
   }),
 );

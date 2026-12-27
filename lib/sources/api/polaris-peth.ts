@@ -390,7 +390,7 @@ export const POLARIS_PETH_PARAMS = ["limit", "offset"] as const;
  *  is past the pages read. */
 const TX_RE = /^0x[0-9a-fA-F]{64}$/;
 
-export function polarisPethQuery(params: URLSearchParams | Record<string, string | undefined>): string {
+export function polarisPethQuery(params: URLSearchParams | Record<string, string | undefined>): URLSearchParams {
   const get = (k: string) => (params instanceof URLSearchParams ? params.get(k) : params[k]);
   const qs = new URLSearchParams();
   for (const k of POLARIS_PETH_PARAMS) {
@@ -400,7 +400,7 @@ export function polarisPethQuery(params: URLSearchParams | Record<string, string
   const tx = get("tx");
   if (tx != null && TX_RE.test(tx)) qs.set("tx", tx.toLowerCase());
   qs.set(PETH_SHAPE_FLAG.name, PETH_SHAPE_FLAG.value);
-  return qs.toString();
+  return qs;
 }
 
 /** A read that reached the backend and came back not-ok. A 400 carries the
@@ -435,21 +435,4 @@ export function pethErrorBody(body: unknown): { reason: string | null; code: str
     (typeof details?.code === "string" && details.code) ||
     null;
   return { reason, code };
-}
-
-/** One read of the route: through the proxy from the browser (`baseUrl`
- *  absent), or the box from a server render. */
-export async function readPolarisPeth(
-  address: string,
-  params: Record<string, string | undefined>,
-  opts: { baseUrl?: string; headers?: HeadersInit; signal?: AbortSignal } = {},
-): Promise<PolarisPethResponse> {
-  const qs = polarisPethQuery(params);
-  const url = `${opts.baseUrl ?? ""}/api/polaris/peth/${address}${qs ? `?${qs}` : ""}`;
-  const res = await fetch(url, { cache: "no-store", headers: opts.headers, signal: opts.signal });
-  if (!res.ok) {
-    const { reason, code } = pethErrorBody(await res.json().catch(() => null));
-    throw new PolarisPethHttpError(res.status, res.statusText, reason, code);
-  }
-  return (await res.json()) as PolarisPethResponse;
 }

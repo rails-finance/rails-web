@@ -32,6 +32,7 @@
 // read with dollars (`storedSubtotal`);
 // a section mixing stored and head figures states none (rule 743).
 
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { isPolarisProtocolAddress } from "@/lib/polaris/asset-catalog";
 import type { HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
@@ -617,9 +618,9 @@ export function walletSections(
     if (slug === "polaris" && opts.address && !isPolarisProtocolAddress(opts.address))
       band = {
         ...band,
-        accountLink: { href: polarisPethAccountHref(opts.address), label: "pETH account" },
+        accountLink: { href: polarisPethAccountHref(POLARIS_2026_08, opts.address), label: "pETH account" },
         // The map of how the wallet used Polaris (ui-jobs 931).
-        mapLink: { href: polarisMapHref(opts.address), label: "Polaris map" },
+        mapLink: { href: polarisMapHref(POLARIS_2026_08, opts.address), label: "Polaris map" },
       };
     sections.push({
       slug,

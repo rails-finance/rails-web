@@ -10,6 +10,8 @@
 // went to or came from (T10.1·polaris; ui-jobs 872). A valuation is labelled
 // as one and is never added into ETH out.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import Link from "next/link";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
@@ -105,11 +107,12 @@ function amountCell(
  *  block explorer (↗), with the T3 line's text, or with `direction` the words
  *  for one line's amount. Null where the row has none. */
 function pethPlaceLinkOf(
+  d: PolarisDeployment,
   row: PethLedgerRow,
   direction?: "in" | "out",
 ): { href: string; tip: string; words: string; external: boolean } | null {
   const p = row.place;
-  const to = p ? pethPlaceHref(p) : null;
+  const to = p ? pethPlaceHref(d, p) : null;
   if (!p || !to) return null;
   const words = pethPlaceWords(row, p, PETH_PLACE_NAMES, direction);
   return { ...to, words, tip: `${words} ${to.external ? "↗" : "→"}` };
@@ -119,7 +122,7 @@ function pethPlaceLinkOf(
  *  Rails is a LinkedValue (anatomy L14) whose tooltip is "View on Etherscan
  *  ↗"; a Rails page's line names the page and takes none. */
 export function PlaceLine({ row }: { row: PethLedgerRow }) {
-  const to = pethPlaceLinkOf(row);
+  const to = pethPlaceLinkOf(usePolarisDeployment(), row);
   if (!to) return null;
   const address = row.place?.address;
   return (
@@ -144,7 +147,7 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
 /** The row's spine: each token the address's lines moved, one row per token
  *  and direction, toward the wallet (left) or away from it (right). A Swap router trade's
  *  ETH or swap leg draws on its side; its change draws none (pethRowLines). */
-export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
+export function pethSpineTokens(d: PolarisDeployment, row: PethLedgerRow): SpineTokenRow[] {
   const lines = pethRowLines(row);
   const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
   // Keyed by token address, symbol (native ETH wears WETH's address) and
@@ -171,7 +174,7 @@ export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
       }),
   );
   return [...byToken.entries()].map(([k, t]): SpineTokenRow => {
-    const place = primary.has(k) ? pethPlaceLinkOf(row, t.dir) : null;
+    const place = primary.has(k) ? pethPlaceLinkOf(d, row, t.dir) : null;
     const amountLink = pethSpineAmountLink(place);
     return {
       symbol: t.symbol,
@@ -222,7 +225,7 @@ export function PolarisPethEventCard({
   const fee = big(row.curve_fee_raw);
   const v = row.valuation;
 
-  const tokens = pethSpineTokens(row);
+  const tokens = pethSpineTokens(usePolarisDeployment(), row);
   const lineCells = pethLineCells(row);
 
   const cells: EventCellSpec[] = [

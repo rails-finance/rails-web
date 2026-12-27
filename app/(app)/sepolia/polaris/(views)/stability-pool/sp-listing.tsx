@@ -6,6 +6,7 @@
 // search draws the wallet's CDPs and Floor Loans under the rows and counts
 // them in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
@@ -16,7 +17,8 @@ import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/s
 import { usePolarisMarkets } from "@/hooks/usePolarisMarkets";
 import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
 import {
-  POLARIS_LOANS,
+  POLARIS_LOAN_KIND,
+  polarisLoanKind,
   polarisCdpKind,
   polarisDepositKey,
   polarisDepositListingCard,
@@ -28,7 +30,7 @@ import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { polarisDepositHref, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisDepositHref } from "@/lib/polaris/routes";
 import {
   DEPOSIT_LIST_DEFAULTS,
   depositListDimensions,
@@ -54,11 +56,15 @@ export function SpListing(props: {
       })),
     [],
   );
+  const deployment = usePolarisDeployment();
   const { markets, settled } = usePolarisMarkets();
-  const otherKinds = useMemo(() => [polarisCdpKind(markets, !settled), POLARIS_LOANS], [markets, settled]);
+  const otherKinds = useMemo(
+    () => [polarisCdpKind(deployment, markets, !settled), polarisLoanKind(deployment)],
+    [deployment, markets, settled],
+  );
   const { wallet, reads } = useHolderKinds(otherKinds, readListQuery(useUrlSearchParams(props.initialSearch ?? "")));
   const cdps = reads.cdp;
-  const loans = reads[POLARIS_LOANS.id];
+  const loans = reads[POLARIS_LOAN_KIND];
 
   // The strip states the wallet: the search names a holder, no pill narrows
   // the rows, the board has landed (the CDPs' legs are priced at it), and the
@@ -70,6 +76,7 @@ export function SpListing(props: {
     return (
       <HolderStrip
         {...polarisHolderStrip(
+          deployment,
           c?.rows ?? [],
           c?.total ?? 0,
           markets,
@@ -93,7 +100,7 @@ export function SpListing(props: {
       }}
       title="Polaris Earn Pool deposits"
       noun="Deposits"
-      basePath={POLARIS_SP_PATH}
+      basePath={polarisPaths(deployment).deposits}
       identity={<RailHeader session="polaris" venue="subPage" stamp />}
       titleHidden
       countLine={depositCountLine}
@@ -101,14 +108,14 @@ export function SpListing(props: {
       sortOptions={depositSortOptions}
       searchPlaceholder="Address, ENS, or deposit number (usdp:40)"
       renderCard={polarisDepositListingCard}
-      hrefFor={(r) => polarisDepositHref(r.market, r.token_id)}
+      hrefFor={(r) => polarisDepositHref(deployment, r.market, r.token_id)}
       keyFor={polarisDepositKey}
       strategy={serverStrategy<PolarisDepositRow, PolarisDepositFilters>({
         dimensions: depositListDimensions(marketOptions),
         itemsPerPage: SP_LOAN_ITEMS_PER_PAGE,
-        fetchPage: (f, page) => fetchDepositPage(f, page),
+        fetchPage: (f, page) => fetchDepositPage(deployment, f, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (f) => fetchDepositPage(f, 1, { limit: 1 }).then((r) => r.total),
+        countDraft: (f) => fetchDepositPage(deployment, f, 1, { limit: 1 }).then((r) => r.total),
       })}
       renderAbove={({ items, total, filters }) => holderStrip(items, total, filters)}
       renderBelow={() => <HolderKinds kinds={otherKinds} reads={reads} wallet={wallet} />}

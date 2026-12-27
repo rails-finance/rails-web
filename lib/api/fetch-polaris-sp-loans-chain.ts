@@ -3,6 +3,8 @@
 // lib/sources/chain/polaris-loan.ts). Raw integer strings beside the block
 // they were read at; the pages scale them.
 
+import { polarisChainUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
 
 export interface PolarisDepositChain {
@@ -56,8 +58,8 @@ async function read<T>(url: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const fetchPolarisDepositChain = (market: PolarisMarket, tokenId: string) =>
-  read<PolarisDepositChain>(`/api/chain/polaris/stability-pool?market=${market}&id=${tokenId}`);
+export const fetchPolarisDepositChain = (d: PolarisDeployment, market: PolarisMarket, tokenId: string) =>
+  read<PolarisDepositChain>(polarisChainUrl(d, "stability-pool", { market, id: tokenId }));
 
-export const fetchPolarisLoanChain = (loanId: string) =>
-  read<PolarisLoanChain>(`/api/chain/polaris/reserve-loan?id=${loanId}`);
+export const fetchPolarisLoanChain = (d: PolarisDeployment, loanId: string) =>
+  read<PolarisLoanChain>(polarisChainUrl(d, "reserve-loan", { id: loanId }));

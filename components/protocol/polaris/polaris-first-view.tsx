@@ -92,6 +92,8 @@ const FIGURES = [
 
 const whole = (f: number) => `${Math.round(f * 100)}%`;
 const pct2 = (f: number) => `${(f * 100).toFixed(2)}%`;
+/** A figure of the live read, or the dash where its call failed. */
+const orDash = (f: number | null, text: (f: number) => string) => (f == null ? "—" : text(f));
 const signed = (n: number, unit: string) => `${n < 0 ? "−" : "+"}${formatCompact(Math.abs(n))} ${unit}`;
 
 /** An amount as the summary says it; the headline above carries the receipt. */
@@ -192,11 +194,10 @@ export function PolarisFirstView({
   const open = v.status === "open";
   const live = open ? chain : null;
   // The page stands on the last event: the live read ended without an answer.
+  const feed = live?.price?.pethInDebt ?? null;
   const unread = open && chain == null && chainSettled;
   const owed = live ? polarisDebtOwed(v.debt) : 0;
-  const line = live
-    ? polarisLiquidationLine({ icr: live.icr, mcr: live.mcr, pethInDebt: live.price?.pethInDebt ?? null })
-    : null;
+  const line = live ? polarisLiquidationLine({ icr: live.icr, mcr: live.mcr, pethInDebt: feed }) : null;
   const minimum = live && line?.state !== "other-minimum" ? live.mcr : null;
   const marketName = `${stable} market`;
 
@@ -222,7 +223,7 @@ export function PolarisFirstView({
     if (f.pending) return f;
     const none = (tip: string): FirstViewFigure => ({ label: f.label, value: "—", tip });
     const missing = f.value === "—" || f.unavailable;
-    const why = unread ? W.unread : live && !live.price ? W.noPrice : W.unread;
+    const why = unread ? W.unread : live && feed == null ? W.noPrice : W.unread;
     switch (f.label) {
       case ratioLabel("cdp"):
         return missing
@@ -242,13 +243,17 @@ export function PolarisFirstView({
                 : {}),
             };
       case W.rate:
-        if (missing || !live) return none(W.unread);
+        if (missing || !live || live.interestRate == null) return none(W.unread);
         return {
           ...f,
           tip: live.recordedDebt > 0 ? W.rateTip : W.rateNoneTip,
           tipFigures: [
-            { label: W.primaryRate, value: pct2(live.primaryRate), info: liveRateProv("primary", market) },
-            { label: W.secondaryRate, value: pct2(live.secondaryRate), info: liveRateProv("secondary", market) },
+            { label: W.primaryRate, value: orDash(live.primaryRate, pct2), info: liveRateProv("primary", market) },
+            {
+              label: W.secondaryRate,
+              value: orDash(live.secondaryRate, pct2),
+              info: liveRateProv("secondary", market),
+            },
             ...(live.recordedDebt > 0
               ? [
                   {
@@ -260,13 +265,13 @@ export function PolarisFirstView({
               : []),
             {
               label: W.reserveToDebt,
-              value: `${(live.reserveToDebtRatio * 100).toFixed(1)}%`,
+              value: orDash(live.reserveToDebtRatio, (f) => `${(f * 100).toFixed(1)}%`),
               info: liveReserveRatioProv(market),
             },
           ],
         };
       case W.drop: {
-        if (!live || !line || line.state === "none") return none(why);
+        if (!live || live.mcr == null || !line || line.state === "none") return none(why);
         if (line.state === "other-minimum")
           return none(W.dropOtherTip(pct2(line.mcr), whole(POLARIS_LIQUIDATION_RATIO)));
         if (line.state === "past")
@@ -274,14 +279,14 @@ export function PolarisFirstView({
         const read = {
           icr: live.icr as number,
           mcr: live.mcr,
-          pethInDebt: live.price?.pethInDebt ?? null,
+          pethInDebt: feed,
           block: live.blockNumber,
         };
         return {
           label: f.label,
           value: <Prov info={liquidationDropProv("drop", market, read)}>{fallText(line.drop)}</Prov>,
           tip: W.dropTip(whole(live.mcr)),
-          ...(line.priceAt != null && live.price
+          ...(line.priceAt != null && live.price && feed != null
             ? {
                 tipFigures: [
                   {
@@ -291,7 +296,7 @@ export function PolarisFirstView({
                   },
                   {
                     label: W.priceNow,
-                    value: `${formatPethPrice(live.price.pethInDebt)} ${stable}`,
+                    value: `${formatPethPrice(feed)} ${stable}`,
                     info: livePethInDebtProv(market, false, live.blockNumber, live.price.xauState, live.price.ethState),
                   },
                   ...(then
@@ -313,12 +318,12 @@ export function PolarisFirstView({
       }
       case W.equity: {
         const worth =
-          live?.price && !missing
+          live && feed != null && !missing
             ? polarisEquity({
                 market,
                 coll: live.entireColl,
                 debt: live.entireDebt,
-                pethInDebt: live.price.pethInDebt,
+                pethInDebt: feed,
                 block: live.blockNumber,
               })
             : null;
@@ -336,12 +341,12 @@ export function PolarisFirstView({
                         info: moves.info.total,
                       },
                       { label: W.fromPrice, value: signed(moves.feed, stable), info: moves.info.feed },
-                      ...(moves.legs.length > 0 && live?.price
+                      ...(moves.legs.length > 0 && live && feed != null
                         ? [
                             {
                               label: W.fromBuiltUp,
                               value: signed(moves.protocol, stable),
-                              info: livePendingToSettleProv(market, live, live.price.pethInDebt),
+                              info: livePendingToSettleProv(market, live, feed),
                               echo: true,
                             },
                           ]
@@ -354,7 +359,7 @@ export function PolarisFirstView({
       }
       case W.pending:
         return missing
-          ? none(live ? (live.price ? W.pendingNone : W.noPrice) : W.unread)
+          ? none(live ? (feed != null ? W.pendingNone : W.noPrice) : W.unread)
           : {
               ...f,
               tip: W.pendingTip(stable),

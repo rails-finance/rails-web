@@ -12,7 +12,8 @@
 // decimals. Nothing here scales them: lib/polaris/sp-loan-math.ts and
 // lib/polaris/sp-loan-flow-timelines.ts do, from the raw strings.
 
-import { POLARIS_DEPLOYMENT_ID } from "@/lib/polaris/asset-catalog";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { ofPolarisDeployment, polarisApiUrl } from "@/lib/polaris/reads";
 
 /** One deposit: the carry with its newest head row over it. */
 export interface PolarisDepositRow {
@@ -268,20 +269,18 @@ export const POLARIS_SP_LOAN_ROUTES = {
 
 export type PolarisSpLoanRoute = keyof typeof POLARIS_SP_LOAN_ROUTES;
 
-/** The query a route is read with: the allowlisted params that are set, and
- *  the catalog's deployment. */
+/** The query a route is read with: the allowlisted params that are set. */
 export function polarisSpLoanQuery(
   route: PolarisSpLoanRoute,
   params: URLSearchParams | Record<string, string | undefined>,
-): string {
+): URLSearchParams {
   const get = (k: string) => (params instanceof URLSearchParams ? params.get(k) : params[k]);
   const qs = new URLSearchParams();
   for (const k of POLARIS_SP_LOAN_ROUTES[route]) {
     const v = get(k);
     if (v != null && v !== "") qs.set(k, v);
   }
-  qs.set("deployment", POLARIS_DEPLOYMENT_ID);
-  return qs.toString();
+  return qs;
 }
 
 /** A read that reached the backend and came back not-ok: 404 is "no such
@@ -298,12 +297,13 @@ export class PolarisSpLoanHttpError extends Error {
 /** One read of a route: through the proxy from the browser (`baseUrl`
  *  absent), or the box from a server render (`boxHop()`'s base and headers). */
 export async function readPolarisSpLoans<T>(
+  d: PolarisDeployment,
   route: PolarisSpLoanRoute,
   params: Record<string, string | undefined>,
   opts: { baseUrl?: string; headers?: HeadersInit; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const url = `${opts.baseUrl ?? ""}/api/polaris/${route}?${polarisSpLoanQuery(route, params)}`;
+  const url = polarisApiUrl(d, route, polarisSpLoanQuery(route, params), opts.baseUrl);
   const res = await fetch(url, { cache: "no-store", headers: opts.headers, signal: opts.signal });
   if (!res.ok) throw new PolarisSpLoanHttpError(res.status, res.statusText);
-  return (await res.json()) as T;
+  return ofPolarisDeployment(d, (await res.json()) as T);
 }

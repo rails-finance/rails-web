@@ -22,6 +22,8 @@
 // Presentation (scaling the 1e18 strings, the two-axis status) happens in
 // buildPolarisPositionRows, exactly where it did.
 
+import { polarisApiUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { apiSlot } from "@/lib/wallet/api-hop";
 import type { FetchPolarisPositionsParams, PolarisPositionsResult } from "@/lib/api/fetch-polaris-positions";
@@ -110,6 +112,7 @@ export function parsePolarisPositionsQuery(sp: URLSearchParams): FetchPolarisPos
  * rails-server, which then cancels the query behind it.
  */
 export async function readPolarisPositionsFromBackend(
+  d: PolarisDeployment,
   p: FetchPolarisPositionsParams,
   readerIp?: string,
   signal?: AbortSignal,
@@ -138,7 +141,7 @@ export async function readPolarisPositionsFromBackend(
 
   // Inside a wallet read, one slot of the api host's cap (lib/wallet/api-hop.ts).
   const { response, raw } = await apiSlot(async () => {
-    const res = await fetch(`${base}/api/polaris/positions?${qs.toString()}`, {
+    const res = await fetch(polarisApiUrl(d, "positions", qs, base), {
       ...createAuthFetchOptions({ signal }, readerIp),
       cache: "no-store",
     });

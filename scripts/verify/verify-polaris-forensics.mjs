@@ -226,7 +226,7 @@ console.log(`BASE ${BASE}\n`);
 const routes = {};
 for (const f of FIXTURES) {
   const key = `${f.market}/${f.id}`;
-  routes[key] = await api(`/api/polaris/timeline?market=${f.market}&id=${f.id}`);
+  routes[key] = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=${f.market}&id=${f.id}`);
   const ev = routes[key].events.find((e) => e.id === f.eventKey);
   const raw = ev?.context?.data?.raw;
   const priceRaw = ev?.context?.data?.priceAtBlock?.raw;

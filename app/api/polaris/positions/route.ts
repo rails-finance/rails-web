@@ -1,3 +1,4 @@
+import { NO_POLARIS_DEPLOYMENT, requestedPolarisDeployment } from "@/lib/polaris/reads";
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -25,8 +26,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const readerIp = readerIpFromRequest(request);
+  const deployment = requestedPolarisDeployment(request.nextUrl.searchParams);
+  if (!deployment) return NextResponse.json(NO_POLARIS_DEPLOYMENT, { status: 400 });
   try {
     const read = await readPolarisPositionsFromBackend(
+      deployment,
       parsePolarisPositionsQuery(request.nextUrl.searchParams),
       readerIp,
       request.signal,

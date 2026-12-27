@@ -18,6 +18,15 @@ export function spEventLabel(r: PolarisDepositEventRow): string {
   return "Claimed";
 }
 
+/** What the holder did last: the pool writes a deposit only at one of these, and
+ *  a liquidation it absorbed is none. The three together where the row is not
+ *  on the page. */
+export function spActNoun(r: PolarisDepositEventRow | null): string {
+  if (!r) return "deposit, withdrawal or claim";
+  const label = spEventLabel(r);
+  return label === "Claimed" ? "claim" : label.startsWith("Withdrew") ? "withdrawal" : "deposit";
+}
+
 const amt = (v: bigint, symbol: string) => `${exactUnits(v)} ${symbol}`;
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;

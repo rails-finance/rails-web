@@ -4,6 +4,7 @@
 // router have no page here and open on Sepolia's block explorer. The place's names are the
 // deployment catalog's (lib/polaris/peth-ledger.ts states the words).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import {
   POLARIS_MARKET_CONFIG,
   POLARIS_MARKETS,
@@ -24,11 +25,11 @@ const isMarket = (m: string | undefined): m is PolarisMarket => m === "usdp" || 
 
 /** The place's page, and whether it is outside Rails; null where the place
  *  lacks what its page needs. */
-export function pethPlaceHref(p: PethPlace): { href: string; external: boolean } | null {
+export function pethPlaceHref(d: PolarisDeployment, p: PethPlace): { href: string; external: boolean } | null {
   if (p.kind === "cdp")
-    return isMarket(p.market) && p.id ? { href: polarisPositionHref(p.market, p.id), external: false } : null;
+    return isMarket(p.market) && p.id ? { href: polarisPositionHref(d, p.market, p.id), external: false } : null;
   if (p.kind === "sp_deposit")
-    return isMarket(p.market) && p.id ? { href: polarisDepositHref(p.market, p.id), external: false } : null;
-  if (p.kind === "loan") return p.id ? { href: polarisLoanHref(p.id), external: false } : null;
+    return isMarket(p.market) && p.id ? { href: polarisDepositHref(d, p.market, p.id), external: false } : null;
+  if (p.kind === "loan") return p.id ? { href: polarisLoanHref(d, p.id), external: false } : null;
   return p.address ? { href: explorerUrl(SEPOLIA_CHAIN_ID, "address", p.address), external: true } : null;
 }

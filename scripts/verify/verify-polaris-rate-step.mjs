@@ -270,7 +270,7 @@ console.log(`BASE ${BASE}\n`);
 
 const fixtureNotes = {};
 for (const f of FIXTURES) {
-  const j = await api(`/api/polaris/timeline?market=${f.market}&id=${f.id}`);
+  const j = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=${f.market}&id=${f.id}`);
   const notes = computeNotes(j.events, f.market);
   fixtureNotes[`${f.market}/${f.id}`] = { notes, totalEvents: j.totalEvents, count: j.events.length };
   check(
@@ -341,7 +341,7 @@ check(
 
 const closedRead = fixtureNotes[CLOSED_FIXTURE.key];
 const closedNote = closedRead.notes[0];
-const closedLast = (await api(`/api/polaris/timeline?market=usdp&id=196`)).events.at(-1);
+const closedLast = (await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=196`)).events.at(-1);
 check(
   `0f. ${CLOSED_FIXTURE.key} is closed, with ${CLOSED_FIXTURE.events} events, and its route ends on the close`,
   closedRead.count === CLOSED_FIXTURE.events &&

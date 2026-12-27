@@ -3,6 +3,7 @@
 // script's (polaris-rail-map.render.mjs). The GOLDp market's map page, and
 // the models the page builds (through pethRailContext) for c513, 38d7, c513
 // without zap_splits, a gap answer and the ?tx cases, printed as JSON.
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -33,7 +34,7 @@ const gap = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
 const partial = { ...c513, total_rows: c513.rows.length + 40 };
 const ZAP_TX = "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99";
 const BOOT_TX = "0xc96f2196fd0c2d47a3eb94e9ed550ef81de8172639029bba75a06d738181c649";
-const model = (answer, address, tx) => buildRailModel(answer, pethRailContext(address), { tx });
+const model = (answer, address, tx) => buildRailModel(answer, pethRailContext(POLARIS_2026_08, address), { tx });
 process.stdout.write(
   JSON.stringify({
     html: {

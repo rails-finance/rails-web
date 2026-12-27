@@ -3,6 +3,7 @@
 // and a mixed-case address redirects, as the wallet page does; anything else
 // is the route's 404.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { notFound, redirect } from "next/navigation";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import { isWalletEnsName, WALLET_ADDRESS } from "@/lib/wallet/wallet-filters";
@@ -14,19 +15,20 @@ export const PETH_ACCOUNT_DESCRIPTION =
 /** The lower-cased address the URL names; `rest` rides any redirect, to
  *  the page `href` names (the pETH account's, or the map's). */
 export async function pethAddressOf(
+  d: PolarisDeployment,
   raw: string,
   rest = "",
-  href: (address: string) => string = polarisPethAccountHref,
+  href: (d: PolarisDeployment, address: string) => string = polarisPethAccountHref,
 ): Promise<string> {
   const typed = decodeURIComponent(raw).trim();
   if (isWalletEnsName(typed)) {
     const resolved = await resolveEnsAddress(typed.toLowerCase());
     if (!resolved || !WALLET_ADDRESS.test(resolved)) notFound();
-    redirect(`${href(resolved)}${rest}`);
+    redirect(`${href(d, resolved)}${rest}`);
   }
   if (!WALLET_ADDRESS.test(typed)) notFound();
   const address = typed.toLowerCase();
-  if (address !== raw) redirect(`${href(address)}${rest}`);
+  if (address !== raw) redirect(`${href(d, address)}${rest}`);
   return address;
 }
 

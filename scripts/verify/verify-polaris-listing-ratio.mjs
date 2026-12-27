@@ -77,7 +77,8 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1600
 
 // ── 1. the first page of the listing ───────────────────────────────────────
 // Asked before and after the page is read, since the top of "recent" rotates.
-const LISTING_Q = "/api/polaris/positions?status=open&sortBy=recent&sortOrder=desc&limit=100&offset=0&withUsd=1";
+const LISTING_Q =
+  "/api/polaris/positions?deployment=sepolia-2026-08&status=open&sortBy=recent&sortOrder=desc&limit=100&offset=0&withUsd=1";
 const stored = {};
 const readStored = async () => {
   for (const r of (await api(LISTING_Q)).data ?? []) (stored[`${r.market}:${r.cdpId}`] ??= []).push(r);
@@ -255,7 +256,9 @@ await page6.close();
 //       goes last either way. Expected order restated here from the listing
 //       response's own coll and debt, never from the page. ──────────────────
 {
-  const asc = await api("/api/polaris/positions?market=usdp&status=open&sortBy=ratio&sortOrder=asc&limit=100&offset=0");
+  const asc = await api(
+    "/api/polaris/positions?deployment=sepolia-2026-08&market=usdp&status=open&sortBy=ratio&sortOrder=asc&limit=100&offset=0",
+  );
   const rowsAsc = asc.items ?? asc.positions ?? asc.data ?? [];
   const quot = (r) => (Number(r.debt) > 0 ? Number(r.coll) / Number(r.debt) : null);
   const qs = rowsAsc.map(quot);
@@ -267,7 +270,7 @@ await page6.close();
   );
   const total = asc.pagination?.total ?? 0;
   const tail = await api(
-    `/api/polaris/positions?market=usdp&status=open&sortBy=ratio&sortOrder=asc&limit=3&offset=${Math.max(total - 3, 0)}`,
+    `/api/polaris/positions?deployment=sepolia-2026-08&market=usdp&status=open&sortBy=ratio&sortOrder=asc&limit=3&offset=${Math.max(total - 3, 0)}`,
   );
   const tailRows = tail.items ?? tail.positions ?? tail.data ?? [];
   check(
@@ -311,9 +314,9 @@ await page6.close();
 //       the "Closed by liquidation" switch on Polaris, ui-jobs 805 — the NFT is
 //       burned, the id never reused). ─────────────────────────────────────────
 {
-  const all = await api("/api/polaris/positions?status=open&limit=1");
-  const borrowing = await api("/api/polaris/positions?status=open&hasDebt=1&limit=1");
-  const collOnly = await api("/api/polaris/positions?status=open&hasDebt=0&limit=100");
+  const all = await api("/api/polaris/positions?deployment=sepolia-2026-08&status=open&limit=1");
+  const borrowing = await api("/api/polaris/positions?deployment=sepolia-2026-08&status=open&hasDebt=1&limit=1");
+  const collOnly = await api("/api/polaris/positions?deployment=sepolia-2026-08&status=open&hasDebt=0&limit=100");
   const nAll = all.pagination?.total ?? -1;
   const nB = borrowing.pagination?.total ?? -1;
   const nC = collOnly.pagination?.total ?? -1;

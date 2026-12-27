@@ -15,6 +15,8 @@
 // and the card says so (C22·polaris); the vault's share holders stay off the
 // explorer (decision 0014).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Image as ImageIcon, Link2 } from "lucide-react";
 import {
@@ -32,7 +34,7 @@ import { ListingTag } from "@/components/shared/listing-tag";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { polarisDepositHref, polarisDepositNftUrl, POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisPaths, polarisDepositHref, polarisDepositNftUrl } from "@/lib/polaris/routes";
 import { big, type DepositLifetime, type DepositNow } from "@/lib/polaris/sp-loan-math";
 import {
   spLiveProv,
@@ -86,6 +88,7 @@ export function DepositMenuRows({
   wallet?: string | null;
   close: () => void;
 }) {
+  const deployment = usePolarisDeployment();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -105,29 +108,23 @@ export function DepositMenuRows({
         icon={<ImageIcon size={16} />}
         title="Deposit NFT"
         subtitle="Open it on Etherscan"
-        onClick={() => window.open(polarisDepositNftUrl(row.market, row.token_id), "_blank", "noopener")}
+        onClick={() => window.open(polarisDepositNftUrl(deployment, row.market, row.token_id), "_blank", "noopener")}
       />
       <PolarisMapMenuItem wallet={wallet} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this deposit"
         subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(polarisDepositHref(row.market, row.token_id)))}
+        onClick={() => copy("link", positionLink(polarisDepositHref(deployment, row.market, row.token_id)))}
       />
     </>
   );
 }
 
-export function polarisDepositSlots({
-  row,
-  wallet,
-  surface = "detail",
-  lifetime,
-  now,
-  pending = false,
-  explanation,
-  receipts,
-}: PolarisDepositCardProps): PositionCardSlots {
+export function polarisDepositSlots(
+  deployment: PolarisDeployment,
+  { row, wallet, surface = "detail", lifetime, now, pending = false, explanation, receipts }: PolarisDepositCardProps,
+): PositionCardSlots {
   const detail = surface === "detail";
   const m = row.market;
   const stable = POLARIS_MARKET_CONFIG[m].stable;
@@ -153,7 +150,7 @@ export function polarisDepositSlots({
       {
         id: "deposit",
         label: "Deposit",
-        labelTip: "As of the deposit's last event. Liquidations since then have not been taken out.",
+        labelTip: "As of the last deposit, withdrawal or claim. Liquidations since then have not been taken out.",
         labelTipOnListing: true,
         value: closed ? null : prov("recorded", <RawFigure raw={recorded} symbol={s} approx />),
         assets: closed ? undefined : tokenIcon(s, stable.address, recorded),
@@ -178,7 +175,12 @@ export function polarisDepositSlots({
       identity:
         vault ??
         (row.holder ? (
-          <WalletPill wallet={row.holder} ensName={null} href={`${POLARIS_SP_PATH}?q=${row.holder}`} bookmark />
+          <WalletPill
+            wallet={row.holder}
+            ensName={null}
+            href={`${polarisPaths(deployment).deposits}?q=${row.holder}`}
+            bookmark
+          />
         ) : null),
       counters,
       name,
@@ -255,7 +257,7 @@ export function polarisDepositSlots({
       id: "pending-peth",
       label: "Pending pETH",
       labelTip:
-        "What the next event pays the deposit in pETH: the pETH liquidations have paid it since its last event, and what earlier events left unclaimed.",
+        "What the next deposit, withdrawal or claim pays the deposit in pETH: the pETH liquidations have paid it since the last, and what earlier ones left unclaimed.",
       value: now ? (
         <Prov info={spLiveProv("pendingPeth", m)}>
           <RawFigure raw={now.pendingPeth} symbol={PETH.symbol} />
@@ -267,7 +269,7 @@ export function polarisDepositSlots({
     {
       id: "pending-stable",
       label: `Pending ${s} gain`,
-      labelTip: `The yield the deposit has earned since its last event. The next event pays it.`,
+      labelTip: `The yield the deposit has earned since the last deposit, withdrawal or claim. The next one pays it.`,
       value: now ? (
         <Prov info={spLiveProv("stableGain", m)}>
           <RawFigure raw={now.pendingStable} symbol={s} />
@@ -283,8 +285,8 @@ export function polarisDepositSlots({
   if (lifetime) {
     left.push({
       id: "recorded",
-      label: "At the last event",
-      tip: `The ${s} the deposit held after its last event.`,
+      label: "At the last deposit, withdrawal or claim",
+      tip: `The ${s} the deposit held after the last deposit, withdrawal or claim.`,
       asset: { symbol: s, address: stable.address },
       value: (
         <Prov info={spSumProv("recorded", m)}>
@@ -308,8 +310,8 @@ export function polarisDepositSlots({
   if (now)
     right.push({
       id: "burned-since",
-      label: "Burned since last event",
-      tip: `${s} liquidations have used from the deposit since its last event, in exchange for the pETH pending. The next event writes it.`,
+      label: "Burned by liquidations",
+      tip: `${s} liquidations have used from the deposit since the last deposit, withdrawal or claim, in exchange for the pETH pending. The next one writes it.`,
       asset: { symbol: s, address: stable.address },
       value: (
         <Prov info={spPendingLossProv(m)}>
@@ -335,5 +337,5 @@ export function polarisDepositSlots({
 }
 
 export function PolarisDepositCard(props: PolarisDepositCardProps) {
-  return <PositionCard slots={polarisDepositSlots(props)} />;
+  return <PositionCard slots={polarisDepositSlots(usePolarisDeployment(), props)} />;
 }

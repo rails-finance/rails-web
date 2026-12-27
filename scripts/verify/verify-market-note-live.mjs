@@ -112,7 +112,7 @@ async function openNote(row) {
 
 // ── 1. usdp/8 — the live rate note in the head slot ─────────────────────────
 
-const chain8 = await api("/api/chain/polaris/position?market=usdp&id=8");
+const chain8 = await api("/api/chain/polaris/position?deployment=sepolia-2026-08&market=usdp&id=8");
 check("0a. usdp/8's chain overlay answers, open, priced", chain8.isOpen === true && chain8.price != null);
 
 const page8 = await open(`${BASE}/sepolia/polaris/usdp/8`);
@@ -147,7 +147,7 @@ const rateText8 = await openNote(rateRow8.first());
 // Fresh read, right before the assertion — the live end is never pinned. It
 // is the independent cross-check (2c below proves the page's figure
 // tracks a route read taken moments apart).
-const liveChain8 = await api("/api/chain/polaris/position?market=usdp&id=8");
+const liveChain8 = await api("/api/chain/polaris/position?deployment=sepolia-2026-08&market=usdp&id=8");
 const FROM_RATE_8 = 0.09343584279726581;
 const FROM_DEBT_8 = 9191687.015714981855337009;
 
@@ -189,7 +189,7 @@ check('2e. the rate note names the quantity "primary rate"', /primary rate/i.tes
 // ── 2. usdp/27 and usdp/166 — no live note ─────────────────────────────────
 
 for (const id of ["27", "166"]) {
-  const chain = await api(`/api/chain/polaris/position?market=usdp&id=${id}`);
+  const chain = await api(`/api/chain/polaris/position?deployment=sepolia-2026-08&market=usdp&id=${id}`);
   const p = await open(`${BASE}/sepolia/polaris/usdp/${id}`, 3000);
   // A note is drawn beside its row, so the list is drawn whole before the
   // notes on it are read.
@@ -285,7 +285,7 @@ check(
   /Since this position.s adjustment at block 11,610,231 the USDp market.s primary rate has moved/.test(md8),
 );
 const tableRows = (md) => (md.match(/^\| \d+ \| /gm) ?? []).length;
-const usdp8Timeline = await api("/api/polaris/timeline?market=usdp&id=8");
+const usdp8Timeline = await api("/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=8");
 check(
   "9d. the live note adds no row to the timeline table — its count is the route's event count",
   tableRows(md8) === usdp8Timeline.events.length,

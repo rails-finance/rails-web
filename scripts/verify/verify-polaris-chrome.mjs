@@ -96,7 +96,7 @@ if (inPart("live")) {
   // ── 1. the markets page reads live ─────────────────────────────────────────
   {
     const [board, html] = await Promise.all([
-      api("/api/chain/polaris/markets"),
+      api("/api/chain/polaris/markets?deployment=sepolia-2026-08"),
       hostFetch(`${BASE}/sepolia/polaris/markets`).then((r) => r.text()),
     ]);
     check(
@@ -435,7 +435,7 @@ if (inPart("live")) {
 
   // ── 4. live: the claim's word on two liquidations ──────────────────────────
   for (const id of ["175", "166"]) {
-    const tl = await api(`/api/polaris/timeline?market=usdp&id=${id}`);
+    const tl = await api(`/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=${id}`);
     const liq = (tl.events ?? []).find((e) => e.context?.data?.eventType === "liquidate");
     const surplus = Number(liq?.context?.data?.collSurplus);
     check(

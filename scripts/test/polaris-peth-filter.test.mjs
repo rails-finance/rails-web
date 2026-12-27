@@ -82,11 +82,12 @@ test("one kind hidden under an effect leaves its siblings", () => {
 });
 
 test("an event page's title is the kind and the pETH it moved, as a Trove event's reads", async () => {
+  const { POLARIS_2026_08 } = await import("../../lib/polaris/deployments.ts");
   const { polarisPethEventPage } = await import("../../lib/polaris/peth-explorer.ts");
   const { eventTitleWords } = await import("../../lib/shared/event-title.ts");
   const title = (r) => {
     const event = pethTimelineEvent(r, NAMES, {});
-    return eventTitleWords(polarisPethEventPage({ address: d.address, row: r, event }).title);
+    return eventTitleWords(polarisPethEventPage(POLARIS_2026_08, { address: d.address, row: r, event }).title);
   };
   const buy = d.rows.find((r) => r.kind === "curve_buy");
   const split = { ...buy, kind: "split", effect: "change_of_place", peth_delta_raw: "-10000000000000000000" };
@@ -122,6 +123,7 @@ test("a head that answered adds no note", async () => {
 });
 
 test("a not-decoded vpETH move titles with its vpETH and keeps its one bullet", async () => {
+  const { POLARIS_2026_08 } = await import("../../lib/polaris/deployments.ts");
   const { polarisPethEventPage } = await import("../../lib/polaris/peth-explorer.ts");
   const { eventTitleWords } = await import("../../lib/shared/event-title.ts");
   const { pethRowBullets } = await import("../../lib/polaris/peth-ledger.ts");
@@ -153,7 +155,7 @@ test("a not-decoded vpETH move titles with its vpETH and keeps its one bullet", 
   };
   const event = pethTimelineEvent(row, NAMES, {});
   assert.equal(
-    eventTitleWords(polarisPethEventPage({ address: d.address, row, event }).title),
+    eventTitleWords(polarisPethEventPage(POLARIS_2026_08, { address: d.address, row, event }).title),
     "Morpho Blue market (not decoded) <0.01 vpETH",
   );
   assert.deepEqual(pethRowBullets(row, NAMES), ["This vpETH move is in no ETH figure or valuation."]);

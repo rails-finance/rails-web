@@ -45,6 +45,8 @@
 //
 // Pure: tested offline in scripts/verify/verify-polaris-flows.ts.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
+import { POLARIS_MARKETS } from "@/lib/polaris/asset-catalog";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowIndexes, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -553,9 +555,10 @@ export interface PolarisFlowOptions {
 }
 
 /** The daily price store's series for a market's stablecoin
- *  (rails-ops reference/daily-prices.md, `polaris:<market>`). */
-export function polarisSeriesKey(stable: string): string | null {
-  return stable === "USDp" ? "polaris:usdp" : stable === "GOLDp" ? "polaris:goldp" : null;
+ *  (rails-ops reference/daily-prices.md), as the deployment's record names it. */
+export function polarisSeriesKey(d: PolarisDeployment, stable: string): string | null {
+  const market = POLARIS_MARKETS.find((m) => d.contracts.markets[m].stable.symbol === stable);
+  return market ? d.dailyPrices[market] : null;
 }
 
 const COLL = "coll";

@@ -4,8 +4,9 @@
 // scripts/test/polaris-medianiser-state.test.mjs ties the offsets to the
 // arrays the reads send.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { parseAbi, getAddress } from "viem";
-import { POLARIS_CORE, POLARIS_MARKET_CONFIG, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { boardStateOffsets, positionStateOffsets } from "@/lib/polaris/medianiser-state";
 
 const CDP_MANAGER_ABI = parseAbi([
@@ -51,14 +52,14 @@ const STABILITY_POOL_ABI = parseAbi([
   "function getTotalStableTokenDeposits() view returns (uint256)",
 ]);
 
-const priceCalls = (market: PolarisMarket) => {
-  const cfg = POLARIS_MARKET_CONFIG[market];
+const priceCalls = ({ contracts: { core, markets } }: PolarisDeployment, market: PolarisMarket) => {
+  const cfg = markets[market];
   return [
     { address: getAddress(cfg.priceFeed), abi: PRICE_FEED_ABI, functionName: "previewPrice" },
     { address: getAddress(cfg.priceFeed), abi: PRICE_FEED_ABI, functionName: "previewReservePriceInDebt" },
-    { address: getAddress(POLARIS_CORE.bondingCurve), abi: BONDING_CURVE_ABI, functionName: "currentPrice" },
-    { address: getAddress(POLARIS_CORE.ethUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
-    { address: getAddress(POLARIS_CORE.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
+    { address: getAddress(core.bondingCurve), abi: BONDING_CURVE_ABI, functionName: "currentPrice" },
+    { address: getAddress(core.ethUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
+    { address: getAddress(core.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
   ] as const;
 };
 
@@ -103,39 +104,44 @@ export const BOARD_FNS = [...MARKET_FNS, "getTotalColl", "getTotalDebt"] as cons
 /** One CDP's multicall: its getters, the market's, ownerOf, the price calls,
  *  ETH/USD's state reads and, on GOLDp, XAU/USD's. `price` is where the price
  *  calls start; `state` where each medianiser's reads start. */
-export function polarisPositionCalls(market: PolarisMarket, id: bigint) {
-  const cfg = POLARIS_MARKET_CONFIG[market];
+export function polarisPositionCalls(d: PolarisDeployment, market: PolarisMarket, id: bigint) {
+  const cfg = d.contracts.markets[market];
   const manager = getAddress(cfg.cdpManager);
   const contracts = [
     ...CDP_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName, args: [id] }) as const),
     ...MARKET_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName }) as const),
     { address: getAddress(cfg.cdpNft), abi: CDP_NFT_ABI, functionName: "ownerOf", args: [id] } as const,
-    ...priceCalls(market),
-    ...stateCalls(POLARIS_CORE.ethUsdMedianiser),
-    ...(market === "goldp" ? stateCalls(POLARIS_CORE.xauUsdMedianiser) : []),
+    ...priceCalls(d, market),
+    ...stateCalls(d.contracts.core.ethUsdMedianiser),
+    ...(market === "goldp" ? stateCalls(d.contracts.core.xauUsdMedianiser) : []),
   ];
   const price = CDP_FNS.length + MARKET_FNS.length + 1;
-  return { contracts, price, state: positionStateOffsets(price, priceCalls(market).length, market === "goldp") };
+  return {
+    contracts,
+    market: CDP_FNS.length,
+    price,
+    state: positionStateOffsets(price, priceCalls(d, market).length, market === "goldp"),
+  };
 }
 
 /** The board's multicall: each market's getters, pool reads and price calls,
  *  then each medianiser's state reads once for both markets. */
-export function polarisBoardCalls() {
+export function polarisBoardCalls(d: PolarisDeployment) {
   const perMarket = POLARIS_MARKETS.map((market) => {
-    const cfg = POLARIS_MARKET_CONFIG[market];
+    const cfg = d.contracts.markets[market];
     const manager = getAddress(cfg.cdpManager);
     const pool = getAddress(cfg.stabilityPool);
     return [
       ...BOARD_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName }) as const),
       { address: pool, abi: STABILITY_POOL_ABI, functionName: "getTotalStableTokenDeposits" } as const,
       { address: pool, abi: STABILITY_POOL_ABI, functionName: "P" } as const,
-      ...priceCalls(market),
+      ...priceCalls(d, market),
     ];
   });
   const contracts = [
     ...perMarket.flat(),
-    ...stateCalls(POLARIS_CORE.ethUsdMedianiser),
-    ...stateCalls(POLARIS_CORE.xauUsdMedianiser),
+    ...stateCalls(d.contracts.core.ethUsdMedianiser),
+    ...stateCalls(d.contracts.core.xauUsdMedianiser),
   ];
   return { contracts, layout: boardStateOffsets(perMarket.map((c) => c.length)) };
 }

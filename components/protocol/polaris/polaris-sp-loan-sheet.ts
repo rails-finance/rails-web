@@ -34,13 +34,13 @@ const ZERO = BigInt(0);
 const WORDS = {
   deposit: "Deposit",
   pethGains: "pETH paid in",
-  burned: "Burned since last event",
-  yieldPaid: (stable: string) => `${stable} gain since last event`,
+  burned: "Burned by liquidations",
+  yieldPaid: (stable: string) => `${stable} gain paid in`,
   deposited: "Deposited",
   withdrawn: "Withdrawn",
   returned: "Returned",
   yieldClaimed: (stable: string) => `${stable} gain claimed`,
-  pethPaid: "Paid in since last event",
+  pethPaid: "Paid in by liquidations",
   claimed: "Claimed",
   fees: "Fees since last event",
   borrowed: "Borrowed",
@@ -55,20 +55,21 @@ const TIPS = {
     "The deposit's stablecoin in the pool: what this operation moved, then the deposit it recorded, from the pool's logs.",
   pethGains:
     "The pETH liquidations paid in to the deposit: what this operation paid in and claimed, then what stays stashed for a later claim.",
-  depositLast: "The deposit the previous operation recorded: the previous operation's DepositUpdated newDeposit.",
+  depositLast: "The deposit the previous event recorded: the previous event's DepositUpdated newDeposit.",
   burned:
-    "The deposit liquidations used since the previous operation, written by this one: the DepositOperation's depositLossSinceLastOperation.",
+    "The deposit liquidations used since the previous event, written by this one: the DepositOperation's depositLossSinceLastOperation.",
   yieldPaid:
-    "The stablecoin gain paid to the deposit since the previous operation: the DepositOperation's stableTokenGainSinceLastOperation.",
-  depositBefore: "The deposit just before this operation's change: the last event's, less the burn, plus the gain.",
+    "The stablecoin gain paid to the deposit since the previous event: the DepositOperation's stableTokenGainSinceLastOperation.",
+  depositBefore: "The deposit just before this operation's change: the previous event's, less the burn, plus the gain.",
   change: "The stablecoin this operation moved, from the DepositOperation's topUpOrWithdrawal.",
   yieldClaimed: "The stablecoin gain this operation paid out to the holder; the rest stays in the deposit.",
   depositTotal: "The deposit after this operation, from the DepositUpdated's newDeposit.",
   stashLast:
     "The pETH earlier operations left unclaimed: the stash after this one, less what it paid, plus what it claimed.",
   pethPaid:
-    "The pETH liquidations paid the deposit since the previous operation: the DepositOperation's bcTokenGainSinceLastOperation.",
-  stashBefore: "The pETH stashed before this operation's claim: the last event's stash plus what liquidations paid.",
+    "The pETH liquidations paid the deposit since the previous event: the DepositOperation's bcTokenGainSinceLastOperation.",
+  stashBefore:
+    "The pETH stashed before this operation's claim: the previous event's stash plus what liquidations paid.",
   pethClaimed: "The pETH this operation paid out to the holder.",
   stashTotal: "The pETH left stashed for a later claim, from the DepositUpdated's stashedBcTokens.",
   collLast: "The loan's fpETH the previous event left: the collateral before that event plus its signed change.",
@@ -87,7 +88,7 @@ const TIPS = {
 /** Each receipt's name, the head of its summary. */
 const RECEIPT: Partial<Record<keyof typeof TIPS, string>> = {
   atFloor: "Collateral at the floor",
-  burned: "Burned since last event",
+  burned: "Burned by liquidations",
   change: "Deposited or withdrawn",
   coll: "Collateral moved",
   collLast: "Collateral at the last event",
@@ -97,18 +98,18 @@ const RECEIPT: Partial<Record<keyof typeof TIPS, string>> = {
   debtLast: "Debt at the last event",
   debtTotal: "Debt after",
   depositBefore: "Deposit before this event",
-  depositLast: "Deposit at the last event",
+  depositLast: "Deposit at the previous event",
   depositTotal: "Deposit after",
   fees: "Fees since last event",
   floor: "Floor price",
   index: "Debt per share",
   pethClaimed: "pETH claimed",
-  pethPaid: "pETH paid in since last event",
+  pethPaid: "pETH paid in by liquidations",
   stashBefore: "pETH paid in, before this event",
-  stashLast: "pETH stashed at the last event",
+  stashLast: "pETH stashed at the previous event",
   stashTotal: "pETH stashed after",
   yieldClaimed: "Gain claimed",
-  yieldPaid: "Gain since last event",
+  yieldPaid: "Gain since the previous event",
 };
 
 /** A receipt's summary: its name, then the tip. */
@@ -158,7 +159,7 @@ export function polarisDepositSheet(row: PolarisDepositEventRow): EventSheet | u
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: s(last, fmt(last), derived(said("depositLast"), "previous operation's DepositUpdated.newDeposit")),
+      amount: s(last, fmt(last), derived(said("depositLast"), "previous event's DepositUpdated.newDeposit")),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
@@ -238,7 +239,7 @@ export function polarisDepositSheet(row: PolarisDepositEventRow): EventSheet | u
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: s(before, fmt(before), derived(said("depositBefore"), "last event − burned + gain")),
+                amount: s(before, fmt(before), derived(said("depositBefore"), "previous deposit − burned + gain")),
                 tip: TIPS.depositBefore,
               }
             : undefined,
@@ -259,7 +260,11 @@ export function polarisDepositSheet(row: PolarisDepositEventRow): EventSheet | u
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: p(stashLast + paid, fmt(stashLast + paid), derived(said("stashBefore"), "last event + paid")),
+                amount: p(
+                  stashLast + paid,
+                  fmt(stashLast + paid),
+                  derived(said("stashBefore"), "previous stash + paid"),
+                ),
                 tip: TIPS.stashBefore,
               }
             : undefined,

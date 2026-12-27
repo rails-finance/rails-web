@@ -525,6 +525,8 @@ position_words:
     Defensive mode is on: borrowing, withdrawing and closing with debt are blocked. A new position needs {defensive} to open.
   owed: |-
     Gains took the debt below zero. The next event mints {owed} {stable} to the holder.
+  mode_unread: |-
+    Whether the market is in defensive mode was not read.
   unread: |-
     The live read did not answer. The amounts leave out what has built up since the last event, on {last}.
   late: |-

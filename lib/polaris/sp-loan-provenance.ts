@@ -28,22 +28,22 @@ const SP_GETTER: Record<
   compounded: {
     method: "getCompoundedStableTokenDeposit(id)",
     summary: (s) =>
-      `Deposit now — the pool's getCompoundedStableTokenDeposit(id) at the latest block: the ${s} recorded at the last event, less what liquidations have burned since, floor(recorded × P ÷ the P snapshot taken at that event).`,
+      `Deposit now — the pool's getCompoundedStableTokenDeposit(id) at the latest block: the ${s} recorded at the last deposit, withdrawal or claim, less what liquidations have burned since, floor(recorded × P ÷ the P snapshot taken then).`,
   },
   stableGain: {
     method: "getDepositorStableTokenGainWithPending(id)",
     summary: (s) =>
-      `${s} gain pending — the pool's getDepositorStableTokenGainWithPending(id) at the latest block: the yield the deposit has earned since its last event, which the next event pays as its stable gain. What that event does not claim stays in the deposit.`,
+      `${s} gain pending — the pool's getDepositorStableTokenGainWithPending(id) at the latest block: the yield the deposit has earned since the last deposit, withdrawal or claim, which the next one pays as its stable gain. What that one does not claim stays in the deposit.`,
   },
   pendingPeth: {
     method: "getDepositorBcTokenGain(id) + stashedBcTokens(id)",
     summary: () =>
-      "pETH pending — the pool's getDepositorBcTokenGain(id), the pETH liquidations have paid the deposit since its last event, plus stashedBcTokens(id), the pETH earlier events left unclaimed, both at the latest block.",
+      "pETH pending — the pool's getDepositorBcTokenGain(id), the pETH liquidations have paid the deposit since the last deposit, withdrawal or claim, plus stashedBcTokens(id), the pETH earlier ones left unclaimed, both at the latest block.",
   },
   bcGain: {
     method: "getDepositorBcTokenGain(id)",
     summary: () =>
-      "pETH paid in since last event — the pool's getDepositorBcTokenGain(id) at the latest block: the pETH liquidations have paid the deposit since its last event, which the next event writes.",
+      "pETH paid in since the last deposit, withdrawal or claim — the pool's getDepositorBcTokenGain(id) at the latest block: the pETH liquidations have paid the deposit since then, which the next one writes.",
   },
   owner: {
     method: "ownerOf(id)",
@@ -70,7 +70,7 @@ export function spPendingLossProv(market: PolarisMarket): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: ask("deposits(id) and getCompoundedStableTokenDeposit(id)"),
-    summary: `${s} burned since the last event — the pool's deposits(id), the deposit recorded at the last event, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next event writes it as the operation's deposit loss.`,
+    summary: `${s} burned since the last deposit, withdrawal or claim — the pool's deposits(id), the deposit recorded then, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next one writes it as the operation's deposit loss.`,
     contract: pool(market),
     formula: "deposits(id) − getCompoundedStableTokenDeposit(id)",
     via: `${SP_VIA} @ head`,
@@ -85,7 +85,7 @@ const SP_SUM: Record<string, (s: string) => string> = {
   kept: (s) =>
     `Yield kept — the sum of every DepositOperation's stableTokenGainSinceLastOperation less its stableTokenGainClaimed: the ${s} gain the events left in the deposit, where it compounds.`,
   recorded: (s) =>
-    `Deposit at the last event — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after its last event.`,
+    `Recorded deposit — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after that.`,
   stableGain: (s) =>
     `${s} gain paid at events — the sum of every DepositOperation's stableTokenGainSinceLastOperation.`,
   stableClaimed: (s) => `${s} gain claimed — the sum of every DepositOperation's stableTokenGainClaimed.`,

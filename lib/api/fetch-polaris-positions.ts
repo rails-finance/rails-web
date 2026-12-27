@@ -7,6 +7,8 @@
 // arm is "api" — the LIVE rails-server index (structural filter/sort/paginate
 // at the CDP grain). Returns the { data, pagination, markets } envelope.
 
+import { polarisApiUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type {
   PolarisPositionSummary,
   PolarisPositionStatus,
@@ -61,7 +63,10 @@ export interface PolarisPositionsResult {
   usd?: PolarisUsdValuation;
 }
 
-export async function fetchPolarisPositions(p: FetchPolarisPositionsParams): Promise<PolarisPositionsResult> {
+export async function fetchPolarisPositions(
+  d: PolarisDeployment,
+  p: FetchPolarisPositionsParams,
+): Promise<PolarisPositionsResult> {
   const qs = new URLSearchParams();
   if (p.market) qs.set("market", p.market);
   if (p.cdpId) qs.set("id", p.cdpId);
@@ -80,7 +85,7 @@ export async function fetchPolarisPositions(p: FetchPolarisPositionsParams): Pro
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
 
-  const url = `${p.baseUrl ?? ""}/api/polaris/positions?${qs.toString()}`;
+  const url = polarisApiUrl(d, "positions", qs, p.baseUrl);
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });
   if (!res.ok) throw new Error(`fetchPolarisPositions failed: ${res.status} ${res.statusText}`);
   const json = (await res.json()) as {
@@ -106,12 +111,13 @@ export async function fetchPolarisPositions(p: FetchPolarisPositionsParams): Pro
  *  page derives the same facts from the CDP's own timeline when this answers
  *  null (lib/polaris/summary-from-events.ts). */
 export async function fetchPolarisPositionSummary(
+  d: PolarisDeployment,
   market: PolarisMarket,
   cdpId: string,
   baseUrl?: string,
   headers?: HeadersInit,
 ): Promise<PolarisPositionSummary | null> {
-  const r = await fetchPolarisPositions({
+  const r = await fetchPolarisPositions(d, {
     market,
     cdpId,
     status: ["open", "closed", "liquidated"],

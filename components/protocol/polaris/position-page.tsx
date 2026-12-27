@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx). The route names it by
 // market and number, as a number is only unique within its market.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -56,9 +57,12 @@ function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): L
   const { blockNumber } = chain;
   const stableUsd = market === "usdp" ? 1 : xauUsd;
   return [
-    { ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) },
-    { symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) },
-    ...(ethUsd > 0
+    // A price whose call failed has no row.
+    ...(curve != null ? [{ ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) }] : []),
+    ...(curve != null && ethUsd != null
+      ? [{ symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) }]
+      : []),
+    ...(ethUsd != null && ethUsd > 0
       ? [
           {
             symbol: "ETH",
@@ -105,6 +109,7 @@ function pricesThen(ctx: PolarisContext, block: number): LatestPriceAsset[] | un
 }
 
 export function PolarisPositionPage(seed: PolarisCdpSeed) {
+  const deployment = usePolarisDeployment();
   const { market, cdpId } = seed;
   const t = usePolarisCdp(seed);
   const { view, chain, chainSettled, events, stable, flows } = t;
@@ -133,8 +138,8 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
         wallet,
         pending: t.loading,
         wrap: view ? polarisOwnerWrap(view) : undefined,
-        menuItems: polarisOwnerMenuItems(wallet),
-        trail: polarisTrail(wallet),
+        menuItems: polarisOwnerMenuItems(deployment, wallet),
+        trail: polarisTrail(deployment, wallet),
         position: named,
       }}
       assets={assets}
@@ -155,7 +160,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    retryHistory: t.indexPending ? t.retry : undefined,
+    retryHistory: t.tailFailed ? t.retry : undefined,
     persistKeyPrefix: "polaris",
     closed: view ? closed : undefined,
     tl: t.tl,
@@ -244,7 +249,9 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
                 </div>
               ),
               learnMore: polarisFlowsContent(stable),
-              outcome: t.lifetime ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt) : undefined,
+              outcome: t.lifetime
+                ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt ?? undefined)
+                : undefined,
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

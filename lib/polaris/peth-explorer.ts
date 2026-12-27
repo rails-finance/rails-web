@@ -2,6 +2,7 @@
 // row of a Polaris pETH account (ui-jobs 865): the address and the row's
 // kind and effect, then the shared rows.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { makeEventTitle } from "@/lib/shared/event-title";
 import { formatDateLong } from "@/lib/date";
@@ -25,7 +26,10 @@ export interface PolarisPethEventPageInput extends EventPageSlot {
   row: PethLedgerRow | undefined;
 }
 
-export function polarisPethEventPage({ address, row, event, ...slot }: PolarisPethEventPageInput): EventPageContract {
+export function polarisPethEventPage(
+  d: PolarisDeployment,
+  { address, row, event, ...slot }: PolarisPethEventPageInput,
+): EventPageContract {
   const label = row ? pethKindLabel(row.kind) : event.actionLabel;
   // The headline: the pETH the row moved, else its fpETH, else its vpETH
   // (a not-decoded Morpho Blue row moves vpETH alone).
@@ -60,7 +64,7 @@ export function polarisPethEventPage({ address, row, event, ...slot }: PolarisPe
         value: short(address),
         full: address,
         mono: true,
-        href: polarisPethAccountHref(address),
+        href: polarisPethAccountHref(d, address),
       },
       ...(row ? [{ key: "effect", label: WORDS.effect, value: EFFECT_WORD[pethRowEffect(row)] ?? row.effect }] : []),
     ],

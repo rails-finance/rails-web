@@ -10,6 +10,7 @@
 // page draws one touch on the shared event page (P4): the timeline alone, in
 // its pinned mode, as the CDP page does.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -44,7 +45,7 @@ import {
 } from "@/components/protocol/polaris/polaris-sp-loan-flows-note";
 import { fetchPolarisLoanChain, type PolarisLoanChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { FPETH } from "@/lib/polaris/asset-catalog";
-import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisPaths } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { atFloor, big, loanLifetime, max0, units } from "@/lib/polaris/sp-loan-math";
@@ -69,6 +70,7 @@ const NO_FOCUS: never[] = [];
 const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
 
 export default function LoanView({ loanId, initial }: { loanId: string; initial: PolarisLoanTimelineResponse | null }) {
+  const deployment = usePolarisDeployment();
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [chain, setChain] = useState<PolarisLoanChain | null>(null);
@@ -79,25 +81,25 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readPolarisSpLoans<PolarisLoanTimelineResponse>("reserve-loans/timeline", { id: loanId, limit: "5000" })
+    readPolarisSpLoans<PolarisLoanTimelineResponse>(deployment, "reserve-loans/timeline", { id: loanId, limit: "5000" })
       .then((d) => !cancelled && setData(d))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [initial, loanId]);
+  }, [initial, deployment, loanId]);
 
   // The live read answers for a closed loan too (the floor), so it always runs.
   useEffect(() => {
     let cancelled = false;
-    fetchPolarisLoanChain(loanId)
+    fetchPolarisLoanChain(deployment, loanId)
       .then((c) => !cancelled && !c.chainStale && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
       cancelled = true;
     };
-  }, [loanId]);
+  }, [deployment, loanId]);
 
   const row = data?.position ?? null;
   const open = row?.status === "open";
@@ -123,13 +125,13 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   const [floorDays, setFloorDays] = useState<PolarisFloorDaysResponse["days"] | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
-    readPolarisSpLoans<PolarisFloorDaysResponse>("reserve-loans/floor/daily", {})
+    readPolarisSpLoans<PolarisFloorDaysResponse>(deployment, "reserve-loans/floor/daily", {})
       .then((d) => !cancelled && setFloorDays(d.days))
       .catch(() => !cancelled && setFloorDays(null));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [deployment]);
   const flowsReady = data != null && chainSettled && nowSec != null && floorDays !== undefined;
   const flows = useMemo(
     () => (flowsReady && nowSec != null ? loanFlows(touches, { open, chain, nowSec, floorDays }) : null),
@@ -195,13 +197,14 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             owner={{
               wallet: holder,
               pending: !chainSettled,
-              trail: polarisTrail(holder),
-              href: holder ? `${POLARIS_LOANS_PATH}?q=${holder}` : undefined,
+              trail: polarisTrail(deployment, holder),
+              href: holder ? `${polarisPaths(deployment).loans}?q=${holder}` : undefined,
               menuItems: polarisOwnerMenuItems(
+                deployment,
                 holder,
                 holder
                   ? {
-                      href: `${POLARIS_LOANS_PATH}?q=${holder}`,
+                      href: `${polarisPaths(deployment).loans}?q=${holder}`,
                       title: "Floor Loans",
                       subtitle: "The loans this wallet holds",
                     }
@@ -215,7 +218,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                   )
                 : undefined,
             }}
-            fallbackHref={POLARIS_LOANS_PATH}
+            fallbackHref={polarisPaths(deployment).loans}
             assets={stripAssets}
             closed={!open}
             tools={false}
@@ -269,7 +272,9 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 ? () => <PolarisLoanSinceTouchRow last={lastTouch} chain={chain} />
                 : undefined
             }
-            eventPage={(slot) => polarisLoanEventPage({ ...slot, loanId, holder, row: rowById.get(slot.event.id) })}
+            eventPage={(slot) =>
+              polarisLoanEventPage(deployment, { ...slot, loanId, holder, row: rowById.get(slot.event.id) })
+            }
             renderCard={(event, meta) => {
               const r = rowById.get(event.id);
               return r ? (

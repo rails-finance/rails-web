@@ -275,8 +275,8 @@ if (inPart("live")) {
     if (!res.ok) throw new Error(`${res.status} ${p}`);
     return res.json();
   };
-  const tl = await api("/api/polaris/timeline?market=usdp&id=70");
-  const chain = await api("/api/chain/polaris/position?market=usdp&id=70");
+  const tl = await api("/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=70");
+  const chain = await api("/api/chain/polaris/position?deployment=sepolia-2026-08&market=usdp&id=70");
   const own = tl.events.filter((e) => e.context?.data?.eventType && e.context.data.eventType !== "transfer");
   if (
     check(

@@ -13,6 +13,7 @@
 // query Polaris's parser reads as a name but the shared parser does not (a
 // bare ".eth") names no holder either, and answers the same empty page.
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { fetchPolarisPositions } from "@/lib/api/fetch-polaris-positions";
 import type { PolarisPositionSummary, PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
 import { ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
@@ -31,6 +32,7 @@ function namesNoHolder(q: string): boolean {
 
 /** The page slice + the index's own total for the current selection. */
 export async function fetchPolarisListingPage(
+  d: PolarisDeployment,
   filters: PolarisListFilters,
   page: number,
   baseUrl?: string,
@@ -45,25 +47,26 @@ export async function fetchPolarisListingPage(
     (f) => ({ ...polarisFiltersToFetchParams(f, page), withUsd: true }),
     hop,
   );
-  return params ? askPolaris(params, hop) : EMPTY;
+  return params ? askPolaris(d, params, hop) : EMPTY;
 }
 
 /** A selection's total, one row asked (the editors' "Show N", ui-jobs 805). */
-export async function countPolarisListing(filters: PolarisListFilters): Promise<number> {
+export async function countPolarisListing(d: PolarisDeployment, filters: PolarisListFilters): Promise<number> {
   if (namesNoHolder(filters.q)) return 0;
   const params = await ownerSearchParams(filters, "wallet", (f) => ({
     ...polarisFiltersToFetchParams(f, 1),
     limit: 1,
     offset: 0,
   }));
-  return params ? (await askPolaris(params)).total : 0;
+  return params ? (await askPolaris(d, params)).total : 0;
 }
 
 async function askPolaris(
+  d: PolarisDeployment,
   params: ReturnType<typeof polarisFiltersToFetchParams>,
   hop: ListingHop = {},
 ): Promise<PolarisPage> {
   // A wallet search also lists the CDPs the wallet held and sent on (ui-jobs 715).
-  const r = await fetchPolarisPositions({ ...params, former: Boolean(params.wallet), ...hop });
+  const r = await fetchPolarisPositions(d, { ...params, former: Boolean(params.wallet), ...hop });
   return { data: r.data, total: r.pagination.total, passedOn: r.pagination.passedOn ?? 0, usd: r.usd };
 }

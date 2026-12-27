@@ -55,7 +55,9 @@ import { EventPaneRoot, useEventPane, useFigureTab, type EventPane } from "@/com
 import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
+import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
 import { LiquityEventCard } from "@/components/protocol/liquity/liquity-event-card";
 import { AsymmetryEventCard } from "@/components/protocol/asymmetry/asymmetry-event-card";
@@ -418,7 +420,11 @@ const lidoLend = (): LidoLendEvent[] =>
   (buildLidoLendTimeline(fixtureTimeline(FIXTURE_ACCOUNTS.borrower)!)!.events as LidoLendEvent[]).slice(0, 3);
 
 /** Each card, by the family it stands for. */
-export const CARDS: Record<string, () => ReactNode> = {
+export /** A Polaris card in the August testnet's context, as its route's layout draws it. */
+const onPolaris = (props: Parameters<typeof PolarisEventCard>[0]) =>
+  h(PolarisDeploymentProvider, { apiId: POLARIS_2026_08.apiId, children: h(PolarisEventCard, props) });
+
+const CARDS: Record<string, () => ReactNode> = {
   "aave-v3": () =>
     h(AaveV3CtEventCard, {
       event: ev(1, "aave-v3", {
@@ -676,7 +682,7 @@ export const CARDS: Record<string, () => ReactNode> = {
       }),
     } as never),
   polaris: () =>
-    h(PolarisEventCard, {
+    onPolaris({
       event: ev(18, "polaris", {
         eventType: "adjust",
         market: "usdp",
@@ -722,7 +728,7 @@ CARDS["alchemix-shortfall"] = () =>
   alchemix(32, "fee_shortfall", { requested: "5678123456789012345678", paid: WAD_LONG });
 
 CARDS["polaris-liquidation"] = () =>
-  h(PolarisEventCard, {
+  onPolaris({
     event: ev(43, "polaris", {
       eventType: "liquidate",
       market: "usdp",

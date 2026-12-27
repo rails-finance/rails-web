@@ -5,7 +5,7 @@
 // sheet's sides, printed as JSON.
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { POLARIS_2026_08, renderOnPolaris as renderToStaticMarkup } from "./polaris.providers.tsx";
 import { OnChain } from "./family-links.providers.tsx";
 import { InRow, InTimeline } from "./spine-flank-caption.providers.tsx";
 import { SpineColumn } from "@/components/shared/spine-column";
@@ -58,7 +58,7 @@ const spine = (tokens) =>
   );
 const out = {};
 for (const [k, row] of Object.entries(rows)) {
-  const tokens = pethSpineTokens(row);
+  const tokens = pethSpineTokens(POLARIS_2026_08, row);
   const sheet = polarisPethSheet(row);
   out[k] = {
     tokens,
