@@ -74,8 +74,8 @@ export interface LiquityForkQueueEntry {
    *  sorted list. No other dormant Trove is in the queue. */
   zombie: boolean;
   /** Σ entire debt of everything ahead of this trove in the queue — what
-   *  redemptions consume before they reach it. */
-  debtInFront: number;
+   *  redemptions consume before they reach it; null where part of the queue was not read. */
+  debtInFront: number | null;
 }
 
 /** One collateral branch at head — its own market, price and queue. */
@@ -113,6 +113,9 @@ export interface LiquityForkBranchState {
    *  highest rates, furthest from redemption) and the rate span / averages
    *  read over that front slice, not the whole branch. */
   queueCapped: boolean;
+  /** True when a listed Trove or lastZombieTroveId was not read: `queue` is short, and the rates
+   *  are null where a listed one is missing. */
+  queueUnread: boolean;
   /** Every trove the branch has (TroveManager.getTroveIdsCount) — the
    *  zombie census's enumeration universe. */
   idsTotal: number | null;

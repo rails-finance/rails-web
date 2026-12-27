@@ -42,8 +42,16 @@ import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price"
 import { digitsAbs, digitsOf, digitsSum, integerDigits } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import { actedByOther } from "@/lib/shared/external-actor";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowSide, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import type {
+  FlowBucket,
+  FlowDayRow,
+  FlowEvent,
+  FlowLeg,
+  FlowSide,
+  FlowTimeline,
+  FlowUnsure,
+} from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, unreadToday } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
 import {
   cometAbsorbValueNote,
@@ -279,6 +287,11 @@ export interface CompoundReplayed {
   miss: Record<string, CompoundNoPrice>;
   /** The base move since the previous row that no event states. */
   unlogged: number;
+  /** The row states no balance after it and moved more base than the account
+   *  held or owed before it: the move is counted whole, not split at zero. */
+  whole?: true;
+  /** `whole` here or before it, with no balance stated since: `base` is not known. */
+  baseUnread?: true;
 }
 
 /** The per-row replay, in tokens. The base is replayed in its units, so
@@ -297,6 +310,7 @@ export function replayCompound(
   const abs = (v: bigint) => (v < ZERO ? -v : v);
   const tokens = (u: bigint) => Number(u) / 10 ** baseDecimals;
   let bal = ZERO;
+  let baseUnread = false;
   const coll = new Map<string, number>();
   const symbols = new Map<string, string>([[base, baseSymbol]]);
   const out: CompoundReplayed[] = [];
@@ -312,6 +326,11 @@ export function replayCompound(
     // A base move, split at zero: up repays the debt first, down draws the
     // supply first. A balance within the rounding of zero is zero.
     const move = (amount: bigint, up: [Key, Key], down: [Key, Key]) => {
+      if (whole && amount !== ZERO) {
+        addBase(amount > ZERO ? up[0] : down[0], abs(amount));
+        bal = ZERO;
+        return;
+      }
       if (amount > ZERO) {
         const owed = -bal > ROUND ? -bal : ZERO;
         const repay = amount < owed ? amount : owed;
@@ -327,8 +346,14 @@ export function replayCompound(
       bal += amount;
     };
     let act = ev.isBase ? ev.units.delta : ZERO;
-    const after = ev.units.after ?? bal + act;
-    const gap = after - act - bal;
+    // With no balance stated after the row, what the move takes past zero is
+    // interest not yet known or the other side: neither is stated.
+    const past = bal + act;
+    const whole =
+      ev.isBase && ev.units.after == null && ((bal > ROUND && past < -ROUND) || (bal < -ROUND && past > ROUND));
+    const after = ev.units.after ?? (whole ? ZERO : past);
+    baseUnread = ev.units.after == null && (whole || baseUnread);
+    const gap = whole ? ZERO : after - act - bal;
     let interest = ev.baseUnsettled ? ZERO : ev.units.interest;
     let unlogged = gap - interest;
     if (abs(unlogged) <= ROUND) {
@@ -393,6 +418,8 @@ export function replayCompound(
       miss: {},
       own: new Set(),
       unlogged: tokens(unlogged),
+      ...(whole ? { whole: true as const } : {}),
+      ...(baseUnread ? { baseUnread: true as const } : {}),
     });
   }
   priceRows(out, base, store);
@@ -780,12 +807,19 @@ function compoundLeg(
 /** The growth factor of a balance `dt` seconds after its row, at `rate`. */
 const grow = (rate: number, dt: number) => 1 + rate * (Math.max(0, dt) / ONE_YEAR_S);
 
+/** Why a base balance has no figure. */
+const baseUnreadWords = (symbol: string) => `the ${symbol} balance after the last event by then was not read.`;
+
 /** Whether the position still holds or owes anything after a row. */
 export function holds(r: CompoundReplayed, dust: number): boolean {
-  if (Math.abs(r.base) > dust) return true;
+  if (r.baseUnread || Math.abs(r.base) > dust) return true;
   for (const v of r.coll.values()) if (v > DUST) return true;
   return false;
 }
+
+/** Whether the live read holds or owes anything. */
+const liveHolds = (l: NonNullable<CompoundFlowOptions["live"]>, dust: number): boolean =>
+  Math.abs(l.base) > dust || Object.values(l.coll).some((v) => v > DUST);
 
 /** The bars the replayed legs fill. */
 function bucketsOf(rp: CompoundFlowReplay): FlowBucket[] {
@@ -834,9 +868,26 @@ function flowRows(
       if (COLL_SIDE.has(l.bucket)) moved.coll = true;
       else moved.debt = true;
     }
+    // A base balance no row has stated has no figure, on each side it has been on.
+    const unread = (role: boolean) =>
+      r.baseUnread && role ? { unread: `No dollar figure: ${baseUnreadWords(o.baseSymbol)}` } : {};
     const balances: FlowEvent["balances"] = [
-      { asset: SUPPLY_ASSET, symbol: o.baseSymbol, side: "collateral", amount: Math.max(0, r.base), index: sIdx[i] },
-      { asset: DEBT_ASSET, symbol: o.baseSymbol, side: "debt", amount: Math.max(0, -r.base), index: bIdx[i] },
+      {
+        asset: SUPPLY_ASSET,
+        symbol: o.baseSymbol,
+        side: "collateral",
+        amount: Math.max(0, r.base),
+        index: sIdx[i],
+        ...unread(rp.roles.supply),
+      },
+      {
+        asset: DEBT_ASSET,
+        symbol: o.baseSymbol,
+        side: "debt",
+        amount: Math.max(0, -r.base),
+        index: bIdx[i],
+        ...unread(rp.roles.debt),
+      },
     ];
     if (!r.ev.isBase)
       balances.push({
@@ -851,7 +902,11 @@ function flowRows(
       else prices.push({ asset: SUPPLY_ASSET, usd: r.price[t] }, { asset: DEBT_ASSET, usd: r.price[t] });
     const absorb = r.ev.kind === "absorb_debt" || r.ev.kind === "absorb_collateral";
     // A leg whose token has no price at this block.
-    const unsure: { side: "collateral" | "debt"; why: string; symbol: string; held: true }[] = [];
+    const unsure: FlowUnsure[] = [];
+    if (r.whole) {
+      const why = `The ${r.ev.symbol} balance after this event was not read, so the amount is counted whole. Interest, or a part on the other side, shows once it is read.`;
+      unsure.push({ side: "collateral", why, untilNext: true }, { side: "debt", why, untilNext: true });
+    }
     for (const l of r.legs) {
       // A leg stated from its log needs no price.
       if (r.own.has(l.token) || absorbFromLog(rp, r, l)) continue;
@@ -922,7 +977,8 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
 
   const today = Math.floor(o.now / DAY_S);
   const last = replayed[replayed.length - 1];
-  const open = holds(last, dust);
+  const baseUnread = last.baseUnread === true && !o.live;
+  const open = o.live && last.baseUnread ? liveHolds(o.live, dust) : holds(last, dust);
   const firstDay = Math.floor(replayed[0].ev.ts / DAY_S);
   const endDay = open ? Math.max(today, Math.floor(last.ev.ts / DAY_S) + 1) : Math.floor(last.ev.ts / DAY_S) + 1;
   const li = replayed.length - 1;
@@ -1032,6 +1088,8 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
         ...(priceNow(t) > 0 && liveRow(t) ? { priced: liveRow(t)! } : { unpriced: true as const }),
       });
     }
+    if (baseUnread && roles.supply) assets.push(unreadToday("collateral", o.baseSymbol));
+    if (baseUnread && roles.debt) assets.push(unreadToday("debt", o.baseSymbol));
     if (nowSupply > dust) {
       const usd = nowSupply * priceNow(base);
       collUsd += usd;
@@ -1286,12 +1344,21 @@ function txGroups(replayed: CompoundReplayed[]): Map<string, CompoundReplayed[]>
 /** A side's assets once the event's transaction had run and just before it,
  *  in tokens, at the prices of the transaction's last row: what the card's
  *  ledger lands on (lib/shared/flow-focus.ts `eventAssetSum`). Null where the
- *  replay does not hold the event. */
+ *  replay does not hold the event. `baseUnread`: the base balance was not read
+ *  after the transaction, so `balances` leaves the base out and the side has no
+ *  total; or at the row before it, so the base's `before` is its balance after
+ *  less what the rows moved. A side with either has no ledger. */
 export function compoundSideBalances(
   rp: CompoundFlowReplay,
   eventId: string,
   side: FlowSide,
-): { balances: AssetBalance[]; held: number | null; heldBefore: number | null; moved: string[] } | null {
+): {
+  balances: AssetBalance[];
+  held: number | null;
+  heldBefore: number | null;
+  moved: string[];
+  baseUnread?: "after" | "before";
+} | null {
   const at = replayedIndex(rp.replayed, eventId);
   if (at < 0) return null;
   const r = rp.replayed[at];
@@ -1300,10 +1367,14 @@ export function compoundSideBalances(
   const firstIdx = replayedIndex(rp.replayed, tx[0].ev.id);
   const prior = firstIdx > 0 ? rp.replayed[firstIdx - 1] : null;
   const after = sideAt(rp, lastOf, side);
-  const before = sideAt(rp, prior, side);
+  const baseSym = rp.symbols.get(rp.base);
+  const baseUnread = lastOf.baseUnread ? "after" : prior?.baseUnread ? "before" : undefined;
+  const acts = tx.reduce((a, x) => a + (x.ev.isBase ? x.ev.delta : 0), 0);
+  const before = sideAt(rp, prior && baseUnread === "before" ? { ...prior, base: lastOf.base - acts } : prior, side);
   const symbols = [...new Set([...after, ...before].map((x) => x.symbol))];
   const balances: AssetBalance[] = [];
   for (const s of symbols) {
+    if (baseUnread === "after" && s === baseSym) continue;
     const a = after.find((x) => x.symbol === s);
     const b = before.find((x) => x.symbol === s);
     if (!((a?.amount ?? 0) > DUST) && !((b?.amount ?? 0) > DUST)) continue;
@@ -1320,16 +1391,15 @@ export function compoundSideBalances(
   }
   // Each balance as shown times its price as shown, summed; no figure where
   // a held balance has no price.
-  const held = sideCents(balances);
-  const heldBefore = sideCents(balances.map((x) => ({ amount: x.before, price: x.price })));
+  const held = baseUnread === "after" ? null : sideCents(balances);
+  const heldBefore = baseUnread ? null : sideCents(balances.map((x) => ({ amount: x.before, price: x.price })));
   // What the transaction moved, by the sheet's rule: the base by its rows'
   // acts, since interest changes it between events, and a collateral by balance.
-  const baseSym = rp.symbols.get(rp.base);
   const baseMoved = tx.some((x) => x.ev.isBase && Math.abs(x.ev.delta) > rp.dust);
   const moved = balances
     .filter((b) => (b.symbol === baseSym ? baseMoved : Math.abs(b.amount - b.before) > DUST))
     .map((b) => b.symbol);
-  return { balances, held, heldBefore, moved };
+  return { balances, held, heldBefore, moved, ...(baseUnread ? { baseUnread } : {}) };
 }
 
 /** What the Explanation counts. */

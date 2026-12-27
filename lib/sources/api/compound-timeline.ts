@@ -217,7 +217,9 @@ export async function buildCompoundTimeline(
       isBase,
       assetsDelta: fmtUnits(delta, meta.decimals),
       ...(isBase
-        ? { baseAfter: fmtUnits(bigintOf(r.base_after), m.baseDecimals) }
+        ? r.base_after != null
+          ? { baseAfter: fmtUnits(bigintOf(r.base_after), m.baseDecimals) }
+          : {}
         : {
             collateralAfter: fmtUnits(bigintOf(r.collateral_after), meta.decimals),
             // The account's running signed base rides on collateral rows too

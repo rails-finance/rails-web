@@ -211,7 +211,10 @@ export function cardProv(
         inputs: [
           chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
           chain("slot0() · tick", String(r.now.tick)),
-          derived("low, high", `${fig(p.range.low)}, ${fig(p.range.high)}`),
+          derived(
+            "low, high",
+            `${p.range.open === "low" ? "no bound" : fig(p.range.low)}, ${p.range.open === "high" ? "no bound" : fig(p.range.high)}`,
+          ),
         ],
       };
   }

@@ -17,6 +17,7 @@
 
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 import { parseAbi, getAddress } from "viem";
+import { answeredRevert } from "./revert";
 import { chainClient } from "./rpc";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { AAVE_V3_POOL, V3_LT_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
@@ -202,8 +203,7 @@ export async function readAaveV3PositionFromChain(
           args: [wallet],
           ...blockOpt,
         })
-        .then((v) => Number(v))
-        .catch(() => 0),
+        .then((v) => Number(v)),
       reserves.length === 0
         ? Promise.resolve([] as ReserveData[])
         : (client.multicall({
@@ -228,8 +228,8 @@ export async function readAaveV3PositionFromChain(
     // because its answer is also the generation test: a Pool that returns one
     // is a liquid-eMode Pool and every later read takes that shape; a Pool that
     // reverts is a pre-3.2 one, where membership is the reserve's own config
-    // field instead. Every failure here degrades to "no eMode" — the reserve's
-    // own threshold, which understates nothing — rather than to a wrong LT.
+    // field instead. A category whose parameters do not answer fails the whole
+    // read: the reserve's own threshold is not the one the Pool applies.
     let emode: AaveV3EMode | null = null;
     let emodeBitmap: bigint | null = null;
     if (userEModeId > 0) {
@@ -242,15 +242,22 @@ export async function readAaveV3PositionFromChain(
       ) =>
         client
           .readContract({ address: poolAddr, abi: EMODE_ABI, functionName: fn, args: [userEModeId], ...blockOpt })
-          .catch(() => null);
+          // Only a revert is the Pool's answer that it has no such getter; any
+          // other failure is a failed read.
+          .catch((err: unknown) => {
+            if (answeredRevert(err)) return null;
+            throw err;
+          });
 
       emodeBitmap = (await readCat("getEModeCategoryCollateralBitmap")) as bigint | null;
       if (emodeBitmap != null) {
         const [cfg, label] = (await Promise.all([
           readCat("getEModeCategoryCollateralConfig"),
-          readCat("getEModeCategoryLabel"),
+          // The name alone, which has a stand-in below.
+          readCat("getEModeCategoryLabel").catch(() => null),
         ])) as [{ ltv: number; liquidationThreshold: number } | null, string | null];
-        if (cfg && cfg.liquidationThreshold > 0) {
+        if (!cfg) throw new Error(`eMode category ${userEModeId} was not read`);
+        if (cfg.liquidationThreshold > 0) {
           emode = {
             id: userEModeId,
             label: label || `eMode ${userEModeId}`,
@@ -264,7 +271,8 @@ export async function readAaveV3PositionFromChain(
           liquidationThreshold: number;
           label: string;
         } | null;
-        if (cat && cat.liquidationThreshold > 0) {
+        if (!cat) throw new Error(`eMode category ${userEModeId} was not read`);
+        if (cat.liquidationThreshold > 0) {
           emode = {
             id: userEModeId,
             label: cat.label,
@@ -551,7 +559,8 @@ async function chainCollateralSplitInputs(
           lt: (cfg.result as { liquidationThreshold: number }).liquidationThreshold / PRECISION_BPS,
           bitmap: bitmap.result as bigint,
         });
-      else if (legacy.status === "success")
+      // A bitmap that failed without a revert is unread, on any generation.
+      else if (bitmap.status === "failure" && answeredRevert(bitmap.error) && legacy.status === "success")
         emode.set(id, {
           lt: (legacy.result as { liquidationThreshold: number }).liquidationThreshold / PRECISION_BPS,
           bitmap: null,

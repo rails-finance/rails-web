@@ -74,6 +74,17 @@ export function feeLabel(p: Pick<PoolPosition, "fee" | "dynamicFee" | "lpFeePct"
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
+/** A range's two prices, and the side with no bound. */
+type RangeEnds = { low: number; high: number; open?: "low" | "high" };
+
+/** "0.5 to 2", or the one bound a one-sided range has: "0.5 and up", "2 and below". */
+export const rangeEnds = (s: RangeEnds, unit = ""): string =>
+  s.open === "high"
+    ? `${num(s.low)}${unit} and up`
+    : s.open === "low"
+      ? `${num(s.high)}${unit} and below`
+      : `${num(s.low)} to ${num(s.high)}${unit}`;
+
 /** Prices as shown: quote per base, flipped to base per quote when that would read below 0.001. */
 export function shown(p: Pick<PoolPosition, "price" | "priceThen" | "range" | "base" | "quote" | "side">) {
   if (p.price >= 0.001)
@@ -82,6 +93,7 @@ export function shown(p: Pick<PoolPosition, "price" | "priceThen" | "range" | "b
       then: p.priceThen,
       low: p.range.low,
       high: p.range.high,
+      open: p.range.open,
       unit: `${p.quote.symbol} per ${p.base.symbol}`,
       /** The token priced, and the token it is priced in. */
       of: p.base.symbol,
@@ -93,6 +105,7 @@ export function shown(p: Pick<PoolPosition, "price" | "priceThen" | "range" | "b
     then: p.priceThen === null ? null : 1 / p.priceThen,
     low: 1 / p.range.high,
     high: 1 / p.range.low,
+    open: p.range.open === "low" ? ("high" as const) : p.range.open === "high" ? ("low" as const) : undefined,
     unit: `${p.base.symbol} per ${p.quote.symbol}`,
     of: p.quote.symbol,
     in: p.base.symbol,
@@ -211,13 +224,13 @@ export const CARD_WORDS = {
   outOfRangeTip: "The pool's price is outside the position's range.",
   rangeLabel: "Range",
   fullRange: "Full range",
-  rangeText: (low: number, high: number) => `Range ${num(low)} to ${num(high)}`,
+  rangeText: (s: RangeEnds) => `Range ${rangeEnds(s)}`,
   priceText: (price: number, unit: string) => `Price ${num(price)} ${unit}`,
   /** The listing card's range headline (the wallet page): the state at the head block, the range's prices under it. */
   inRange: "In range",
   rangeHeadTip:
     "Whether the pool's price at the head block is inside the position's range. Out of range, the position holds one token and earns no fees.",
-  rangeSpan: (low: number, high: number, unit: string) => `${num(low)} to ${num(high)} ${unit}`,
+  rangeSpan: (s: RangeEnds & { unit: string }) => rangeEnds(s, ` ${s.unit}`),
 };
 
 /** The range headline's word: Full range, In range or Out of range at the head block. */
@@ -248,7 +261,11 @@ export function rangeBullets(
   if (p.range.full) return [["The position is full range, so it is in range at every price."]];
   const s = shown(p);
   const out: Seg[][] = [
-    ["The position's range runs from ", { fig: num(s.low) }, " to ", { fig: num(s.high) }, ` ${s.unit}.`],
+    s.open === "high"
+      ? ["The position's range is ", { fig: num(s.low) }, ` ${s.unit} and up.`]
+      : s.open === "low"
+        ? ["The position's range is ", { fig: num(s.high) }, ` ${s.unit} and below.`]
+        : ["The position's range runs from ", { fig: num(s.low) }, " to ", { fig: num(s.high) }, ` ${s.unit}.`],
     ["The pool's price is ", { fig: num(s.price) }, p.inRange ? ", inside the range." : `, ${s.side} the range.`],
   ];
   if (!p.inRange) out.push([`It holds only ${onlyHolds(p) ?? "one token"} and ${earns} while the price is outside.`]);

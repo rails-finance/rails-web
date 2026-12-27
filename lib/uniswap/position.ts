@@ -135,8 +135,25 @@ const V3_SPACING: Record<number, number> = { 100: 1, 500: 10, 2500: 50, 3000: 60
 /** Whether a range covers every price: its ticks at or past the outermost ticks usable at the
  *  pool's spacing (±887,272 rounded in to a multiple of it). With no spacing known, past ±887,000. */
 export function isFullRange(tickLower: number, tickUpper: number, spacing: number | null | undefined): boolean {
-  const edge = spacing && spacing > 0 ? Math.floor(MAX_TICK / spacing) * spacing : 887000;
+  const edge = edgeTick(spacing);
   return tickLower <= -edge && tickUpper >= edge;
+}
+
+const edgeTick = (spacing: number | null | undefined): number =>
+  spacing && spacing > 0 ? Math.floor(MAX_TICK / spacing) * spacing : 887000;
+
+/** The one side of a range, in the shown price, whose tick is outermost: that side has no bound.
+ *  A price in token 0 per token 1 falls as the tick rises. */
+export function openSide(
+  tickLower: number,
+  tickUpper: number,
+  spacing: number | null | undefined,
+  quoteIs0: boolean,
+): { open?: "low" | "high" } {
+  const edge = edgeTick(spacing);
+  const below = tickLower <= -edge;
+  if (below === tickUpper >= edge) return {};
+  return { open: below === quoteIs0 ? "high" : "low" };
 }
 
 /** A Uniswap-family position's spacing: V4's from its key, V3's from its fee tier. */
@@ -221,7 +238,8 @@ export interface PoolPosition {
   /** Quote per base. */
   price: number;
   priceThen: number | null;
-  range: { low: number; high: number; full: boolean };
+  /** `open`: the side with no bound (openSide). */
+  range: { low: number; high: number; full: boolean; open?: "low" | "high" };
   inRange: boolean;
   side: "below" | "above" | "in";
   holds: Amounts;
@@ -405,7 +423,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
     liquidity: r.liquidity,
     price,
     priceThen: past ? px.priceAt(null, sqrtFromX96(past.sqrtPriceX96)) : null,
-    range: { low, high, full: isFullRange(tl, tu, spacingOf(r)) },
+    range: { low, high, full: isFullRange(tl, tu, spacingOf(r)), ...openSide(tl, tu, spacingOf(r), quoteIs0) },
     inRange,
     side: inRange ? "in" : price < low ? "below" : "above",
     holds: px.amounts(a0, a1),

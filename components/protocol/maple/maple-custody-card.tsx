@@ -157,11 +157,13 @@ export function MapleCustodyCard({
       label: "Held in custody",
       tier: "amount",
       value: live.length > 0 ? <CustodyLines holdings={live} /> : null,
+      ...(live.some((h) => h.exitValue == null) ? { sub: "value not read" } : {}),
     },
     {
       id: "supply-share",
       label: "Share of pool supply",
       value: valued.length > 0 ? <SupplyShareLines holdings={valued} /> : null,
+      ...(live.length > 0 && valued.length === 0 ? { unavailable: "pool supply not read" } : {}),
     },
   ];
 
@@ -176,7 +178,7 @@ export function MapleCustodyCard({
             <PanelFigure>{formatCompact(h.shares)}</PanelFigure> {h.symbol}
           </ExactSpan>
         </Prov>
-        {h.exitValue != null && (
+        {h.exitRate != null && (
           <>
             {" "}
             <Prov info={stamped(h, poolExitRateProv(h.assetSymbol, h.symbol, h.blockNumber))}>

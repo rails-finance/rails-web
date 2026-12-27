@@ -62,6 +62,7 @@ import {
   llamalendStateBlocks,
   llamalendFlowEvents,
   llamalendFlowFacts,
+  llamalendHasConv,
   llamalendFlowReplay,
   llamalendFlowTimeline,
   llamalendFocusEvents,
@@ -171,12 +172,21 @@ const fx = (name: string) => MODES.find((f) => f.name === name) as Fixture;
 const stateMap = (f: Fixture) =>
   new Map(Object.entries(f.states).map(([b, v]) => [Number(b), { coll: BigInt(v.coll), debt: BigInt(v.debt) }]));
 const priceMap = (f: Fixture) => new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p]));
-const OUT = new Set<string>([LL.collOut, LL.softSold, LL.softSpent, LL.collSeized, LL.repaid, LL.debtLiquidated]);
+const OUT = new Set<string>([
+  LL.collOut,
+  LL.metDebt,
+  LL.softSold,
+  LL.softSpent,
+  LL.collSeized,
+  LL.repaid,
+  LL.debtLiquidated,
+]);
 const COLL = new Set<string>([
   LL.collIn,
   LL.boughtBack,
   LL.softReceived,
   LL.collOut,
+  LL.metDebt,
   LL.softSold,
   LL.softSpent,
   LL.collSeized,
@@ -307,6 +317,23 @@ test("the AMM's trades between events: sold and bought back where the collateral
       }
     }
   }
+});
+
+test("the debt met from the bands is one figure on the bar and in the Explanation", () => {
+  let carried = 0;
+  for (const name of MODE_NAMES) {
+    const all = rows(fx(name));
+    if (!llamalendHasConv(all)) continue;
+    // Each self-liquidation's balance as stored, then as not stored yet.
+    for (const evs of [all, all.map((e) => (e.kind === "liquidation" && e.self ? { ...e, convAfter: null } : e))]) {
+      if (!llamalendHasConv(evs)) continue;
+      const rp = llamalendFlowReplay(evs, opts(fx(name)));
+      const bar = rp.replayed.flatMap((r) => r.legs).reduce((a, l) => a + (l.bucket === LL.metDebt ? l.amount : 0), 0);
+      if (evs !== all && bar > 0) carried++;
+      assert.ok(near(bar, llamalendFlowFacts(rp, null).metDebt), `${name}: ${bar}`);
+    }
+  }
+  assert.ok(carried > 0, "a carried self-liquidation");
 });
 
 test("a hard liquidation's lines are its amounts; a self-liquidation is Repaid and Withdrawn", () => {
@@ -760,14 +787,16 @@ test("the borrowed token in the bands: the AMM's sales and buy-backs on the coll
       assert.ok(Math.abs(got / sold - 1) < 0.05, `${r.ev.id}: received ${got} for ${sold}`);
   }
   // weETH 0x652a…6b11 / 0x9c28…9112: the first hard liquidation took
-  // 10,946.6 crvUSD with the collateral, Seized; the self-liquidation took
-  // what was left in the bands, Withdrawn.
+  // 10,946.6 crvUSD with the collateral, Seized; the self-liquidation put
+  // what was left in the bands to the debt, and Withdrew the rest.
   const p = fx("liquidated-partial+stored");
   const pr = llamalendFlowReplay(rows(p), opts(p));
   const liq = pr.replayed.find((r) => r.ev.block === 23728317)!;
   assert.ok(near(leg(liq, LL.collSeized, true), 10946.601474297315), "seized from the bands");
   const self = pr.replayed.find((r) => r.ev.block === 25540439)!;
-  assert.ok(near(leg(self, LL.collOut, true), 20631.162142974762), "withdrawn at the self-liquidation");
+  const cleared = human(-self.ev.debtDelta, self.ev.debtDecimals);
+  assert.ok(near(leg(self, LL.metDebt, true), cleared), "the debt met from the bands");
+  assert.ok(near(leg(self, LL.collOut, true), 20631.162142974762 - cleared), "the rest reached the borrower");
   assert.equal(self.conv, 0);
   // Nothing stored: no line for it, and the timeline is the collateral token's.
   const f = fx("open-in-bands");

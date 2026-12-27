@@ -135,6 +135,11 @@ const rateLeaf = (note: RateStepNote, which: "earlier" | "later") => ({
   contract: poolOf(note),
 });
 
+/** What sets the rate, as the receipt's clause. No source on record says for
+ *  GHO, as in the note's sentence (lib/shared/market-note-words.ts). */
+const rateSetter = (note: RateStepNote): string =>
+  note.marketSymbol === "GHO" ? "" : ": how much of it every account has borrowed sets it, and nobody picks it";
+
 /**
  * The step itself: the two rates, the percentage-point move between them, or
  * the elapsed time. One builder, three faces, because the
@@ -148,8 +153,7 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
     ? part === "rate"
       ? `The ${quantity} at each end of the stretch — the earlier one is the reserve's last ReserveDataUpdated at ` +
         `or before this position's last touch, the rate that touch left in force; the later one is the Pool's ` +
-        `getReserveData read at the chain head. The rate belongs to the reserve: how much of it every account ` +
-        `has borrowed sets it, and nobody picks it. A live note is left out where the ${note.poolRate ? "APY" : "rate"} moved ` +
+        `getReserveData read at the chain head. The rate belongs to the reserve${rateSetter(note)}. A live note is left out where the ${note.poolRate ? "APY" : "rate"} moved ` +
         `under 0.005 percentage points, or the ${note.poolRate ? "rate before compounding" : "rate"} is under 0.1% at both ends. ${RAY_SENTENCE}${note.poolRate ? ` ${APY_SENTENCE}` : ""}`
       : `How far the ${quantity} has moved since this position's last touch — the rate that touch left in ` +
         `force against the Pool's read just now. It is the move in the rate alone; the position's balances ` +

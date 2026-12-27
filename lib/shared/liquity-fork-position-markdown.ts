@@ -214,6 +214,8 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
         lines.push(
           `- **Redemption queue (this branch):** ${amt(live.debtInFront)} ${debtSymbol} of debt is redeemed before this one (${live.trovesAhead ?? 0} trove${(live.trovesAhead ?? 0) === 1 ? "" : "s"}): the branch's last ${t.dormantNoun} (lastZombieTroveId) when it has debt, then the same or lower interest rates; redemptions take it at $1 face`,
         );
+      } else if (live.status === "active" && live.entireDebt > 0) {
+        lines.push("- **Redemption queue (this branch):** not read");
       }
       if (shut) {
         // The branch's figures: the pool beside the Trove's own.

@@ -123,8 +123,11 @@ async function readRosters(client: ReturnType<typeof chainClient>, comets: strin
       const feed = r.result.priceFeed?.toLowerCase();
       if (feed && feed !== ZERO_ADDR) feedCache.set(priceKey(x.comet, token), feed);
     });
+    // A roster with an asset that did not answer is not kept: the next read asks again.
     stale.forEach((c, k) => {
-      if (counts[k]?.status === "success") rosterCache.set(c, { at: Date.now(), assets: byComet.get(c) ?? [] });
+      if (counts[k]?.status !== "success") return;
+      if ((byComet.get(c)?.length ?? 0) === Number(counts[k].result))
+        rosterCache.set(c, { at: Date.now(), assets: byComet.get(c) ?? [] });
     });
   } catch (err) {
     rethrowAtBuild(err);
@@ -262,7 +265,9 @@ async function readDeploymentPrices(client: PublicClient, deployment: CometDeplo
     if (feed && feed !== ZERO_ADDR) pairs.push({ comet: x.comet, token, feed });
   });
   comets.forEach((c, k) => {
-    if (r1[k * 2]?.status === "success") rosterCache.set(c, { at: Date.now(), assets: byComet.get(c) ?? [] });
+    if (r1[k * 2]?.status !== "success") return;
+    if (byComet.get(c)!.length === Number(r1[k * 2].result))
+      rosterCache.set(c, { at: Date.now(), assets: byComet.get(c) ?? [] });
   });
   for (const p of pairs) feedCache.set(priceKey(p.comet, p.token), p.feed);
 

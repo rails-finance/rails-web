@@ -303,6 +303,18 @@ export function useCompoundCells({
     const held = side === "collateral" ? [collStat(), baseStat("collateral")] : [baseStat("debt")];
     const chain = held.filter((st): st is ChainTruthStat => st != null);
     stated.push(...chain);
+    if (sb?.baseUnread === "after") {
+      // The base may stand on either side: neither has a figure.
+      direct[side] = {
+        kind: "ledger",
+        side,
+        key: side,
+        label: SIDE_NAME[side],
+        changed: sb.moved.length > 0,
+        value: { none: unreadBalanceText(balanceRead) },
+      };
+      continue;
+    }
     if (sb && sb.balances.length > 1 && sb.held == null) {
       // A held asset with no price: the cell names it.
       direct[side] = {

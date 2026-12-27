@@ -28,9 +28,9 @@
 // price_oracle ÷ pUp, two same-unit prices from the same block.
 //
 // ⚠️ CLOSED positions: user_state reads [0, 0, 0, N] with STALE ticks — and
-// health()/user_prices() REVERT on such users. debt == 0 (or any revert in
-// the read) is therefore "no live loan": ticks and band prices are NEVER
-// rendered from that state.
+// health()/user_prices() REVERT on such users. debt == 0 is "no live loan":
+// ticks and band prices are NEVER rendered from that state. A failed
+// user_state is a failed read (`chainStale`), never "no live loan".
 //
 // SERVER-ONLY.
 
@@ -186,10 +186,13 @@ export async function loadLlamalendPositionFromChain(
       base.priceOracleRaw = priceOracleRaw.toString();
     }
 
-    // A revert on the state read is "no live loan" (closed users make some
-    // Controller getters revert) — never a render of stale figures.
+    // The state read answers for a user with no loan, so a failed one is a
+    // failed read: whether there is a loan is not known.
     const userState = ok<readonly [bigint, bigint, bigint, bigint]>(reads[0]);
-    if (userState == null) return base;
+    if (userState == null) {
+      console.error(`LlamaLend position: user_state did not answer for ${controller} ${userLc} at ${blockNumber}`);
+      return { ...base, chainStale: true };
+    }
     const [collateralRaw, convertedRaw, debtRaw, bandsRaw] = userState;
     if (debtRaw === ZERO) return base; // closed: [0,0,0,N] + STALE ticks — render nothing
 

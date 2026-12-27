@@ -1,6 +1,7 @@
 import { createPublicClient, fallback, http, getAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
+import { chainIdChecked } from "@/lib/sources/chain/chain-guard";
 import { serverEnsNames, serverNameAddress } from "@/lib/sources/api/names-at-block";
 
 /**
@@ -52,7 +53,7 @@ const client =
   rpcUrls.length > 0
     ? createPublicClient({
         chain: mainnet,
-        transport: fallback(rpcUrls.map((u) => http(u))),
+        transport: fallback(rpcUrls.map((u) => chainIdChecked(http(u)))),
         // Coalesce concurrent reads: a page of owner pills reverse-resolving at once
         // collapses into Universal-Resolver multicalls rather than N round trips.
         batch: { multicall: true },
