@@ -3,8 +3,8 @@
 // The panel under the position heading (Miles, 27 Dec 2026): from 768px its
 // share button and its address open one full-width part under the last row
 // (`OpeningPart`, strip-part.tsx), one at a time, and going from one to the other
-// changes what the part holds and its height. The button, Escape and a press
-// outside close it. Below 768px, and outside the heading, each menu opens its own
+// changes what the part holds and its height. The button, Escape, a press
+// outside and Tab past its rows close it. Below 768px, and outside the heading, each menu opens its own
 // sheet or dropdown.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -60,6 +60,11 @@ export function HeadingPanelsProvider({ children }: { children: ReactNode }) {
       const t = e.target as Element | null;
       if (!node.contains(t) && !t?.closest?.("[data-heading-opener]")) close();
     };
+    // Tab past the last row: focus is on the page under the veil.
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as Element | null;
+      if (!node.contains(t) && !t?.closest?.("[data-heading-opener]")) close();
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       const at = document.activeElement;
@@ -67,6 +72,7 @@ export function HeadingPanelsProvider({ children }: { children: ReactNode }) {
       if (!at || at === document.body || node.contains(at)) opener.current?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey);
     narrow.addEventListener("change", close);
     // Focus goes into the panel: to its first row from a key's press, to the panel
@@ -77,6 +83,7 @@ export function HeadingPanelsProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearTimeout(t);
       document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onKey);
       narrow.removeEventListener("change", close);
     };

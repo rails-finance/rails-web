@@ -55,9 +55,6 @@ const FILTER_BTN = 'button[aria-label^="Filter positions by wallet"], button[ari
 // itself to prove the listing filters. Aave V4's listing draws a pill of its
 // own, which links `?q=`; a listing on the shared table draws none.
 const OWNER_MENU = '[data-wallet-menu] button[aria-haspopup="menu"]';
-// Where the wallet is the page's heading, its name is the link and the menu
-// button shows on a touch screen only.
-const OWNER_LINK = "[data-wallet-menu] a[data-wallet-dashboard-link]";
 const OWNER_MENU_WALLET =
   ':is([data-wallet-menu], [data-address-panel]) [role="menuitem"]:has-text("Wallet dashboard")';
 // Since fb80809a the menu carries the page it opened from as `?from=`, so
@@ -182,25 +179,21 @@ async function clickPillUntilNavigated(deadlineMs = 180000) {
         .first()
         .click({ timeout: 5000 })
         .catch(() => {});
-    } else if ((await page.locator(`${OWNER_LINK}, ${OWNER_MENU}`).count()) > 0) {
-      // The heading's link, or the address menu: open it, then take its wallet row.
+    } else if ((await page.locator(OWNER_MENU).count()) > 0) {
+      // The address menu: open it, then take its wallet row.
       clicks++;
-      let target = OWNER_LINK;
-      if ((await page.locator(OWNER_LINK).count()) === 0) {
-        target = OWNER_MENU_WALLET;
-        await page
-          .locator(OWNER_MENU)
-          .first()
-          .click({ timeout: 5000 })
-          .catch(() => {});
-      }
+      await page
+        .locator(OWNER_MENU)
+        .first()
+        .click({ timeout: 5000 })
+        .catch(() => {});
       const took = await page
-        .locator(target)
+        .locator(OWNER_MENU_WALLET)
         .first()
         .click({ timeout: 3000 })
         .then(() => true)
         .catch(() => false);
-      // A link or row that took the click has pushed the route; a second push before
+      // A row that took the click has pushed the route; a second push before
       // the first lands restarts it, so wait for this one until the deadline.
       // The wallet view reads the wallet on every chain before the URL moves:
       // measured 67s for a morpho owner on a warm dev server (23 Oct 2026).
@@ -281,7 +274,7 @@ for (const { slug, route, walletPage } of subjects) {
     for (const href of hrefs) {
       await page.goto(`${BASE}${href}`, { waitUntil: "domcontentloaded", timeout: 120000 });
       const found = await page
-        .waitForSelector(`${OWNER_LINK}, ${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
+        .waitForSelector(`${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
         .then(() => true)
         .catch(() => false);
       if (found) {

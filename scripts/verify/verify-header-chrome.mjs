@@ -565,6 +565,78 @@ console.log("[the heading's menus over its rows]");
   await p.close();
 }
 
+// ── The panel closes behind the reader ──
+console.log("[the heading's panel left by Tab, and a sheet by widening]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
+  await p.waitForSelector("[data-heading-stack] [data-stack-row]", { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const opener = p.locator("[data-wallet-address-trigger]");
+  const panel = p.locator("[data-address-panel]");
+  await opener.focus();
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(500);
+  const rows = await panel.locator('[role="menuitem"]').count();
+  check(rows > 0, `Enter on the address opens its panel (${rows} rows)`);
+  await panel.locator('[role="menuitem"]').last().focus();
+  await p.keyboard.press("Tab");
+  await p.waitForTimeout(500);
+  check((await panel.count()) === 0, "Tab past the panel's last row closes it");
+
+  const sheet = p.locator('[role="dialog"] [role="menu"]');
+  await p.setViewportSize({ width: 760, height: 800 });
+  await p.waitForTimeout(300);
+  await opener.click();
+  await p.waitForTimeout(500);
+  const opened = await sheet.count();
+  for (const width of [1000, 760]) {
+    await p.setViewportSize({ width, height: 800 });
+    await p.waitForTimeout(400);
+  }
+  check(
+    opened === 1 && (await sheet.count()) === 0,
+    `a sheet left open at 760px does not come back after 1000px (${opened} opened, ${await sheet.count()} after)`,
+  );
+  await p.close();
+}
+
+// ── The feedback button goes while the reader scrolls ──
+console.log("[the feedback button @1000, scrolling]");
+{
+  const p = await browser.newPage({ viewport: { width: 1000, height: 500 } });
+  await p.goto(BASE + WALLET_PAGE, { waitUntil: "load" });
+  await p.waitForSelector("[data-feedback-button]", { timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const shown = () =>
+    p.evaluate(() => Number(getComputedStyle(document.querySelector("[data-feedback-button]")).opacity));
+  await p.mouse.move(600, 300);
+  for (const [way, by] of [
+    ["down", 60],
+    ["up", -60],
+  ]) {
+    await p.mouse.wheel(0, by);
+    await p.waitForTimeout(350);
+    await p.mouse.wheel(0, by);
+    await p.waitForTimeout(350);
+    const during = await shown();
+    await p.waitForTimeout(1100);
+    const after = await shown();
+    check(
+      during === 0 && after === 1,
+      `it is out of sight while the page scrolls ${way} (${during}), and back once still (${after})`,
+    );
+  }
+  await p.evaluate(() => window.scrollBy({ top: 120, behavior: "smooth" }));
+  await p.waitForTimeout(250);
+  check((await shown()) === 1, "it stays where the page scrolls by itself");
+  await p.locator("[data-feedback-button]").focus();
+  await p.mouse.wheel(0, -60);
+  await p.waitForTimeout(350);
+  check((await shown()) === 1, "it stays while it has focus");
+  await p.close();
+}
+
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as

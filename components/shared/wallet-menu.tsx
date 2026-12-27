@@ -169,6 +169,10 @@ export function WalletMenu({
   const sheet = useMediaQuery(panels ? HEADING_SHEET_QUERY : PHONE_QUERY);
   const inPanel = panels != null && !sheet;
   const open = inPanel ? panels.open === "address" : shown;
+  // A sheet left open as the window widens to the panel does not come back.
+  useEffect(() => {
+    if (inPanel) setOpen(false);
+  }, [inPanel]);
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
   // The page drops a searched name its reverse record names (compared

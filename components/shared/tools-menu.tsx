@@ -275,6 +275,10 @@ export function ToolsMenu({
   const panels = useHeadingPanels();
   const sheet = card && (glyph || (crumb && panels) ? belowPanel : isPhone);
   const inPanel = !!glyph && panels != null && !sheet;
+  // A sheet left open as the window widens to the panel does not come back.
+  useEffect(() => {
+    if (inPanel) setOpen(false);
+  }, [inPanel]);
   const [places, setPlaces] = useState<SharePlaces | null>(null);
   const open = inPanel ? panels.open === "share" : shown;
   // Set by the press that opens the menu: a key's press shows where focus is.

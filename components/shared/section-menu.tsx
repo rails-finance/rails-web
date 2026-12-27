@@ -172,6 +172,7 @@ export function SectionMenuRows({
             title="Download CSV"
             subtitle={csv.subtitle ?? "This section's table"}
             item="csv"
+            group="export"
             onClick={() => {
               download(csv.build(), csv.filename);
               close();
