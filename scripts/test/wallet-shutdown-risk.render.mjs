@@ -20,6 +20,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { WalletView } = await import("@/components/wallet/wallet-view");
 const { shutDownTrove } = await import("@/lib/wallet/trove-shutdown");
 const { branchShutdownState } = await import("@/lib/liquity-fork/shutdown");
+const { fmtLtv } = await import("@/lib/liquity/ltv");
 const h = React.createElement;
 
 const saved = (at) => JSON.parse(readFileSync(new URL(`../fixtures/${at}`, import.meta.url), "utf8"));
@@ -143,12 +144,13 @@ const v2Trove = (id, ratio, more = {}, row = {}) => ({
   ...v2,
   positionId: id,
   buffer: 1 - 1.1 / ratio,
+  riskFigure: { value: fmtLtv(100 / ratio), label: "LTV" },
   liquidatable: ratio < 1.1,
   shutdown: null,
   ...more,
   card: { ...v2.card, row: { ...v2Row, ...row } },
 });
-const ended = { status: "closed", buffer: undefined, liquidatable: undefined };
+const ended = { status: "closed", riskFigure: undefined, buffer: undefined, liquidatable: undefined };
 const redeemed = (n) => ({ activity: { ...v2Row.activity, transactionCount: String(n + 3), redemptionCount: n } });
 const movedAt = Date.UTC(2026, 11, 11) / 1000;
 const formerHold = { holder: WALLET, movedTo: `0x${"9".repeat(40)}`, movedAt, movedBlock: 1, movedTx: "0x1" };

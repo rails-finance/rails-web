@@ -109,6 +109,9 @@ export interface PositionsTableParts<T> {
    *  null where it holds nothing else. A protocol that lists no such position
    *  leaves it out. */
   alone?: (row: T) => PositionsTableAlone | null;
+  /** How near an open position is to liquidation, where the table's rows are
+   *  sorted by it (the wallet page): a listing holds no current price. */
+  risk?: { label: string; of: (row: T) => { text: string; title?: string } | null };
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
   measure: Feature<{ label: string; of: (row: T) => { text: string; title?: string } | null }>;
@@ -280,14 +283,25 @@ function SideCells<T>({
   );
 }
 
-function MeasureCell({ label, figure }: { label: string; figure: { text: string; title?: string } | null }) {
+function MeasureCell({
+  label,
+  figure,
+  col = "measure",
+  half = false,
+}: {
+  label: string;
+  figure: { text: string; title?: string } | null;
+  col?: "measure" | "risk";
+  /** Two such figures share a phone's line. */
+  half?: boolean;
+}) {
   return (
     <DataTableCell
       label={label}
       valign="middle"
-      data-col="measure"
+      data-col={col}
       data-dt-stack-hidden={figure ? undefined : ""}
-      className="whitespace-nowrap tabular-nums max-lg:basis-full max-lg:text-xs max-lg:text-rb-500"
+      className={`whitespace-nowrap tabular-nums max-lg:text-xs max-lg:text-rb-500 ${half ? "max-lg:basis-[calc(50%-6px)]" : "max-lg:basis-full"}`}
     >
       <span aria-hidden className="lg:hidden">{`${label} `}</span>
       <span title={figure?.title}>{figure?.text ?? "—"}</span>
@@ -323,8 +337,9 @@ function PastLiquidations({ n }: { n: number | boolean }) {
   return n ? <LiquidatedBadge count={n === true ? undefined : n} /> : null;
 }
 
-/** A tag this short shows whole ("LLTV 94.5%"); a longer one gives way. */
-const SHORT_TAG = 10;
+/** A tag this short shows whole ("LLTV 94.5%", an ID as "572289…5833"); a
+ *  longer one gives way. */
+const SHORT_TAG = 11;
 
 const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -348,6 +363,8 @@ function Name({
 }) {
   const name = useEnsName(owner);
   const pills = wallet || owner ? tags : tags.slice(1);
+  // Three short tags take a second line where one does not hold them.
+  const wraps = pills.length > 2 && pills.every((t) => t.word.length <= SHORT_TAG);
   const drawn = pills.map((t) => (
     <PositionTag
       key={t.word}
@@ -359,7 +376,9 @@ function Name({
   ));
   return (
     // A phone's line takes what fits of these whole, and the rest wrap under it.
-    <span className="flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap lg:overflow-x-clip">
+    <span
+      className={`flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
+    >
       {owner && <Facehash address={owner} size={20} />}
       <DataTableRowLink
         href={href}
@@ -408,8 +427,17 @@ export function PositionsTable<T>({
     part !== undefined && (!wallet || has(part)) ? part : undefined;
   const tagsOf = featureOn(parts.tags);
   const measure = filled(featureOn(parts.measure), (m) => rows.some((r) => m.of(r) != null));
-  const transactions = filled(featureOn(parts.transactions), (t) => rows.some((r) => t.of(r) != null));
+  const { risk } = parts;
   const redemptionsOf = filled(featureOn(parts.redemptions), (of) => rows.some((r) => of(r) !== 0));
+  // A listing with both a figure and redemptions has the least room for its
+  // holder and tags: an ended row, whose peaks are named, takes the count's.
+  const full = !wallet && measure !== undefined && redemptionsOf !== undefined;
+  const counted = featureOn(parts.transactions);
+  const transactions =
+    full && rows.some((r) => parts.status(r).ended)
+      ? undefined
+      : filled(counted, (t) => rows.some((r) => t.of(r) != null));
+  const redemptionsFrom = full ? "max-xl:hidden" : "";
   const pastOf = featureOn(parts.pastLiquidations);
   const activityOf = featureOn(parts.lastActivity);
   const changed = featureOn(parts.changedSince);
@@ -430,6 +458,7 @@ export function PositionsTable<T>({
         {parts.sides.map((s) => (
           <DataTableHeader key={s.label} label={s.label} colSpan={2} />
         ))}
+        {risk && <DataTableHeader label={risk.label} />}
         {measure && <DataTableHeader label={measure.label} />}
         {transactions && (
           <DataTableHeader
@@ -438,7 +467,7 @@ export function PositionsTable<T>({
             className={COUNT_FROM}
           />
         )}
-        {redemptionsOf && <DataTableHeader label={REDEMPTIONS} align="right" />}
+        {redemptionsOf && <DataTableHeader label={REDEMPTIONS} align="right" className={redemptionsFrom} />}
         <DataTableHeader label="Status" />
         {activityOf && <DataTableHeader label="Last activity" align="right" />}
       </DataTableHead>
@@ -465,7 +494,7 @@ export function PositionsTable<T>({
               <DataTableCell
                 rowHeader
                 valign="middle"
-                className="max-lg:pr-0! lg:h-12 lg:w-[30%] lg:max-w-0 xl:w-[27%]"
+                className="max-lg:pr-0! lg:h-12 lg:w-[32%] lg:max-w-0 xl:w-[27%]"
               >
                 <Name
                   owner={owner}
@@ -489,7 +518,8 @@ export function PositionsTable<T>({
                   alone={alone}
                 />
               ))}
-              {measure && <MeasureCell label={measure.label} figure={measure.of(row)} />}
+              {risk && <MeasureCell label={risk.label} figure={risk.of(row)} col="risk" half={measure != null} />}
+              {measure && <MeasureCell label={measure.label} figure={measure.of(row)} half={risk != null} />}
               {transactions && (
                 <DataTableCell
                   label={transactions.label}
@@ -511,7 +541,7 @@ export function PositionsTable<T>({
                   data-col="redemptions"
                   data-dt-stack-hidden=""
                   data-prov-exempt=""
-                  className="whitespace-nowrap tabular-nums"
+                  className={`whitespace-nowrap tabular-nums ${redemptionsFrom}`}
                 >
                   <Redemptions n={redemptionsOf(row)} />
                 </DataTableCell>

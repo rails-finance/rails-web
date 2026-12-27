@@ -9,6 +9,7 @@ import { LIQUITY_V2_POSITIONS_TABLE } from "@/components/protocol/liquity/positi
 import { atRisk, stateOf } from "@/components/wallet/wallet-position-card";
 import { depositNowFromChain } from "@/lib/liquity-v2/sp-math";
 import type { LiquityV2DepositRow } from "@/lib/sources/api/liquity-v2-sp";
+import { LTV_LABEL } from "@/lib/liquity/ltv";
 import { formatDate } from "@/lib/date";
 import { isOff } from "@/lib/shared/feature-off";
 import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
@@ -143,6 +144,7 @@ export const WALLET_TABLES: readonly WalletTable[] = [
         },
         troveDebt,
       ],
+      risk: { label: LTV_LABEL, of: (p) => (p.riskFigure ? { text: p.riskFigure.value } : null) },
       // Interest stops when a branch is shut down.
       measure: isOff(troves.measure)
         ? troves.measure

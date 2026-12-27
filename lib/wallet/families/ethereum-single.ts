@@ -19,6 +19,7 @@
 //   Liquity V2   one read of the branch prices (/api/oracle/liquity-v2 on the
 //                api, the listing's own side-fetch) for every Trove at once.
 
+import { fmtLtv, LTV_LABEL, ltvPct } from "@/lib/liquity/ltv";
 import {
   buildMorphoPositionRows,
   type MorphoPositionSummary,
@@ -487,13 +488,7 @@ export const liquityV2: FamilyModule = {
           usdSource: "Liquity V2 price feed, debt in BOLD",
           usdOwnOracle: collateralUsd != null,
           buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
-          riskFigure:
-            cr != null
-              ? {
-                  value: `${(cr * 100).toFixed(1)}% CR`,
-                  label: mcr != null ? `liquidates below ${(mcr * 100).toFixed(0)}%` : "Collateral ratio",
-                }
-              : undefined,
+          riskFigure: cr != null ? { value: fmtLtv(ltvPct(cr * 100)!), label: LTV_LABEL } : undefined,
           liquidatable: cr != null && mcr != null ? cr < mcr : undefined,
           debtRate: t.debt.current > 0 ? t.metrics.interestRate / 100 : undefined,
           headRead: "read",

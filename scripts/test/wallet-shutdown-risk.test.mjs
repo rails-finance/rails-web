@@ -91,6 +91,13 @@ test("a protocol's page draws a table per kind of position, open rows before end
     ),
     ["At risk", "Open", "Sent to 0x9999…9999 on 11 Dec 2026.", "Closed"],
   );
+  // The figure the rows are sorted by, at 3, 1.05 and no longer held.
+  assert.deepEqual(
+    ["risky", "safe", "passed"].map(
+      (id) => /data-col="risk".*?<span>([^<]*)<\/span><\/td>/.exec(card("kinds", id))?.[1],
+    ),
+    ["95.2%", "33.3%", "—"],
+  );
   // What a passed-on Trove holds is its new holder's.
   assert.doesNotMatch(words(card("kinds", "passed")), /BOLD/);
   assert.match(words(card("kinds", "ended")), /BOLD.*Peak debt/);
