@@ -206,6 +206,14 @@ function SideCells<T>({
   const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;
   const unstated = ended || status.unread;
+  // Why an empty side of a row that is not open and read is a dash.
+  const noFigure = ended
+    ? peak
+      ? "None recorded."
+      : "An ended position's highest amounts are not recorded here."
+    : status.unread
+      ? "Not loaded."
+      : undefined;
   const usd = valued?.of(row);
 
   let value: ReactNode = null;
@@ -234,16 +242,14 @@ function SideCells<T>({
         className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0!`}
       >
         {held.length === 0 ? (
-          <span className="text-rb-500">
+          <span className="text-rb-500" title={noFigure}>
             <span aria-hidden className={unstated ? undefined : "max-lg:hidden"}>
               —
             </span>
             <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
               {unstated ? label : side.empty}
             </span>
-            <span className="sr-only">
-              {ended ? `${label}: none recorded` : status.unread ? `${label}: not loaded` : "none"}
-            </span>
+            <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "none"}</span>
           </span>
         ) : (
           <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>

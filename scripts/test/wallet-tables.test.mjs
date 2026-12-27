@@ -115,7 +115,7 @@ const EXPECTED = {
       "Riskiest",
       ["≈ $223K", "≈ $149K", "150.4%", "Open"],
       ["≈ $1.35M", "≈ $502K", "269.5%", "Open"],
-      ["—", "≈ $9K", "—", "Open"],
+      ["—", "<$1", "—", "Open"],
       ["Peak collateral", "Peak debt", "—", "Closed"],
     ),
   ],
@@ -205,4 +205,21 @@ test("a position the later read found empty reads Closed, and says when", () => 
 test("a Base row keeps its card", () => {
   assert.deepEqual(tables(got.base), []);
   assert.match(got.base, /data-wallet-position=/);
+});
+
+test("a vault owing dust reads as owing it", () => {
+  const row = got.pages.makerdao.split(/(?=<tr[^>]*data-wallet-position=)/).find((r) => r.includes('"29077"'));
+  assert.match(words(cell(row, "debt")), /<0\.0+1 DAI/);
+});
+
+test("an ended position whose highest amounts are not recorded says so on its dash", () => {
+  for (const slug of ["fx", "llamalend"]) {
+    const row = got.pages[slug].split(/(?=<tr[^>]*data-wallet-position=)/).at(-1);
+    for (const col of ["supplied", "debt"])
+      assert.match(
+        cell(row, col).replace(/&#x27;/g, "'"),
+        /title="An ended position's highest amounts are not recorded here\."/,
+        `${slug} ${col}`,
+      );
+  }
 });

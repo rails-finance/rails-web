@@ -1303,7 +1303,7 @@
               "valueUsd": 39600
             },
             "debt": {
-              "dai": 9000,
+              "dai": null,
               "artRaw": "1"
             },
             "peak": {

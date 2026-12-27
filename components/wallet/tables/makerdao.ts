@@ -13,7 +13,7 @@ const rowOf = (p: WalletPosition): MakerVaultSummary => {
   return {
     ...row,
     collateral: { ...row.collateral, amount: chain.ink, valueUsd: chain.collateralUsd },
-    debt: { dai: chain.debtDai, artRaw: String(chain.art) },
+    debt: { dai: chain.debtDai, artRaw: String(chain.art * 1e18) },
   };
 };
 

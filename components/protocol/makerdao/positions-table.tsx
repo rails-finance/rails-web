@@ -8,6 +8,7 @@ import type { HeldAsset, PositionsTableParts } from "@/components/shared/positio
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { ilkVaultShare, shareText } from "@/lib/makerdao/ilk-page";
 import { listingTagId } from "@/lib/shared/position-name";
+import { TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import {
   NO_LATER_EVENT,
   NO_LIQUIDATIONS,
@@ -19,6 +20,16 @@ import {
 
 const collateral = (r: MakerVaultSummary, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: r.collateralSymbol, address: null, amount }] : [];
+/** What an open vault owes. Where the DAI did not load, a dust of normalized debt
+ *  stands for it, drawn "<0.000001": the type's rate is near 1, so it is dust in
+ *  DAI too. */
+const DUST_ART = TINY_AMOUNT_FLOOR / 10;
+const owed = ({ debt: { dai, artRaw } }: MakerVaultSummary): number | null => {
+  if (dai) return dai;
+  const art = Number(artRaw) / 1e18;
+  if (art === 0) return 0;
+  return art < DUST_ART ? art : null;
+};
 const debt = (r: MakerVaultSummary, amount: number | null): HeldAsset[] =>
   amount === 0 ? [] : [{ symbol: r.lse ? "USDS" : "DAI", address: null, amount }];
 
@@ -43,9 +54,9 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
       label: CARD_VOCAB.debt,
       word: "debt",
       empty: "No debt",
-      held: (r) => debt(r, r.debt.artRaw === "0" ? 0 : r.debt.dai),
+      held: (r) => debt(r, owed(r)),
       value: {
-        of: (r) => r.debt.dai,
+        of: owed,
         title: "At $1 each, the par MakerDAO counts its debt at.",
         missing: "The debt did not load.",
       },
