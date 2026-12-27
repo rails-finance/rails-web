@@ -612,6 +612,7 @@ export default function TroveView({
     const reach = redemptionReach(
       savedRedemptions.rates,
       liquityEvents.map((e) => ({
+        id: e.id,
         timestamp: e.timestamp,
         operation: e.context.data.operation,
         rateAfter: e.context.data.stateAfter?.annualInterestRate,
@@ -922,6 +923,7 @@ export default function TroveView({
           />
         ) : undefined
       }
+      fullScreen={savedPace != null}
       redemptions={
         savedPace && flowReplayed
           ? {

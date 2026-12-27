@@ -7,11 +7,13 @@
 // RULES.
 // - It stands where the protocol activity chart does and is tied to the
 //   Lifetime flows chart the same way (components/shared/
-//   protocol-activity-chart.tsx): that chart's grid, window, hover and cursor.
+//   protocol-activity-chart.tsx): that chart's grid, window and hover.
+// - The tie is one way. An event chosen on the timeline moves this chart to its
+//   day; a press or a drag here moves this chart's line and readout alone, and
+//   the readout's "This Trove redeemed" is the way back to the timeline.
 // - Two panes on one time axis: BOLD's daily price with a line at $1, and the
-//   day's bars with two rates over them. The rates own the right-hand axis;
-//   the bars' round amounts are written inside the plot, at its left, so the
-//   plot keeps the width of the chart it follows.
+//   day's bars with two rates over them. The rates own the right-hand axis
+//   and the bars' round amounts the left.
 // - A bar's height grows with the square root of the day's BOLD.
 // - The bars are neutral. Orange is the redemptions' colour, on the highest
 //   rate they reached and on the foot of a day that redeemed this Trove. The
@@ -20,6 +22,7 @@
 //   two days only where they are neighbours.
 // - The readout under the plot is its key too, and holds its height.
 
+import { ArrowLeft } from "lucide-react";
 import { reachProv } from "./redemption-reach-prov";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
@@ -60,8 +63,8 @@ const COLORS = {
   reach: ["var(--caution)"],
   fg: ["var(--foreground)"],
   bg: ["var(--background)"],
+  ground: ["var(--pane-ground)"],
   after: ["var(--surface-raised)", 0.7],
-  ground: ["var(--surface-raised)"],
   shade: ["var(--rb-500)", 0.12],
   text: ["var(--rb-500)"],
   grid: ["var(--rb-chart-grid)", 0.7],
@@ -168,18 +171,6 @@ function layers(st: State) {
           c.fillRect(x0 + gap / 2, base - 5, Math.max(1.5, w), 5);
         }
       }
-      c.font = `10px ${colors.font}`;
-      c.textBaseline = "bottom";
-      for (const v of ticks) {
-        const y = l.y(Math.sqrt(v));
-        if (y == null) continue;
-        const word = priceAxisLabels([v])[0].replace("$", "");
-        c.lineWidth = 3;
-        c.strokeStyle = colors.ground;
-        c.strokeText(word, 2, y - 1);
-        c.fillStyle = colors.text;
-        c.fillText(word, 2, y - 1);
-      }
     },
   );
 
@@ -196,8 +187,9 @@ function layers(st: State) {
       const r = st.reach;
       if (!r) return;
       // The highest rate: the day's width at its rate, joined to a neighbour alone.
+      // Wider than the Trove's own, so it shows where the two meet.
       c.strokeStyle = colors.reach;
-      c.lineWidth = 2;
+      c.lineWidth = 3.5;
       c.lineJoin = "round";
       c.beginPath();
       let last: number | null = null;
@@ -215,7 +207,7 @@ function layers(st: State) {
       c.stroke();
       // The Trove's rate, from each moment it changed.
       c.strokeStyle = colors.fg;
-      c.lineWidth = 1.75;
+      c.lineWidth = 1.5;
       c.beginPath();
       let on = false;
       r.own.forEach(([ts, v], i) => {
@@ -266,7 +258,30 @@ function layers(st: State) {
       c.stroke();
     },
   );
-  return { bars, rates, price };
+  /** The bars' round amounts, on the left-hand axis. */
+  const amounts = () => {
+    const r = bars.chart?.timeScale().getVisibleLogicalRange();
+    const s = r && bars.span(r.from, r.to);
+    return (s ? sqrtTicks(barsMax(...s)) : []).map((v) => ({
+      coordinate: () => bars.y(Math.sqrt(v)) ?? -100,
+      text: () => priceAxisLabels([v])[0].replace("$", ""),
+      textColor: () => st.colors?.text ?? "",
+      backColor: () => "transparent",
+      tickVisible: () => false,
+    }));
+  };
+  return { bars, rates, price, amounts };
+}
+
+/** The left-hand axis's room. */
+const AMOUNTS_W = 38;
+
+/** A date on the time axis, or nothing where the plot's edge would cut it. */
+function wholeLabel(c: IChartApi, t: Time, type: number): string {
+  const word = lwTickLabel(t, type);
+  const x = c.timeScale().timeToCoordinate(t);
+  const half = word.length * 3 + 2;
+  return x != null && (x < half || x > c.timeScale().width() - half) ? "" : word;
 }
 
 const dayStamp = (day: number) => `${shortDate(day * DAY_S)} ${shortDateYear(day * DAY_S)}`;
@@ -279,8 +294,17 @@ export function RedemptionReachChart({
   cursorDay,
   dim,
   isLive,
-  frame = (p) => p,
-}: ProtocolActivityChartProps) {
+  apart,
+  onEvent,
+  frame,
+}: Omit<ProtocolActivityChartProps, "frame" | "alone"> & {
+  /** The reader moved this chart off the selected event's day. */
+  apart: boolean;
+  /** Chooses an event on the timeline, by its id. */
+  onEvent: (id: string) => void;
+  /** Wraps the plot in its slider; `dayAt` is the UTC day under a px of it. */
+  frame: (plot: ReactNode, dayAt: (px: number) => number | null) => ReactNode;
+}) {
   const reach = activity.reach!;
   const title = `${activity.scope} · redemptions by rate`;
   const wrap = useRef<HTMLDivElement>(null);
@@ -313,6 +337,7 @@ export function RedemptionReachChart({
       crosshair: { mode: lib.CrosshairMode.Normal },
       grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       rightPriceScale: { borderVisible: false },
+      leftPriceScale: { visible: true, borderVisible: false, minimumWidth: AMOUNTS_W },
       timeScale: {
         borderVisible: false,
         rightOffset: 0,
@@ -357,11 +382,22 @@ export function RedemptionReachChart({
       axisLabelTextColor: "",
       title: "",
     });
-    const b = c.addSeries(lib.LineSeries, { ...unseen, priceScaleId: "bold" }, 1);
+    const b = c.addSeries(
+      lib.LineSeries,
+      {
+        ...unseen,
+        priceScaleId: "left",
+        priceFormat: custom(
+          () => "",
+          (vs) => vs.map(() => ""),
+        ),
+      },
+      1,
+    );
     const r = c.addSeries(lib.LineSeries, { ...unseen, priceFormat: custom((v) => `${+v.toFixed(2)}%`) }, 1);
     c.priceScale("right", 0).applyOptions({ scaleMargins: { top: 0.12, bottom: 0.12 } });
     c.priceScale("right", 1).applyOptions({ scaleMargins: { top: 0.06, bottom: 0 } });
-    c.priceScale("bold", 1).applyOptions({ scaleMargins: { top: 0.45, bottom: 0 } });
+    c.priceScale("left", 1).applyOptions({ scaleMargins: { top: 0.45, bottom: 0 } });
     c.panes()[0].setStretchFactor(PRICE_H);
     c.panes()[1].setStretchFactor(MAIN_H);
     const L = layers(st.current);
@@ -370,6 +406,7 @@ export function RedemptionReachChart({
     p.attachPrimitive(L.price);
     p.attachPrimitive(m0);
     b.attachPrimitive(L.bars);
+    b.attachPrimitive({ priceAxisViews: L.amounts });
     r.attachPrimitive(L.rates);
     r.attachPrimitive(m1);
     const onHover = (e: MouseEventParams<Time>) => {
@@ -440,6 +477,8 @@ export function RedemptionReachChart({
     const sync = () => {
       const r = link.chart.timeScale().getVisibleLogicalRange();
       if (r) c.timeScale().setVisibleLogicalRange(r);
+      // The library keeps a label it has written: a new function has them read again.
+      c.applyOptions({ timeScale: { tickMarkFormatter: (t: Time, type: number) => wholeLabel(c, t, type) } });
       align();
     };
     const mirror = (p: MouseEventParams<Time>) => {
@@ -493,12 +532,12 @@ export function RedemptionReachChart({
     markState.current.ts = closeTs(Math.min(cursorDay, today));
     markState.current.dim = dim;
     redraw();
-  }, [cursorDay, today, dim, ready]);
+  }, [cursorDay, today, dim, apart, ready]);
 
   // Beside a pane the cursor runs with the list between renders (event-pane.tsx).
   const pane = useEventPane();
   useEffect(() => {
-    if (!pane) return;
+    if (!pane || apart) return;
     const run = () => {
       const d = pane.glide().day;
       markState.current.ts = closeTs(Math.min(d ?? today, today));
@@ -509,6 +548,12 @@ export function RedemptionReachChart({
     return pane.onGlide(run);
   });
 
+  const dayAt = (px: number) => {
+    const c = chart.current;
+    const g = gridRef.current;
+    const l = c?.timeScale().coordinateToLogical(px - c.priceScale("left", 1).width());
+    return g && l != null ? Math.floor(cellTime(g, Math.max(0, l)) / DAY_S) : null;
+  };
   return (
     <section ref={wrap} aria-label={title} data-redemption-reach="" data-anatomy="F19.11">
       <h3 className="flex min-h-8 items-center text-sm font-semibold text-rb-500">{title}</h3>
@@ -521,8 +566,9 @@ export function RedemptionReachChart({
         >
           {!lib && <p className="flex h-full items-center justify-center text-xs text-rb-500">Drawing the chart…</p>}
         </div>,
+        dayAt,
       )}
-      <Readout activity={activity} reach={reach} day={Math.min(cursorDay, today)} isLive={isLive} />
+      <Readout activity={activity} reach={reach} day={Math.min(cursorDay, today)} isLive={isLive} onEvent={onEvent} />
     </section>
   );
 }
@@ -534,7 +580,9 @@ function Readout({
   reach,
   day,
   isLive,
+  onEvent,
 }: {
+  onEvent: (id: string) => void;
   activity: ProtocolActivityChartProps["activity"];
   reach: RedemptionReach;
   day: number;
@@ -626,7 +674,25 @@ function Readout({
           </Prov>
         )}
       </Row>
-      <Row swatch={<Swatch kind="mine" />} label="This Trove redeemed">
+      <Row
+        swatch={<Swatch kind="mine" />}
+        label={
+          mine ? (
+            <button
+              type="button"
+              onClick={() => onEvent(mine.first)}
+              className="focus-ring inline-flex cursor-pointer items-center gap-1 rounded-sm text-[var(--text-link)] hover:underline"
+              title="Show the day's first on the timeline"
+              data-reach-to-event={mine.first}
+            >
+              This Trove redeemed
+              <ArrowLeft size={12} aria-hidden />
+            </button>
+          ) : (
+            "This Trove redeemed"
+          )
+        }
+      >
         {mine ? (
           <>
             <Prov info={TAKEN_PROV} value={String(mine.amount)}>

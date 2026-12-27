@@ -61,13 +61,14 @@ export interface RedemptionReach {
   to: number;
   /** The Trove's rate from each moment it changed, ascending; null from its close. */
   own: readonly (readonly [number, number | null])[];
-  /** The Trove's own redemptions by day. */
-  taken: ReadonlyMap<number, { amount: number; count: number }>;
+  /** The Trove's own redemptions by day, with the day's first by its event id. */
+  taken: ReadonlyMap<number, { amount: number; count: number; first: string }>;
   /** BOLD's price at each completed day's end, ascending. */
   price: readonly (readonly [number, number])[];
 }
 
 export interface OwnEvent {
+  id: string;
   timestamp: number;
   operation: string;
   rateAfter: number | null | undefined;
@@ -101,14 +102,14 @@ export function redemptionReach(
     days.set(day, { rate: why ? null : rate, why, zombies: r.zombie_rows });
   }
   const own: [number, number | null][] = [];
-  const taken = new Map<number, { amount: number; count: number }>();
+  const taken = new Map<number, { amount: number; count: number; first: string }>();
   for (const e of [...events].sort((a, b) => a.timestamp - b.timestamp)) {
     const rate = END.has(e.operation) ? null : e.rateAfter;
     if (rate !== undefined && (own.length === 0 || own[own.length - 1][1] !== rate)) own.push([e.timestamp, rate]);
     if (e.operation === "redeemCollateral" && e.redeemed > 0) {
       const day = Math.floor(e.timestamp / DAY_S);
       const at = taken.get(day);
-      taken.set(day, { amount: (at?.amount ?? 0) + e.redeemed, count: (at?.count ?? 0) + 1 });
+      taken.set(day, { amount: (at?.amount ?? 0) + e.redeemed, count: (at?.count ?? 0) + 1, first: at?.first ?? e.id });
     }
   }
   return { days, from, to, own, taken, price: price.map(([d, v]) => [d, v] as const) };
@@ -181,7 +182,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en
 
 export const REACH_WORDS = {
   help: (unit: string) =>
-    `the branch's redemptions by day, every Trove on the branch. Bars are the ${unit} redeemed; a bar's height grows with the square root of the amount, so a small day stays visible beside the largest. The orange line is the highest interest rate redeemed that day, with a gap where there was no redemption. The other line is this Trove's interest rate, and an orange foot marks a day it was redeemed. The strip above is ${unit}'s daily price against $1.`,
+    `the branch's redemptions by day, every Trove on the branch. Bars are the ${unit} redeemed; the scale is compressed, a bar's height growing with the square root of the amount, so a small day stays visible beside the largest and the marks at the left are unevenly spaced. The orange line is the highest interest rate redeemed that day, with a gap where there was no redemption. The other line is this Trove's interest rate, and an orange foot marks a day it was redeemed. The strip above is ${unit}'s daily price against $1.`,
   reached: "Highest rate reached",
   reachedTip:
     "The highest interest rate among the Troves redeemed. It describes past redemptions: the next can stop lower or go higher. A redemption takes the lowest rates first, after one zombie Trove, if there is one: a Trove redeemed to under the 2,000 BOLD minimum. A zombie is taken whatever its rate, so it is left out here.",

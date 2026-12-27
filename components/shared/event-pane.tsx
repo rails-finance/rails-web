@@ -59,6 +59,7 @@ import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { EventView } from "@/components/shared/event-view";
+import { PaneFullButton, usePaneFull } from "@/components/shared/pane-full";
 import { SwipeCards } from "@/components/shared/swipe-cards";
 import { LwNotice } from "@/components/shared/lw-attribution";
 
@@ -125,6 +126,8 @@ interface PaneState {
   place: "side" | "over";
   /** That screen is open. */
   open: boolean;
+  /** Beside the timeline, the pane fills the window (pane-full.tsx). */
+  full: boolean;
   /** The panel at the foot of a narrow screen has been in. */
   docked: boolean;
   /** The tab that shows, and the one last asked for: null until the reader or
@@ -238,6 +241,7 @@ function createPane(still = false): EventPane {
   let state: PaneState = {
     place: "side",
     open: false,
+    full: false,
     docked: false,
     tab: "chart",
     asked: null,
@@ -400,7 +404,7 @@ export function EventPaneRoot({ children, still = false }: { children: ReactNode
   useLayoutEffect(() => {
     if (still) return setOn(true);
     const q = window.matchMedia(PANE_QUERY);
-    const place = () => pane.set({ place: q.matches ? "side" : "over", open: false });
+    const place = () => pane.set({ place: q.matches ? "side" : "over", open: false, full: false });
     place();
     setOn(true);
     q.addEventListener("change", place);
@@ -488,6 +492,7 @@ export function PaneSplit({
   map,
   activity,
   figureParts,
+  fullScreen = false,
 }: {
   children: ReactNode;
   /** What the Chart tab has where no flows panel is on the page to
@@ -497,6 +502,8 @@ export function PaneSplit({
   activity?: PaneActivity;
   /** The parts Figures gives a tab each; a constant. */
   figureParts?: readonly FigurePart[];
+  /** The pane has a button that fills the window with it. */
+  fullScreen?: boolean;
 }) {
   const pane = useEventPane();
   useFigureParts(pane, figureParts);
@@ -511,6 +518,8 @@ export function PaneSplit({
   // stands under it, so the end of the list never carries them up.
   const split = useRef<HTMLDivElement>(null);
   const still = pane?.still === true;
+  const column = useRef<HTMLDivElement>(null);
+  const full = usePaneFull(pane, column, split);
   useLayoutEffect(() => {
     const el = split.current;
     const main = el?.closest("main");
@@ -542,8 +551,12 @@ export function PaneSplit({
       {pane && side && (
         // The tabs and the foot stick to the bottom of the window, on however
         // much of the pane is in view, and never over its place line.
-        <div className="relative order-last mb-[calc(-1*var(--pane-run,0px))] min-w-0 self-stretch">
-          <Pane pane={pane} map={map} activity={activity} />
+        <div
+          ref={column}
+          className="relative order-last mb-[calc(-1*var(--pane-run,0px))] min-w-0 self-stretch"
+          {...full}
+        >
+          <Pane pane={pane} map={map} activity={activity} fullScreen={fullScreen && !still} />
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
@@ -671,7 +684,17 @@ function ActivityCard({ pane, activity, seen }: { pane: EventPane; activity: Pan
   );
 }
 
-function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
+function Pane({
+  pane,
+  map,
+  activity,
+  fullScreen,
+}: {
+  pane: EventPane;
+  map?: ReactNode;
+  activity?: PaneActivity;
+  fullScreen: boolean;
+}) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
   const { held, figureTab, before, why, figures } = useFiguresCard(pane);
@@ -745,8 +768,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   return (
     <div ref={box} data-event-pane={tab} data-anatomy="Z3">
       <div ref={place} className="flow-root shrink-0 px-[var(--pane-pad)]">
-        <div className="h-8">
+        <div className="h-8" data-pane-place={fullScreen ? "full" : undefined}>
           <Slot name="place" pane={pane} />
+          {fullScreen && <PaneFullButton pane={pane} />}
         </div>
         {/* The event's word, the same whichever card is in view. */}
         <div className="flex h-13 items-baseline gap-2.5 pt-2.5">

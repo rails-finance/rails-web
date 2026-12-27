@@ -15,11 +15,11 @@ const row = (d, rate, over = {}) => ({
   ...over,
 });
 const events = [
-  { timestamp: at("2025-01-01T10:00:00"), operation: "openTrove", rateAfter: 3, redeemed: -5 },
-  { timestamp: at("2025-01-03T09:00:00"), operation: "redeemCollateral", rateAfter: 3, redeemed: 40 },
-  { timestamp: at("2025-01-03T11:00:00"), operation: "redeemCollateral", rateAfter: 3, redeemed: 60 },
-  { timestamp: at("2025-01-03T12:00:00"), operation: "adjustTroveInterestRate", rateAfter: 5, redeemed: 0 },
-  { timestamp: at("2025-01-08T12:00:00"), operation: "closeTrove", rateAfter: 0, redeemed: 0 },
+  { id: "e1", timestamp: at("2025-01-01T10:00:00"), operation: "openTrove", rateAfter: 3, redeemed: -5 },
+  { id: "e2", timestamp: at("2025-01-03T09:00:00"), operation: "redeemCollateral", rateAfter: 3, redeemed: 40 },
+  { id: "e3", timestamp: at("2025-01-03T11:00:00"), operation: "redeemCollateral", rateAfter: 3, redeemed: 60 },
+  { id: "e4", timestamp: at("2025-01-03T12:00:00"), operation: "adjustTroveInterestRate", rateAfter: 5, redeemed: 0 },
+  { id: "e5", timestamp: at("2025-01-08T12:00:00"), operation: "closeTrove", rateAfter: 0, redeemed: 0 },
 ];
 const reach = redemptionReach(
   {
@@ -57,7 +57,7 @@ test("the Trove's rate is the one in force at the day's end, and none once close
 });
 
 test("the Trove's redemptions add up by day, and a borrow is not one", () => {
-  assert.deepEqual([...reach.taken], [[day("2025-01-03"), { amount: 100, count: 2 }]]);
+  assert.deepEqual([...reach.taken], [[day("2025-01-03"), { amount: 100, count: 2, first: "e2" }]]);
 });
 
 test("the highest over a run of days says where a day in it was not read", () => {

@@ -48,6 +48,10 @@ export function RedemptionReachHead({
   const last = [...reach.days].filter(([, d]) => d.rate != null).sort((a, b) => b[0] - a[0])[0];
   return (
     <ProvReceiptsScope registry={registry}>
+      {/* The date over the pane is the selected event's. */}
+      <p className="mb-1.5 text-sm font-semibold text-rb-500" data-reach-head-when="">
+        Today
+      </p>
       <div
         className="grid grid-cols-3 gap-x-4 pb-4 pt-1 max-md:[&>div>div:first-child]:flex max-md:[&>div>div:first-child]:min-h-8 max-md:[&>div>div:first-child]:items-end"
         data-redemption-reach-head=""
