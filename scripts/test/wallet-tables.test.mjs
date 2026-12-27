@@ -158,7 +158,7 @@ const EXPECTED = {
     table(
       "llamalend",
       true,
-      ["≈ $52.8K", "≈ $48.9K", "2.1%", "Open"],
+      ["≈ $52.8K", "≈ $48.9K", "2.1%", "In soft-liquidation"],
       ["≈ $122K", "≈ $71K", "41.2%", "Open"],
       ["—", "—", "—", "Open"],
       ["", "", "—", "Closed"],

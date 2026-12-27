@@ -1,5 +1,6 @@
 // LlamaLend on the wallet page: the listing's parts over the loan as the page
-// read it, what the AMM has converted beside the collateral, and the health.
+// read it, what the AMM has converted beside the collateral, and the
+// health.
 
 import type { HeldAsset } from "@/components/shared/positions-table";
 import { LLAMALEND_POSITIONS_TABLE } from "@/components/protocol/llamalend/positions-table";
@@ -33,6 +34,14 @@ export const LLAMALEND_WALLET_TABLE: WalletTable = {
   heading: "Loans",
   parts: {
     ...parts,
+    // The card's word while the AMM is converting the collateral, under a loan
+    // that can be liquidated outright.
+    status: (p) => {
+      const status = parts.status(p);
+      return status.word === "Open" && rowOf(p).inSoftLiq
+        ? { word: "In soft-liquidation", tone: "caution", ended: false }
+        : status;
+    },
     sides: [
       { ...parts.sides[0], held: atRead(parts.sides[0].held) },
       { ...parts.sides[1], held: atRead(parts.sides[1].held) },
