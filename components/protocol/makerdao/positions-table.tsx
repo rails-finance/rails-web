@@ -60,7 +60,7 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
         title: "At $1 each, the par MakerDAO counts its debt at.",
         missing: "The debt did not load.",
       },
-      peak: { label: CARD_VOCAB.peakDebt, held: (r) => (r.peak.debtDai == null ? [] : debt(r, r.peak.debtDai)) },
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => (r.peak.debtDai == null ? null : debt(r, r.peak.debtDai)) },
     },
   ],
   measure: NO_MEASURE,

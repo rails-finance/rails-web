@@ -131,7 +131,8 @@ export default async function WalletPage({ params, searchParams }: Props) {
           back={back}
           kinds={parseKinds(sp.get("kind") ?? undefined)}
           status={parseStatus(sp.get("status") ?? undefined)}
-          vault={isVaultRoot(askedVault) ? askedVault : undefined}
+          vault={fixture.read.protocol === VAULT_SHARES_FAMILY && isVaultRoot(askedVault) ? askedVault : undefined}
+          linked={sp.get("protocol")}
         />
       </PageFixtureProvider>
     );
@@ -169,6 +170,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
       kinds={parseKinds(sp.get("kind") ?? undefined)}
       status={parseStatus(sp.get("status") ?? undefined)}
       vault={vault}
+      linked={sp.get("protocol")}
     />
   );
 }

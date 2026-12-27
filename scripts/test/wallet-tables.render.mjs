@@ -38,11 +38,18 @@ function page(protocol, positions) {
 
 const of = (slug) => sample.read.positions.filter((p) => p.family === slug);
 const aave = of("aave-v3");
+// The ended vault with these highest amounts.
+const [ended] = of("makerdao").filter((p) => p.status === "closed");
+const peaked = (peak) => page("makerdao", [{ ...ended, card: { ...ended.card, row: { ...ended.card.row, peak } } }]);
 process.stdout.write(
   JSON.stringify({
     pages: Object.fromEntries(sample.read.held.map(({ slug }) => [slug, page(slug, of(slug))])),
     // The same account on Ethereum, held to nothing by a later read, and on Base.
     emptied: page("aave-v3", [{ ...aave[0], headRead: "stored", closedSince: { block: 26_723_900 } }]),
     base: page("aave-v3", [{ ...aave[0], chain: 8453, card: { ...aave[0].card, lane: "base" } }]),
+    noDebt: peaked({ collateral: 3.1, debtDai: 0 }),
+    debtUnread: peaked({ collateral: 3.1, debtDai: null }),
+    noPeaks: peaked({ collateral: 0, debtDai: null }),
+    noPage: page("aave-v3", [{ ...aave[0], href: null }]),
   }),
 );

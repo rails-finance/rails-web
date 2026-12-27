@@ -513,23 +513,30 @@ console.log("[the heading's menus over its rows]");
           // The pointer on another row: a row under the pointer rises too.
           await p.mouse.move(60, y ? 55 : 140);
           await p.waitForTimeout(150);
-          const got = await p.evaluate(() => {
+          const got = await p.evaluate((opener) => {
             const open = [...document.querySelectorAll('[role="menu"], [data-profile-menu]')].find(
               (e) => e.offsetHeight,
             );
             if (!open) return null;
             const r = open.getBoundingClientRect();
+            // The press area of the button that opened it reaches past its foot,
+            // over the menu's top edge, where nothing of the menu stands yet.
+            const button = document.querySelector(opener);
+            const first = Math.min(
+              ...[...open.querySelectorAll('h3, [role^="menuitem"], button, a')]
+                .filter((e) => e.offsetHeight)
+                .map((e) => e.getBoundingClientRect().top),
+            );
             const under = [];
             for (let i = 1; i < 12; i++)
               for (let j = 1; j < 16; j++) {
                 const at = [r.left + (r.width * i) / 12, r.top + (r.height * j) / 16];
                 const top = document.elementFromPoint(...at);
-                // The press area of the button that opened it reaches past its foot.
-                if (at[1] < innerHeight && !open.contains(top) && !top?.closest('[aria-expanded="true"]'))
-                  under.push(at.map(Math.round));
+                const edge = at[1] < first && button?.contains(top);
+                if (at[1] < innerHeight && !open.contains(top) && !edge) under.push(at.map(Math.round));
               }
             return under;
-          });
+          }, opener);
           check(
             got != null && got.length === 0,
             `${which}, ${name}'s menu @${width}, scrolled ${y}px: every point of it is the menu (${got == null ? "not open" : `${got.length} covered${got.length ? `, first at ${got[0]}` : ""}`})`,

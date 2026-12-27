@@ -142,14 +142,8 @@ export function readCowRail(
 const WALLET_VIEW_COW_MS = 3000;
 
 /** The wallet's CoW summary for the wallet view (W7): its trades and its
- *  first and last trade, at the checkpoint block. Null when the wallet has
- *  no trade, or the read fails or runs past its budget; the view then draws
- *  no CoW row. */
-export async function readCowWalletEntry(wallet: string, readerIp?: string): Promise<CowWalletEntry | null> {
-  return (await readCowWallet(wallet, readerIp)).entry;
-}
-
-/** The same, telling a wallet with no trade from a read that failed. */
+ *  first and last trade, at the checkpoint block. No entry where the wallet has
+ *  no trade; `failed` where the read fails or runs past its budget. */
 export async function readCowWallet(
   wallet: string,
   readerIp?: string,

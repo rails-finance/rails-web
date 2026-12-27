@@ -777,21 +777,31 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
   const stored = (await trailCounts(address, summary, t0)).positions;
   // The protocol a link with none opens: the panel's first. Its order takes the
   // positions read at visit, waited for only where a module reads any.
-  const first =
-    asked.first && !asked.protocol
-      ? (firstProtocol(trailWithVisited(stored, (await visits).positions, slugOf), address) ??
-        firstTestnet(summary.rows))
-      : null;
-  const opts = { protocol: asked.protocol ?? first?.protocol };
-  const reading = opts.protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === opts.protocol) : WALLET_FAMILIES;
-  const groups = reading
-    .map((f) => ({
-      f,
-      rows: summary.rows.filter((r) => takesRow(f, r)),
-    }))
-    .filter((g) => g.rows.length > 0);
-  const settled = await Promise.allSettled(groups.map((g) => readFamily(g.f, g.rows, address, deadline, readerIp)));
+  // The stored positions' first is read meanwhile, and stands unless one read at
+  // visit comes before it.
+  const choosing = asked.first && !asked.protocol;
+  const firstOf = (positions: WalletCountsPosition[]) =>
+    choosing ? (firstProtocol(positions, address) ?? firstTestnet(summary.rows)) : null;
+  const readFamilies = (protocol: string | undefined) => {
+    const groups = (protocol ? WALLET_FAMILIES.filter((f) => f.summaryFamily === protocol) : WALLET_FAMILIES)
+      .map((f) => ({
+        f,
+        rows: summary.rows.filter((r) => takesRow(f, r)),
+      }))
+      .filter((g) => g.rows.length > 0);
+    return {
+      protocol,
+      groups,
+      settled: Promise.allSettled(groups.map((g) => readFamily(g.f, g.rows, address, deadline, readerIp))),
+    };
+  };
+  const early = readFamilies(asked.protocol ?? firstOf(stored)?.protocol);
   const visitedAll = await visits;
+  const first = firstOf(trailWithVisited(stored, visitedAll.positions, slugOf));
+  const opts = { protocol: asked.protocol ?? first?.protocol };
+  const reading = early.protocol === opts.protocol ? early : readFamilies(opts.protocol);
+  const { groups } = reading;
+  const settled = await reading.settled;
   const held = heldOf(summary.rows, visitedAll.positions);
   const visited = opts.protocol ? narrowVisit(visitedAll, opts.protocol) : visitedAll;
   const families: WalletFamilyRead[] = [];
@@ -876,9 +886,16 @@ export function readWallet(address: string, readerIp?: string, opts: WalletReadS
   if (hit && Date.now() - hit.at < WALLET_CACHE_MS) return hit.read;
   const read = readWalletUncached(address.toLowerCase(), readerIp, opts);
   cache.set(key, { at: Date.now(), read });
+  const at = Date.now();
   // A failed summary read, or one missing a listing read, is not kept.
   void read.then((r) => {
     if (r.error || r.partial || r.trailPartial) cache.delete(key);
+    // The page then puts the protocol in its address: that link has its answer.
+    else if (r.chosen && r.protocol) {
+      const { chosen, ...named } = r;
+      void chosen;
+      cache.set(`${address.toLowerCase()}:${r.protocol}`, { at, read: Promise.resolve(named) });
+    }
   });
   if (cache.size > 500) {
     for (const [k, v] of cache) if (Date.now() - v.at >= WALLET_CACHE_MS) cache.delete(k);

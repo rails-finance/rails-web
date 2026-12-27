@@ -60,7 +60,7 @@ export function firstProtocol(
   return lead ? { protocol: lead.family, vault: vaultRootOf(lead) } : null;
 }
 
-/** A summary row's name in the positions menu (H13.5; ui-jobs 856):
+/** A summary row's name for a position (ui-jobs 856):
  *  `summaryPositionCrumb` from the row's market and the family's noun. */
 export function summaryCrumb(p: WalletCountsPosition, wallet: string): string {
   if (p.label) return p.label;

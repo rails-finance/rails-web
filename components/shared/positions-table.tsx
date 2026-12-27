@@ -69,8 +69,9 @@ export interface PositionsTableSide<T> {
     title: string | ((row: T) => string);
     missing: string | ((row: T) => string);
   }>;
-  /** What an ended position held at its height, under the side's peak name. */
-  peak: Feature<{ label: string; title?: string; held: (row: T) => HeldAsset[] }>;
+  /** What an ended position held at its height, under the side's peak name; null
+   *  where the row does not record it. */
+  peak: Feature<{ label: string; title?: string; held: (row: T) => HeldAsset[] | null }>;
 }
 
 /** The holding, and the words that name it, since the column's heading does not
@@ -190,6 +191,7 @@ function SideCells<T>({
   col,
   status,
   alone,
+  recorded,
 }: {
   row: T;
   side: PositionsTableSide<T>;
@@ -198,6 +200,8 @@ function SideCells<T>({
   /** Set on a row that holds this alone: the first side draws it, and a phone
    *  leaves the second out. */
   alone: PositionsTableAlone | null;
+  /** The row records a peak on one of its sides. */
+  recorded: boolean;
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
@@ -206,10 +210,13 @@ function SideCells<T>({
   const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;
   const unstated = ended || status.unread;
-  // Why an empty side of a row that is not open and read is a dash.
+  // Why an empty side of a row that is not open and read is a dash. A position
+  // held something once, so one with no peak on either side has none recorded.
   const noFigure = ended
-    ? peak
-      ? "None recorded."
+    ? recorded && peak
+      ? peak.held(row)
+        ? "There was none."
+        : "Not recorded here."
       : "An ended position's highest amounts are not recorded here."
     : status.unread
       ? "Not loaded."
@@ -249,7 +256,7 @@ function SideCells<T>({
             <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
               {unstated ? label : side.empty}
             </span>
-            <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "none"}</span>
+            <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "None"}</span>
           </span>
         ) : (
           <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
@@ -363,7 +370,8 @@ function Name({
 }: {
   owner: string | null;
   tags: { word: string; tip: string }[];
-  href: string;
+  /** None on a row with no page: the name is text. */
+  href: string | undefined;
   status: PositionsTableStatus;
   past: number | boolean;
   at: number | null;
@@ -384,26 +392,29 @@ function Name({
       {t.word}
     </PositionTag>
   ));
+  const link = {
+    title: name ? `${name} · ${owner}` : (owner ?? undefined),
+    className: wallet ? "flex min-w-0 flex-wrap items-center gap-2" : name || !owner ? "min-w-0 truncate" : "shrink-0",
+    "data-wallet-label": name ? "name" : owner ? "address" : undefined,
+  };
+  const label = wallet
+    ? drawn.length > 0
+      ? drawn
+      : noun
+    : (name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word));
   return (
     // A phone's line takes what fits of these whole, and the rest wrap under it.
     <span
       className={`flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
     >
       {owner && <Facehash address={owner} size={20} />}
-      <DataTableRowLink
-        href={href}
-        title={name ? `${name} · ${owner}` : (owner ?? undefined)}
-        className={
-          wallet ? "flex min-w-0 flex-wrap items-center gap-2" : name || !owner ? "min-w-0 truncate" : "shrink-0"
-        }
-        data-wallet-label={name ? "name" : owner ? "address" : undefined}
-      >
-        {wallet
-          ? drawn.length > 0
-            ? drawn
-            : noun
-          : (name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word))}
-      </DataTableRowLink>
+      {href ? (
+        <DataTableRowLink href={href} {...link}>
+          {label}
+        </DataTableRowLink>
+      ) : (
+        <span {...link}>{label}</span>
+      )}
       {!wallet && drawn}
       {/* On a phone the status and the age close the first line, in place of their cells. */}
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 lg:hidden">
@@ -426,7 +437,8 @@ export function PositionsTable<T>({
 }: {
   rows: T[];
   parts: PositionsTableParts<T>;
-  hrefFor: (row: T) => string;
+  /** Null for a row with no page. */
+  hrefFor: (row: T) => string | null;
   keyFor: (row: T) => string;
   /** On the holder's own page: a row starts with its tags, and a column no row
    *  fills is left out. */
@@ -483,7 +495,7 @@ export function PositionsTable<T>({
       </DataTableHead>
       <DataTableBody>
         {rows.map((row) => {
-          const href = hrefFor(row);
+          const href = hrefFor(row) ?? undefined;
           const status = parts.status(row);
           const owner = wallet ? null : parts.owner(row);
           const past = status.ended ? 0 : (pastOf?.(row) ?? 0);
@@ -493,12 +505,13 @@ export function PositionsTable<T>({
             parts.alone && !status.ended && !status.unread && parts.sides.every((s) => s.held(row).length === 0)
               ? parts.alone(row)
               : null;
+          const recorded = status.ended && parts.sides.some((s) => heldOn(s, row, true).length > 0);
           return (
             <DataTableRow
               key={keyFor(row)}
               href={href}
               data-position-row={owner ?? keyFor(row)}
-              onClickCapture={() => markNavStart(href)}
+              onClickCapture={href ? () => markNavStart(href) : undefined}
               {...hooksFor?.(row)}
             >
               <DataTableCell
@@ -527,6 +540,7 @@ export function PositionsTable<T>({
                   col={i === 0 ? "supplied" : "debt"}
                   status={status}
                   alone={alone}
+                  recorded={recorded}
                 />
               ))}
               {risk && <MeasureCell label={risk.label} figure={risk.of(row)} col="risk" half={measure != null} />}

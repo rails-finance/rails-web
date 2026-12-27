@@ -170,7 +170,7 @@ const EXPECTED = {
       "Largest debt",
       ["≈ $81.8K", "", "", "Open"],
       ["≈ $60.8K", "", "", "Open"],
-      ["—", "", "", "The chain has not been read for this position yet."],
+      ["—", "", "", "Not loaded."],
       ["", "", "", "Closed"],
     ),
   ],
@@ -222,4 +222,25 @@ test("an ended position whose highest amounts are not recorded says so on its da
         `${slug} ${col}`,
       );
   }
+});
+
+test("an ended position's dash tells a recorded zero from an amount not recorded", () => {
+  const tip = (html, col) =>
+    cell(html, col)
+      .replace(/&#x27;/g, "'")
+      .match(/title="([^"]*)"/)?.[1];
+  const row = (html) => html.split(/(?=<tr[^>]*data-wallet-position=)/).at(-1);
+  assert.equal(tip(row(got.noDebt), "debt"), "There was none.");
+  assert.equal(tip(row(got.debtUnread), "debt"), "Not recorded here.");
+  for (const col of ["supplied", "debt"])
+    assert.equal(tip(row(got.noPeaks), col), "An ended position's highest amounts are not recorded here.");
+});
+
+test("a position with no page is a row with no link", () => {
+  assert.equal(tables(got.noPage)[0].rows.length, 1);
+  const row = got.noPage
+    .split(/(?=<tr[^>]*data-wallet-position=)/)
+    .at(-1)
+    .split("</tr>")[0];
+  assert.doesNotMatch(row, /data-row-link|data-row-cover|href="#"/);
 });

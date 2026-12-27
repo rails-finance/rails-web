@@ -46,7 +46,7 @@ export const transactionCount = <T>(of: (row: T) => number | null | undefined, t
   of,
 });
 export const NO_LIQUIDATIONS = "Liquidations are not counted.";
-export const REDEMPTIONS_APART = "Redemptions are counted in their own column.";
+export const REDEMPTIONS_APART = "Redemptions have a column.";
 export const NO_REDEMPTIONS_OR_LIQUIDATIONS = "Redemptions and liquidations are not counted.";
 
 export const STORED_VALUE_WORDS = {

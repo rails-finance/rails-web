@@ -40,7 +40,7 @@ export function walletStatus(p: WalletPosition, row: PositionsTableStatus): Posi
       tip: movedTo && closedAt ? `Sent to ${short(movedTo)} on ${formatDate(closedAt)}.` : undefined,
     };
   }
-  if (p.notRead) return { ...POSITION_STATUS.unread, tip: "The chain has not been read for this position yet." };
+  if (p.notRead) return { ...POSITION_STATUS.unread, tip: "Not loaded." };
   if (p.closedSince)
     return { ...POSITION_STATUS.closed, tip: `It held nothing at block ${blockText(p.closedSince.block)}.` };
   const shut = stateOf(p) != null;

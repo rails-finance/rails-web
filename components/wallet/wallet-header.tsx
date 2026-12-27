@@ -122,6 +122,7 @@ export function WalletProtocolHeader({
   protocol,
   counted,
   path,
+  asks = false,
   note,
   end,
 }: {
@@ -138,6 +139,8 @@ export function WalletProtocolHeader({
   counted: Pick<WalletCountsPosition, "status" | "noLifecycle">[] | null;
   /** The page's path and query. */
   path: string;
+  /** The link names an explorer that only the panel's other rows cover. */
+  asks?: boolean;
   note?: ReactNode;
   end?: ReactNode;
 }) {
@@ -152,10 +155,13 @@ export function WalletProtocolHeader({
     partial,
     onAskAgain: router.refresh,
   });
-  // The panel's other rows, read once the page has drawn.
+  // The panel reads its other rows as it opens. They are read once the page has
+  // drawn where they are what the reader came for: the link names one of their
+  // explorers, or the read found no position in any protocol.
+  const none = counted != null && positions.length === 0 && !partial?.length;
   useEffect(() => {
-    if (!fixture) void askElsewhere(address);
-  }, [address, fixture]);
+    if (!fixture && (asks || none)) void askElsewhere(address);
+  }, [address, fixture, asks, none]);
   const line = counted && counted.length > 0 ? positionsLine(counted) : null;
   const ProtocolTag = line ? "div" : "h1";
   return (
