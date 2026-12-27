@@ -91,7 +91,8 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
+import { ProviderRefused, SweepTooLong, sweepLogs } from "./lib/log-sweep.mjs";
+import { notChecked, passExit } from "./lib/shown-chains.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -659,21 +660,25 @@ if (env.ETHEREUM_LOGS_RPC_URL) {
   // since the census block. NEVER an equality — the factories are open, so the
   // real number only grows and a page pinned to the catalogue is a FLOOR.
   const since = [];
-  for (const f of FACTORIES)
-    since.push(
-      await sweepLogs(hostFetch, env.ETHEREUM_LOGS_RPC_URL, {
-        address: f.address,
-        topic0: NEW_VAULT_TOPIC,
-        from: Number(CENSUS_BLOCK) + 1,
-        to: Number(statedBlock),
-        chunk: 2_000_000,
-      }).catch((e) => {
-        if (e instanceof SweepTooLong) return e;
-        throw e;
-      }),
-    );
+  for (const f of FACTORIES) {
+    const got = await sweepLogs(hostFetch, env.ETHEREUM_LOGS_RPC_URL, {
+      address: f.address,
+      topic0: NEW_VAULT_TOPIC,
+      from: Number(CENSUS_BLOCK) + 1,
+      to: Number(statedBlock),
+      chunk: 2_000_000,
+    }).catch((e) => {
+      if (e instanceof SweepTooLong || e instanceof ProviderRefused) return e;
+      throw e;
+    });
+    since.push(got);
+    if (got instanceof ProviderRefused) break;
+  }
+  const refused = since.find((l) => l instanceof ProviderRefused);
   const tooLong = since.find((l) => l instanceof SweepTooLong);
-  if (tooLong) skip("10c today's vault count derived from chain", tooLong.message);
+  if (refused)
+    notChecked("10c today's vault count derived from chain", `the log provider refused (${refused.message})`);
+  else if (tooLong) skip("10c today's vault count derived from chain", tooLong.message);
   else {
     const newSinceCensus = since.reduce((a, l) => a + l.length, 0);
     check(
@@ -925,4 +930,4 @@ await checkRosterView({
 
 await browser.close();
 console.log(`\n${passes} passed, ${failures} failed${skipped ? `, ${skipped} skipped` : ""}`);
-process.exit(failures > 0 ? 1 : 0);
+process.exit(failures > 0 ? 1 : passExit(passes));
