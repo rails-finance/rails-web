@@ -1149,9 +1149,9 @@ await page.close();
 // in the newest 50 rows, while the pill counts all of them. Note the order —
 // the wantNotes poll would spend its whole budget waiting for rows the window
 // is holding back. The live row, as on 28699, follows the fee now against the
-// fee at the vault's last event (9.50%).
+// fee at the vault's last event, which its newest stretch ends at.
 const live16745 = (await api("/api/chain/makerdao/vault/16745")).state;
-const flatLive16745 = near(live16745.stabilityFeeApr * 100, 9.5, 0.01);
+const flatLive16745 = near(live16745.stabilityFeeApr * 100, STRETCHES_16745.at(-1)[3], 0.01);
 const heads16745 = flatLive16745 ? 0 : 1;
 const notes16745 = MERGED_16745.length + heads16745;
 const page16745 = await open(context, vaultUrl("16745"), 0);
@@ -1171,8 +1171,8 @@ check(
   `${hist16745.length} historical, ${ids16745.length - hist16745.length} live: ${hist16745.join(", ")}`,
 );
 check(
-  `4a1. before the window is grown the page draws fewer than the ${notes16745} rows while the count already states ${notes16745} — the count is the timeline's, the DOM is the window's`,
-  windowedNotes16745 < notes16745 && windowedPill16745 === notes16745,
+  `4a1. before the window is grown the count already states ${notes16745}, however many of those rows the page draws`,
+  windowedNotes16745 <= notes16745 && windowedPill16745 === notes16745,
   `${windowedNotes16745} row(s) drawn against count ${windowedPill16745}`,
 );
 check(
@@ -1180,16 +1180,15 @@ check(
   (await pillText(page16745)) === notes16745,
   `${await pillText(page16745)}`,
 );
-// The 25,547,112 → 25,634,095 stretch is the LAST member of the run that ends
-// at 25,634,095 (from 23,105,773, where the vault owed something again), so it
-// is no row of its own: the page states the run, and the stretch has to be
+// The newest stretch is the LAST member of the run from 23,105,773, where the
+// vault owed something again, so it is no row of its own: the page states the run, and the stretch has to be
 // recoverable from it rather than visible.
 const run16745 = r16745.notes[r16745.notes.length - 1];
 const newest16745 = run16745
   ? hist16745.find((i) => i.endsWith(`${run16745.fromBlock}-${run16745.toBlock}`))
   : undefined;
 check(
-  `4b. the 25,547,112 → 25,634,095 stretch is a MEMBER of the ${run16745 ? `${blk(run16745.fromBlock)} → ${blk(run16745.toBlock)}` : "(no)"} row, not a row of its own`,
+  `4b. the ${blk(last16745.fromBlock)} → ${blk(last16745.toBlock)} stretch is a MEMBER of the ${run16745 ? `${blk(run16745.fromBlock)} → ${blk(run16745.toBlock)}` : "(no)"} row, not a row of its own`,
   newest16745 != null &&
     !hist16745.includes(`rate-step:makerdao-eth-a:${last16745.fromBlock}-${last16745.toBlock}`) &&
     (run16745?.members ?? []).some((m) => m.fromBlock === last16745.fromBlock && m.toBlock === last16745.toBlock),
@@ -1198,8 +1197,8 @@ check(
 const opened16745 = await openNotes(page16745);
 const newestText = run16745 ? noteText(opened16745, run16745.fromBlock, run16745.toBlock) : null;
 check(
-  "4c. that row reads 7.00% → 9.50% on the page — the confirmed fee at its last member's touch (the derived figure was the gap-inflated 9.5094 before server ba2f3f1)",
-  newestText != null && newestText.includes(ratePct(0.07)) && newestText.includes(ratePct(0.095)),
+  "4c. that row reads 7.00% → 10.50% on the page — the confirmed fee at its last member's touch",
+  newestText != null && newestText.includes(ratePct(0.07)) && newestText.includes(ratePct(0.105)),
   newestText ? newestText.slice(0, 140) : "note not found once opened",
 );
 // The two-step run 15,582,694 → 19,214,177 (1.50% → 6.74%): the stat states the

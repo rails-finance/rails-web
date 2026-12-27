@@ -193,19 +193,53 @@ export const pageShown = (page, timeout = 60_000) =>
       () => false,
     );
 
+/** What a covered page says of itself: whether its script ran, and the page's
+ *  own errors, failed requests and refused answers since it was opened. */
+export async function whyCovered(page, seen, timeout = 5000) {
+  const state = await Promise.race([
+    page.evaluate(() => document.querySelector("[data-page-wait]")?.getAttribute("data-page-wait") ?? "no events"),
+    new Promise((r) => setTimeout(r, timeout, null)),
+  ]).catch(() => null);
+  const ran = {
+    html: "its script never started",
+    run: "its script ran, and a part of the page never came",
+    "no events": "its placeholder stands alone",
+  };
+  return [state == null ? `it did not answer in ${timeout / 1000} s` : (ran[state] ?? state), ...seen].join("; ");
+}
+
+/** The errors, failed requests and answers of 400 and over on `page`, the
+ *  first ten since its last load began. */
+export function pageFaults(page) {
+  const seen = [];
+  const add = (s) => seen.length < 10 && !seen.includes(s) && seen.push(s);
+  const at = (url) => url.split("?")[0].slice(0, 160);
+  page.on("pageerror", (e) => add(`error: ${String(e.message ?? e).slice(0, 200)}`));
+  page.on("requestfailed", (r) => {
+    const why = r.failure()?.errorText ?? "no reason given";
+    // The page drops a request itself where it moves on.
+    if (why !== "net::ERR_ABORTED") add(`failed: ${at(r.url())} (${why})`);
+  });
+  page.on("response", (r) => r.status() >= 400 && add(`${r.status()}: ${at(r.url())}`));
+  return seen;
+}
+
 /** `page.goto` and `page.reload`, returning once the page is shown. A page
  *  still covered after 60 s throws: the placeholder gives way within 45 s
  *  (WAIT_MS), read or not, so a cover past that is a fault, and a check made
  *  against it could pass on what the cover hides. */
 function waitShown(page) {
+  const seen = pageFaults(page);
   for (const name of ["goto", "reload"]) {
     const go = page[name].bind(page);
     page[name] = async (...args) => {
       const at = name === "goto" ? 1 : 0;
       const { shown = true, ...options } = args[at] ?? {};
       args[at] = options;
+      seen.length = 0;
       const res = await go(...args);
-      if (shown && !(await pageShown(page))) throw new Error(`page still covered 60 s after ${name}: ${page.url()}`);
+      if (shown && !(await pageShown(page)))
+        throw new Error(`page still covered 60 s after ${name}: ${page.url()} (${await whyCovered(page, seen)})`);
       return res;
     };
   }
