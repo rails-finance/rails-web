@@ -429,14 +429,13 @@ export function PositionsTable<T>({
   const measure = filled(featureOn(parts.measure), (m) => rows.some((r) => m.of(r) != null));
   const { risk } = parts;
   const redemptionsOf = filled(featureOn(parts.redemptions), (of) => rows.some((r) => of(r) !== 0));
-  // A listing with both a figure and redemptions has the least room for its
-  // holder and tags: an ended row, whose peaks are named, takes the count's.
+  // A listing with both a figure and redemptions has no room for the count at
+  // the page's widest: with ended rows, whose peaks are named, it would cut the
+  // ID. No column depends on which rows are shown.
   const full = !wallet && measure !== undefined && redemptionsOf !== undefined;
-  const counted = featureOn(parts.transactions);
-  const transactions =
-    full && rows.some((r) => parts.status(r).ended)
-      ? undefined
-      : filled(counted, (t) => rows.some((r) => t.of(r) != null));
+  const transactions = full
+    ? undefined
+    : filled(featureOn(parts.transactions), (t) => rows.some((r) => t.of(r) != null));
   const redemptionsFrom = full ? "max-xl:hidden" : "";
   const pastOf = featureOn(parts.pastLiquidations);
   const activityOf = featureOn(parts.lastActivity);

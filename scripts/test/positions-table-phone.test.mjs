@@ -31,8 +31,8 @@ const measure = () => {
 };
 
 /** The families whose rows count redemptions, and of those the ones with an
- *  interest rate too: their ended rows take the transaction count's room, and
- *  the redemptions wait for 1280. */
+ *  interest rate too: they have no room for the transaction count, and the
+ *  redemptions wait for 1280. */
 const FULL = new Set(["asymmetry", "ebisu", "liquity-v2"]);
 const REDEEMED = new Set(["asymmetry", "ebisu", "liquity-v1", "liquity-v2"]);
 
