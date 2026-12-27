@@ -3,6 +3,8 @@
 // reads it names, read here from /api/prices/daily directly; the line's days
 // against the store's; no absolute figure in the strip; and the Holders tile.
 
+import { hostFetch } from "./host.mjs";
+
 const SERIES = {
   "total-assets": (chain, vault) => `vault-assets:${chain}:${vault.toLowerCase()}`,
   "share-price": (chain, vault) => `vault:${chain}:${vault.toLowerCase()}`,
@@ -49,7 +51,7 @@ export async function readVaultStrip(page) {
 export async function readStoreSeries(base, chain, vault, headers = {}) {
   const keys = Object.values(SERIES).map((k) => k(chain, vault));
   const from = Math.floor(Date.now() / 86_400_000) - 90;
-  const res = await fetch(`${base}/api/prices/daily?chain=${chain}&series=${keys.join(",")}&from=${from}`, {
+  const res = await hostFetch(`${base}/api/prices/daily?chain=${chain}&series=${keys.join(",")}&from=${from}`, {
     headers,
   });
   if (!res.ok) return null;
