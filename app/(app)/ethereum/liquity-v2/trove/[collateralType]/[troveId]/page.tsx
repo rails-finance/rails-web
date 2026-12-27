@@ -120,7 +120,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
       ? undefined
       : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref =
-    holder && mapped && fullMapShown("liquity-v2")
+    holder && fullMapShown("liquity-v2") && mapped
       ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture)
       : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
