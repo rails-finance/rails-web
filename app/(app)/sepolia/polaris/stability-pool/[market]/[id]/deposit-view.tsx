@@ -120,7 +120,7 @@ export default function DepositView({
     }
     let cancelled = false;
     fetchPolarisDepositChain(deployment, market, tokenId)
-      .then((c) => !cancelled && !c.chainStale && setChain(c))
+      .then((c) => !cancelled && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {

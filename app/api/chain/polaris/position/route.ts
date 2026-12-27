@@ -2,7 +2,7 @@ import { NO_POLARIS_DEPLOYMENT, requestedPolarisDeployment } from "@/lib/polaris
 import { NextRequest, NextResponse } from "next/server";
 import { loadPolarisPositionFromChain } from "@/lib/sources/chain/polaris-position";
 import { normalizeCdpId, normalizeMarket } from "@/lib/polaris/asset-catalog";
-import { publicErrorMessage } from "@/lib/api/public-error";
+import { polarisChainAnswer } from "@/lib/sources/chain/polaris-answer";
 
 // Chain arm of the Polaris position read — one CDP's live-head detail, keyed
 // exactly as the protocol keys it: (market, cdpId). The overlay is the primary
@@ -20,12 +20,5 @@ export async function GET(request: NextRequest) {
   if (!market || !id) {
     return NextResponse.json({ error: "market (usdp|goldp) and id (a CDP number) are required" }, { status: 400 });
   }
-  try {
-    const data = await loadPolarisPositionFromChain(deployment, market, id);
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error("Error loading Polaris CDP from chain:", error);
-    const message = publicErrorMessage(error, "Failed to load chain position");
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+  return polarisChainAnswer(() => loadPolarisPositionFromChain(deployment, market, id));
 }

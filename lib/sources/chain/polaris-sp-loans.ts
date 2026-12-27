@@ -17,6 +17,7 @@
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { getAddress, parseAbi } from "viem";
+import { POLARIS_CALLS_FAILED } from "./polaris-answer";
 import { chainClient } from "./rpc";
 import { POLARIS_CHAIN_ID, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisDepositChain, PolarisLoanChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
@@ -51,86 +52,48 @@ export async function loadPolarisDepositFromChain(
   const cfg = d.contracts.markets[market];
   const pool = getAddress(cfg.stabilityPool);
   const id = BigInt(tokenId);
-  const stub: PolarisDepositChain = {
-    market,
-    tokenId,
-    blockNumber: 0,
-    blockTimestamp: 0,
-    compoundedRaw: "0",
-    recordedRaw: "0",
-    snapshotP: "0",
-    stableGainRaw: "0",
-    bcGainRaw: "0",
-    stashedRaw: "0",
-    owner: null,
-    p: "0",
-    pethInStableRaw: null,
-    chainStale: true,
-  };
-  try {
-    const client = chainClient(POLARIS_CHAIN_ID);
-    const head = await client.getBlock();
-    const perToken = [
-      "getCompoundedStableTokenDeposit",
-      "deposits",
-      "depositSnapshots",
-      "getDepositorStableTokenGainWithPending",
-      "getDepositorBcTokenGain",
-      "stashedBcTokens",
-      "ownerOf",
-    ] as const;
-    const res = (await client.multicall({
-      allowFailure: true,
-      blockNumber: head.number,
-      contracts: [
-        ...perToken.map((functionName) => ({ address: pool, abi: POOL_ABI, functionName, args: [id] })),
-        { address: pool, abi: POOL_ABI, functionName: "P" },
-        { address: getAddress(cfg.priceFeed), abi: FEED_ABI, functionName: "previewPrice" },
-      ] as const,
-    })) as Res[];
-    const figures = depositHeadFigures(res);
-    if (figures == null) return stub;
-    return { market, tokenId, blockNumber: Number(head.number), blockTimestamp: Number(head.timestamp), ...figures };
-  } catch (err) {
-    console.error("Polaris deposit chain read failed:", err);
-    return stub;
-  }
+  const client = chainClient(POLARIS_CHAIN_ID);
+  const head = await client.getBlock();
+  const perToken = [
+    "getCompoundedStableTokenDeposit",
+    "deposits",
+    "depositSnapshots",
+    "getDepositorStableTokenGainWithPending",
+    "getDepositorBcTokenGain",
+    "stashedBcTokens",
+    "ownerOf",
+  ] as const;
+  const res = (await client.multicall({
+    allowFailure: true,
+    blockNumber: head.number,
+    contracts: [
+      ...perToken.map((functionName) => ({ address: pool, abi: POOL_ABI, functionName, args: [id] })),
+      { address: pool, abi: POOL_ABI, functionName: "P" },
+      { address: getAddress(cfg.priceFeed), abi: FEED_ABI, functionName: "previewPrice" },
+    ] as const,
+  })) as Res[];
+  const figures = depositHeadFigures(res);
+  if (figures == null) throw new Error(POLARIS_CALLS_FAILED);
+  return { market, tokenId, blockNumber: Number(head.number), blockTimestamp: Number(head.timestamp), ...figures };
 }
 
 export async function loadPolarisLoanFromChain(d: PolarisDeployment, loanId: string): Promise<PolarisLoanChain> {
   const manager = getAddress(d.contracts.core.reserveLoansManager);
   const id = BigInt(loanId);
-  const stub: PolarisLoanChain = {
-    loanId,
-    blockNumber: 0,
-    blockTimestamp: 0,
-    collRaw: "0",
-    sharesRaw: "0",
-    debtRaw: "0",
-    debtPerShareRaw: "0",
-    floorPriceRaw: "0",
-    owner: null,
-    chainStale: true,
-  };
-  try {
-    const client = chainClient(POLARIS_CHAIN_ID);
-    const head = await client.getBlock();
-    const res = (await client.multicall({
-      allowFailure: true,
-      blockNumber: head.number,
-      contracts: [
-        { address: manager, abi: MANAGER_ABI, functionName: "loans", args: [id] },
-        { address: manager, abi: MANAGER_ABI, functionName: "getLoanDebt", args: [id] },
-        { address: manager, abi: MANAGER_ABI, functionName: "debtPerShare" },
-        { address: getAddress(d.contracts.core.reserveLoansNft), abi: NFT_ABI, functionName: "ownerOf", args: [id] },
-        { address: getAddress(d.contracts.core.bondingCurve), abi: CURVE_ABI, functionName: "floorPrice" },
-      ] as const,
-    })) as Res[];
-    const figures = loanHeadFigures(res);
-    if (figures == null) return stub;
-    return { loanId, blockNumber: Number(head.number), blockTimestamp: Number(head.timestamp), ...figures };
-  } catch (err) {
-    console.error("Polaris loan chain read failed:", err);
-    return stub;
-  }
+  const client = chainClient(POLARIS_CHAIN_ID);
+  const head = await client.getBlock();
+  const res = (await client.multicall({
+    allowFailure: true,
+    blockNumber: head.number,
+    contracts: [
+      { address: manager, abi: MANAGER_ABI, functionName: "loans", args: [id] },
+      { address: manager, abi: MANAGER_ABI, functionName: "getLoanDebt", args: [id] },
+      { address: manager, abi: MANAGER_ABI, functionName: "debtPerShare" },
+      { address: getAddress(d.contracts.core.reserveLoansNft), abi: NFT_ABI, functionName: "ownerOf", args: [id] },
+      { address: getAddress(d.contracts.core.bondingCurve), abi: CURVE_ABI, functionName: "floorPrice" },
+    ] as const,
+  })) as Res[];
+  const figures = loanHeadFigures(res);
+  if (figures == null) throw new Error(POLARIS_CALLS_FAILED);
+  return { loanId, blockNumber: Number(head.number), blockTimestamp: Number(head.timestamp), ...figures };
 }

@@ -45,8 +45,7 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
  *   • no roster row: `fetchPolarisPositionSummary` returned null (an answered,
  *     empty roster) or its read failed (`positionsFailed`), and the chain's
  *     answer decides either way;
- *   • a chain read that is not `chainStale` — the RPC stub sets that flag, and
- *     a stub's zeros must never read as "no such CDP".
+ *   • a chain read that answered: one that failed rejects, and proves nothing.
  *
  * Cost: ONE Sepolia multicall, on requests whose index answer was empty.
  * An ordinary page pays nothing. An enumerating bot pays one chain read per
@@ -56,7 +55,6 @@ import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions
 async function neverMinted(d: PolarisDeployment, market: PolarisMarket, cdpId: string): Promise<boolean> {
   try {
     const chain = await loadPolarisPositionFromChain(d, market, cdpId);
-    if (chain.chainStale) return false;
     return !chain.isOpen && chain.entireColl === 0 && chain.entireDebt === 0 && chain.owner == null;
   } catch {
     // A chain read that failed proves nothing, and a 404 is the one verdict

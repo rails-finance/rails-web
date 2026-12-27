@@ -1,5 +1,5 @@
 // The Cache-Control of the reads every reader shares: an answer is kept at the
-// edge, and a failed read, which these routes also answer with 200, is not.
+// edge, and a failed read is not, whether the route answers it 200 or 502.
 // The loaders are stubs that answer `globalThis.__read`.
 // Run: npm test
 import test from "node:test";
@@ -34,22 +34,22 @@ export async function resolve(spec, ctx, next) {
 }`),
 );
 const { NextRequest } = await import("next/server.js");
-const cacheOf = async (route, read, query = "") => {
+const cacheOf = async (route, read, query = "", status = 200) => {
   globalThis.__read = read;
   const { GET } = await import(`${ROOT}app/api/${route}/route.ts`);
   const res = await GET(new NextRequest(`https://rails.example/api/${route}${query}`));
-  assert.equal(res.status, 200);
+  assert.equal(res.status, status);
   return res.headers.get("cache-control");
 };
 
 test("a market overview is kept ten minutes, its chainStale stub not at all", async () => {
-  for (const [route, query] of [
-    ["chain/aave-v3/market", ""],
-    ["chain/spark/market", ""],
-    ["chain/polaris/markets", "?deployment=sepolia-2026-08"],
+  for (const [route, query, failed] of [
+    ["chain/aave-v3/market", "", 200],
+    ["chain/spark/market", "", 200],
+    ["chain/polaris/markets", "?deployment=sepolia-2026-08", 502],
   ]) {
     assert.match(await cacheOf(route, { chainStale: false }, query), /s-maxage=600/, route);
-    assert.equal(await cacheOf(route, { chainStale: true }, query), "no-store", route);
+    assert.equal(await cacheOf(route, { chainStale: true }, query, failed), "no-store", route);
   }
 });
 

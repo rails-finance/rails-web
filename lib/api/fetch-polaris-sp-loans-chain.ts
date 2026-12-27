@@ -31,7 +31,6 @@ export interface PolarisDepositChain {
   p: string;
   /** priceFeed.previewPrice(): pETH in the market's stablecoin. */
   pethInStableRaw: string | null;
-  chainStale?: boolean;
 }
 
 export interface PolarisLoanChain {
@@ -49,7 +48,6 @@ export interface PolarisLoanChain {
   /** The bonding curve's floorPrice(): fpETH in WETH. */
   floorPriceRaw: string;
   owner: string | null;
-  chainStale?: boolean;
 }
 
 async function read<T>(url: string): Promise<T> {

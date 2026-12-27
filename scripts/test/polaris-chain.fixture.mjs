@@ -105,15 +105,19 @@ export function mockSepoliaHost(t, chainId, { codeless = () => true, failed = ()
   return seen;
 }
 
-/** The two reads 932 names: the markets route's JSON and one position. */
+/** What each of the four /api/chain/polaris routes answers. */
 export async function polarisReads() {
-  const route = await import(ROOT + "app/api/chain/polaris/markets/route.ts");
-  const { loadPolarisPositionFromChain } = await import(ROOT + "lib/sources/chain/polaris-position.ts");
   const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
-  const res = await route.GET({ nextUrl: new URL("http://x/?deployment=" + POLARIS_2026_08.apiId) });
+  const ask = async (route, query = "") => {
+    const { GET } = await import(ROOT + `app/api/chain/polaris/${route}/route.ts`);
+    const url = new URL(`http://x/?deployment=${POLARIS_2026_08.apiId}${query}`);
+    const res = await GET({ nextUrl: url });
+    return { status: res.status, cache: res.headers.get("cache-control"), body: await res.json() };
+  };
   return {
-    status: res.status,
-    markets: await res.json(),
-    position: await loadPolarisPositionFromChain(POLARIS_2026_08, "usdp", "1"),
+    markets: await ask("markets"),
+    position: await ask("position", "&market=usdp&id=1"),
+    deposit: await ask("stability-pool", "&market=usdp&id=1"),
+    loan: await ask("reserve-loan", "&id=1"),
   };
 }

@@ -93,7 +93,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   useEffect(() => {
     let cancelled = false;
     fetchPolarisLoanChain(deployment, loanId)
-      .then((c) => !cancelled && !c.chainStale && setChain(c))
+      .then((c) => !cancelled && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
