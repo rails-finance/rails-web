@@ -6,6 +6,7 @@
 // page's live window. All are server-side loaders called directly: no HTTP hop
 // out of this route.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { normalizeCdpId, normalizeMarket } from "@/lib/polaris/asset-catalog";
 import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
 import { polarisShareCardModel } from "@/lib/polaris/share-card";
@@ -39,9 +40,9 @@ export default async function Image({ params }: Props) {
       // The chain read is allowed to fail too: without it there is no live
       // window, and the card carries the indexed summary.
       const [tail, markets, chain] = await Promise.all([
-        loadPolarisPositionTail(market, id),
-        loadPolarisMarketsFromChain().catch(() => null),
-        loadPolarisPositionFromChain(market, id).catch(() => null),
+        loadPolarisPositionTail(DEPLOYMENT, market, id),
+        loadPolarisMarketsFromChain(DEPLOYMENT).catch(() => null),
+        loadPolarisPositionFromChain(DEPLOYMENT, market, id).catch(() => null),
       ]);
       const events = (tail.events ?? []).filter(isPolarisEvent);
       const liveWindow = chain && events.length > 0 ? polarisSinceLastTouch(chain, events) : null;

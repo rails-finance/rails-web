@@ -32,6 +32,7 @@
 // in debt (USDp 2.0825 × 2453.17 = 5108.77 ✓; GOLDp 2.0825 × 0.5495 = 1.1444 ✓,
 // where 0.5495 = ETH/USD ÷ XAU/USD).
 
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { chainClient } from "./rpc";
 import { POLARIS_CHAIN_ID, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
@@ -142,6 +143,7 @@ interface CdpStruct {
  * page states that rather than rendering an empty position.
  */
 export async function loadPolarisPositionFromChain(
+  d: PolarisDeployment,
   market: PolarisMarket,
   cdpId: string,
 ): Promise<PolarisChainResponse> {
@@ -154,7 +156,7 @@ export async function loadPolarisPositionFromChain(
     // page states are one block's figures and add up (the pending legs move
     // every block; two blocks' reads do not).
     const head = await client.getBlock();
-    const calls = polarisPositionCalls(market, id);
+    const calls = polarisPositionCalls(d, market, id);
     const res = (await client.multicall({
       allowFailure: true,
       blockNumber: head.number,
@@ -286,33 +288,35 @@ export interface PolarisMarketsChainResponse {
 // rule lib/api/proxy-cache.ts states for CHAIN_MARKET_CACHE_CONTROL).
 const BOARD_TTL_MS = 60_000;
 
-let boardSlot: { at: number; promise: Promise<PolarisMarketsChainResponse> } | null = null;
+const boardSlots = new Map<string, { at: number; promise: Promise<PolarisMarketsChainResponse> }>();
 
 /** Both markets' own state at one head block, one multicall, memoised for
  *  BOARD_TTL_MS (see above). `now` is injectable so a probe can drive the
  *  clock; callers leave it alone. A `chainStale` stub on failure — the page
  *  says so rather than showing an empty board — and a stub is never memoised. */
-export function loadPolarisMarketsFromChain(now: number = Date.now()): Promise<PolarisMarketsChainResponse> {
-  if (boardSlot && now - boardSlot.at < BOARD_TTL_MS) return boardSlot.promise;
-  const slot = { at: now, promise: readPolarisBoard() };
-  boardSlot = slot;
-  slot.promise.then(
-    (res) => {
-      if (res.chainStale && boardSlot === slot) boardSlot = null;
-    },
-    () => {
-      if (boardSlot === slot) boardSlot = null;
-    },
-  );
+export function loadPolarisMarketsFromChain(
+  d: PolarisDeployment,
+  now: number = Date.now(),
+): Promise<PolarisMarketsChainResponse> {
+  const held = boardSlots.get(d.apiId);
+  if (held && now - held.at < BOARD_TTL_MS) return held.promise;
+  const slot = { at: now, promise: readPolarisBoard(d) };
+  boardSlots.set(d.apiId, slot);
+  const drop = () => {
+    if (boardSlots.get(d.apiId) === slot) boardSlots.delete(d.apiId);
+  };
+  slot.promise.then((res) => {
+    if (res.chainStale) drop();
+  }, drop);
   return slot.promise;
 }
 
 const staleBoard = (): PolarisMarketsChainResponse => ({ blockNumber: 0, markets: [], chainStale: true });
 
-async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
+async function readPolarisBoard(d: PolarisDeployment): Promise<PolarisMarketsChainResponse> {
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
-    const { contracts, layout } = polarisBoardCalls();
+    const { contracts, layout } = polarisBoardCalls(d);
     const [blockNumber, res] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,

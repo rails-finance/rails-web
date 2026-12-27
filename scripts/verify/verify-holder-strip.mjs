@@ -217,8 +217,8 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1600
 // ═══ POLARIS ═══════════════════════════════════════════════════════════════
 console.log("── Polaris ──────────────────────────────────────────────────────");
 
-const boardBefore = await api("/api/chain/polaris/markets");
-const wallet = await api(`/api/polaris/positions?wallet=${POLARIS_WALLET}&limit=50`);
+const boardBefore = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
+const wallet = await api(`/api/polaris/positions?deployment=sepolia-2026-08&wallet=${POLARIS_WALLET}&limit=50`);
 const pRows = wallet.data ?? [];
 const pTotal = wallet.pagination?.total ?? 0;
 check(
@@ -267,7 +267,7 @@ info(
 {
   const page = await openListing(context, `${BASE}/sepolia/polaris?q=${POLARIS_WALLET}`);
   const strip = await readStrip(page);
-  const boardAfter = await api("/api/chain/polaris/markets");
+  const boardAfter = await api("/api/chain/polaris/markets?deployment=sepolia-2026-08");
 
   if (!check("P2. the wallet view draws the strip", strip != null, JSON.stringify(strip))) {
     await page.close();

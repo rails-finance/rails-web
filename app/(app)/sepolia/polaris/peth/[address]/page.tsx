@@ -5,6 +5,7 @@
 // a mixed-case address redirects to the lower-cased address, as the wallet
 // page does.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { AimGate } from "@/components/shared/aim-gate";
@@ -46,7 +47,7 @@ export default async function PolarisPethPage({ params }: Props) {
   // The event route (`event/[eventId]`) passes its params through.
   const { address: raw, eventId } = (await params) as { address: string; eventId?: string };
   const address = await pethAddressOf(raw);
-  const initial = await loadPolarisPeth(address);
+  const initial = await loadPolarisPeth(DEPLOYMENT, address);
   // On the event page, its transaction (the row's id) on the Polaris map,
   // built from this read as the map page's `?tx=` view builds it (ui-jobs
   // 947), its model built inside a try (`pethEventMapState`). A refused

@@ -55,6 +55,8 @@ import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
 import { fetchPolarisPositionSummary } from "@/lib/api/fetch-polaris-positions";
 import { fetchPolarisTimeline } from "@/lib/api/fetch-polaris-timeline";
 import { fetchPolarisChainPosition } from "@/lib/api/fetch-polaris-position";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { polarisApiUrl, polarisChainUrl } from "@/lib/polaris/reads";
 import { fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
 import { fetchMaplePositions } from "@/lib/api/fetch-maple-positions";
 import { fetchMapleTimeline, fetchMapleGroupedTimeline } from "@/lib/api/fetch-maple-timeline";
@@ -331,9 +333,9 @@ const POSITIONS = [
     match: re(`/sepolia/polaris/([a-z]+)/(\\d+)`),
     routes: ([, market, cdpId]) =>
       captureUrls(() => [
-        fetchPolarisPositionSummary(market, cdpId),
-        fetchPolarisTimeline(market, cdpId),
-        fetchPolarisChainPosition({ market, cdpId }),
+        fetchPolarisPositionSummary(POLARIS_2026_08, market, cdpId),
+        fetchPolarisTimeline(POLARIS_2026_08, market, cdpId),
+        fetchPolarisChainPosition(POLARIS_2026_08, { market, cdpId }),
       ]),
   },
   {
@@ -621,7 +623,7 @@ const LISTINGS = [
     routes: listing(
       () => polarisList.polarisListDimensions(),
       polarisList.POLARIS_LIST_DEFAULTS,
-      (f, p) => fetchPolarisListingPage(f, p),
+      (f, p) => fetchPolarisListingPage(POLARIS_2026_08, f, p),
     ),
   },
   {
@@ -817,7 +819,7 @@ const SYSTEM = [
     // loadPolarisMarketsFromChain and loadPolarisBook.
     id: "polaris-markets",
     match: re(`/sepolia/polaris/markets`),
-    routes: () => ["/api/chain/polaris/markets", "/api/polaris/markets"],
+    routes: () => [polarisChainUrl(POLARIS_2026_08, "markets"), polarisApiUrl(POLARIS_2026_08, "markets")],
   },
   { id: "makerdao-system", match: re(`/ethereum/makerdao/system`), routes: () => ["/api/chain/makerdao/system"] },
   {

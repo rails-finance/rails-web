@@ -41,6 +41,7 @@ const { polarisXauNote, polarisPethUsdNote, polarisHeadFallbackNote, polarisStor
 );
 const { liveMedianiserProv, livePethInDebtProv } = await import(ROOT + "lib/polaris/live-provenance.ts");
 const { polarisDebtUsd, polarisPethUsd } = await import(ROOT + "lib/polaris/usd-receipt.ts");
+const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
 const { polarisPositionCalls, polarisBoardCalls } = await import(ROOT + "lib/sources/chain/polaris-calls.ts");
 const { polarisUsdSourceNote } = await import(ROOT + "lib/polaris/usd-source-note.ts");
 
@@ -93,7 +94,7 @@ test("the index arithmetic: the state reads sit after the price calls, and after
 
 test("the offsets tie to the arrays the reads send: the last state read ends each multicall", () => {
   for (const market of ["usdp", "goldp"]) {
-    const c = polarisPositionCalls(market, BigInt(7));
+    const c = polarisPositionCalls(POLARIS_2026_08, market, BigInt(7));
     const end = (c.state.xau ?? c.state.eth) + MEDIANISER_STATE_CALLS;
     assert.equal(end, c.contracts.length, market);
     for (const [at, medianiser] of [
@@ -115,8 +116,8 @@ test("the offsets tie to the arrays the reads send: the last state read ends eac
     assert.equal(c.contracts[c.price + 3].address.toLowerCase(), "0x1cbc98793da57bb3ec659058434870fae89532de");
     assert.equal(c.contracts[c.price + 4].address.toLowerCase(), "0x331ed8031be714d2b43df97f31542d89dc5df50e");
   }
-  assert.equal(polarisPositionCalls("usdp", BigInt(7)).state.xau, null);
-  const b = polarisBoardCalls();
+  assert.equal(polarisPositionCalls(POLARIS_2026_08, "usdp", BigInt(7)).state.xau, null);
+  const b = polarisBoardCalls(POLARIS_2026_08);
   assert.equal(b.layout.xau + MEDIANISER_STATE_CALLS, b.contracts.length);
   assert.equal(b.layout.eth + MEDIANISER_STATE_CALLS, b.layout.xau);
   assert.equal(b.contracts[b.layout.eth].address.toLowerCase(), "0x1cbc98793da57bb3ec659058434870fae89532de");

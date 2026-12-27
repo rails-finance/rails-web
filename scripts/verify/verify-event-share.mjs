@@ -2565,7 +2565,7 @@ async function verifyPolarisOwn() {
   const isStatic = (bytes) => Buffer.compare(Buffer.from(bytes), staticBytes) === 0;
 
   const wire = async (id) => {
-    const res = await hostFetch(`${BASE}/api/polaris/timeline?market=usdp&id=${id}`);
+    const res = await hostFetch(`${BASE}/api/polaris/timeline?deployment=sepolia-2026-08&market=usdp&id=${id}`);
     return res.ok ? res.json() : null;
   };
   // `actionLabel` is dictionary-encoded on the wire (lib/shared/timeline-wire.ts).

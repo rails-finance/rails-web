@@ -19,6 +19,7 @@
 // market board is read at head only for a holder search, whose strip prices
 // the wallet with it.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import { useWalletContext } from "@/components/nav/wallet-context";
@@ -43,7 +44,14 @@ import {
 } from "@/lib/polaris/list-filter-dimensions";
 import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
-import { POLARIS_DEPOSITS, POLARIS_LOANS, polarisCdpHref, polarisCdpKey } from "@/lib/polaris/holder-kinds";
+import {
+  POLARIS_DEPOSIT_KIND,
+  polarisDepositKind,
+  POLARIS_LOAN_KIND,
+  polarisLoanKind,
+  polarisCdpHref,
+  polarisCdpKey,
+} from "@/lib/polaris/holder-kinds";
 import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polaris-sp-loans";
 import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
@@ -59,8 +67,6 @@ export interface PolarisListingProps {
   initialSearch?: string;
 }
 
-const OTHER_KINDS = [POLARIS_DEPOSITS, POLARIS_LOANS];
-
 export function PolarisListing({
   initialItems,
   initialTotal,
@@ -73,13 +79,15 @@ export function PolarisListing({
   // strip leaves them out of the wallet's total.
   const passedOn = useRef(initialPassedOn);
   const query = readListQuery(useUrlSearchParams(initialSearch ?? ""));
+  const deployment = usePolarisDeployment();
+  const otherKinds = useMemo(() => [polarisDepositKind(deployment), polarisLoanKind(deployment)], [deployment]);
   const { markets } = usePolarisMarkets(namesHolder(query));
 
   // The wallet's Earn Pool deposits and Floor Loans, under the rows and
   // counted in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
-  const { wallet, reads } = useHolderKinds(OTHER_KINDS, query);
-  const deposits = reads[POLARIS_DEPOSITS.id];
-  const loans = reads[POLARIS_LOANS.id];
+  const { wallet, reads } = useHolderKinds(otherKinds, query);
+  const deposits = reads[POLARIS_DEPOSIT_KIND];
+  const loans = reads[POLARIS_LOAN_KIND];
 
   // The oracle-at-block row each market's USD figures are valued at, for the
   // Size panel's source line; every page carries it.
@@ -157,13 +165,13 @@ export function PolarisListing({
         useExternalState: () => usd,
         itemsPerPage: POLARIS_ITEMS_PER_PAGE,
         fetchPage: (filters, page) =>
-          fetchPolarisListingPage(filters, page).then((r) => {
+          fetchPolarisListingPage(deployment, filters, page).then((r) => {
             passedOn.current = r.passedOn;
             if (r.usd) setUsd(r.usd);
             return r;
           }),
         // A draft's total, one row asked, leaving `passedOn` to the applied page.
-        countDraft: countPolarisListing,
+        countDraft: (f) => countPolarisListing(deployment, f),
       })}
       onFilters={onFilters}
       renderAbove={({ items, total, filters }) => {
@@ -208,7 +216,7 @@ export function PolarisListing({
           ) : null;
         return strip;
       }}
-      renderBelow={() => <HolderKinds kinds={OTHER_KINDS} reads={reads} wallet={wallet} />}
+      renderBelow={() => <HolderKinds kinds={otherKinds} reads={reads} wallet={wallet} />}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}

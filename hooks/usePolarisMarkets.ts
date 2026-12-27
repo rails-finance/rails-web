@@ -8,10 +8,13 @@
 // `chainStale` answer is kept as null: the cards stay dashes rather than state
 // a ratio at a price that failed to read.
 
+import { polarisChainUrl } from "@/lib/polaris/reads";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useRef, useState } from "react";
 import type { PolarisMarketsChainResponse } from "@/lib/sources/chain/polaris-position";
 
 export function usePolarisMarkets(wanted = true): { markets: PolarisMarketsChainResponse | null; settled: boolean } {
+  const deployment = usePolarisDeployment();
   const [markets, setMarkets] = useState<PolarisMarketsChainResponse | null>(null);
   const [settled, setSettled] = useState(false);
   const asked = useRef(false);
@@ -20,7 +23,7 @@ export function usePolarisMarkets(wanted = true): { markets: PolarisMarketsChain
     asked.current = true;
     (async () => {
       try {
-        const res = await fetch("/api/chain/polaris/markets");
+        const res = await fetch(polarisChainUrl(deployment, "markets"));
         if (res.ok) {
           const json = (await res.json()) as PolarisMarketsChainResponse;
           if (!json.chainStale) setMarkets(json);
@@ -31,6 +34,6 @@ export function usePolarisMarkets(wanted = true): { markets: PolarisMarketsChain
         setSettled(true);
       }
     })();
-  }, [wanted]);
+  }, [wanted, deployment]);
   return { markets, settled };
 }

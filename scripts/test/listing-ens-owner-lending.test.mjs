@@ -56,6 +56,7 @@ try {
         'export { fetchDolomitePage, countDolomite } from "@/lib/dolomite/list-fetch";',
         'export { DOLOMITE_LIST_DEFAULTS } from "@/lib/dolomite/list-filter-dimensions";',
         'export { namesIdentity as dolomiteNamesIdentity } from "@/lib/dolomite/search";',
+        'export { POLARIS_2026_08 } from "@/lib/polaris/deployments";',
         'export { fetchPolarisListingPage, countPolarisListing } from "@/lib/polaris/listing-fetch";',
         'export { POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";',
         'export { fetchMakerVaultPage, countMakerVaults } from "@/lib/makerdao/list-fetch";',
@@ -227,7 +228,7 @@ test("906 Polaris: the server render with ?q=rune.eth resolves with its hop head
   const s = stubFetch();
   try {
     const f = { ...m.POLARIS_LIST_DEFAULTS, q: "rune.eth" };
-    await m.fetchPolarisListingPage(f, 1, "https://dev.example", undefined, { "x-reader": "1" });
+    await m.fetchPolarisListingPage(m.POLARIS_2026_08, f, 1, "https://dev.example", undefined, { "x-reader": "1" });
     assert.equal(s.asked[0].origin, "https://dev.example");
     assert.equal(s.asked[0].pathname, "/api/ens/resolve");
     assert.deepEqual(s.asked[0].headers, { "x-reader": "1" });
@@ -235,12 +236,12 @@ test("906 Polaris: the server render with ?q=rune.eth resolves with its hop head
     assert.equal(ask.pathname, "/api/polaris/positions");
     assert.equal(ask.searchParams.get("wallet"), RUNE);
     // A name with no address asks nothing and counts none.
-    assert.deepEqual(await m.fetchPolarisListingPage({ ...f, q: "nobody.eth" }, 1), {
+    assert.deepEqual(await m.fetchPolarisListingPage(m.POLARIS_2026_08, { ...f, q: "nobody.eth" }, 1), {
       data: [],
       total: 0,
       passedOn: 0,
     });
-    assert.equal(await m.countPolarisListing({ ...f, q: "nobody.eth" }), 0);
+    assert.equal(await m.countPolarisListing(m.POLARIS_2026_08, { ...f, q: "nobody.eth" }), 0);
     assert.equal(s.listing().length, 1);
   } finally {
     s.restore();
@@ -254,8 +255,8 @@ test("906 MakerDAO and Polaris: a lookup that did not answer rejects, and no lis
     await assert.rejects(m.fetchMakerVaultPage(maker, 1, undefined), m.EnsLookupFailed);
     await assert.rejects(m.countMakerVaults(maker, undefined), m.EnsLookupFailed);
     const polaris = { ...m.POLARIS_LIST_DEFAULTS, q: "flaky.eth" };
-    await assert.rejects(m.fetchPolarisListingPage(polaris, 1), m.EnsLookupFailed);
-    await assert.rejects(m.countPolarisListing(polaris), m.EnsLookupFailed);
+    await assert.rejects(m.fetchPolarisListingPage(m.POLARIS_2026_08, polaris, 1), m.EnsLookupFailed);
+    await assert.rejects(m.countPolarisListing(m.POLARIS_2026_08, polaris), m.EnsLookupFailed);
     assert.equal(s.listing().length, 0);
   } finally {
     s.restore();
@@ -267,12 +268,16 @@ test("906 Polaris: a bare .eth names no holder, so it lists nothing and asks not
   try {
     for (const q of [".eth", " .ETH "]) {
       const f = { ...m.POLARIS_LIST_DEFAULTS, q };
-      assert.deepEqual(await m.fetchPolarisListingPage(f, 1), { data: [], total: 0, passedOn: 0 }, q);
-      assert.equal(await m.countPolarisListing(f), 0, q);
+      assert.deepEqual(
+        await m.fetchPolarisListingPage(m.POLARIS_2026_08, f, 1),
+        { data: [], total: 0, passedOn: 0 },
+        q,
+      );
+      assert.equal(await m.countPolarisListing(m.POLARIS_2026_08, f), 0, q);
     }
     // A short name answers no address, as on the other listings.
     const short = { ...m.POLARIS_LIST_DEFAULTS, q: "a.eth" };
-    assert.deepEqual(await m.fetchPolarisListingPage(short, 1), { data: [], total: 0, passedOn: 0 });
+    assert.deepEqual(await m.fetchPolarisListingPage(m.POLARIS_2026_08, short, 1), { data: [], total: 0, passedOn: 0 });
     assert.equal(s.asked.length, 0);
   } finally {
     s.restore();

@@ -13,6 +13,7 @@ import {
 } from "@/components/protocol/polaris/polaris-position-card";
 import { PolarisPositionNotice } from "@/components/protocol/polaris/polaris-position-notice";
 import { PolarisMarketsView } from "@/components/protocol/polaris/polaris-markets-view";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { polarisPositionToMarkdown } from "@/lib/polaris/position-to-markdown";
 import { liveMcrProv, liveModeProv } from "@/lib/polaris/live-provenance";
 import { DEFENSIVE_BOARD, DEFENSIVE_BOOK, DEFENSIVE_CHAIN, DEFENSIVE_SUMMARY } from "./polaris-defensive.fixture.mjs";
@@ -42,7 +43,9 @@ process.stdout.write(
     card: render(h(PolarisPositionCard, { v: detail, exports: null })),
     row: render(h(PolarisPositionCard, { v: row, surface: "listing" })),
     notice: render(h(PolarisPositionNotice, { v: detail, chain: DEFENSIVE_CHAIN, chainSettled: true, late: false })),
-    markets: render(h(PolarisMarketsView, { chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK })),
+    markets: render(
+      h(PolarisMarketsView, { deployment: POLARIS_2026_08, chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK }),
+    ),
     markdown: polarisPositionToMarkdown({
       view: detail,
       chain: DEFENSIVE_CHAIN,
@@ -52,6 +55,7 @@ process.stdout.write(
     // A failed DEFENSIVE_MODE_MCR() / MCR() read arrives as 0.
     marketsNoGate: render(
       h(PolarisMarketsView, {
+        deployment: POLARIS_2026_08,
         chain: { ...DEFENSIVE_BOARD, markets: DEFENSIVE_BOARD.markets.map((m) => ({ ...m, defensiveMcr: 0 })) },
         book: DEFENSIVE_BOOK,
       }),

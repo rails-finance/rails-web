@@ -1,3 +1,4 @@
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { decodeEventId, eventMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const named = { session: "polaris", subject, noun: "pETH account" } as const;
   if (!address) return positionMetadata({ ...named, canonicalPath: polarisPethAccountHref(decodeURIComponent(raw)) });
   const decoded = decodeEventId(eventId);
-  const data = await loadPolarisPeth(address);
+  const data = await loadPolarisPeth(DEPLOYMENT, address);
   const row =
     data && !isPethRefusal(data) ? (data.rows ?? []).find((r) => pethRowId(r) === decoded.toLowerCase()) : undefined;
   return eventMetadata({

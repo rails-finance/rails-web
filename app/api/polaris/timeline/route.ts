@@ -1,3 +1,9 @@
+import {
+  NO_POLARIS_DEPLOYMENT,
+  ofPolarisDeployment,
+  polarisApiUrl,
+  requestedPolarisDeployment,
+} from "@/lib/polaris/reads";
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
@@ -40,6 +46,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
+  const deployment = requestedPolarisDeployment(request.nextUrl.searchParams);
+  if (!deployment) return NextResponse.json(NO_POLARIS_DEPLOYMENT, { status: 400 });
   const market = normalizeMarket(request.nextUrl.searchParams.get("market"));
   const id = normalizeCdpId(request.nextUrl.searchParams.get("id"));
   if (!market || !id) {
@@ -47,15 +55,14 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const qs = new URLSearchParams({ market, id });
-    const response = await fetch(`${RAILS_API_URL}/api/polaris/timeline?${qs.toString()}`, {
+    const response = await fetch(polarisApiUrl(deployment, "timeline", { market, id }, RAILS_API_URL), {
       ...createAuthFetchOptions(undefined, readerIp),
     });
     if (!response.ok) {
       if (response.status !== 404) console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return NextResponse.json({ error: `Backend error: ${response.statusText}` }, { status: response.status });
     }
-    const json = (await response.json()) as TimelineRowsResponse;
+    const json = ofPolarisDeployment(deployment, (await response.json()) as TimelineRowsResponse);
     const data = buildPolarisTimeline(json.rows ?? [], market, id, json.totalEvents, json.surplus);
     return NextResponse.json(toTimelineWire(data, POLARIS_CHAIN_ID), {
       headers: proxyCacheControl(response, LISTING_CACHE_CONTROL),

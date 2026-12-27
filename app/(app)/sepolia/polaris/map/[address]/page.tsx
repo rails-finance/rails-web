@@ -7,6 +7,7 @@
 // the model is built per request with it. An ENS name or a mixed-case
 // address redirects to the lower-cased address, keeping both.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { pethAddressForMetadata, pethAddressOf } from "@/lib/polaris/peth-address";
@@ -60,7 +61,7 @@ export default async function PolarisMapPage({ params, searchParams }: Props) {
     if (one) keep.set(k, one);
   }
   const address = await pethAddressOf(raw, keep.size ? `?${keep}` : "", polarisMapHref);
-  const answer = await loadPolarisPeth(address);
+  const answer = await loadPolarisPeth(DEPLOYMENT, address);
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris map">
       <MapView address={address} state={railMapState(address, answer, tx)} />

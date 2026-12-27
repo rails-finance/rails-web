@@ -14,6 +14,7 @@
 // fabricated id, an index not yet caught up) serves the explorer's static
 // roster card on the short cache.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
 import { decodeEventId } from "@/lib/shared/page-metadata";
@@ -42,7 +43,7 @@ export default async function Image({ params }: Props) {
       const id = normalizeCdpId(rawId);
       if (!market || !id) return null;
       const decoded = decodeEventId(eventId);
-      const tail = await loadPolarisPositionTail(market, id);
+      const tail = await loadPolarisPositionTail(DEPLOYMENT, market, id);
       const event = tail.events?.find((e) => e.id === decoded);
       if (!event) return null;
       return eventCardModel(event, {

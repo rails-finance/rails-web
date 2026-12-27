@@ -10,6 +10,7 @@
 // page draws one touch on the shared event page (P4): the timeline alone, in
 // its pinned mode, as the CDP page does.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -69,6 +70,7 @@ const NO_FOCUS: never[] = [];
 const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
 
 export default function LoanView({ loanId, initial }: { loanId: string; initial: PolarisLoanTimelineResponse | null }) {
+  const deployment = usePolarisDeployment();
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [chain, setChain] = useState<PolarisLoanChain | null>(null);
@@ -79,25 +81,25 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readPolarisSpLoans<PolarisLoanTimelineResponse>("reserve-loans/timeline", { id: loanId, limit: "5000" })
+    readPolarisSpLoans<PolarisLoanTimelineResponse>(deployment, "reserve-loans/timeline", { id: loanId, limit: "5000" })
       .then((d) => !cancelled && setData(d))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [initial, loanId]);
+  }, [initial, deployment, loanId]);
 
   // The live read answers for a closed loan too (the floor), so it always runs.
   useEffect(() => {
     let cancelled = false;
-    fetchPolarisLoanChain(loanId)
+    fetchPolarisLoanChain(deployment, loanId)
       .then((c) => !cancelled && !c.chainStale && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
       cancelled = true;
     };
-  }, [loanId]);
+  }, [deployment, loanId]);
 
   const row = data?.position ?? null;
   const open = row?.status === "open";
@@ -123,13 +125,13 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   const [floorDays, setFloorDays] = useState<PolarisFloorDaysResponse["days"] | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
-    readPolarisSpLoans<PolarisFloorDaysResponse>("reserve-loans/floor/daily", {})
+    readPolarisSpLoans<PolarisFloorDaysResponse>(deployment, "reserve-loans/floor/daily", {})
       .then((d) => !cancelled && setFloorDays(d.days))
       .catch(() => !cancelled && setFloorDays(null));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [deployment]);
   const flowsReady = data != null && chainSettled && nowSec != null && floorDays !== undefined;
   const flows = useMemo(
     () => (flowsReady && nowSec != null ? loanFlows(touches, { open, chain, nowSec, floorDays }) : null),

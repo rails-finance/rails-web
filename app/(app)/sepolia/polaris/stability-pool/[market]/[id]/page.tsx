@@ -4,6 +4,7 @@
 // pool's getters at head stay a client read (deposit-view.tsx). A token id
 // the index has no row for is a 404.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function PolarisDepositPage({ params }: Props) {
   const market = normalizeMarket(rawMarket);
   const id = normalizeCdpId(rawId);
   if (!market || !id) notFound();
-  const initial = await loadPolarisDeposit(market, id);
+  const initial = await loadPolarisDeposit(DEPLOYMENT, market, id);
   if (initial === "missing") notFound();
   return (
     <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris deposit">

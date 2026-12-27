@@ -13,6 +13,7 @@
 // stamp — not on every number.
 
 import { polarisPethUsd } from "@/lib/polaris/usd-receipt";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import Link from "next/link";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
@@ -35,11 +36,8 @@ import { POLARIS_BASE_PATH, POLARIS_LOANS_PATH, POLARIS_SP_PATH } from "@/lib/po
 import { bookCountProv, openBookProv } from "@/lib/polaris/book-provenance";
 import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
-import { POLARIS_CHAIN_ID, POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
+import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
 
-/** The deployment is closed (ui-jobs 621): a failed head read is expected,
- *  and the card points at the index's last state instead. */
-const closed = POLARIS_TESTNET_CLOSED.state === "closed";
 import { Stat } from "@/components/shared/stat";
 import type { PolarisMarketsChainResponse, PolarisMarketChainState } from "@/lib/sources/chain/polaris-position";
 import type { PolarisBook } from "@/lib/sources/api/polaris-book";
@@ -86,11 +84,14 @@ function MarketCard({
   chain,
   book,
   block,
+  closed,
 }: {
   chain: PolarisMarketChainState | null;
   book: PolarisMarketBook | null;
   /** The block the board's read stands at. */
   block: number | null;
+  /** Polaris has closed this testnet. */
+  closed: boolean;
 }) {
   // The market's collateral in dollars: the shown product at the composed
   // curve × ETH/USD price, the board's block named (ui-jobs 743).
@@ -356,7 +357,18 @@ function MarketCard({
   );
 }
 
-export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChainResponse; book: PolarisBook }) {
+export function PolarisMarketsView({
+  deployment,
+  chain,
+  book,
+}: {
+  deployment: PolarisDeployment;
+  chain: PolarisMarketsChainResponse;
+  book: PolarisBook;
+}) {
+  // A closed testnet (ui-jobs 621): a failed head read is expected, and a
+  // card points at the index's last state.
+  const closed = deployment.lifecycle?.state === "closed";
   const registry = useReceiptRegistry();
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
   const scoped = useScopedRows([...POLARIS_MARKETS], polarisMarketKeys, () => POLARIS_CHAIN_ID);
@@ -382,6 +394,7 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
         <div className="mt-3 grid gap-3 lg:grid-cols-2" {...scoped.listProps}>
           {scoped.rows.map((market) => (
             <MarketCard
+              closed={closed}
               key={market}
               chain={chain.markets.find((m) => m.market === market) ?? null}
               block={chain.blockNumber > 0 ? chain.blockNumber : null}

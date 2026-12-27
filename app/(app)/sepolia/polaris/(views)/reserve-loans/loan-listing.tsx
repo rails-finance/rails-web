@@ -5,6 +5,7 @@
 // the wallet's CDPs and Earn Pool deposits under the rows and counts them
 // in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useMemo } from "react";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { RailHeader } from "@/components/shared/rail-header";
@@ -12,7 +13,12 @@ import { HolderStrip } from "@/components/shared/holder-strip";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
 import { usePolarisMarkets } from "@/hooks/usePolarisMarkets";
 import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
-import { POLARIS_DEPOSITS, polarisCdpKind, polarisLoanListingCard } from "@/lib/polaris/holder-kinds";
+import {
+  POLARIS_DEPOSIT_KIND,
+  polarisDepositKind,
+  polarisCdpKind,
+  polarisLoanListingCard,
+} from "@/lib/polaris/holder-kinds";
 import { POLARIS_ITEMS_PER_PAGE } from "@/lib/polaris/list-filter-dimensions";
 import { namesHolder } from "@/lib/polaris/search";
 import { loanCountLine } from "@/lib/polaris/sp-loan-visibility";
@@ -36,11 +42,15 @@ export function LoanListing(props: {
   initialKey?: string;
   initialSearch?: string;
 }) {
+  const deployment = usePolarisDeployment();
   const { markets, settled } = usePolarisMarkets();
-  const otherKinds = useMemo(() => [polarisCdpKind(markets, !settled), POLARIS_DEPOSITS], [markets, settled]);
+  const otherKinds = useMemo(
+    () => [polarisCdpKind(deployment, markets, !settled), polarisDepositKind(deployment)],
+    [deployment, markets, settled],
+  );
   const { wallet, reads } = useHolderKinds(otherKinds, readListQuery(useUrlSearchParams(props.initialSearch ?? "")));
   const cdps = reads.cdp;
-  const deposits = reads[POLARIS_DEPOSITS.id];
+  const deposits = reads[POLARIS_DEPOSIT_KIND];
 
   // The strip states the wallet: the search names a holder, no pill narrows
   // the rows, the board has landed (the CDPs' legs are priced at it), and the
@@ -88,9 +98,9 @@ export function LoanListing(props: {
       strategy={serverStrategy<PolarisLoanRow, PolarisLoanFilters>({
         dimensions: loanListDimensions(),
         itemsPerPage: SP_LOAN_ITEMS_PER_PAGE,
-        fetchPage: (f, page) => fetchLoanPage(f, page),
+        fetchPage: (f, page) => fetchLoanPage(deployment, f, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (f) => fetchLoanPage(f, 1, { limit: 1 }).then((r) => r.total),
+        countDraft: (f) => fetchLoanPage(deployment, f, 1, { limit: 1 }).then((r) => r.total),
       })}
       renderAbove={({ items, total, filters }) => holderStrip(items, total, filters)}
       renderBelow={() => <HolderKinds kinds={otherKinds} reads={reads} wallet={wallet} />}

@@ -27,13 +27,15 @@ async function main() {
   for (const p of POLARIS_FLOW_POSITIONS) {
     const raw = execFileSync(
       join(homedir(), ".claude/bin/victoria-ops.sh"),
-      ["fetch", `/api/polaris/timeline?market=${p.market}&id=${p.id}`],
+      ["fetch", `/api/polaris/timeline?deployment=sepolia-2026-08&market=${p.market}&id=${p.id}`],
       { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] },
     );
     // The fetch prints the body, then the status and the time on a last line.
     const body = raw.slice(0, raw.lastIndexOf("}") + 1);
     const resp = JSON.parse(body) as { rows: unknown[]; totalEvents: number };
-    const r = await fetch(`${BASE}/api/chain/polaris/position?market=${p.market}&id=${p.id}`);
+    const r = await fetch(
+      `${BASE}/api/chain/polaris/position?deployment=sepolia-2026-08&market=${p.market}&id=${p.id}`,
+    );
     if (!r.ok) throw new Error(`chain ${r.status}`);
     const chain = await r.json();
     if (chain.chainStale) throw new Error(`${p.name}: the live read is stale`);

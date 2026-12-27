@@ -1,3 +1,4 @@
+import { NO_POLARIS_DEPLOYMENT, requestedPolarisDeployment } from "@/lib/polaris/reads";
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { ROSTER_CACHE_CONTROL } from "@/lib/api/proxy-cache";
@@ -14,7 +15,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const book = await loadPolarisBook(readerIpFromRequest(request));
+  const deployment = requestedPolarisDeployment(request.nextUrl.searchParams);
+  if (!deployment) return NextResponse.json(NO_POLARIS_DEPLOYMENT, { status: 400 });
+  const book = await loadPolarisBook(deployment, readerIpFromRequest(request));
   return NextResponse.json(book, {
     headers: { "Cache-Control": book.bookStale ? "no-store" : ROSTER_CACHE_CONTROL },
   });

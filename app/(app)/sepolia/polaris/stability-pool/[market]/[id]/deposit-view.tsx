@@ -13,6 +13,7 @@
 // alone, in its pinned mode, as the CDP page does; an operation older than the
 // rows the page holds is not found there.
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useParams } from "next/navigation";
 import { FlowHuesContext, PAID_IN_HUES } from "@/components/shared/lifetime-flows-tip";
@@ -80,6 +81,7 @@ export default function DepositView({
   initial: PolarisDepositTimelineResponse | null;
 }) {
   const stable = POLARIS_MARKET_CONFIG[market].stable;
+  const deployment = usePolarisDeployment();
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [chain, setChain] = useState<PolarisDepositChain | null>(null);
@@ -92,7 +94,7 @@ export default function DepositView({
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readPolarisSpLoans<PolarisDepositTimelineResponse>("stability-pool/timeline", {
+    readPolarisSpLoans<PolarisDepositTimelineResponse>(deployment, "stability-pool/timeline", {
       market,
       id: tokenId,
       order: "desc",
@@ -103,7 +105,7 @@ export default function DepositView({
     return () => {
       cancelled = true;
     };
-  }, [initial, market, tokenId]);
+  }, [initial, deployment, market, tokenId]);
 
   const row = data?.position ?? null;
   const open = row?.status === "open";
@@ -116,14 +118,14 @@ export default function DepositView({
       return;
     }
     let cancelled = false;
-    fetchPolarisDepositChain(market, tokenId)
+    fetchPolarisDepositChain(deployment, market, tokenId)
       .then((c) => !cancelled && !c.chainStale && setChain(c))
       .catch(() => undefined)
       .finally(() => !cancelled && setChainSettled(true));
     return () => {
       cancelled = true;
     };
-  }, [open, market, tokenId]);
+  }, [open, deployment, market, tokenId]);
 
   // The whole life, oldest first: the first read where it held every row,
   // else one read of up to WHOLE_LIFE_READ; past that, the day rows.
@@ -137,7 +139,7 @@ export default function DepositView({
     if (firstRows == null || firstWhole) return;
     if (total > WHOLE_LIFE_READ) {
       let cancelled = false;
-      readPolarisSpLoans<PolarisDepositDaysResponse>("stability-pool/flows/daily", { market, id: tokenId })
+      readPolarisSpLoans<PolarisDepositDaysResponse>(deployment, "stability-pool/flows/daily", { market, id: tokenId })
         .then((d) => {
           if (cancelled) return;
           setLifeDays(d.days);
@@ -149,7 +151,7 @@ export default function DepositView({
       };
     }
     let cancelled = false;
-    readPolarisSpLoans<PolarisDepositTimelineResponse>("stability-pool/timeline", {
+    readPolarisSpLoans<PolarisDepositTimelineResponse>(deployment, "stability-pool/timeline", {
       market,
       id: tokenId,
       order: "asc",
@@ -164,7 +166,7 @@ export default function DepositView({
     return () => {
       cancelled = true;
     };
-  }, [firstRows, firstWhole, total, market, tokenId]);
+  }, [firstRows, firstWhole, total, deployment, market, tokenId]);
   const wholeAsc = useMemo(
     () => (firstWhole && firstRows ? [...firstRows].reverse() : lifeRows),
     [firstWhole, firstRows, lifeRows],

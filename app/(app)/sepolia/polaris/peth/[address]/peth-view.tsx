@@ -20,6 +20,8 @@
 // chain read the head figures are absent and the stored ledger stands. Each
 // absent figure says which.
 
+import { readPolarisPeth } from "@/lib/api/fetch-polaris-peth";
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { RailRouteFilterNotice } from "@/components/shared/rail-map/route-filter";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
@@ -72,12 +74,7 @@ import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
 import { isPethRefusal, PETH_FIRST_READ, PETH_OLDER_READ, type PethRefusal } from "@/lib/polaris/peth-page-data-shared";
-import {
-  PolarisPethHttpError,
-  readPolarisPeth,
-  type PethLedgerRow,
-  type PolarisPethResponse,
-} from "@/lib/sources/api/polaris-peth";
+import { PolarisPethHttpError, type PethLedgerRow, type PolarisPethResponse } from "@/lib/sources/api/polaris-peth";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -158,6 +155,7 @@ export default function PethView({
    *  (ui-jobs 947), under its panel. */
   eventMap?: ReactNode;
 }) {
+  const deployment = usePolarisDeployment();
   const [data, setData] = useState<PolarisPethResponse | null>(isPethRefusal(initial) ? null : initial);
   const [refused, setRefused] = useState<PethRefusal | null>(isPethRefusal(initial) ? initial : null);
   const [failed, setFailed] = useState(false);
@@ -171,7 +169,7 @@ export default function PethView({
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    readPolarisPeth(address, { limit: String(PETH_FIRST_READ) })
+    readPolarisPeth(deployment, address, { limit: String(PETH_FIRST_READ) })
       .then((d) => !cancelled && setData(d))
       .catch((err) => {
         if (cancelled) return;
@@ -183,7 +181,7 @@ export default function PethView({
     return () => {
       cancelled = true;
     };
-  }, [initial, address]);
+  }, [initial, deployment, address]);
 
   // The rows past the first read, on the cut notice's "Load the older
   // events": pages of PETH_OLDER_READ (the route's most), newest first, read
@@ -206,7 +204,10 @@ export default function PethView({
       // lists more or fewer rows, so older rows can be skipped or repeated at
       // the offsets until a reload.
       for (let offset = data.rows.length; ; offset += PETH_OLDER_READ) {
-        const page = await readPolarisPeth(address, { limit: String(PETH_OLDER_READ), offset: String(offset) });
+        const page = await readPolarisPeth(deployment, address, {
+          limit: String(PETH_OLDER_READ),
+          offset: String(offset),
+        });
         got.push(...(page.rows ?? []));
         pages.push({ rows: page.rows ?? [], shape: page.shape });
         if ((page.rows ?? []).length < PETH_OLDER_READ) break;
@@ -238,7 +239,7 @@ export default function PethView({
     let cancelled = false;
     const tx = pinnedTx;
     setPinnedFetch({ tx, row: null, read: "loading" });
-    readPolarisPeth(address, { tx })
+    readPolarisPeth(deployment, address, { tx })
       .then((d) => {
         if (cancelled) return;
         setPinnedFetch({ tx, row: d.rows?.[0] ?? null, read: "done", note: d.tx_row_note ?? null, shape: d.shape });
@@ -247,7 +248,7 @@ export default function PethView({
     return () => {
       cancelled = true;
     };
-  }, [data, pinnedLoaded, pinnedTx, address]);
+  }, [data, pinnedLoaded, pinnedTx, deployment, address]);
 
   const rows = data?.rows;
   // The answer's protocol rows (ui-jobs 931): Swap router trades into or out of USDp, GOLDp

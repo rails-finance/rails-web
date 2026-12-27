@@ -20,6 +20,7 @@
 // card alone. A loan untouched since the store's
 // row keeps its stored debt; one touched since takes the listing's row.
 
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import {
   buildPolarisPositionRows,
   type PolarisPositionSummary,
@@ -163,11 +164,12 @@ export const polaris: FamilyModule = {
     const [cdps, board, loans, deposits] = await Promise.allSettled([
       read(has("polaris-cdp"), async () => {
         const r = await readPolarisPositionsFromBackend(
+          POLARIS_2026_08,
           { wallet, status: ["open", "closed", "liquidated"], limit: LIMIT, sortOrder: "desc" },
           readerIp,
           signal,
         );
-        if (!r.ok) throw new Error(`/api/polaris/positions answered ${r.status}`);
+        if (!r.ok) throw new Error(`the Polaris positions read answered ${r.status}`);
         // The route states no head for the rows it serves: the market books'
         // lastScannedBlock is mv_polaris_markets', refreshed apart from them.
         const listed: Listed<PolarisPositionSummary> = {
@@ -177,11 +179,14 @@ export const polaris: FamilyModule = {
         return listed;
       }),
       read(has("polaris-cdp"), async (): Promise<PolarisMarketsChainResponse | null> => {
-        const b = await loadPolarisMarketsFromChain();
+        const b = await loadPolarisMarketsFromChain(POLARIS_2026_08);
         return b.chainStale ? null : b;
       }),
       read(has("polaris-loan"), async () => {
-        const r = await apiHop(() => readPolarisSpLoans<PolarisLoanListResponse>("reserve-loans", list, hop), signal);
+        const r = await apiHop(
+          () => readPolarisSpLoans<PolarisLoanListResponse>(POLARIS_2026_08, "reserve-loans", list, hop),
+          signal,
+        );
         const whole = r.pagination.total <= r.rows.length;
         const listed: Listed<PolarisLoanRow> & { index: PolarisLoanListResponse["index"] } = {
           rows: new Map(r.rows.map((x) => [x.loan_id, x])),
@@ -192,7 +197,7 @@ export const polaris: FamilyModule = {
       }),
       read(has("polaris-deposit"), async () => {
         const r = await apiHop(
-          () => readPolarisSpLoans<PolarisDepositListResponse>("stability-pool", list, hop),
+          () => readPolarisSpLoans<PolarisDepositListResponse>(POLARIS_2026_08, "stability-pool", list, hop),
           signal,
         );
         const whole = r.pagination.total <= r.rows.length;

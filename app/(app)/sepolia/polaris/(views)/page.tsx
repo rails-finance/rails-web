@@ -8,6 +8,7 @@
 // and `q` names an identity: a holder (address or ENS) or a CDP number. Units
 // are native pETH / USDp / GOLDp, and every figure is a Sepolia testnet figure.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { PolarisListing } from "./polaris-listing";
 import { fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
@@ -74,7 +75,7 @@ async function PolarisListingPage({ searchParams }: { searchParams: Promise<RawS
     page,
     label: "Polaris",
     fetchPage: (baseUrl, signal, headers) =>
-      fetchPolarisListingPage(filters, page, baseUrl, signal, headers).then((r) => {
+      fetchPolarisListingPage(DEPLOYMENT, filters, page, baseUrl, signal, headers).then((r) => {
         passedOn = r.passedOn;
         usd = r.usd;
         return r;

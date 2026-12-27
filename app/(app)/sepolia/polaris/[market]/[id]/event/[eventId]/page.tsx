@@ -1,3 +1,4 @@
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
@@ -42,7 +43,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   const decoded = decodeEventId(eventId);
   const fixture = await polarisFixtureEvents(searchParams, market, id);
-  const events = fixture ? fixture.events : (await loadPolarisPositionTail(market, id)).events;
+  const events = fixture ? fixture.events : (await loadPolarisPositionTail(DEPLOYMENT, market, id)).events;
   const event = events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "polaris",

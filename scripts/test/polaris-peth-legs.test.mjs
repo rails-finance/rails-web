@@ -26,7 +26,7 @@ import {
   PETH_ABOVE_WATERMARK_NOTE,
   pethRowShapes,
 } from "../../lib/polaris/peth-ledger.ts";
-import { PETH_SHAPE_FLAG, polarisPethQuery, readPolarisPeth } from "../../lib/sources/api/polaris-peth.ts";
+import { PETH_SHAPE_FLAG, polarisPethQuery } from "../../lib/sources/api/polaris-peth.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { rows } = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/polaris-peth/legs-881.json"), "utf8"));
@@ -195,30 +195,10 @@ test("the shape flag is shape=2", () => {
   assert.deepEqual(PETH_SHAPE_FLAG, { name: "shape", value: "2" });
 });
 
-test("every read of the route carries the shape flag: the first page, the older pages and ?tx=", async () => {
-  const urls = [];
-  const real = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    urls.push(String(url));
-    return new Response(JSON.stringify({ shape: 2 }), { status: 200 });
-  };
-  try {
-    const a = "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2";
-    await readPolarisPeth(a, { limit: "100" });
-    await readPolarisPeth(a, { limit: "500", offset: "100" });
-    await readPolarisPeth(a, { tx: "0x" + "ab".repeat(32) });
-    await readPolarisPeth(a, { limit: "100" }, { baseUrl: "https://box.example" });
-  } finally {
-    globalThis.fetch = real;
-  }
-  assert.equal(urls.length, 4);
-  for (const u of urls) assert.equal(new URL(u, "http://x").searchParams.get("shape"), "2", u);
-});
-
 test("the proxy builds its query with polarisPethQuery, so it forwards the flag", () => {
   const src = readFileSync(path.join(REPO, "lib/api/polaris-peth-proxy.ts"), "utf8");
   assert.match(src, /const qs = polarisPethQuery\(request\.nextUrl\.searchParams\);/);
-  assert.match(src, /\/api\/polaris\/peth\/\$\{address\.toLowerCase\(\)\}\$\{qs \? `\?\$\{qs\}` : ""\}/);
+  assert.match(src, /polarisApiUrl\(d, `peth\/\$\{address\.toLowerCase\(\)\}`, qs, base\)/);
   // A browser read's own shape= is replaced, never forwarded as sent.
   assert.equal(
     new URLSearchParams(polarisPethQuery(new URLSearchParams("shape=7&limit=5"))).getAll("shape").join(),

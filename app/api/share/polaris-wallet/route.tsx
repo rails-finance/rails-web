@@ -29,6 +29,7 @@
 // card, at 200, with the same 5-minute edge cache. A malformed `q` costs zero
 // outbound requests (scripts/verify/verify-share-abuse.mjs holds the census).
 
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { positionImage } from "@/lib/share/position-image";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
@@ -79,10 +80,10 @@ export async function GET(req: Request) {
           () => null,
         );
       const [page, markets, deposits, loans] = await Promise.all([
-        readPolarisPositionsFromBackend(params, readerIp),
-        loadPolarisMarketsFromChain().catch(() => null),
-        kind(fetchDepositPage({ ...DEPOSIT_LIST_DEFAULTS, q: wallet }, 1, hop)),
-        kind(fetchLoanPage({ ...LOAN_LIST_DEFAULTS, q: wallet }, 1, hop)),
+        readPolarisPositionsFromBackend(POLARIS_2026_08, params, readerIp),
+        loadPolarisMarketsFromChain(POLARIS_2026_08).catch(() => null),
+        kind(fetchDepositPage(POLARIS_2026_08, { ...DEPOSIT_LIST_DEFAULTS, q: wallet }, 1, hop)),
+        kind(fetchLoanPage(POLARIS_2026_08, { ...LOAN_LIST_DEFAULTS, q: wallet }, 1, hop)),
       ]);
       if (!page.ok || !deposits || !loans) return null;
 

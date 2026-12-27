@@ -11,6 +11,7 @@
 // the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
+import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -64,7 +65,8 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
 
   // The daily store, one read per page from the first row's day. A failed or
   // empty read leaves `daily` null.
-  const seriesKey = polarisSeriesKey(p.stable);
+  const deployment = usePolarisDeployment();
+  const seriesKey = polarisSeriesKey(deployment, p.stable);
   const fromDay = rows && rows.length > 0 ? Math.floor(rows[0].ts / DAY_S) : null;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;

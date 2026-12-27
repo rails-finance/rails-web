@@ -2,6 +2,7 @@
 // decodes the URL, reads the first page through this deployment's proxy,
 // and hands it to the client half (loan-listing.tsx) as first paint.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { LoanListing } from "./loan-listing";
 import { fetchLoanPage, LOAN_LIST_DEFAULTS, loanListDimensions } from "@/lib/polaris/sp-loan-listing";
 import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
@@ -28,7 +29,7 @@ export default async function PolarisLoanListingPage({ searchParams }: { searchP
     filters,
     page,
     label: "Polaris loans",
-    fetchPage: (baseUrl, signal, headers) => fetchLoanPage(filters, page, { baseUrl, signal, headers }),
+    fetchPage: (baseUrl, signal, headers) => fetchLoanPage(DEPLOYMENT, filters, page, { baseUrl, signal, headers }),
   });
   return <LoanListing {...initial} initialSearch={sp.toString()} />;
 }

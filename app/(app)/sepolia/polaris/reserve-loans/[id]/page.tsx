@@ -4,6 +4,7 @@
 // of touches); the loans manager's getters at head stay a client read
 // (loan-view.tsx). A loan id the index has no row for is a 404.
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export default async function PolarisLoanPage({ params }: Props) {
   const { id: rawId } = await params;
   const id = normalizeCdpId(rawId);
   if (!id) notFound();
-  const initial = await loadPolarisLoan(id);
+  const initial = await loadPolarisLoan(DEPLOYMENT, id);
   if (initial === "missing") notFound();
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris Floor Loan">

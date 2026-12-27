@@ -1,3 +1,4 @@
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { decodeEventId, eventMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return positionMetadata({ ...named, canonicalPath: `/sepolia/polaris/stability-pool/${rawMarket}/${rawId}` });
   }
   const decoded = decodeEventId(eventId);
-  const data = await loadPolarisDeposit(market, id);
+  const data = await loadPolarisDeposit(DEPLOYMENT, market, id);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...named,

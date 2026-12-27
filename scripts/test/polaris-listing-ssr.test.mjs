@@ -53,7 +53,7 @@ try {
   await esbuild.build({
     stdin: {
       contents:
-        'export { PolarisListing } from "@/app/(app)/sepolia/polaris/(views)/polaris-listing"; export { POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";',
+        'export { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment"; export { POLARIS_2026_08 } from "@/lib/polaris/deployments"; export { PolarisListing } from "@/app/(app)/sepolia/polaris/(views)/polaris-listing"; export { POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";',
       resolveDir: ROOT,
       loader: "ts",
     },
@@ -96,13 +96,17 @@ const { renderToString } = await import("react-dom/server");
 const render = () => {
   globalThis.__polarisStrategies = [];
   return renderToString(
-    React.createElement(mod.PolarisListing, {
-      initialItems: [],
-      initialTotal: 0,
-      initialPassedOn: 0,
-      initialKey: "",
-      initialSearch: "",
-    }),
+    React.createElement(
+      mod.PolarisDeploymentProvider,
+      { apiId: mod.POLARIS_2026_08.apiId },
+      React.createElement(mod.PolarisListing, {
+        initialItems: [],
+        initialTotal: 0,
+        initialPassedOn: 0,
+        initialKey: "",
+        initialSearch: "",
+      }),
+    ),
   );
 };
 

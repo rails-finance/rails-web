@@ -1,3 +1,4 @@
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { listingMetadata, positionMetadata } from "@/lib/shared/page-metadata";
@@ -38,7 +39,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     market &&
     id &&
     !(await polarisFixtureEvents(searchParams, market, id)) &&
-    (await loadPolarisPositionTail(market, id)).missing
+    (await loadPolarisPositionTail(DEPLOYMENT, market, id)).missing
   ) {
     return {
       ...listingMetadata({
@@ -92,7 +93,7 @@ export default async function PolarisPositionPage({ params, searchParams }: Prop
 
   // The index lane only. The chain lane — the CDP's own getters at head, and
   // this page's primary truth — stays in the client half; see the loader.
-  const tail = await loadPolarisPositionTail(market, id);
+  const tail = await loadPolarisPositionTail(DEPLOYMENT, market, id);
 
   // A number nobody ever minted on this market. Only the index ANSWERING with
   // nothing, confirmed against head state, reaches this — a backend that

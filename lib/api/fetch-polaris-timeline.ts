@@ -16,6 +16,8 @@
 // second into the PENDING state, and it cannot tell them apart from an
 // Error whose message is a sentence.
 
+import { polarisApiUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisTimelineResult } from "@/lib/sources/api/polaris-timeline";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
@@ -33,12 +35,12 @@ export class PolarisTimelineHttpError extends Error {
 }
 
 export async function fetchPolarisTimeline(
+  d: PolarisDeployment,
   market: PolarisMarket,
   cdpId: string,
   opts: { baseUrl?: string; headers?: HeadersInit } = {},
 ): Promise<PolarisTimelineResult> {
-  const qs = new URLSearchParams({ market, id: cdpId });
-  const url = `${opts.baseUrl ?? ""}/api/polaris/timeline?${qs.toString()}`;
+  const url = polarisApiUrl(d, "timeline", { market, id: cdpId }, opts.baseUrl);
   const done = settleFetchMark("polaris-timeline");
   const res = await fetch(url, { cache: "no-store", headers: opts.headers });
   if (!res.ok) {

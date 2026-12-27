@@ -6,6 +6,7 @@
 // The static `markets` segment sits beside the [market]/[id] route — Next
 // resolves static before dynamic, and neither market is literally "markets".
 
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import { PolarisMarketsView, PolarisMarketsStamp } from "@/components/protocol/polaris/polaris-markets-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { polarisModal } from "@/lib/polaris/event-templates";
@@ -32,7 +33,7 @@ export const metadata = {
 const PROTOCOL = protocolForHref(POLARIS_BASE_PATH)!;
 
 export default async function PolarisMarketsPage() {
-  const [chain, book] = await Promise.all([loadPolarisMarketsFromChain(), loadPolarisBook()]);
+  const [chain, book] = await Promise.all([loadPolarisMarketsFromChain(DEPLOYMENT), loadPolarisBook(DEPLOYMENT)]);
   return (
     <div className="min-h-screen">
       <div className="py-8">
@@ -45,7 +46,7 @@ export default async function PolarisMarketsPage() {
         {/* data-skel-section feeds the skeleton memory layer, so ./loading.tsx
             paints this region at the height it was last measured at. */}
         <div data-skel-section="page-table">
-          <PolarisMarketsView chain={chain} book={book} />
+          <PolarisMarketsView deployment={DEPLOYMENT} chain={chain} book={book} />
         </div>
         <ProvInspectorLayer />
       </div>

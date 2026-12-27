@@ -1,3 +1,4 @@
+import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
 import type { Metadata } from "next";
 import { decodeEventId, eventMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId } from "@/lib/polaris/asset-catalog";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const named = { session: "polaris", subject: `#${id ?? rawId}`, noun: "Floor Loan" } as const;
   if (!id) return positionMetadata({ ...named, canonicalPath: `/sepolia/polaris/reserve-loans/${rawId}` });
   const decoded = decodeEventId(eventId);
-  const data = await loadPolarisLoan(id);
+  const data = await loadPolarisLoan(DEPLOYMENT, id);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...named,

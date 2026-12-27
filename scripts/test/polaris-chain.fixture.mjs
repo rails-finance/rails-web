@@ -108,6 +108,11 @@ export function mockSepoliaHost(t, chainId, { codeless = () => true } = {}) {
 export async function polarisReads() {
   const route = await import(ROOT + "app/api/chain/polaris/markets/route.ts");
   const { loadPolarisPositionFromChain } = await import(ROOT + "lib/sources/chain/polaris-position.ts");
-  const res = await route.GET();
-  return { status: res.status, markets: await res.json(), position: await loadPolarisPositionFromChain("usdp", "1") };
+  const { POLARIS_2026_08 } = await import(ROOT + "lib/polaris/deployments.ts");
+  const res = await route.GET({ nextUrl: new URL("http://x/?deployment=" + POLARIS_2026_08.apiId) });
+  return {
+    status: res.status,
+    markets: await res.json(),
+    position: await loadPolarisPositionFromChain(POLARIS_2026_08, "usdp", "1"),
+  };
 }

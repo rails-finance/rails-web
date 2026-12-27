@@ -13,6 +13,8 @@
 //
 // Every figure ships as a scaled number beside its raw integer string.
 
+import { polarisChainUrl } from "@/lib/polaris/reads";
+import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 
@@ -100,13 +102,15 @@ export interface PolarisChainResponse {
   chainStale: boolean;
 }
 
-export async function fetchPolarisChainPosition(p: {
-  market: PolarisMarket;
-  cdpId: string;
-  baseUrl?: string;
-}): Promise<PolarisChainResponse> {
-  const qs = new URLSearchParams({ market: p.market, id: p.cdpId });
-  const url = `${p.baseUrl ?? ""}/api/chain/polaris/position?${qs.toString()}`;
+export async function fetchPolarisChainPosition(
+  d: PolarisDeployment,
+  p: {
+    market: PolarisMarket;
+    cdpId: string;
+    baseUrl?: string;
+  },
+): Promise<PolarisChainResponse> {
+  const url = polarisChainUrl(d, "position", { market: p.market, id: p.cdpId }, p.baseUrl);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`fetchPolarisChainPosition failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as PolarisChainResponse;
