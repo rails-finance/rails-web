@@ -67,7 +67,11 @@ export function RedemptionReachHead({
               debtInFront == null ? (
                 "—"
               ) : (
-                <Prov info={troveDebtInFrontProv(collSymbol)} value={formatExact(debtInFront)} symbol="BOLD">
+                <Prov
+                  info={troveDebtInFrontProv(collSymbol, queue?.trovesAhead ?? null)}
+                  value={formatExact(debtInFront)}
+                  symbol="BOLD"
+                >
                   {debtInFront === 0 ? "0" : formatCompact(debtInFront)} BOLD
                 </Prov>
               ),
