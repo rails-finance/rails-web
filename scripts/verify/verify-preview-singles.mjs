@@ -123,14 +123,18 @@ async function quiet(page, w, { quiet: q = 3000, cap = 90_000 } = {}) {
 async function open(ctx, path) {
   const page = await ctx.newPage();
   const w = await watched(page);
-  const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180_000 }).catch(() => null);
+  let failed = "";
+  const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180_000 }).catch((e) => {
+    failed = String(e.message ?? e).split("\n")[0];
+    return null;
+  });
   const ok = !!res && res.status() < 400 && new URL(page.url()).pathname === new URL(path, "http://x").pathname;
   return {
     page,
     w,
     res,
     ok,
-    why: res ? `answered ${res.status()} at ${new URL(page.url()).pathname}` : "did not load",
+    why: res ? `answered ${res.status()} at ${new URL(page.url()).pathname}` : `did not load: ${failed}`,
   };
 }
 

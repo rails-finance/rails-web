@@ -88,6 +88,8 @@ check(
 );
 const wasShown = await pageShown(page, 60_000);
 const after = await page.evaluate(() => ({
+  // "html": the scripts never started. Anything else: they did, and the wait never ended.
+  wait: document.querySelector("[data-page-wait]")?.getAttribute("data-page-wait") ?? null,
   cover: document.querySelector("[data-page-cover]") != null,
   status: document.querySelector("[data-page-wait-status]")?.textContent ?? null,
   rows: document.querySelectorAll("[data-event-id]").length,

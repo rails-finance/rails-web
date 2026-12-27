@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// THE VAULT SECTION'S SEAM — the position card's context strip, the back row,
+// THE VAULT SECTION'S SEAM — the position card's context strip, the heading's way out,
 // the section's metadata and share card, and the section's bookmarks.
 // ----------------------------------------------------------------------------
 // Both chains. Every expected figure is THIS SCRIPT'S OWN chain read: the
@@ -37,9 +37,11 @@
 //       script's own `getStakerCooldown` — state AND the UTC instant. And the
 //       paragraphs the strip replaced are GONE: no `p[data-figure=
 //       "holder-max-redeem"]` anywhere on the page.
-//   S2  THE BACK ROW. `[data-back-row] button` exists, is labelled "Back", and
-//       on a page opened with NO history behind it a click lands on that chain's
-//       own `/…/vaults` listing.
+//   S2  THE WAY OUT. Position headings dropped Back on 14 Dec 2026 (992af3075).
+//       The heading's facehash is the link to the holder's wallet dashboard,
+//       labelled so, and the dashboard answers 200; the holder's address beside
+//       it opens the address menu; no `[data-back-row]` is drawn. Read on S5's
+//       page load.
 //   S3  METADATA + SHARE CARD. `<title>` begins "Rails | Vaults" ("Rails |
 //       Vaults on Base" on Base) and names a Position; `og:image` points at THIS
 //       route's own `opengraph-image`, and a GET of it answers 200 `image/png`
@@ -85,7 +87,7 @@
 //     would have said nothing. A run whose umbrella fixture has no cooldown
 //     record has not tested this.
 //
-//  B  THE BACK ROW FELL BACK TO THE MARKET VIEW — `fallbackHref=
+//  B  (Before S2 read the heading.) THE BACK ROW FELL BACK TO THE MARKET VIEW — `fallbackHref=
 //     {ethereumVaultHref(address)}` on the Ethereum page. 78/80.
 //     FAIL S2c·E-UMB — "landed …/ethereum/aave-v3/vaults/0x6bf1…8aa6, expected
 //                       …/ethereum/aave-v3/vaults"
@@ -304,9 +306,8 @@ for (const [i, f] of fixtures.entries())
 
 const browser = await chromium.launch();
 
-/** The position page for one fixture, in a FRESH context — no history behind
- *  it, which is what S2's fallback is about, and no localStorage from a
- *  previous fixture, which is what S4's is. */
+/** The position page for one fixture, in a FRESH context: no localStorage from a
+ *  previous fixture, which is what S4 reads. */
 async function openFixture(f, init) {
   const context = await browser.newContext();
   if (init) await context.addInitScript(init);
@@ -476,39 +477,6 @@ for (const f of fixtures) {
   await context.close();
 }
 
-// ═══ S2 · the back row ════════════════════════════════════════════════════
-for (const f of fixtures) {
-  if (!f) continue;
-  // A FRESH TAB, simulated. Playwright's own page starts at about:blank and
-  // then navigates, so `history.length` is already 2 and the smart-back path
-  // would go back to about:blank — which tests the browser, not the fallback.
-  // The init script makes the page look like what a pasted link actually opens:
-  // one history entry, nothing behind it.
-  const { context, page, url } = await openFixture(f, () => {
-    Object.defineProperty(window.history, "length", { get: () => 1 });
-  });
-  const listing = `${BASE_URL}${vaultRoot(f.chain)}/positions`;
-  const row = await page.evaluate(() => {
-    const el = document.querySelector("[data-back-row] button");
-    return el ? { label: (el.textContent || "").trim() } : null;
-  });
-  check(`S2a·${f.label} the back row carries a button`, row != null, url);
-  check(`S2b·${f.label} the label is "Back"`, row?.label === "Back", JSON.stringify(row?.label));
-  if (row) {
-    // The context was opened straight on this URL, so there is no history to
-    // go back to — which is exactly the case the fallback exists for.
-    await page.click("[data-back-row] button");
-    await page.waitForURL((u) => u.toString().replace(/\/$/, "") === listing, { timeout: 30_000 }).catch(() => {});
-    const landed = page.url().replace(/\/$/, "");
-    check(
-      `S2c·${f.label} a fresh page's Back lands on the chain's own listing`,
-      landed === listing,
-      `landed ${landed}, expected ${listing}`,
-    );
-  }
-  await context.close();
-}
-
 // ═══ S3 · metadata and the share card ═════════════════════════════════════
 for (const f of fixtures) {
   if (!f) continue;
@@ -675,8 +643,7 @@ for (const f of fixtures) {
 // position page included. Since rails-ops TO-DO-ui-jobs 48 the header on a
 // position is the TITLE ALONE: the sub-nav belongs to the protocol, not to one
 // holding, and it never had a lit tab here. So the title is the rail's whole
-// claim, and the roster this position was reached through is the back row's
-// fallback — which is why the back row must be on the page. The chain-scoped
+// claim, and the way out is the heading's (S2, on this same load). The chain-scoped
 // section's own row is gone and must not be drawn anywhere. The title's href
 // is read off the DOM and then FETCHED: a rail pointing at a 404 is the
 // failure this is for, and a check that only compared strings could not see it.
@@ -688,7 +655,16 @@ for (const f of fixtures) {
     .evaluateAll((els) => els.map((a) => a.getAttribute("href")));
   const subNavs = await page.locator('nav[aria-label="Explorer sections"]').count();
   const sectionRails = await page.locator('nav[aria-label="Section surfaces"]').count();
-  const backRows = await page.locator("[data-back-row]").count();
+  const heading = await page.evaluate(() => {
+    const root = document.querySelector("[data-position-wallet-row]");
+    const face = root?.querySelector("a[data-wallet-facehash-link]");
+    return {
+      href: face?.getAttribute("href") ?? null,
+      label: face?.getAttribute("aria-label") ?? null,
+      address: root?.querySelector("[data-wallet-address-trigger]")?.getAttribute("aria-label") ?? null,
+      backRows: document.querySelectorAll("[data-back-row]").length,
+    };
+  });
   const statuses = [];
   for (const href of titles) {
     const r = await hostFetch(`${BASE_URL}${href}`, { redirect: "follow" });
@@ -699,12 +675,18 @@ for (const f of fixtures) {
     titles.length === 1 && subNavs === 0 && sectionRails === 0 && statuses.every((st) => st.endsWith(" 200")),
     `${titles.length} title(s), ${subNavs} sub-nav(s), ${sectionRails} section rail(s) on ${url} · ${statuses.join(", ") || "none"}`,
   );
-  // With the sub-nav gone the back row IS the way out, so its absence is the
-  // failure this leg now catches.
+  const dashboard = `/wallet/${f.holder.toLowerCase()}`;
   check(
-    `S5b·${f.label} the position page carries the back row that leads out of it`,
-    backRows === 1,
-    `${backRows} back row(s)`,
+    `S2a·${f.label} the heading's facehash links to the holder's wallet dashboard`,
+    heading.href === dashboard && heading.label === "Wallet dashboard",
+    `${heading.href} "${heading.label}" on ${url}`,
+  );
+  const landed = heading.href ? (await hostFetch(`${BASE_URL}${heading.href}`, { redirect: "follow" })).status : null;
+  check(`S2b·${f.label} that dashboard answers 200`, landed === 200, `status ${landed}`);
+  check(
+    `S2c·${f.label} the heading names the holder on the address menu's button, and no Back row is drawn`,
+    !!heading.address?.toLowerCase().includes(f.holder.toLowerCase()) && heading.backRows === 0,
+    `"${heading.address}", ${heading.backRows} back row(s)`,
   );
   await context.close();
 }
