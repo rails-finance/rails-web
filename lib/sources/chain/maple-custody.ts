@@ -56,20 +56,20 @@ export interface MapleCustodyHolding {
   shares: number;
   sharesRaw: string;
   /** What those shares redeem for at the pool's exit price (whole asset
-   *  units), BigInt-exact — null when the aggregates were unusable. */
+   *  units), BigInt-exact — null when one of the pool's totals was not read. */
   exitValue: number | null;
-  /** Display exit rate — convertToExitAssets(1e6), quantized. */
-  exitRate: number;
+  /** Display exit rate — convertToExitAssets(1e6), quantized; null when not read. */
+  exitRate: number | null;
   /** Fraction of the pool's whole share supply sitting with the holder
-   *  (0..1) — null when totalSupply was unusable. */
+   *  (0..1) — null when totalSupply was not read. */
   supplyShare: number | null;
   /** Raw twins for receipts. */
   raw: {
     shares: string;
-    totalAssets: string;
-    totalSupply: string;
-    unrealizedLosses: string;
-    exitRate: string;
+    totalAssets: string | null;
+    totalSupply: string | null;
+    unrealizedLosses: string | null;
+    exitRate: string | null;
   };
 }
 
@@ -115,12 +115,7 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
       const [balance, totalAssets, totalSupply, unrealizedLosses, exit] = res
         .slice(i * CALLS_PER_POOL, (i + 1) * CALLS_PER_POOL)
         .map(val);
-      if (balance == null || balance <= BigInt(0) || exit == null) return;
-      const agg = {
-        totalAssets: totalAssets ?? BigInt(0),
-        unrealizedLosses: unrealizedLosses ?? BigInt(0),
-        totalSupply: totalSupply ?? BigInt(0),
-      };
+      if (balance == null || balance <= BigInt(0)) return;
       out.push({
         pool: p.key,
         symbol: p.symbol,
@@ -129,15 +124,18 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
         head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
         shares: toNum(balance, p.decimals),
         sharesRaw: balance.toString(),
-        exitValue: mapleExitAssetsExact(balance, agg, p.decimals),
-        exitRate: toNum(exit, p.decimals),
-        supplyShare: agg.totalSupply > BigInt(0) ? Number(balance) / Number(agg.totalSupply) : null,
+        exitValue:
+          totalAssets == null || totalSupply == null || unrealizedLosses == null
+            ? null
+            : mapleExitAssetsExact(balance, { totalAssets, totalSupply, unrealizedLosses }, p.decimals),
+        exitRate: exit == null ? null : toNum(exit, p.decimals),
+        supplyShare: totalSupply != null && totalSupply > BigInt(0) ? Number(balance) / Number(totalSupply) : null,
         raw: {
           shares: balance.toString(),
-          totalAssets: agg.totalAssets.toString(),
-          totalSupply: agg.totalSupply.toString(),
-          unrealizedLosses: agg.unrealizedLosses.toString(),
-          exitRate: exit.toString(),
+          totalAssets: totalAssets?.toString() ?? null,
+          totalSupply: totalSupply?.toString() ?? null,
+          unrealizedLosses: unrealizedLosses?.toString() ?? null,
+          exitRate: exit?.toString() ?? null,
         },
       });
     });

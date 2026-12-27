@@ -166,16 +166,19 @@ export function settleTrove(
         const after = ids.slice(idx + 1);
         let sum = 0;
         let n = 0;
+        // One Trove unread, or the pointer, leaves the whole sum unstated: a shorter one is wrong.
+        let unread = r.lastZombieId == null;
         // The lastZombieTroveId Trove is redeemed before the whole sorted list.
         const ahead = r.lastZombieId != null && r.lastZombieId !== ZERO ? [...after, r.lastZombieId] : after;
         for (const x of ahead) {
           const d = r.entireDebtOf(x);
+          if (d == null) unread = true;
           if (d == null || d <= ZERO) continue;
           sum += Number(d) / debtScale;
           n++;
         }
-        debtInFront = sum;
-        trovesAhead = n;
+        debtInFront = unread ? null : sum;
+        trovesAhead = unread ? null : n;
       } else if (redeemedFirst) {
         debtInFront = 0;
         trovesAhead = 0;

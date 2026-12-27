@@ -84,7 +84,7 @@ test("with no pointer no dormant Trove is in the queue", () => {
   );
 });
 
-function trove(id, lastZombieId) {
+function trove(id, lastZombieId, unread) {
   return settleTrove(cfg, b, String(id), {
     blockNumber: 1,
     fetched: [3000n * E18, false],
@@ -104,7 +104,7 @@ function trove(id, lastZombieId) {
     branchCollRaw: 10n * E18,
     icrRaw: 2n * E18,
     walk: [B, A],
-    entireDebtOf: (x) => (TROVES[x] ? TROVES[x].debt * E18 : null),
+    entireDebtOf: (x) => (TROVES[x] && x !== unread ? TROVES[x].debt * E18 : null),
     lastZombieId,
   });
 }
@@ -122,4 +122,13 @@ test("the pointer is redeemed first; another dormant Trove is out of every redem
   const z2 = trove(Z2, Z1);
   assert.equal(z2.redeemedFirst, false);
   assert.equal(z2.debtInFront, null);
+});
+
+test("a Trove in front whose debt was not read leaves the queue figures unstated", () => {
+  for (const t of [trove(B, Z1, A), trove(B, Z1, Z1), trove(B, null)]) {
+    assert.equal(t.debtInFront, null);
+    assert.equal(t.trovesAhead, null);
+    assert.equal(t.entireDebt, 3000);
+  }
+  assert.equal(trove(B, 0n).debtInFront, 5000);
 });
