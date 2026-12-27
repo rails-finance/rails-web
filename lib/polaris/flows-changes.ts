@@ -45,8 +45,8 @@ export function polarisFlowChanges(events: readonly BaseActivityEvent[], stable:
           (before
             ? `The rate before it, ${pctWords(before.rate * 100)}, is the set at block ${before.set.block.toLocaleString("en-US")}.`
             : prev
-              ? `${unseen.toLocaleString("en-US")} set${unseen === 1 ? "" : "s"} came between it and the last set this CDP's rows carry (${pctWords(prev.rate * 100)} at block ${prev.set.block.toLocaleString("en-US")}), none in force at a touch of this position, so the value just before it is not read.`
-              : "No earlier set is in force at a touch of this position, so the value before it is not read.") +
+              ? `${unseen.toLocaleString("en-US")} set${unseen === 1 ? "" : "s"} came between it and the last set this CDP's rows carry (${pctWords(prev.rate * 100)} at block ${prev.set.block.toLocaleString("en-US")}), none in force at an event of this position, so the value just before it is not read.`
+              : "No earlier set is in force at an event of this position, so the value before it is not read.") +
           " The secondary rate, a function of the market's debt-to-reserve ratio, is added on top and is not on this log.",
         contract: { name: `Polaris ${stable} CDPManager`, address: market?.cdpManager },
         via: "rails-server · the PrimaryRateSet in force at each of the CDP's rows",

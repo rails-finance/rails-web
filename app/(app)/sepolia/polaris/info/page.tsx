@@ -61,13 +61,13 @@ const intro = (
     <h2 className={H}>Position page</h2>
     <ul className={UL}>
       <li>
-        Opening a position shows every touch the market&apos;s contracts recorded. Each shows what the holder moved,
+        Opening a position shows every event the market&apos;s contracts recorded. Each shows what the holder moved,
         plus everything the protocol applied at the same moment: interest, stability gains, reward pETH and the PSM
         share.
       </li>
       <li>
         Live figures come from the contracts at the latest block: collateral ratio against the minimum, current rate,
-        and what has built up since the last touch. The collateral&apos;s dollar value comes from the protocol&apos;s
+        and what has built up since the last event. The collateral&apos;s dollar value comes from the protocol&apos;s
         price feed.
       </li>
     </ul>
@@ -86,6 +86,7 @@ const intro = (
     <h2 className={H}>Testnet note</h2>
     <ul className={UL}>
       <li>Tokens are test tokens, and ETH and gold prices come from the protocol&apos;s testnet medianisers.</li>
+      <li>Each medianiser combines up to three oracles into one price.</li>
       <li>A medianiser with no oracle flagged live answers its last accepted price. The price receipts say when.</li>
     </ul>
 
@@ -97,8 +98,8 @@ const intro = (
         deposit also earns the market&apos;s stablecoin as yield.
       </li>
       <li>
-        The pool writes what changed only when the holder touches the deposit. A deposit&apos;s page reads the rest from
-        the pool at the latest block: the deposit now, and the pETH and yield the next touch would pay.{" "}
+        The pool writes what changed only at an event on the deposit. A deposit&apos;s page reads the rest from the pool
+        at the latest block: the deposit now, and the pETH and yield the next event would pay.{" "}
         <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
           See the deposits
         </Link>

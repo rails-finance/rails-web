@@ -200,9 +200,9 @@ const REPEATS = {
     ["The LUSD debt this operation moved", LONG2],
     ["Cleared, in USD", "−$5,678.12"],
   ],
-  polaris: [["pETH the holder moved in this touch", LONG]],
+  polaris: [["pETH the holder moved in this event", LONG]],
   "polaris-liquidation": [
-    ["pETH the holder moved in this touch", LONG],
+    ["pETH the holder moved in this event", LONG],
     ["USDp the holder borrowed or repaid", LONG2],
   ],
   llamalend: [

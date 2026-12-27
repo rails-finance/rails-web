@@ -7,6 +7,7 @@
 //   • `polarisHolderCardModel` — a WALLET, from the holder strip's own adapter
 //     (the same one the wallet view mounts above its cards).
 
+import { POLARIS_FIRST_VIEW } from "@/lib/polaris/first-view-words";
 import type { PolarisPositionSummary, PolarisPositionStatus } from "@/lib/sources/api/polaris-positions";
 import type { PolarisMarketsChainResponse } from "@/lib/sources/chain/polaris-position";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
@@ -51,9 +52,9 @@ export function polarisShareCardModel(
   if (position.status === "open" && liveWindow) {
     const stable = position.stableSymbol;
     stats.push(
-      { label: `${polarisSinceLabel(liveWindow)}, the feed`, value: signedFigure(liveWindow.feed, stable) },
-      { label: "The protocol\u2019s legs", value: signedFigure(liveWindow.protocol, stable) },
-      { label: "Change in equity at the feed", value: signedFigure(liveWindow.total, stable) },
+      { label: `${polarisSinceLabel(liveWindow)}, the pETH price`, value: signedFigure(liveWindow.feed, stable) },
+      { label: POLARIS_FIRST_VIEW.pending, value: signedFigure(liveWindow.protocol, stable) },
+      { label: "Change in equity", value: signedFigure(liveWindow.total, stable) },
     );
   } else if (position.status === "open") {
     if (position.coll > 0)

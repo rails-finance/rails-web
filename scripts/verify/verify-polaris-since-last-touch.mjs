@@ -1,56 +1,55 @@
-// Polaris — "Since its last touch": the live window's two causes, and the
-// identity that lets them be stated as facts rather than as a choice.
+// Polaris: what moved since the CDP's last event, and the identity that lets
+// its two causes be stated as facts.
 // ---------------------------------------------------------------------------
-// The claim under test is an identity, not a figure, so this verifier rebuilds
-// it from the two endpoints the page itself reads — /api/chain/polaris/position
-// (the overlay's per-leg getters at head) and /api/polaris/timeline (the CDP's
-// own touches, each carrying the oracle-at-block lane's price) — and never from
-// the module it is checking:
+// The overview's tips carry it: Equity's gives the change, the part the pETH
+// price made and the part that has built up; "Not recorded yet" lists the
+// built-up parts in the stablecoin; the Collateral and Debt headlines list them
+// in each side's own unit. The claim under test is
 //
-//   feed      = coll at the touch × (previewPrice now − previewPrice then)
-//   protocol  = (mrColl + bcGain) × price now − interest − mrDebt + stables
-//   feed + protocol  ==  (entireColl × price now − entireDebt)
-//                        − (coll × price then − debt)
+//   price     = coll at the event × (previewPrice now − previewPrice then)
+//   built up  = (mrColl + bcGain) × price now − interest − mrDebt + stables
+//   price + built up  ==  (entireColl × price now − entireDebt)
+//                         − (coll × price then − debt)
 //
-// It proves:
-//   1. The identity closes to better than 1e-6 of the equity on the live
-//      fixtures — goldp/5 (a redemption share pending), usdp/8 (the whale,
-//      a mint share) and usdp/70 (never touched since its open) — and the
-//      residual is not merely inside the render's rounding: the two terms are
-//      recomputed at full precision.
-//   2. Both pages draw the row — the timeline's pinned head row, marked
-//      `data-live-window="polaris-since-touch"` (rails-ops TO-DO-ui-jobs §44
-//      moved it there from the retired standalone `detail-since-touch`
-//      section). It is COLLAPSED at rest and its body mounts only while open,
-//      so the check opens it on NoteRowShell's own disclosure control; then
-//      the feed line, one line per protocol leg (`data-leg`, largest first,
-//      dust left out) and the total each parse back to the recomputed value
-//      within the page's own compact rounding, and the closed headline's
-//      figure is the open row's total. The feed line states the feed's legs
-//      at both ends (bonding curve and ETH/USD).
-//   2b. The label says "Since its open" where the last touch is the open (one
-//      non-transfer row, usdp/70) and "Since its last touch" elsewhere; the
-//      note says the same.
-//   3. The window's opening end IS the CDP's last touch: the row names the
-//      newest non-transfer row's block, and its opening price is that row's
-//      own priceAtBlock.
-//   4. No verdict on the page — the row carries no "%", no "profit", no
-//      "P&L", no "return", and no red/green on any of its figures.
-//   5. A closed CDP draws no row at all (goldp/1561) and does not name the
-//      window anywhere: the window has no live end, and the grammar is
-//      silence, never a dash.
-//   6. goldp/5's markdown export carries the same sentence with the same
-//      figures, and usdp/70's says "Since its open".
+// rebuilt here from the raw chain read and log rows of the page's saved samples
+// (lib/polaris-samples.mjs). It proves:
+//   1. The identity closes to 1e-9 of the equity on every open sample.
+//   2. Each tip states the rebuilt figures: the change, its two causes, one
+//      line per built-up part, largest first, dust left out, and each headline's
+//      parts from the recorded amount, the gas escrow after the collateral's.
+//   3. The window opens at the CDP's last event: the receipts name that event's
+//      block and its own price, and the bonding curve and ETH/USD at both ends.
+//   4. No verdict: the tips carry no "%", "profit", "P&L" or "return", and no
+//      figure in them is red or green.
+//   5. A CDP with no live read, or closed, states no window, and no box of its
+//      own stands on the timeline.
+//   6. The export says the same sentence with the same figures.
+//   7. Live: usdp/70, whose one event is its opening, says "since it opened".
+//      No sample has a single event.
 //
-// The figures MOVE between runs — the feed is live — so nothing here is pinned
-// to a value; what is pinned is the identity and the provenance of each end.
-// claude-in-chrome cannot reach localhost — this script is the check.
 // Run:  BASE=http://localhost:3000 node scripts/verify/verify-polaris-since-last-touch.mjs
+//       PARTS=fixtures  the samples alone; PARTS=live  the live check alone
 
 import { chromium } from "./lib/browser.mjs";
+import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { formatCompact } from "./lib/house-format.mjs";
+import {
+  figure,
+  figuresOf,
+  headline,
+  inPart,
+  openSample,
+  pageText,
+  polarisSample,
+  readFigure,
+  receiptOf,
+  sampleContext,
+  signedAmount,
+  wad,
+} from "./lib/polaris-samples.mjs";
 
-const BASE = process.env.BASE ?? "http://localhost:3000";
+const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 
 let failures = 0;
 let checked = 0;
@@ -61,417 +60,260 @@ const check = (name, cond, detail = "") => {
   return cond;
 };
 
-// ── restated formatting, independent of lib/shared/format-compact.ts ───────
-// The one compact rule (ui-jobs 377, ec1c6496): from 1,000 one decimal with K,
-// M or B; below 1,000 two decimals; under 0.01 three significant digits.
-const fmtCompact = (n) => {
-  const a = Math.abs(n);
-  const sign = n < 0 ? "-" : "";
-  for (const [size, suffix] of [
-    [1e9, "B"],
-    [1e6, "M"],
-    [1e3, "K"],
-  ]) {
-    if (a >= size)
-      return `${sign}${(a / size).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${suffix}`;
-  }
-  if (a > 0 && a < 0.01) return `${sign}${a.toPrecision(3)}`;
-  return `${sign}${a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const DUST = 1e-9;
+/** The contract's fixedGasComp, held apart from the collateral. */
+const GAS_ESCROW = "0.0375 pETH";
+const CHANGE = "Change since the last event";
+const CHANGE_OPEN = "Change since it opened";
+/** The built-up parts' names under "Not recorded yet". */
+const PART = {
+  psm: "Share of the market's trades",
+  reward: "Reward",
+  interest: "Interest",
+  stabilityGain: "Stability gain",
 };
-const parseSignedCompact = (s) => {
-  const m = /([+−-])\s*([\d,.]+)\s*([MK])?/.exec(s);
-  if (!m) return NaN;
-  const sign = m[1] === "−" || m[1] === "-" ? -1 : 1;
-  const mult = m[3] === "M" ? 1_000_000 : m[3] === "K" ? 1_000 : 1;
-  return sign * Number(m[2].replace(/,/g, "")) * mult;
-};
-// The card's own price grain (three dp under 1, two under 100, whole above).
-const fmtPrice = (p) =>
-  p == null
-    ? "(no read)"
-    : p < 0.01
-      ? "<0.01"
-      : p < 1
-        ? p.toFixed(3)
-        : p < 100
-          ? p.toFixed(2)
-          : p.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const WINDOW_WORDS = /since (its|the) last event|since it(s open| opened)|what has built up/i;
+/** The export's price grain: three places under 1, two under 100, whole above. */
+const priceText = (p) =>
+  p < 1 ? p.toFixed(3) : p < 100 ? p.toFixed(2) : p.toLocaleString("en-US", { maximumFractionDigits: 0 });
+/** A tip's figures as "label value" lines, in their order. */
+const lines = (f) => (f ? f.order.map((l) => `${l} ${f.tip[l]}`) : []);
+const same = (got, want) => got.join("|") === want.join("|");
 
-async function api(p_, tries = 4) {
-  let last;
-  for (let i = 0; i < tries; i += 1) {
-    const res = await hostFetch(`${BASE}${p_}`).catch((e) => ((last = e), null));
-    if (res?.ok) return res.json();
-    if (res) last = new Error(`${res.status} ${p_}`);
-    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-  }
-  throw last ?? new Error(`failed ${p_}`);
-}
-
-/** Rebuild the window from the two endpoints — the verifier's own arithmetic. */
-async function windowFor(market, id) {
-  const chain = await api(`/api/chain/polaris/position?market=${market}&id=${id}`);
-  const tl = await api(`/api/polaris/timeline?market=${market}&id=${id}`);
-  const rows = tl.events
-    .filter((e) => e.context?.data?.eventType && e.context.data.eventType !== "transfer")
-    .sort((a, b) => a.blockNumber - b.blockNumber || a.id.localeCompare(b.id));
-  const last = rows[rows.length - 1];
-  const d = last.context.data;
-  const priceThen = d.priceAtBlock?.pethInDebt;
-  const priceNow = chain.price?.pethInDebt;
-  const coll = Number(d.newColl);
-  const debt = Number(d.newDebt);
-  const feed = coll * (priceNow - priceThen);
-  const protocol =
-    (chain.mintRedeemCollChange + chain.bcTokenGain) * priceNow -
-    chain.accruedInterest -
-    chain.mintRedeemDebtChange +
-    chain.accruedStables;
-  const equityNow = chain.entireColl * priceNow - chain.entireDebt;
-  const equityThen = coll * priceThen - debt;
-  const legs = {
-    psm: chain.mintRedeemCollChange * priceNow - chain.mintRedeemDebtChange,
-    reward: chain.bcTokenGain * priceNow,
-    interest: -chain.accruedInterest,
-    stabilityGain: chain.accruedStables,
-  };
-  return {
-    sinceOpen: rows.length === 1,
-    legs,
-    curveThen: d.priceAtBlock?.curve,
-    ethUsdThen: d.priceAtBlock?.ethUsd,
-    curveNow: chain.price?.curve,
-    ethUsdNow: chain.price?.ethUsd,
-    chain,
-    touchBlock: last.blockNumber,
-    touchTs: last.timestamp,
-    priceThen,
-    priceNow,
-    coll,
-    debt,
-    feed,
-    protocol,
-    total: feed + protocol,
-    equityNow,
-    equityThen,
-    delta: equityNow - equityThen,
-  };
-}
-
-const polarisUrl = (market, id) => `${BASE}/sepolia/polaris/${market}/${id}`;
-// The window is a timeline row now, not a section of the detail page: the
-// marker is set on <NoteRowShell>'s wrapper by PolarisSinceLastTouchRow.
-const ROW = '[data-live-window="polaris-since-touch"]';
-
-/** The row is collapsed by default and its body mounts only while open, so
- *  everything below point 2 needs it opened first. NoteRowShell owns the
- *  disclosure — a role="button" carrying aria-expanded, which also takes
- *  Enter/Space — and stamps `data-live-window-open` on the wrapper while the
- *  body is up, so the open state is read off the DOM rather than waited out. */
-async function openRow(page, row) {
-  const control = row.locator('[role="button"][aria-expanded]').first();
-  if ((await control.count()) === 0) return false;
-  await control.click({ timeout: 30000 }).catch(() => {});
-  const up = await page
-    .locator(`${ROW}[data-live-window-open]`)
-    .first()
-    .waitFor({ state: "attached", timeout: 15000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!up) return false;
-  // Since 396 the breakdown lines mount only while the sheet's own switch
-  // ("Show breakdown") is on, and it starts off each time the row opens.
-  const sw = row.locator("[data-sheet-switch]").first();
-  if ((await sw.count()) > 0 && (await sw.getAttribute("aria-label")) === "Show breakdown") {
-    await sw.click({ timeout: 15000 }).catch(() => {});
-    await row
-      .locator("[data-live-breakdown]")
-      .first()
-      .waitFor({ state: "attached", timeout: 15000 })
-      .catch(() => {});
-  }
-  return true;
-}
-
-async function open(context, url) {
-  const page = await context.newPage();
-  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
-  // The overlay lands after first paint; the "Equity at the feed" stat is the
-  // signal that the chain lane has answered (the block reads the same overlay).
-  await page
-    .getByText(/Equity at the feed/i)
-    .first()
-    .waitFor({ state: "visible", timeout: 120000 })
-    .catch(() => {});
-  await page
-    .locator('[data-skel-section="detail-economics"]')
-    .first()
-    .waitFor({ state: "attached", timeout: 60000 })
-    .catch(() => {});
-  await page.waitForTimeout(1500);
-  return page;
-}
-
+console.log("Polaris: what moved since the last event, in the overview's tips\n");
 console.log(`BASE ${BASE}\n`);
 const browser = await chromium.launch();
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 1600 },
-  permissions: ["clipboard-read", "clipboard-write"],
-});
 
-const FIXTURES = [
-  { market: "goldp", id: "5", stable: "GOLDp", n: 1 },
-  { market: "usdp", id: "8", stable: "USDp", n: 2 },
-  { market: "usdp", id: "70", stable: "USDp", n: 3 },
-];
+if (inPart("fixtures")) {
+  const ctx = await sampleContext(browser);
 
-const pages = {};
-/** The figure strings each page actually rendered — the markdown export must
- *  state the same ones, and it is the same client-side computation in the same
- *  render, so this is an exact comparison rather than a moving one. */
-const shownFigures = {};
+  for (const name of ["sample", "gold", "settled", "below", "owed"]) {
+    const s = polarisSample(name);
+    const f = figuresOf(s);
+    const { chain, stable } = s;
+    const total = f.fromPrice + f.pending;
 
-for (const f of FIXTURES) {
-  const w = await windowFor(f.market, f.id);
-  const tag = `${f.market}/${f.id}`;
+    // ── 1. the identity ──────────────────────────────────────────────────────
+    const delta = f.equity - f.equityThen;
+    const residual = Math.abs(total - delta);
+    check(
+      `1. ${name}: the price's part and what has built up equal the change in equity`,
+      residual <= Math.abs(f.equity) * 1e-9 && Math.abs(f.fromPrice) > 0 && Math.abs(f.pending) > 0,
+      `${f.fromPrice.toFixed(4)} + ${f.pending.toFixed(4)} = ${total.toFixed(4)} vs ${delta.toFixed(4)} (residual ${residual.toExponential(2)})`,
+    );
 
-  // ── 1. the identity ───────────────────────────────────────────────────────
-  const residual = Math.abs(w.total - w.delta);
-  const bound = Math.abs(w.equityNow) * 1e-6;
-  check(
-    `${f.n}. ${tag}: feed + protocol equals the change in equity at the feed`,
-    residual <= bound,
-    `feed ${w.feed.toFixed(4)} + protocol ${w.protocol.toFixed(4)} = ${w.total.toFixed(4)} vs Δequity ${w.delta.toFixed(4)} (residual ${residual.toExponential(2)} ≤ ${bound.toExponential(2)})`,
-  );
-  check(
-    `${f.n}. ${tag}: both terms are material (neither is the whole story)`,
-    Math.abs(w.feed) > 0 && Math.abs(w.protocol) > 0,
-    `feed ${fmtCompact(w.feed)}, protocol ${fmtCompact(w.protocol)} ${f.stable}`,
-  );
+    // ── 2. the tips ──────────────────────────────────────────────────────────
+    const page = await openSample(ctx, s);
+    const equity = await readFigure(page, figure("Equity"));
+    const wantEquity = [
+      `${CHANGE} ${signedAmount(total, stable)}`,
+      `From the pETH price ${signedAmount(f.fromPrice, stable)}`,
+      `From what has built up ${signedAmount(f.pending, stable)}`,
+    ];
+    check(
+      `2a. ${name}: Equity's tip states the change and its two causes`,
+      same(lines(equity).slice(1), wantEquity) &&
+        /Its change since the last event compares the market's pETH price then with the price now\./.test(equity.words),
+      lines(equity).slice(1).join(" · "),
+    );
+    const pending = await readFigure(page, figure("Not recorded yet"));
+    const wantParts = Object.entries(f.legs)
+      .filter(([, v]) => Math.abs(v) > DUST)
+      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+      .map(([k, v]) => `${PART[k]} ${signedAmount(v, stable)}`);
+    check(
+      `2b. ${name}: "Not recorded yet" lists each built-up part, largest first`,
+      wantParts.length > 0 && same(lines(pending), wantParts),
+      `${lines(pending).join(" · ")}${same(lines(pending), wantParts) ? "" : ` (want ${wantParts.join(" · ")})`}`,
+    );
+    // Each side's parts in its own unit: from the recorded amount to the headline.
+    const side = (recorded, parts, unit) => [
+      `At the last event ${formatCompact(wad(recorded))} ${unit}`,
+      ...parts
+        .filter(([, raw]) => BigInt(raw) !== 0n)
+        .map(([l, raw, by = 1]) => `${l} ${signedAmount(wad(raw) * by, unit)}`),
+    ];
+    const coll = await readFigure(page, headline("collateral"));
+    const wantColl = side(
+      chain.recordedCollRaw,
+      [
+        ["Share of the market's trades since", chain.mintRedeemCollChangeRaw],
+        ["Reward since", chain.bcTokenGainRaw],
+      ],
+      "pETH",
+    ).concat(`Set apart until it closes ${GAS_ESCROW}`);
+    const debt = await readFigure(page, headline("debt"));
+    const wantDebt = side(
+      chain.recordedDebtRaw,
+      [
+        ["Interest since", chain.accruedInterestRaw],
+        ["Stability gain since", chain.accruedStablesRaw, -1],
+        ["Share of the market's trades since", chain.mintRedeemDebtChangeRaw],
+      ],
+      stable,
+    );
+    check(
+      `2c. ${name}: the Collateral and Debt tips go from the recorded amount through each part`,
+      same(lines(coll), wantColl) && same(lines(debt), wantDebt),
+      `${lines(coll).join(" · ")} / ${lines(debt).join(" · ")}`,
+    );
 
-  // ── 2. the page ───────────────────────────────────────────────────────────
-  const page = await open(context, polarisUrl(f.market, f.id));
-  pages[tag] = page;
-  await page
-    .locator(ROW)
-    .first()
-    .waitFor({ state: "attached", timeout: 60000 })
-    .catch(() => {});
-  const block = page.locator(ROW).first();
-  const present = (await page.locator(ROW).count()) === 1;
-  check(`${f.n}. ${tag}: the live window row renders, exactly once`, present);
-  if (!present) continue;
+    // ── 4. no verdict ────────────────────────────────────────────────────────
+    const said = [equity, pending, coll, debt].map((x) => `${x?.words} ${lines(x).join(" ")}`).join(" ");
+    const verdict = /%|profit|P&L|\bPNL\b|\breturn\b|gain\/loss/i.exec(said);
+    check(`4a. ${name}: the tips state no percentage and no verdict`, verdict == null, verdict?.[0] ?? "");
+    const trigger = page.locator(`${figure("Equity")} [data-reveal-tip]`).first();
+    await trigger.locator('> [aria-hidden="true"]').first().click();
+    const list = page.locator(`${figure("Equity")} [data-first-view-tip-figures]`).first();
+    await list.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    const inks = await list
+      .locator("span")
+      .evaluateAll((els) =>
+        els.map((el) => {
+          // Through a canvas, so any colour space reads as red, green and blue.
+          const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+          c.fillStyle = getComputedStyle(el).color;
+          c.fillRect(0, 0, 1, 1);
+          return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        }),
+      )
+      .catch(() => []);
+    const judged = inks.filter(([r, g, b]) => (r > g + 60 && r > b + 60) || (g > r + 60 && g > b + 60));
+    check(
+      `4b. ${name}: no figure in Equity's tip is red or green`,
+      inks.length > 0 && judged.length === 0,
+      `${inks.length} read${judged.length ? `, ${judged.join(" / ")}` : ""}`,
+    );
+    await trigger.locator('> [aria-hidden="true"]').first().click();
 
-  // The row's figures are signed; the block number the row now states also
-  // carries `tabular-nums`, and is left out.
-  const signed = (texts) => texts.filter((t) => /^[+−-]/.test(t.trim()));
-  const closedFigures = signed(await block.locator("span.tabular-nums").allInnerTexts());
-  const opened = await openRow(page, block);
-  check(
-    `${f.n}. ${tag}: the row rests closed on its headline and opens on its header control`,
-    closedFigures.length === 1 && opened,
-    `closed on ${closedFigures.join(" · ") || "no figure"}${opened ? "" : "; the control did not open it"}`,
-  );
-  if (!opened) continue;
-  const text = await block.innerText();
+    // ── 6. the export ────────────────────────────────────────────────────────
+    const md = await copyPositionMarkdown(page);
+    const block = Number(f.last.block_number).toLocaleString("en-US");
+    const wantSentence = [
+      "## Since its last event",
+      `Since its last event at block ${block}, the feed moved pETH from ${priceText(f.priceThen)} to ${priceText(f.price)} ${stable}, worth ${signedAmount(f.fromPrice, stable)} `,
+      `the protocol added ${signedAmount(f.pending, stable)} (`,
+      `together ${signedAmount(total, stable)}, the whole change in its equity`,
+      ...Object.values(f.legs)
+        .filter((v) => Math.abs(v) > DUST)
+        .map((v) => signedAmount(v, stable)),
+    ];
+    const section = md.slice(md.indexOf("## Since its last event")).split("\n## ")[0];
+    const missing = wantSentence.filter((w) => !section.includes(w));
+    check(
+      `6. ${name}: the export states the window at block ${block} with the same figures`,
+      missing.length === 0,
+      missing.join(" · "),
+    );
 
-  // While open: the header's ECHO of the total, then the feed, one line per
-  // protocol leg, and the total. The echo is one fact stated twice, so it is
-  // compared against the total rather than parsed as another term.
-  // The header's echo, then the breakdown's lines: the sheet the switch turns
-  // on also draws the card's own panels, whose figures are not the window's.
-  const allFigures = [
-    ...closedFigures,
-    ...signed(await block.locator("[data-live-breakdown] span.tabular-nums").allInnerTexts()),
-  ];
-  shownFigures[tag] = allFigures.slice(1);
-  check(
-    `${f.n}. ${tag}: the closed headline's figure is the open row's own total`,
-    allFigures.length >= 3 && allFigures[0] === allFigures[allFigures.length - 1] && closedFigures[0] === allFigures[0],
-    `headline ${allFigures[0] ?? "—"} against total ${allFigures[allFigures.length - 1] ?? "—"} (${allFigures.length} figures in the row)`,
-  );
-  // A leg's line is drawn compact ("+3.0K"), so it is held to half a unit of
-  // its last shown digit, plus the 0.5% the page's own rounding allows.
-  const legNear = (shown, want) => {
-    const m = /\.(\d+)\s*([MK])?/.exec(shown.text ?? "");
-    const mult = m?.[2] === "M" ? 1e6 : m?.[2] === "K" ? 1e3 : 1;
-    const grain = m ? 0.5 * 10 ** -m[1].length * mult : 0.5 * mult;
-    return Math.abs(shown.value - want) <= grain + Math.max(Math.abs(want) * 0.005, 0.002);
-  };
-  const lineShown = async (key) => {
-    const line = block.locator(`[data-leg="${key}"]`).first();
-    if ((await line.count()) === 0) return { value: NaN, text: "" };
-    const t = signed(await line.locator("span.tabular-nums").allInnerTexts());
-    return t.length ? { value: parseSignedCompact(t[t.length - 1]), text: t[t.length - 1] } : { value: NaN, text: "" };
-  };
-  // Compact too since ec1c6496 ("1.1K"), so held to the same grain as a leg.
-  const feedLine = await lineShown("feed");
-  const totalLine = await lineShown("total");
-  check(
-    `${f.n}. ${tag}: the feed line and the total row are the recomputed feed and total`,
-    legNear(feedLine, w.feed) && legNear(totalLine, w.total),
-    `shown ${feedLine.text} / ${totalLine.text} against ${fmtCompact(w.feed)} / ${fmtCompact(w.total)}`,
-  );
-
-  // One line per leg, largest first, dust left out; each its own figure.
-  const shownKeys = await block
-    .locator("[data-leg]")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-leg")).filter((k) => k !== "feed" && k !== "total"));
-  const wantKeys = Object.entries(w.legs)
-    .filter(([, v]) => Math.abs(v) > 1e-9)
-    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .map(([k]) => k);
-  const legMisses = [];
-  for (const k of wantKeys) {
-    const v = await lineShown(k);
-    if (!legNear(v, w.legs[k])) legMisses.push(`${k} shown ${v.text || "nothing"} want ${fmtCompact(w.legs[k])}`);
+    // ── 3. the receipts' ends ────────────────────────────────────────────────
+    if (name === "sample" || name === "gold") {
+      const feed = (await receiptOf(page, figure("Equity"), "From the pETH price")) ?? "";
+      // In full, as a receipt gives an input: 15 significant digits.
+      const at = (raw) => Number(wad(raw).toPrecision(15)).toLocaleString("en-US", { maximumFractionDigits: 18 });
+      const pair = (then, now) => `${at(then)} → ${at(now)}`;
+      const wants = {
+        "the event's block": `at the end of block ${block}`,
+        "the event's price": String(Number(f.priceThen.toPrecision(12))).slice(0, 12),
+        "the read's block": `at block ${chain.blockNumber.toLocaleString("en-US")}`,
+        "the bonding curve at both ends": pair(f.last.curve_raw, chain.price.curveRaw),
+        "ETH/USD at both ends": pair(f.last.eth_usd_raw, chain.price.ethUsdRaw),
+      };
+      const plain = feed.replace(/,(?=\d{3}\.)/g, "");
+      const unsaid = Object.entries(wants).filter(([, w]) => !feed.includes(w) && !plain.includes(w));
+      check(
+        `3a. ${name}: the price's receipt opens at the last event's block and price, and gives both ends`,
+        unsaid.length === 0,
+        unsaid.map(([k, w]) => `${k}: ${w}`).join("; ") || Object.values(wants).join(" · "),
+      );
+      const whole = (await receiptOf(page, figure("Equity"), CHANGE)) ?? "";
+      check(
+        `3b. ${name}: the change's receipt gives the equity at the event and now`,
+        [f.equityThen, f.equity].every((v) => whole.replace(/,/g, "").includes(v.toFixed(3).slice(0, -1))),
+        `${f.equityThen.toFixed(2)} and ${f.equity.toFixed(2)}`,
+      );
+    }
+    await page.close();
   }
-  check(
-    `${f.n}. ${tag}: the protocol term is one line per leg, largest first, each the recomputed figure`,
-    shownKeys.join(",") === wantKeys.join(",") && legMisses.length === 0,
-    `lines ${shownKeys.join(", ")}${shownKeys.join(",") === wantKeys.join(",") ? "" : ` (want ${wantKeys.join(", ")})`}${legMisses.length ? `; ${legMisses.join("; ")}` : ""}`,
-  );
 
-  // The feed line states the feed's legs at both ends.
-  const feedText = await block.locator('[data-leg="feed"]').first().innerText();
-  const curvePair = `bonding curve ${fmtPrice(w.curveThen)} → ${fmtPrice(w.curveNow)}`;
-  const ethPair = `ETH/USD ${fmtPrice(w.ethUsdThen)} → ${fmtPrice(w.ethUsdNow)}`;
-  check(
-    `${f.n}. ${tag}: the feed line states the bonding-curve price and ETH/USD at both ends`,
-    feedText.includes(curvePair) && feedText.includes(ethPair),
-    `${curvePair}; ${ethPair}`,
-  );
-
-  // 2b. "Since its open" where the last touch is the open.
-  const label = w.sinceOpen ? "Since its open" : "Since its last touch";
-  const otherLabel = w.sinceOpen ? "Since its last touch" : "Since its open";
-  const noteSaysOpen = /since its open/i.test(text) && /over its life/i.test(text);
-  check(
-    `${f.n}. ${tag}: the row says "${label}"${w.sinceOpen ? ", in its label and its note" : ""}`,
-    text.trim().startsWith(label) && !text.includes(otherLabel) && (!w.sinceOpen || noteSaysOpen),
-    `${w.sinceOpen ? "one non-transfer row" : "more than one touch"}; row opens "${text.trim().slice(0, 30)}"`,
-  );
-
-  // ── 3. the window's opening end is the CDP's own last touch ───────────────
-  const namesBlock = text.includes(w.touchBlock.toLocaleString("en-US"));
-  const namesPrice = text.includes(`${fmtPrice(w.priceThen)} → ${fmtPrice(w.priceNow)}`);
-  check(
-    `${f.n}. ${tag}: the row opens at the last touch's own block and that block's own price`,
-    namesBlock && namesPrice,
-    namesBlock
-      ? namesPrice
-        ? `block ${w.touchBlock.toLocaleString("en-US")}, ${fmtPrice(w.priceThen)} → ${fmtPrice(w.priceNow)}`
-        : `block named but the price pair is not ${fmtPrice(w.priceThen)} → ${fmtPrice(w.priceNow)}`
-      : `block ${w.touchBlock.toLocaleString("en-US")} not named`,
-  );
-
-  // ── 4. no verdict ─────────────────────────────────────────────────────────
-  // The window's own words: its header and its breakdown lines. The sheet the
-  // breakdown switch turns on also draws the card's Risk and Limits panels,
-  // whose collateral ratio and rates are percentages by nature.
-  const ownText =
-    text.slice(0, text.indexOf("\n", text.indexOf("block"))) +
-    "\n" +
-    (await block.locator("[data-live-breakdown]").first().innerText());
-  const banned = ["%", "profit", "P&L", "PNL", "return", "gain/loss"];
-  const hit = banned.filter(
-    (b) =>
-      ownText.toLowerCase().includes(b.toLowerCase()) &&
-      !/nothing is a profit/i.test(
-        ownText.slice(
-          Math.max(0, ownText.toLowerCase().indexOf(b.toLowerCase()) - 20),
-          ownText.toLowerCase().indexOf(b.toLowerCase()) + 20,
-        ),
-      ),
-  );
-  check(
-    `${f.n}. ${tag}: the row states no percentage and no verdict`,
-    hit.length === 0,
-    hit.length ? `found ${hit.join(", ")}` : "none of %, profit, P&L, return",
-  );
-
-  const colours = await block.evaluate((root) =>
-    [...root.querySelectorAll("span")]
-      .map((el) => getComputedStyle(el).color)
-      .filter((c) => {
-        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);
-        if (!m) return false;
-        const [r, g, b] = [Number(m[1]), Number(m[2]), Number(m[3])];
-        // A judgement colour: one channel clearly dominant (red or green).
-        return (r > g + 60 && r > b + 60) || (g > r + 60 && g > b + 60);
-      }),
-  );
-  check(
-    `${f.n}. ${tag}: no figure in the row is red or green`,
-    colours.length === 0,
-    colours.length ? colours.join(", ") : "all neutral",
-  );
+  // ── 5. no window ───────────────────────────────────────────────────────────
+  // Silence, never a dash: the words are on the page nowhere but in the tips
+  // that name what a missing read leaves out.
+  for (const name of ["unread", "repaid", "liquidated"]) {
+    const s = polarisSample(name);
+    const page = await openSample(ctx, s);
+    const equity = await readFigure(page, figure("Equity"));
+    const pending = await readFigure(page, figure("Not recorded yet"));
+    const listed = [...lines(equity), ...lines(pending)];
+    const text = (await pageText(page)).replace(
+      /The live read did not answer(\. The amounts leave out|, so what has built up since is not in it)[^.]*\./g,
+      "",
+    );
+    const word = WINDOW_WORDS.exec(text);
+    const md = await copyPositionMarkdown(page);
+    check(
+      `5a. ${name}: no change since the last event is stated, on the page or in the export`,
+      listed.length === 0 && word == null && !/## Since its/.test(md),
+      `${listed.join(" · ")}${word ? ` says "${word[0]}"` : ""}`,
+    );
+    await page.close();
+  }
+  {
+    const page = await openSample(ctx, polarisSample("sample"));
+    await page.locator("[data-event-id]").first().waitFor({ state: "attached", timeout: 60000 });
+    const box = await page.locator("[data-live-window]").count();
+    check("5b. sample: no live window stands over the timeline", box === 0, `${box} drawn`);
+    await page.close();
+  }
+  await ctx.close();
 }
 
-// ── 5. a closed position draws nothing ───────────────────────────────────────────
-// Silence, not a dash: the head slot draws no row, and the headline is not on
-// the page at all — a collapsed row saying "Since its last touch — —" would
-// pass a count-only check.
-const closedPage = await open(context, polarisUrl("goldp", "1561"));
-const closedCount = await closedPage.locator(ROW).count();
-const closedSilent = !/Since its (last touch|open)/i.test(await closedPage.locator("body").innerText());
-const closedChain = await api("/api/chain/polaris/position?market=goldp&id=1561");
-check(
-  "3. a closed position draws no live window row, and does not name the window at all",
-  closedCount === 0 && closedSilent && closedChain.isOpen === false,
-  `isOpen ${closedChain.isOpen}, rows on the page ${closedCount}, headline ${closedSilent ? "absent" : "PRESENT"}`,
-);
-await closedPage.close();
-
-// ── 6. the markdown export ──────────────────────────────────────────────────
-// lib/polaris/position-to-markdown.ts was not touched by the move into the
-// timeline, so this point is unchanged: the export runs off the same overlay
-// the row rendered from, and its figures
-// must be the page's own, character for character. Comparing it against a
-// fresh recomputation instead would fail whenever the feed moved between the
-// two reads — a moving target, not a broken export.
-async function exportMarkdown(page) {
-  await page
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
-  await page.getByRole("menuitem", { name: /Copy position/i }).click();
-  await page.waitForTimeout(500);
-  return page.evaluate(() => navigator.clipboard.readText());
-}
-const md = await exportMarkdown(pages["goldp/5"]);
-const hasSection = /## Since its last touch/.test(md);
-const shown5 = shownFigures["goldp/5"] ?? [];
-const missing = shown5.filter((f) => !md.includes(f));
-check(
-  "4. goldp/5's markdown export states the page's own figures, the per-leg lines among them",
-  hasSection && shown5.length >= 3 && missing.length === 0,
-  hasSection
-    ? missing.length === 0
-      ? `section present with ${shown5.join(" · ")}`
-      : `section present, missing ${missing.join(" · ")}`
-    : "section absent",
-);
-if (pages["usdp/70"]) {
-  const md70 = await exportMarkdown(pages["usdp/70"]);
-  check(
-    '4. usdp/70\'s markdown export says "Since its open" in its heading and its sentence',
-    /## Since its open/.test(md70) && /Since its open at block/.test(md70) && !/Since its last touch/.test(md70),
-    /## Since its open/.test(md70) ? "heading and sentence present" : "heading absent",
-  );
+// ── 7. live: the window from the opening ─────────────────────────────────────
+if (inPart("live")) {
+  const api = async (p) => {
+    const res = await hostFetch(`${BASE}${p}`);
+    if (!res.ok) throw new Error(`${res.status} ${p}`);
+    return res.json();
+  };
+  const tl = await api("/api/polaris/timeline?market=usdp&id=70");
+  const chain = await api("/api/chain/polaris/position?market=usdp&id=70");
+  const own = tl.events.filter((e) => e.context?.data?.eventType && e.context.data.eventType !== "transfer");
+  if (
+    check(
+      "7a. live: usdp/70 is open and its one event is its opening (precondition)",
+      own.length === 1 && chain.isOpen && chain.price != null,
+      `${own.length} events, isOpen ${chain.isOpen}`,
+    )
+  ) {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1400 },
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/sepolia/polaris/usdp/70`, { waitUntil: "domcontentloaded", timeout: 180000 });
+    const equity = await readFigure(page, figure("Equity"));
+    check(
+      `7b. live: Equity's tip says "${CHANGE_OPEN}", in its line and its words`,
+      equity != null &&
+        CHANGE_OPEN in equity.tip &&
+        !(CHANGE in equity.tip) &&
+        /Its change since the opening compares/.test(equity.words),
+      `${equity?.words} · ${lines(equity).join(" · ")}`,
+    );
+    const md = await copyPositionMarkdown(page);
+    check(
+      '7c. live: the export says "Since its open" in its heading and its sentence',
+      /## Since its open/.test(md) && /Since its open at block/.test(md) && !/Since its last event/.test(md),
+    );
+    await context.close();
+  }
 }
 
-for (const p of Object.values(pages)) await p.close();
-await context.close();
 await browser.close();
-
-// The sibling runs this script used to spawn are retired: run-all.mjs runs
-// every Polaris verifier on its own row, and nested runs only multiplied the
-// time (past their 300 s child cap) and turned one red into several.
 
 console.log(
   failures
     ? `\n${failures} CHECK(S) FAILED of ${checked}`
-    : `\nALL ${checked} CHECKS PASS — the since-last-touch window holds as an identity`,
+    : `\nALL ${checked} CHECKS PASS — what moved since the last event holds as an identity`,
 );
 process.exit(failures ? 1 : 0);

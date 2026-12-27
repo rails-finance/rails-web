@@ -332,8 +332,39 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerWalletHead", "9,900");
   lacks("makerWalletHead", "9,890.01");
   has("makerWalletHead", "plus the stability fee up to the block it was read at");
-  has("makerWalletStored", "303.3 %");
-  has("makerWalletHead", " 303 %");
+  has("makerWalletStored", "303.3%");
+  has("makerWalletHead", " 303%");
+});
+
+test("Polaris: the fall to the 115% line is stated from the live read, with its price in the tip", () => {
+  has("polarisLive", "1,904.8%");
+  has("polarisLive", "Liquidates on a drop of");
+  has("polarisLive", "Liquidates at 467 USDp. pETH price now 7,739 USDp.");
+  assert.equal(got.polarisLive.notice, "");
+});
+
+test("Polaris: an unanswered live read leaves the last event's amounts and dashes, and says so", () => {
+  has("polarisUnread", "At the last event we hold");
+  has("polarisUnread", "The live read did not answer, so this figure is not shown.");
+  has("polarisUnread", "Not recorded yet");
+  lacks("polarisUnread", "Liquidates at");
+  assert.match(got.polarisUnread.notice, /^The live read did not answer\. The amounts leave out what has built up/);
+  assert.equal(got.polarisWait.notice, "");
+});
+
+test("Polaris: under the minimum, another minimum and a debt below zero", () => {
+  has("polarisBelow", "past the line now");
+  assert.match(got.polarisBelow.notice, /under the 115% minimum, so anyone can liquidate this position now/);
+  has("polarisOther", "The market gives 120.00% as its minimum ratio.");
+  lacks("polarisOther", "Liquidates at");
+  lacks("polarisOwed", "Collateral ratio");
+  has("polarisOwed", "it is owed 25.00 USDp");
+});
+
+test("Polaris: a liquidated CDP states what was seized and what was left", () => {
+  has("polarisLiquidated", "was liquidated on 30 Sep 2026");
+  has("polarisLiquidated", "Left for the holder");
+  assert.match(got.polarisLiquidated.notice, /^The liquidation left 12\.758 pETH for the holder/);
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {

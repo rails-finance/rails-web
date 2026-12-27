@@ -47,6 +47,6 @@ export function loanEventSentences(
   if (r.tx_from && holder && r.tx_from.toLowerCase() !== holder.toLowerCase())
     out.push(`${short(r.tx_from)} sent the transaction.`);
   const fee = feeAtTouch(r, previous);
-  if (fee != null && fee > ZERO) out.push(`Fees since the previous touch added ${amt(fee, "WETH")} to the debt.`);
+  if (fee != null && fee > ZERO) out.push(`Fees since the previous event added ${amt(fee, "WETH")} to the debt.`);
   return out;
 }

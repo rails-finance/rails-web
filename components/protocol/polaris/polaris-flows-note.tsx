@@ -18,7 +18,7 @@ export interface PolarisFlowsNoteProps {
 
 const touches = (k: number) => (
   <>
-    <Fig>{k.toLocaleString("en-US")}</Fig> touch{k === 1 ? "" : "es"}
+    <Fig>{k.toLocaleString("en-US")}</Fig> event{k === 1 ? "" : "s"}
   </>
 );
 
@@ -29,7 +29,7 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
     <div data-polaris-flows-note="" data-anatomy="F14">
       <ExplainGroup title="How it counts">
         <ExplainBullet>In {stable} at the market&apos;s feed price: a testnet has no market price</ExplainBullet>
-        <ExplainBullet>Interest is written into the debt at each touch</ExplainBullet>
+        <ExplainBullet>Interest is written into the debt at each event</ExplainBullet>
         <ExplainBullet>
           PSM shares{facts && facts.psmRows > 0 ? <>, at {touches(facts.psmRows)}</> : null}: each mint and redemption
           moves every position pro rata
@@ -42,9 +42,7 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
           <ExplainBullet>Minted to the holder at {touches(facts.settledRows)}</ExplainBullet>
         )}
         {facts?.liquidated && (
-          <ExplainBullet>
-            Liquidated took the whole position; Surplus to claim is the owner&apos;s remainder
-          </ExplainBullet>
+          <ExplainBullet>Liquidated took the whole position; Surplus is the owner&apos;s remainder</ExplainBullet>
         )}
         {unpriced > 0 && (
           <ExplainBullet>{touches(unpriced)} without a feed price take the nearest recorded one</ExplainBullet>
@@ -53,17 +51,17 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
       <ExplainMore title="More about the sums">
         <ul className="space-y-1">
           <ExplainBullet>
-            Each touch states collateral and debt; every part&apos;s line meets those figures
+            Each event states collateral and debt; every part&apos;s line meets those figures
           </ExplainBullet>
-          <ExplainBullet>Interest, reward pETH, PSM shares and stability gains build up between touches</ExplainBullet>
-          <ExplainBullet>Each side runs straight from one touch to what the next wrote in</ExplainBullet>
+          <ExplainBullet>Interest, reward pETH, PSM shares and stability gains build up between events</ExplainBullet>
+          <ExplainBullet>Each side runs in a line from one event to what the next wrote in</ExplainBullet>
           {facts?.pendingToday && (
-            <ExplainBullet>Today adds what built up since the last touch, as the next would</ExplainBullet>
+            <ExplainBullet>Today adds what built up since the last event, as the next would</ExplainBullet>
           )}
           <ExplainBullet>
             {facts?.between === "carried"
-              ? "Between touches, pETH keeps its latest touch's price: the daily store did not answer"
-              : "Between touches, pETH takes the feed's price at each day's close"}
+              ? "Between events, pETH keeps its latest event's price: the daily store did not answer"
+              : "Between events, pETH takes the feed's price at each day's close"}
           </ExplainBullet>
           <ExplainBullet>Today&apos;s pETH takes the feed price at the latest block, as the card does</ExplainBullet>
           {facts?.liquidated && (
@@ -92,12 +90,12 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
       { bold: "Reward pETH", text: "the position's share of the bonding curve's rewards." },
       {
         bold: "PSM shares",
-        text: "a touch writes in the net since the last one, so its two sides can move opposite ways.",
+        text: "an event writes in the net since the last one, so its two sides can move opposite ways.",
       },
       { bold: "Gas compensation escrow", text: "returns at the close, or goes to the liquidator." },
       {
         bold: "Minted to the holder",
-        text: "where gains and a net PSM share take the debt below zero, the touch mints the difference to the holder.",
+        text: "where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.",
       },
     ],
     links: [POLARIS_DOC_LINKS.interestRates, POLARIS_DOC_LINKS.pegDefence, POLARIS_DOC_LINKS.liquidations],

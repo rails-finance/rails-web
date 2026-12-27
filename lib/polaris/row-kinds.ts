@@ -31,10 +31,11 @@ export function polarisAdjustKinds(
 }
 
 /** The Types filter's key for a Polaris row: an adjust's leg names joined
- *  ("Deposit, Borrow, PSM share"), which is also its label; every other
- *  row keeps its event type. */
+ *  ("Deposit, Borrow, PSM share"), which is also its label; one that moved
+ *  neither side is "adjust", labelled "Balances updated"; every other row
+ *  keeps its event type. */
 export function polarisFilterKey(ctx: PolarisContext): string {
   if (ctx.eventType !== "adjust") return ctx.eventType;
-  const kinds = polarisAdjustKinds(ctx);
-  return kinds.length > 0 ? kinds.join(", ") : "adjust";
+  if (num(ctx.collChange) === 0 && num(ctx.debtChange) === 0) return "adjust";
+  return polarisAdjustKinds(ctx).join(", ");
 }

@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     event: row ? { actionLabel: loanEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
     description: row
       ? loanEventPageDescription(id, Number(row.block_timestamp))
-      : `A Rails replay of this Polaris Floor Loan on Sepolia: every touch from the loans manager's events, with a receipt on every number. Test tokens only.`,
+      : `A Rails replay of this Polaris Floor Loan on Sepolia: every event from the loans manager's events, with a receipt on every number. Test tokens only.`,
     image: "explorer",
   });
 }

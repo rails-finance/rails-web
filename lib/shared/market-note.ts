@@ -1314,8 +1314,8 @@ export function psmGapSentence(note: PsmGapNote): string {
   const share = `${signedShare(note.collShare, 4)} pETH to the collateral and ${signedShare(note.debtShare, 2)} ${stable} to the debt`;
   const writers =
     note.members && note.members.length > 1
-      ? `${note.members.length.toLocaleString("en-US")} of this position's touches wrote its share, ${share} in all`
-      : `the touch at block ${formatBlock(note.to.block)} wrote this position's share, ${share}`;
+      ? `${note.members.length.toLocaleString("en-US")} of this position's events wrote its share, ${share} in all`
+      : `the event at block ${formatBlock(note.to.block)} wrote this position's share, ${share}`;
   return (
     `Between blocks ${formatBlock(note.from.block)} and ${formatBlock(note.to.block)}, ${trades} moved the market; ` +
     writers
@@ -1424,7 +1424,7 @@ export function marketNoteSentence(note: MarketNote): string {
   // because that is the thing the reader cannot see any other way: the run's
   // ends are two touches with more of the CDP's own touches between them.
   let sentence = f.steps
-    ? `Over ${f.steps} of this position's own touches the ${note.marketSymbol} market's primary rate moved ` +
+    ? `Over ${f.steps} of this position's events the ${note.marketSymbol} market's primary rate moved ` +
       `${f.fromRate} → ${f.toRate} per year, ${f.delta}, from its ${polarisEndLabel(note.from)} at block ` +
       `${f.fromBlock} to its ${polarisEndLabel(note.to)} at block ${f.toBlock}; each step in between moved it ` +
       `the same way, so they are stated as one stretch`
@@ -1482,7 +1482,7 @@ export function marketNoteRowAnnotation(note: MarketNote): string {
   // sentence, so the row points there.
   if (note.kind === "psm-gap")
     return note.trades != null
-      ? `PSM note: ${note.trades.toLocaleString("en-US")} PSM mints and redemptions since the previous touch (see Market notes)`
+      ? `PSM note: ${note.trades.toLocaleString("en-US")} PSM mints and redemptions since the previous event (see Market notes)`
       : "PSM note: see Market notes";
   if (note.kind === "sp-liquidations") return `liquidations note: ${spLiquidationsSentence(note)}`;
   const f = rateStepFigures(note);
@@ -1500,7 +1500,7 @@ export function marketNoteRowAnnotation(note: MarketNote): string {
   }
   return note.live
     ? `market note: the ${note.marketSymbol} market's primary rate is ${f.toRate} per year at the latest block ${f.toBlock}, ${f.delta} since block ${f.fromBlock}`
-    : `market note: the ${note.marketSymbol} market's primary rate was ${f.toRate} per year by block ${f.toBlock}, ${f.delta}${f.steps ? `, over ${f.steps} of this position's touches` : ""}`;
+    : `market note: the ${note.marketSymbol} market's primary rate was ${f.toRate} per year by block ${f.toBlock}, ${f.delta}${f.steps ? `, over ${f.steps} of this position's events` : ""}`;
 }
 
 /** Where each end was read, and (for a price gap) why the stretch is stated at
@@ -1554,7 +1554,7 @@ function psmGapReceiptLine(note: PsmGapNote): string {
   const touches = members
     .map((g) => `block ${formatBlock(g.to.block)}${g.to.txHash ? `, tx ${g.to.txHash}` : ""}: ${raw(g)}`)
     .join("; ");
-  return `- Receipt: this position's CDPUpdated at each touch that wrote a share, raw — ${touches}.${count}`;
+  return `- Receipt: this position's CDPUpdated at each event that wrote a share, raw — ${touches}.${count}`;
 }
 
 export function marketNoteReceiptLine(note: MarketNote): string {

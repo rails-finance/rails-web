@@ -97,20 +97,6 @@ const FIXED_IN_82ED2D01 = [
       "The market's minimum collateral ratio in normal mode. The cdpManager's \\`${mcr.fn}\\`, ${mcr.label}. A constant of the deployment; a defensive-mode minimum (150%) in force at a past block is not indexed, so every row compares against this one.",
   },
   {
-    file: "components/protocol/polaris/polaris-since-last-touch.tsx",
-    before:
-      "The pETH pending since the last touch: the position's net PSM collateral share and its pETH reward, two view calls on the cdpManager ${atHead}. The next touch writes them into the collateral.",
-    after:
-      "The pETH pending since the last touch. The position's net PSM collateral share and its pETH reward, two view calls on the cdpManager ${atHead}. The next touch writes them into the collateral.",
-  },
-  {
-    file: "components/protocol/polaris/polaris-since-last-touch.tsx",
-    before:
-      "The debt pending since the last touch: interest charged, less the stability gain, with the net PSM debt share, view calls on the cdpManager ${atHead}. The next touch writes them into the debt.",
-    after:
-      "The debt pending since the last touch. Interest charged, less the stability gain, with the net PSM debt share, view calls on the cdpManager ${atHead}. The next touch writes them into the debt.",
-  },
-  {
     file: "lib/shared/liquity-fork-live-provenance.ts",
     before:
       "A zombie trove (status 4 on the ${sym} branch's TroveManager): a partial redemption left it below the branch minimum debt, so the protocol removed it from SortedTroves. While it still carries debt it is redeemed BEFORE everything in the list, so a debt-bearing zombie leads the queue here; one redeemed to zero debt keeps its collateral on the branch but stands outside every redemption path. Found through the TroveManager's trove-ids array (it enumerates every trove the branch has, listed or not), because a walk of the sorted list alone cannot see it.",

@@ -8,7 +8,7 @@
 
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { PROTOCOLS } from "@/lib/shared/protocols";
-import { LIFECYCLE_WORD, lifecycleDay, lifecycleProv, type ProtocolLifecycle } from "@/lib/shared/lifecycle";
+import { lifecycleDay, lifecycleProv, lifecycleWord, type ProtocolLifecycle } from "@/lib/shared/lifecycle";
 
 const entryOf = (id: string) => PROTOCOLS.find((p) => p.id === id);
 
@@ -21,7 +21,7 @@ export function LifecycleTag({ lifecycle, title }: { lifecycle: ProtocolLifecycl
       data-lifecycle={lifecycle.state}
       title={title}
     >
-      {LIFECYCLE_WORD[lifecycle.state]}
+      {lifecycleWord(lifecycle)}
     </span>
   );
 }

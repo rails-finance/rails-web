@@ -245,6 +245,7 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/spark-rail-map/**",
             "./scripts/fixtures/spark-position-page/**",
           ],
+          "/sepolia/polaris/[market]/[id]": ["./scripts/fixtures/polaris-position-page/**"],
           "/ethereum/lido-lend/[positionId]": ["./scripts/fixtures/lido-lend-position-page/**"],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
           "/ethereum/alchemix/[lineKey]/[tokenId]": ["./scripts/fixtures/alchemix-position-page/**"],

@@ -1,6 +1,6 @@
 // Run by scripts/test/polaris-defensive.test.mjs through tsx (the components
 // are .tsx and import through `@/`): the defensive-market fixture's CDP card,
-// listing row and explanation, and the markets view, rendered on the server
+// listing row and notice, and the markets view, rendered on the server
 // and printed as JSON (ui-jobs 1024).
 import { createElement as h } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -11,7 +11,7 @@ import {
   viewFromChain,
   viewFromSummary,
 } from "@/components/protocol/polaris/polaris-position-card";
-import { PolarisPositionExplanation } from "@/components/protocol/polaris/polaris-position-explanation";
+import { PolarisPositionNotice } from "@/components/protocol/polaris/polaris-position-notice";
 import { PolarisMarketsView } from "@/components/protocol/polaris/polaris-markets-view";
 import { polarisPositionToMarkdown } from "@/lib/polaris/position-to-markdown";
 import { liveMcrProv, liveModeProv } from "@/lib/polaris/live-provenance";
@@ -41,7 +41,7 @@ process.stdout.write(
     rowMcr: row.mcr,
     card: render(h(PolarisPositionCard, { v: detail, exports: null })),
     row: render(h(PolarisPositionCard, { v: row, surface: "listing" })),
-    explanation: render(h(PolarisPositionExplanation, { chain: DEFENSIVE_CHAIN, stableSymbol: "USDp" })),
+    notice: render(h(PolarisPositionNotice, { v: detail, chain: DEFENSIVE_CHAIN, chainSettled: true, late: false })),
     markets: render(h(PolarisMarketsView, { chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK })),
     markdown: polarisPositionToMarkdown({
       view: detail,

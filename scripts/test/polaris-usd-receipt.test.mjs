@@ -163,7 +163,7 @@ test("the sheet's Last event row stands at the previous event's prices and names
   assert.match(r.prov.summary, /the price at block 12,100,000/);
 });
 
-test("the since-last-touch sheet's dollars are shown products at the head block's prices", async () => {
+test("a sheet's dollars at the head block are shown products of the prices read there", async () => {
   const { shownPricesOf, polarisSheetUsd } = await import(ROOT + "lib/polaris/sheet-usd.ts");
   const { shownUsd, shownComposedPrice } = await import(ROOT + "lib/shared/shown-usd.ts");
   const head = 9_123_456;

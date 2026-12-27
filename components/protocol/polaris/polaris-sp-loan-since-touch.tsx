@@ -44,9 +44,9 @@ import type { PolarisLoanEventRow } from "@/lib/sources/api/polaris-sp-loans";
 const ZERO = BigInt(0);
 /** The head's words, the CDP's (lib/polaris/since-last-touch.ts): where the
  *  last touch is the open, the window is the whole life. */
-const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last touch");
-const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last touch");
-const NEXT = "Before the next touch";
+const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last event");
+const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last event");
+const NEXT = "Before the next event";
 
 const Signed = ({ value, unit }: { value: number; unit: string }) => (
   <span className="font-semibold text-foreground tabular-nums">
@@ -184,10 +184,10 @@ export function PolarisDepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `pETH paid in, at the feed — the pETH liquidations have paid the deposit since its last touch, times the market's price feed for pETH in ${s} ${atHead}.`,
+          summary: `pETH paid in, at the feed — the pETH liquidations have paid the deposit since its last event, times the market's price feed for pETH in ${s} ${atHead}.`,
           formula: "getDepositorBcTokenGain(id) × previewPrice()",
           inputs: [
-            { label: "pETH paid in since last touch", value: exactUnits(paidIn), kind: "chain", pclass: "state" },
+            { label: "pETH paid in since last event", value: exactUnits(paidIn), kind: "chain", pclass: "state" },
             { label: `pETH in ${s}`, value: String(feed), kind: "chain", pclass: "oracle" },
           ],
         }
@@ -197,12 +197,12 @@ export function PolarisDepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `Change at the feed since the last touch — the pETH paid in since the last touch valued at the market's price feed, plus the ${s} gain pending, less the ${s} burned, ${atHead}. The holder did nothing inside this window.`,
+          summary: `Change at the feed since the last event — the pETH paid in since the last event valued at the market's price feed, plus the ${s} gain pending, less the ${s} burned, ${atHead}. The holder did nothing inside this window.`,
           formula: "pETH paid in × previewPrice() + gain − burned",
           inputs: [
             { label: "pETH paid in, at the feed", value: String(pethValue), kind: "chain-derived", pclass: "oracle" },
-            { label: `${s} gain since last touch`, value: exactUnits(gain), kind: "chain", pclass: "state" },
-            { label: "burned since last touch", value: exactUnits(burned), kind: "chain-derived", pclass: "state" },
+            { label: `${s} gain since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
+            { label: "burned since last event", value: exactUnits(burned), kind: "chain-derived", pclass: "state" },
           ],
         }
       : null;
@@ -211,11 +211,11 @@ export function PolarisDepositSinceTouchRow({
   const beforeProv: Provenance = {
     kind: "chain-derived",
     pclass: "state",
-    summary: `Deposit before the next touch — the deposit now, getCompoundedStableTokenDeposit(id), plus the ${s} gain pending, getDepositorStableTokenGainWithPending(id), ${atHead}: what the next touch starts from before it claims or moves anything.`,
+    summary: `Deposit before the next event — the deposit now, getCompoundedStableTokenDeposit(id), plus the ${s} gain pending, getDepositorStableTokenGainWithPending(id), ${atHead}: what the next event starts from before it claims or moves anything.`,
     formula: "getCompoundedStableTokenDeposit(id) + gain",
     inputs: [
       { label: "deposit now", value: exactUnits(now), kind: "chain", pclass: "state" },
-      { label: `${s} gain since last touch`, value: exactUnits(gain), kind: "chain", pclass: "state" },
+      { label: `${s} gain since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
     ],
   };
 
@@ -225,23 +225,23 @@ export function PolarisDepositSinceTouchRow({
         side: "collateral",
         id: "deposit",
         name: "Deposit",
-        tip: "The deposit's stablecoin in the pool: what its last touch recorded, what liquidations have burned since and the gain pending, from the pool's getters now.",
+        tip: "The deposit's stablecoin in the pool: what its last event recorded, what liquidations have burned since and the gain pending, from the pool's getters now.",
         icons: [s],
         carry: [],
         rows: [
           {
             key: "last",
-            label: "At the last touch",
+            label: "At the last event",
             amount: st(recorded, fmt(recorded), spSumProv("recorded", market)),
-            tip: `The ${s} the deposit held after its last touch.`,
+            tip: `The ${s} the deposit held after its last event.`,
           },
           ...(burned > ZERO
             ? [
                 {
                   key: "burned",
-                  label: "Burned since last touch",
+                  label: "Burned since last event",
                   amount: st(-burned, `−${fmt(burned)}`, spPendingLossProv(market)),
-                  tip: `${s} liquidations have used from the deposit since its last touch, in exchange for the pETH paid in. The next touch writes it.`,
+                  tip: `${s} liquidations have used from the deposit since its last event, in exchange for the pETH paid in. The next event writes it.`,
                 },
               ]
             : []),
@@ -249,9 +249,9 @@ export function PolarisDepositSinceTouchRow({
             ? [
                 {
                   key: "yield",
-                  label: `${s} gain since last touch`,
+                  label: `${s} gain since last event`,
                   amount: st(gain, `+${fmt(gain)}`, spLiveProv("stableGain", market)),
-                  tip: `The yield the deposit has earned since its last touch. The next touch pays it; what it does not claim stays in the deposit.`,
+                  tip: `The yield the deposit has earned since its last event. The next event pays it; what it does not claim stays in the deposit.`,
                 },
               ]
             : []),
@@ -260,13 +260,13 @@ export function PolarisDepositSinceTouchRow({
         after: NEXT,
         totalAmount: st(before, fmt(before), beforeProv),
         totalTip:
-          "The deposit now with the gain pending: what the next touch starts from, before it claims or moves anything.",
+          "The deposit now with the gain pending: what the next event starts from, before it claims or moves anything.",
       },
       {
         side: "debt",
         id: "peth-gains",
         name: "pETH paid in",
-        tip: "The pETH liquidations paid in to the deposit: what earlier touches left stashed, and what liquidations have paid since the last touch.",
+        tip: "The pETH liquidations paid in to the deposit: what earlier events left stashed, and what liquidations have paid since the last event.",
         icons: [PETH.symbol],
         carry: [],
         rows: [
@@ -274,9 +274,9 @@ export function PolarisDepositSinceTouchRow({
             ? [
                 {
                   key: "last",
-                  label: "Stashed at the last touch",
+                  label: "Stashed at the last event",
                   amount: pe(stashed, fmt(stashed), spSumProv("stashed", market)),
-                  tip: "The pETH earlier touches paid in and left unclaimed.",
+                  tip: "The pETH earlier events paid in and left unclaimed.",
                 },
               ]
             : []),
@@ -284,18 +284,18 @@ export function PolarisDepositSinceTouchRow({
             ? [
                 {
                   key: "paid",
-                  label: "Paid in since last touch",
+                  label: "Paid in since last event",
                   amount: pe(paidIn, `+${fmt(paidIn)}`, spLiveProv("bcGain", market)),
-                  tip: "The pETH liquidations have paid the deposit since its last touch. The next touch writes it.",
+                  tip: "The pETH liquidations have paid the deposit since its last event. The next event writes it.",
                 },
               ]
             : []),
         ],
         total: SHEET_NO_USD,
         after: NEXT,
-        untouched: "Not changed since the last touch",
+        untouched: "Not changed since the last event",
         totalAmount: pe(stashed + paidIn, fmt(stashed + paidIn), spLiveProv("pendingPeth", market)),
-        totalTip: "What the next touch can pay out in pETH: the stash and what liquidations have paid since.",
+        totalTip: "What the next event can pay out in pETH: the stash and what liquidations have paid since.",
       },
     ],
     panels: [],
@@ -322,10 +322,10 @@ export function PolarisDepositSinceTouchRow({
             {signedNum(net)}
           </Prov>{" "}
           {s}
-          {paidIn > ZERO ? " at the feed" : ""} {sinceWords(sinceOpen)}. The next touch writes these figures.
+          {paidIn > ZERO ? " at the feed" : ""} {sinceWords(sinceOpen)}. The next event writes these figures.
         </>
       ) : (
-        "The next touch writes these figures."
+        "The next event writes these figures."
       ),
   };
 
@@ -400,33 +400,33 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
   const moveProv: Provenance = {
     kind: "chain-derived",
     pclass: "oracle",
-    summary: `Collateral's move at the floor — the loan's ${FPETH.symbol} at the bonding curve's floor price ${atHead}, less the same collateral at the floor its last touch logged.`,
-    formula: "collateral × (floorPrice() now − floor at the last touch) ÷ 1e18",
+    summary: `Collateral's move at the floor — the loan's ${FPETH.symbol} at the bonding curve's floor price ${atHead}, less the same collateral at the floor its last event logged.`,
+    formula: "collateral × (floorPrice() now − floor at the last event) ÷ 1e18",
     inputs: [
       { label: "collateral", value: exactUnits(coll), kind: "chain", pclass: "state" },
-      { label: "floor at the last touch", value: exactUnits(floorThen), kind: "chain", pclass: "emitted" },
+      { label: "floor at the last event", value: exactUnits(floorThen), kind: "chain", pclass: "emitted" },
       { label: "floor now", value: exactUnits(floorNow), kind: "chain", pclass: "oracle" },
     ],
   };
   const changeProv: Provenance = {
     kind: "chain-derived",
     pclass: "oracle",
-    summary: `Change at the floor since the last touch — the collateral's move at the bonding curve's floor, less the fees the reserve has charged since the last touch, ${atHead}. The holder did nothing inside this window.`,
-    formula: "collateral's move at the floor − fees since last touch",
+    summary: `Change at the floor since the last event — the collateral's move at the bonding curve's floor, less the fees the reserve has charged since the last event, ${atHead}. The holder did nothing inside this window.`,
+    formula: "collateral's move at the floor − fees since last event",
     inputs: [
       { label: "collateral's move at the floor", value: exactUnits(move), kind: "chain-derived", pclass: "oracle" },
-      { label: "fees since last touch", value: exactUnits(fee), kind: "chain-derived", pclass: "state" },
+      { label: "fees since last event", value: exactUnits(fee), kind: "chain-derived", pclass: "state" },
     ],
   };
 
   const floorMoveProv: Provenance = {
     kind: "chain-derived",
     pclass: "oracle",
-    summary: `Floor's move since the last touch — the bonding curve's floorPrice() ${atHead}, less the floor price the last touch logged with its FeesAccrued index.`,
-    formula: "floorPrice() now − floor at the last touch",
+    summary: `Floor's move since the last event — the bonding curve's floorPrice() ${atHead}, less the floor price the last event logged with its FeesAccrued index.`,
+    formula: "floorPrice() now − floor at the last event",
     inputs: [
       { label: "floor now", value: exactUnits(floorNow), kind: "chain", pclass: "oracle" },
-      { label: "floor at the last touch", value: exactUnits(floorThen), kind: "chain", pclass: "emitted" },
+      { label: "floor at the last event", value: exactUnits(floorThen), kind: "chain", pclass: "emitted" },
     ],
   };
   const floorText = (raw: bigint) => numberText(units(raw), { minimumFractionDigits: 4, maximumFractionDigits: 4 });
@@ -447,14 +447,14 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
             text: `${floorNow > floorThen ? "+" : "−"}${floorText(floorNow > floorThen ? floorNow - floorThen : floorThen - floorNow)} WETH`,
           }
         : null,
-      tip: "The bonding curve's floor price now, beside its move since the floor the last touch logged. The protocol only raises it.",
+      tip: "The bonding curve's floor price now, beside its move since the floor the last event logged. The protocol only raises it.",
     },
     {
       key: "at-floor",
       label: "Collateral at the floor",
       value: { text: `${fmt(atFloorNow)} WETH`, info: loanAtFloorProv(), value: exactUnits(atFloorNow) },
       change: move !== ZERO ? { text: `${signedText(move)} WETH`, info: moveProv, value: exactUnits(move) } : null,
-      tip: `The loan's ${FPETH.symbol} at the floor price now, beside its move since the last touch.`,
+      tip: `The loan's ${FPETH.symbol} at the floor price now, beside its move since the last event.`,
     },
   ];
 
@@ -466,9 +466,9 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
         carry: [],
         rows: [],
         total: SHEET_NO_USD,
-        untouched: "Not changed since the last touch",
+        untouched: "Not changed since the last event",
         totalAmount: c(coll, fmt(coll), loanLiveProv("coll")),
-        totalTip: `The loan's ${FPETH.symbol}: only a touch moves it.`,
+        totalTip: `The loan's ${FPETH.symbol}: only an event moves it.`,
       },
       {
         side: "debt",
@@ -477,17 +477,17 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
         rows: [
           {
             key: "last",
-            label: "At the last touch",
+            label: "At the last event",
             amount: w(debtThen, fmt(debtThen), loanSumProv("debtAtLastTouch")),
-            tip: "The debt the last touch left: its shares at the debt per share then in force, rounded up.",
+            tip: "The debt the last event left: its shares at the debt per share then in force, rounded up.",
           },
           ...(fee > ZERO
             ? [
                 {
                   key: "fees",
-                  label: "Fees since last touch",
+                  label: "Fees since last event",
                   amount: w(fee, `+${fmt(fee)}`, loanSumProv("pendingFee")),
-                  tip: "The fees the reserve has charged since the last touch: the debt now less the debt the last touch left. Each fee raises the debt per share, so the debt grows with no action on the loan.",
+                  tip: "The fees the reserve has charged since the last event: the debt now less the debt the last event left. Each fee raises the debt per share, so the debt grows with no action on the loan.",
                 },
               ]
             : []),
@@ -514,7 +514,7 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
         <Prov info={changeProv} value={exactUnits(change)}>
           {signedText(change)}
         </Prov>{" "}
-        WETH {sinceWords(last.event_type === "opened")}. The next touch writes the debt.
+        WETH {sinceWords(last.event_type === "opened")}. The next event writes the debt.
       </>
     ),
   };

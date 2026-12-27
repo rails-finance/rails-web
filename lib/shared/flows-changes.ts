@@ -26,7 +26,7 @@ export interface FlowChange {
   /** The value after, printed. */
   to: string;
   /** A contract each side names, printed after its value and linked to the
-   *  explorer ("Semi-log, 0.5–35 % (0x8a71…b6f5)"); where the text is the
+   *  explorer ("Semi-log, 0.5–35% (0x8a71…b6f5)"); where the text is the
    *  short address, the side is the link alone. */
   fromLink?: FlowChangeLink;
   toLink?: FlowChangeLink;
@@ -77,15 +77,15 @@ export function changesByDay(
     .map(([day, list]) => ({ day, changes: list.sort((a, b) => a.block - b.block) }));
 }
 
-/** "Stability fee 5.25 % → 6.00 %", or "Name set to Steakhouse USDC" where
+/** "Stability fee 5.25% → 6.00%", or "Name set to Steakhouse USDC" where
  *  the value before was not read. */
 export const changeWords = (c: Pick<FlowChange, "name" | "from" | "to" | "fromLink" | "toLink">): string => {
   const to = sideWords(c.to, c.toLink);
   return c.from != null ? `${c.name} ${sideWords(c.from, c.fromLink)} → ${to}` : `${c.name} set to ${to}`;
 };
 
-/** A fraction or a percent printed as the cards print a rate: "6.00 %". */
-export const pctWords = (percent: number, digits = 2): string => `${percent.toFixed(digits)} %`;
+/** A fraction or a percent printed as the cards print a rate: "6.00%". */
+export const pctWords = (percent: number, digits = 2): string => `${percent.toFixed(digits)}%`;
 
 /** A span of seconds in the largest whole unit that prints it exactly
  *  ("20 days", "36 hours", "90 seconds"). */

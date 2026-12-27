@@ -12,7 +12,7 @@ import type { ProvInput } from "@/components/shared/provenance";
 import { groupDigits } from "@/lib/utils/format";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 
-/** "145 %", "145.83 %": the mat to two places, a whole percent without them. */
+/** "145%", "145.83%": the mat to two places, a whole percent without them. */
 const ratio = (mat: number) => {
   const p = Math.round(mat * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : 2);

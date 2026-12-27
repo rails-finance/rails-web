@@ -4,13 +4,17 @@ import { listingMetadata, positionMetadata } from "@/lib/shared/page-metadata";
 import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { loadPolarisPositionTail } from "@/lib/polaris/position-page-data";
 import { polarisPositionHref, POLARIS_BASE_PATH } from "@/lib/polaris/routes";
-import PolarisPositionView from "./position-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { PolarisPositionPage as CdpPage } from "@/components/protocol/polaris/position-page";
+import { polarisFixtureEvents } from "@/lib/polaris/position-page-fixture";
+import { polarisSummaryFromEvents } from "@/lib/polaris/summary-from-events";
 import { AimGate } from "@/components/shared/aim-gate";
 import { polarisMarketKeys } from "@/lib/polaris/focus-keys";
 import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
 
 interface Props {
   params: Promise<{ market: string; id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /** The metadata a never-minted number gets — the same words the 404 body
@@ -22,7 +26,7 @@ const NOT_A_CDP_DESCRIPTION = "No position with this number has been minted on t
 // and every backend read is `no-store`.
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { market: rawMarket, id: rawId } = await params;
   const market = normalizeMarket(rawMarket);
   const id = normalizeCdpId(rawId);
@@ -30,7 +34,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // with a share card drawn for it. The loader is wrapped in React `cache`,
   // so asking it here costs no second read — this is the same call the page
   // body below makes.
-  if (market && id && (await loadPolarisPositionTail(market, id)).missing) {
+  if (
+    market &&
+    id &&
+    !(await polarisFixtureEvents(searchParams, market, id)) &&
+    (await loadPolarisPositionTail(market, id)).missing
+  ) {
     return {
       ...listingMetadata({
         title: NOT_A_CDP_TITLE,
@@ -49,13 +58,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function PolarisPositionPage({ params }: Props) {
+export default async function PolarisPositionPage({ params, searchParams }: Props) {
   const { market: rawMarket, id: rawId } = await params;
   // A CDP is (market, id). A segment that names neither market, or an id that
   // is not a number, names no CDP at all.
   const market = normalizeMarket(rawMarket);
   const id = normalizeCdpId(rawId);
   if (!market || !id) notFound();
+
+  // A fixture of another CDP is a 404: a fixture page never falls through to
+  // live reads.
+  const fixture = await polarisFixtureEvents(searchParams, market, id);
+  if (fixture) {
+    const { name, events } = fixture;
+    if (!events) notFound();
+    // The rows do not hold a minted CDP's holder; the index's summary does, and
+    // here the opening transaction's sender stands in for it.
+    const summary = polarisSummaryFromEvents(market, id, events);
+    return (
+      <PageFixtureProvider value={{ name }}>
+        <CdpPage
+          key={`${market}:${id}`}
+          market={market}
+          cdpId={id}
+          initialSummary={summary && { ...summary, owner: summary.owner || summary.ownerAtOpen }}
+          initialEvents={events}
+          fixtureChain={fixture.chain}
+          fixtureNow={fixture.now}
+        />
+      </PageFixtureProvider>
+    );
+  }
 
   // The index lane only. The chain lane — the CDP's own getters at head, and
   // this page's primary truth — stays in the client half; see the loader.
@@ -76,7 +109,7 @@ export default async function PolarisPositionPage({ params }: Props) {
   // market's stablecoin nor pETH is in focus; its event pages render this page.
   return (
     <AimGate keys={polarisMarketKeys(market)} chain={POLARIS_CHAIN_ID} what="This Polaris position">
-      <PolarisPositionView
+      <CdpPage
         key={`${market}:${id}`}
         market={market}
         cdpId={id}

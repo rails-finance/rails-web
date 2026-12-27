@@ -54,7 +54,7 @@ export function fmtRate(pct: number): string {
   return `${fmtRateNum(pct)}%`;
 }
 
-/** The rate's number without the sign, for a cell that sets the "%" apart. */
+/** The rate's number without its sign. */
 export function fmtRateNum(pct: number): string {
   return pct.toFixed(2);
 }

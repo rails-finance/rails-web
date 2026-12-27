@@ -104,8 +104,8 @@ export interface PolarisPendingRead {
 /** The four legs that settle at the CDP's next touch, each in the debt unit at
  *  the feed, signed by their effect on equity: interest a cost, the stability
  *  gain a credit, the PSM share at the feed, the reward pETH at the feed.
- *  `total` is the card's "Pending to settle"; the "Since its last touch"
- *  window's protocol term is the same legs. */
+ *  `total` is the page's "Not recorded yet"; the change
+ *  since the last event states the same legs. */
 export function polarisPendingAtFeed(
   c: PolarisPendingRead,
   pethInDebt: number,

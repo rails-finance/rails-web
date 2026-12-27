@@ -228,7 +228,7 @@ export function pethCdpPlaceProv(market: "usdp" | "goldp", cdpId: string, block:
     kind: "chain",
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read CDPUpdated's _newColl." },
-    summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last touch. Reward pETH and PSM shares built up since land at its next touch.`,
+    summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last event. Reward pETH and PSM shares built up since land at its next event.`,
     contract: { name: `Polaris ${m.stable.symbol} CdpManager`, address: m.cdpManager },
     via: CDP_VIA,
     source: { block, txHash: tx },
@@ -241,7 +241,7 @@ export function pethSpPlaceProv(market: "usdp" | "goldp", tokenId: string, block
     kind: "chain",
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read DepositUpdated's _stashedBcTokens." },
-    summary: `${m.stable.symbol} deposit #${tokenId}'s pETH — the pETH gains it held unclaimed at its last touch. pETH paid in since is not counted.`,
+    summary: `${m.stable.symbol} deposit #${tokenId}'s pETH — the pETH gains it held unclaimed at its last event. pETH paid in since is not counted.`,
     contract: { name: `Polaris ${m.stable.symbol} StabilityPool`, address: m.stabilityPool },
     via: SP_VIA,
     source: { block, txHash: tx },
@@ -272,7 +272,7 @@ export function pethCdpTotalProv(stored: boolean, block?: string | null): Proven
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "CDP collateral — the sum of each CDP's collateral at its last touch, for the CDPs this address holds." +
+      "CDP collateral — the sum of each CDP's collateral at its last event, for the CDPs this address holds." +
       storedTail(stored),
     formula: "Σ _newColl (last CDPUpdated of each CDP held)",
     via: CDP_VIA,
@@ -286,7 +286,7 @@ export function pethSpTotalProv(stored: boolean, block?: string | null): Provena
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "Earn Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last touch. pETH paid in since is not counted." +
+      "Earn Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last event. pETH paid in since is not counted." +
       storedTail(stored),
     formula: "Σ _stashedBcTokens (last DepositUpdated of each deposit held)",
     via: SP_VIA,

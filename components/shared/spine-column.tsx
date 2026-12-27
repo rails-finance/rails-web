@@ -75,7 +75,7 @@ export type SpineIcon =
   | "market" // A market note — a receipted fact about the MARKET between two of the account's events (components/shared/market-note-row.tsx): the glyph `noteGlyph` names (a rate's `chart-line`, a vault's terms `scroll-text`, a PSM share `chart-pie`), thin neutral ink, never a party colour
   | "protocol-change" // A protocol change in the event history (components/shared/protocol-change-row.tsx, ui-jobs 448): a setting the protocol moved for every position, the pink diamond of the Lifetime flows events row. Lucide `sliders-horizontal` in neutral ink, the governance badge in its corner. A reserve's change log (components/shared/config-change-timeline.tsx, M3.6) names the setting's family with `changeGlyph`: caps `gauge`, rates and fees the rate-change % mark, collateral terms `shield`, liquidation settings `shield-alert`, a freeze `snowflake`, a pause `pause` (`play` on unpause), a switch `plug` / `unplug`, the price source `radio-tower`, a listing `list-plus`, eMode membership `layers`; the default `sliders-horizontal` for anything else. Caps, rates and fees, and collateral terms moved one way take `iconDirection`'s arrow on the right; a freeze, a pause, a line off or halted and borrowing off draw the glyph in `changeTone`, the node alone
   | "cooldown" // A Liquity V2 Trove's rate-change cooldown while it runs, in the timeline's head slot (components/protocol/liquity-family/rate-cooldown-row.tsx, ui-jobs 831): lucide `hourglass` in the notes' thin neutral ink, no actor, so no badge
-  | "live-window" // The live window between ONE position's last touch and now, pinned in the timeline's head slot (components/protocol/polaris/polaris-since-last-touch.tsx). Its own class, not a market note: lucide `timer` (the time since the last touch) in the notes' thin neutral ink — the holder did nothing inside the window, which is what lets its causes be stated as facts
+  | "live-window" // The live window between ONE position's last touch and now, pinned in the timeline's head slot (components/protocol/polaris/polaris-sp-loan-since-touch.tsx). Its own class, not a market note: lucide `timer` (the time since the last touch) in the notes' thin neutral ink — the holder did nothing inside the window, which is what lets its causes be stated as facts
   | "none" // No node of its own: a group whose members moved no asset (a run of rate changes), or the boundary, draws no node
   | "moment" // The state card (components/shared/flow-moment-card.tsx) — the position at a moment between its events, where "Sync to chart" cut the timeline: lucide `clock`, neutral ink, not an event
   | "boundary"; // The boundary card (components/shared/timeline-boundary-card.tsx) — a stack of transactions, the events before the oldest drawn row; neutral ink, the last node on the spine
@@ -1367,6 +1367,15 @@ export function SpineColumn({
       </>
     );
   };
+  /** A rate note's right flank, on the pill grid's columns so its arrow stands
+   *  under the coins and its rate under the amounts; no line, as the note
+   *  moved nothing. */
+  const noteRateFlank = (span: [number, number]) => (
+    <span className="col-span-2 flex items-center justify-self-start">
+      <span className="shrink-0 max-sm:hidden" style={{ width: PILL_STUB }} />
+      {rateFlank(span, true)}
+    </span>
+  );
   // The node: a glyph that states why there is no flow, else the token rows.
   const node: ReactNode = (() => {
     switch (effectiveIcon) {
@@ -1454,7 +1463,7 @@ export function SpineColumn({
             aria-hidden="true"
             data-spine-note-glyph={noteGlyph}
           />,
-          rateSpan ? rateFlank(rateSpan) : undefined,
+          rateSpan ? noteRateFlank(rateSpan) : undefined,
         );
       }
       case "protocol-change": {

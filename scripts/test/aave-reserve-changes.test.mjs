@@ -42,9 +42,9 @@ test("the freeze: LTV to 0, threshold unchanged, from the served rows", () => {
   assert.deepEqual(
     rows.map((r) => [r.symbol, r.block, r.logIndexes, r.words]),
     [
-      ["USDT", 26301183, [1], "LTV 75 % → 0 %, liquidation threshold unchanged at 78 %"],
-      ["WETH", 26301183, [7], "LTV 81 % → 0 %, liquidation threshold unchanged at 84 %"],
-      ["WETH", 26305914, [1], "LTV 0 % → 81 %, liquidation threshold unchanged at 84 %"],
+      ["USDT", 26301183, [1], "LTV 75% → 0%, liquidation threshold unchanged at 78%"],
+      ["WETH", 26301183, [7], "LTV 81% → 0%, liquidation threshold unchanged at 84%"],
+      ["WETH", 26305914, [1], "LTV 0% → 81%, liquidation threshold unchanged at 84%"],
     ],
   );
   assert.equal(rows[0].txHash, FREEZE);
@@ -65,7 +65,7 @@ test("the freeze with ReserveFrozen and PendingLtvChanged: one row", () => {
   assert.deepEqual(rows[0].logIndexes, [0, 1, 2]);
   assert.equal(
     rows[0].words,
-    "frozen; LTV 75 % → 0 %, liquidation threshold unchanged at 78 %, 75 % LTV kept for the unfreeze",
+    "frozen; LTV 75% → 0%, liquidation threshold unchanged at 78%, 75% LTV kept for the unfreeze",
   );
 });
 
@@ -76,6 +76,6 @@ test("before the first touch, a listing, or a reserve not held: no row", () => {
 });
 
 test("percentages print as the chart's markers do", () => {
-  assert.equal(bpsWords(7800), "78 %");
-  assert.equal(bpsWords(450), "4.50 %");
+  assert.equal(bpsWords(7800), "78%");
+  assert.equal(bpsWords(450), "4.50%");
 });

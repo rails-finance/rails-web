@@ -11,6 +11,7 @@
  *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
  *   An event's address opens these pages, so MOVED and LANDING_ROUTES
  *   (lib/shared/event-landing.ts) name the same routes.
+ *   Its fixture is traced into its function in next.config.ts.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
@@ -45,113 +46,143 @@ const BY_THE_PAGE = [
   "PaneSplit",
 ];
 
-/** route → the family's page file, its component and its fixture address. */
+/** route → the family's page file, its component, its fixture address and the
+ *  tabs its pane has on the fixture's latest reading. A side has a tab where
+ *  the sample holds several assets on it; a page with no debt has none.
+ *  `phoneTabs`: the ones it adds on a phone. */
 const MOVED = {
+  "sepolia/polaris/[market]/[id]": {
+    file: "components/protocol/polaris/position-page.tsx",
+    component: "CdpPage",
+    fixture: "/sepolia/polaris/usdp/2420?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
+  },
   "ethereum/liquity-v1/[wallet]": {
     file: "components/protocol/liquity-v1/position-page.tsx",
     component: "LiquityV1PositionPage",
     fixture: "/ethereum/liquity-v1/0x5a7e000000000000000000000000000000000001?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/ebisu/[collateralType]/[troveId]": {
     file: "components/protocol/liquity-fork/position-page.tsx",
     component: "LiquityForkPositionPage",
     fixture:
       "/ethereum/ebisu/weETH/50000000000000000000000000000000000000000000000000000000000000000000000000001?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/asymmetry/[collateralType]/[troveId]": {
     file: "components/protocol/liquity-fork/position-page.tsx",
     component: "LiquityForkPositionPage",
     fixture:
       "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
     fixture: "/ethereum/sky-savings/0x5a7e00000000000000000000000000000000c0de?fixture=sample",
+    tabs: [],
   },
   "ethereum/aave-v3/[wallet]": {
     file: "components/protocol/aave-v3/position-page.tsx",
     component: "AaveV3PositionPage",
     fixture: "/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/morpho/[positionId]": {
     file: "components/protocol/morpho/position-page.tsx",
     component: "MorphoPositionPage",
     fixture:
       "/ethereum/morpho/f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7-0x2222222222222222222222222222222222222222?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/makerdao/[vault]": {
     file: "components/protocol/makerdao/position-page.tsx",
     component: "MakerdaoPositionPage",
     fixture: "/ethereum/makerdao/99999999?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/compound-v2/[wallet]": {
     file: "components/protocol/compound-v2/position-page.tsx",
     component: "CompoundV2PositionPage",
     fixture: "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/aave-v4/spoke/[spoke]/[wallet]": {
     file: "components/protocol/aave-v4/position-page.tsx",
     component: "AaveV4PositionPage",
     fixture: "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/moonwell/[wallet]": {
     file: "components/protocol/moonwell/position-page.tsx",
     component: "MoonwellPositionPage",
     fixture: "/ethereum/moonwell/0x1111111111111111111111111111111111111111?fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/dolomite/[owner]/[accountNumber]": {
     file: "components/protocol/dolomite/position-page.tsx",
     component: "DolomitePositionPage",
     fixture: "/ethereum/dolomite/0x1111111111111111111111111111111111111111/101?fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/compound-v3/[market]/[wallet]": {
     file: "components/protocol/compound/position-page.tsx",
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
+    tabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   "ethereum/alchemix/[lineKey]/[tokenId]": {
     file: "components/protocol/alchemix/position-page.tsx",
     component: "AlchemixPositionPage",
     fixture: "/ethereum/alchemix/eth-alusd/99999901?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/fluid/[nft]": {
     file: "components/protocol/fluid/position-page.tsx",
     component: "FluidPositionPage",
     fixture: "/ethereum/fluid/1309?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/fx/[position]": {
     file: "components/protocol/fx/position-page.tsx",
     component: "FxPositionPage",
     fixture: "/ethereum/fx/wsteth-243?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/frankencoin/[position]": {
     file: "components/protocol/frankencoin/position-page.tsx",
     component: "FrankencoinPositionPage",
     fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
+    tabs: ["Overview", "Debt", "Risk and limits"],
   },
   "ethereum/lido-lend/[positionId]": {
     file: "components/protocol/lido-lend/position-page.tsx",
     component: "LidoLendPositionPage",
     fixture:
       "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1?fixture=sample",
+    tabs: ["Overview", "Debt", "Risk and limits"],
   },
   "ethereum/llamalend/[controller]/[user]": {
     file: "components/protocol/llamalend/position-page.tsx",
     component: "LlamalendPositionPage",
     fixture:
       "/ethereum/llamalend/0x5a7e00000000000000000000000000000000c0de/0x2222222222222222222222222222222222222222?fixture=sample",
+    tabs: ["Overview", "Risk and limits"],
   },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
     fixture: "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample",
+    tabs: ["Overview", "Collateral", "Risk and limits"],
   },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
     component: "LiquityV2PositionPage",
     fixture:
       "/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833?fixture=runs",
+    tabs: ["Overview", "Risk and limits"],
+    phoneTabs: ["Map"],
   },
 };
 
@@ -169,7 +200,6 @@ const NOT_YET = [
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
-  "sepolia/polaris/[market]/[id]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",
   "sepolia/polaris/stability-pool/[market]/[id]",
@@ -255,7 +285,14 @@ const drawnFrom = (src) =>
     if (!from) return [];
     return [...names.matchAll(/\b[A-Z]\w*/g)].filter(([n]) => new RegExp(`<${n}\\b`).test(src)).map(([n]) => [n, from]);
   });
+const traced = read("next.config.ts");
 for (const [route, { file, component }] of Object.entries(MOVED)) {
+  // A preview's function holds the fixture only where next.config.ts traces it.
+  if (!new RegExp(`"/${route.replace(/[[\]]/g, "\\$&")}": \\[\\s*"\\./scripts/fixtures/`).test(traced))
+    fail(
+      route,
+      "its fixture is not in next.config.ts's outputFileTracingIncludes, so `?fixture=` is a 404 on a preview.",
+    );
   const src = routeSource(route);
   const page = read(file);
   if (!src.includes(`<${component}`)) fail(route, `does not draw ${component}.`);
@@ -313,7 +350,8 @@ async function draw() {
   const base = process.env.BASE ?? "http://localhost:3000";
   const browser = await chromium.launch();
   const jobs = Object.entries(MOVED).flatMap(([route, m]) => [390, 768, 1440].map((width) => ({ route, width, ...m })));
-  for (const { route, width, fixture } of jobs) {
+  for (const { route, width, fixture, tabs: always, phoneTabs = [] } of jobs) {
+    const tabs = width < 768 ? [...always, ...phoneTabs] : always;
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -328,12 +366,14 @@ async function draw() {
       .waitForSelector("[data-position-page] [data-pane-at]", { timeout: 20_000 })
       .catch(() => null);
     if (!placed) fail(at, "no row is the page's place.");
-    const { over, tabs } = await page.evaluate(() => ({
-      over: document.documentElement.scrollWidth - innerWidth,
-      tabs: document.querySelectorAll("[data-event-pane] [role=tab]").length,
-    }));
+    // The tabs settle once the reading's figures are drawn.
+    const drawn = () =>
+      [...document.querySelectorAll("[data-event-pane] [role=tab]")].map((t) => t.textContent.trim()).join(", ");
+    await page
+      .waitForFunction(`(${drawn})() === ${JSON.stringify(tabs.join(", "))}`, null, { timeout: 10_000 })
+      .catch(async () => fail(at, `tabs [${await page.evaluate(drawn)}], not [${tabs.join(", ")}].`));
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (over > 0) fail(at, `scrolls ${over}px sideways.`);
-    if (tabs < 3) fail(at, `${tabs} tabs.`);
     for (const e of errors) fail(at, e);
     await page.close();
   }

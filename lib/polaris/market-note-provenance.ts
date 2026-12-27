@@ -51,12 +51,12 @@ const rateLeafNote = (note: RateStepNote, which: "earlier" | "later"): string =>
   const observed = observedOf(note, which);
   const clause = touchClause(pointOf(note, which));
   if (!observed) {
-    return `${clause} — the cdpManager's last PrimaryRateSet at or before this touch's block, newPrimaryRate ÷ 1e18`;
+    return `${clause} — the cdpManager's last PrimaryRateSet at or before this event's block, newPrimaryRate ÷ 1e18`;
   }
   return (
     `${clause} — the cdpManager's PrimaryRateSet at block ${observed.block} (tx ${shortHex(observed.txHash)}, log ` +
     `${observed.logIndex}), newPrimaryRate ÷ 1e18, fired by ${shortHex(observed.txFrom)} — a PSM user, unrelated ` +
-    `to this position — inside that PSM mint or redemption, never inside a position touch`
+    `to this position — inside that PSM mint or redemption, never inside a position event`
   );
 };
 
@@ -83,22 +83,22 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
   const summaryBase = note.live
     ? part === "rate"
       ? `The ${pair} at each end of the stretch — the earlier one is its last PrimaryRateSet at or before this position's ` +
-        `own last touch, the same as-of figure already on that touch's row; the later one is the cdpManager's own ` +
+        `own last event, the same as-of figure already on that event's row; the later one is the cdpManager's own ` +
         `rate read live, at the chain head. Algorithmic: the market sets it on the PSM's mints and redemptions, ` +
         `never chosen by the holder. Nothing between the two is drawn, because this position has transacted nothing ` +
-        `since its own last touch. A live note is left out where the rate moved under 0.005 percentage points.`
-      : `How far the ${pair} has moved since this position's own last touch — its own as-of figure against the ` +
+        `since its own last event. A live note is left out where the rate moved under 0.005 percentage points.`
+      : `How far the ${pair} has moved since this position's own last event — its own as-of figure against the ` +
         `cdpManager's rate read live just now. It is the move in the rate alone: nothing about this position's own ` +
         `debt or collateral enters it.`
     : part === "rate"
-      ? `The ${pair} at each end of the stretch — its last PrimaryRateSet at or before this position's own two touches, ` +
-        `the same as-of figure already on each touch's own row. Algorithmic: the market sets it on the PSM's mints ` +
+      ? `The ${pair} at each end of the stretch — its last PrimaryRateSet at or before this position's own two events, ` +
+        `the same as-of figure already on each event's own row. Algorithmic: the market sets it on the PSM's mints ` +
         `and redemptions, never chosen by the holder — the wallet that fired either log did nothing to this position. ` +
         `The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log. Nothing between the two ` +
-        `touches is drawn, because this position transacted nothing between them. A stretch is stated ` +
+        `events is drawn, because this position transacted nothing between them. A stretch is stated ` +
         `where the rate moved at least one percentage point.`
       : `How far the ${pair} moved across the stretch — the later reading against the earlier one, both the ` +
-        `as-of figure already on this position's own two touches. It is the move in the rate alone: nothing about ` +
+        `as-of figure already on this position's own two events. It is the move in the rate alone: nothing about ` +
         `this position's own debt or collateral enters it.`;
   // A merged note's every face says so: the two ends are two touches with more
   // of this CDP's own touches between them, and the receipt names each stretch
@@ -106,7 +106,7 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
   const merged =
     note.members && note.members.length > 1
       ? ` This note states ${note.members.length.toLocaleString("en-US")} consecutive stretches that all moved the ` +
-        `rate the same way as one, running from the first's earlier touch to the last's later one — ` +
+        `rate the same way as one, running from the first's earlier event to the last's later one — ` +
         `${memberStretches(note)}.`
       : "";
   const summary = `${summaryBase}${merged}`;
@@ -117,7 +117,7 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
     ...contractOf(note),
     via: note.live
       ? "the position's own last PrimaryRateSet as-of figure · cdpManager.getInterestRate() at read time"
-      : "PrimaryRateSet · newPrimaryRate ÷ 1e18, as-of each touch's block",
+      : "PrimaryRateSet · newPrimaryRate ÷ 1e18, as-of each event's block",
     ...(part === "delta" ? { formula: "(rate after − rate before) × 100" } : {}),
     verify: {
       kind: "recompute",
@@ -136,8 +136,8 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
         kind: "chain",
         pclass: "emitted",
         note: note.live
-          ? `this position's own last touch (${note.from.block}) and the block the live read answered at (${note.to.block})`
-          : `this position's own two touches — ${note.from.block} and ${note.to.block}`,
+          ? `this position's own last event (${note.from.block}) and the block the live read answered at (${note.to.block})`
+          : `this position's own two events — ${note.from.block} and ${note.to.block}`,
       },
     ],
   };
@@ -168,16 +168,16 @@ const stepsProv = (note: RateStepNote): Provenance => ({
   summary:
     `How many of this position's own stretches this note states as one. Each of them moved the ${note.marketSymbol} ` +
     `market's primary rate at least a percentage point the same way, one after another, so they are one run: the ` +
-    `note runs from the first stretch's earlier touch to the last stretch's later one, and the rate it states is ` +
+    `note runs from the first stretch's earlier event to the last stretch's later one, and the rate it states is ` +
     `the rate at those two ends. A stretch that moved the rate the other way ends the run and begins the next ` +
     `note; a move too small to be stated at all never breaks one. The steps themselves are listed below.`,
   ...contractOf(note),
-  via: "consecutive same-direction stretches between this position's own touches",
+  via: "consecutive same-direction stretches between this position's own events",
   formula: "one note per run of stretches whose move shares a sign",
   verify: {
     kind: "recompute",
     text:
-      `Read this position's own touches in block order, take the primary rate on each, and mark every consecutive pair ` +
+      `Read this position's own events in block order, take the primary rate on each, and mark every consecutive pair ` +
       `whose rate moved at least one percentage point; the ${note.steps ?? 0} marked pairs listed below run ` +
       `${note.deltaPp < 0 ? "down" : "up"} without interruption, and this note is that run.`,
   },
@@ -194,7 +194,7 @@ const stepsProv = (note: RateStepNote): Provenance => ({
       value: memberStretches(note) || undefined,
       kind: "chain",
       pclass: "emitted",
-      note: "each stretch's own two touches and the rate in force at each",
+      note: "each stretch's own two events and the rate in force at each",
     },
   ],
 });
@@ -213,19 +213,19 @@ const setsProv = (note: RateStepNote): Provenance => {
     kind: "derived",
     pclass: "indexed",
     summary:
-      `How many times the ${note.marketSymbol} market reset its primary rate between the position's two touches — the ` +
+      `How many times the ${note.marketSymbol} market reset its primary rate between the position's two events — the ` +
       `difference of each observed PrimaryRateSet's own ordinal (the count of the market's PrimaryRateSet rows at ` +
       `or before it, rails-server's per-row join). Nothing about any of those resets is drawn on this page; only ` +
       `the count is stated.`,
     ...contractOf(note),
-    via: "ordinal(PrimaryRateSet at the later touch) − ordinal(PrimaryRateSet at the earlier touch)",
+    via: "ordinal(PrimaryRateSet at the later event) − ordinal(PrimaryRateSet at the earlier event)",
     formula: "to.ordinal − from.ordinal",
     verify: {
       kind: "recompute",
       text:
         from && to
           ? `Count the cdpManager's PrimaryRateSet logs strictly after block ${from.block} log ${from.logIndex} and at or before block ${to.block} log ${to.logIndex} — the count is this figure.`
-          : `Count the cdpManager's PrimaryRateSet logs between the rate observed at each of this position's two touches.`,
+          : `Count the cdpManager's PrimaryRateSet logs between the rate observed at each of this position's two events.`,
     },
     inputs: [
       {
@@ -256,21 +256,21 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   summary: note.live
-    ? `The time since the earlier touch — the chain head's own timestamp at read time less the block header of ` +
-      `this position's last touch. It grows on every reload.`
-    : `The time between the two touches — the later block's timestamp less the earlier's, both read from the ` +
-      `headers of the blocks this position's two touches sit in. It bounds ` +
+    ? `The time since the earlier event — the chain head's own timestamp at read time less the block header of ` +
+      `this position's last event. It grows on every reload.`
+    : `The time between the two events — the later block's timestamp less the earlier's, both read from the ` +
+      `headers of the blocks this position's two events sit in. It bounds ` +
       `when the rate moved and says nothing about where inside the stretch it did.`,
   ...contractOf(note),
   via: note.live
     ? "this position's own block header · the chain head's timestamp at read time"
-    : "block headers · timestamp at each touch",
+    : "block headers · timestamp at each event",
   formula: "timestamp after − timestamp before",
   verify: {
     kind: "recompute",
     text: note.live
-      ? `Open this position's own last touch on this page for block ${note.from.block}'s timestamp, and read the chain head's at read time; subtract the two.`
-      : `Open each block on the chain's explorer — ${note.from.block} and ${note.to.block} — and subtract the two timestamps; or read the two touches' own dates on this page.`,
+      ? `Open this position's own last event on this page for block ${note.from.block}'s timestamp, and read the chain head's at read time; subtract the two.`
+      : `Open each block on the chain's explorer — ${note.from.block} and ${note.to.block} — and subtract the two timestamps; or read the two events' own dates on this page.`,
   },
   inputs: [
     {
@@ -297,15 +297,15 @@ export const rateStepInterestProv = (note: RateStepNote, part: "debt" | "before"
   const rate = part === "after" ? note.to.value : note.from.value;
   const summary =
     part === "debt"
-      ? `${note.marketSymbol} of debt this position recorded at the earlier touch (block ${note.from.block}) — the ` +
-        `same \`_newDebt\` that touch's own row states. Held fixed across the stretch: the interest figures beside ` +
+      ? `${note.marketSymbol} of debt this position recorded at the earlier event (block ${note.from.block}) — the ` +
+        `same \`_newDebt\` that event's own row states. Held fixed across the stretch: the interest figures beside ` +
         `it move only the rate.`
       : `The yearly interest this position's debt at block ${note.from.block} would cost at the ${part === "before" ? "earlier" : "later"} ` +
         `rate (${pct(rate)} per year) — debt × rate. The chain never stated this figure: it holds the earlier ` +
-        `touch's own debt fixed and moves only the rate; interest actually charged is whatever ${
+        `event's own debt fixed and moves only the rate; interest actually charged is whatever ${
           part === "after" && note.live
-            ? "this position's own next touch will eventually state on its own `_accruedInterest` leg, once it happens"
-            : "the position's own next touch states on its own `_accruedInterest` leg"
+            ? "this position's own next event will eventually state on its own `_accruedInterest` leg, once it happens"
+            : "the position's own next event states on its own `_accruedInterest` leg"
         }.`;
   const derived = part !== "debt";
   return {
@@ -320,8 +320,8 @@ export const rateStepInterestProv = (note: RateStepNote, part: "debt" | "before"
       kind: "recompute",
       text:
         part === "debt"
-          ? `Open this position's own touch at block ${note.from.block} on this page: the debt it states is the figure the interest leaves are built from.`
-          : `Take the debt this position's touch at block ${note.from.block} states, multiply by ${pct(rate)}. The chain never asked this question; the position's own next touch is what actually happened.`,
+          ? `Open this position's own event at block ${note.from.block} on this page: the debt it states is the figure the interest leaves are built from.`
+          : `Take the debt this position's event at block ${note.from.block} states, multiply by ${pct(rate)}. The chain never asked this question; the position's own next event is what actually happened.`,
     },
     inputs: [
       {

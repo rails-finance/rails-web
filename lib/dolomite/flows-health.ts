@@ -130,7 +130,7 @@ export interface DolomiteRiskLog {
   }[];
 }
 
-/** "17.65 %", "6.25 %", "0 %". */
+/** "17.65%", "6.25%", "0%". */
 const riskPct = (fraction: number) => {
   const p = Math.round(fraction * 1e4) / 100;
   return pctWords(p, Number.isInteger(p) ? 0 : 2);

@@ -23,7 +23,7 @@ export const openBookProv = (what: "coll" | "debt", market: PolarisMarket): Prov
   pclass: "indexed",
   summary:
     what === "coll"
-      ? "pETH held by the open positions as the ledger last wrote it — the sum of every open position's last CDPUpdated `_newColl`. The chain's own getTotalColl beside it includes the pending legs the next touches will write in, so the two differ by exactly those."
+      ? "pETH held by the open positions as the ledger last wrote it — the sum of every open position's last CDPUpdated `_newColl`. The chain's own getTotalColl beside it includes the pending legs the next events will write in, so the two differ by exactly those."
       : `${POLARIS_MARKET_CONFIG[market].stable.symbol} owed by the open positions as the ledger last wrote it — the sum of every open position's last CDPUpdated \`_newDebt\`. The chain's getTotalDebt beside it is the manager's own accounting of the same book.`,
   contract: { name: "Rails index · polaris positions" },
   via: `${BOOK_VIA} · Σ last ${what === "coll" ? "_newColl" : "_newDebt"} over status=open`,

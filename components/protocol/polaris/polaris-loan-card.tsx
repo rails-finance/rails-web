@@ -176,7 +176,7 @@ export function polarisLoanSlots({
             id: "debt",
             label: "Debt",
             labelTip: atTouch
-              ? "As of the last touch. Fees accrued since are left out."
+              ? "As of the last event. Fees accrued since are left out."
               : "At the deployment's latest fee index. Fees accrued since that log are left out.",
             labelTipOnListing: true,
             value: prov(atTouch ? "debtAtTouch" : "debtAtIndex", <RawFigure raw={debt} symbol={W.symbol} approx />),

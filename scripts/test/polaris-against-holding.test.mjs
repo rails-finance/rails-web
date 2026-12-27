@@ -47,6 +47,7 @@ const { polarisAgainstHolding, isAgainstHoldingNone, againstHoldingText } = awai
 );
 const { polarisSinceLastTouch } = await import(ROOT + "lib/polaris/since-last-touch.ts");
 const { polarisPositionToMarkdown } = await import(ROOT + "lib/polaris/position-to-markdown.ts");
+const { againstHoldingProv } = await import(ROOT + "lib/polaris/live-provenance.ts");
 const { polarisEquityAtFeed, polarisDebtOwed } = await import(ROOT + "lib/polaris/economics.ts");
 
 const T0 = 1_760_000_000;
@@ -153,6 +154,64 @@ test("a liquidation's surplus counts as withdrawn, claimed or still to claim", (
   close(claimed.gain, -2.0375);
   close(owed.gain, -2.0375);
   assert.equal(claimed.closed, true);
+});
+
+test("a surplus whose claim was not read says so in the export and the receipt, and counts the same", () => {
+  const claim = { block: 900, timestamp: T0 + 9e5, txHash: "0x1", from: "0x2", amount: "0.5", amountRaw: "5" };
+  const credit = { owner: "0x2", credit: "0.5", creditRaw: "5", creditBlock: 200 };
+  const evs = (surplus) => [
+    row(1, "open", { collChange: 10, debtChange: 15000, newColl: 10, newDebt: 15000 }),
+    row(2, "liquidate", { collChange: -10, debtChange: -15000, collSurplus: 0.5, surplus }),
+  ];
+  const chain = head(evs(undefined)[0], { isOpen: false, entireColl: 0, entireDebt: 0 });
+  const cases = [
+    // No answer at all, and a pool read that stops before the liquidation.
+    [undefined, "claim not read, counted as held", "surplus, claim not read"],
+    [
+      { ...credit, scannedToBlock: 150, read: false, claim: null },
+      "claim not read, counted as held",
+      "surplus, claim not read",
+    ],
+    [
+      { ...credit, scannedToBlock: 1000, read: true, claim: null },
+      "still to claim, counted as held",
+      "surplus to claim",
+    ],
+    [{ ...credit, scannedToBlock: 1000, read: true, claim }, "claimed", "surplus claimed"],
+  ];
+  for (const [surplus, words, label] of cases) {
+    const events = evs(surplus);
+    const r = polarisAgainstHolding(events, chain);
+    close(r.gain, -2.0375);
+    const rows = againstHoldingProv(r, "usdp").inputs.filter((i) => i.label.startsWith("surplus"));
+    assert.deepEqual(
+      rows.map((i) => [i.label, i.value]),
+      [[label, "0.5"]],
+    );
+    const md = polarisPositionToMarkdown({
+      view: {
+        market: "usdp",
+        cdpId: "8",
+        stableSymbol: "USDp",
+        status: "liquidated",
+        coll: 0,
+        debt: 0,
+        collUsd: null,
+        icr: null,
+      },
+      chain: {
+        ...chain,
+        interestRate: 0,
+        primaryRate: 0,
+        secondaryRate: 0,
+        reserveToDebtRatio: 1,
+        defensiveMode: false,
+      },
+      events,
+      generatedAt: new Date(Date.UTC(2026, 10, 17)),
+    });
+    assert.ok(md.includes(`- **Liquidation surplus:** 0.5 pETH (${words})`), md.match(/.*Liquidation surplus.*/)?.[0]);
+  }
 });
 
 test("a closed position needs only the feed: nothing held or owed now", () => {
@@ -424,7 +483,7 @@ test("a debt below zero is owed to the holder: the Debt line says Owed and the a
     events: evs,
     generatedAt: new Date(Date.UTC(2026, 10, 17)),
   });
-  assert.match(md, /- \*\*Debt:\*\* Owed 0\.7109 USDp \(below zero: the next touch mints it to the holder\)/);
+  assert.match(md, /- \*\*Debt:\*\* Owed 0\.7109 USDp \(below zero: the next event mints it to the holder\)/);
   assert.doesNotMatch(md, /- \*\*Debt:\*\* none/);
 });
 

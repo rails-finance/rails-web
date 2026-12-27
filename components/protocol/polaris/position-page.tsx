@@ -1,0 +1,263 @@
+"use client";
+
+// A Polaris CDP on the shared position page
+// (components/shared/position-page/position-page.tsx). The route names it by
+// market and number, as a number is only unique within its market.
+
+import { useMemo } from "react";
+import { useParams } from "next/navigation";
+import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
+import { IndexNotice } from "@/components/shared/index-notice";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { DetailMenu } from "@/components/shared/position-card";
+import {
+  PositionEventPage,
+  PositionPage,
+  type PositionTimeline,
+} from "@/components/shared/position-page/position-page";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
+import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
+import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
+import { polarisExports } from "@/components/protocol/polaris/polaris-export-menu";
+import { PolarisFirstView } from "@/components/protocol/polaris/polaris-first-view";
+import { PolarisFlowsNote, polarisFlowsContent } from "@/components/protocol/polaris/polaris-flows-note";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+import { CdpMenuRows, polarisOwnerWrap } from "@/components/protocol/polaris/polaris-position-card";
+import { PolarisPositionNotice } from "@/components/protocol/polaris/polaris-position-notice";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
+import { usePolarisReadAfter } from "@/components/protocol/polaris/read-after";
+import { usePolarisCdp, type PolarisCdpSeed } from "@/hooks/usePolarisCdp";
+import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
+import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
+import { polarisPsmOutcome } from "@/lib/polaris/economics-explanation";
+import { polarisExplorer } from "@/lib/polaris/explorer";
+import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
+import { POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { shownComposedPrice } from "@/lib/shared/shown-usd";
+import { isPolarisEvent, type PolarisContext } from "@/lib/shared/types/event-shape";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "a page's parts: its figures render inside the overview, the notice, the panes and the timeline's cards, which hold the receipts scopes";
+
+const ETH_USD_LABEL = "ETH/USD: the protocol's medianiser";
+const CURVE = {
+  symbol: PETH.symbol,
+  address: PETH.address,
+  unit: "ETH",
+  label: `${PETH.symbol}, bonding curve, native`,
+  // "2.84 ETH" alone reads as a gas price: the trigger names the token.
+  triggerLabel: PETH.symbol,
+};
+
+/** The market's prices at the live read: pETH on the bonding curve in ETH and
+ *  in dollars, ETH, and the stablecoin at its face. */
+function pricesNow(chain: PolarisChainResponse | null, market: PolarisMarket): LatestPriceAsset[] {
+  if (!chain?.price) return [];
+  const { stable } = POLARIS_MARKET_CONFIG[market];
+  const { curve, ethUsd, xauUsd, ethState, xauState } = chain.price;
+  const { blockNumber } = chain;
+  const stableUsd = market === "usdp" ? 1 : xauUsd;
+  return [
+    { ...CURVE, price: curve, info: liveCurvePriceProv(false, blockNumber) },
+    { symbol: PETH.symbol, address: PETH.address, price: shownComposedPrice(curve, ethUsd) },
+    ...(ethUsd > 0
+      ? [
+          {
+            symbol: "ETH",
+            price: ethUsd,
+            label: ethState === "fallback" ? "ETH/USD: the medianiser's last accepted price" : ETH_USD_LABEL,
+            info: liveMedianiserProv("eth", false, blockNumber, ethState),
+          },
+        ]
+      : []),
+    ...(stableUsd != null
+      ? [
+          {
+            symbol: stable.symbol,
+            address: stable.address,
+            price: stableUsd,
+            ...(market === "goldp" && xauState === "fallback"
+              ? {
+                  label: `${stable.symbol}/USD: ${POLARIS_XAU_FALLBACK}`,
+                  info: liveMedianiserProv("xau", false, blockNumber, "fallback"),
+                }
+              : {}),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** The same prices at a closed CDP's last event, where they were read. */
+function pricesThen(ctx: PolarisContext, block: number): LatestPriceAsset[] | undefined {
+  const p = ctx.priceAtBlock;
+  if (p?.curve == null || !(p.curve > 0)) return undefined;
+  const { stable } = POLARIS_MARKET_CONFIG[ctx.market];
+  const stableUsd = ctx.market === "usdp" ? 1 : p.xauUsd;
+  return [
+    { ...CURVE, price: p.curve, info: curvePriceAtBlockProv(block) },
+    ...(p.ethUsd != null && p.ethUsd > 0
+      ? [
+          { symbol: PETH.symbol, address: PETH.address, price: p.curve * p.ethUsd },
+          { symbol: "ETH", price: p.ethUsd, label: ETH_USD_LABEL },
+        ]
+      : []),
+    ...(stableUsd != null ? [{ symbol: stable.symbol, address: stable.address, price: stableUsd }] : []),
+  ];
+}
+
+export function PolarisPositionPage(seed: PolarisCdpSeed) {
+  const { market, cdpId } = seed;
+  const t = usePolarisCdp(seed);
+  const { view, chain, chainSettled, events, stable, flows } = t;
+  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const closed = view != null && view.status !== "open";
+  const after = usePolarisReadAfter(flows.timeline?.unit?.scale);
+
+  const assets = useMemo(() => pricesNow(chain, market), [chain, market]);
+  const closing = useMemo(
+    () => (closed ? closingPricesAt(events, (row) => pricesThen(row.context.data, row.blockNumber)) : undefined),
+    [closed, events],
+  );
+  // The history's ends: a CDP's number is minted once, so a closed one has one
+  // life.
+  const span = useMemo(() => {
+    const own = events.filter((e) => e.context.data.eventType !== "transfer").map((e) => e.timestamp);
+    return own.length > 0 ? { from: Math.min(...own), to: Math.max(...own) } : null;
+  }, [events]);
+
+  const named = { market: stable, noun: POSITION_NOUN.polaris, id: cdpId };
+  const wallet = view?.owner ?? null;
+  const heading = (
+    <DetailTopRow
+      session="polaris"
+      wallet={wallet}
+      owner={{
+        wallet,
+        pending: t.loading,
+        wrap: view ? polarisOwnerWrap(view) : undefined,
+        menuItems: polarisOwnerMenuItems(wallet),
+        trail: polarisTrail(wallet),
+        position: named,
+      }}
+      assets={assets}
+      closed={closed}
+      closing={closing}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  if (t.loading)
+    return (
+      <div className="space-y-6 py-8">
+        {heading}
+        <PositionLoading />
+      </div>
+    );
+
+  const timeline: PositionTimeline = {
+    loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
+    emptyLabel: t.indexPending ? <IndexNotice className="" onRetry={t.retry} /> : undefined,
+    persistKeyPrefix: "polaris",
+    closed: view ? closed : undefined,
+    tl: t.tl,
+    runs: t.runs,
+    notes: t.notes,
+    liveNotes: t.liveNotes,
+    liveNotesPending: view?.status === "open" && !chainSettled,
+    liveWindow: { none: "The latest reading states what changed since the last event.", standard: "S106" },
+    eventPage: (slot) =>
+      polarisExplorer.eventPage({
+        ...slot,
+        market,
+        cdpId,
+        holder: t.summary?.owner ?? wallet,
+        lastHolder: closed && t.changedHands,
+      }),
+    renderCard: (event, meta) =>
+      isPolarisEvent(event) ? (
+        <PolarisEventCard
+          event={event}
+          eventNumber={meta.eventNumber}
+          isLast={meta.isLast}
+          previousEvent={t.previousById.get(event.id)}
+          holder={t.holders.get(event.id)}
+        />
+      ) : null,
+  };
+  const focus = flows.read !== "failed" ? flows.focus : null;
+  if (onEventPage) return <PositionEventPage heading={heading} timeline={timeline} around={null} focus={focus} />;
+
+  const menu = view && (
+    <DetailMenu
+      pill={{ noun: named.noun }}
+      menu={{
+        leading: (close) => <CdpMenuRows v={view} close={close} />,
+        exports: polarisExports({
+          view,
+          chain,
+          livePending: !chainSettled,
+          events,
+          notes: t.notes,
+          liveNotes: t.liveNotes,
+          csvFilename: `polaris-${market}-${cdpId}-activity.csv`,
+        }),
+      }}
+      identityText={() => positionTitle("Polaris", named)}
+      name={positionName(named).text}
+    />
+  );
+
+  return (
+    <PositionPage
+      heading={heading}
+      figureTabs={FIGURE_PARTS}
+      overview={
+        view ? (
+          <PolarisFirstView
+            v={view}
+            chain={chain}
+            chainSettled={chainSettled}
+            lifetime={t.lifetime}
+            againstHolding={t.againstHolding}
+            since={t.sinceTouch}
+            span={span}
+            priceAssets={closing?.assets ?? (closed ? [] : assets)}
+            {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
+            menu={menu}
+          />
+        ) : (
+          <PositionsLegSlot status="failed" onRetry={t.retry} />
+        )
+      }
+      notice={view && <PolarisPositionNotice v={view} chain={chain} chainSettled={chainSettled} late={t.late} />}
+      focus={focus}
+      map={{ off: "Polaris's map is the holder's, on a page of its own.", standard: "S280" }}
+      activity={{ off: "The market's trades a day are not read yet.", standard: "S87" }}
+      flows={
+        view
+          ? {
+              read: flows.read,
+              timeline: flows.timeline,
+              over: () => undefined,
+              after,
+              explanation: (
+                <div className="space-y-2 text-sm text-ink-body">
+                  <PolarisFlowsNote facts={flows.facts} stable={stable} />
+                </div>
+              ),
+              learnMore: polarisFlowsContent(stable),
+              outcome: t.lifetime ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt) : undefined,
+              againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
+            }
+          : undefined
+      }
+      around={null}
+      timeline={timeline}
+    />
+  );
+}

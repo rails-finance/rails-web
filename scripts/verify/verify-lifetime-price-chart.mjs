@@ -277,7 +277,7 @@ const PAGES = [
     answer: "/api/aave-v3/flows",
     health: true,
     // Step 8: the PoolConfigurator's threshold changes on held reserves.
-    changes: { day: 19997, name: "LINK liquidation threshold", from: "68 %", to: "71 %", block: 20870218 },
+    changes: { day: 19997, name: "LINK liquidation threshold", from: "68%", to: "71%", block: 20870218 },
   },
   // An e-mode life across twelve category threshold changes, each read at
   // its block (closed 28 Nov 2025).
@@ -290,8 +290,8 @@ const PAGES = [
     changes: {
       day: 20348,
       name: "E-Mode “PT-USDe USDe Nov 2025” liquidation threshold",
-      from: "91.50 %",
-      to: "92 %",
+      from: "91.50%",
+      to: "92%",
       block: 23382225,
     },
   },
@@ -324,7 +324,7 @@ const PAGES = [
     path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
     answer: "/api/spark/flows",
     query: "wallet=0x1601843c5e9bc251a3272907010afa41fa18347e",
-    changes: { day: 20325, name: "WETH liquidation threshold", from: "83 %", to: "86 %", block: 23218581 },
+    changes: { day: 20325, name: "WETH liquidation threshold", from: "83%", to: "86%", block: 23218581 },
   },
   {
     id: "spark 0x070b",
@@ -333,7 +333,7 @@ const PAGES = [
     query: "wallet=0x070b8d1f8b63eba95db31c8e85ba536b3474b113",
     health: true,
     timeline: "/api/spark/timeline?wallet=0x070b8d1f8b63eba95db31c8e85ba536b3474b113",
-    changes: { day: 20325, name: "wstETH liquidation threshold", from: "80 %", to: "84 %", block: 23218581 },
+    changes: { day: 20325, name: "wstETH liquidation threshold", from: "80%", to: "84%", block: 23218581 },
   },
   // Closed 3 Oct 2025, the 25 Aug 2025 changes read at their block.
   {
@@ -343,7 +343,7 @@ const PAGES = [
     lwOnly: true,
     health: true,
     timeline: "/api/spark/timeline?wallet=0xd9147bd9e9466036bc2897747bce3c9e13463090",
-    changes: { day: 20325, name: "cbBTC liquidation threshold", from: "75 %", to: "82 %", block: 23218581 },
+    changes: { day: 20325, name: "cbBTC liquidation threshold", from: "75%", to: "82%", block: 23218581 },
   },
   // In e-mode on wstETH: the reserve's change is drawn and moves nothing.
   {
@@ -352,7 +352,7 @@ const PAGES = [
     lwOnly: true,
     health: true,
     timeline: "/api/spark/timeline?wallet=0xb3ca090080db699aaf8f1b9a9a50de5d9e6c4cc1",
-    changes: { day: 20325, name: "wstETH liquidation threshold", from: "80 %", to: "84 %", block: 23218581 },
+    changes: { day: 20325, name: "wstETH liquidation threshold", from: "80%", to: "84%", block: 23218581 },
   },
   {
     id: "aave-v4 main 0x7eac",
@@ -396,7 +396,7 @@ const PAGES = [
     lwOnly: true,
     health: true,
     timeline: "/api/chain/aave-v3-base/timeline?wallet=0x0768d604c7df2571a83402e39a1cabbe25d89cc9",
-    changes: { day: 19997, name: "wstETH liquidation threshold", from: "76 %", to: "79 %", block: 20495692 },
+    changes: { day: 19997, name: "wstETH liquidation threshold", from: "76%", to: "79%", block: 20495692 },
   },
   {
     id: "seamless 0x8182",
@@ -404,7 +404,7 @@ const PAGES = [
     lwOnly: true,
     health: true,
     timeline: "/api/chain/seamless/timeline?wallet=0x818214d3494fbc4be4f450c50677e55987804206",
-    changes: { day: 20062, name: "cbETH liquidation threshold", from: "72 %", to: "79 %", block: 23320114 },
+    changes: { day: 20062, name: "cbETH liquidation threshold", from: "72%", to: "79%", block: 23320114 },
   },
   {
     id: "seamless 0x004e (closed)",
@@ -415,7 +415,7 @@ const PAGES = [
     lwOnly: true,
     health: true,
     timeline: "/api/chain/seamless/timeline?wallet=0x004ec6d1aee69c292e2598be595d7e71005975d4",
-    changes: { day: 20062, name: "WETH liquidation threshold", from: "80 %", to: "83 %", block: 23320114 },
+    changes: { day: 20062, name: "WETH liquidation threshold", from: "80%", to: "83%", block: 23320114 },
   },
   // Step 4d: one position per family on the chart's checks alone.
   // Step 5 (the health view on Moonwell, Compound V3 and Compound V2): each
@@ -438,7 +438,7 @@ const PAGES = [
   },
   {
     id: "moonwell-base 0x98b8",
-    changes: { day: 20206, name: "cbBTC collateral factor", from: "81 %", to: "85 %", block: 29545911 },
+    changes: { day: 20206, name: "cbBTC collateral factor", from: "81%", to: "85%", block: 29545911 },
     path: "/base/moonwell/0x98b8d0621c1a79dcfc5a65d01abf9cfdd46aeb7a",
     lwOnly: true,
     health: true,
@@ -456,7 +456,7 @@ const PAGES = [
   // ten times from its price, so none is drawn.
   {
     id: "moonwell-base 0x2d7a",
-    changes: { day: 20702, name: "tBTC collateral factor", from: "80 %", to: "64 %", block: 50935342 },
+    changes: { day: 20702, name: "tBTC collateral factor", from: "80%", to: "64%", block: 50935342 },
     path: "/base/moonwell/0x2d7a6b617f11b6755bfd3ab79f1d7cb963ff9e9c",
     lwOnly: true,
     health: true,
@@ -525,7 +525,7 @@ const PAGES = [
   },
   {
     id: "compound-v2 0x6217",
-    changes: { day: 19430, name: "WBTC collateral factor", from: "70 %", to: "60 %", block: 16826903 },
+    changes: { day: 19430, name: "WBTC collateral factor", from: "70%", to: "60%", block: 16826903 },
     path: "/ethereum/compound-v2/0x6217c008da6ea46b6db500695287d77d03f79a42",
     lineShare: true,
     lwOnly: true,
@@ -539,7 +539,7 @@ const PAGES = [
   // Liquidated once, two collaterals in reach of a level (0x6217's are not).
   {
     id: "compound-v2 0xb074",
-    changes: { day: 19948, name: "USDC collateral factor", from: "85.50 %", to: "84.50 %", block: 20519734 },
+    changes: { day: 19948, name: "USDC collateral factor", from: "85.50%", to: "84.50%", block: 20519734 },
     path: "/ethereum/compound-v2/0xb07421eecdb730794b3a7e76e54e7683c3687d8b",
     lineShare: true,
     lwOnly: true,
@@ -571,7 +571,7 @@ const PAGES = [
     health: true,
     healthView: COMET_HEALTH,
     timeline: "/api/compound/timeline?wallet=0x072fc633b8546af8e2a242b36697267835734076&market=usdc&limit=1000",
-    changes: { day: 20306, name: "wstETH liquidation collateral factor", from: "87 %", to: "85 %", block: 23084176 },
+    changes: { day: 20306, name: "wstETH liquidation collateral factor", from: "87%", to: "85%", block: 23084176 },
   },
   {
     id: "compound-v3 usdc 0x7829 (closed)",
@@ -580,8 +580,8 @@ const PAGES = [
     changes: {
       day: 20306,
       name: "wstETH liquidation collateral factor",
-      from: "87 %",
-      to: "85 %",
+      from: "87%",
+      to: "85%",
       block: 23084176,
       outside: 20407,
     },
@@ -590,7 +590,7 @@ const PAGES = [
     id: "compound-v3-base usdbc 0xb4f7",
     path: "/base/compound-v3/usdbc/0xb4f73453748396bf3a1c99b860d9932477807fa4",
     lwOnly: true,
-    changes: { day: 20014, name: "WETH liquidation collateral factor", from: "84 %", to: "74 %", block: 21219146 },
+    changes: { day: 20014, name: "WETH liquidation collateral factor", from: "84%", to: "74%", block: 21219146 },
   },
   {
     id: "compound-v3-arbitrum usdc 0x6ed2",
@@ -599,7 +599,7 @@ const PAGES = [
     health: true,
     healthView: COMET_HEALTH,
     timeline: "/api/chain/compound-arbitrum/timeline?wallet=0x6ed20ad6824302825bc92573f65c286f27e75a4e",
-    changes: { day: 20194, name: "WETH liquidation collateral factor", from: "90 %", to: "88 %", block: 326916536 },
+    changes: { day: 20194, name: "WETH liquidation collateral factor", from: "90%", to: "88%", block: 326916536 },
   },
   {
     id: "compound-v2 0x0f8e (closed, no change)",
@@ -611,13 +611,13 @@ const PAGES = [
     id: "moonwell-base 0x54ec (closed)",
     path: "/base/moonwell/0x54ecb3397b0bf31cb0b81eb2444e2a7b32507d8b",
     lwOnly: true,
-    changes: { day: 20403, name: "tBTC collateral factor", from: "85 %", to: "84 %", block: 38046922 },
+    changes: { day: 20403, name: "tBTC collateral factor", from: "85%", to: "84%", block: 38046922 },
   },
   // Step 5 (the health view in the card's terms on MakerDAO and Fluid):
   // each page opens on the card's ratio against its line (`ratio`), today's
   // ratio, line and level the card's, the line at the first day the ilk
   // read's (Maker) or the one in force at the first event (Fluid), no day dotted,
-  // and the how-to-read naming the source. Maker 2028 (ETH-A, 150 % → 145 %
+  // and the how-to-read naming the source. Maker 2028 (ETH-A, 150% → 145 %
   // in its life), 31489 (WBTC-A, liquidated 5 Jun 2026); Fluid 6 and 8538
   // (liquidated in part, open).
   {
@@ -625,7 +625,7 @@ const PAGES = [
     path: "/ethereum/makerdao/2028",
     lwOnly: true,
     unit: "USD",
-    changes: { day: 18866, name: "Minimum ratio", from: "150 %", to: "145 %", block: 13108692 },
+    changes: { day: 18866, name: "Minimum ratio", from: "150%", to: "145%", block: 13108692 },
     // Step 8: the ETH OSM's source change in the life (24 Mar 2025).
     feed: { words: ["OSM source Median ETHUSD → Chronicle ETH/USD"] },
     ratio: {
@@ -647,8 +647,8 @@ const PAGES = [
     changes: {
       day: 20388,
       name: "Stability fee",
-      from: "12.75 %",
-      to: "13.00 %",
+      from: "12.75%",
+      to: "13.00%",
       block: 23670008,
       outside: 20610,
       feeLog: "WBTC-A",
@@ -741,10 +741,10 @@ const PAGES = [
       "32240150336664509314013882100458201794439878083374431556084268488477773350727",
     ),
   },
-  // Step 8: Dolomite 0x0aaf (closed 29 Aug 2025; its line 111.11 % →
+  // Step 8: Dolomite 0x0aaf (closed 29 Aug 2025; its line 111.11% →
   // 117.65 % on 10 Aug 2025, the read that first shows the account's override
   // gone, with debt on both days) and 0x6c26
-  // (open; weETH's margin premium 6.25 % → 3.66 % on 4 Feb 2026, a marker,
+  // (open; weETH's margin premium 6.25% → 3.66 % on 4 Feb 2026, a marker,
   // the line kept by the account's override).
   {
     id: "dolomite 0x0aaf (closed, override step)",
@@ -760,7 +760,7 @@ const PAGES = [
     id: "dolomite 0x6c26 (weETH premium marker)",
     path: "/ethereum/dolomite/0x6c2693f5a936f37ed03cfa8465bf2d8beff19a0f/53264634398202998011678213589718677637041677243442662116055745019972740369638",
     lwOnly: true,
-    changes: { day: 20488, name: "weETH margin premium", from: "6.25 %", to: "3.66 %", block: 24384982 },
+    changes: { day: 20488, name: "weETH margin premium", from: "6.25%", to: "3.66%", block: 24384982 },
     ratio: dolomiteRatio(
       "0x6c2693f5a936f37ed03cfa8465bf2d8beff19a0f",
       "53264634398202998011678213589718677637041677243442662116055745019972740369638",
@@ -804,7 +804,7 @@ const PAGES = [
     id: "fluid 2156 (two threshold steps)",
     path: "/ethereum/fluid/2156",
     lwOnly: true,
-    changes: { day: 20007, name: "Liquidation threshold", from: "85 %", to: "88 %", block: 20944531 },
+    changes: { day: 20007, name: "Liquidation threshold", from: "85%", to: "88%", block: 20944531 },
     ratio: {
       label: "Debt to collateral ratio",
       liquidates: "above",
@@ -830,8 +830,8 @@ const PAGES = [
     changes: {
       day: 19953,
       name: "Liquidation threshold",
-      from: "85 %",
-      to: "88 %",
+      from: "85%",
+      to: "88%",
       block: 20556431,
       outside: 20229,
     },
@@ -868,7 +868,7 @@ const PAGES = [
     path: "/ethereum/sky-savings/0x176f3dab24a159341c0509bb36b833e7fdd0a132",
     lwOnly: true,
     valueLine: /^the balance's value in USD$/,
-    changes: { day: 20657, name: "Savings Rate", from: "3.60 %", to: "3.52 %", block: 25596101 },
+    changes: { day: 20657, name: "Savings Rate", from: "3.60%", to: "3.52%", block: 25596101 },
     share: true,
   },
   {
@@ -931,7 +931,7 @@ const PAGES = [
     ...forkPace("ebisu", "weETH", "ebUSD", "last"),
     path: "/ethereum/ebisu/weeth/106525219326064530299176858413070691994107358379893271777150080609961810096862",
     lwOnly: true,
-    changes: { day: 20457, name: "Minimum Collateral Ratio", from: "128 %", to: "120 %", block: 24160712 },
+    changes: { day: 20457, name: "Minimum Collateral Ratio", from: "128%", to: "120%", block: 24160712 },
     level: {
       asset: "weETH",
       endDay: 20624,
@@ -1023,7 +1023,7 @@ const PAGES = [
     path: "/sepolia/polaris/usdp/2420",
     lwOnly: true,
     // The first set inside the life; the set before it is in force at no row.
-    changes: { day: 20704, name: "Primary rate", from: "", to: "4.37 %", block: 11660977 },
+    changes: { day: 20704, name: "Primary rate", from: "", to: "4.37%", block: 11660977 },
     level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "the market's minimum"] },
   },
   {
@@ -1092,17 +1092,17 @@ const PAGES = [
     lwOnly: true,
     band: { asset: "CRV", place: "below" },
     // Step 8: the CRV market's discount changes after its last event, kept 8 %.
-    changes: { day: 20415, name: "Liquidation discount", from: "8 %", to: "12 %", block: 23861548 },
+    changes: { day: 20415, name: "Liquidation discount", from: "8%", to: "12%", block: 23861548 },
   },
   // Step 8 (`changes`): the market's discount sets as markers; the position
   // takes a new liquidation discount at its owner's next event, where the
   // read steps the line, so no read is made at the change.
   {
-    id: "llamalend 0x6bda (WETH, 6 % → 9.21 %)",
+    id: "llamalend 0x6bda (WETH, 6% → 9.21 %)",
     path: "/ethereum/llamalend/0xa920de414ea4ab66b97da1bfe9e6eca7d4219635/0x6bda04643f10782308515650dcfb05c672266332",
     lwOnly: true,
     band: { asset: "WETH", place: "below" },
-    changes: { day: 20433, name: "Liquidation discount", from: "6 %", to: "9.21 %", block: 23989153 },
+    changes: { day: 20433, name: "Liquidation discount", from: "6%", to: "9.21%", block: 23989153 },
   },
   // The same life's rate policy swap: each side named by its kind and main
   // setting, its address linked to Etherscan.
@@ -1113,8 +1113,8 @@ const PAGES = [
     changes: {
       day: 20475,
       name: "Rate policy replaced",
-      from: "Aggregate, base 9.9 %",
-      to: "Aggregate, base 11.55 %",
+      from: "Aggregate, base 9.9%",
+      to: "Aggregate, base 11.55%",
       block: 24290603,
       links: [
         "https://etherscan.io/address/0x8c5a7f011f733fbb0a6c969c058716d5ce9bc933",
@@ -1123,11 +1123,11 @@ const PAGES = [
     },
   },
   {
-    id: "llamalend 0x3722 (CRV, 8 % → 12 %, taken)",
+    id: "llamalend 0x3722 (CRV, 8% → 12 %, taken)",
     path: "/ethereum/llamalend/0xeda215b7666936ded834f76f3fbc6f323295110a/0x37223d079dedc6a96d6415ee4850748d226ee5bf",
     lwOnly: true,
     band: { asset: "CRV" },
-    changes: { day: 20415, name: "Liquidation discount", from: "8 %", to: "12 %", block: 23861548 },
+    changes: { day: 20415, name: "Liquidation discount", from: "8%", to: "12%", block: 23861548 },
   },
   {
     id: "llamalend 0x1109 (sfrxETH, closed, no change)",
@@ -1227,7 +1227,7 @@ const PAGES = [
     unit: "token",
     valueLine: /^the claim's value in GHO$/,
     family: { kind: "vault" },
-    changes: { day: 20697, name: "Target rate", from: "4.25 %", to: "4.50 %", block: 25883272 },
+    changes: { day: 20697, name: "Target rate", from: "4.25%", to: "4.50%", block: 25883272 },
   },
   {
     id: "aave umbrella stkwaEthUSDC holder 0x5a2a",
@@ -1252,7 +1252,7 @@ const PAGES = [
     path: "/base/morpho/vaults/0xbeefe94c8ad530842bfe7d8b397938ffc1cb83b2/0x3d8863a416f3091766bfea41d3d7008236a0dd1e",
     lwOnly: true,
     // The vault's first SetFee: created with no fee.
-    changes: { day: 20614, name: "Performance fee", from: "0.00 %", to: "5.00 %", block: 47141158 },
+    changes: { day: 20614, name: "Performance fee", from: "0.00%", to: "5.00%", block: 47141158 },
     family: { kind: "vault" },
   },
   // A one-day life (every event on one day, open): the price pane alone
@@ -2502,7 +2502,7 @@ async function checkChanges(page, tag, pg, width) {
     check(`${tag}: the change on ${want.outside}, after the life, has no marker`, !days.includes(want.outside));
   if (want.feeLog) {
     const log = await hostFetch(`${BASE}/api/makerdao/ilks/${want.feeLog}/rate-log`).then((r) => r.json());
-    const pct = (v) => `${v.toFixed(2)} %`;
+    const pct = (v) => `${v.toFixed(2)}%`;
     const inLife = log.sets
       .map((x, i) => ({ ...x, prev: log.sets[i - 1] }))
       .filter((x) => {

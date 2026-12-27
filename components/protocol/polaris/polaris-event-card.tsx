@@ -24,8 +24,7 @@ import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { polarisEventProse, polarisSentByOther, polarisT1Caption, polarisT1Words } from "@/lib/polaris/event-prose";
 import { polarisLiquidationDeltas } from "@/lib/polaris/liquidation-legs";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { formatNumber } from "@/lib/utils/format";
-import { formatPeth } from "@/lib/polaris/figure-format";
+import { spineLink, spineTiny } from "@/lib/polaris/figure-format";
 import { polarisHeadSpec } from "./polaris-event-header";
 import { polarisEventBody } from "./polaris-event-detail";
 import {
@@ -85,10 +84,9 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         // A deposit moves pETH into the protocol; a withdrawal out to the wallet.
         direction: dColl > 0 ? "right" : "left",
         value: Math.abs(dColl),
-        // The header's rule: in full, pETH to four decimals; the icon names the token.
-        display: formatPeth(Math.abs(dColl)),
+        ...spineTiny(dColl),
         side: "collateral",
-        ...(pethPath ? { amountLink: pethPath } : {}),
+        ...spineLink(pethPath, dColl),
       },
     });
   if (isTouch && dDebt !== 0)
@@ -100,7 +98,7 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         // A borrow sends the stablecoin to the wallet; a repay returns it to the protocol.
         direction: dDebt > 0 ? "left" : "right",
         value: Math.abs(dDebt),
-        display: formatNumber(Math.abs(dDebt)),
+        ...spineTiny(dDebt),
         side: "debt",
       },
     });
@@ -117,7 +115,6 @@ export function PolarisEventCard({ event, isLast, eventNumber, previousEvent, ho
         address: PETH.address,
         direction: ctx.eventType === "open" ? "right" : "left",
         value: amount,
-        display: formatPeth(amount),
         verb: ctx.eventType === "open" ? POLARIS_WORDS.spine_escrow_sent : POLARIS_WORDS.spine_escrow_returned,
       },
     });

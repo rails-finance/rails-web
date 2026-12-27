@@ -45,7 +45,7 @@ export function spEventSentences(
   const loss = big(r.deposit_loss);
   if (loss > ZERO)
     out.push(
-      `Liquidations since the previous touch had used ${amt(loss, stable)} of the deposit; this touch wrote it.`,
+      `Liquidations since the previous event had used ${amt(loss, stable)} of the deposit; this event wrote it.`,
     );
   const gain = big(r.stable_gain_since);
   const claimed = big(r.stable_gain_claimed);

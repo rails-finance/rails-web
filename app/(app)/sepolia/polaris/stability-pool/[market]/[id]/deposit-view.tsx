@@ -324,7 +324,7 @@ export default function DepositView({
                       </li>
                       <li>The deposit now and the pending gains are the pool&rsquo;s current figures.</li>
                       <li>
-                        The deposit also earns {stable.symbol} yield; what a touch does not claim stays in the deposit.
+                        The deposit also earns {stable.symbol} yield; what an event does not claim stays in the deposit.
                       </li>
                     </ul>
                   }

@@ -88,7 +88,7 @@ import {
   type PolarisAgainstHoldingNone,
 } from "@/lib/polaris/against-holding";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { POLARIS_WORDS, polarisPositionModal } from "@/lib/polaris/event-templates";
+import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import { polarisCdpNftUrl, polarisPositionHref } from "@/lib/polaris/routes";
 import {
   polarisClaimPaidWholeBalance,
@@ -206,7 +206,7 @@ const DEFENSIVE_MODE_TIP =
 const COLLATERAL_ONLY_TIP = "Owes nothing at this block. A Polaris position can hold collateral with no debt.";
 
 /** What the Debt label says on a CDP whose entire debt is below zero. */
-const OWED_TIP = "The debt is below zero. The position's next touch mints this amount to the holder.";
+const OWED_TIP = "The debt is below zero. The position's next event mints this amount to the holder.";
 
 /** A pETH price in the market's own stablecoin, at a readable grain: three
  *  decimals under 1, two under 100, whole numbers above (USDp's feed runs in
@@ -402,13 +402,6 @@ export function polarisOwnerWrap(v: PolarisPositionView): ((pill: ReactNode) => 
 /** What a Polaris page or listing hands the card. */
 interface PolarisPositionCardBase {
   v: PolarisPositionView;
-  /** The (i) pane's prose. */
-  explanation?: ReactNode;
-  /** Open the Explanation pane on first mount, and hear about every toggle.
-   *  The detail page passes a stored per-CDP flag through them
-   *  (hooks/usePolarisUiState.ts); the listing render passes neither. */
-  explanationDefaultOpen?: boolean;
-  onExplanationToggle?: (open: boolean) => void;
   /** The CDP's summed ledger (lib/polaris/economics.ts), for the stats that
    *  sum its touches. Absent on the listing. */
   lifetime?: PolarisLifetime | null;
@@ -466,9 +459,6 @@ function againstHoldingRow(
 export function polarisCardSlots({
   v,
   surface = "detail",
-  explanation,
-  explanationDefaultOpen,
-  onExplanationToggle,
   exports,
   lifetime,
   againstHolding,
@@ -526,11 +516,14 @@ export function polarisCardSlots({
         id: "peak-collateral",
         label: CARD_VOCAB.peakCollateral,
         labelTip: peakTip("coll"),
-        labelIcon: assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)),
+        // Beside the amount on the page, beside the label in a listing.
+        ...(detail
+          ? { assets: v.peakColl > 0 ? assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) : undefined }
+          : { labelIcon: assetIcon(PETH.symbol, PETH.address, formatExact(v.peakColl)) }),
         value:
           v.peakColl > 0 ? (
             <Prov info={peakProv("coll", v.market, v.peaksCountLiquidation)}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakColl} symbol={PETH.symbol} />
               </span>
             </Prov>
@@ -540,11 +533,13 @@ export function polarisCardSlots({
         id: "peak-debt",
         label: CARD_VOCAB.peakDebt,
         labelTip: peakTip("debt"),
-        labelIcon: assetIcon(stable, stableAddress, formatExact(v.peakDebt)),
+        ...(detail
+          ? { assets: v.peakDebt > 0 ? assetIcon(stable, stableAddress, formatExact(v.peakDebt)) : undefined }
+          : { labelIcon: assetIcon(stable, stableAddress, formatExact(v.peakDebt)) }),
         value:
           v.peakDebt > 0 ? (
             <Prov info={peakProv("debt", v.market, v.peaksCountLiquidation)}>
-              <span className="text-rb-500">
+              <span className={detail ? "text-ink-heading" : "text-rb-500"}>
                 <CardFigure value={v.peakDebt} symbol={stable} />
               </span>
             </Prov>
@@ -705,7 +700,8 @@ export function polarisCardSlots({
     // A listing row whose recorded debt is none has no ratio to estimate.
     if (index && v.debt <= 0) heads.pop();
     // The rate the market charges, on a CDP whose debt accrues it.
-    const owesRecorded = index ? v.debt > 0 : (v.recordedDebt ?? 0) > 0;
+    // The page states the market's rate on any debt, one not recorded yet included.
+    const owesRecorded = (!index && (v.recordedDebt ?? 0) > 0) || ((index || detail) && v.debt > 0);
     if (owesRecorded)
       heads.push({
         id: "interest-rate",
@@ -758,12 +754,8 @@ export function polarisCardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
-    explainer: {
-      body: explanation ?? null,
-      defaultOpen: explanationDefaultOpen,
-      onToggle: onExplanationToggle,
-    },
-    learnMore: polarisPositionModal(v.status),
+    explainer: { body: null },
+    learnMore: undefined,
     menu,
   };
   const holding = againstHolding ? againstHoldingRow(againstHolding, v.market, stable) : null;
@@ -804,7 +796,7 @@ export function polarisCardSlots({
     right.push({
       id: "annual-cost",
       label: "Costs per year",
-      tip: "A year of interest at today's rate on the debt recorded at the last touch, the base the contract accrues on; the rate moves.",
+      tip: "A year of interest at today's rate on the debt recorded at the last event, the base the contract accrues on; the rate moves.",
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={polarisAnnualCostProv(v.market)} value={String(annualCost)} symbol={stable}>
@@ -823,9 +815,9 @@ export function polarisCardSlots({
     if ([p.interest, p.stabilityGain, p.psm, p.reward].some((x) => x !== 0))
       right.push({
         id: "pending-to-settle",
-        label: "Pending to settle",
+        label: "Not recorded yet",
         // A pointer at the timeline's live row, which sets out each leg (ui-jobs 396).
-        tip: `What the next touch writes into the stated figures, netted at the feed in ${stable}; the row at the head of the timeline sets out each leg.`,
+        tip: `What the next event writes into the stated figures, netted at the feed in ${stable}.`,
         value: (
           <TokenFigure symbol={stable} address={stableAddress}>
             <Prov info={livePendingToSettleProv(v.market, v.pending, feed)}>
@@ -859,7 +851,7 @@ export function polarisCardSlots({
     right.push({
       id: "stability-gains",
       label: "Stability gains since open",
-      tip: `${stable} the Health Rate has credited against the debt, summed over every touch since the open.`,
+      tip: `${stable} the Health Rate has credited against the debt, summed over every event since the open.`,
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={lifetimeLegProv("stability gains", stable, v.market)}>

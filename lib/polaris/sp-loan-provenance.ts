@@ -28,22 +28,22 @@ const SP_GETTER: Record<
   compounded: {
     method: "getCompoundedStableTokenDeposit(id)",
     summary: (s) =>
-      `Deposit now — the pool's getCompoundedStableTokenDeposit(id) at the latest block: the ${s} recorded at the last touch, less what liquidations have burned since, floor(recorded × P ÷ the P snapshot taken at that touch).`,
+      `Deposit now — the pool's getCompoundedStableTokenDeposit(id) at the latest block: the ${s} recorded at the last event, less what liquidations have burned since, floor(recorded × P ÷ the P snapshot taken at that event).`,
   },
   stableGain: {
     method: "getDepositorStableTokenGainWithPending(id)",
     summary: (s) =>
-      `${s} gain pending — the pool's getDepositorStableTokenGainWithPending(id) at the latest block: the yield the deposit has earned since its last touch, which the next touch pays as its stable gain. What that touch does not claim stays in the deposit.`,
+      `${s} gain pending — the pool's getDepositorStableTokenGainWithPending(id) at the latest block: the yield the deposit has earned since its last event, which the next event pays as its stable gain. What that event does not claim stays in the deposit.`,
   },
   pendingPeth: {
     method: "getDepositorBcTokenGain(id) + stashedBcTokens(id)",
     summary: () =>
-      "pETH pending — the pool's getDepositorBcTokenGain(id), the pETH liquidations have paid the deposit since its last touch, plus stashedBcTokens(id), the pETH earlier touches left unclaimed, both at the latest block.",
+      "pETH pending — the pool's getDepositorBcTokenGain(id), the pETH liquidations have paid the deposit since its last event, plus stashedBcTokens(id), the pETH earlier events left unclaimed, both at the latest block.",
   },
   bcGain: {
     method: "getDepositorBcTokenGain(id)",
     summary: () =>
-      "pETH paid in since last touch — the pool's getDepositorBcTokenGain(id) at the latest block: the pETH liquidations have paid the deposit since its last touch, which the next touch writes.",
+      "pETH paid in since last event — the pool's getDepositorBcTokenGain(id) at the latest block: the pETH liquidations have paid the deposit since its last event, which the next event writes.",
   },
   owner: {
     method: "ownerOf(id)",
@@ -70,7 +70,7 @@ export function spPendingLossProv(market: PolarisMarket): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: ask("deposits(id) and getCompoundedStableTokenDeposit(id)"),
-    summary: `${s} burned since the last touch — the pool's deposits(id), the deposit recorded at the last touch, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next touch writes it as the operation's deposit loss.`,
+    summary: `${s} burned since the last event — the pool's deposits(id), the deposit recorded at the last event, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next event writes it as the operation's deposit loss.`,
     contract: pool(market),
     formula: "deposits(id) − getCompoundedStableTokenDeposit(id)",
     via: `${SP_VIA} @ head`,
@@ -81,17 +81,17 @@ const SP_SUM: Record<string, (s: string) => string> = {
   deposited: (s) => `${s} deposited — the sum of every DepositOperation's positive topUpOrWithdrawal on this deposit.`,
   withdrawn: (s) => `${s} withdrawn — the sum of every DepositOperation's negative topUpOrWithdrawal on this deposit.`,
   burned: (s) =>
-    `${s} burned at touches — the sum of every DepositOperation's depositLossSinceLastOperation: the deposit liquidations used, written at the next touch.`,
+    `${s} burned at events — the sum of every DepositOperation's depositLossSinceLastOperation: the deposit liquidations used, written at the next event.`,
   kept: (s) =>
-    `Yield kept — the sum of every DepositOperation's stableTokenGainSinceLastOperation less its stableTokenGainClaimed: the ${s} gain the touches left in the deposit, where it compounds.`,
+    `Yield kept — the sum of every DepositOperation's stableTokenGainSinceLastOperation less its stableTokenGainClaimed: the ${s} gain the events left in the deposit, where it compounds.`,
   recorded: (s) =>
-    `Deposit at the last touch — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after its last touch.`,
+    `Deposit at the last event — the last DepositUpdated's newDeposit on this deposit: the ${s} it held after its last event.`,
   stableGain: (s) =>
-    `${s} gain paid at touches — the sum of every DepositOperation's stableTokenGainSinceLastOperation.`,
+    `${s} gain paid at events — the sum of every DepositOperation's stableTokenGainSinceLastOperation.`,
   stableClaimed: (s) => `${s} gain claimed — the sum of every DepositOperation's stableTokenGainClaimed.`,
-  bcGain: () => "pETH paid at touches — the sum of every DepositOperation's bcTokenGainSinceLastOperation.",
+  bcGain: () => "pETH paid at events — the sum of every DepositOperation's bcTokenGainSinceLastOperation.",
   bcClaimed: () => "pETH claimed — the sum of every DepositOperation's bcTokenGainClaimed.",
-  stashed: () => "pETH stashed — the last DepositUpdated's stashedBcTokens: pETH paid at touches and left unclaimed.",
+  stashed: () => "pETH stashed — the last DepositUpdated's stashedBcTokens: pETH paid at events and left unclaimed.",
 };
 
 export function spSumProv(what: keyof typeof SP_SUM, market: PolarisMarket): Provenance {
@@ -175,10 +175,10 @@ const LOAN_SUM: Record<string, string> = {
   repaid: "WETH repaid — the sum of the loan's negative LoanAdjusted debtChange and its LoanClosed reserveRepaid.",
   collHeld: `${FPETH.symbol} collateral — the loan's ${FPETH.symbol} deposited less returned, summed from its LoanOpened, LoanAdjusted and LoanClosed logs.`,
   debtAtLastTouch:
-    "Debt at the last touch — the loan's shares after its last touch at the FeesAccrued index in force there, rounded up.",
-  fees: "Fees at each touch — the debt after the loan's last touch, its shares at the FeesAccrued index in force there, less the WETH borrowed net of repayments.",
+    "Debt at the last event — the loan's shares after its last event at the FeesAccrued index in force there, rounded up.",
+  fees: "Fees at each event — the debt after the loan's last event, its shares at the FeesAccrued index in force there, less the WETH borrowed net of repayments.",
   pendingFee:
-    "Fees since the last touch — getLoanDebt(id) at the latest block less the debt after the loan's last touch: the index's growth on its shares since.",
+    "Fees since the last event — getLoanDebt(id) at the latest block less the debt after the loan's last event: the index's growth on its shares since.",
 };
 
 export function loanSumProv(what: keyof typeof LOAN_SUM): Provenance {
@@ -197,7 +197,7 @@ export function loanIndexProv(txHash: string | null, block: string | null): Prov
     kind: "chain",
     pclass: "emitted",
     summary:
-      "Debt per share at this touch — the newDebtPerShare of the last FeesAccrued at or before the touch, which the manager logs before the touch in the same transaction.",
+      "Debt per share at this event — the newDebtPerShare of the last FeesAccrued at or before the event, which the manager logs before the event in the same transaction.",
     contract: manager,
     ...(txHash || block ? { source: { ...(block ? { block } : {}), ...(txHash ? { txHash } : {}) } } : {}),
     via: "FeesAccrued.newDebtPerShare",

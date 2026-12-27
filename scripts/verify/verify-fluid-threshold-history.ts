@@ -8,13 +8,13 @@
 // dropped), with each position's first event from mv_fluid_positions:
 //
 //   #2156  cbBTC / USDC (0x01c7…125e), open since 27 Sep 2024: the threshold
-//          85 % at its first event, 88 % from 11 Oct 2024, 90 % from 21 May 2025
-//   #1334  WBTC / USDT (0x3a0b…4c40), 20 Jul to 25 Sep 2024, closed: 85 %,
-//          88 % from 18 Aug 2024; the 21 May 2025 change after its close
+//          85% at its first event, 88% from 11 Oct 2024, 90% from 21 May 2025
+//   #1334  WBTC / USDT (0x3a0b…4c40), 20 Jul to 25 Sep 2024, closed: 85%,
+//          88% from 18 Aug 2024; the 21 May 2025 change after its close
 //   #6     ETH / USDT (0xbec4…0991), open: the vault's first configuration
-//          alone, 90 % across the life
-//   #8538  weETH / USDT (0x9264…a5f1), open, liquidated in part: 80 % → 82 %
-//          on 7 Aug 2024, before its life, so 82 % across it
+//          alone, 90% across the life
+//   #8538  weETH / USDT (0x9264…a5f1), open, liquidated in part: 80% → 82%
+//          on 7 Aug 2024, before its life, so 82% across it
 //
 // Held: the first read is the threshold in force at the first event (the
 // last row at or below its block), then one read per change after it, on
@@ -57,7 +57,7 @@ const FIRST = {
 const flat = (reads: ReturnType<typeof fluidThresholdReads>) =>
   reads?.map((r) => [r.day, r.block, r.line, r.lt.coll]) ?? null;
 
-test("#2156: 85 % at the first event, stepping to 88 % and 90 % on the days governance changed it", () => {
+test("#2156: 85% at the first event, stepping to 88% and 90% on the days governance changed it", () => {
   assert.deepEqual(flat(fluidThresholdReads(V.cbBTC, FIRST[2156])), [
     [day("2024-09-27"), 20781343, 0.85, 0.85],
     [day("2024-10-11"), 20944531, 0.88, 0.88],
@@ -65,7 +65,7 @@ test("#2156: 85 % at the first event, stepping to 88 % and 90 % on the days gove
   ]);
 });
 
-test("#1334 (closed): 85 %, 88 % from 18 Aug 2024; the change after the close is a read the view never reaches", () => {
+test("#1334 (closed): 85%, 88% from 18 Aug 2024; the change after the close is a read the view never reaches", () => {
   assert.deepEqual(flat(fluidThresholdReads(V.wbtc, FIRST[1334])), [
     [day("2024-07-20"), 20263955, 0.85, 0.85],
     [day("2024-08-18"), 20556431, 0.88, 0.88],
@@ -92,8 +92,8 @@ test("one marker per change, before → after in percent, at its block, in a rec
   assert.deepEqual(
     c.map((x) => [x.day, x.block, x.name, x.from, x.to]),
     [
-      [day("2024-10-11"), 20944531, "Liquidation threshold", "85 %", "88 %"],
-      [day("2025-05-21"), 22530524, "Liquidation threshold", "88 %", "90 %"],
+      [day("2024-10-11"), 20944531, "Liquidation threshold", "85%", "88%"],
+      [day("2025-05-21"), 22530524, "Liquidation threshold", "88%", "90%"],
     ],
   );
   for (const x of c) {
@@ -102,14 +102,14 @@ test("one marker per change, before → after in percent, at its block, in a rec
     assert.equal(x.prov.contract?.address, V.cbBTC.vault);
   }
   // The core-settings log moved the collateral factor in the same log.
-  assert.match(c[0].prov.summary, /collateral factor from 80 % to 85 %/);
+  assert.match(c[0].prov.summary, /collateral factor from 80% to 85%/);
   assert.doesNotMatch(c[1].prov.summary, /collateral factor/);
   // The WBTC vault's three logs in one block: the threshold's alone marks.
   assert.deepEqual(
     fluidThresholdChanges(V.wbtc).map((x) => [x.day, x.from, x.to]),
     [
-      [day("2024-08-18"), "85 %", "88 %"],
-      [day("2025-05-21"), "88 %", "90 %"],
+      [day("2024-08-18"), "85%", "88%"],
+      [day("2025-05-21"), "88%", "90%"],
     ],
   );
   assert.deepEqual(fluidThresholdChanges(V.eth), []);
@@ -153,7 +153,7 @@ test("the health view's line and level step on the change's day; a closed life e
   assert.equal(line.find((p) => p[0] === change)![2], 20556431);
   // The closing day leaves no debt, so the last point is the day before.
   assert.equal(line[line.length - 1][0], close - 1);
-  // 30,000 ÷ 60,000 = 50 % on every day; the level 30,000 ÷ (1 × LT).
+  // 30,000 ÷ 60,000 = 50% on every day; the level 30,000 ÷ (1 × LT).
   assert.ok(hv.health.points.every((p) => Math.abs(p[1] - 0.5) < 1e-12));
   const lv = hv.marks.coll.level!.points;
   assert.ok(Math.abs(lv.find((p) => p[0] === change - 1)![1] - 30_000 / 0.85) < 1e-6);

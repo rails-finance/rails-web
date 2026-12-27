@@ -200,7 +200,7 @@ if (!probeLine) {
   check(
     "5d. with a live window an open CDP's card states the feed, the protocol's legs and the change, in the row's words",
     JSON.stringify(labels(got.windowOpen)) === JSON.stringify(wantLabels("Since its open")) &&
-      JSON.stringify(labels(got.windowTouch)) === JSON.stringify(wantLabels("Since its last touch")) &&
+      JSON.stringify(labels(got.windowTouch)) === JSON.stringify(wantLabels("Since its last event")) &&
       /^\+.* USDp$/.test(got.windowOpen[0].value) &&
       /^\u2212.* USDp$/.test(got.windowOpen[1].value) &&
       /^\+.* USDp$/.test(got.windowOpen[2].value) &&
