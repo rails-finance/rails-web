@@ -94,6 +94,8 @@ const ctLife = (rows) => ctokenLife({ read: "done", replay: ctRows(rows) });
 const draw = (el) => {
   const html = renderToStaticMarkup(el);
   const text = html
+    // A sign that follows a number's markup directly stands against it.
+    .replace(/(?:<[^>]+>)+%/g, "%")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/&amp;/g, "&")

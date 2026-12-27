@@ -43,7 +43,7 @@ test("each fork's overview carries its own hook and draws no map row", () => {
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {
   assert.match(got.asymmetryLive.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
   has("asymmetryLive", "holds 0.059886 tBTC of collateral and 3.2K USDaf of debt");
-  has("asymmetryLive", "its LTV is 54.5 % and its interest rate is 5 %");
+  has("asymmetryLive", "its LTV is 54.5% and its interest rate is 5%");
   has("asymmetryLive", "Liquidates at");
   has("asymmetryLive", "~160.00");
 });
@@ -55,7 +55,7 @@ test("each deployment states its ratio its docs' way", () => {
   has("basedollarUnread", "The orange mark is the branch's Max LTV, 90.91%");
   // Ebisu: a collateralization ratio against its minimum.
   has("ebisuShut", "falls to the branch's Minimum Collateral Ratio (MCR), 135%");
-  has("ebisuShut", "Its collateralization ratio is 183.3 %");
+  has("ebisuShut", "Its collateralization ratio is 183.3%");
   has("ebisuMcr115", "Minimum Collateral Ratio (MCR), 115%");
   // Liquity V1: one collateral, so no market, and its 110% minimum.
   has("v1Open", "falls to Liquity V1's Minimum Collateral Ratio (MCR), 110%");
@@ -77,7 +77,7 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   const bars = (name) => (got[name].html.match(/data-first-view-pending=""/g) ?? []).length;
   // The listing's price stands: the costs and the redemption queue wait.
   assert.equal(bars("asymmetryWaiting"), 3);
-  has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
+  has("asymmetryWaiting", "Its LTV is 54.5% and its interest rate");
   lacks("asymmetryWaiting", "—");
   // No price yet: the LTV and the glance wait too, and nothing says it is unavailable.
   assert.equal(bars("asymmetryWaitingUnpriced"), 5);
@@ -98,7 +98,7 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   // Nothing owed: the collateral's bar stands whole with no price needed.
   assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
   assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
-  has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
+  has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5% .");
   has("asymmetryFailedUnpriced", "Costs per year not read");
   // A shut-down branch has no costs to wait for.
   assert.equal(bars("ebisuWaiting"), 0);
@@ -231,7 +231,7 @@ test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trov
 
 test("a live Liquity V1 Trove's summary names both assets and holds no block element", () => {
   has("v1Live", "ETH of collateral");
-  has("v1Live", "LUSD of debt; its collateral ratio is 640.4 % and its room to borrow is 799.8K LUSD");
+  has("v1Live", "LUSD of debt; its collateral ratio is 640.4% and its room to borrow is 799.8K LUSD");
   const summary = /<p[^>]*data-first-view-summary[^>]*>(.*?)<\/p>/s.exec(got.v1Live.html)?.[1] ?? "";
   assert.ok(summary.length > 0);
   assert.doesNotMatch(summary, /<div/);
