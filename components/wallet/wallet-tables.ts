@@ -10,6 +10,7 @@ import { COMPOUND_V2_WALLET_TABLE } from "@/components/wallet/tables/compound-v2
 import { COMPOUND_V3_WALLET_TABLE } from "@/components/wallet/tables/compound-v3";
 import { LIQUITY_V2_WALLET_TABLES } from "@/components/wallet/tables/liquity-v2";
 import { MORPHO_WALLET_TABLE } from "@/components/wallet/tables/morpho";
+import { SPARK_WALLET_TABLE } from "@/components/wallet/tables/spark";
 import type { WalletTable } from "@/components/wallet/tables/parts";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { WalletPosition } from "@/lib/wallet/types";
@@ -21,6 +22,7 @@ export const WALLET_TABLES: readonly WalletTable[] = [
   AAVE_V4_WALLET_TABLE,
   COMPOUND_V3_WALLET_TABLE,
   COMPOUND_V2_WALLET_TABLE,
+  SPARK_WALLET_TABLE,
 ];
 
 /** The table a position lists in: Ethereum's alone, since a kind can hold

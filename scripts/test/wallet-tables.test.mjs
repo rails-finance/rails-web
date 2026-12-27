@@ -99,6 +99,7 @@ const EXPECTED = {
     ),
   ],
   "compound-v2": [table("compound-v2", false, ["≈ $102K", "≈ $40.1K", "", "Open"])],
+  spark: [table("spark", false, ["≈ $398K", "≈ $187K", "1.69", "Open"])],
 };
 
 test("each protocol's page draws its tables, with no card left over", () => {

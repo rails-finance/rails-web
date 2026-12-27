@@ -68,9 +68,9 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
+              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1,
               "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
-              "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": 1
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1
             },
             "priceBlock": 26723900,
             "notCollateral": ["0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"]
@@ -141,8 +141,8 @@
             ],
             "peakReserves": [],
             "priceByAddress": {
-              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300,
-              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3300
             },
             "priceBlock": 26723900,
             "notCollateral": []
@@ -907,6 +907,85 @@
         "usdSource": "Compound V2 Comptroller's oracle, debt at the wallet's last event in each market",
         "usdOwnOracle": true,
         "readAtBlock": 26723900
+      },
+      {
+        "chain": 1,
+        "family": "spark",
+        "familyName": "SparkLend",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "href": "/ethereum/spark/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "card": {
+          "kind": "spark",
+          "row": {
+            "wallet": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "owner": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "status": "open",
+            "supplies": [
+              {
+                "market": "wsteth",
+                "symbol": "wstETH",
+                "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+                "decimals": 18,
+                "amount": 95,
+                "current": 95,
+                "tokens": true,
+                "rateBlock": 26723900
+              },
+              {
+                "market": "usdc",
+                "symbol": "USDC",
+                "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+                "decimals": 6,
+                "amount": 12000,
+                "current": 12000,
+                "tokens": true,
+                "rateBlock": 26723900
+              }
+            ],
+            "borrows": [
+              {
+                "market": "dai",
+                "symbol": "DAI",
+                "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+                "decimals": 18,
+                "amount": 187000,
+                "current": 187000,
+                "tokens": true
+              }
+            ],
+            "peakSupplies": [],
+            "peakBorrows": [],
+            "supplyCount": 2,
+            "borrowCount": 1,
+            "liquidationCount": 0,
+            "lastActivityAt": 1797710378,
+            "txCount": 21,
+            "priceByAddress": {
+              "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 4060,
+              "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+              "0x6b175474e89094c44da98b954eedeac495271d0f": 1
+            },
+            "priceByMarket": {},
+            "priceBlock": 26723900,
+            "notCollateral": [],
+            "chainHfStale": true
+          }
+        },
+        "headRead": "read",
+        "readAt": 1798401578,
+        "collateralUsd": 397700,
+        "debtUsd": 187000,
+        "usdSource": "SparkLend oracle",
+        "usdOwnOracle": true,
+        "readAtBlock": 26723900,
+        "riskFigure": {
+          "value": "1.69",
+          "label": "Health factor",
+          "limit": "Can be liquidated below 1."
+        },
+        "buffer": 0.40828402366863903,
+        "liquidatable": false
       }
     ],
     "families": [
@@ -959,9 +1038,19 @@
         "headRead": "read",
         "ms": 100,
         "reads": 1
+      },
+      {
+        "id": "spark",
+        "name": "SparkLend",
+        "chain": 1,
+        "positions": 1,
+        "open": 1,
+        "headRead": "read",
+        "ms": 100,
+        "reads": 1
       }
     ],
-    "total": 15,
+    "total": 16,
     "readAt": 1798401578,
     "serverMs": 10,
     "ms": 300,
@@ -993,6 +1082,12 @@
       {
         "slug": "compound-v2",
         "name": "Compound V2",
+        "positions": 1,
+        "testnet": false
+      },
+      {
+        "slug": "spark",
+        "name": "SparkLend",
         "positions": 1,
         "testnet": false
       }
@@ -1116,6 +1211,13 @@
         "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
         "status": "open",
         "href": "/ethereum/compound-v2/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+      },
+      {
+        "chain": "ethereum",
+        "family": "spark",
+        "positionId": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "status": "open",
+        "href": "/ethereum/spark/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
       }
     ]
   },
