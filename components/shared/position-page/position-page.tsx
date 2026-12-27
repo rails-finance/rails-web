@@ -99,6 +99,9 @@ export interface PositionParts {
    *  (Liquity V2's redemptions). Undefined where this position has none. */
   activity: Feature<PaneActivity | undefined>;
   timeline: PositionTimeline;
+  /** With `timeline.retryHistory`, what the page says before Retry where the
+   *  index answered and its history is still not in hand. */
+  unread?: string;
   /** The parts Figures gives a tab each, with its breakdown always drawn; left
    *  out, the sheet is one scroll with a switch. A constant. */
   figureTabs?: readonly FigurePart[];
@@ -120,6 +123,7 @@ export function PositionPage({
   map,
   activity,
   timeline,
+  unread,
   figureTabs,
   around,
   focus,
@@ -142,7 +146,7 @@ export function PositionPage({
             {notice}
             {empty ? (
               <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
-                <EmptyHistory retry={timeline.retryHistory} label={timeline.emptyLabel} />
+                <EmptyHistory retry={timeline.retryHistory} unread={unread} label={timeline.emptyLabel} />
               </div>
             ) : (
               <ReadAfterContext.Provider value={flows?.after ?? null}>

@@ -50,9 +50,14 @@ export function IndexNotice({
 }
 
 /** What a timeline with no event says: the index notice where its history was
- *  not read (`retry` reads it again), else the page's words. */
-export function EmptyHistory({ retry, label }: { retry?: () => void; label?: ReactNode }) {
-  return retry ? <IndexNotice className="" onRetry={retry} /> : (label ?? "No transaction history available.");
+ *  not read (`retry` reads it again; `unread` where the index did answer), else
+ *  the page's words. */
+export function EmptyHistory({ retry, unread, label }: { retry?: () => void; unread?: string; label?: ReactNode }) {
+  return retry ? (
+    <IndexNotice className="" words={unread} onRetry={retry} />
+  ) : (
+    (label ?? "No transaction history available.")
+  );
 }
 
 /** In the index notice's place on a listing searched by ENS name, where the

@@ -9,7 +9,6 @@ import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-depl
 import { useMemo } from "react";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { IndexNotice } from "@/components/shared/index-notice";
 import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
@@ -169,10 +168,8 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
 
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
-    retryHistory: t.tailFailed && !t.noRecord ? t.retry : undefined,
-    emptyLabel:
-      t.noRecord &&
-      (t.noRecord.retry ? <IndexNotice className="" words={t.noRecord.words} onRetry={t.retry} /> : t.noRecord.words),
+    retryHistory: t.tailFailed && t.noRecord?.retry !== false ? t.retry : undefined,
+    emptyLabel: t.noRecord?.words,
     persistKeyPrefix: "polaris",
     closed: view ? closed : undefined,
     tl: t.tl,
@@ -271,6 +268,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       }
       around={null}
       timeline={timeline}
+      unread={t.noRecord?.words}
     />
   );
 }
