@@ -371,6 +371,10 @@ export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
       text: "the chart can draw the debt over the collateral against the liquidation threshold. The threshold is read at the block of the last event on each of the latest 60 days with events, and held from one read to the next. The days before the first read take its threshold, dotted.",
     },
     {
+      bold: "Liquidation",
+      text: "at the liquidation threshold anyone can liquidate, and it costs 1.5% of the collateral above the debt. The collateral repays debt until the LTV is back below the max LTV. Where it no longer covers the debt, or the whole market is below its minimum collateralization, all the debt is cleared from it.",
+    },
+    {
       bold: "Interest",
       text: "none accrues on an Alchemix debt, so no carrying cost is drawn.",
     },

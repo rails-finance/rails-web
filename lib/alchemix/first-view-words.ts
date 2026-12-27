@@ -25,7 +25,7 @@ export const ALCHEMIX_FIRST_VIEW = {
   ltvMax: "max",
   drop: "Drop to liquidation",
   dropTip:
-    "How far the vault's share price would have to fall for the LTV to reach the liquidation threshold, where anyone may liquidate the position.",
+    "How far the vault's share price would have to fall for the LTV to reach the liquidation threshold, where anyone may liquidate the position. A liquidation costs 1.5% of the collateral above the debt.",
   redeemed: "Cleared by redemptions",
   redeemedTip:
     "The debt that redemptions have cleared since the position opened. Yield raises the collateral's worth and does not lower the debt.",

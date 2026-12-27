@@ -186,7 +186,7 @@ test("a failed or stale read says what is not known, and only of a position that
 });
 
 test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the position's maximum bonus (live 10555), the pause unread", () => {
-  assert.deepEqual(warned(n.past), ["hf", "next", "bonus", "pause"]);
+  assert.deepEqual(warned(n.past), ["hf", "next", "remainder", "bonus", "pause"]);
   assert.match(
     n.past,
     /Anyone but the borrower can repay debt to bring the health factor back to the spoke&#x27;s target\./,
@@ -194,7 +194,7 @@ test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the
   assert.match(n.past, /5\.55%/);
   assert.match(n.pastRange, /4%.* to .*7%/);
   // The head route carries no bonus: the sentence steps aside.
-  assert.deepEqual(warned(n.pastNoBonus), ["hf", "next", "pause"]);
+  assert.deepEqual(warned(n.pastNoBonus), ["hf", "next", "remainder", "pause"]);
   // Under the line, nothing.
   assert.deepEqual(warned(n.room), []);
 });

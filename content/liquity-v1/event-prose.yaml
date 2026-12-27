@@ -1145,6 +1145,14 @@ L5:
           Debt taken on
         text: |-
           each draw adds the LUSD received plus a one-time fee, and opening adds the 200 LUSD reserve.
+      - bold: |-
+          Redistribution
+        text: |-
+          when the Stability Pool runs short, a liquidated Trove's debt and ETH pass to the other Troves by their collateral.
+      - bold: |-
+          Recovery Mode
+        text: |-
+          if the total collateral ratio of all Troves falls below 150%, a Trove below that total can be liquidated above 110%.
     links:
       - label: |-
           How is the borrowing fee calculated?
@@ -1155,6 +1163,9 @@ L5:
       - label: |-
           What are liquidations?
         doc: LIQUIDATIONS
+      - label: |-
+          What is Recovery Mode?
+        doc: RECOVERY_MODE
 
 # ── The Quick Links of the "Claim collateral" modal (its words are shared by
 # every Liquity family, lib/shared/learn-more-content.ts) ──
