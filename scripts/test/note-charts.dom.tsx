@@ -131,7 +131,7 @@ CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingCon
 
 const text = (s: string) =>
   [...document.querySelectorAll<HTMLElement>(s)].map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter(Boolean);
-(window as unknown as { t: unknown }).t = {
+const t = {
   mount: (note: Note) =>
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(
@@ -180,4 +180,22 @@ const text = (s: string) =>
     noClose: text("[data-flow-no-close]")[0] ?? null,
     glide: pane.glide().day == null ? null : pane.glide().day! - D,
   }),
+  /** Resolves once the page and the chart's dates have stood unchanged for ten
+   *  frames. The chart draws a frame or more after the page's HTML changes, so
+   *  a read before that sets the new label against the old dates. */
+  settled: async () => {
+    let [seen, still] = ["", 0];
+    for (let frame = 0; still < 10; frame++) {
+      if (frame === 600) throw new Error(`the chart was still moving after 600 frames: ${seen}`);
+      await new Promise(requestAnimationFrame);
+      const now = JSON.stringify([
+        t.read(),
+        dates,
+        document.querySelector("[data-chart-day]")?.getBoundingClientRect(),
+      ]);
+      still = now === seen ? still + 1 : 0;
+      seen = now;
+    }
+  },
 };
+(window as unknown as { t: unknown }).t = t;

@@ -27,9 +27,8 @@ async function open(width, [seat, day, hour, more = {}], card = "note:n") {
     [seat, day, hour, more],
   );
   const run = async (name, ...args) => {
-    const out = await page.evaluate(([n, a]) => window.t[n](...a), [name, args]);
-    await page.waitForTimeout(300);
-    return out;
+    await page.evaluate(() => window.t.settled());
+    return page.evaluate(([n, a]) => window.t[n](...a), [name, args]);
   };
   await run("card", card);
   // The note's figures stand in the Figures tab, and are read before the Chart tab opens.
@@ -122,7 +121,6 @@ test("the day's label on the time axis runs into no date, zoomed in or at either
     const button = side.page.locator(`[data-flow-range="${range}"]`);
     if (!(await button.count())) continue;
     await button.click();
-    await side.page.waitForTimeout(300);
     const { drawn, met } = await side.run("dates");
     assert.ok(drawn > 1, `${range}: ${drawn} dates drawn`);
     assert.deepEqual(met, [], range);
