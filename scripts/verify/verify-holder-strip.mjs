@@ -47,6 +47,7 @@ import { hostFetch } from "./lib/host.mjs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { findHolders } from "./lib/holder-subjects.mjs";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
 
 // The listing's own search: the wallet panel in the header draws a search
@@ -59,10 +60,9 @@ const REPO = path.resolve(__dirname, "..", "..");
 
 // The two wallets the plan pins as SHAPES, not as figures: Polaris's sample
 // holds CDPs in both markets and has a closed and a liquidated one; V2's holds
-// open troves on more than one branch (picked from the index below). Every
+// open troves on more than one branch (lib/holder-subjects.mjs). Every
 // number about them is read at run time.
 const POLARIS_WALLET = "0xe5189941a0fa16a632a34deadefde4ea1090b724";
-const V2_WALLET = await pickV2Wallet();
 // An address no protocol has ever seen — the "nothing to summarise" case.
 const EMPTY_WALLET = "0x00000000000000000000000000000000000dead0";
 
@@ -76,9 +76,12 @@ const check = (name, cond, detail = "") => {
 };
 const info = (name, detail) => console.log(`INFO  ${name} — ${detail}`);
 
+// The script's direct reads, apart from what the pages it opens ask for.
+let reads = 0;
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
+    reads++;
     const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
@@ -88,34 +91,6 @@ async function api(path_, tries = 4) {
     await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
   }
   throw last ?? new Error(`failed ${path_}`);
-}
-
-/** The V2 wallet is read from the index at run time: the pinned one
- *  (0x8b0a…3846, one trove on each branch) closed its last trove by 20 Oct 2026,
- *  and a wallet with nothing open draws a strip with no totals and no nearest
- *  trove, which is a different shape. The pick is the first page of open troves'
- *  owners, narrowed to one whose whole set fits on a page, with open troves on
- *  the most branches, then with ended ones to state alongside. */
-async function pickV2Wallet() {
-  const open = await api("/api/troves?status=active,zombie&limit=100");
-  const owners = [...new Set((open.data ?? []).map((t) => t.owner).filter(Boolean))];
-  let best = null;
-  for (const owner of owners) {
-    const held = await api(`/api/troves?ownerAddress=${owner}&limit=50`);
-    const rows = held.data ?? [];
-    const total = held.pagination?.total ?? rows.length;
-    const openRows = rows.filter((t) => t.status === "open");
-    const branches = new Set(openRows.map((t) => t.collateralType)).size;
-    const ended = rows.length - openRows.length;
-    if (total > 20 || openRows.length < 2 || branches < 2) continue;
-    const score = branches * 10 + Math.min(ended, 5);
-    if (!best || score > best.score) best = { owner, score, branches, ended, total };
-  }
-  if (!best) throw new Error("no V2 wallet on the first page of open troves holds open troves on two branches");
-  console.log(
-    `INFO  V2 wallet — ${best.owner}: ${best.total} troves, open on ${best.branches} branches, ${best.ended} ended`,
-  );
-  return best.owner;
 }
 
 // ── the app's own number grammar, restated ─────────────────────────────────
@@ -389,6 +364,29 @@ info(
 // ═══ LIQUITY V2 ════════════════════════════════════════════════════════════
 console.log("\n── Liquity V2 ───────────────────────────────────────────────────");
 
+// What this run could not check, for want of a wallet to check it on.
+const unchecked = [];
+/** The run's last lines: its direct reads, then what it left unchecked, which
+ *  is no pass (exit 2, scripts/verify/lib/run-outcome.mjs). */
+const finish = (verdict) => {
+  console.log(verdict);
+  console.log(`${reads} direct read(s) by the script, apart from its pages'`);
+  if (unchecked.length) console.log(`INCOMPLETE — NOT CHECKED: ${unchecked.join("; ")}`);
+  process.exit(failures ? 1 : unchecked.length ? 2 : 0);
+};
+const holders = await findHolders({ read: api });
+if (!holders.found.band) {
+  await browser.close();
+  unchecked.push(
+    `Liquity V2 and the receipts (none of the ${holders.tried.band} wallet(s) asked about holds open Troves on two branches and 20 at most)`,
+  );
+  finish(`${failures} CHECK(S) FAILED of ${checked}`);
+}
+const V2_WALLET = holders.found.band.owner;
+info(
+  "V2 wallet",
+  `${V2_WALLET}: ${holders.found.band.total} troves, open on ${holders.found.band.branches} branches, ${holders.found.band.ended} ended`,
+);
 const oracleBefore = (await api("/api/oracle/liquity-v2")).data;
 const troves = await api(`/api/troves?ownerAddress=${V2_WALLET}&limit=50`);
 const vRows = troves.data ?? [];
@@ -499,19 +497,7 @@ const V2_BAND = '[data-wallet-section="liquity-v2"] [data-holder-strip]';
 
 // ── ui-jobs 737 on the wallet page: one Trove, one open plus one closed ─────
 // The wallet page reads its rows server-side, so no page.route reaches them:
-// the shapes are wallets the index holds, picked at run time, each with no
-// Stability Pool deposit (a deposit counts in the band).
-async function pickV2Shape(want) {
-  const open = await api("/api/troves?status=active&limit=100");
-  const owners = [...new Set((open.data ?? []).map((t) => t.owner).filter(Boolean))];
-  for (const owner of owners) {
-    const held = (await api(`/api/troves?ownerAddress=${owner}&limit=5`)).data ?? [];
-    if (!want(held)) continue;
-    const deposits = await api(`/api/liquity-v2/stability-pool?wallet=${owner}&limit=1`).catch(() => null);
-    if ((deposits?.pagination?.total ?? 1) === 0) return owner;
-  }
-  return null;
-}
+// the shapes are wallets the index holds, found at run time with the wallet above.
 const walletBand = async (wallet) => {
   const page = await openListing(context, `${BASE}/wallet/${wallet}?protocol=liquity-v2`);
   await page
@@ -525,21 +511,19 @@ const walletBand = async (wallet) => {
   return { strip, link };
 };
 {
-  const one = await pickV2Shape((rows) => rows.length === 1 && rows[0].status === "open");
-  if (!one) info("V10", "no wallet on the first page of open Troves holds one Trove and nothing else");
+  const { one } = holders.found;
+  if (!one) unchecked.push(`V10 (no wallet holding one Trove alone among the ${holders.tried.shapes} asked about)`);
   else {
     const { strip } = await walletBand(one);
     check("V10. a wallet holding one Trove draws no band (its card says it all)", strip === null, one);
   }
 }
 {
-  const pair = await pickV2Shape(
-    (rows) =>
-      rows.length === 2 &&
-      rows.filter((t) => t.status === "open").length === 1 &&
-      rows.some((t) => t.status === "closed"),
-  );
-  if (!pair) info("V11", "no wallet on the first page of open Troves holds one open and one closed Trove alone");
+  const { pair } = holders.found;
+  if (!pair)
+    unchecked.push(
+      `V11, V12 (no wallet holding one open and one closed Trove alone among the ${holders.tried.shapes} asked about)`,
+    );
   else {
     // Totals need two open positions; the section's heading and cards state
     // the counts, so a band with neither draws nothing.
@@ -757,9 +741,8 @@ if (!probeLine) {
   );
 }
 
-console.log(
+finish(
   failures
     ? `\n${failures} CHECK(S) FAILED of ${checked}`
     : `\nALL ${checked} CHECKS PASS — a wallet search states its own positions, and says what it never states`,
 );
-process.exit(failures ? 1 : 0);
