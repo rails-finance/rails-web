@@ -9,7 +9,9 @@ const BASE = process.env.BASE ?? "http://localhost:3000";
 
 /** Every About page drawn by ProtocolInfoPage: each `<chain>/<slug>/info` route
  *  that is not a redirect and not the exempt Polaris shell, which both testnets'
- *  routes take from polaris/pages/info. `PAGES=` narrows it. */
+ *  routes take from polaris/pages/info. The new testnet's answers 404 until
+ *  PUBLISHED_TESTNET is filled in (scripts/test/polaris-testnet-closed.test.mjs).
+ *  `PAGES=` narrows it. */
 const APP = new URL("../../app/(app)/", import.meta.url);
 const PAGES = process.env.PAGES
   ? process.env.PAGES.split(",")
