@@ -133,7 +133,7 @@ export interface HeadingTag {
 /** The explorers whose listing tags the ID before the market. */
 const ID_FIRST = new Set(["makerdao", "fluid", "fx", "frankencoin"]);
 /** What an explorer's listing writes before the ID. */
-const ID_LEAD: Record<string, string> = { polaris: "ID ", "polaris-testnet": "ID " };
+const idLead = (explorer: string) => (explorer.startsWith("polaris") ? "ID " : "");
 
 /** The position's name as its heading tags it, in the listing's words and order:
  *  the market, and the ID without "#" or its noun. An ID with no market keeps its
@@ -145,7 +145,7 @@ export function headingTags(name: PositionName, wallet: string, explorer?: strin
   if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase()) return market.length ? market : null;
   const bare = (s: string) => s.replace(/^#/, "");
   const drawn = !name.market || name.noun === "Deposit";
-  const lead = drawn ? `${name.noun} ` : (ID_LEAD[explorer ?? ""] ?? "");
+  const lead = drawn ? `${name.noun} ` : idLead(explorer ?? "");
   const id: HeadingTag = {
     part: "id",
     ...(drawn ? {} : { said: name.noun }),
