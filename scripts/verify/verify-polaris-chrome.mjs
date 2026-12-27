@@ -95,8 +95,10 @@ console.log(`BASE ${BASE}\n`);
 if (inPart("live")) {
   // ── 1. the markets page reads live ─────────────────────────────────────────
   {
+    // The route's answer is kept at the edge for up to 40 minutes
+    // (CHAIN_MARKET_CACHE_CONTROL); a query of its own gets a new read.
     const [board, html] = await Promise.all([
-      api("/api/chain/polaris/markets?deployment=sepolia-2026-08"),
+      api(`/api/chain/polaris/markets?deployment=sepolia-2026-08&fresh=${Date.now()}`),
       hostFetch(`${BASE}/sepolia/polaris/markets`).then((r) => r.text()),
     ]);
     check(
