@@ -39,6 +39,19 @@ export function useCopied(): [string | null, (key: string, value: string) => voi
   return [copied, copy];
 }
 
+/** The row that copies a position page's address. */
+export function PositionLinkRow({ said = "position", pagePath }: { said?: string; pagePath: string }) {
+  const [copied, copy] = useCopied();
+  return (
+    <ToolsMenuItem
+      icon={copied === "link" ? <Icon name="check" size={16} /> : <Link2 size={16} className="-rotate-45" />}
+      title={`Link to this ${said}`}
+      subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
+      onClick={() => copy("link", positionLink(pagePath))}
+    />
+  );
+}
+
 export function FirstViewMenuDivider() {
   return <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" />;
 }
@@ -108,12 +121,7 @@ export function FirstViewMenuRows({
       )}
       <FirstViewMenuDivider />
       {children}
-      <ToolsMenuItem
-        icon={copied === "link" ? <Icon name="check" size={16} /> : <Link2 size={16} className="-rotate-45" />}
-        title={`Link to this ${said}`}
-        subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(pagePath))}
-      />
+      <PositionLinkRow said={said} pagePath={pagePath} />
     </>
   );
 }

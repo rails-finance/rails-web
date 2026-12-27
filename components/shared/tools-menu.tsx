@@ -15,7 +15,8 @@
 
 import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, EllipsisVertical, Wrench } from "lucide-react";
 import {
   CTRL_GHOST,
@@ -35,6 +36,11 @@ const PANEL_WIDTH = 260;
 /** The page's 16px edge: the least left edge a panel takes. */
 const EDGE_CLEAR = 16;
 
+/** The end of the heading's share menu, where its rows that open another page
+ *  stand after everything that copies, links, saves or exports; null in any
+ *  other menu, whose rows keep their order. */
+const PageRowsSlot = createContext<HTMLElement | null>(null);
+
 /** One row of the Tools menu: icon, title, one line of subtitle. With `href`
  *  the row is a link (`external` opens it in a new tab). `copied` marks a copy
  *  row whose confirmation is showing. */
@@ -52,6 +58,7 @@ export function ToolsMenuItem({
   internal,
   offsite,
   checked,
+  opensPage = href != null,
 }: {
   icon: ReactNode;
   title: ReactNode;
@@ -75,7 +82,12 @@ export function ToolsMenuItem({
   /** A switch row (the Morpho roster's "Show all markets"): its state, drawn
    *  as `role="menuitemcheckbox"` with `aria-checked`. */
   checked?: boolean;
+  /** The row opens another page (`PageRowsSlot`): every row with `href`, and
+   *  one whose press opens a tab. */
+  opensPage?: boolean;
 }) {
+  const slot = useContext(PageRowsSlot);
+  const placed = (row: ReactNode) => (opensPage && slot ? createPortal(row, slot) : row);
   const className =
     "flex items-start gap-3 mx-1 my-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-[rgba(196,205,217,0.08)] dark:focus-visible:bg-[rgba(196,205,217,0.08)]";
   const tone = internal ? "text-[var(--text-link)]" : offsite ? "text-[var(--text-external)]" : null;
@@ -94,17 +106,19 @@ export function ToolsMenuItem({
     ...(expanded !== undefined ? { "data-group-button": "", "aria-expanded": expanded } : {}),
   };
   if (href) {
-    return external ? (
-      <a href={href} target="_blank" rel="noopener" role="menuitem" className={className} onClick={onClick} {...data}>
-        {body}
-      </a>
-    ) : (
-      <Link href={href} role="menuitem" className={className} onClick={onClick} {...data}>
-        {body}
-      </Link>
+    return placed(
+      external ? (
+        <a href={href} target="_blank" rel="noopener" role="menuitem" className={className} onClick={onClick} {...data}>
+          {body}
+        </a>
+      ) : (
+        <Link href={href} role="menuitem" className={className} onClick={onClick} {...data}>
+          {body}
+        </Link>
+      ),
     );
   }
-  return (
+  return placed(
     <button
       type="button"
       onClick={onClick}
@@ -115,7 +129,7 @@ export function ToolsMenuItem({
       {...data}
     >
       {body}
-    </button>
+    </button>,
   );
 }
 
@@ -212,6 +226,7 @@ export function ToolsMenu({
   const [opensRight, setOpensRight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const [pageRows, setPageRows] = useState<HTMLElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   // The event, panel and view menus: the card menu's trigger and rows, named
   // by `label` and `heading`.
@@ -266,11 +281,17 @@ export function ToolsMenu({
   }, [open, sheet]);
 
   const rows = (
-    <>
+    <PageRowsSlot.Provider value={glyph ? pageRows : null}>
       {leading?.(close)}
       {leading && children && <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" />}
       {children?.(close, closeToTrigger)}
-    </>
+      {glyph && (
+        <div
+          ref={setPageRows}
+          className="before:mx-3 before:my-1 before:block before:border-t before:border-rb-300 before:content-[''] empty:hidden dark:before:border-rb-700"
+        />
+      )}
+    </PageRowsSlot.Provider>
   );
   // Nothing to offer: no trigger.
   if (!leading && !children) return null;

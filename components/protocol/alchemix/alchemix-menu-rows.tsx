@@ -50,6 +50,7 @@ export function AlchemixMenuRows({
           icon={<ExternalLink size={16} />}
           title={outside.title}
           subtitle={outside.subtitle}
+          opensPage
           onClick={() => window.open(outside.url, "_blank", "noopener")}
         />
       ) : null}

@@ -6,6 +6,7 @@
 // The (i) tells this wallet's stake in words; the ? (C4) is "How Lido staking
 // works", the same on every wallet.
 
+import { PositionLinkRow } from "@/components/shared/first-view/menu-rows";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { Prov } from "@/components/shared/provenance";
@@ -85,7 +86,10 @@ function slots(r: LidoStakeRead): PositionCardSlots {
     counters: null,
     // The stake's name: the wallet (lib/shared/position-name.ts).
     name: positionName({ noun: POSITION_NOUN.lido, id: r.wallet }),
-    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
+    menu: {
+      leading: () => <PositionLinkRow pagePath={`/ethereum/lido/${r.wallet.toLowerCase()}`} />,
+      exports: { off: "No exports on this card yet.", standard: "S57" },
+    },
     stamp: <LidoReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
