@@ -50,6 +50,7 @@ process.stdout.write(
     noDebt: peaked({ collateral: 3.1, debtDai: 0 }),
     debtUnread: peaked({ collateral: 3.1, debtDai: null }),
     noPeaks: peaked({ collateral: 0, debtDai: null }),
+    passedOn: page("makerdao", [{ ...ended, status: "moved" }]),
     noPage: page("aave-v3", [{ ...aave[0], href: null }]),
   }),
 );

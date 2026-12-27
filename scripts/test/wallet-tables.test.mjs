@@ -234,6 +234,8 @@ test("an ended position's dash tells a recorded zero from an amount not recorded
   assert.equal(tip(row(got.debtUnread), "debt"), "Not recorded here.");
   for (const col of ["supplied", "debt"])
     assert.equal(tip(row(got.noPeaks), col), "An ended position's highest amounts are not recorded here.");
+  for (const col of ["supplied", "debt"])
+    assert.equal(tip(row(got.passedOn), col), "Not shown: the highest amounts include its later holder's.");
 });
 
 test("a position with no page is a row with no link", () => {

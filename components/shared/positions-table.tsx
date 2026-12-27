@@ -88,6 +88,8 @@ export interface PositionsTableStatus {
   tip?: string;
   /** The position holds nothing now, so its sides are its peaks. */
   ended: boolean;
+  /** Why an ended position's peaks are left out, where its row has them. */
+  peaksLeftOut?: string;
   /** The position's figures did not load, so an empty side says nothing of
    *  what it holds. */
   unread?: boolean;
@@ -213,11 +215,12 @@ function SideCells<T>({
   // Why an empty side of a row that is not open and read is a dash. A position
   // held something once, so one with no peak on either side has none recorded.
   const noFigure = ended
-    ? recorded && peak
-      ? peak.held(row)
-        ? "There was none."
-        : "Not recorded here."
-      : "An ended position's highest amounts are not recorded here."
+    ? (status.peaksLeftOut ??
+      (!recorded || !peak
+        ? "An ended position's highest amounts are not recorded here."
+        : peak.held(row)
+          ? "There was none."
+          : "Not recorded here."))
     : status.unread
       ? "Not loaded."
       : undefined;

@@ -37,6 +37,7 @@ export function walletStatus(p: WalletPosition, row: PositionsTableStatus): Posi
       word: "Passed on",
       tone: "muted",
       ended: true,
+      peaksLeftOut: "Not shown: the highest amounts include its later holder's.",
       tip: movedTo && closedAt ? `Sent to ${short(movedTo)} on ${formatDate(closedAt)}.` : undefined,
     };
   }
