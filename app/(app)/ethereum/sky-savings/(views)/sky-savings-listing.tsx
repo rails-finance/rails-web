@@ -77,15 +77,17 @@ export function SkySavingsListing({ initialItems, initialTotal, initialKey, init
         const c = items[0]?.counts;
         if (!c) return null;
         const n = (v: number) => v.toLocaleString("en-US");
-        // The contracts left out of the whole open list: the holders less its rows.
-        const openList = !filters.q && filters.tx.length === 0 && statusChoice(filters) === "open";
-        const left = openList && c.excluded > 0 && total <= c.holdersOpen - c.excluded ? c.holdersOpen - total : 0;
+        // A number only where the open list is the holders less the contracts the
+        // answer names. It also leaves out the ones that are not wallets
+        // (lib/shared/listed-contracts.ts), which the answer does not count.
+        const openList = !filters.q && statusChoice(filters) === "open";
+        const listed = openList && c.excluded > 0 && total === c.holdersOpen - c.excluded;
         return (
           <p className="mb-3 text-xs leading-relaxed text-rb-500">
             An open position is an address that holds sUSDS now; a closed one held some and holds none. At block{" "}
             {n(c.block)}, {n(c.holdersEver)} addresses had held sUSDS and {n(c.holdersOpen)} held some.
-            {left > 0
-              ? ` The list leaves out ${n(left)} contracts that hold sUSDS for others, ${c.excludedWords} among them; they open by address. Its ${n(total)} positions are the ${n(c.holdersOpen)} holders less those ${n(left)}.`
+            {listed
+              ? ` The list leaves out ${n(c.excluded)} contracts that hold sUSDS for others (${c.excludedWords}); they open by address. Its ${n(total)} positions are the ${n(c.holdersOpen)} holders less those ${n(c.excluded)}.`
               : c.excluded > 0
                 ? ` The list leaves out contracts that hold sUSDS for others, ${c.excludedWords} among them; they open by address.`
                 : ""}{" "}

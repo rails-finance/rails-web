@@ -285,14 +285,14 @@ export const fluidVaultUsedProv = stamped(fluidVaultUsedProv_);
 
 // ── the open count (ui-jobs 633) ─────────────────────────────────────────────
 
-/** Open positions across every vault — Rails's index, the positions
+/** Open positions the listing shows across every vault — Rails's index, the positions
  *  listing's Status: Open total. Indexed: no chain slot holds this count. */
 export const fluidOpenPositionsProv = (readAt: string, readAtText: string): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   source: { timestamp: readAt },
-  summary: `Open positions across every vault — Rails's index of Fluid positions on Ethereum, read ${readAtText}. A position is open while it holds collateral or debt: the server's last resolver read of the position (\`positionByNftId\`) decides where it has one, and the replay of the position's events where it has not. The positions listing's Status: Open counts by the same rule.`,
+  summary: `Open positions across every vault, the ones the positions listing shows — Rails's index of Fluid positions on Ethereum, read ${readAtText}. A position is open while it holds collateral or debt: the server's last resolver read of the position (\`positionByNftId\`) decides where it has one, and the replay of the position's events where it has not.`,
   contract: VAULT_RESOLVER_CONTRACT,
   via: "Rails's server · /api/fluid/positions?status=open&contracts=hide · total",
-  formula: "count of positions with collateral > 0 or debt > 0",
+  formula: "count of listed positions with collateral > 0 or debt > 0",
 });
