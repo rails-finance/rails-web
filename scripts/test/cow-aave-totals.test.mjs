@@ -23,7 +23,12 @@ test("each figure's listing link, and the query read back", () => {
 
 test("position and event links per family", () => {
   const s = { wallet: "0xab", market: "main", swapKey: "transfer_out:0x1:0x2:3" };
-  assert.equal(T.cowSwapPositionHref("aave-v3", s), "/ethereum/aave-v3/0xab");
+  assert.equal(T.cowSwapPositionHref("aave-v3", { ...s, market: "prime" }), "/ethereum/aave-v3/0xab?market=prime");
+  assert.equal(
+    T.cowSwapEventHref("aave-v3", { ...s, market: "etherfi" }),
+    "/ethereum/aave-v3/0xab/event/transfer_out%3A0x1%3A0x2%3A3?market=etherfi",
+    "a V3 account in another market is another position",
+  );
   assert.equal(T.cowSwapPositionHref("aave-v4", s), "/ethereum/aave-v4/spoke/main/0xab");
   assert.equal(
     T.cowSwapEventHref("aave-v4", s),

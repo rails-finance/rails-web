@@ -141,16 +141,24 @@ export const COW_SWAP_KIND: Record<string, string> = {
 
 export const swapKindText = (kind: string) => COW_SWAP_KIND[kind] ?? kind.replace(/_/g, " ");
 
-/** The swap's position page: the V3 account, or the V4 spoke position. */
-export function cowSwapPositionHref(family: CowAaveFamily, s: Pick<CowAaveSwap, "wallet" | "market">): string {
-  return family === "aave-v3"
+const swapPositionPath = (family: CowAaveFamily, s: Pick<CowAaveSwap, "wallet" | "market">): string =>
+  family === "aave-v3"
     ? `/ethereum/aave-v3/${s.wallet}`
     : `/ethereum/aave-v4/spoke/${encodeURIComponent(s.market)}/${s.wallet}`;
+
+/** A V3 account is its wallet in one market, which its address names; a V4
+ *  spoke is in the path. */
+const swapQuery = (family: CowAaveFamily, s: Pick<CowAaveSwap, "market">): string =>
+  family === "aave-v3" ? `?market=${encodeURIComponent(s.market)}` : "";
+
+/** The swap's position page: the V3 account, or the V4 spoke position. */
+export function cowSwapPositionHref(family: CowAaveFamily, s: Pick<CowAaveSwap, "wallet" | "market">): string {
+  return `${swapPositionPath(family, s)}${swapQuery(family, s)}`;
 }
 
-/** The swap's event page on its position's timeline. */
+/** The swap's event on its position's timeline. */
 export function cowSwapEventHref(family: CowAaveFamily, s: Pick<CowAaveSwap, "wallet" | "market" | "swapKey">): string {
-  return `${cowSwapPositionHref(family, s)}/event/${encodeURIComponent(s.swapKey)}`;
+  return `${swapPositionPath(family, s)}/event/${encodeURIComponent(s.swapKey)}${swapQuery(family, s)}`;
 }
 
 /** A dollar figure: whole dollars from $10,000, cents below. */
