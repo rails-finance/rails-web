@@ -9,17 +9,17 @@
 //      1.05 is the protocol's OWN LIQUIDATION_PENALTY_SP(), read live on both
 //      markets' cdpManagers at block 11,674,201 on 2026-09-10 (0.05e18) — a
 //      chain fact restated here, not a figure this repo computes.
-//   1. usdp/175 and usdp/166: the expanded liquidation row states the pool's
+//   1. usdp/175 and usdp/166: the chosen liquidation states the pool's
 //      collateral leg, its value at the block, the premium, the reference
-//      "5%", the at-block price pill, and NO "$" anywhere in the row.
-//   2. The same rows' Explanation pane states the valued sentence and the
+//      "5%", the at-block price pill, and NO "$" outside its sheet.
+//   2. The same events' explanation states the valued sentence and the
 //      collateral-ratio-at-fire sentence.
 //   3. usdp/166's OPEN row's price row carries "Gas 0.0018 ETH" (ui-jobs 309
 //      step 3 moved it out of T3) — 702,311 gas × 2,599,796,780 wei, both read
 //      from the rails-server timeline route on 2026-09-10 and pinned here; and
 //      the LIQUIDATION row carries no gas clause (the liquidator sent that
 //      transaction).
-//   4. /coverage/sepolia shows the Polaris "Liquidation forensics" cell filled.
+//   4. /coverage/sepolia shows the Polaris "Forensics" cell filled.
 //   5. usdp/175's markdown export carries the same valued legs, premium and
 //      collateral ratio at fire, so the LLM's view cannot lag the page.
 //
@@ -36,7 +36,15 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
+import { copyPositionMarkdown } from "./lib/copy-position.mjs";
+import {
+  chosenFigures,
+  openPaneTab,
+  paneBody,
+  showSheetColumn,
+  standsPane,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -151,52 +159,35 @@ async function open(context, url) {
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
-  await page.waitForTimeout(1200);
+  await standsPane(page);
   return page;
 }
 
-/** Expand one event row by its `event_key`, show its Figures tab (ui-jobs
- *  370: the sheet, the notes and the price row stand there, Explanation is the
- *  default) and return its whole text, whitespace-collapsed. */
-async function expandRow(page, eventId) {
-  const row = page.locator(`[data-event-id="${eventId}"]`);
-  if ((await row.count()) === 0) return null;
-  await row.scrollIntoViewIfNeeded();
-  // The header is the T1 tier's `role=button` (the row's first button is the
-  // spine's phone control since ui-jobs 250); a click before hydration is lost.
-  const head = row.locator('[data-anatomy="T1"] [role="button"]').first();
-  for (let attempt = 0; attempt < 6 && (await head.getAttribute("aria-expanded")) !== "true"; attempt++) {
-    await head.click();
-    await page.waitForTimeout(500);
-  }
-  await waitOnFigures(row, "[data-sheet], [data-price-row]", 60000);
-  await page.waitForTimeout(300);
-  return (await row.innerText()).replace(/\s+/g, " ");
-}
-
-/** An expanded row's text outside its event sheet: the forensics block, the
+/** The chosen event's Overview outside its sheet: the forensics block, the
  *  notes and the price row. The sheet states the sides in dollars (decision
  *  0042); the forensics state the market's unit. */
 async function textOutsideSheet(page, eventId) {
-  return page
-    .locator(`[data-event-id="${eventId}"]`)
-    .first()
-    .evaluate((row) => {
-      const copy = row.cloneNode(true);
-      copy.querySelectorAll("[data-sheet]").forEach((s) => s.remove());
-      document.body.appendChild(copy);
-      const t = copy.innerText;
-      copy.remove();
-      return t.replace(/\s+/g, " ");
-    });
+  if ((await chosenFigures(page, eventId)) == null) return null;
+  return paneBody(page, "figures", eventId).evaluate((body) => {
+    const copy = body.cloneNode(true);
+    copy.querySelectorAll("[data-sheet]").forEach((s) => s.remove());
+    document.body.appendChild(copy);
+    const t = copy.innerText;
+    copy.remove();
+    return t.replace(/\s+/g, " ");
+  });
 }
 
-/** A sheet row's figure: `col` is the amount or the USD column, or a Risk
- *  or Limits row's value where `col` is unset. */
-async function sheetFigure(page, eventId, scope, key, col) {
-  const row = page.locator(`[data-event-id="${eventId}"] [data-sheet] ${scope} [data-sheet-row="${key}"]`).first();
+/** A row's figure on one tab of the sheet: a side's amount in its token, or a
+ *  Risk or Limits row's value. */
+async function sheetFigure(page, eventId, tab, key) {
+  if ((await chosenFigures(page, eventId, tab)) == null) return "";
+  const side = tab !== "risk";
+  if (side && !(await showSheetColumn(page, "tokens"))) return "";
+  const scope = side ? `[data-sheet-side="${tab}"]` : '[data-sheet-panel="risk"]';
+  const row = paneBody(page, "figures", eventId).locator(`[data-sheet] ${scope} [data-sheet-row="${key}"]`).first();
   if ((await row.count()) === 0) return "";
-  const cell = col ? row.locator(`[data-sheet-col="${col}"]`) : row.locator(":scope > span:last-child");
+  const cell = side ? row.locator('[data-sheet-col="phone"]') : row.locator(":scope > span:last-child");
   return (
     (await cell
       .first()
@@ -207,15 +198,14 @@ async function sheetFigure(page, eventId, scope, key, col) {
     .trim();
 }
 
-/** Show an expanded row's Explanation tab (ui-jobs 370) and return its text;
- *  null when the card draws no explanation. */
+/** The chosen event's explanation, at the foot of Overview; null where the
+ *  pane draws none. */
 async function readExplanation(page, eventId) {
-  const row = page.locator(`[data-event-id="${eventId}"]`);
-  if ((await showCardTab(row, "explanation")) === "stuck") return null;
-  const pane = row.locator('[data-anatomy="T3"]').first();
-  await pane.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
-  if ((await pane.count()) === 0) return null;
-  return (await pane.innerText()).replace(/\s+/g, " ");
+  if (!(await openPaneTab(page, "explanation"))) return null;
+  const words = await paneBody(page, "explanation", eventId)
+    .innerText({ timeout: 15000 })
+    .catch(() => null);
+  return words?.replace(/\s+/g, " ") || null;
 }
 
 console.log("Polaris — liquidation forensics valued at the block, and the gas clause\n");
@@ -267,6 +257,8 @@ const context = await browser.newContext({
   viewport: { width: 1440, height: 1400 },
   permissions: ["clipboard-read", "clipboard-write"],
 });
+// A run of like events is one row beside the pane, and holds no event's id.
+await ungroupBesidePane(context);
 
 for (const f of FIXTURES) {
   const key = `${f.market}/${f.id}`;
@@ -290,26 +282,19 @@ for (const f of FIXTURES) {
   console.log(`\n(info) ${key}: ${JSON.stringify(want)}`);
 
   const page = await open(context, polarisUrl(f.market, f.id));
-  const rowText = await expandRow(page, f.eventKey);
-  if (!check(`1. ${key}'s liquidation row expands`, rowText != null)) {
+  const rowText = await chosenFigures(page, f.eventKey);
+  if (!check(`1. ${key}'s liquidation is chosen, and the pane draws its figures`, rowText != null)) {
     await page.close();
     continue;
   }
 
-  // The seizure's split stands on the sheet's Collateral side with the
-  // breakdown on (decision 0042).
-  await page
-    .locator(`[data-event-id="${f.eventKey}"] [data-sheet-switch]`)
-    .first()
-    .evaluate((el) => el.click())
-    .catch(() => {});
-  await page.waitForTimeout(400);
-  const poolLeg = await sheetFigure(page, f.eventKey, '[data-sheet-side="collateral"]', "coll-pool", "amount");
-  const seizedLabel = await sheetFigure(page, f.eventKey, '[data-sheet-side="collateral"]', "event");
+  // The seizure's split stands on the Collateral tab (decision 0042).
+  const poolLeg = await sheetFigure(page, f.eventKey, "collateral", "coll-pool");
+  const seizedLabel = (await chosenFigures(page, f.eventKey, "collateral")) ?? "";
   check(
     `1a. ${key} states the pool's collateral leg (${want.leg} pETH) beside the entire seized amount`,
-    poolLeg === want.leg && /Taken by the liquidation/.test(rowText),
-    `${poolLeg} · ${seizedLabel}`,
+    poolLeg === want.leg && /Taken by the liquidation/.test(seizedLabel),
+    `${poolLeg} · ${seizedLabel.slice(0, 300)}`,
   );
   check(
     `1b. ${key} values that leg at ${want.legValue} and the cleared debt at ${want.cleared}`,
@@ -329,16 +314,16 @@ for (const f of FIXTURES) {
   const outside = await textOutsideSheet(page, f.eventKey);
   check(
     `1e. ${key}'s row states no figure in dollars outside its sheet (the forensics are in ${f.market === "usdp" ? "USDp" : "GOLDp"})`,
-    !outside.includes("$"),
-    outside.slice(0, 700),
+    outside != null && /Debt cleared/.test(outside) && !outside.includes("$"),
+    (outside ?? "no figures").slice(0, 700),
   );
 
   // The event sheet (decision 0042; a Polaris liquidation draws it as Liquity
   // V2's does): the seized pETH and the cleared debt as the sides' event rows,
   // and the collateral ratio the liquidation fired at in the Risk panel.
   const num = (t) => Number(t.replace(/[^0-9.]/g, ""));
-  const seizedRow = await sheetFigure(page, f.eventKey, '[data-sheet-side="collateral"]', "event", "amount");
-  const clearedRow = await sheetFigure(page, f.eventKey, '[data-sheet-side="debt"]', "event", "amount");
+  const seizedRow = await sheetFigure(page, f.eventKey, "collateral", "event");
+  const clearedRow = await sheetFigure(page, f.eventKey, "debt", "event");
   check(
     `2a. ${key}'s sheet states the seized ${fmtNum(toNum(f.raw.collLiquidated))} pETH and the ${want.cleared} USDp cleared as its event rows`,
     seizedRow.startsWith("−") &&
@@ -347,7 +332,7 @@ for (const f of FIXTURES) {
       Math.abs(num(clearedRow) - cleared) < 1e-2,
     `${seizedRow} · ${clearedRow}`,
   );
-  const ratio = await sheetFigure(page, f.eventKey, '[data-sheet-panel="risk"]', "ratio");
+  const ratio = await sheetFigure(page, f.eventKey, "risk", "ratio");
   check(
     `2b. ${key}'s sheet states the collateral ratio at liquidation (${want.icr}, against ${MCR_LABEL})`,
     ratio === want.icr,
@@ -355,7 +340,7 @@ for (const f of FIXTURES) {
   );
 
   const explained = await readExplanation(page, f.eventKey);
-  if (check(`2. ${key}'s Explanation tab shows the explanation`, explained != null)) {
+  if (check(`2. ${key}'s explanation stands under its figures`, explained != null)) {
     check(
       `2c. ${key}'s liquidation row carries NO gas clause (the liquidator sent that transaction)`,
       !/Gas for this transaction/.test(explained),
@@ -375,8 +360,8 @@ for (const f of FIXTURES) {
 // both units it is a button that switches them, read from its aria-label.
 const wantGas = `${fmtGasEth((GAS_FIXTURE.gasUsed * GAS_FIXTURE.gasPrice) / 1e18)} ETH`;
 const pageGas = await open(context, polarisUrl(GAS_FIXTURE.market, GAS_FIXTURE.id));
-await expandRow(pageGas, GAS_FIXTURE.eventKey);
-const gasButton = pageGas.locator(`[data-event-id="${GAS_FIXTURE.eventKey}"] [data-price-row] [data-gas]`).first();
+await chosenFigures(pageGas, GAS_FIXTURE.eventKey);
+const gasButton = paneBody(pageGas, "figures", GAS_FIXTURE.eventKey).locator("[data-price-row] [data-gas]").first();
 await gasButton.waitFor({ state: "visible", timeout: 30000 }).catch(() => {});
 if ((await gasButton.count()) && (await gasButton.getAttribute("data-gas-unit")) !== "eth") {
   await gasButton.click();
@@ -404,13 +389,7 @@ await pageGas.close();
   const cleared = toNum(f.raw.debtLiquidated);
   const legValue = leg * price;
   const pageMd = await open(context, polarisUrl(f.market, f.id));
-  await pageMd
-    .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
-  await pageMd.getByRole("menuitem", { name: /Copy position/i }).click();
-  await pageMd.waitForTimeout(500);
-  const md = await pageMd.evaluate(() => navigator.clipboard.readText());
+  const md = await copyPositionMarkdown(pageMd);
   check(
     "5. usdp/175's markdown export carries the valued liquidation legs, the premium and the ratio at fire",
     /## Liquidation/.test(md) &&
@@ -432,9 +411,8 @@ await pageCov.waitForTimeout(1500);
 const cell = await pageCov.evaluate(() => {
   for (const table of document.querySelectorAll("table")) {
     const heads = [...table.querySelectorAll("thead th")].map((th) => (th.textContent ?? "").trim());
-    // The header cells run their label and their description together with no
-    // separating whitespace, so the match is on the two words adjacent.
-    const col = heads.findIndex((h) => /Liquidation\s*forensics/i.test(h));
+    // A header cell runs its label and its description together, with no space.
+    const col = heads.findIndex((h) => /^Forensics/i.test(h));
     if (col < 0) continue;
     for (const tr of table.querySelectorAll("tbody tr")) {
       const rowHead = (tr.querySelector("th")?.textContent ?? "").trim();
@@ -455,7 +433,7 @@ const cell = await pageCov.evaluate(() => {
   return { found: false, reason: "no Polaris row in a matrix with a forensics column" };
 });
 check(
-  "4. /coverage/sepolia shows Polaris's Liquidation forensics cell filled",
+  "4. /coverage/sepolia shows Polaris's Forensics cell filled",
   cell.found === true && cell.included === true,
   JSON.stringify(cell),
 );

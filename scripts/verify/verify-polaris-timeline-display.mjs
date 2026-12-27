@@ -10,7 +10,7 @@
 //   (c) No row carries a ratio chip: none on usdp/8, none on usdp/175's
 //       liquidation or open row; the liquidation's metric and forensics
 //       the sheet's ratio states the at-fire ratio, red.
-//   (d) usdp/8's last row expanded: the sheet's Risk panel "Collateral
+//   (d) usdp/8's last row chosen: the pane's Risk panel "Collateral
 //       ratio" reads the restated 1-dp figure and its change (the swap) reads
 //       after − before in points at two decimals. Row #1 (the open) has no
 //       change to swap to.
@@ -42,8 +42,9 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
-import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { chosenFigures, paneBody, rowById, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { openTimelineDisplay } from "./lib/timeline-display.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -149,18 +150,8 @@ async function open(context, url, routeRewrite) {
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
-  await page.waitForTimeout(800);
+  await standsPane(page);
   return page;
-}
-
-/** Grow the render window until every event is painted. */
-async function showAll(page) {
-  for (let i = 0; i < 25; i++) {
-    const btn = page.getByRole("button", { name: /^Show \d+ more$/ });
-    if ((await btn.count()) === 0) break;
-    await btn.click();
-    await page.waitForTimeout(150);
-  }
 }
 
 /** The timeline's display choices, in order (then the panel closes). */
@@ -173,33 +164,12 @@ async function readDisplay(page) {
   return items;
 }
 
-const rowOf = (page, eventId) => page.locator(`[data-event-id="${eventId}"]`).first();
-
-/** Expand one event row (its header button). Idempotent: a card's open state
- *  persists in the browser profile, so a row opened on an earlier page of
- *  this run is already open here, and a blind click would close it. */
-async function expandRow(page, eventId) {
-  const row = rowOf(page, eventId);
-  await row.scrollIntoViewIfNeeded();
-  // The sheet is on the card's Figures tab (ui-jobs 370); openCardOnFigures
-  // presses the header only while the card is shut, so an open row stays open.
-  if ((await row.locator("[data-sheet]").count()) === 0) {
-    await openCardOnFigures(row);
-    await row
-      .locator("[data-sheet]")
-      .first()
-      .waitFor({ timeout: 15000 })
-      .catch(() => {});
-  }
-  await page.waitForTimeout(300);
-  return row;
-}
-
-/** The sheet's Risk panel "Collateral ratio" inside an expanded row: its
+/** The chosen event's "Collateral ratio" on the pane's Risk and limits tab: its
  *  value, its colour, and the change its swap shows (null when the value
  *  has no swap). */
 async function readRatioStat(page, eventId) {
-  const stat = rowOf(page, eventId).locator('[data-sheet] [data-sheet-row="ratio"]').first();
+  if ((await chosenFigures(page, eventId, "risk")) == null) return null;
+  const stat = paneBody(page, "figures", eventId).locator('[data-sheet] [data-sheet-row="ratio"]').first();
   if ((await stat.count()) === 0) return null;
   const cell = stat.locator("[data-swap-value]").first();
   const read = async () => ((await cell.innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim();
@@ -251,6 +221,8 @@ const context = await browser.newContext({
   viewport: { width: 1440, height: 1400 },
   permissions: ["clipboard-read", "clipboard-write"],
 });
+// A run of like events is one row beside the pane, and holds no event's id.
+await ungroupBesidePane(context);
 
 try {
   // ── (a) the menu ──────────────────────────────────────────────────────────
@@ -268,24 +240,31 @@ try {
     JSON.stringify(menu),
   );
 
-  await showAll(page8);
+  const whole8 = await drawWholeList(page8);
   const dLast = last8.context.data;
 
   // ── (c) no chip ───────────────────────────────────────────────────────────
   const cr1 = crPct(first8.context.data);
   const crLast = crPct(dLast);
-  check("c1. no row on usdp/8 carries a ratio chip", (await page8.locator("[data-ratio-chip]").count()) === 0);
+  check(
+    `c1. none of usdp/8's ${rows8.length} rows carries a ratio chip`,
+    whole8.complete &&
+      (await page8.locator("[data-event-id]").count()) === rows8.length &&
+      (await page8.locator("[data-ratio-chip]").count()) === 0,
+    JSON.stringify({ ...whole8, rows: await page8.locator("[data-event-id]").count() }),
+  );
 
   const page175 = await open(context, polarisUrl("usdp", "175"));
+  await drawWholeList(page175);
   const fire = crAtFirePct(liq175.context.data);
   check(
     "c3. usdp/175's liquidation row and open row carry no ratio chip",
-    (await rowOf(page175, liq175.id).locator("[data-ratio-chip]").count()) === 0 &&
-      (await rowOf(page175, open175.id).locator("[data-ratio-chip]").count()) === 0,
+    (await rowById(page175, liq175.id).count()) === 1 &&
+      (await rowById(page175, open175.id).count()) === 1 &&
+      (await page175.locator("[data-ratio-chip]").count()) === 0,
   );
   // The sheet states the at-fire figure at the metric's grain (one decimal,
   // two where one would read as the minimum), red below it.
-  await expandRow(page175, liq175.id);
   const liqStat = await readRatioStat(page175, liq175.id);
   check(
     `c5. the liquidation row's sheet states ${pct1(fire)} at fire, red, with no change`,
@@ -295,7 +274,6 @@ try {
   await page175.close();
 
   // ── (d) the metric ────────────────────────────────────────────────────────
-  await expandRow(page8, last8.id);
   const statLast = await readRatioStat(page8, last8.id);
   const beforeLast = crBeforePct(dLast);
   const changeLast = crLast - beforeLast;
@@ -305,7 +283,6 @@ try {
     statLast != null && statLast.value === pct1(crLast) && statLast.change === changeStr,
     JSON.stringify(statLast),
   );
-  await expandRow(page8, first8.id);
   const statFirst = await readRatioStat(page8, first8.id);
   check(
     `d2. usdp/8 row #1 (the open) reads ${pct1(cr1)} with no transition`,
@@ -355,19 +332,22 @@ try {
 
   // ── (e) the dash ──────────────────────────────────────────────────────────
   const pageNoPrice = await open(context, polarisUrl("usdp", "8"), priceLessRewrite);
-  await showAll(pageNoPrice);
+  await drawWholeList(pageNoPrice);
   check(
     "e0. the price-less document left no priceAtBlock value behind",
     priceLessLeftovers === 0,
     `${priceLessLeftovers} leftovers`,
   );
-  await expandRow(pageNoPrice, last8.id);
   const statNoPrice = await readRatioStat(pageNoPrice, last8.id);
-  const rowText = (await rowOf(pageNoPrice, last8.id).innerText()).replace(/\s+/g, " ");
+  const overview = (await chosenFigures(pageNoPrice, last8.id)) ?? "";
   check(
-    "e1. without a price: the sheet's ratio states no percentage, and the row's Collateral and Debt still render",
-    statNoPrice != null && !/\d%/.test(statNoPrice.text) && /Collateral/.test(rowText) && /Debt/.test(rowText),
-    JSON.stringify({ statNoPrice }),
+    "e1. without a price: the ratio states no percentage, no price stands at the foot, and Collateral and Debt still render",
+    statNoPrice != null &&
+      !/\d%/.test(statNoPrice.text) &&
+      !/oracle at block/.test(overview) &&
+      /Collateral/.test(overview) &&
+      /Debt/.test(overview),
+    JSON.stringify({ statNoPrice, overview: overview.slice(0, 200) }),
   );
   const mdNoPrice = await copyMarkdown(pageNoPrice);
   const lastMdRowNoPrice = mdRowFor(mdNoPrice, last8);

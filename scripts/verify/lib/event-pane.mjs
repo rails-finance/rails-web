@@ -459,6 +459,18 @@ export async function figuresText(page, id) {
   return said.join("\n");
 }
 
+/** Choose an event and show one tab under Figures, Overview unless told: its
+ *  words as the reader sees them, one space between them. Null where the row
+ *  is not on the page, was never chosen, or the tab did not open. */
+export async function chosenFigures(page, id, tab = "overview") {
+  if (!(await isSelected(page, id)) && !(await selectRow(page, id))) return null;
+  if (!(await openPaneTab(page, "figures")) || !(await openFigureTab(page, tab))) return null;
+  const words = await paneBody(page, "figures", id)
+    .innerText({ timeout: 5000 })
+    .catch(() => null);
+  return words == null ? null : words.replace(/\s+/g, " ").trim();
+}
+
 /** The pane's sheet draws one value column (event-sheet.tsx, `sheet-one`), and
  *  a switch in a side's heading says which: `tokens` or `usd`. Press it on a
  *  tab that draws a side; the cells to read are `[data-sheet-col="phone"]`.

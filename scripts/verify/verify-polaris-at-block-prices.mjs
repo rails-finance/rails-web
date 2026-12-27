@@ -22,7 +22,8 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
-import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { chosenFigures, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -81,21 +82,10 @@ async function open(context, url) {
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
-  await page.waitForTimeout(1200);
+  await standsPane(page);
+  // The whole list once, so that each choice below finds its row drawn.
+  await drawWholeList(page);
   return page;
-}
-
-/** Open one event row (by its `event_key`/`id`) on its Figures tab, where the
- *  price pill is drawn since the card's tabs (ui-jobs 370), and return its own
- *  text, whitespace-collapsed. openCardOnFigures presses only while the card
- *  is shut, so an open row is never closed. */
-async function expandRow(page, eventId) {
-  const row = page.locator(`[data-event-id="${eventId}"]`);
-  if ((await row.count()) === 0) return null;
-  await row.scrollIntoViewIfNeeded();
-  await openCardOnFigures(row);
-  await page.waitForTimeout(200);
-  return (await row.innerText()).replace(/\s+/g, " ");
 }
 
 console.log("Polaris oracle-at-block price footnote — on the page\n");
@@ -133,10 +123,13 @@ const context = await browser.newContext({
   permissions: ["clipboard-read", "clipboard-write"],
 });
 
+// A run of like events is one row beside the pane, and holds no event's id.
+await ungroupBesidePane(context);
+
 // ── 1. the pinned row shows the pinned figure (hardcoded, not route-derived) ─
 
 const page8 = await open(context, polarisUrl(PINNED.market, PINNED.id));
-const pinnedText = await expandRow(page8, PINNED.eventKey);
+const pinnedText = await chosenFigures(page8, PINNED.eventKey);
 check(
   `1. usdp/8's pinned row (block ${PINNED.block}) shows the footnote pill "${PINNED.formatted}"`,
   pinnedText != null && pinnedText.includes(PINNED.formatted) && pinnedText.includes("oracle at block"),
@@ -156,7 +149,7 @@ let unexpectedPresent = 0;
 for (const e of nonTransferUsdp8) {
   if (e.id === PINNED.eventKey) continue; // already checked with the hardcoded pin
   const data = e.context.data;
-  const text = await expandRow(page8, e.id);
+  const text = await chosenFigures(page8, e.id);
   if (text == null) {
     mismatches++;
     console.log(`  (row not found on page) ${e.id}`);
@@ -178,35 +171,24 @@ check(
   mismatches === 0,
   `${mismatches} mismatch(es)`,
 );
-check(
-  "2a. no unfilled row shows a pill it shouldn't",
-  unexpectedPresent === 0,
-  `${unexpectedPresent} unexpected pill(s)`,
-);
-await page8.close();
-
-// ── 3. a row with price_at_block_filled: false, if any ─────────────────────
-
-if (unfilledUsdp8.length > 0) {
+// A row whose price was never read is not always on this CDP: the page with no
+// price at all is verify-polaris-timeline-display's (e1).
+if (unfilledUsdp8.length > 0)
   check(
-    "3. an unfilled row (price_at_block_filled: false) on usdp/8 shows no footnote pill",
-    true, // already asserted as part of check 2's loop (unexpectedPresent === 0 covers it)
-    `${unfilledUsdp8.length} unfilled row(s) found and checked above`,
+    `2a. none of the ${unfilledUsdp8.length} unfilled row(s) shows a pill`,
+    unexpectedPresent === 0,
+    `${unexpectedPresent} unexpected pill(s)`,
   );
-} else {
-  console.log(
-    "3. NO EVIDENCE — no row on usdp/8 has price_at_block_filled: false (the lane has filled every block read)",
-  );
-}
+await page8.close();
 
 // ── 4. goldp/8 shows 4-decimal pills ────────────────────────────────────────
 
 const pageG8 = await open(context, polarisUrl("goldp", "8"));
+const pricedGoldp8 = nonTransferGoldp8.filter((e) => e.context.data.priceAtBlock != null);
 let goldMismatches = 0;
-for (const e of nonTransferGoldp8) {
+for (const e of pricedGoldp8) {
   const data = e.context.data;
-  const text = await expandRow(pageG8, e.id);
-  if (data.priceAtBlock == null) continue;
+  const text = await chosenFigures(pageG8, e.id);
   const want = priceText(data.priceAtBlock.raw, 4);
   if (text == null || !text.includes(want)) {
     goldMismatches++;
@@ -216,9 +198,9 @@ for (const e of nonTransferGoldp8) {
   }
 }
 check(
-  `4. goldp/8's ${nonTransferGoldp8.length} row(s) show 4-decimal pills`,
-  nonTransferGoldp8.length > 0 && goldMismatches === 0,
-  nonTransferGoldp8.length === 0 ? "no non-transfer rows to check" : `${goldMismatches} mismatch(es)`,
+  `4. goldp/8's ${pricedGoldp8.length} priced row(s) show 4-decimal pills`,
+  pricedGoldp8.length > 0 && goldMismatches === 0,
+  pricedGoldp8.length === 0 ? "no priced rows to check" : `${goldMismatches} mismatch(es)`,
 );
 await pageG8.close();
 
