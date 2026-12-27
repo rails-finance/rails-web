@@ -406,6 +406,14 @@ test("the Explanation states the terms of a mint, a challenge and the expiry, an
   for (const name of ["expired", "unread"]) assert.doesNotMatch(n[name], /data-frankencoin-terms/, name);
 });
 
+test("a V1 position's rate says what a mint is charged for at least; a V2 one's does not", () => {
+  const { rateTip, help } = R();
+  const interest = (c) => c.details.find((d) => d.bold === "Interest up front").text;
+  for (const words of [rateTip.v1, interest(help.v1)])
+    assert.match(words, /rate fixed at opening up front, to expiry and for at least 4 weeks/);
+  for (const words of [rateTip.v2, interest(help.v2)]) assert.doesNotMatch(words, /4 weeks/);
+});
+
 test("each figure the notice states carries its receipt", () => {
   const receipts = (html) => (html.match(/data-prov-covered=/g) ?? []).length;
   assert.equal(receipts(R().notice.phaseOne), 1);

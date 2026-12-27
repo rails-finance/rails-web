@@ -83,7 +83,7 @@ export function FrankencoinFlowsNote({ facts, collSymbol, clone, chain }: Franke
   );
 }
 
-export function frankencoinFlowsContent(): LearnMoreContent {
+export function frankencoinFlowsContent(hub?: "v1" | "v2"): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
@@ -102,7 +102,10 @@ export function frankencoinFlowsContent(): LearnMoreContent {
       },
       {
         bold: "Interest up front",
-        text: "interest for the remaining term is paid at each mint, at the rate in force then, and is not returned; nothing accrues afterwards.",
+        text:
+          hub === "v1"
+            ? "each mint pays the rate fixed at opening up front, to expiry and for at least 4 weeks, and it is not returned; nothing accrues afterwards."
+            : "interest for the remaining term is paid at each mint, at the rate in force then, and is not returned; nothing accrues afterwards.",
         sources: [{ label: "interest on positions", url: `${DOCS}/positions` }],
       },
       {

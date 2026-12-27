@@ -818,7 +818,7 @@ const partCard = {
     },
     { id: "debt", label: "Debt", value: "$12K", breakdown: { assets: [{ id: "c" }] } },
   ],
-  panel: [[], [{ id: "not-collateral", label: "Supplied, not collateral", value: "$5,000" }]],
+  panel: [[], [{ id: "not-collateral", label: "Supplied, not collateral", value: "$5,000", tip: "It backs nothing." }]],
 };
 const partSlots = firstViewFromCard(partCard, {
   hook: "probe",
@@ -840,7 +840,7 @@ const assetsParts = partSlots.headlines.map((x) =>
         count: x.assetsPart.count,
         total: x.assetsPart.total?.usd ?? null,
         breakdown: x.assetsPart.breakdown != null,
-        besides: x.assetsPart.besides.map((b) => [b.id, b.label, b.body]),
+        besides: x.assetsPart.besides.map((b) => [b.id, b.label, b.body, b.tip]),
       }
     : { hook: x.hook, none: true },
 );

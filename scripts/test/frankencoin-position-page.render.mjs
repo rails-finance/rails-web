@@ -18,8 +18,10 @@ const { FrankencoinPositionNotice } = await import(
   "../../components/protocol/frankencoin/frankencoin-position-notice.tsx"
 );
 const { FrankencoinFirstView } = await import("../../components/protocol/frankencoin/frankencoin-first-view.tsx");
-const { FrankencoinFlowsNote } = await import("../../components/protocol/frankencoin/frankencoin-flows-note.tsx");
-const { mergeChainAndSummary, viewFromChain, viewFromSummary } = await import(
+const { FrankencoinFlowsNote, frankencoinFlowsContent } = await import(
+  "../../components/protocol/frankencoin/frankencoin-flows-note.tsx"
+);
+const { mergeChainAndSummary, useFrankencoinCardSlots, viewFromChain, viewFromSummary } = await import(
   "../../components/protocol/frankencoin/frankencoin-position-card.tsx"
 );
 const { frankencoinChallenges } = await import("../../lib/frankencoin/challenges.ts");
@@ -109,6 +111,25 @@ const past = (ago) => ({ ...expired.chain, expiration: now - ago * DAY });
 const pause = { ...quiet, cooldownActive: true, cooldownUntil: now + 2 * DAY };
 const denied = { status: "denied" };
 
+/** The interest row's tip on an open position of each Hub. */
+const rateTip = (hub) => {
+  let tip = null;
+  const Read = () => {
+    const card = useFrankencoinCardSlots({
+      v: { ...viewOf(sample, { ...quiet, hub }), hub },
+      surface: "detail",
+      cloneParent: null,
+      ending: null,
+      live: quiet,
+      exports: null,
+    });
+    tip = card.panel.flat().find((r) => r.id === "interest").tip;
+    return null;
+  };
+  renderToString(h(Read));
+  return tip;
+};
+
 /** What each challenge sale's card says, by sentence id. */
 const sales = (f) => {
   const events = f.timeline.events;
@@ -193,6 +214,8 @@ process.stdout.write(
       ),
       closedWindowed: overview(closed, closed.chain, { whole: false, events: closed.timeline.events.slice(-1) }),
     },
+    rateTip: { v1: rateTip("v1"), v2: rateTip("v2") },
+    help: { v1: frankencoinFlowsContent("v1"), v2: frankencoinFlowsContent("v2") },
     sales: {
       open: sales(sample),
       closed: sales(closed),

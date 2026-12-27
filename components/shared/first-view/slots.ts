@@ -186,6 +186,8 @@ export interface FirstViewAssetsPart {
   besides: {
     id: string;
     label: string;
+    /** The card row's tip, on the label. */
+    tip?: ReactNode;
     /** The row's dollar total and its receipt, where its assets open a
      *  breakdown of their own (the body). */
     total?: { usd: number; info: Provenance };
@@ -355,6 +357,7 @@ function partOf(
       besides: rows.map((r) => ({
         id: r.id,
         label: r.label,
+        ...(tipOf(r.tip) != null ? { tip: tipOf(r.tip) } : {}),
         ...(r.breakdown?.total ? { total: r.breakdown.total } : {}),
         body: r.breakdown ? r.breakdown.panel : shown(r.value, r.unavailable),
         ...waits(r),

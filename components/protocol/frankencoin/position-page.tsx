@@ -63,7 +63,7 @@ export function FrankencoinPositionPage({
             <FrankencoinFlowsNote facts={flows.facts} collSymbol={view.collateralSymbol} clone={clone} chain={chain} />
           </FlowsText>
         ),
-        learnMore: frankencoinFlowsContent(),
+        learnMore: frankencoinFlowsContent(view.hub),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}
       around={around}
