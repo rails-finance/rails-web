@@ -28,7 +28,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { Copy, FileText, Download } from "lucide-react";
 import { eventsToCsv } from "@/lib/shared/events-to-csv";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
+import { ToolsMenu, ToolsMenuItem, MenuGroupNote } from "@/components/shared/tools-menu";
 import { MenuWalletTools, useWalletMenuRows, withWalletRows } from "@/components/shared/wallet-menu";
 import { shouldQueueExport, type QueuedExportRequest } from "@/lib/shared/queued-export";
 import dynamic from "next/dynamic";
@@ -227,6 +227,7 @@ export function ExportMenu({
             <ToolsMenuItem
               icon={<FileText size={16} />}
               title="View as Markdown"
+              group="export"
               subtitle={reading ? "Reading the live figures…" : `View this ${noun} as plain text`}
               disabled={reading}
               onClick={() => viewMarkdown(close)}
@@ -234,6 +235,7 @@ export function ExportMenu({
             <ToolsMenuItem
               icon={<Download size={16} />}
               title="Download CSV"
+              group="export"
               subtitle={
                 preparing
                   ? "Loading the whole history…"
@@ -247,17 +249,21 @@ export function ExportMenu({
               disabled={!hasEvents || preparing}
             />
             {csvError && (
-              <p className="px-3 pb-1 pt-1 text-[11px] leading-relaxed text-rb-500" role="status">
-                {csvError}
-              </p>
+              <MenuGroupNote group="export">
+                <p className="px-3 pb-1 pt-1 text-[11px] leading-relaxed text-rb-500" role="status">
+                  {csvError}
+                </p>
+              </MenuGroupNote>
             )}
             {scopeNote && (
-              <p
-                data-export-scope-note
-                className="border-t border-rb-200 px-3 pb-1 pt-2 text-[11px] leading-relaxed text-rb-500 dark:border-rb-800"
-              >
-                {scopeNote}
-              </p>
+              <MenuGroupNote group="export">
+                <p
+                  data-export-scope-note
+                  className="border-t border-rb-200 px-3 pb-1 pt-2 text-[11px] leading-relaxed text-rb-500 dark:border-rb-800"
+                >
+                  {scopeNote}
+                </p>
+              </MenuGroupNote>
             )}
           </>
         )}

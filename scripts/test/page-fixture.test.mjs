@@ -35,7 +35,10 @@ test("hooks: each read keyed on the page's address or chain asks the fixture con
     ["hooks/useChainHead.ts", /if \(fixture\) \{\s*setFailed\(true\);\s*return;/],
     ["lib/ens/use-ens-names.ts", /const valid = !fixture && !given && ADDR_RE\.test\(key\);/],
     ["lib/shared/use-holder-label.ts", /const valid = !fixture && /],
-    ["components/shared/wallet-positions-menu.tsx", /if \(fixture\) \{\s*setFetched\(\{ address, counts: null \}\);/],
+    [
+      "components/shared/wallet-positions-menu.tsx",
+      /if \(fixture\) \{\s*setFetched\(\{ address, counts: sampleCounts \}\);\s*return;/,
+    ],
     ["components/shared/wallet-heading.tsx", /fetchAddressKind\(wallet, chainId, fixture\)/],
     ["components/shared/event-card.tsx", /fetchAddressKind\(owner, chainId, fixture\)/],
     ["components/shared/section-sidebar.tsx", /fetchAddressKind\(wallet, chainId, fixture\)/],

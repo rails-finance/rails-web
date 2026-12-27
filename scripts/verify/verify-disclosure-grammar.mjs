@@ -227,7 +227,8 @@ if (inPart(TROVE)) {
 
   // The share button opens the card menu. Pressed until it does: a press before
   // hydration is lost with no trace.
-  const menuRows = page.locator('[data-position-heading-menu] [data-card-menu] [role="menu"]').first();
+  // It opens under the heading, in columns (Miles, 27 Dec 2026).
+  const menuRows = page.locator('[data-heading-part] [role="menu"]').first();
   let menuOpen = false;
   for (let i = 0; i < 6 && !menuOpen; i++) {
     await headingMenu
@@ -240,15 +241,15 @@ if (inPart(TROVE)) {
       .catch(() => false);
   }
   check("1g. a press on the heading's share button opens the card menu", menuOpen);
-  // ui-jobs 530: C17 carries "Save position" after the identity rows, before
-  // the exports and the provenance row.
+  // ui-jobs 530: C17 carries "Save position", at the head of its column, before
+  // the exports there.
   const c17Rows = await menuRows
     .locator('[role="menuitem"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item") ?? e.textContent.trim().split("\n")[0]))
     .catch(() => []);
   // The Trove's menu names its rows by their words, "Save this Trove".
   const saveAt = c17Rows.findIndex((t) => t === "save-position" || /^Saved?( this Trove)?(?=[A-Z]|$)/.test(t));
-  const exportAt = c17Rows.findIndex((t) => /^Copy (position|account)/i.test(t));
+  const exportAt = c17Rows.findIndex((t) => /^View as Markdown/i.test(t));
   check(
     "1g2. the card menu carries Save position before the exports",
     saveAt > 0 && saveAt < exportAt,

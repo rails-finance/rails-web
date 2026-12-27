@@ -229,6 +229,7 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/aave-v3-rail-map/**",
             "./scripts/fixtures/aave-v3-position-page/**",
           ],
+          "/wallet/[address]": ["./scripts/fixtures/wallet-page/**"],
           "/ethereum/aave-v3/assets/[token]": ["./scripts/fixtures/asset-page/**"],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
           "/ethereum/liquity-v1/[wallet]": ["./scripts/fixtures/liquity-v1-trove-page/**"],

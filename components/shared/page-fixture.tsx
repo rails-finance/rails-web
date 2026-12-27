@@ -19,6 +19,7 @@ import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-pos
 import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
+import type { WalletCounts } from "@/lib/wallet/summary-counts";
 
 export interface PageFixture {
   /** The fixture's name: its file's, or the made-up address's. */
@@ -38,6 +39,9 @@ export interface PageFixture {
   /** What a Liquity V2 page's branch read answers (useLiquityV2BranchCcr).
    *  Unset, no branch settles. */
   branchCcr?: LiquityV2BranchCcrResponse;
+  /** What the wallet's summary read answers (useWalletTrail). Unset, the address
+   *  menu lists no positions. */
+  walletCounts?: WalletCounts;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);

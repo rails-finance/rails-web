@@ -102,7 +102,6 @@ import { AaveV3FirstView } from "@/components/protocol/aave-v3/aave-v3-first-vie
 import { AaveFamilyHeadingMenuRows } from "@/components/protocol/aave-family/aave-family-first-view";
 import { AaveV3FirstViewMap } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
 import { DetailMenu } from "@/components/shared/position-card";
-import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { FIRST_VIEW } from "@/lib/shared/ui-grammar";
@@ -712,14 +711,11 @@ export default function AaveV3PositionDetail({
     return (
       <V3PoolProvider pool={poolIdentity}>
         <FlowFocusContext.Provider value={flowFocus}>
-          {/* On a touch screen the ⋯ carries the address's copy and save. */}
-          <WalletToolsInShare.Provider value={true}>
-            <div className={FIRST_VIEW.page}>
-              {topRow}
-              {overview}
-            </div>
-            <ProvInspectorLayer />
-          </WalletToolsInShare.Provider>
+          <div className={FIRST_VIEW.page}>
+            {topRow}
+            {overview}
+          </div>
+          <ProvInspectorLayer />
         </FlowFocusContext.Provider>
       </V3PoolProvider>
     );

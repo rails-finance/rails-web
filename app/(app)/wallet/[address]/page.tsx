@@ -18,6 +18,7 @@
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { WalletUnresolved, WalletView } from "@/components/wallet/wallet-view";
 import { readWallet, walletUnreadExplorers } from "@/lib/wallet/read-wallet";
 import { POLARIS_LISTED } from "@/lib/polaris/deployments";
@@ -35,6 +36,7 @@ import { holderListingMetadata } from "@/lib/shared/page-metadata";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { lookUpEnsAddress, resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { readCowWalletEntry } from "@/lib/sources/api/cow";
+import { readWalletPageFixture, walletPageFixturePath } from "@/lib/wallet/wallet-page-fixture";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
 import { SEARCHED_NAME_PARAM, withSearchedName } from "@/lib/wallet/searched-name";
@@ -99,6 +101,30 @@ export default async function WalletPage({ params, searchParams }: Props) {
   if (!ADDRESS.test(typed)) notFound();
   const address = typed.toLowerCase();
   if (address !== typed) redirect(`/wallet/${address}${keep}`);
+
+  // A fixture made for another wallet is a 404: a fixture page never falls
+  // through to live reads.
+  const fixtureFile = walletPageFixturePath(sp.get("fixture"), process.env, process.cwd());
+  const fixture = fixtureFile
+    ? await readWalletPageFixture(fixtureFile, address, walletProtocol(sp.get("protocol"))?.slug)
+    : null;
+  if (fixtureFile && !fixture) notFound();
+  if (fixture)
+    return (
+      <PageFixtureProvider value={{ name: sp.get("fixture") ?? "" }}>
+        <WalletView
+          address={address}
+          ensName={fixture.ensName}
+          read={fixture.read}
+          cow={fixture.cow && Promise.resolve(fixture.cow)}
+          liquidity={fixture.liquidity && Promise.resolve(fixture.liquidity)}
+          notRead={[]}
+          back={back}
+          kinds={parseKinds(sp.get("kind") ?? undefined)}
+          status={parseStatus(sp.get("status") ?? undefined)}
+        />
+      </PageFixtureProvider>
+    );
 
   const ip = await readerIpFromHeaders();
   const named = walletProtocol(sp.get("protocol"))?.slug;

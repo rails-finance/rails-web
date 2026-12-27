@@ -1,19 +1,22 @@
 "use client";
 
-// The owner's address on a position page. As the page's h1
-// (`heading`, Miles 14 Dec 2026) it opens the wallet dashboard (its wallet
-// view, rails-ops decision 0051), with Copy and Save as icons beside it and
-// an explorer's own pages (H13.6) after them; on the wallet view the address
-// is plain text with the two icons. Elsewhere it is the trigger of a menu
-// holding the same rows: a dropdown on desktop, a sheet below sm.
+// The heading's address, on a position page and as the wallet page's h1: the
+// trigger of a menu holding the wallet's protocols, Copy, Save and Wallet
+// dashboard, and an explorer's own pages (H13.6). From 768px it opens the
+// heading's panel (heading-panel.tsx), below that a sheet. In a heading with no
+// panel it is a dropdown, and a sheet on a phone.
 
-import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
-import Link from "next/link";
-import { createContext, Suspense, use, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Check, ChevronDown, Copy, Ellipsis, Search, Wallet } from "lucide-react";
+import { Bookmark, Check, Copy, Search, Share, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
-import { Facehash } from "@/components/shared/facehash";
+import {
+  HEADING_OPENER,
+  HEADING_SHEET_QUERY,
+  HeadingPanelMenu,
+  PanelGroup,
+  useHeadingPanels,
+} from "@/components/shared/heading-panel";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -24,20 +27,14 @@ import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
 import {
-  HEAD_TOOL,
   HEADING_PROTOCOL,
-  HOVER_TOOLS,
   OVERLAY_HEADING,
-  TOUCH_ONLY,
-  WALLET_HEADING_NAME,
+  PAGE_BUTTON_HOVER,
+  PAGE_BUTTON_ON,
+  SHARE_BUTTON,
 } from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-/** True where the page's own menu carries the address's copy and save on a
- *  touch screen (the Trove page's Share, and every page's card ⋮ or Tools
- *  menu, Miles 14 Dec 2026): the heading then draws no ⋯ of its own. */
-export const WalletToolsInShare = createContext(false);
 
 /** The address's copy and save as menu rows, for a touch screen's menu
  *  (Miles, 14 Dec 2026). */
@@ -72,6 +69,7 @@ export function WalletToolRows({ wallet, bookmark = true }: { wallet: string; bo
       {bookmark && (
         <ToolsMenuItem
           icon={<Bookmark size={16} fill={fav ? "currentColor" : "none"} />}
+          group="save"
           title={fav ? "Saved" : "Save wallet"}
           subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
           onClick={() => setFav(toggleBookmark(wallet, name))}
@@ -133,7 +131,6 @@ export function WalletMenu({
   searchedTag = null,
   bookmark = true,
   heading = false,
-  compact = false,
   view = true,
   items,
   extraRows,
@@ -150,16 +147,13 @@ export function WalletMenu({
   searchedTag?: Promise<string | null> | null;
   /** The Bookmark row; false for none. */
   bookmark?: boolean;
-  /** The trigger as the page's h1 (the wallet heading, H13): the name or
-   *  address at heading type with no facehash. */
+  /** The wallet page's heading: the address is its h1, with the share button at
+   *  its end, which opens the same menu. */
   heading?: boolean;
-  /** The position heading's address: small and muted, the
-   *  trigger of its menu at every width, no h1. */
-  compact?: boolean;
-  /** Rows after the address's in the compact menu: the wallet's other
-   *  protocols (H13.2). */
-  extraRows?: (close: () => void) => ReactNode;
-  /** The reader points at the compact menu's trigger with a mouse, focuses
+  /** The wallet's protocols (H13.2): rows after the address's in the
+   *  sheet, the first columns in the heading's panel. */
+  extraRows?: (close: () => void, panel?: boolean) => ReactNode;
+  /** The reader points at the menu's trigger with a mouse, focuses
    *  it or presses it: what the rows need is read from here. */
   onReach?: () => void;
   /** The Wallet dashboard row; false on the wallet view. */
@@ -168,18 +162,17 @@ export function WalletMenu({
   items?: WalletMenuItem[];
 }) {
   const router = useRouter();
-  const inShare = useContext(WalletToolsInShare);
-  const [open, setOpen] = useState(false);
-  // The ⋯ keeps its place unseen until the page has hydrated and its card
-  // ⋮ is known, then fades in where no menu carries the rows: a late
-  // arrival, never a removal.
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
-  const dotsShown = hydrated && !inShare;
+  const [shown, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fav, setFav] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  const panels = useHeadingPanels();
+  const sheet = useMediaQuery(panels ? HEADING_SHEET_QUERY : PHONE_QUERY);
+  const inPanel = panels != null && !sheet;
+  const open = inPanel ? panels.open === "address" : shown;
+  // A sheet left open as the window widens to the panel does not come back.
+  useEffect(() => {
+    if (inPanel) setOpen(false);
+  }, [inPanel]);
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
   // The page drops a searched name its reverse record names (compared
@@ -194,7 +187,7 @@ export function WalletMenu({
     pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet),
     searchedName,
   );
-  const close = () => setOpen(false);
+  const close = () => (inPanel ? panels.close() : setOpen(false));
 
   useEffect(() => {
     if (!bookmark) return;
@@ -208,10 +201,12 @@ export function WalletMenu({
     };
   }, [wallet, bookmark]);
 
-  // Outside press and Escape close the dropdown; the sheet closes from its
-  // scrim and Escape, and its rows are portalled outside `ref`.
+  // Outside press and Escape close the dropdown; the panel and the sheet close
+  // themselves.
+  const ref = useRef<HTMLDivElement>(null);
+  const dropped = shown && !panels && !sheet;
   useEffect(() => {
-    if (!open || isPhone) return;
+    if (!dropped) return;
     const onPointer = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -224,7 +219,7 @@ export function WalletMenu({
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, isPhone]);
+  }, [dropped]);
 
   const copyAddress = () => {
     void navigator.clipboard.writeText(wallet).then(() => {
@@ -232,17 +227,6 @@ export function WalletMenu({
       setTimeout(() => setCopied(false), 1500);
     });
   };
-  // The heading's address in the sans face, as a name is (Miles, 15 Dec
-  // 2026).
-  const labelEl = (
-    <span
-      data-wallet-label={name ? "name" : "address"}
-      className={name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate"}
-    >
-      {label}
-    </span>
-  );
-
   const rows = (
     <>
       <ToolsMenuItem
@@ -254,6 +238,7 @@ export function WalletMenu({
       {bookmark && (
         <ToolsMenuItem
           icon={<Bookmark size={16} fill={fav ? "currentColor" : "none"} />}
+          group="save"
           title={fav ? "Saved" : "Save wallet"}
           subtitle={fav ? "Press to remove it from your saved wallets" : "Keep it in your saved wallets"}
           onClick={() => setFav(toggleBookmark(wallet, name))}
@@ -287,240 +272,97 @@ export function WalletMenu({
           />
         </span>
       ))}
-      {compact && extraRows?.(close)}
     </>
   );
 
-  const sheetOrPanel = isPhone ? (
-    <MobileSheet
-      label="Address menu"
-      onClose={close}
-      header={<div className={`${OVERLAY_HEADING} px-1 pb-2`}>Address</div>}
-    >
-      <div role="menu" className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)]">
-        {rows}
-      </div>
-    </MobileSheet>
-  ) : (
-    <div
-      className={`overlay-panel absolute top-full z-[var(--z-dropdown)] mt-2 min-w-[240px] py-1 ${compact ? "max-h-[70vh] overflow-y-auto overscroll-contain" : "overflow-hidden"} ${heading ? "right-0" : "left-0"}`}
-      role="menu"
-    >
-      {rows}
-    </div>
-  );
-
-  if (compact) {
-    return (
-      <div ref={ref} className="relative flex min-w-0 items-center" data-wallet-menu="" data-anatomy="C7">
-        <button
-          type="button"
-          onPointerEnter={(e) => {
-            // A finger enters as it scrolls past.
-            if (e.pointerType === "mouse") onReach?.();
-          }}
-          onFocus={onReach}
-          onClick={(e) => {
-            // Inside a value the armed inspector can pick, the press belongs
-            // to the trace (decision 0062 point 4).
-            if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
-            onReach?.();
-            setOpen((v) => !v);
-          }}
-          aria-expanded={open}
-          aria-haspopup="menu"
-          aria-label={`${name ? `${name} · ` : ""}${wallet}${fav ? ", saved" : ""}: open the address menu`}
-          title={name ? `${name} · ${wallet}` : wallet}
-          className={HEADING_PROTOCOL.addressTrigger}
-          data-wallet-address-trigger=""
-        >
-          {labelEl}
-        </button>
-        {searchedTag ? (
-          <Suspense fallback={null}>
-            <SearchedNameTagFrom check={searchedTag} reverse={name} />
-          </Suspense>
-        ) : (
-          searched && <SearchedNameTag name={searched} />
-        )}
-        {open && sheetOrPanel}
-      </div>
-    );
-  }
-
-  if (heading) {
-    const copyLabel = copied ? "Copied" : "Copy the address";
-    const saveLabel = fav ? "Saved. Press to remove it from your saved wallets" : "Save wallet";
-    return (
-      <div ref={ref} className="relative flex min-w-0 items-center gap-x-2.5" data-wallet-menu="" data-anatomy="C7">
-        <h1 className={`${WALLET_HEADING_NAME} flex min-w-0`}>
-          {view ? (
-            <Link
-              href={href}
-              prefetch={false}
-              onClick={(e) => {
-                // Inside a value the armed inspector can pick (Polaris wraps
-                // its holder in a receipt), the press belongs to the trace
-                // (decision 0062 point 4).
-                if (e.currentTarget.closest(PICKABLE_SELECTOR)) e.preventDefault();
-              }}
-              title={name ? `${name} · ${wallet}` : wallet}
-              aria-label={`${name ? `${name} · ` : ""}${wallet}: the wallet dashboard`}
-              className={`-mx-1.5 flex h-7 min-w-0 max-w-[calc(100%+0.75rem)] items-center rounded-lg px-1.5 transition-colors focus-ring ${CANVAS_HOVER}`}
-              data-wallet-dashboard-link=""
-            >
-              {labelEl}
-            </Link>
-          ) : (
-            <span className="flex h-7 min-w-0 items-center" title={name ? `${name} · ${wallet}` : wallet}>
-              {labelEl}
-            </span>
-          )}
-        </h1>
-        <span className={HOVER_TOOLS} data-wallet-tools="" data-head-tools="">
-          <button type="button" onClick={copyAddress} aria-label={copyLabel} title={copyLabel} className={HEAD_TOOL}>
-            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-          </button>
-          {bookmark && (
-            <button
-              type="button"
-              onClick={() => setFav(toggleBookmark(wallet, name))}
-              aria-pressed={fav}
-              aria-label={saveLabel}
-              title={saveLabel}
-              className={HEAD_TOOL}
-              data-wallet-save=""
-              {...(fav ? { "data-wallet-bookmarked": "" } : {})}
-            >
-              <Bookmark className="size-4" fill={fav ? "currentColor" : "none"} aria-hidden="true" />
-            </button>
-          )}
-          {items?.map((it) => (
-            <Link
-              key={it.key}
-              href={it.href}
-              prefetch={false}
-              aria-label={`${it.title}: ${it.subtitle}`}
-              title={it.title}
-              className={HEAD_TOOL}
-              data-wallet-menu-item={it.key}
-              data-anatomy="H13.6"
-            >
-              {it.icon}
-            </Link>
-          ))}
-        </span>
-        {/* On a touch screen the tools are a menu: the page's Share or ⋮
-            where it carries them, else this ⋯ (Miles, 14 Dec 2026). */}
-        <span
-          className={`${TOUCH_ONLY} transition-opacity duration-200 motion-reduce:transition-none ${dotsShown ? "" : "invisible opacity-0"}`}
-          inert={!dotsShown}
-          data-wallet-touch-menu={dotsShown ? "" : "held"}
-        >
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-haspopup="menu"
-            aria-label="Address menu"
-            title="Address menu"
-            className={HEAD_TOOL}
-          >
-            <Ellipsis className="size-4" aria-hidden="true" />
-          </button>
-        </span>
-        {searchedTag ? (
-          // Nothing until the check settles; the tag fills only its own
-          // slot (ui-jobs 904).
-          <Suspense fallback={null}>
-            <SearchedNameTagFrom check={searchedTag} reverse={name} />
-          </Suspense>
-        ) : (
-          searched && <SearchedNameTag name={searched} />
-        )}
-        {open && sheetOrPanel}
-      </div>
-    );
-  }
+  const press = (e: MouseEvent<HTMLButtonElement>) => {
+    onReach?.();
+    // A key's press has no count.
+    if (inPanel) panels.toggle("address", e.currentTarget, e.detail === 0);
+    else setOpen((v) => !v);
+  };
+  const opener = { ...(inPanel ? HEADING_OPENER : {}), "aria-expanded": open, "aria-haspopup": "menu" } as const;
 
   const trigger = (
     <button
       type="button"
-      onClick={(e) => {
-        // Inside a value the armed inspector can pick (Polaris wraps its
-        // holder in a receipt), the press belongs to the trace: it pins the
-        // receipt and opens nothing (decision 0062 point 4).
-        if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
-        setOpen((v) => !v);
+      onPointerEnter={(e) => {
+        // A finger enters as it scrolls past.
+        if (e.pointerType === "mouse") onReach?.();
       }}
-      aria-expanded={open}
-      aria-haspopup="menu"
+      onFocus={onReach}
+      onClick={(e) => {
+        // Inside a value the armed inspector can pick, the press belongs
+        // to the trace (decision 0062 point 4).
+        if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
+        press(e);
+      }}
+      {...opener}
       aria-label={`${name ? `${name} · ` : ""}${wallet}${fav ? ", saved" : ""}: open the address menu`}
       title={name ? `${name} · ${wallet}` : wallet}
-      // A 28px row with a 44px press area (after:).
-      // The heading's trigger opens a menu in place, so it stays neutral with
-      // the chrome's tile on hover and while open (ui-jobs 516).
-      // The heading's -mx-1.5 widens the box by 12px past its h1, so its cap is
-      // the h1's width plus those 12px: capped at max-w-full it lost them, and
-      // a name that fitted ("boldlygo.eth") truncated.
-      className={`relative flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] ${
-        heading
-          ? `-mx-1.5 max-w-[calc(100%+0.75rem)] rounded-lg px-1.5 text-foreground ${open ? CANVAS_HOVER_ON : CANVAS_HOVER}`
-          : "max-w-full text-xs text-rb-500 hover:text-foreground"
-      }`}
+      className={heading ? HEADING_PROTOCOL.nameTrigger : HEADING_PROTOCOL.addressTrigger}
+      data-wallet-address-trigger=""
     >
-      {!heading && <Facehash address={wallet} size={16} />}
       <span
         data-wallet-label={name ? "name" : "address"}
-        className={
-          name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate font-mono"
-        }
+        className={name ? `min-w-0 truncate ${heading ? "max-w-[24ch]" : "max-w-[15ch]"}` : "min-w-0 truncate"}
       >
         {label}
       </span>
-      {fav && (
-        <Bookmark
-          data-wallet-bookmarked=""
-          fill="currentColor"
-          className={`${heading ? "h-4 w-4 text-rb-500" : "h-3.5 w-3.5"} shrink-0`}
-          aria-hidden="true"
-        />
-      )}
-      <ChevronDown
-        className={`${heading ? "h-4 w-4 text-rb-500" : "h-3.5 w-3.5"} shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-        aria-hidden="true"
-      />
     </button>
   );
 
   return (
-    // The address keeps its width (a name is capped at 15ch) while the address
-    // kind beside it gives way (shrink-[100]); past that the name truncates, so
-    // the bookmark glyph and chevron stay on the line. The row does not hide
-    // overflow, so the dropdown below the address shows.
-    <div
-      ref={ref}
-      className={heading ? "relative flex min-w-0 items-center gap-x-2.5" : "relative min-w-0"}
-      data-wallet-menu=""
-      data-anatomy="C7"
-    >
-      {heading ? (
-        <>
-          <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
-          {searchedTag ? (
-            // Nothing until the check settles; the tag fills only its own
-            // slot (ui-jobs 904).
-            <Suspense fallback={null}>
-              <SearchedNameTagFrom check={searchedTag} reverse={name} />
-            </Suspense>
-          ) : (
-            searched && <SearchedNameTag name={searched} />
-          )}
-        </>
-      ) : (
-        trigger
+    <div ref={ref} className="relative flex min-w-0 items-center" data-wallet-menu="" data-anatomy="C7">
+      {heading ? <h1 className="flex min-w-0">{trigger}</h1> : trigger}
+      {heading && (
+        <button
+          type="button"
+          onClick={press}
+          {...opener}
+          aria-label="Address menu"
+          title="Address menu"
+          className={`ml-[3px] ${SHARE_BUTTON} ${open ? PAGE_BUTTON_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`}
+          data-wallet-share=""
+        >
+          <Share className="size-3.5" aria-hidden="true" />
+        </button>
       )}
-      {open && sheetOrPanel}
+      {searchedTag ? (
+        // Nothing until the check settles; the tag fills only its own
+        // slot (ui-jobs 904).
+        <Suspense fallback={null}>
+          <SearchedNameTagFrom check={searchedTag} reverse={name} />
+        </Suspense>
+      ) : (
+        searched && <SearchedNameTag name={searched} />
+      )}
+      {open &&
+        (inPanel ? (
+          <HeadingPanelMenu label="Address menu" columns="xl:has-[[data-panel-wide]]:grid-cols-4" data-address-panel="">
+            {extraRows?.(close, true)}
+            <PanelGroup title="Wallet">{rows}</PanelGroup>
+          </HeadingPanelMenu>
+        ) : dropped ? (
+          <div
+            className="overlay-panel absolute left-0 top-full z-[var(--z-dropdown)] mt-2 max-h-[70vh] min-w-[240px] overflow-y-auto overscroll-contain py-1"
+            role="menu"
+          >
+            {rows}
+            {extraRows?.(close)}
+          </div>
+        ) : (
+          <MobileSheet
+            label="Address menu"
+            onClose={close}
+            header={<div className={`${OVERLAY_HEADING} px-1 pb-2`}>Address</div>}
+          >
+            <div role="menu" className="-mx-4 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:w-[calc(100%-0.5rem)]">
+              {rows}
+              {extraRows?.(close)}
+            </div>
+          </MobileSheet>
+        ))}
     </div>
   );
 }

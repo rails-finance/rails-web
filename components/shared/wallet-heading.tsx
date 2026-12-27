@@ -29,7 +29,6 @@ import {
   HEADER_STAGES,
   HEADING,
   HEADING_PROTOCOL,
-  HOVER_ROW,
   NEW_HEADING,
   type HeaderStage,
 } from "@/lib/shared/ui-grammar";
@@ -37,6 +36,7 @@ import { FileCode2, KeyRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
+import { HeadingPanelsProvider } from "@/components/shared/heading-panel";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
@@ -117,55 +117,6 @@ export function HeadingFace({
       style={one == null ? undefined : { width: one, height: one }}
       aria-hidden
     />
-  );
-}
-
-/** The shell both surfaces draw. `title` is the name line (the h1 and what
- *  sits beside it), `lines` the text-xs lines under it, `end` the controls at
- *  the right. */
-export function WalletHeading({
-  address,
-  title,
-  lines,
-  end,
-  dashboard,
-  className = "",
-  ...data
-}: {
-  /** The wallet; unset while the page has not read it, which keeps the
-   *  facehash's place. */
-  address?: string | null;
-  /** The wallet dashboard, which the facehash links to; absent on the
-   *  dashboard. */
-  dashboard?: string;
-  title: ReactNode;
-  lines?: ReactNode;
-  end?: ReactNode;
-  className?: string;
-} & { [k: `data-${string}`]: string | undefined }) {
-  return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`} {...data}>
-      {/* Below md a grid (Miles, 26 Nov 2026, ui-jobs 856): the smaller facehash
-          beside the name line, and the lines under both from the column's
-          left edge, so the trail takes the whole width. From md the 40px
-          facehash beside the name block, the 21px gap putting the block on
-          the cards' content edge: the 40px bar, the card's 1px border and
-          its 20px padding. */}
-      <div
-        className={`${HOVER_ROW} grid min-w-0 flex-auto basis-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:basis-auto md:flex md:items-start ${HEADING.gap}`}
-      >
-        <HeadingFace address={address} dashboard={dashboard} />
-        {/* From md the name line as tall as the facehash, centred on it
-            (Miles, 14 Dec 2026), the lines under both. */}
-        <div className="contents md:flex md:min-w-0 md:flex-col">
-          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-rb-500 md:min-h-10">
-            {title}
-          </div>
-          {lines && <div className="col-span-2 flex min-w-0 flex-col gap-0.5">{lines}</div>}
-        </div>
-      </div>
-      {end}
-    </div>
   );
 }
 
@@ -390,6 +341,20 @@ export interface PositionOwner {
   position?: HeadingPosition;
 }
 
+/** The heading's rows (`data-stack-row`) in their stack, and the panel their
+ *  buttons open: a position page's and the wallet page's (wallet-header.tsx). The
+ *  marker before them ends the site header's run there. */
+export function StackedHeading({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
+      <HeadingStack>
+        <HeadingPanelsProvider>{children}</HeadingPanelsProvider>
+      </HeadingStack>
+    </>
+  );
+}
+
 /** The position heading on position and event pages (Miles's mock, 26 Dec 2026;
  *  `NEW_HEADING`): the wallet row ("who"): the facehash, the address with its
  *  menu, its kind; then "what": the protocol's mark and name as the title and
@@ -424,53 +389,45 @@ function NewPositionHeading({
   const ProtocolTag = protocolIsH1 ? "h1" : "div";
   const PositionTag = title && title.kind !== "event" ? "h1" : "div";
   return (
-    <>
-      <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
-      <HeadingStack>
-        <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
-          <span className="flex size-6 shrink-0 items-center" data-heading-face="">
-            {face}
-          </span>
-          {address}
-          {end}
-        </div>
-        <div className={NEW_HEADING.what} data-heading-what="">
-          {hasProtocol && (
-            <ProtocolTag
-              className={NEW_HEADING.protocol}
-              data-stack-row=""
-              data-protocol-line=""
-              data-heading-protocol={session}
-            >
-              <ProtocolMark h={h} className={NEW_HEADING.icon} />
-              <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
-                {h.name}
-              </span>
-            </ProtocolTag>
-          )}
-          {title ? (
-            <div className={NEW_HEADING.position} data-stack-row="" data-position-heading={title.kind}>
-              <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
-                {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
-                <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
-              </PositionTag>
-              {title.kind === "position" && title.menu && (
-                <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
-                  {title.menu}
-                </div>
-              )}
-            </div>
-          ) : h.reserve ? (
-            <div
-              className={NEW_HEADING.reserve}
-              aria-hidden="true"
-              data-stack-row=""
-              data-position-heading-reserve=""
-            />
-          ) : null}
-        </div>
-      </HeadingStack>
-    </>
+    <StackedHeading>
+      <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
+        <span className="flex size-6 shrink-0 items-center" data-heading-face="">
+          {face}
+        </span>
+        {address}
+        {end}
+      </div>
+      <div className={NEW_HEADING.what} data-heading-what="">
+        {hasProtocol && (
+          <ProtocolTag
+            className={NEW_HEADING.protocol}
+            data-stack-row=""
+            data-protocol-line=""
+            data-heading-protocol={session}
+          >
+            <ProtocolMark h={h} className={NEW_HEADING.icon} />
+            <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
+              {h.name}
+            </span>
+          </ProtocolTag>
+        )}
+        {title ? (
+          <div className={NEW_HEADING.position} data-stack-row="" data-position-heading={title.kind}>
+            <PositionTag className={NEW_HEADING.words} data-wallet-trail-position="">
+              {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
+              <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
+            </PositionTag>
+            {title.kind === "position" && title.menu && (
+              <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
+                {title.menu}
+              </div>
+            )}
+          </div>
+        ) : h.reserve ? (
+          <div className={NEW_HEADING.reserve} aria-hidden="true" data-stack-row="" data-position-heading-reserve="" />
+        ) : null}
+      </div>
+    </StackedHeading>
   );
 }
 
@@ -528,7 +485,6 @@ export function PositionWalletHeading({
         ensName={owner.ensName ?? null}
         searchedName={owner.searchedName}
         bookmark={bookmark}
-        compact
         items={owner.menuItems}
         extraRows={h.positionsRows ?? undefined}
         onReach={h.t.ask}

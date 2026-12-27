@@ -6,11 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const tools = readFileSync(new URL("../../components/shared/tools-menu.tsx", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../../components/shared/heading-panel.tsx", import.meta.url), "utf8");
 const positions = readFileSync(new URL("../../components/shared/wallet-positions-menu.tsx", import.meta.url), "utf8");
 
 test("moveFocus leaves out disabled and aria-disabled rows", () => {
   const body = tools.slice(tools.indexOf("export function moveFocus"), tools.indexOf("export function ToolsMenu("));
-  const selector = body.match(/querySelectorAll<HTMLElement>\(\s*'([^']+)'/)?.[1];
+  assert.match(body, /querySelectorAll<HTMLElement>\(MENU_ROWS\)/);
+  const selector = panel.match(/const MENU_ROWS =\s*'([^']+)'/)?.[1];
   assert.ok(selector, "selector found");
   for (const role of ["menuitem", "menuitemcheckbox"]) {
     const part = selector.split(", ").find((s) => s.startsWith(`[role="${role}"]`));

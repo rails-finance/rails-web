@@ -18,8 +18,8 @@
 // The selector. The listings draw tables, whose rows carry no wallet pill, so
 // the Aave V4 arm makes the in-app transition with the App Router's
 // `window.next.router.push`. The Liquity V2 arm does the same from a Trove
-// page, reading the owner off the heading's wallet link
-// (`a[data-wallet-dashboard-link]`, components/shared/wallet-menu.tsx); the
+// page, reading the owner off the heading's address menu
+// (`[data-wallet-address-trigger]`, components/shared/wallet-menu.tsx); the
 // listing's `?q=` then redirects to `/wallet/<owner>?protocol=liquity-v2`.
 //
 // The counts. A listing selector that matches nothing reads as "zero wallets",
