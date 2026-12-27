@@ -523,7 +523,9 @@ console.log("[the heading's menus over its rows]");
             for (let i = 1; i < 12; i++)
               for (let j = 1; j < 16; j++) {
                 const at = [r.left + (r.width * i) / 12, r.top + (r.height * j) / 16];
-                if (at[1] < innerHeight && !open.contains(document.elementFromPoint(...at)))
+                const top = document.elementFromPoint(...at);
+                // The press area of the button that opened it reaches past its foot.
+                if (at[1] < innerHeight && !open.contains(top) && !top?.closest('[aria-expanded="true"]'))
                   under.push(at.map(Math.round));
               }
             return under;
