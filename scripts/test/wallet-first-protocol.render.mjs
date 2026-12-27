@@ -1,7 +1,7 @@
 // The panel's first protocol and the heading's count, run under tsx for
 // scripts/test/wallet-first-protocol.test.mjs.
 import { firstProtocol } from "../../lib/wallet/position-protocol.ts";
-import { positionsLine } from "../../components/wallet/wallet-header.tsx";
+import { positionsLine } from "../../lib/wallet/summary-counts.ts";
 
 const A = "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a";
 const p = (family, status, more = {}) => ({

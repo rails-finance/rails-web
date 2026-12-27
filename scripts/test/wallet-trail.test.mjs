@@ -321,6 +321,36 @@ test("an event page's heading names its position from the page's own read, linke
   }
 });
 
+test("a wallet's page in one protocol names the protocol and counts what it holds there", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, { html, js, json: {} });
+    const heading = async (name) => {
+      await page.evaluate((n) => window.probe.render(n), name);
+      await page.waitForSelector("[data-protocol-line]");
+      const out = {
+        h1: await page.locator("h1").allTextContents(),
+        shares: await page.locator("[data-position-heading=wallet] [data-position-heading-menu] button").count(),
+        rows: await page.locator("[data-stack-row]").count(),
+      };
+      await page.evaluate(() => window.probe.render(null));
+      return out;
+    };
+    const held = await heading("wallet-held");
+    assert.deepEqual([held.h1, held.shares], [["Pendle: 3 positions · 2 open"], 1]);
+    // No count known: the protocol is the page's h1, and no line is held for one.
+    const unread = await heading("wallet-unread");
+    assert.deepEqual([unread.h1, unread.shares], [["Uniswap V3"], 0]);
+    assert.equal(unread.rows, held.rows - 1);
+    // Base hands no count, and keeps the wallet group.
+    assert.equal((await heading("wallet-group")).rows, 0);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("every page with an event route names its position to the heading", () => {
   const heads = execFileSync("git", ["grep", "-lE", "<DetailTopRow", "--", "app", "components"], {
     cwd: REPO,

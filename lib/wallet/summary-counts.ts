@@ -38,6 +38,18 @@ export interface WalletCountsPosition {
   noLifecycle?: boolean;
 }
 
+/** "4 positions", and how many are open where some have ended. A position with no
+ *  lifecycle (Polaris's pETH account) has no status to count. */
+export function positionsLine(positions: readonly Pick<WalletCountsPosition, "status" | "noLifecycle">[]): string {
+  const n = positions.length;
+  const said = `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
+  const open = positions.filter((p) => p.status === "open").length;
+  if (open === n || positions.some((p) => p.noLifecycle)) return said;
+  return n === 1
+    ? `${said} · closed`
+    : `${said} · ${open === 0 ? "all closed" : `${open.toLocaleString("en-US")} open`}`;
+}
+
 export interface WalletCountsFamily {
   chain: WalletCountsChain;
   family: string;

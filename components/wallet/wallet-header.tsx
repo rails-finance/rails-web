@@ -12,19 +12,17 @@
 // the wallet's protocols.
 
 import type { ReactNode } from "react";
-import { Share } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { askElsewhere } from "@/components/shared/elsewhere-rows";
-import { PositionLinkRow } from "@/components/shared/first-view/menu-rows";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { ToolsMenu } from "@/components/shared/tools-menu";
+import { PageShare } from "@/components/shared/page-share";
 import { HeadingFace, HeadingRow, StackedHeading } from "@/components/shared/wallet-heading";
 import { positionsRows } from "@/components/shared/position-heading";
 import { WalletMenu } from "@/components/shared/wallet-menu";
 import { useWalletTrail } from "@/components/shared/wallet-positions-menu";
-import type { WalletCountsPosition } from "@/lib/wallet/summary-counts";
+import { positionsLine, type WalletCountsPosition } from "@/lib/wallet/summary-counts";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import { HEADER_GROUP, HEADING_PROTOCOL, NEW_HEADING, WALLET_ROWS } from "@/lib/shared/ui-grammar";
 
@@ -114,18 +112,6 @@ export function WalletHeader({
   );
 }
 
-/** "4 positions", and how many are open where some have ended. A position with no
- *  lifecycle (Polaris's pETH account) has no status to count. */
-export function positionsLine(positions: Pick<WalletCountsPosition, "status" | "noLifecycle">[]): string {
-  const n = positions.length;
-  const said = `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
-  const open = positions.filter((p) => p.status === "open").length;
-  if (open === n || positions.some((p) => p.noLifecycle)) return said;
-  return n === 1
-    ? `${said} · closed`
-    : `${said} · ${open === 0 ? "all closed" : `${open.toLocaleString("en-US")} open`}`;
-}
-
 export function WalletProtocolHeader({
   address,
   ensName,
@@ -209,13 +195,7 @@ export function WalletProtocolHeader({
                   {line}
                 </h1>
                 <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
-                  <ToolsMenu
-                    variant="card"
-                    glyph={<Share className="size-3.5" aria-hidden="true" />}
-                    label="Share"
-                    heading="Share"
-                    leading={() => <PositionLinkRow said="page" pagePath={path} />}
-                  />
+                  <PageShare path={path} />
                 </div>
               </div>
             )}

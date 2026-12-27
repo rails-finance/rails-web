@@ -50,7 +50,8 @@ import { usePageFixture } from "@/components/shared/page-fixture";
 import { PanelGroup } from "@/components/shared/heading-panel";
 import { ElsewhereRows } from "@/components/shared/elsewhere-rows";
 import { TryAgain } from "@/components/shared/try-again";
-import type { TrailPage } from "@/lib/wallet/summary-counts";
+import { PageShare } from "@/components/shared/page-share";
+import { positionsLine, type TrailPage, type WalletCountsPosition } from "@/lib/wallet/summary-counts";
 
 /** What stands in the protocols' place until they are read, or where they could
  *  not be. */
@@ -170,6 +171,7 @@ type Title =
     }
   | { kind: "event"; text: ReactNode; href: string }
   | { kind: "map"; text: string }
+  | { kind: "wallet"; text: string; menu: ReactNode }
   | null;
 
 /** The position an event page belongs to, from what the page has read: its
@@ -244,6 +246,13 @@ function eventTitle(
   };
 }
 
+/** What a wallet's page in one protocol says it holds there: the positions the
+ *  page lists, null where the read failed or left some out, and the page's path. */
+export interface HeldHere {
+  positions: readonly Pick<WalletCountsPosition, "status" | "noLifecycle">[] | null;
+  path: string;
+}
+
 /** The heading's model: the protocol, its menus and the title. */
 export function usePositionHeading({
   wallet,
@@ -253,6 +262,7 @@ export function usePositionHeading({
   titleReserve = true,
   position,
   session,
+  held,
 }: {
   /** The wallet; null while the page has not read it: the protocol alone. */
   wallet: string | null | undefined;
@@ -263,6 +273,7 @@ export function usePositionHeading({
   titleReserve?: boolean;
   position?: HeadingPosition;
   session?: SessionProtocol;
+  held?: HeldHere | null;
 }) {
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? "";
@@ -344,7 +355,9 @@ export function usePositionHeading({
                     ? cardMenu({ label: `${card.name.noun} menu`, pill: card.name.noun })
                     : null,
               }
-            : null;
+            : page === "wallet" && held?.positions?.length
+              ? { kind: "wallet", text: positionsLine(held.positions), menu: <PageShare path={held.path} /> }
+              : null;
 
   return {
     t,
