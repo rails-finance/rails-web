@@ -38,6 +38,7 @@ for (const k of ["RAILS_API_URL", "ALCHEMY_URL", "ENS_RPC_URL"]) process.env[k] 
 // At 200 the body is an empty list of the markets created since the census.
 const body = status === 200 ? '{"markets":[],"indexedTo":null}' : "{}";
 let asked = [];
+let kind = null;
 globalThis.fetch = async (url, init) => {
   const { method = "GET", body: sent } = url instanceof Request ? url : (init ?? {});
   // CHAIN_ANSWERS=1: a chain whose addresses hold no code, and which refuses every call.
@@ -61,6 +62,8 @@ process.on("unhandledRejection", () => {});
 async function server(node) {
   if (Array.isArray(node)) return void (await Promise.all(node.map(server)));
   if (!node || typeof node !== "object" || !("props" in node)) return;
+  // The kind the page hands its heading (components/shared/holder-facts.tsx).
+  if (node.type?.name === "HolderFactsProvider") kind = node.props.value?.kind?.kind ?? null;
   if (node.type?.constructor?.name === "AsyncFunction") return server(await node.type(node.props));
   await server(node.props.children);
 }
@@ -70,7 +73,8 @@ for (const [route, params, query = {}] of JSON.parse(process.argv[3])) {
   asked = [];
   const requests = asked;
   afterwards = [];
-  const did = (what) => out.push([route, what, requests]);
+  kind = null;
+  const did = (what) => out.push([route, what, requests, kind]);
   try {
     const page = await import(path.join(REPO, "app/(app)/ethereum", route, "page.tsx"));
     const drawn = await page.default({ params: Promise.resolve(params), searchParams: Promise.resolve(query) });

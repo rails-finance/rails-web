@@ -222,21 +222,17 @@ export async function lookUpEnsNames(addresses: string[]): Promise<Map<string, s
   return out;
 }
 
-/** One address's name for a page's server half, from this instance's cache or
- *  rails-server; undefined, with no chain read, where neither answered. */
-export async function heldEnsName(address: string): Promise<string | null | undefined> {
+/** One address's name for a page's server half: this instance's cache, then
+ *  rails-server, then one round on chain under the instance's hourly ceiling.
+ *  Undefined, and nothing cached, where it was not read. */
+export async function ensNameForPage(address: string): Promise<string | null | undefined> {
   const hit = cachedName(address);
   if (hit) return hit.name;
   const served = await serverEnsNames([address]);
-  if (!served.has(address)) return undefined;
-  const name = served.get(address) ?? null;
-  nameCache.set(address, { name, expires: Date.now() + (name ? HIT_TTL_MS : MISS_TTL_MS) });
-  return name;
-}
-
-/** The chain read behind `heldEnsName`: one round, under the instance's hourly
- *  ceiling. Undefined, and nothing cached, where it was not made or failed. */
-export async function chainEnsName(address: string): Promise<string | null | undefined> {
-  if (!onceClient || !mayLookUpOnChain()) return undefined;
-  return resolveOne(address, onceClient);
+  if (served.has(address)) {
+    const name = served.get(address) ?? null;
+    nameCache.set(address, { name, expires: Date.now() + (name ? HIT_TTL_MS : MISS_TTL_MS) });
+    return name;
+  }
+  return onceClient && mayLookUpOnChain() ? resolveOne(address, onceClient) : undefined;
 }

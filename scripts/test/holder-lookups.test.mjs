@@ -1,6 +1,6 @@
-// The chain is asked what a page's holder is, and the answer stored, only where the page found a position (rails-ops
-// ui-jobs 1219). The server half of real pages is run against a backend that holds nothing about the address and a
-// chain where it has no code. Run: npm test
+// A page reads what its holder is on chain beside its own reads, and stores the answer only where it found a position
+// (rails-ops ui-jobs 1219). The server half of real pages is run against a backend that holds nothing about the address
+// and a chain where it has no code. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -31,15 +31,15 @@ const CODE = /^rpc eth_getCode$/;
 const STORED = /^POST \S+\/api\/reference\/address-kind /;
 const ASKED = /^GET \S+\/api\/reference\/address-kind\?/;
 
-test("a page that found its position asks the chain once and stores the answer once", async () => {
-  const [[, did, requests]] = await run(200, [[STAKE, { wallet: wallet(1) }]]);
-  assert.equal(did, "page");
+test("a first visit to a found position reads the chain once, shows the kind, and stores it once", async () => {
+  const [[, did, requests, kind]] = await run(200, [[STAKE, { wallet: wallet(1) }]]);
+  assert.deepEqual([did, kind], ["page", "account"]);
   assert.deepEqual([count(requests, ASKED), count(requests, CODE), count(requests, STORED)], [1, 1, 1]);
   // The name's one round: the one endpoint, asked once.
   assert.equal(count(requests, /^rpc eth_call$/), 1);
 });
 
-test("a page that ends in 'not found', or holds no event of the wallet, asks what is held and no more", async () => {
+test("a page that ends in 'not found', or holds no event of the wallet, stores nothing", async () => {
   const none = await Promise.all([
     run(404, [[STAKE, { wallet: wallet(1) }]]),
     run(200, [["aave-v3/[wallet]", { wallet: wallet(1) }]]),
@@ -51,7 +51,7 @@ test("a page that ends in 'not found', or holds no event of the wallet, asks wha
   );
   for (const [[route, , requests]] of none) {
     assert.equal(count(requests, ASKED), 1, route);
-    assert.deepEqual([count(requests, CODE), count(requests, STORED)], [0, 0], route);
+    assert.deepEqual([count(requests, CODE), count(requests, STORED)], [1, 0], route);
   }
 });
 

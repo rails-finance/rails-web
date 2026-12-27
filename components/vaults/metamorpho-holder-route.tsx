@@ -90,6 +90,7 @@ import { VaultHealthSection } from "@/components/vaults/vault-health-section";
 import { illiquidSentence } from "@/lib/vaults/illiquid";
 import { MORPHO_BLUE } from "@/lib/sources/chain/metamorpho-illiquid";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
+import { foundHolding } from "@/lib/shared/holder-facts";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -518,8 +519,10 @@ export async function MetaMorphoHolderRoute({ chainId, params }: Props & { chain
     </Suspense>
   ) : null;
 
+  const holding = data.holder;
+  const found = holding ? foundHolding(holding.shares.raw, () => loadHistory(data, holding.address)) : false;
   return (
-    <HolderFactsGate read={facts} found={(data.holder?.shares.raw ?? "0") !== "0"}>
+    <HolderFactsGate read={facts} found={found}>
       <FocusSourceGate source={data.vault} chain={chainId} what="This vault">
         <div className="min-h-screen">
           <div className="py-8">

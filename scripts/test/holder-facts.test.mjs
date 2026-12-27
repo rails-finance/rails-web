@@ -6,19 +6,19 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHAIN_LOOKUPS_PER_HOUR, lookupCeiling } from "../../lib/shared/chain-lookup-ceiling.ts";
-import { readHolderFacts } from "../../lib/shared/holder-facts.ts";
+import { foundHolding, readHolderFacts } from "../../lib/shared/holder-facts.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const A = `0x${"Ab".repeat(20)}`;
 const KIND = { kind: "safe", version: "1.4.1", block: 1 };
 const after = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
-const never = async () => assert.fail("the chain was asked");
-const readers = (held = {}, chain = {}) => ({
-  held: { name: async () => "a.eth", kind: async () => KIND, ...held },
-  chain: { name: never, kind: never, ...chain },
+const readers = (over = {}) => ({
+  name: async () => "a.eth",
+  kind: async () => KIND,
+  storeKind: async () => {},
   ipor: () => null,
+  ...over,
 });
-const nothing = { name: async () => undefined, kind: async () => undefined };
 
 test("what has answered is stated without a wait", async () => {
   const read = readHolderFacts(A, 1, readers(), 5_000);
@@ -42,36 +42,60 @@ test("past the wait the page takes what it has, and a late answer does not chang
   assert.equal(facts.name, undefined);
 });
 
-test("a failed read is not known; no name is null, and asks the chain nothing", async () => {
+test("a failed read is not known; no name is null", async () => {
   const none = await readHolderFacts(A, 1, readers({ name: async () => null })).settle(true);
   assert.equal(none.name, null);
-  const down = () => Promise.reject(new Error("down"));
-  const failed = readHolderFacts(A, 1, readers({ name: down, kind: down }, { name: down, kind: async () => null }));
+  const failed = readHolderFacts(
+    A,
+    1,
+    readers({
+      name: () => Promise.reject(new Error("down")),
+      kind: async () => null,
+      storeKind: () => assert.fail("stored a failed read"),
+    }),
+  );
   const facts = await failed.settle(true);
   assert.deepEqual([facts.name, facts.kind], [undefined, undefined]);
   await failed.finish();
 });
 
-test("the chain is asked for what is not held, once the page has found its position", async () => {
-  const asked = [];
-  const chain = {
-    name: async () => (asked.push("name"), "chain.eth"),
-    kind: async () => (asked.push("kind"), KIND),
+test("the kind is stored once the position is found, late answers and late findings included", async () => {
+  const stored = async (kind, end) => {
+    let n = 0;
+    const read = readHolderFacts(A, 1, readers({ kind, storeKind: async () => void n++ }), 10);
+    await after(5);
+    assert.equal(n, 0, "stored before the page said");
+    await end(read);
+    await read.finish();
+    return n;
   };
-  const read = readHolderFacts(A, 1, readers(nothing, chain));
-  await after(20);
-  assert.deepEqual(asked, []);
-  const facts = await read.settle(true);
-  assert.deepEqual([facts.name, facts.kind, asked.length], ["chain.eth", KIND, 2]);
+  const now = async () => KIND;
+  const late = () => after(40, KIND);
+  assert.equal(await stored(now, (r) => r.settle(true)), 1);
+  assert.equal(await stored(late, (r) => r.settle(true)), 1);
+  assert.equal(await stored(now, (r) => r.settle(after(30, true))), 1);
+  assert.equal(await stored(now, (r) => r.settle(after(30, false))), 0);
+  assert.equal(await stored(now, (r) => r.settle(false)), 0);
+  // A 404 never settles.
+  assert.equal(await stored(now, () => {}), 0);
 });
 
-test("a page with no position asks the chain nothing: one that says so, and one that ended first", async () => {
-  const said = readHolderFacts(A, 1, readers(nothing));
-  const facts = await said.settle(false);
-  assert.deepEqual([facts.name, facts.kind], [undefined, undefined]);
-  await said.finish();
-  // A 404 never settles; what it started still ends.
-  await readHolderFacts(A, 1, readers(nothing)).finish();
+test("a promise of `found` does not hold the page", async () => {
+  const t = Date.now();
+  assert.equal((await readHolderFacts(A, 1, readers()).settle(after(400, true))).kind, KIND);
+  assert.ok(Date.now() - t < 200);
+});
+
+test("a vault holding is found by its shares, or by any event of one withdrawn whole", async () => {
+  const history = (allEvents) => async () => ({ allEvents });
+  assert.equal(
+    foundHolding("5", () => assert.fail("history asked")),
+    true,
+  );
+  assert.equal(await foundHolding("0", history([{}])), true);
+  assert.equal(await foundHolding("0", history([])), false);
+  assert.equal(await foundHolding("0", async () => null), false);
+  assert.equal(await foundHolding(null, () => Promise.reject(new Error("down"))), false);
 });
 
 test("a holder the page's read names starts the reads when it is known, and the wait counts from there", async () => {
@@ -80,13 +104,6 @@ test("a holder the page's read names starts the reads when it is known, and the 
   const read = readHolderFacts(() => after(60, A), 1, slow, 45);
   assert.equal(asked, 0);
   assert.equal((await read.settle(true)).name, "a.eth");
-  const found = readHolderFacts(
-    () => A,
-    1,
-    readers(nothing, { name: async () => "chain.eth", kind: async () => KIND }),
-  );
-  await after(10);
-  assert.equal((await found.settle(true)).name, "chain.eth");
   for (const owner of [null, undefined, "12", () => null, () => Promise.reject(new Error("down"))]) {
     const none = readHolderFacts(owner, 1, readers());
     assert.equal(await none.settle(true), null);
