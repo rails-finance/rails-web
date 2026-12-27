@@ -41,6 +41,22 @@ test("a wallet with a deposit, or a liquidated second Trove, is neither shape", 
   assert.deepEqual((await findHolders({ read })).found, { band: null, one: null, pair: null });
 });
 
+test("a wallet of few Troves is asked about before the ones too big to fit", async () => {
+  const wallets = {};
+  for (let i = 0; i < MAX_BAND + 2; i++)
+    wallets[`big${i}`] = [
+      trove(`big${i}`, "wstETH"),
+      trove(`big${i}`, "rETH"),
+      ...Array.from({ length: 21 }, () => trove(`big${i}`, "WETH", i % 2 ? "open" : "closed")),
+      trove(`big${i}`),
+    ];
+  wallets.small = [trove("small"), trove("small", "rETH"), trove("small", "WETH", "closed")];
+  const { read } = site(wallets);
+  const { found, tried } = await findHolders({ read });
+  assert.equal(found.band.owner, "small");
+  assert.equal(tried.band, 1);
+});
+
 test("a run that finds nothing stops at its limits", async () => {
   const wallets = {};
   // More than 20 Troves each, on two branches.

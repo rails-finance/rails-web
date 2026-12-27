@@ -41,11 +41,12 @@ export async function findHolders({ read }) {
   const found = { band: null, one: null, pair: null };
   const tried = { band: 0, shapes: 0 };
 
-  // The listing alone says who holds open Troves on two branches; a wallet
-  // with ended ones too is kept over one without.
+  // The listing alone says who holds open Troves on two branches. Those with the
+  // fewest are asked about first, as the likeliest to hold 20 at most in all; a
+  // wallet with ended ones too is kept over one without.
   const many = owners
-    .filter((o) => branchesOf(byOwner.get(o)) > 1)
-    .sort((a, b) => branchesOf(byOwner.get(b)) - branchesOf(byOwner.get(a)));
+    .filter((o) => branchesOf(byOwner.get(o)) > 1 && byOwner.get(o).length <= 20)
+    .sort((a, b) => byOwner.get(a).length - byOwner.get(b).length);
   for (const owner of many.slice(0, MAX_BAND)) {
     tried.band++;
     const { rows, total } = await held(owner);

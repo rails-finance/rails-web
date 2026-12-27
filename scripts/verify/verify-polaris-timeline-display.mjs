@@ -44,7 +44,7 @@ import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { chosenFigures, paneBody, rowById, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { openTimelineDisplay } from "./lib/timeline-display.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -253,9 +253,11 @@ try {
       (await page8.locator("[data-ratio-chip]").count()) === 0,
     JSON.stringify({ ...whole8, rows: await page8.locator("[data-event-id]").count() }),
   );
+  // With Sync on the scroll chooses the event; the choices below are presses.
+  await restoreNearRows(page8, whole8.synced);
 
   const page175 = await open(context, polarisUrl("usdp", "175"));
-  await drawWholeList(page175);
+  const whole175 = await drawWholeList(page175);
   const fire = crAtFirePct(liq175.context.data);
   check(
     "c3. usdp/175's liquidation row and open row carry no ratio chip",
@@ -263,6 +265,7 @@ try {
       (await rowById(page175, open175.id).count()) === 1 &&
       (await page175.locator("[data-ratio-chip]").count()) === 0,
   );
+  await restoreNearRows(page175, whole175.synced);
   // The sheet states the at-fire figure at the metric's grain (one decimal,
   // two where one would read as the minimum), red below it.
   const liqStat = await readRatioStat(page175, liq175.id);
@@ -332,7 +335,6 @@ try {
 
   // ── (e) the dash ──────────────────────────────────────────────────────────
   const pageNoPrice = await open(context, polarisUrl("usdp", "8"), priceLessRewrite);
-  await drawWholeList(pageNoPrice);
   check(
     "e0. the price-less document left no priceAtBlock value behind",
     priceLessLeftovers === 0,

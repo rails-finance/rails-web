@@ -23,7 +23,6 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
 import { chosenFigures, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -83,8 +82,6 @@ async function open(context, url) {
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
   await standsPane(page);
-  // The whole list once, so that each choice below finds its row drawn.
-  await drawWholeList(page);
   return page;
 }
 

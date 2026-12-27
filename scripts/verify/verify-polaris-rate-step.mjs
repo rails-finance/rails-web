@@ -55,7 +55,7 @@ import {
   standsPane,
   ungroupBesidePane,
 } from "./lib/event-pane.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const RATE_STEP_MIN_PP = 1;
@@ -227,6 +227,18 @@ function collapseRuns(steps) {
 
 const polarisUrl = (market, id) => `${BASE}/sepolia/polaris/${market}/${id}`;
 
+/** The pages whose whole list is drawn by way of Sync timeline. */
+const synced = new Set();
+/** A note stands by its row, and a long list draws only the rows near the
+ *  window: draw it whole before a note is read or pressed. */
+async function drawAll(page) {
+  if ((await drawWholeList(page)).synced) synced.add(page);
+}
+/** With Sync on the scroll chooses the event, so it goes off once a note is chosen. */
+async function letSyncGo(page) {
+  if (synced.delete(page)) await restoreNearRows(page, true);
+}
+
 async function open(context, url) {
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
@@ -238,8 +250,7 @@ async function open(context, url) {
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
   await standsPane(page);
-  // A note stands by its row, and a long list draws only the rows near the window.
-  await drawWholeList(page);
+  await drawAll(page);
   return page;
 }
 
@@ -257,6 +268,7 @@ async function chosenNote(page, noteId) {
   const row = page.locator(`[data-market-note="${noteId}"]`).first();
   const chosen = async () =>
     (await row.getAttribute("data-pane-selected", { timeout: 5000 }).catch(() => null)) != null;
+  await drawAll(page);
   for (let i = 0; i < 6 && !(await chosen()); i += 1) {
     await row.scrollIntoViewIfNeeded().catch(() => {});
     await row
@@ -265,6 +277,7 @@ async function chosenNote(page, noteId) {
       .catch(() => {});
     await page.waitForTimeout(500);
   }
+  await letSyncGo(page);
   if (!(await chosen()) || !(await openPaneTab(page, "figures"))) return null;
   if ((await figureTabKeys(page)).includes("overview") && !(await openFigureTab(page, "overview"))) return null;
   const said = [];
@@ -561,6 +574,7 @@ const copyMarkdown = async (page) => {
   return copyPositionMarkdown(page);
 };
 const md = await copyMarkdown(page27);
+await drawAll(page27);
 const drawn27 = await page27.locator(RATE_STEP_SELECTOR).count();
 const saidNotes = Number(md.match(/\*\*Market notes:\*\*\s*(\d+)\b/)?.[1] ?? NaN);
 const tableRows = (m) => (m.match(/^\| \d+ \| /gm) ?? []).length;
