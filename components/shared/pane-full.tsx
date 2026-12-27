@@ -103,6 +103,8 @@ export function usePaneFull(
       // An open menu or dialog takes the key.
       if (e.defaultPrevented || otherLayerOpen(el)) return;
       if (e.key === "Escape") {
+        // An open "?" closes first (reveal-tip.tsx hears the same key).
+        if (el.querySelector("[data-reveal-tip-bubble]")) return;
         e.preventDefault();
         return pane.set({ full: false });
       }

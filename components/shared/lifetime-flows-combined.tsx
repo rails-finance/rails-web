@@ -1677,6 +1677,8 @@ export function CombinedFlows({
       apart={reachDay != null}
       onEvent={(id) => {
         setReachDay(null);
+        // Full screen stands over the timeline it lands on.
+        pane.set({ full: false });
         pane.choose(id);
       }}
       frame={(plot, dayAt) => (
