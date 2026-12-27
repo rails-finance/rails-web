@@ -27,7 +27,9 @@ export const polarisChainUrl = (d: PolarisDeployment, route: string, query: Quer
 export const requestedPolarisDeployment = (params: URLSearchParams): PolarisDeployment | null =>
   polarisDeploymentById(params.get("deployment"));
 
-export const NO_POLARIS_DEPLOYMENT = { error: "deployment (a Polaris testnet's id) is required" };
+/** The pETH page states this reason to the reader, and a page open since before
+ *  the calls named a deployment meets it, so it says what to do. */
+export const NO_POLARIS_DEPLOYMENT = { error: "this page is out of date. Reload it." };
 
 /** An answer that names another deployment than the one asked for. */
 export class PolarisDeploymentMismatch extends Error {

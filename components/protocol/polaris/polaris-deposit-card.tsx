@@ -150,7 +150,7 @@ export function polarisDepositSlots(
       {
         id: "deposit",
         label: "Deposit",
-        labelTip: "As of the deposit's last event. Liquidations since then have not been taken out.",
+        labelTip: "As of the last deposit, withdrawal or claim. Liquidations since then have not been taken out.",
         labelTipOnListing: true,
         value: closed ? null : prov("recorded", <RawFigure raw={recorded} symbol={s} approx />),
         assets: closed ? undefined : tokenIcon(s, stable.address, recorded),
@@ -257,7 +257,7 @@ export function polarisDepositSlots(
       id: "pending-peth",
       label: "Pending pETH",
       labelTip:
-        "What the next event pays the deposit in pETH: the pETH liquidations have paid it since its last event, and what earlier events left unclaimed.",
+        "What the next deposit, withdrawal or claim pays the deposit in pETH: the pETH liquidations have paid it since the last one, and what earlier ones left unclaimed.",
       value: now ? (
         <Prov info={spLiveProv("pendingPeth", m)}>
           <RawFigure raw={now.pendingPeth} symbol={PETH.symbol} />
@@ -269,7 +269,7 @@ export function polarisDepositSlots(
     {
       id: "pending-stable",
       label: `Pending ${s} gain`,
-      labelTip: `The yield the deposit has earned since its last event. The next event pays it.`,
+      labelTip: `The yield the deposit has earned since the last deposit, withdrawal or claim. The next one pays it.`,
       value: now ? (
         <Prov info={spLiveProv("stableGain", m)}>
           <RawFigure raw={now.pendingStable} symbol={s} />
@@ -285,8 +285,8 @@ export function polarisDepositSlots(
   if (lifetime) {
     left.push({
       id: "recorded",
-      label: "At the last event",
-      tip: `The ${s} the deposit held after its last event.`,
+      label: "When last changed",
+      tip: `The ${s} the deposit held after the last deposit, withdrawal or claim.`,
       asset: { symbol: s, address: stable.address },
       value: (
         <Prov info={spSumProv("recorded", m)}>
@@ -310,8 +310,8 @@ export function polarisDepositSlots(
   if (now)
     right.push({
       id: "burned-since",
-      label: "Burned since last event",
-      tip: `${s} liquidations have used from the deposit since its last event, in exchange for the pETH pending. The next event writes it.`,
+      label: "Burned by liquidations since",
+      tip: `${s} liquidations have used from the deposit since the last deposit, withdrawal or claim, in exchange for the pETH pending. The next one writes it.`,
       asset: { symbol: s, address: stable.address },
       value: (
         <Prov info={spPendingLossProv(m)}>

@@ -53,7 +53,15 @@ export const POLARIS_2026_08: PolarisDeployment = {
   contracts: { core: POLARIS_CORE, markets: POLARIS_MARKET_CONFIG },
 };
 
-export const POLARIS_DEPLOYMENTS: readonly PolarisDeployment[] = [POLARIS_2026_08];
+/** The testnet that replaces it, whose pages stand at
+ *  `/sepolia/polaris-testnet`. Null until Polaris publishes its contracts: its
+ *  pages answer 404 and the site's routes refuse its id. */
+export const POLARIS_TESTNET: PolarisDeployment | null = null;
+
+/** The testnets with a record. */
+export const POLARIS_DEPLOYMENTS: readonly PolarisDeployment[] = [POLARIS_2026_08, POLARIS_TESTNET].filter(
+  (d): d is PolarisDeployment => d != null,
+);
 
 /** The record an api id names, or null. */
 export const polarisDeploymentById = (apiId: string | null | undefined): PolarisDeployment | null =>

@@ -55,7 +55,7 @@ test("every full-screen map page but Polaris's redirects while its switch is off
   const bases = mapBases();
   assert.ok(bases.length >= 10, `found the map pages: ${bases.join(", ")}`);
   for (const base of bases) {
-    if (base === "/sepolia/polaris/map") {
+    if (base.startsWith("/sepolia/polaris")) {
       assert.equal(fullMapShown("polaris"), true, "Polaris keeps its map");
       assert.equal(fullMapExit(`${base}/${A}`), null, "Polaris's map is not redirected");
       continue;

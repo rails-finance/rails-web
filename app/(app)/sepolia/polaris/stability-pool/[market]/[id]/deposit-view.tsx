@@ -43,6 +43,7 @@ import {
   PolarisDepositFlowsNote,
   polarisDepositFlowsContent,
 } from "@/components/protocol/polaris/polaris-sp-loan-flows-note";
+import { spActNoun } from "@/lib/polaris/sp-event-prose";
 import { PolarisDepositSinceTouchRow } from "@/components/protocol/polaris/polaris-sp-loan-since-touch";
 import { fetchPolarisDepositChain, type PolarisDepositChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
@@ -384,6 +385,7 @@ export default function DepositView({
                           toAt={chain.blockTimestamp}
                           headBlock={chain.blockNumber}
                           sinceOpen={sinceOpen}
+                          act={spActNoun(lastTouch)}
                         />
                       )
                     : undefined

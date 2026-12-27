@@ -202,6 +202,10 @@ const NOT_YET = [
   "sepolia/polaris/stability-pool/[market]/[id]",
 ];
 
+/** A second testnet's route folder, whose route files name their record and
+ *  draw the first one's pages (scripts/test/polaris-testnet-closed.test.mjs). */
+const TWINS = { "sepolia/polaris-testnet": "sepolia/polaris" };
+
 /** Not positions this layout suits. */
 const OUTSIDE = {
   "ethereum/cow/[wallet]": "An account's swaps: no balance to chart.",
@@ -243,6 +247,11 @@ const walk = (dir) => {
   }
 };
 walk(APP);
+for (const [twin, of] of Object.entries(TWINS))
+  for (const route of routes.filter((r) => r.startsWith(`${twin}/`))) {
+    if (!routes.includes(route.replace(twin, of))) fail(route, `no such page under ${of}.`);
+    routes.splice(routes.indexOf(route), 1);
+  }
 
 const pausedSlugs = new Set(PAUSED_CHAINS.map((id) => CHAINS[id].slug));
 const isPaused = (route) => pausedSlugs.has(route.split("/")[0]);
@@ -256,14 +265,17 @@ for (const route of routes) {
 for (const route of [...Object.keys(MOVED), ...NOT_YET, ...Object.keys(OUTSIDE)])
   if (!routes.includes(route)) fail(route, "listed, and no such position page. Take it off.");
 
-/** The route's files, its event page apart. */
+/** The route's files, its event page apart, and the page modules
+ *  (components/protocol/<family>/pages/) they build from. */
 const routeSource = (route) => {
   const dir = path.join(APP, route);
-  return fs
+  const own = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".tsx"))
     .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
     .join("\n");
+  const built = [...own.matchAll(/from "@\/(components\/protocol\/[^/"]+\/pages\/[^"]+)"/g)].map((m) => m[1]);
+  return [own, ...new Set(built)].map((f, i) => (i ? read(`${f}.tsx`) : f)).join("\n");
 };
 const SHARED = [
   "components/shared/position-page/position-page.tsx",

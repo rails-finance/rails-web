@@ -1,54 +1,8 @@
-import { POLARIS_2026_08 as DEPLOYMENT } from "@/lib/polaris/deployments";
-import type { Metadata } from "next";
-import { decodeEventId, eventMetadata, positionMetadata } from "@/lib/shared/page-metadata";
-import { normalizeCdpId, normalizeMarket, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { polarisDepositHref } from "@/lib/polaris/routes";
-import { loadPolarisDeposit } from "@/lib/polaris/sp-loan-page-data";
-import { spEventLabel } from "@/lib/polaris/sp-event-prose";
-import { depositEventPageDescription } from "@/lib/polaris/sp-loan-explorer";
-import PolarisDepositPage from "../../page";
+import { depositEventPage } from "@/components/protocol/polaris/pages/deposit-event";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 
-interface Props {
-  params: Promise<{ market: string; id: string; eventId: string }>;
-}
-
-// Restated: the parent route renders per request over a `no-store` read.
 export const dynamic = "force-dynamic";
 
-// The event's metadata, from the rows the parent page reads in the same
-// request (`loadPolarisDeposit`, cached). An event older than those rows
-// keeps the deposit's title.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { market: rawMarket, id: rawId, eventId } = await params;
-  const market = normalizeMarket(rawMarket);
-  const id = normalizeCdpId(rawId);
-  const stable = market ? POLARIS_MARKET_CONFIG[market].stable.symbol : rawMarket;
-  const named = {
-    session: "polaris",
-    subject: `#${id ?? rawId}`,
-    market: `${stable} Earn Pool`,
-    noun: "Deposit",
-  } as const;
-  if (!market || !id) {
-    return positionMetadata({ ...named, canonicalPath: `${DEPLOYMENT.basePath}/stability-pool/${rawMarket}/${rawId}` });
-  }
-  const decoded = decodeEventId(eventId);
-  const data = await loadPolarisDeposit(DEPLOYMENT, market, id);
-  const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
-  return eventMetadata({
-    ...named,
-    canonicalPath: `${polarisDepositHref(DEPLOYMENT, market, id)}/event/${encodeURIComponent(decoded)}`,
-    event: row ? { actionLabel: spEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
-    description: row
-      ? depositEventPageDescription(market, id, Number(row.block_timestamp))
-      : `A Rails replay of this Polaris Earn Pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
-    image: "explorer",
-  });
-}
-
-// The parent deposit page, same params: the view reads `eventId` from the
-// route and draws the timeline alone in its pinned mode, the card on the
-// shared event page (rails-ops reference/app-anatomy.md, P4).
-export default async function PolarisDepositEventPage({ params }: Props) {
-  return PolarisDepositPage({ params });
-}
+const { generateMetadata, Page } = depositEventPage(POLARIS_2026_08);
+export { generateMetadata };
+export default Page;

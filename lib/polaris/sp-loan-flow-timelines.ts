@@ -261,14 +261,17 @@ function depositTimeline(
     addresses: { [s]: POLARIS_MARKET_CONFIG[market].stable.address, [PETH.symbol]: PETH.address },
     words: {
       held: "Held",
-      restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
+      restBySide: {
+        collateral: "Burned since the last deposit, withdrawal or claim",
+        debt: "Paid in since the last deposit, withdrawal or claim",
+      },
       basis: {
         collateral: `Every figure is in ${s}, the pool's stablecoin.`,
         debt: `Every figure is in pETH. Nothing prices pETH in ${s} here.`,
       },
       heldBasis: {
-        collateral: `the deposit recorded at its last event; the pool records a deposit only at an event on it.`,
-        debt: `the pETH stashed at the last event.`,
+        collateral: `the deposit recorded at the last deposit, withdrawal or claim, which is when the pool records it.`,
+        debt: `the pETH stashed at the last deposit, withdrawal or claim.`,
       },
       linePrices: `with the deposit in ${s} and the pETH in pETH, each on its own scale`,
       moment: { tokensOnly: ["collateral", "debt"] },

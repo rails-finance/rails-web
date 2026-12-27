@@ -1,7 +1,4 @@
-import type { ReactNode } from "react";
-import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
+import { polarisLayout } from "@/components/protocol/polaris/pages/layout";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 
-export default function PolarisLayout({ children }: { children: ReactNode }) {
-  return <PolarisDeploymentProvider apiId={POLARIS_2026_08.apiId}>{children}</PolarisDeploymentProvider>;
-}
+export default polarisLayout(POLARIS_2026_08);

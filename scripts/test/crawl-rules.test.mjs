@@ -128,7 +128,7 @@ function samples(segs, i) {
       return root === "/ethereum/makerdao" ? ["31337", ADDR] : [ADDR];
     case "market":
       if (segs[1] === "compound-v3") return i === segs.length - 1 ? [ADDR] : compoundKeys(segs[0]);
-      return root === "/sepolia/polaris" ? ["usdp", "peth"] : [HASH];
+      return root.startsWith("/sepolia/polaris") ? ["usdp", "peth"] : [HASH];
     case "collateralType":
       return ["wsteth"];
     case "lineKey":
@@ -165,7 +165,15 @@ function urls(segs) {
   return acc.map((values) => ({ url: "/" + values.filter((v) => v !== "").join("/"), values }));
 }
 
-const ROUTES = pageRoutes();
+/** The new Polaris testnet's folder answers 404 while its record is null, and the
+ *  robots list does not name an address that is not open. */
+const UNOPENED = /POLARIS_TESTNET: PolarisDeployment \| null = null;/.test(
+  fs.readFileSync(path.join(REPO, "lib/polaris/deployments.ts"), "utf8"),
+)
+  ? ["polaris-testnet"]
+  : [];
+
+const ROUTES = pageRoutes().filter((segs) => !UNOPENED.includes(segs[1]));
 
 test("the route tree is read", () => {
   assert.ok(ROUTES.length > 400, `only ${ROUTES.length} page routes found`);

@@ -218,6 +218,13 @@ function familiesWithoutExplorer() {
   return new Set([...body.matchAll(/^ {2}"?([a-z0-9-]+)"?: \{\n {4}explorer: null,/gm)].map((m) => m[1]));
 }
 const noExplorer = familiesWithoutExplorer();
+/** Route folders built ahead of their explorer. Each is allowed off the roster
+ *  only while its record is null, when every page in it answers 404. */
+const UNOPENED = {
+  "/sepolia/polaris-testnet": /export const POLARIS_TESTNET: PolarisDeployment \| null = null;/.test(
+    fs.readFileSync(path.join(ROOT, "lib", "polaris", "deployments.ts"), "utf8"),
+  ),
+};
 for (const chainSlug of chainSlugs.values()) {
   const chainDir = path.join(APP_DIR, chainSlug);
   if (!fs.existsSync(chainDir)) continue;
@@ -233,7 +240,7 @@ for (const chainSlug of chainSlugs.values()) {
       }
       continue;
     }
-    if (!expected.has(href)) {
+    if (!expected.has(href) && !UNOPENED[href]) {
       fail(
         `app/(app)/${chainSlug}/${dirent.name}/ has no roster entry — nothing links to it and /coverage does not count it`,
       );
