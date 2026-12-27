@@ -9,6 +9,7 @@
  *   or, over it, `LendingPositionPage`, and neither imports the parts the shared page places (BY_THE_PAGE), nor
  *   draws a component whose file imports one. Read there: static `@/`
  *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
+ *   Its fixture is traced into its function in next.config.ts.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.
@@ -275,7 +276,14 @@ const drawnFrom = (src) =>
     if (!from) return [];
     return [...names.matchAll(/\b[A-Z]\w*/g)].filter(([n]) => new RegExp(`<${n}\\b`).test(src)).map(([n]) => [n, from]);
   });
+const traced = read("next.config.ts");
 for (const [route, { file, component }] of Object.entries(MOVED)) {
+  // A preview's function holds the fixture only where next.config.ts traces it.
+  if (!new RegExp(`"/${route.replace(/[[\]]/g, "\\$&")}": \\[\\s*"\\./scripts/fixtures/`).test(traced))
+    fail(
+      route,
+      "its fixture is not in next.config.ts's outputFileTracingIncludes, so `?fixture=` is a 404 on a preview.",
+    );
   const src = routeSource(route);
   const page = read(file);
   if (!src.includes(`<${component}`)) fail(route, `does not draw ${component}.`);
