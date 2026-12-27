@@ -41,6 +41,7 @@ test("with no rate at the block, no reader states a DAI amount", () => {
   assert.equal(out.noRate.image[0].amount, "Not loaded");
   assert.equal(out.noRateBoth.csv, "ETH +1; DAI not loaded");
   assert.equal(out.noRateBoth.heading, "Deposit & Repay");
+  assert.equal(out.noRateOpen.heading, "Open Deposit 1 ETH");
 });
 
 test("the saved vaults' flows carry the DAI that moved", () => {

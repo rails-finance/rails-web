@@ -160,3 +160,13 @@ test("no market's page answers 'not found' where every read failed, and the list
 test("a Morpho market in neither list is 'not found' where the newer markets were read", () => {
   assert.deepEqual(run(200, [MARKETS[1]]), [[MARKETS[1][0], "not found"]]);
 });
+
+test("a vault path that is no address is 'not found', whatever the lists answered", () => {
+  const pages = PAGES.filter(([r]) => /^(morpho|yearn)\/vaults\/\[vault\]/.test(r));
+  assert.equal(pages.length, 4);
+  for (const [route, did] of run(
+    500,
+    pages.map(([r, p]) => [r, { ...p, vault: "foo" }]),
+  ))
+    assert.equal(did, "not found", route);
+});

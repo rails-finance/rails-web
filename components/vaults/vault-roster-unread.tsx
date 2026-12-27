@@ -1,5 +1,5 @@
-// The body for a vault address the baked roster lacks where the box's own
-// roster was not taken (lib/vaults/served-roster.ts): the vault may be newer
+// The body for a vault address the baked roster lacks when the box's roster was
+// not read or not taken (lib/vaults/served-roster.ts). The vault may be newer
 // than the baked census, so the page does not say it has none.
 
 import { RouteNotFound } from "@/components/shared/route-not-found";
@@ -22,7 +22,7 @@ export function VaultRosterUnread({
       backHref={backHref}
       backLabel="Browse the vaults"
     >
-      The vault list did not answer, and this address is not among the vaults made by block{" "}
+      The list of newer vaults is not available, and this address is not among the vaults made by block{" "}
       {censusBlock.toLocaleString("en-US")}. It may be a newer one; reloading the page asks again.
     </RouteNotFound>
   );

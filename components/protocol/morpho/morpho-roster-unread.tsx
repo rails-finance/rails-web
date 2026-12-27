@@ -12,7 +12,7 @@ export function MorphoRosterUnread({ what, censusBlock }: { what: "market" | "lo
       backHref="/ethereum/morpho/markets"
       backLabel="Browse the markets"
     >
-      The list of newer markets did not answer, and this {what} is not among the markets made by block{" "}
+      The list of newer markets is not available, and this {what} is not among the markets made by block{" "}
       {censusBlock.toLocaleString("en-US")}. It may be a newer one; reloading the page asks again.
     </RouteNotFound>
   );

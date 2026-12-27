@@ -104,6 +104,7 @@ export async function MetaMorphoVaultRoute({
 }: MetaMorphoVaultParams & { chainId: MetaMorphoChainId }) {
   const { vault } = await params;
   const address = vault.toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
   if (!(await metaMorphoRosterEntry(chainId, address))) {
     const roster = await loadMetaMorphoVaultRoster(chainId);
     if (roster.source === "served") notFound();

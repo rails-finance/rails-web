@@ -47,6 +47,10 @@ console.log(
     repaid: read({}),
     drawn: read({ dink: "1000000000000000000", dart: "8000000000000000000000" }),
     noRate: read({ rate_at_block: null, prev_rate_at_block: null }),
+    noRateOpen: read({
+      ...{ dink: "1000000000000000000", dart: "8000000000000000000000", is_open: true },
+      ...{ rate_at_block: null, prev_rate_at_block: null },
+    }),
     noRateBoth: read({ dink: "1000000000000000000", rate_at_block: null, prev_rate_at_block: null }),
   }),
 );

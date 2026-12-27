@@ -125,7 +125,7 @@ export async function AlchemixPositionPage({
         backHref={deployment.basePath}
         backLabel="Browse Alchemix positions"
       >
-        The backend did not answer in time. The position may well exist; reloading the page reads it again.
+        The backend did not answer in time. Reloading the page reads the position again.
       </RouteNotFound>
     );
 

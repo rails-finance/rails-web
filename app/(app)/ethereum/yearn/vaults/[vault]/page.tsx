@@ -68,6 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function YearnVaultRoute({ params, searchParams }: Props) {
   const { vault } = await params;
   const address = vault.toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
   const entry = await yearnRosterEntry(address);
   if (!entry) {
     const roster = await loadYearnVaultRoster();

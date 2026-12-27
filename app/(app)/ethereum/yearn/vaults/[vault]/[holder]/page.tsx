@@ -343,6 +343,7 @@ export default async function YearnVaultHoldingPage({ params }: Props) {
   const address = vault.toLowerCase();
   // Catalogue membership is the served set, exactly as on the factsheet: a miss
   // means "not in this census", never "not a Yearn V3 vault".
+  if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
   if (!(await isYearnRosterVault(address))) {
     const roster = await loadYearnVaultRoster();
     if (roster.source === "served") notFound();
