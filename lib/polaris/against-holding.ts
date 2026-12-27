@@ -34,6 +34,7 @@
 // On a position touched once, gain × feed now equals the since-open window's
 // protocol term: the window's total less its feed term.
 
+import { polarisSurplusState } from "@/lib/polaris/surplus-claim";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import { polarisLifetime } from "@/lib/polaris/economics";
@@ -69,9 +70,11 @@ export interface PolarisAgainstHolding {
   debtNow: number;
   deposited: number;
   withdrawn: number;
-  /** Liquidation surplus, split by what became of it. */
+  /** Liquidation surplus, split by what became of it: claimed, not claimed at
+   *  the block the pool was read to, or its claim not read. */
   surplusClaimed: number;
   surplusOwed: number;
+  surplusUnread: number;
   /** A liquidation's gas compensation escrow, paid to the liquidator. */
   escrowLost: number;
   borrowed: number;
@@ -135,6 +138,7 @@ export function polarisAgainstHolding(
   const l = polarisLifetime(touches);
   let surplusClaimed = 0;
   let surplusOwed = 0;
+  let surplusUnread = 0;
   let escrowLost = 0;
   for (const e of touches) {
     if (!isPolarisEvent(e) || e.context.data.eventType !== "liquidate") continue;
@@ -143,13 +147,15 @@ export function polarisAgainstHolding(
     escrowLost += Number.isFinite(flat) && flat >= 0 ? flat : FIXED_GAS_COMP;
     const amount = Number(c.collSurplus ?? 0) || 0;
     if (amount <= 0) continue;
-    if (c.surplus?.claim) surplusClaimed += amount;
-    else surplusOwed += amount;
+    const state = polarisSurplusState(c.surplus);
+    if (state === "claimed") surplusClaimed += amount;
+    else if (state === "unclaimed") surplusOwed += amount;
+    else surplusUnread += amount;
   }
 
   const collNow = closed ? 0 : live.entireColl;
   const debtNow = closed ? 0 : live.entireDebt;
-  const collTerm = collNow + l.withdrawn + surplusClaimed + surplusOwed - escrowLost - l.deposited;
+  const collTerm = collNow + l.withdrawn + surplusClaimed + surplusOwed + surplusUnread - escrowLost - l.deposited;
   const debtTerm = l.borrowed + l.mintedToSettle - l.repaid - debtNow;
   const debtTermPeth = debtTerm / feed;
   const gain = collTerm + debtTermPeth;
@@ -162,6 +168,7 @@ export function polarisAgainstHolding(
     withdrawn: l.withdrawn,
     surplusClaimed,
     surplusOwed,
+    surplusUnread,
     escrowLost,
     borrowed: l.borrowed,
     settled: l.mintedToSettle,

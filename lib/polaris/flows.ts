@@ -178,7 +178,7 @@ const ALL_BUCKETS: FlowBucket[] = [
     hatch: "cross",
     link: "liquidation",
   },
-  { key: PF.surplus, label: "Surplus to claim", event: "Liquidation", side: "collateral", dir: "out", hatch: "dots" },
+  { key: PF.surplus, label: "Surplus", event: "Liquidation", side: "collateral", dir: "out", hatch: "dots" },
   { key: PF.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
   { key: PF.interest, label: "Interest", event: "", side: "debt", dir: "in", hatch: "dashes" },
   {

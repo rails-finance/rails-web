@@ -42,9 +42,7 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
           <ExplainBullet>Minted to the holder at {touches(facts.settledRows)}</ExplainBullet>
         )}
         {facts?.liquidated && (
-          <ExplainBullet>
-            Liquidated took the whole position; Surplus to claim is the owner&apos;s remainder
-          </ExplainBullet>
+          <ExplainBullet>Liquidated took the whole position; Surplus is the owner&apos;s remainder</ExplainBullet>
         )}
         {unpriced > 0 && (
           <ExplainBullet>{touches(unpriced)} without a feed price take the nearest recorded one</ExplainBullet>

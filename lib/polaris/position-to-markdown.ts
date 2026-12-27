@@ -295,17 +295,19 @@ function againstHoldingSection(
     );
     return out;
   }
-  const surplus = r.surplusClaimed + r.surplusOwed;
+  const surplus = r.surplusClaimed + r.surplusOwed + r.surplusUnread;
+  const became = [
+    r.surplusClaimed > 0 ? "claimed" : null,
+    r.surplusOwed > 0 ? "still to claim, counted as held" : null,
+    r.surplusUnread > 0 ? "claim not read, counted as held" : null,
+  ].filter((w) => w != null);
   out.push(
     `- **Against holding pETH:** ${againstHoldingText(r, formatPeth)}`,
     `- **Formula:** (collateral now + withdrawn + surplus − escrow lost − deposited) + (borrowed + settled − repaid − debt now) ÷ feed`,
     `- **Collateral now:** ${amt(r.collNow)} pETH${r.closed ? " (closed)" : ` (getCDPEntireColl at block ${r.feed.block})`}`,
     `- **Withdrawn / deposited:** ${amt(r.withdrawn)} / ${amt(r.deposited)} pETH`,
   );
-  if (surplus > 0)
-    out.push(
-      `- **Liquidation surplus:** ${amt(surplus)} pETH${r.surplusOwed > 0 ? ` (${amt(r.surplusOwed)} still to claim, counted as held)` : " (claimed)"}`,
-    );
+  if (surplus > 0) out.push(`- **Liquidation surplus:** ${amt(surplus)} pETH (${became.join("; ")})`);
   if (r.escrowLost > 0)
     out.push(
       `- **Gas compensation escrow lost:** ${amt(r.escrowLost)} pETH (paid to the liquidator, the LiquidationGasComp log's _flatComp)`,

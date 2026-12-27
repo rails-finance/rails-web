@@ -687,6 +687,17 @@ export function againstHoldingProv(r: PolarisAgainstHolding, market: PolarisMark
           },
         ]
       : []),
+    ...(r.surplusUnread > 0
+      ? [
+          {
+            label: "surplus, claim not read",
+            value: formatExact(r.surplusUnread),
+            kind: "chain" as const,
+            pclass: "indexed" as const,
+            note: "a liquidation's collateral surplus credited to the owner in the CollSurplusPool; whether it was claimed has not been read, and the figure counts it as the owner's either way",
+          },
+        ]
+      : []),
   ];
   return {
     kind: "derived",
