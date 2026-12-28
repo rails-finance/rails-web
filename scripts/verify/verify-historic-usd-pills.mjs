@@ -117,20 +117,24 @@ const findEvent = (events, { block, eventType, symbol }) =>
  *  answer the card reads, in whole dollars (the cell rounds the same sum, and
  *  an asset's own dollars are apportioned to it, so a caller compares within
  *  a dollar). A served event carries its tx hash as the third `:` segment of
- *  its id. Null when there is no answer, or a reserve is unpriced. */
-async function collateralAfterUsd(wallet, market, event, path) {
-  if (!event) return null;
+ *  its id. Null when there is no answer, or a reserve is unpriced. With it,
+ *  `price`: the oracle's price of the event's token from the same answer. */
+async function collateralAfter(wallet, market, event, path) {
+  const none = { usd: null, price: null };
+  if (!event) return none;
   const tx = event.txHash ?? String(event.id).match(/0x[0-9a-f]{64}/i)?.[0];
   const qs = new URLSearchParams({ wallet, market, block: String(event.blockNumber), tx });
   const state = await api(`${path}?${qs}`, 2).catch(() => null);
-  if (!state?.reserves) return null;
+  if (!state?.reserves) return none;
+  const base = state.reserves.find((r) => r.symbol === event.context?.data?.reserveSymbol)?.priceBase;
+  const price = base ? Number(base) / 1e8 : null;
   let sum = 0n;
   for (const r of state.reserves) {
     if (!r.collateral?.after || BigInt(r.supply.after) === 0n) continue;
-    if (!r.priceBase || r.decimals == null) return null;
+    if (!r.priceBase || r.decimals == null) return { usd: null, price };
     sum += (BigInt(r.supply.after) * BigInt(r.priceBase)) / 10n ** BigInt(r.decimals + 4);
   }
-  return Number(sum) / 1e4;
+  return { usd: Number(sum) / 1e4, price };
 }
 
 const usdText = (n) => "$" + Math.round(n).toLocaleString("en-US");
@@ -224,13 +228,16 @@ async function sideUsdText(card, side) {
 
 /** The dollars of the event's rows on a side: the sheet's rows outside its
  *  layers, less the total and Before (the event's rows, whatever key the
- *  builder gave them), on the side's tab. */
+ *  builder gave them), on the side's tab. Where the side holds several assets
+ *  the event's row stands under its asset in the list of them, keyed "event-". */
 async function eventRowUsd(card, side) {
   await openFigureTab(card.page(), side);
   return card.locator(`[data-sheet-side="${side}"] [data-sheet-row]`).evaluateAll((rows) =>
     rows
-      .filter(
-        (r) => !r.closest("[data-sheet-layer]") && !["total", "before"].includes(r.getAttribute("data-sheet-row")),
+      .filter((r) =>
+        r.closest('[data-sheet-layer="assets"]')
+          ? r.getAttribute("data-sheet-row").startsWith("event-")
+          : !r.closest("[data-sheet-layer]") && !["total", "before"].includes(r.getAttribute("data-sheet-row")),
       )
       .map((r) => r.querySelector('[data-sheet-col="usd"]')?.textContent?.trim() ?? "")
       .filter((t) => t.includes("$")),
@@ -310,7 +317,7 @@ async function runProtocol(proto, wallet, cases) {
   // `resolveEventNumber`; driving the DOM with a null would only add a
   // locator timeout on top of the finding.
   if (cases.pricedOrdinary?.num != null) {
-    const { num, symbol, priceText, expectedUsd, block } = cases.pricedOrdinary;
+    const { num, symbol, priceText, price, expectedUsd, block } = cases.pricedOrdinary;
     const card = await openEvent(proto, page, cases.pricedOrdinary);
     if (card) {
       await positionStateSettled(proto, card);
@@ -345,17 +352,15 @@ async function runProtocol(proto, wallet, cases) {
       check(`${proto}: priced ordinary price-row chip renders`, (await footnote.count()) > 0);
       if ((await footnote.count()) > 0) {
         const text = await footnote.innerText();
-        // A dollar price prints as the receipts show it, six decimals from $1
-        // up (components/shared/event-price-row.tsx, ui-jobs 743): the figure
-        // is read whole and compared with the price to the cent.
-        const printed = /\$?([\d,]+\.(\d+))/.exec(text);
-        const cents = printed ? Number(printed[1].replace(/,/g, "")).toFixed(2) : null;
+        // A dollar price prints as the receipts show it (`priceText`,
+        // lib/shared/shown-usd.ts): from $1 up, to six decimals with trailing
+        // zeros trimmed, at least the cents.
+        const printed = /\$([\d,]+\.\d+)/.exec(text)?.[1];
+        const to = (n, max) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: max });
         check(
-          `${proto}: the chip reads ${priceText} to the cent, in six decimals, its tip "${symbol} … oracle at block"`,
-          printed != null &&
-            printed[2].length === 6 &&
-            Number(cents).toLocaleString("en-US", { minimumFractionDigits: 2 }) === priceText,
-          `${text.replace(/\s+/g, " ").trim()} · tip "${await footnote.getAttribute("title")}"`,
+          `${proto}: the chip reads the oracle's price to six decimals, ${priceText} to the cent, its tip "${symbol} … oracle at block"`,
+          printed != null && price != null && printed === to(price, 6) && to(price, 2) === priceText,
+          `${text.replace(/\s+/g, " ").trim()} against ${price == null ? "(no position state)" : to(price, 6)} · tip "${await footnote.getAttribute("title")}"`,
         );
       }
     }
@@ -438,20 +443,20 @@ const AAVE_SUPPLY = { block: 24655255, eventType: "supply", symbol: "AAVE" };
 const AAVE_LIQUIDATION = { block: 21919039, eventType: "liquidation" };
 const SPARK_SUPPLY = { block: 21319438, eventType: "supply", symbol: "WETH" };
 const SPARK_LIQUIDATION = { block: 21615423, eventType: "liquidation" };
-const aaveTotal = await collateralAfterUsd(
+const aaveAfter = await collateralAfter(
   AAVE_V3_WALLET,
   "core",
   findEvent(aaveEvents, AAVE_SUPPLY),
   "/api/aave-v3/position-state",
 );
-check(`aave-v3: the position state prices the collateral at block ${AAVE_SUPPLY.block}`, aaveTotal != null);
-const sparkTotal = await collateralAfterUsd(
+check(`aave-v3: the position state prices the collateral at block ${AAVE_SUPPLY.block}`, aaveAfter.usd != null);
+const sparkAfter = await collateralAfter(
   SPARK_WALLET,
   "spark",
   findEvent(sparkEvents, SPARK_SUPPLY),
   "/api/chain/spark/position-state",
 );
-check(`spark: the position state prices the collateral at block ${SPARK_SUPPLY.block}`, sparkTotal != null);
+check(`spark: the position state prices the collateral at block ${SPARK_SUPPLY.block}`, sparkAfter.usd != null);
 
 console.log(`\n=== Aave V3 — ${AAVE_V3_WALLET} ===`);
 await runProtocol("aave-v3", AAVE_V3_WALLET, {
@@ -461,7 +466,8 @@ await runProtocol("aave-v3", AAVE_V3_WALLET, {
     block: AAVE_SUPPLY.block,
     symbol: "AAVE",
     priceText: "110.01",
-    expectedUsd: aaveTotal,
+    expectedUsd: aaveAfter.usd,
+    price: aaveAfter.price,
   },
   liquidation: {
     num: resolveEventNumber(aaveEvents, AAVE_LIQUIDATION, "aave-v3"),
@@ -492,7 +498,8 @@ await runProtocol("spark", SPARK_WALLET, {
     block: SPARK_SUPPLY.block,
     symbol: "WETH",
     priceText: "3,651.25",
-    expectedUsd: sparkTotal,
+    expectedUsd: sparkAfter.usd,
+    price: sparkAfter.price,
   },
   liquidation: {
     num: resolveEventNumber(sparkEvents, SPARK_LIQUIDATION, "spark"),

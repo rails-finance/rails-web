@@ -875,6 +875,24 @@ body {
     background-color: var(--spine-ground, var(--background));
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
+  /* The end disc of a group that is the list's last row (spine-end-disc.tsx),
+     as far under its last pill as under a last event's node. */
+  .group-end {
+    position: relative;
+    height: calc(var(--spine-end-disc) + var(--card-pad));
+    margin-top: 4.125rem;
+    margin-inline: var(--card-pad);
+  }
+  .group-end > .spine-disc {
+    position: absolute;
+    left: var(--spine-node-x);
+    top: 0;
+    width: var(--spine-end-disc);
+    height: var(--spine-end-disc);
+    margin-left: 0.5px;
+    transform: translateX(-50%);
+    background-color: oklch(var(--spine-disc-l) var(--spine-band-c) var(--brand-hue, 0));
+  }
   /* A closed group's lowest event number, in the number column on the
      pill's line (group-frame.tsx). From 640px only: below it the row's
      stamp holds the highest alone. */
@@ -949,7 +967,8 @@ body {
     .spine-end > span {
       left: var(--spine-phone-x);
     }
-    .group-pill-seat > .group-pill {
+    .group-pill-seat > .group-pill,
+    .group-end > .spine-disc {
       left: var(--spine-phone-x);
     }
     /* At the row's right edge, 10px above the node's line, clear of a
@@ -2190,6 +2209,24 @@ label[for] {
   line-height: 1.55;
   max-width: 64ch;
 }
+/* the figure's words, at the head of its receipt */
+[data-receipt-words] {
+  margin-bottom: 0.6rem;
+}
+[data-receipt-words] .prov-note {
+  font-size: 13px;
+  color: var(--foreground);
+}
+/* a note's working, in words */
+.prov-note-working {
+  margin-top: 0.4rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.prov-note-working::before {
+  content: "= ";
+}
 .prov-scaling {
   overflow-wrap: anywhere;
 }
@@ -3243,14 +3280,6 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   --one-band: var(--surface-raised);
 }
 
-/* A page whose Share floats over the feedback button on a touch screen
-   (FloatingShare): the footer's foot clears both. */
-@media (hover: none) {
-  body:has([data-floating-share]) [data-footer-foot] {
-    padding-bottom: 9rem;
-  }
-}
-
 /* The flanks' wide spread (`--flank-stub`, `--flank-gap`) from 1280px. */
 @media (min-width: 80rem) {
   :root {
@@ -3474,7 +3503,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 
 /* A position page with a pane draws no app footer (ui-jobs 1140): the page
    ends under the last row, and the legal row is at the wallet panel's foot. */
-body:has([data-pane-dock]) footer[data-anatomy="H8"] {
+html[data-pane-page] footer[data-anatomy="H8"] {
   display: none;
 }
 
@@ -3682,7 +3711,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   }
 }
 /* The feedback button is of the page while a part is open. */
-body:has([data-page-veil]:not([data-shut])) [data-feedback-button] {
+html[data-veil-on] [data-feedback-button] {
   z-index: 27;
 }
 [data-page-veil="strip"] {
@@ -3773,8 +3802,9 @@ html[data-header-fixed][data-pane-docked] {
 }
 /* The site header's controls, the heading's and the profile menu stand inside
    that padding:
-   with it, each focus they take would scroll the page. */
-html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [data-stack-row]) :focus) {
+   with it, each focus they take would scroll the page
+   (components/shared/page-focus.tsx). */
+html:is([data-menu-open], [data-focus-in="header"]) {
   scroll-padding-top: 0;
 }
 /* The header and the docked strip on glass. The ground is a layer of its own
@@ -3887,7 +3917,7 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
 [data-heading-part] [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--header-stuck-h, 9rem) - 1rem);
 }
-body:has([data-event-dock]) [data-strip-part-scroll] {
+html[data-dock-at] [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);
 }
 /* The first view, a notice under it and the timeline's settings row stand one
@@ -3995,7 +4025,7 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
 }
 /* At the page's top the card runs on under it: a part the keyboard reaches
    there scrolls the page until it stands clear. */
-html:has([data-swipe-card] :focus) {
+html[data-focus-in="card"] {
   scroll-padding-bottom: calc(var(--pane-base-h) + var(--pane-gap));
 }
 /* It cuts the card where the window ends, so it rounds the card's corners. */
@@ -4258,13 +4288,13 @@ html.dark {
 [data-event-view] [role="tab"] {
   min-height: 2.75rem;
 }
-body:has([data-event-dock]) {
+html[data-dock-at] body {
   padding-bottom: var(--pane-peek);
 }
-body:has([data-event-dock="out"]):not(:has([data-page-wait])) [data-feedback-button] {
+html[data-dock-at="out"]:not([data-page-waits]) [data-feedback-button] {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
-body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-button] {
+html[data-dock-at="in"]:not([data-page-waits]) [data-feedback-button] {
   bottom: calc(var(--pane-peek) + 0.75rem);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4439,7 +4469,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   grid-row: 1;
 }
 .pane-row > .spine-end > span,
-[data-pane-list] .group-pill-seat > .group-pill {
+[data-pane-list] :is(.group-pill-seat > .group-pill, .group-end > .spine-disc) {
   left: var(--spine-node-x);
 }
 /* A note's node above its row stands on the line, off the list's middle. */

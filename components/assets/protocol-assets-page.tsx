@@ -25,7 +25,8 @@
 // every explorer's chips (`everyCard`), and name and link no other unlaunched
 // explorer.
 
-import { cache } from "react";
+import { cache, Suspense } from "react";
+import { TryAgainLine } from "@/components/shared/try-again-line";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RailHeader } from "@/components/shared/rail-header";
@@ -75,6 +76,8 @@ import { ASSET_PAGE_ORDER, explorerCards, linkedFromAssetPages } from "@/lib/sha
 import {
   ASSETS_SEGMENT,
   canonicalExplorer,
+  listsNotRead,
+  tokenNotRead,
   protocolAssetLines,
   protocolAssetsHref,
   type AssetsExplorer,
@@ -144,13 +147,8 @@ export function protocolAssetsMetadata(id: string): Metadata {
   };
 }
 
-export async function ProtocolAssetsPage({ id, searchParams }: { id: string; searchParams: Promise<Search> }) {
+export function ProtocolAssetsPage({ id, searchParams }: { id: string; searchParams: Promise<Search> }) {
   const e = entryOf(id);
-  const [data, sp, boldRead] = await Promise.all([read(), searchParams, loadBoldPriceWithin()]);
-  const cat = (Array.isArray(sp.cat) ? sp.cat[0] : sp.cat) ?? "";
-  const initialCats = cat.split(",").filter((c) => (ASSET_CATEGORY_ORDER as readonly string[]).includes(c));
-  const also = (Array.isArray(sp.also) ? sp.also[0] : sp.also) ?? null;
-  const where = CHAINS[e.chainId].name;
   return (
     <div className="min-h-screen">
       <div className="py-8" data-protocol-assets={e.id}>
@@ -161,33 +159,62 @@ export async function ProtocolAssetsPage({ id, searchParams }: { id: string; sea
           <RailHeader session={e.session} venue="subPage" />
           <h1 className="sr-only">{`${e.label} assets`}</h1>
         </div>
-        {data ? (
-          <>
-            <p
-              className="mb-4 max-w-3xl text-sm leading-relaxed text-rb-500"
-              data-protocol-assets-lead=""
-              data-asset-prices-day={data.day ?? undefined}
-            >
-              The table below lists the assets {e.label} uses on {where}, with each one&rsquo;s price, what it is in{" "}
-              {e.label}, and the other explorers that use it there.
-              {data.day != null && <> Prices are at the close of {formatDate(new Date(data.day * DAY_MS))}.</>}
-            </p>
-            <ProtocolAssets
-              lines={linesFor(data, e)}
-              protocol={e.label}
-              chain={e.chainId}
-              initialCats={initialCats}
-              initialAlso={also && /^[a-z0-9-]{1,40}$/.test(also) ? also : null}
-              boldRead={boldRead ?? null}
-            />
-          </>
-        ) : (
-          <p className="text-sm text-rb-500" data-asset-prices="failed">
-            The assets were not read.
-          </p>
-        )}
+        <Suspense
+          fallback={<div className="h-96 animate-pulse rounded-xl bg-raised" data-protocol-assets-pending="" />}
+        >
+          <ProtocolAssetsList id={id} searchParams={searchParams} />
+        </Suspense>
       </div>
     </div>
+  );
+}
+
+/** The lead and the table, once the assets are read. */
+async function ProtocolAssetsList({ id, searchParams }: { id: string; searchParams: Promise<Search> }) {
+  const e = entryOf(id);
+  const [data, sp, boldRead] = await Promise.all([read(), searchParams, loadBoldPriceWithin()]);
+  const cat = (Array.isArray(sp.cat) ? sp.cat[0] : sp.cat) ?? "";
+  const initialCats = cat.split(",").filter((c) => (ASSET_CATEGORY_ORDER as readonly string[]).includes(c));
+  const also = (Array.isArray(sp.also) ? sp.also[0] : sp.also) ?? null;
+  const where = CHAINS[e.chainId].name;
+  const lists = data ? listsNotRead(data.listsUnread, e, PROTOCOLS) : null;
+  const notRead = [
+    ...(data?.figuresUnread ? ["Supplies and debts could not be read just now, so they are left out."] : []),
+    ...(lists ? [lists] : []),
+  ];
+  return data ? (
+    <>
+      <p
+        className="mb-4 max-w-3xl text-sm leading-relaxed text-rb-500"
+        data-protocol-assets-lead=""
+        data-asset-prices-day={data.day ?? undefined}
+      >
+        The table below lists the assets {e.label} uses on {where}, with each one&rsquo;s price, what it is in {e.label}
+        , and the other explorers that use it there.
+        {data.day != null && <> Prices are at the close of {formatDate(new Date(data.day * DAY_MS))}.</>}
+      </p>
+      {notRead.length > 0 && (
+        <p
+          className="mb-4 max-w-3xl text-sm text-rb-500"
+          data-asset-figures={data.figuresUnread ? "unread" : undefined}
+          data-asset-lists={lists ? "unread" : undefined}
+        >
+          <TryAgainLine>{notRead.join(" ")}</TryAgainLine>
+        </p>
+      )}
+      <ProtocolAssets
+        lines={linesFor(data, e)}
+        protocol={e.label}
+        chain={e.chainId}
+        initialCats={initialCats}
+        initialAlso={also && /^[a-z0-9-]{1,40}$/.test(also) ? also : null}
+        boldRead={boldRead ?? null}
+      />
+    </>
+  ) : (
+    <p className="text-sm text-rb-500" data-asset-prices="failed">
+      <TryAgainLine>The assets were not read.</TryAgainLine>
+    </p>
   );
 }
 
@@ -245,13 +272,23 @@ export async function ProtocolAssetPage({
     return (
       <Frame protocol={e}>
         <p className="text-sm text-rb-500" data-asset-prices="failed">
-          The assets were not read.
+          <TryAgainLine>The assets were not read.</TryAgainLine>
         </p>
       </Frame>
     );
   const line = linesFor(data, e).find((l) => l.line.token === t);
   // A token the explorer does not use on its chain has no page under it.
-  if (!line) notFound();
+  if (!line) {
+    // Unless its list was not read, which is no answer about the token.
+    if (!data.listsUnread.includes(e.id)) notFound();
+    return (
+      <Frame protocol={e}>
+        <p className="text-sm text-rb-500" data-asset-token="unread">
+          <TryAgainLine>{tokenNotRead(e.label)}</TryAgainLine>
+        </p>
+      </Frame>
+    );
+  }
   const { card } = line;
 
   const relationsFor = (page: AssetPage | null) => relations(page, card, chain, explorerCards(data, e), e);

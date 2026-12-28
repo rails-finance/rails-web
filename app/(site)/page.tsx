@@ -68,7 +68,7 @@ export default async function Home() {
         {/* pt: the space under the live example doubles from sm (Miles, 15 Dec 2026). */}
         <section className="pt-8 pb-16 sm:pt-16" data-anatomy="S5">
           <HomeFocusFiguresNote />
-          <DirectoryHeading total={covered?.totalPositions ?? null} />
+          <DirectoryHeading total={covered?.totalPositions ?? null} readAt={covered?.readAt} />
           <ProtocolRow />
         </section>
 

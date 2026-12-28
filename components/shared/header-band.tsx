@@ -96,6 +96,30 @@ const usePanePage = () =>
     () => false,
   );
 
+const waiting = new Map<string, string | null>();
+
+/** Sets the band's height or flag on the page's root, or takes it off (null),
+ *  once the work in hand is done, still ahead of the next paint. Every element
+ *  takes its styles again after either, so one written between two
+ *  measurements would cost a phone a restyle of the whole page (ui-jobs 1256).
+ *  Nothing measured in this file moves with them. */
+function writeRoot(name: "--header-stuck-h" | "data-header-fixed", value: string | null) {
+  if (waiting.size === 0) queueMicrotask(flushRoot);
+  waiting.set(name, value);
+}
+
+function flushRoot() {
+  const root = document.documentElement;
+  for (const [name, value] of waiting) {
+    if (name.startsWith("--")) {
+      if (value == null) root.style.removeProperty(name);
+      else if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+    } else if (value == null) root.removeAttribute(name);
+    else if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+  }
+  waiting.clear();
+}
+
 interface Box {
   /** The spacer's left edge, less the band's, and its width. */
   left: number;
@@ -158,12 +182,12 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
         const group = heightOf(GROUP);
         const title = heightOf(TITLE);
         s.style.setProperty("--header-full-h", `${group + (title && HEADER_SCROLL.titleGap + title)}px`);
-        root.style.setProperty("--header-stuck-h", `${stuckTop + group + title + HEADER_SCROLL.bottom}px`);
+        writeRoot("--header-stuck-h", `${stuckTop + group + title + HEADER_SCROLL.bottom}px`);
       } else {
         const height = b.getBoundingClientRect().height;
         const top = r.top + window.scrollY;
         s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
-        root.style.setProperty("--header-stuck-h", `${height}px`);
+        writeRoot("--header-stuck-h", `${height}px`);
       }
       setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
       // A heading that has arrived moves the docking: judge the flag again.
@@ -199,18 +223,18 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     if (row) seen.observe(row);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onScroll, { passive: true });
-    root.dataset.headerFixed = "";
+    writeRoot("data-header-fixed", "");
     return () => {
       seen.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", onScroll);
-      delete root.dataset.headerFixed;
+      writeRoot("data-header-fixed", null);
       if (row) delete row.dataset.headerCompact;
       n.style.removeProperty("padding-top");
       n.style.removeProperty("padding-bottom");
       n.style.removeProperty("--header-title-gap");
-      root.style.removeProperty("--header-stuck-h");
+      writeRoot("--header-stuck-h", null);
       run.current?.removeAttribute("style");
     };
   }, [on, moving, panePage, wide, stuckTop]);
@@ -332,7 +356,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       const free = !panePage && !wide.matches && !document.querySelector("[data-page-cover]");
       root.toggleAttribute("data-heading-free", free);
       if (free) {
-        put(root, "--header-stuck-h", "0px");
+        writeRoot("--header-stuck-h", "0px");
         put(r, "--stack-met", "0");
         // A run measured while it stuck would leave room under a shorter page.
         put(r, "--stack-run", "0px");
@@ -340,7 +364,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
         head?.removeAttribute("data-header-compact");
         return;
       }
-      put(root, "--header-stuck-h", `${stack}px`);
+      writeRoot("--header-stuck-h", `${stack}px`);
       const first = r.querySelector<HTMLElement>("[data-stack-row]");
       if (first) {
         const met = 1 - Math.min(1, Math.max(0, (first.getBoundingClientRect().top - firstTop) / meeting));
@@ -372,7 +396,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     seen.observe(document.body);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", soon, { passive: true });
-    root.dataset.headerFixed = "";
+    writeRoot("data-header-fixed", "");
     const cover = document.querySelector("[data-page-cover]");
     const lifted = new MutationObserver(() => {
       if (!cover?.isConnected) place();
@@ -385,8 +409,8 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", soon);
       root.removeAttribute("data-heading-free");
-      delete root.dataset.headerFixed;
-      root.style.removeProperty("--header-stuck-h");
+      writeRoot("data-header-fixed", null);
+      writeRoot("--header-stuck-h", null);
       head?.removeAttribute("data-header-compact");
       head?.removeAttribute("data-stack-leaving");
     };

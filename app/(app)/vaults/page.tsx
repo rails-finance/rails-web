@@ -17,6 +17,8 @@ import { VAULT_INDEX_HREF } from "@/lib/vaults/routes";
 import type { RawSearchParams } from "@/lib/shared/listing-ssr";
 
 export const dynamic = "force-dynamic";
+// A read that outlasts the page goes on after it, for the next reader.
+export const maxDuration = 60;
 
 export const metadata = {
   title: "Vaults",

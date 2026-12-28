@@ -1,6 +1,7 @@
 // How "Where the assets are" states a market's substrates in words (rails-ops
 // TO-DO-ipor-scoping §6.3 phase B). No `@/` imports: the markets test reads it.
 
+import { numberText } from "../utils/format.ts";
 import type { Substrate } from "./markets";
 
 export interface MarketNames {
@@ -33,7 +34,7 @@ export const nameOf = (n: MarketNames, address: string) => {
 
 /** An LLTV in WAD as a percentage: "86%", "94.5%". */
 export const lltvText = (wad: string) =>
-  `${(Number(BigInt(wad) / BigInt(1e12)) / 1e4).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  `${numberText(Number(BigInt(wad) / BigInt(1e12)) / 1e4, { maximumFractionDigits: 2 })}%`;
 
 /** One substrate in words. */
 export function substrateWords(s: Substrate, n: MarketNames): string {

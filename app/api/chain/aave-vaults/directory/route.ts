@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
+import { aaveEthereumVaultDirectoryForReader } from "@/lib/sources/chain/aave-ethereum-vault-directory";
 
 // Every vault Aave's own enumerators name on Ethereum, at one pinned block —
 // the roster, addressable.
@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = await loadAaveEthereumVaultDirectory();
+    const data = await aaveEthereumVaultDirectoryForReader();
     return NextResponse.json(data);
   } catch (error) {
     console.error("The Aave vault roster did not answer:", error);

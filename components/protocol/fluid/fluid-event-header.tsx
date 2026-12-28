@@ -28,7 +28,7 @@ import {
   externalActorProv,
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
-import { pairLabel } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, pairLabel } from "@/lib/fluid/asset-catalog";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 export interface FluidEventHeaderProps {
@@ -48,9 +48,9 @@ export interface FluidEventHeaderProps {
    *  lookups below key on ctx.supplySymbol / ctx.borrowSymbol rather than on
    *  the display strings beside them, because those fall back to "DEX shares",
    *  which names no token: asking the flows about it would be asking about
-   *  something that does not exist. Fluid's own timeline currently records its
-   *  flows without a token address, so this resolves to nothing today and will
-   *  start answering the moment that builder carries one. */
+   *  something that does not exist. Fluid's timeline records its flows
+   *  without a token address, so only native ETH is known, by the vault's name
+   *  for it (`fluidLegAddress`). */
   flows?: AssetFlow[];
   /** "row": the timeline's head, in words; "title" (default): the event
    *  page's card, with the figures. */
@@ -78,8 +78,8 @@ export function useFluidHeadSpec({
 }: FluidEventHeaderProps): ChainTruthRowSpec {
   const supplySym = ctx.supplySymbol ?? "DEX shares";
   const borrowSym = ctx.borrowSymbol ?? "DEX shares";
-  const supplyAddr = soleFlowAddress(flows, ctx.supplySymbol);
-  const borrowAddr = soleFlowAddress(flows, ctx.borrowSymbol);
+  const supplyAddr = soleFlowAddress(flows, ctx.supplySymbol) ?? fluidLegAddress(ctx.supplySymbol);
+  const borrowAddr = soleFlowAddress(flows, ctx.borrowSymbol) ?? fluidLegAddress(ctx.borrowSymbol);
   const coords: FluidCoords = {
     txHash,
     blockNumber,

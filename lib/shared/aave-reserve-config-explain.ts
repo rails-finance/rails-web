@@ -31,6 +31,7 @@
 // libraries/logic/GenericLogic.sol 117–146 and ValidationLogic.sol 219–221
 // (the category's terms for its assets; borrowing in eMode only those).
 
+import { numberText } from "../utils/format.ts";
 import type { ReserveChange } from "./aave-reserve-config-words";
 import type { ChangeGlyph, ChangeMark } from "./change-mark";
 
@@ -157,9 +158,9 @@ const WORDS = {
 
 // ── Reading a change ────────────────────────────────────────────────────────
 
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const pct = (bps: number) => `${numberText(bps / 100, { maximumFractionDigits: 2 })}%`;
 const dir = (a: number, b: number): Dir => (b > a ? "raised" : "lowered");
-const usd = (cents: string) => `$${(Number(cents) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const usd = (cents: string) => `$${numberText(Number(cents) / 100, { maximumFractionDigits: 2 })}`;
 const low1 = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 type Read = { parts: { summary: string; figure?: string }[]; bullets: string[]; mark?: ChangeMark };

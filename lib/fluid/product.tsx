@@ -29,7 +29,7 @@ import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { AssetUnit } from "@/components/shared/asset-unit";
 import { RatioBar, type RatioBarTick } from "@/components/shared/ratio-bar";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
-import { formatTinyNonZero } from "@/lib/utils/format";
+import { formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -99,7 +99,7 @@ function amount(value: number): string {
   if (a >= 1e6) return `${(value / 1e6).toFixed(2)}M`;
   if (a >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
   if (a < 0.001) return formatTinyNonZero(value);
-  return value.toLocaleString("en-US", { maximumFractionDigits: a < 1 ? 4 : 2 });
+  return numberText(value, { maximumFractionDigits: a < 1 ? 4 : 2 });
 }
 
 const legLabel = (symbol: string | null, pool: [string, string] | null) =>

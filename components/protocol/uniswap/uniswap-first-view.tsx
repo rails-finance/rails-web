@@ -152,11 +152,15 @@ export function UniswapFirstView({
   const fee = p.dynamicFee ? "whose fee is set by its hook" : `with the ${feeLabel(p)} fee`;
   // A closed position says it at its totals.
   const tailSaid = tail && <span data-uniswap-tail-unread=""> {tail}</span>;
+  const hookSaid = events.some((e) => e.v4?.v4.hookDelta) && (
+    <span data-v4-history-note="hook"> {V4_HISTORY.hookTotals}</span>
+  );
   const summary = closed ? (
     <>
       This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}
       {!tail && <>, and its last event was on {formatDate(last.time)}</>}.
       {p.uncollected > 0 && <> Some fees are still to collect.</>}
+      {hookSaid}
     </>
   ) : (
     <>
@@ -166,6 +170,7 @@ export function UniswapFirstView({
         : p.inRange
           ? "The pool's price is inside its range, so it earns a share of the swap fees."
           : `The pool's price is ${s.side} its range, so it holds only ${p.holds.base === 0 ? Q : B} and earns no fees until the price comes back.`}
+      {hookSaid}
       {tailSaid}
     </>
   );

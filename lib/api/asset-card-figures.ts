@@ -11,7 +11,7 @@
 // SERVER-ONLY: the ZCHF read goes through lib/sources/chain/rpc.
 
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { loadFrankencoinSystemFromChain } from "@/lib/sources/chain/frankencoin-system";
 import { FRANKENCOIN_ADDRESSES } from "@/lib/frankencoin/asset-catalog";
@@ -109,7 +109,8 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 
 /** The figures by `chain:token`, cached ten minutes (the Frankencoin system
  *  page's revalidate). */
-export const assetCardFigures = unstable_cache(
+const keptFigures = keptHourly(
+  "asset-card-figures",
   async (): Promise<[string, CardFigure][]> => {
     const out: [string, CardFigure][] = [];
     const [stored, zchf, ...debts] = await Promise.all([
@@ -184,6 +185,9 @@ export const assetCardFigures = unstable_cache(
     });
     return out;
   },
-  ["asset-card-figures-v3"],
-  { revalidate: 600 },
+  { version: "3", revalidate: 600 },
 );
+
+/** The figures for a page a reader waits on: null where they were not read, past 15 s included. */
+export const assetCardFigures = (): Promise<[string, CardFigure][] | null> =>
+  forReader<[string, CardFigure][] | null>(keptFigures(), () => null).catch(() => null);

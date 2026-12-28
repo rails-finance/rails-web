@@ -7,6 +7,7 @@
 // named as a failed listing read is (`unanswered`).
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { isShownChain, type ChainId } from "@/lib/shared/chains";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -53,7 +54,7 @@ async function readOne(m: VisitModule, address: string, budgetMs: number, reader
   return withBudget(budgetMs, (signal) =>
     apiHop(async () => {
       // Kept a minute, as the explorers' clients keep it.
-      const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 }, signal }, readerIp));
+      const res = await fetch(`${base}${path}`, createAuthFetchOptions(keptRead(60, { signal }), readerIp));
       if (res.ok) return res.json();
       const body = await res.json().catch(() => null);
       if (isReadCeiling(res.status, body)) throw new Error(`${path.split("?")[0]} is at its read ceiling`);

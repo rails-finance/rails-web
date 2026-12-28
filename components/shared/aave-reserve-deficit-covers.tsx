@@ -33,7 +33,7 @@ import {
 import type { DeficitCovers, ReserveDeficit } from "@/lib/api/fetch-aave-reserve-reads";
 import { coverProv, paidByWords, deficitStepProv, type TxExplorer } from "@/lib/shared/aave-reserve-reads-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { shiftDecimal } from "@/lib/utils/format";
+import { shiftDecimal, numberText } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON_ACCENT } from "@/lib/shared/ui-grammar";
 
@@ -45,8 +45,8 @@ const tokensOf = (raw: string, decimals: number | null): number | null =>
 /** A token amount: grouped whole tokens from 100, two places from 1, compact below. */
 function words(n: number): string {
   const a = Math.abs(n);
-  if (a >= 100) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (a >= 1) return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a >= 100) return numberText(n, { maximumFractionDigits: 0 });
+  if (a >= 1) return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return formatCompact(n);
 }
 

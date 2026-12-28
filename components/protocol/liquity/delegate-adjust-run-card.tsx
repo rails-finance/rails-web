@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { EventCard, groupCardKey } from "@/components/shared/event-card";
+import { useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { SheetSkeleton, type EventSheet } from "@/components/shared/event-sheet";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
@@ -310,6 +311,7 @@ export function DelegateAdjustRunCard({
   // No asset moved: the members' % glyph, the rate after the last change on
   // its flank, and the words stand; the batch manager acted, so the line runs
   // dotted.
+  const endDiscOf = useEndDiscOf();
   const column: SpineColumnProps = {
     icon: "rate-change",
     rateSpan: toRate != null ? [fromRate ?? 0, toRate] : undefined,
@@ -318,7 +320,8 @@ export function DelegateAdjustRunCard({
     rateProv: toRate != null ? { info: rateProv("last"), value: pct(toRate) } : undefined,
     rateBeforeProv: fromRate != null ? { info: rateProv("first"), value: pct(fromRate) } : undefined,
     dotted: true,
-    isLast: !!isLast,
+    // As timeline-run-card.tsx ends the line.
+    isLast: !!isLast && !open && endDiscOf == null,
   };
 
   const spokenRange = sameDay
@@ -413,6 +416,7 @@ export function DelegateAdjustRunCard({
       hide={hide}
       membersId={membersId}
       range={numberRange}
+      isLast={isLast}
       closed={
         <EventCard
           avatar={null}

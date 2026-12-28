@@ -46,6 +46,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve as resolvePath } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { withTypeStripping } from "./lib/strip-types.mjs";
+import { hostFetch } from "./verify/lib/host.mjs";
 
 withTypeStripping(import.meta.url);
 
@@ -91,7 +92,7 @@ const todayTs = Date.parse(`${fixtures.today.date}T00:00:00Z`) / 1000;
 
 async function get(path, tries = 4) {
   for (let i = 0; ; i++) {
-    const res = await fetch(`${BASE}${path}`);
+    const res = await hostFetch(`${BASE}${path}`);
     if (res.ok) return res.json();
     if (i + 1 >= tries || (res.status !== 429 && res.status < 500)) throw new Error(`${path} → ${res.status}`);
     await new Promise((r) => setTimeout(r, 20_000));

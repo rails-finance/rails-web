@@ -4,6 +4,7 @@
 
 import type { TroveSummary } from "@/types/api/trove";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { TABLE_NOTES } from "@/lib/liquity/receipt-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { listingTagId } from "@/lib/shared/position-name";
 import { readTimeText } from "@/lib/shared/position-read";
@@ -31,6 +32,7 @@ export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: TABLE_NOTES.collateral,
       word: "collateral",
       empty: "No collateral",
       held: (t) => held(t.collateral.symbol, t.collateral.amount),
@@ -50,6 +52,7 @@ export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
     },
     {
       label: CARD_VOCAB.debt,
+      note: TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (t) => held("BOLD", t.debt.current),
@@ -63,6 +66,7 @@ export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   ],
   measure: {
     label: "Interest rate",
+    note: TABLE_NOTES.rate,
     of: (t) => (t.status === "open" ? { text: `${t.metrics.interestRate.toFixed(2)}%` } : null),
   },
   status: (t) => POSITION_STATUS[t.status === "open" && t.isZombie ? "dormant" : t.status],

@@ -35,3 +35,53 @@ for (const [family, mark] of [
   test(`${family}: open and ended draw ${mark}.png`, () => {
     assert.deepEqual(got[family], { open: [mark], closed: [mark] });
   });
+
+for (const [what, mark] of [
+  ["zeroAddress", "eth"],
+  ["wrapped", "weth"],
+  ["v1Deposit", "eth"],
+  ["v1Stake", "eth"],
+  ["cEth", "eth"],
+  ["cEthCards", "eth"],
+  ["cEthPill", "eth"],
+  ["titleCompoundV2", "eth"],
+  ["titleFluid", "eth"],
+  ["titleFluidWeth", "weth"],
+  ["titleV1", "eth"],
+  ["titleCow", "eth"],
+  ["titleCowWeth", "weth"],
+  ["titlePendle", "eth"],
+  ["titleAaveV3", "eth"],
+  ["swapPrice", "eth"],
+  ["swapPriceWeth", "weth"],
+  ["startEth", "eth"],
+  ["startWeth", "weth"],
+  ["unitEth", "eth"],
+  ["unitWeth", "weth"],
+  ["walletDeposit", "eth"],
+  ["walletStake", "eth"],
+  ["cEthMarket", "eth"],
+  ["v1Claim", "eth"],
+  ["fluidEventCards", "eth"],
+  ["fluidWethEventCards", "weth"],
+  ["fluidSheetBook", "eth"],
+  ["fluidFlowBook", "eth"],
+])
+  test(`${what}: an event's figures draw ${mark}.png`, () => {
+    assert.deepEqual(got[what], [mark]);
+  });
+
+for (const [what, mark] of [
+  ["groupServed", "eth"],
+  ["groupServedCTokens", "eth"],
+  ["groupServedRepaid", "eth"],
+  ["groupServedWeth", "weth"],
+  ["groupUnsaid", "weth"],
+  ["groupRepaid", "eth"],
+  ["groupSeized", "eth"],
+  ["groupFluid", "eth"],
+  ["groupV1", "eth"],
+])
+  test(`${what}: a group's sums draw ${mark}.png`, () => {
+    assert.deepEqual(got[what], [mark]);
+  });

@@ -37,7 +37,7 @@ import { MarketRoster } from "@/components/shared/product/market-roster";
 import { positionEntry } from "@/components/shared/product/position-entry";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { formatExact, formatNumber, formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
@@ -128,7 +128,7 @@ const amt = (v: number): string => {
   return formatNumber(v);
 };
 
-const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const usd = (v: number) => `$${numberText(v, { maximumFractionDigits: 0 })}`;
 
 /** Age of a unix timestamp against the read block's timestamp: the page never
  *  consults the wall clock, so the server and the browser agree. */

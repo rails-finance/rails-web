@@ -25,7 +25,7 @@ import { MarketPage } from "@/components/shared/product/market-page";
 import { DATA_TABLE_PILL, DataTableAmount } from "@/components/shared/data-table/data-table";
 import { positionEntry } from "@/components/shared/product/position-entry";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
-import { formatTinyNonZero } from "@/lib/utils/format";
+import { formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { DOLOMITE_ADDRESSES, formatDolomitePrice } from "@/lib/dolomite/asset-catalog";
@@ -94,19 +94,19 @@ const premiumText = (f: number) => `${Number((f * 100).toFixed(1))}%`;
 /** A dollar figure's receipt; one that is a dash states the dash. */
 const sideReceipt = (info: Provenance, v: number | null) => (v != null ? readReceipt(info, v) : { info });
 const usd = (v: number | null): string =>
-  v == null ? "—" : `$${v.toLocaleString("en-US", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
+  v == null ? "—" : `$${numberText(v, { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
 const tokenAmount = (v: number, symbol: string): string => {
   const n =
     v === 0
       ? "0"
       : Math.abs(v) < 0.001
         ? formatTinyNonZero(v)
-        : v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 2 });
+        : numberText(v, { maximumFractionDigits: v < 1 ? 6 : 2 });
   return `${n} ${symbol}`;
 };
 /** The full figure above $1k, two decimals from $1, four significant digits below. */
 function fmtPrice(n: number): string {
-  if (n >= 1000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  if (n >= 1000) return `$${numberText(n, { maximumFractionDigits: 0 })}`;
   return `$${formatDolomitePrice(n)}`;
 }
 

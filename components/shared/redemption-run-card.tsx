@@ -30,6 +30,8 @@ export interface RedemptionRunCardProps {
   /** A sentence for the debt-cleared receipt: what each member counts. */
   debtNote?: string;
   collateralSymbol: string;
+  /** The collateral's address, for its icon; native ETH's sentinel on Liquity V1. */
+  collateralAddress?: string;
   debtSymbol: string;
   /** Chronological bounds of the run (either display order). */
   firstTimestamp: number;
@@ -48,6 +50,7 @@ export function RedemptionRunCard({
   totalDebt,
   debtNote,
   collateralSymbol,
+  collateralAddress,
   debtSymbol,
   firstTimestamp,
   lastTimestamp,
@@ -64,7 +67,13 @@ export function RedemptionRunCard({
       folder
       aggregates={[
         { verb: "Cleared", ...totalDebt, symbol: debtSymbol, provWhat: "Debt cleared", provNote: debtNote },
-        { verb: "Reduced", ...totalColl, symbol: collateralSymbol, provWhat: "Collateral sent to redeemers" },
+        {
+          verb: "Reduced",
+          ...totalColl,
+          symbol: collateralSymbol,
+          address: collateralAddress,
+          provWhat: "Collateral sent to redeemers",
+        },
       ]}
       firstTimestamp={firstTimestamp}
       lastTimestamp={lastTimestamp}

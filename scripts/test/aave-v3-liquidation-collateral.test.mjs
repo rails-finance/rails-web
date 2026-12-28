@@ -159,7 +159,7 @@ for (const [family, toMarkdown] of Object.entries(EXPORTS))
   });
 
 for (const [family, toMarkdown] of Object.entries(EXPORTS))
-  test(`${family}'s liquidation row names the debt repaid and the collateral taken`, () => {
+  test(`${family}'s liquidation row names the collateral seized and the debt repaid`, () => {
     const data = {
       eventType: "liquidation",
       reserveSymbol: "DAI",
@@ -170,9 +170,17 @@ for (const [family, toMarkdown] of Object.entries(EXPORTS))
       side: "supply",
     };
     const protocol = family === "SparkLend" ? "spark" : "aave-v3";
-    const event = { id: "e", protocol, timestamp: 0, txHash: "0x1", flows: [], context: { protocol, data } };
-    const md = export_(toMarkdown, answer(), undefined, [event]);
-    assert.match(md, /Liquidation[^|]* \| DAI \/ WETH \| 18,000 repaid \/ 8\.67 taken \|/);
+    const row = (d) => {
+      const event = { id: "e", protocol, timestamp: 0, txHash: "0x1", flows: [], context: { protocol, data: d } };
+      return export_(toMarkdown, answer(), undefined, [event]).match(/Liquidation[^|]* \| ([^|]+ \| [^|]+) \|/)[1];
+    };
+    assert.equal(row(data), "WETH / DAI | 8.67 seized / 18,000 repaid");
+    // SparkLend's page draws the collateral from the signed change, which every row has.
+    if (protocol === "spark")
+      assert.equal(
+        row({ ...data, liquidatedCollateralAmount: undefined, assetsDelta: "-8.5" }),
+        "WETH / DAI | 8.5 seized / 18,000 repaid",
+      );
   });
 
 test("the chart's level is the card's price, with a supply that is not collateral beside it", () => {

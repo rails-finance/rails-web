@@ -118,9 +118,9 @@ test("older events not counted: the copy gives no total and no first date", opts
   assert.doesNotMatch(md, /\*\*First captured activity/);
 });
 
-test("a liquidation's row names the debt repaid and the collateral taken", opts, async () => {
+test("a liquidation's row names the collateral seized and the debt repaid", opts, async () => {
   const { md } = await copyOf("reopened-open");
-  assert.match(md, /\[Liquidation\]\([^)]+\) \| DAI \/ WETH \| 18,000 repaid \/ 8\.67 taken \|/);
+  assert.match(md, /\[Liquidation\]\([^)]+\) \| WETH \/ DAI \| 8\.67 seized \/ 18,000 repaid \|/);
 });
 
 test("e-mode changes the page does not hold are said to be missing", () => {

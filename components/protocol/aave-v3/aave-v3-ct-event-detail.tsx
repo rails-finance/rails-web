@@ -765,6 +765,7 @@ export function useAaveV3EventBody({
       ? [
           {
             symbol: ctx.swap.receivedSymbol,
+            address: ctx.swap.receivedAsset,
             priceUsd: ctx.swap.receivedPrice.usd,
             priceProv: atBlockPriceProv(ctx.swap.receivedSymbol, coords, ctx.swap.receivedPrice.usd),
           },

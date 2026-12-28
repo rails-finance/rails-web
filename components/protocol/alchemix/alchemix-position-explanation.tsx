@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { ProseExplainer, H, type ExplainerItem } from "@/lib/shared/explainer-prose";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { RedemptionNetTotal } from "@/lib/alchemix/redemption-net-sum";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 import type { AlchemixLiveState } from "@/types/api/alchemix";
 import { AmountText } from "@/components/shared/amount-text";
 import type { SelfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
@@ -31,7 +31,7 @@ const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatNumber
 /** A share-price fall as the card draws it: one decimal, two under 1%. */
 export function fallPct(fall: number): string {
   const pct = fall * 100;
-  return `${pct.toLocaleString("en-US", { maximumFractionDigits: pct < 1 ? 2 : 1 })}%`;
+  return `${numberText(pct, { maximumFractionDigits: pct < 1 ? 2 : 1 })}%`;
 }
 
 /** What the timeline's redemptions did to this position, summed over the

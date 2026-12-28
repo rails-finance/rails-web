@@ -17,6 +17,7 @@
 // its block: each is labelled a valuation and never added into ETH out (Miles,
 // 27 Nov 2026; the equity-at-the-feed ruling, TO-DO-polaris-scoping §10).
 
+import { numberText, TINY_AMOUNT_FLOOR, TINY_AMOUNT_FLOOR_TEXT } from "../utils/format.ts";
 import type {
   PethEffect,
   PethLedgerLine,
@@ -459,10 +460,6 @@ export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
 const listWords = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-// The site's floor (`TINY_AMOUNT_FLOOR`, lib/utils/format.ts).
-const TINY = 1e-6;
-const TINY_TEXT = "<0.000001";
-
 /** A raw amount (18 decimals unless `decimals` says otherwise) as the row,
  *  the rail map write it: four significant digits below one, up to four
  *  places from one, and "<0.000001" for less than that. */
@@ -470,14 +467,12 @@ export function pethAmountText(raw: bigint, decimals = 18): string {
   const a = raw < ZERO ? -raw : raw;
   const n = decimals === 18 ? units(a) : Number(a) / 10 ** decimals;
   if (n === 0) return "0";
-  if (n < TINY) return TINY_TEXT;
-  return n >= 1
-    ? n.toLocaleString("en-US", { maximumFractionDigits: 4 })
-    : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  if (n < TINY_AMOUNT_FLOOR) return TINY_AMOUNT_FLOOR_TEXT;
+  return n >= 1 ? numberText(n, { maximumFractionDigits: 4 }) : numberText(n, { maximumSignificantDigits: 4 });
 }
 
 /** The same in a sentence: "under 0.000001" for less than that. */
-export const pethAmountWords = (raw: bigint): string => pethAmountText(raw).replace(TINY_TEXT, "under 0.000001");
+export const pethAmountWords = (raw: bigint): string => pethAmountText(raw).replace(TINY_AMOUNT_FLOOR_TEXT, "under 0.000001");
 
 /** The row's Explanation bullets, one fact each. */
 export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[] {

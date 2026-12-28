@@ -36,6 +36,8 @@ import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { PT_UNDERLYING_BASE, PT_UNDERLYING_MAINNET } from "@/lib/shared/pt-underlying";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
 
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
 const TokenFilterCtx = createContext<((symbol: string) => void) | null>(null);
 export function useTokenFilterCtx() {
   return useContext(TokenFilterCtx);
@@ -210,10 +212,11 @@ export function TokenChipIcon({
   //    ether icon is reserved for gas, which looks it up under "ether" (see
   //    trove-economics). So an ETH collateral/position reads the same as WETH,
   //    while the label text stays "ETH". Native ETH named by its sentinel
-  //    address (0xeeee…eeee, the asset roster's NATIVE) takes the plain ETH
+  //    address (0xeeee…eeee, the asset roster's NATIVE), or by the zero
+  //    address Uniswap V4 and Lido's events name it by, takes the plain ETH
   //    mark (eth.png): the wrapped mark's dashed ring says WETH (Miles,
   //    20 Nov 2026).
-  const native = lookup.toLowerCase() === "eth" && address?.toLowerCase() === NATIVE;
+  const native = lookup.toLowerCase() === "eth" && (address?.toLowerCase() === NATIVE || address === ZERO_ADDRESS);
   const iconSymbol = native ? "eth" : lookup.toLowerCase() === "eth" ? "weth" : lookup;
   const localBySymbol = getLocalTokenIcon(iconSymbol);
   if (localBySymbol) srcs.push(localBySymbol);

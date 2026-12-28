@@ -35,6 +35,7 @@
 // vault that oracle does not price carries a null value and is stated as
 // unpriced, never guessed (chain-truth charter S3). No rate, no yield, no P&L.
 
+import { numberText } from "../utils/format.ts";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import type { AaveVaultFamily } from "@/lib/aave-vaults/vault-catalog";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
@@ -330,7 +331,7 @@ export function usdText(usdE8: string): string {
     const frac = (abs % BigInt(100_000_000)).toString().padStart(8, "0").replace(/0+$/, "");
     return `${negative ? "-" : ""}$0.${frac}`;
   }
-  return `${negative ? "-" : ""}$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${negative ? "-" : ""}$${numberText(dollars, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export interface VaultPositionsResult {

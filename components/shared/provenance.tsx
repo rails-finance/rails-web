@@ -4,9 +4,9 @@
 // ----------------------------------------------------------------------------
 // A surface (event card, position card, economics tower/panel, market row)
 // wraps itself in a <ProvReceiptsScope>; every `<Prov info={…}>` value inside
-// registers into the scope's registry. The page-level inspector
-// (prov-inspector.tsx) is the one reader: armed, every scoped
-// value is a click target, and a pick pins that figure's receipt into a
+// registers into the scope's registry while the page-level inspector is armed.
+// The inspector (prov-inspector.tsx) is the one reader: every scoped value is
+// then a click target, and a pick pins that figure's receipt into a
 // popover at the value. Outside a scope `<Prov>` renders children verbatim
 // (zero DOM). The per-card Provenance heading-button + receipts pane — this
 // file's earlier model — was retired 2026-07-22 in the inspector's favour.
@@ -113,9 +113,19 @@ export interface ProvInput {
    *  counts in the sum. */
   dust?: true;
 }
+/** What a figure is and how it is worked out, in words with no values: the
+ *  same for every position. */
+export interface ReceiptNote {
+  says: string;
+  /** The working in words ("collateral × price"). */
+  working?: string;
+}
+
 export interface Provenance {
   kind: ProvKind;
   summary: string;
+  /** Stands above the receipt's figures (ui-jobs 1242). */
+  words?: ReceiptNote;
   contract?: { name: string; address?: string };
   via?: string;
   formula?: string;
@@ -449,6 +459,26 @@ export function useReceiptRegistry(opts: { eventScoped?: boolean } = {}): Receip
   const ref = useRef<ReceiptRegistry | null>(null);
   if (ref.current == null) ref.current = new ReceiptRegistry(opts);
   return ref.current;
+}
+
+/** Counts something the inspector opens that is no `<Prov>` (a table heading's
+ *  note), so the header's indicator is drawn. */
+export function useProvTraced(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    provTraced.add();
+    return () => provTraced.remove();
+  }, [on]);
+}
+
+/** A note's words and its working. */
+export function ReceiptNoteWords({ note }: { note: ReceiptNote }) {
+  return (
+    <>
+      <span className="prov-note block">{note.says}</span>
+      {note.working && <span className="prov-note-working block">{note.working}</span>}
+    </>
+  );
 }
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
@@ -1145,7 +1175,8 @@ export function Prov({
   // subscribe meaningfully; outside a scope there is no registry to resolve a
   // receipt from, so the tool ignores the span.
   const inert = useContext(ProvInertCtx);
-  const inspecting = useProvArmed() && registry != null && !inert;
+  const armed = useProvArmed();
+  const inspecting = armed && registry != null && !inert;
   // Structured capture. `display` = the value as it READS on the card: the
   // rendered text minus decoration (`[data-prov-hidden]` — hover tooltips, token
   // glyphs), whitespace-collapsed. The exact figure comes from the `value` prop,
@@ -1165,23 +1196,31 @@ export function Prov({
     const sym = symbol ?? el?.querySelector("[data-prov-symbol]")?.getAttribute("data-prov-symbol") ?? null;
     return { exact, display: display || exact, sym };
   };
-  // Inside a receipts scope, every render reports the freshest capture into the
-  // card's registry. register() no-ops (no emit) when nothing changed, so the
-  // dependency-free effect can't loop.
+  // An export reads the exact figure at its press, the inspector on or off.
   useEffect(() => {
     if (!registry) return;
+    recordFigure(ref.current, () => {
+      const { exact, sym } = capture();
+      return { exact, symbol: sym };
+    });
+  });
+  // Armed, every render reports the freshest capture into the card's registry.
+  // register() no-ops (no emit) when nothing changed, so the dependency-free
+  // effect can't loop. Disarmed, nothing is captured or registered (Miles,
+  // 28 Dec 2026).
+  useEffect(() => {
+    if (!registry || !armed) return;
     const { exact, display, sym } = capture();
-    recordFigure(ref.current, { exact, symbol: sym });
     registry.register({ id, info, value: exact, display, symbol: sym, source, el: ref.current, echo });
   });
   useEffect(() => {
-    if (!registry) return;
+    if (!registry || !armed) return;
     provTraced.add();
     return () => {
       registry.unregister(id);
       provTraced.remove();
     };
-  }, [registry, id]);
+  }, [registry, id, armed]);
   // The unscoped tripwire. Once per receipt label, so a listing of 100 rows
   // reports the shape of the gap rather than 100 copies of it.
   useEffect(() => {

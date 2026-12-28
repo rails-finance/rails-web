@@ -59,7 +59,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
-import { formatExact, formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, formatUnitsExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
@@ -422,8 +422,8 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
  *  decimals, as Liquity V2's face does. */
 const forkCollateralFace = (value: number): string =>
   Math.abs(value) > 0 && Math.abs(value) < 1
-    ? value.toLocaleString("en-US", { maximumSignificantDigits: 5 })
-    : value.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    ? numberText(value, { maximumSignificantDigits: 5 })
+    : numberText(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 const OPS: Record<LiquityFamilyId, LiquityFamilyCardOps> = {
   "liquity-v2": v2Ops,

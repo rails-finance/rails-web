@@ -129,3 +129,31 @@ export function canonicalExplorer(chips: readonly AssetChip[], chain: number, or
   const here = new Set(chips.filter((c) => c.chain === chain && !c.token).map((c) => c.explorer));
   return order.find((id) => here.has(id)) ?? null;
 }
+
+/** The explorers whose symbols alone are read (lib/api/asset-explorer-chips.ts):
+ *  a failed read leaves rows out of their pages, and them on every other. */
+const SYMBOLS_READ = ["morpho", "morpho-base"];
+
+const assetsNotRead = (labels: readonly string[]) =>
+  `${labels.map((l) => `${l}\u2019s`).join(" and ")} assets could not be read just now`;
+
+/** A token's page under an explorer whose asset list was not read. */
+export const tokenNotRead = (label: string) => `${assetsNotRead([label])}, so this one can\u2019t be shown.`;
+
+/** Which explorers' asset lists an Assets page is without: its protocol's, whose
+ *  rows may be missing, and the chain's others, missing from the last column. */
+export function listsNotRead(
+  unread: readonly string[],
+  e: { id: string; label: string; chainId: number },
+  explorers: readonly { id: string; label: string; chainId: number; unlaunched?: boolean }[],
+): string | null {
+  const said: string[] = [];
+  if (unread.includes(e.id)) said.push(`${assetsNotRead([e.label])}, so some may be missing below.`);
+  const others = explorers
+    .filter((p) => p.id !== e.id && p.chainId === e.chainId && !p.unlaunched)
+    .filter((p) => unread.includes(p.id) && !SYMBOLS_READ.includes(p.id))
+    .map((p) => p.label);
+  if (others.length > 0)
+    said.push(`${assetsNotRead(others)}, so ${others.join(" and ")} may be missing from \u201cAlso used in\u201d.`);
+  return said.join(" ") || null;
+}

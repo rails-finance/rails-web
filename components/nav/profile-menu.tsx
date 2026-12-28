@@ -97,6 +97,7 @@ import { ProvInspectorIndicator, putDownInspector } from "@/components/shared/pr
 import { menuEntries } from "@/lib/shared/sessions";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
+import { usePageMark } from "@/lib/shared/page-marks";
 import { ListLink } from "@/components/shared/list-link";
 
 /** The control's and the menu's accessible name: what the menu holds as a whole. */
@@ -487,9 +488,12 @@ export function ProfileMenu() {
 
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => trigger.current?.focus());
+    // The page can have scrolled the control out of view while the menu stood open.
+    if (refocus) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }, []);
   const done = useCallback(() => close(false), [close]);
+
+  usePageMark("menuOpen", mounted && open && place ? "" : null);
 
   // A navigation closes it.
   useEffect(() => setOpen(false), [pathname]);

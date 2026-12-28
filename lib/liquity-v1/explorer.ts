@@ -9,7 +9,12 @@ import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/eve
 import { eventTitleWords, makeEventTitle, type EventTitle, type EventTitleAmount } from "@/lib/shared/event-title";
 import { COLL_VERB, DEBT_VERB } from "@/lib/shared/liquity-fork-ops";
 import { liquityV1EventProse } from "@/lib/liquity-v1/event-prose";
-import { COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_ADDRESSES } from "@/lib/liquity-v1/asset-catalog";
+import {
+  COLLATERAL_ADDRESS,
+  COLLATERAL_SYMBOL,
+  DEBT_SYMBOL,
+  LIQUITY_V1_ADDRESSES,
+} from "@/lib/liquity-v1/asset-catalog";
 import {
   LIQUIDATION_COLL_VERB,
   LIQUIDATION_DEBT_VERB,
@@ -55,10 +60,11 @@ export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: strin
     coll === 0
       ? null
       : split?.full
-        ? { value: split.ethToRedeemer, symbol: COLLATERAL_SYMBOL, label: "Reduced" }
+        ? { value: split.ethToRedeemer, symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS, label: "Reduced" }
         : {
             value: coll,
             symbol: COLLATERAL_SYMBOL,
+            address: COLLATERAL_ADDRESS,
             label: isRedemption
               ? "Reduced"
               : isLiq

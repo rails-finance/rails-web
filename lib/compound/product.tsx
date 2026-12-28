@@ -39,7 +39,7 @@ import { MarketRoster } from "@/components/shared/product/market-roster";
 import { positionEntry } from "@/components/shared/product/position-entry";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { formatTinyNonZero } from "@/lib/utils/format";
+import { formatTinyNonZero, numberText } from "@/lib/utils/format";
 import {
   ARBITRUM_CHAIN_ID,
   BASE_CHAIN_ID,
@@ -155,7 +155,7 @@ const qty = (v: number): string => {
   if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
   if (a >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
   if (a > 0 && a < 0.001) return formatTinyNonZero(v);
-  return v.toLocaleString("en-US", { maximumFractionDigits: a < 1 ? 4 : 2 });
+  return numberText(v, { maximumFractionDigits: a < 1 ? 4 : 2 });
 };
 
 /** A value in the market's quote unit: dollars carry the mark, ETH its name. */

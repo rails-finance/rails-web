@@ -377,7 +377,7 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
       },
       {
         bold: "Redemption outcome",
-        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's own price; the second reprices the same collateral at the latest block's price. Above zero, the redemptions cleared more debt than the collateral was worth; a rise in the collateral since makes the second figure smaller. Neither counts the redemption fee, which stays with the trove as collateral.",
+        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's price; the second reprices the same collateral at the latest block's price. Above zero, the redemptions cleared more debt than the collateral was worth; a rise in the collateral since makes the second figure smaller. Neither counts the redemption fee, which stays with the trove as collateral.",
       },
       {
         bold: "Liquidation reserve",
@@ -410,7 +410,14 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
  *  has them (supply interest, liquidations) or the spoke draws them (the bars
  *  and the price chart) are named only then. */
 export function aaveV4EconomicsContent(
-  has: { supplyInterest?: boolean; liquidations?: boolean; bars?: boolean; priceChart?: boolean } = {},
+  has: {
+    supplyInterest?: boolean;
+    /** The text states interest at the prices it built up at. */
+    interestAtEvents?: boolean;
+    liquidations?: boolean;
+    bars?: boolean;
+    priceChart?: boolean;
+  } = {},
 ): LearnMoreContent {
   const details: LearnMoreContent["details"] = [
     {
@@ -423,7 +430,7 @@ export function aaveV4EconomicsContent(
     },
     {
       bold: "Interest",
-      text: "no event moves it: balances grow every block, so interest is what a balance holds beyond the amounts its events moved.",
+      text: `no event moves it: balances grow every block, so interest is what a balance holds beyond the amounts its events moved.${has.interestAtEvents ? " What built up between two events is valued at the price on the day of the later one, and what has built up since the last at the latest block's." : ""}`,
     },
   ];
   if (has.bars) {
@@ -1319,7 +1326,7 @@ export function liquityForkEventFallbackContent(p: LiquityForkLearnMoreParams): 
       },
       {
         bold: "Redemption queue",
-        text: `${p.stablecoin} holders can redeem at $1 face against the lowest-rate Troves: a peg mechanism, not a penalty.`,
+        text: `${p.stablecoin} holders can redeem at $1 face against the lowest-rate Troves: this helps hold the peg.`,
       },
     ],
     links: forkLinks(p, "trove"),

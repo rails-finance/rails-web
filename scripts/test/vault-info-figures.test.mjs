@@ -52,14 +52,16 @@ const served = {
 };
 stub("lib/shared/listing-ssr.ts", { ssrHop: async () => ({}) });
 stub("lib/api/fetch-vault-positions.ts", { fetchVaultPositions: async () => ({ census: served.census }) });
-stub("lib/sources/chain/aave-ethereum-vault-directory.ts", { loadAaveEthereumVaultDirectory: async () => served.aave });
+stub("lib/sources/chain/aave-ethereum-vault-directory.ts", {
+  aaveEthereumVaultDirectoryForReader: async () => served.aave,
+});
 stub("lib/metamorpho/vault-roster.ts", {
   loadMetaMorphoVaultRoster: async () => ({ vaults: served.census, censusBlock: 26_200_000 }),
 });
 stub("lib/yearn/vault-census.ts", { loadYearnCensus: async () => served.yearnCensus });
 stub("lib/yearn/vault-roster.ts", { loadYearnVaultRoster: async () => served.roster });
 stub("lib/sources/chain/yearn-ethereum-vault-directory.ts", {
-  loadYearnEthereumVaultDirectory: async () => ({
+  yearnEthereumVaultDirectoryForReader: async () => ({
     chainStale: false,
     blockNumber: 26_400_000,
     catalogSize: 3,

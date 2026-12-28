@@ -17,6 +17,7 @@
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { fetchWithRetry } from "@/lib/api/resilient-fetch";
+import { answeredAt } from "@/lib/shared/answered-at";
 import type { HomeStats } from "./home-stats";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
@@ -63,7 +64,7 @@ export async function getHomeStats(): Promise<HomeStats | null> {
       return null;
     }
 
-    return { earliestTransactionAt, walletCount, walletCountProtocols };
+    return { earliestTransactionAt, walletCount, walletCountProtocols, readAt: answeredAt(res) };
   } catch (err) {
     console.error("home-stats: /api/stats/overview failed", err);
     return null;

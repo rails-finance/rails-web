@@ -86,10 +86,8 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
       <ChartPriceBullets nearest={p.nearest + p.today} noFigure={p.none} unit={stable} at="block" />
       {(facts.between === "unread" || facts.between === "empty") && (
         <ExplainBullet>
-          {facts.between === "unread"
-            ? "The daily prices did not come back"
-            : "No daily prices are stored for these days"}
-          , so between events the chart keeps the price of the latest one.
+          {facts.between === "unread" ? "The daily prices did not load" : "No daily prices are stored for these days"},
+          so between events the chart keeps the price of the latest one.
         </ExplainBullet>
       )}
     </ul>

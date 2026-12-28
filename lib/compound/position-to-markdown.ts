@@ -252,7 +252,11 @@ function timelineTable(
   page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, page ? {} : { suffix: ", all markets" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(
+    events,
+    history,
+    page ? { most: page.most } : { suffix: ", all markets" },
+  );
   out.push(heading);
   out.push("");
   if (rows.length === 0) {

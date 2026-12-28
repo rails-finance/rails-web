@@ -32,10 +32,12 @@
 // All three are live only: without BASE pointing at the preview they print
 // SKIPPED, and T1/T2 also need BURST=1 because the burst blocks the runner's
 // own IP on every `/timeline` path for the rest of the window. Never a
-// vacuous green. Requests run twenty at a time; nothing secret is involved and
-// no URL or header value beyond the status is printed.
+// vacuous green. Requests run twenty at a time, with the bypass header on our
+// hosts (lib/host.mjs); no URL or header value beyond the status is printed.
 //
 // Run:  BASE=https://rails.finance BURST=1 node scripts/verify/verify-timeline-abuse.mjs
+
+import { bypassFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const LIVE = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE);
@@ -59,11 +61,16 @@ const info = (name, detail) => console.log(`INFO  ${name} — ${detail}`);
 const skipped = (name, why) => console.log(`SKIPPED  ${name} — ${why}`);
 const secs = (ms) => `${(ms / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} s`;
 
+// Not hostFetch: it keeps under the rule this burst is to meet. A redirect is
+// Vercel's login, so no answer; it is not followed.
 const get = async (p) => {
   try {
-    const res = await fetch(`${BASE}${p}`, { headers: { "user-agent": "rails-verify" } });
+    const res = await bypassFetch(`${BASE}${p}`, {
+      headers: { "user-agent": "rails-verify" },
+      redirect: "manual",
+    });
     await res.arrayBuffer(); // drain, so the socket is reused
-    return res.status;
+    return res.status >= 300 && res.status < 400 ? -1 : res.status;
   } catch {
     return -1;
   }

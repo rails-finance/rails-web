@@ -70,6 +70,16 @@ test("two readers share one roster read, kept ten minutes under a key that names
   assert.ok(!key.includes("203.0.113.7"), key);
 });
 
+test("the roster is read again in the next hour, inside its ten minutes or not", async (t) => {
+  answer(() => new Response(JSON.stringify({ markets: [] })));
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  await readPendleRoster();
+  Date.now.mock.mockImplementation(() => now + 3_600_000);
+  await readPendleRoster();
+  assert.equal(sent.length, 2);
+});
+
 test("a failure gives the backend's status and code, or unreachable, and the next read asks again", async () => {
   answer(() => new Response(JSON.stringify({ code: "read_ceiling" }), { status: 503 }));
   assert.deepEqual(await readPendleRoster("203.0.113.7"), { ok: false, status: 503, code: "read_ceiling" });

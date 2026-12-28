@@ -5,6 +5,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { drawAllMembers, openGroup, restMembers } from "../verify/lib/group-rows.mjs";
+import { drawnRows, exhaustPaging } from "../lib/timeline-draw.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js, css] = await Promise.all([
@@ -29,7 +30,10 @@ async function open({
   count = COUNT,
   sync = false,
   foot = false,
+  loose = false,
   uneven = false,
+  /** The list draws no rows ahead of the reader (`useRowsAhead`), which it does on an idle page. */
+  busy = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
     html: shell(uneven ? css + UNEVEN : css),
@@ -38,9 +42,10 @@ async function open({
   });
   if (sync)
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
+  if (busy) await page.evaluate(() => (window.requestIdleCallback = () => 0));
   await page.evaluate(
-    ([n, p, k, f]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f),
-    [count, paged, at, foot],
+    ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
+    [count, paged, at, foot, loose],
   );
   const read = () =>
     page.evaluate(() => {
@@ -679,6 +684,128 @@ test("with the timeline synced, a step up from the history's foot is to the next
   await step(1);
   assert.equal((await until((r) => r.at === 2)).at, 2);
   await ctx.close();
+});
+
+test("the line ends once, at the list's last row", { skip }, async () => {
+  const ends = (page) =>
+    page.evaluate(() => {
+      const drawn = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+      const rows = drawn("[data-row-at]");
+      const [end, disc] = [drawn("[data-spine-end]"), drawn("[data-spine-end-disc]")];
+      const foot = (e) => e.getBoundingClientRect().bottom;
+      return {
+        ends: end.length,
+        discs: disc.length,
+        last: end.length > 0 && rows.every((r) => r.contains(end[0]) || foot(r) <= foot(end[0])),
+      };
+    });
+  const once = { ends: 1, discs: 1, last: true };
+  const foot = await open({ count: 6, foot: true, sync: true });
+  try {
+    await foot.page.waitForSelector("[data-spine-end]");
+    assert.deepEqual(await ends(foot.page), once, "the oldest row a closed group");
+    const group = foot.page.locator("[data-group-frame]").last();
+    assert.ok(await openGroup(foot.page, group));
+    assert.deepEqual(await ends(foot.page), once, "the same group open");
+    assert.ok(
+      await foot.page.evaluate(() => {
+        const at = (sel) => [...document.querySelectorAll(sel)].pop().getBoundingClientRect();
+        return at("[data-spine-end-disc]").top > at("[data-group-pill]").bottom;
+      }),
+      "the disc stands under the open group's last pill",
+    );
+    await foot.page.evaluate(() => window.t.filter("transfer_out"));
+    await foot.page.waitForFunction(() => !document.querySelector("[data-group-frame]"));
+    // A filtered list ends on the mark for the events it hides.
+    assert.deepEqual(await ends(foot.page), { ...once, discs: 0 }, "the group filtered out");
+  } finally {
+    await foot.ctx.close();
+  }
+  // Open, a group ends the line only once its oldest event is in the list.
+  const none = { ends: 0, discs: 0, last: false };
+  const paged = await open({ count: 900, foot: true, paged: true });
+  try {
+    await paged.page.locator("[data-group-pill]").last().click();
+    const older = paged.page.locator('[data-group-page-side="older"] button');
+    await older.waitFor();
+    assert.deepEqual(await ends(paged.page), none, "older events of the group not read");
+    await older.evaluate((b) => b.click());
+    await paged.page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+    assert.equal((await ends(paged.page)).discs, 1, "every event of the group read");
+  } finally {
+    await paged.ctx.close();
+  }
+  const batches = await open({ count: 150, foot: true });
+  try {
+    // A pane that stands still draws a group a batch at a time.
+    await batches.page.evaluate(() => (window.t.pane().still = true));
+    await batches.page.locator("[data-group-pill]").last().click();
+    const more = batches.page.locator("[data-group-more] button");
+    await more.waitFor();
+    assert.deepEqual(await ends(batches.page), none, "events of the group still to show");
+    while (await more.count()) await more.first().evaluate((b) => b.click());
+    assert.deepEqual(await ends(batches.page), once, "every event of the group shown");
+  } finally {
+    await batches.ctx.close();
+  }
+  const top = await open({ count: 6, sync: true });
+  try {
+    await top.page.waitForSelector("[data-spine-end]");
+    assert.deepEqual(await ends(top.page), once, "the oldest row an event");
+  } finally {
+    await top.ctx.close();
+  }
+  const long = await open({ count: 160, foot: true, loose: true, sync: true, busy: true });
+  try {
+    await long.page.waitForSelector("[data-event-id]");
+    const { drawn, loaded } = await drawnRows(long.page);
+    assert.ok(drawn < loaded, "a list drawn in part");
+    assert.equal((await ends(long.page)).ends, 0, "the line runs on past the rows drawn");
+    await exhaustPaging(long.page);
+    assert.deepEqual(await ends(long.page), once, "the same list drawn whole");
+  } finally {
+    await long.ctx.close();
+  }
+});
+
+test("an idle page draws a synced list ahead to 400 rows and no further", { skip }, async () => {
+  const { ctx, page } = await open({ count: 900, loose: true, sync: true });
+  try {
+    await page.waitForSelector("[data-event-id]");
+    // The count has settled once it stands for 3 s, the longest a turn waits for an idle page.
+    let now = await drawnRows(page);
+    for (let stood = 0, left = 120; stood < 12 && left > 0; left--) {
+      await page.waitForTimeout(250);
+      const next = await drawnRows(page);
+      stood = next.drawn === now.drawn ? stood + 1 : 0;
+      now = next;
+    }
+    assert.equal(now.drawn, 400);
+    assert.ok(now.loaded >= 900, `${now.loaded} loaded`);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("a history the page opens on whole draws, however many rows it has", { skip }, async () => {
+  // Until the page is hydrated, and with the timeline synced, the list draws its first 50 rows.
+  for (const [width, sync] of [
+    [1440, false],
+    [1440, true],
+    [390, false],
+  ]) {
+    const { ctx, page } = await open({ count: 134, loose: true, width, sync });
+    try {
+      const { drawn, loaded } = await drawnRows(page);
+      const said = JSON.stringify({ width, sync, drawn, loaded });
+      assert.ok(drawn > 0, said);
+      assert.ok(loaded >= 134, said);
+      await exhaustPaging(page);
+      if (sync) assert.equal((await drawnRows(page)).drawn, loaded, said);
+    } finally {
+      await ctx.close();
+    }
+  }
 });
 
 test("a read given up on fails later: the group still offers it, and asks anew", { skip }, async () => {

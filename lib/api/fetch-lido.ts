@@ -9,6 +9,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 import { readAtBlock, type UniAnswer } from "@/lib/api/fetch-uniswap";
 import { apiSlot, isPastReadDeadline } from "@/lib/wallet/api-hop";
 import {
@@ -40,7 +41,7 @@ export async function fetchLidoHistory(owner: string): Promise<LidoHistoryAnswer
   const path = `/api/lido/history?${new URLSearchParams({ owner: owner.toLowerCase(), inputs: "1" })}`;
   try {
     return await apiSlot(async (): Promise<LidoHistoryAnswer> => {
-      const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+      const res = await fetch(`${base}${path}`, createAuthFetchOptions(keptRead(60)));
       if (res.ok) return { kind: "ok", data: (await res.json()) as LidoHistoryRead };
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
       const answer = res.status === 503 ? historyAnswerOfError(body?.error) : historyAnswerOfError(null);
@@ -70,7 +71,7 @@ export async function fetchLidoHistoryEvent(owner: string, key: LidoHistoryEvent
   const path = `/api/lido/history/event?${qs}`;
   try {
     return await apiSlot(async (): Promise<LidoHistoryEventAnswer> => {
-      const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+      const res = await fetch(`${base}${path}`, createAuthFetchOptions(keptRead(60)));
       if (res.ok) return { kind: "ok", data: (await res.json()) as LidoHistoryEventRead };
       // A 404 names no such transfer; a 400 is a key the server refuses, which names none either.
       if (res.status === 404 || res.status === 400) return { kind: "missing" };

@@ -298,7 +298,7 @@ function supplyInterest(captions: AaveV3CardCaptions | null): string[] {
   const lines: string[] = [];
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, counted from when the balance last started from zero`,
+      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, at today's price, counted from when the balance last started from zero`,
     );
   }
   return lines;
@@ -308,7 +308,7 @@ function debtInterest(captions: AaveV3CardCaptions | null): string[] {
   const lines: string[] = [];
   if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, counted from when the debt last started from zero`,
+      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, at today's price, counted from when the debt last started from zero`,
     );
   }
   return lines;
@@ -435,11 +435,11 @@ export function timelineTable(
               : d.eventType[0].toUpperCase() + d.eventType.slice(1);
     const isLiq = d.eventType === "liquidation";
     // A swap row names both reserves, given → received; a liquidation's, the
-    // debt repaid and the collateral taken.
+    // collateral seized and the debt repaid.
     const asset = d.swap
       ? `${d.reserveSymbol ?? "—"} → ${d.swap.receivedSymbol ?? "—"}`
       : isLiq
-        ? `${d.reserveSymbol ?? "—"} / ${d.collateralSymbol ?? "—"}`
+        ? `${d.collateralSymbol ?? "—"} / ${d.reserveSymbol ?? "—"}`
         : (d.reserveSymbol ?? "—");
     const rawAmount = isLiq ? d.debtToCover : d.amount;
     // A figure in a token whose decimals did not load reads "not loaded".
@@ -449,7 +449,7 @@ export function timelineTable(
     const amount = d.swap
       ? `${fig(rawAmount, given)} → ${fig(d.swap.receivedAmount, d.swap.receivedAsset ?? d.swap.receivedSymbol)}`
       : isLiq
-        ? `${fig(rawAmount, given)} repaid / ${fig(d.liquidatedCollateralAmount, d.collateralAsset ?? d.collateralSymbol)} taken`
+        ? `${fig(d.liquidatedCollateralAmount, d.collateralAsset ?? d.collateralSymbol)} seized / ${fig(rawAmount, given)} repaid`
         : fig(rawAmount, given);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(

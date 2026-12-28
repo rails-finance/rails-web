@@ -48,3 +48,16 @@ test("a row an older api serves, and one with a read, print as before", () => {
   assert.deepEqual(got.read.share, ["5.00 WETH", "21.00 USDC"]);
   assert.equal(got.read.table[0][0].note, undefined);
 });
+
+test("the receipt of a read at the last transaction's block says so", () => {
+  assert.equal(got.lastBlock, 2);
+  const [at, sweep, early] = got.receipts;
+  assert.match(at.summary, /at block 25000000, the block of the position's last transaction/);
+  assert.doesNotMatch(at.summary, /NOW|getAllVaultPositions/);
+  assert.match(at.via, /getAllVaultPositions\(vault\) \(eth_call at block 25000000\)/);
+  assert.match(at.check, /getAllVaultPositions eth_call at block 25000000 and pick this NFT id —/);
+  assert.match(sweep.summary, /settles to NOW/);
+  assert.match(sweep.check, /getAllVaultPositions eth_call at block 25000009 and pick this NFT id/);
+  // The resolver did not exist yet: the check carries its code.
+  assert.match(early.check, /at block 2, with the resolver's runtime code as a state override/);
+});

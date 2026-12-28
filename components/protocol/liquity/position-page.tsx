@@ -80,8 +80,8 @@ export interface LiquityV2PositionPageProps {
   still?: boolean;
   /** The clock the debt owed today accrues to. */
   now: number;
-  /** The daily prices were read. */
-  daily: boolean;
+  /** The daily prices were asked for and did not load. */
+  dailyFailed: boolean;
 }
 
 export function LiquityV2PositionPage({
@@ -112,7 +112,7 @@ export function LiquityV2PositionPage({
   history,
   still = false,
   now,
-  daily,
+  dailyFailed,
 }: LiquityV2PositionPageProps) {
   const closed = trove.status !== "open";
   const collSymbol = trove.collateralType;
@@ -172,7 +172,7 @@ export function LiquityV2PositionPage({
                   unpriced={unpricedEvents(flowEvents)}
                   lives={troveLives(flowEvents)}
                   shutDown={shutdown != null}
-                  dailyFailed={!daily}
+                  dailyFailed={dailyFailed}
                   gasEth={economics.gas.totalGasCostEth}
                 />
               ),

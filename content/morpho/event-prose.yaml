@@ -471,7 +471,7 @@ shared_sentences:
       {coll_symbol} would now need to fall {fall_after} to reach liquidation, against {fall_before} before.
   liq.after:
     when: |-
-      the position has debt after the event, and none before or no change in its distance to liquidation
+      the position has debt after the event and nothing to compare with: none before, a health factor below 1 before, or no change in its distance to liquidation
     text: |-
       {coll_symbol} would need to fall {fall_after} from this block's oracle price for the position to reach liquidation.
   liq.below:
@@ -603,6 +603,7 @@ templates:
       - repay.overshoot
       - liq.safer
       - liq.less_safe
+      - liq.after
       - liq.below
       - liq.dust
       - liq.none
@@ -611,11 +612,11 @@ templates:
     groups:
       happened: [repay.what, repay.what_full, repay.what_closed, actor.open]
       adds_up: [repay.covers, repay.overshoot]
-      leaves: [liq.safer, liq.less_safe, liq.below, liq.dust, liq.none, rate.block, rate.drift]
+      leaves: [liq.safer, liq.less_safe, liq.after, liq.below, liq.dust, liq.none, rate.block, rate.drift]
     alternates:
       - [repay.what, repay.what_full, repay.what_closed]
       - [repay.covers, repay.overshoot]
-      - [liq.safer, liq.less_safe, liq.below, liq.dust, liq.none]
+      - [liq.safer, liq.less_safe, liq.after, liq.below, liq.dust, liq.none]
       - [rate.block, rate.drift]
 
   - id: morpho.supply_collateral
@@ -645,15 +646,16 @@ templates:
       - collateral.what_first
       - actor.open
       - liq.safer
+      - liq.after
       - liq.below
       - liq.dust
       - liq.none
     groups:
       happened: [collateral.what, collateral.what_first, actor.open]
-      leaves: [liq.safer, liq.below, liq.dust, liq.none]
+      leaves: [liq.safer, liq.after, liq.below, liq.dust, liq.none]
     alternates:
       - [collateral.what, collateral.what_first]
-      - [liq.safer, liq.below, liq.dust, liq.none]
+      - [liq.safer, liq.after, liq.below, liq.dust, liq.none]
 
   - id: morpho.withdraw_collateral
     title: |-
@@ -689,16 +691,17 @@ templates:
       - withdraw.same_tx
       - liq.less_safe
       - liq.safer
+      - liq.after
       - liq.below
       - liq.dust
       - liq.none
     groups:
       happened: [withdraw.what, withdraw.what_closed, actor.authorized]
       adds_up: [withdraw.same_tx]
-      leaves: [liq.less_safe, liq.safer, liq.below, liq.dust, liq.none]
+      leaves: [liq.less_safe, liq.safer, liq.after, liq.below, liq.dust, liq.none]
     alternates:
       - [withdraw.what, withdraw.what_closed]
-      - [liq.less_safe, liq.safer, liq.below, liq.dust, liq.none]
+      - [liq.less_safe, liq.safer, liq.after, liq.below, liq.dust, liq.none]
 
   - id: morpho.liquidation
     title: |-

@@ -10,6 +10,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 
 export type MorphoLiquidationsChainId = 1 | 8453;
 
@@ -69,7 +70,7 @@ export async function fetchMorphoMarketLiquidations(
   if (!base) return { kind: "error" };
   const p = `/api/${ROUTE[chainId]}/markets/${id}/liquidations${badDebtOnly ? "?badDebtOnly=1" : ""}`;
   try {
-    const res = await fetch(`${base}${p}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+    const res = await fetch(`${base}${p}`, createAuthFetchOptions(keptRead(60)));
     if (res.status === 503) return { kind: "unavailable" };
     if (!res.ok) {
       console.error(`morpho liquidations: ${p} answered ${res.status}`);

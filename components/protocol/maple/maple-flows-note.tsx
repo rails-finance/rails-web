@@ -126,7 +126,7 @@ export function mapleFlowsContent(): LearnMoreContent {
       },
       {
         bold: "Acts by another address",
-        text: "another wallet can send this one shares or deposit for it, with no act of its own. Nothing can leave that way unless the wallet first signed an allowance that lets another address move up to a set number of its shares.",
+        text: "another wallet can send this one shares or deposit for it, without it acting. Nothing can leave that way unless the wallet first signed an allowance that lets another address move up to a set number of its shares.",
       },
       {
         bold: "What the chain records",

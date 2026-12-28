@@ -17,7 +17,7 @@ import { FLUID_HEAD_WORDS, fluidT1Caption } from "@/lib/fluid/head-words";
 import { externalActor } from "@/lib/shared/external-actor";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { type FluidCoords } from "@/lib/fluid/event-provenance";
-import { pairLabel } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, pairLabel } from "@/lib/fluid/asset-catalog";
 
 import { fluidExplainerTeaser, fundedSameTx, transferRoundTrip, type FluidEvent } from "@/lib/fluid/explainer-clauses";
 import { useFluidHeadSpec } from "./fluid-event-header";
@@ -91,13 +91,13 @@ export function FluidEventCard({ event, isLast, eventNumber, siblings, openedBy 
   // everywhere, only a single matching flow answers.
   const colRow = {
     symbol: supplySym,
-    address: soleFlowAddress(event.flows, ctx.supplySymbol),
+    address: soleFlowAddress(event.flows, ctx.supplySymbol) ?? fluidLegAddress(ctx.supplySymbol),
     value: Math.abs(colD),
     side: "collateral" as const,
   };
   const debtRow = {
     symbol: borrowSym,
-    address: soleFlowAddress(event.flows, ctx.borrowSymbol),
+    address: soleFlowAddress(event.flows, ctx.borrowSymbol) ?? fluidLegAddress(ctx.borrowSymbol),
     value: Math.abs(debtD),
     side: "debt" as const,
   };

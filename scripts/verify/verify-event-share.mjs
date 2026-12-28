@@ -305,15 +305,6 @@ async function copyEventLink(page) {
   return `${BASE}${await page.locator(COPY_LINK).first().getAttribute("href")}`;
 }
 
-// The header's number pill, a link to the event page (ui-jobs 291).
-const PILL_LINK = '[data-event-id] [data-event-number-link="page"]';
-
-/** Check 1 on a family with no event menu: the first card's number pill. */
-async function firstCardPill(page) {
-  await page.waitForSelector(PILL_LINK, { timeout: 60000 }).catch(() => {});
-  return (await page.locator(PILL_LINK).count()) > 0;
-}
-
 // The event's address where the timeline has a pane: on the share button at the
 // pane's foot, for the event selected.
 const PANE_LINK = "[data-pane-foot] [data-event-share]";
@@ -1713,9 +1704,10 @@ async function verifyFamilyOnce(
   // failed attempt leaves a screenshot and a state dump so the next flake
   // explains itself instead of being re-run blind.
   //
-  // `linkFrom: "pill"` reads the first card's number pill, without opening
-  // the card; no family passes it since the timeline's number went plain
-  // (ui-jobs 250). The copy-link button is on the event page's side column
+  // The number pill's arm (`linkFrom: "pill"`) is gone: a timeline row's
+  // number is plain text since ui-jobs 250, and beside a pane a row draws
+  // none, so `data-event-number-link` stands on an event page alone. The
+  // copy-link button is on the event page's side column
   // (`verifyLiquityMarkdown`, ui-jobs 308).
   let posCtx = null;
   let posPage = null;
@@ -1725,12 +1717,7 @@ async function verifyFamilyOnce(
     if (posCtx) await posCtx.close();
     ({ ctx: posCtx, page: posPage } = await open(1280, `${BASE}${rowHref}`));
     positionPath = await posPage.evaluate(() => window.location.pathname);
-    hasCopyBtn =
-      linkFrom === "pill"
-        ? await firstCardPill(posPage)
-        : linkFrom === "pane"
-          ? await firstRowPaneLink(posPage)
-          : await revealFirstCardCopyLink(posPage);
+    hasCopyBtn = linkFrom === "pane" ? await firstRowPaneLink(posPage) : await revealFirstCardCopyLink(posPage);
     if (!hasCopyBtn) {
       const state = await firstCardState(posPage);
       await mkdir(SCREENSHOT_DIR, { recursive: true });
@@ -1741,11 +1728,9 @@ async function verifyFamilyOnce(
   }
   if (
     !check(
-      linkFrom === "pill"
-        ? `${name}: position page's first card has a number pill linking to the event page`
-        : linkFrom === "pane"
-          ? `${name}: the pane's foot links the event selected to its page`
-          : `${name}: position page has an event copy-link control`,
+      linkFrom === "pane"
+        ? `${name}: the pane's foot links the event selected to its page`
+        : `${name}: position page has an event copy-link control`,
       hasCopyBtn,
     )
   ) {
@@ -1758,13 +1743,8 @@ async function verifyFamilyOnce(
   const posToolbar = await posPage.locator("[data-timeline-total]").count();
   check(`${name}: position page draws the toolbar's count line`, posToolbar > 0, `${posToolbar} found`);
   const idsOnPage = await eventIds(posPage);
-  const drawnLink = linkFrom === "pill" ? PILL_LINK : linkFrom === "pane" ? PANE_LINK : null;
-  const href = drawnLink
-    ? ((await posPage
-        .locator(drawnLink)
-        .first()
-        .getAttribute(linkFrom === "pane" ? "data-event-share" : "href")) ?? "")
-    : null;
+  const drawnLink = linkFrom === "pane" ? PANE_LINK : null;
+  const href = drawnLink ? ((await posPage.locator(drawnLink).first().getAttribute("data-event-share")) ?? "") : null;
   const link = drawnLink ? new URL(href, BASE).href : await copyEventLink(posPage);
   const linkUrl = new URL(link);
   if (drawnLink)

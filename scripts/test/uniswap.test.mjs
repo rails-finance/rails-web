@@ -22,7 +22,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const { poolPosition, hookPermissions, protocolCut, amountsFor } = await import("../../lib/uniswap/position.ts");
 const { pairCards, orderCards } = await import("../../lib/uniswap/pairs.ts");
-const { UNI_DEPLOYMENTS, historyFor } = await import("../../lib/uniswap/deployments.ts");
+const { UNI_DEPLOYMENTS } = await import("../../lib/uniswap/deployments.ts");
 const {
   againstHoldingWords,
   readoutTable,
@@ -617,15 +617,11 @@ test("an Arbitrum pair names the native coin by address and its wrapped token", 
   assert.deepEqual(pairCards(read, "no-such-pair"), []);
 });
 
-test("historyFor: Ethereum's V3 reads the index, every other version follows its chain", () => {
-  for (const d of UNI_DEPLOYMENTS) {
-    for (const v of ["v3", "v4"]) {
-      const want = d.protocol === "uniswap" && d.chainId === 1 && v === "v3" ? "index" : d.history;
-      assert.equal(historyFor(d, v), want, `${d.protocol} ${d.chainId} ${v}`);
-    }
-  }
+test("Ethereum's two versions read the index, with the tail from the logs", () => {
   const eth = UNI_DEPLOYMENTS.find((d) => d.protocol === "uniswap" && d.chainId === 1);
-  assert.equal(eth.history, "logs");
-  assert.equal(historyFor(eth, "v4"), "logs");
-  assert.equal(UNI_DEPLOYMENTS.filter((d) => d.indexTailFromLogs).length, 1);
+  assert.equal(eth.history, "index");
+  assert.deepEqual(
+    UNI_DEPLOYMENTS.filter((d) => d.indexTailFromLogs),
+    [eth],
+  );
 });
