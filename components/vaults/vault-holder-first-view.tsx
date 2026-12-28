@@ -26,7 +26,7 @@ import { formatDate } from "@/lib/date";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
@@ -286,7 +286,7 @@ export function VaultHolderFirstView({
   // ── the summary ────────────────────────────────────────────────────────────
   const r = d.timeline.reconcile;
   const inVault = (
-    <Link href={terms.vaultHref} className={FOOT_LINK} prefetch={false} data-link="vault-market">
+    <Link href={terms.vaultHref} className={INLINE_LINK} prefetch={false} data-link="vault-market">
       {vault.name}
     </Link>
   );

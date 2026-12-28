@@ -203,7 +203,7 @@ export const vaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareDecimal
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for the vault's convertToAssets(10^${shareDecimals}) at block ${c.blockNumber ?? "this row's block"}.`,
   },
-  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, as the vault answered. The exponent is this vault's decimals: Aave's share tokens have 6, 8 or 18 decimals and the conversion is linear, so a fixed 10^18 would answer a different question on most of them.`,
+  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, as the vault answered. The exponent is this vault's decimals: Aave's share tokens have 6, 8 or 18 decimals and the conversion is linear, so a fixed 10^18 would answer a different question on most of them. Nothing was read between this row and the next, and this page draws no line between them.`,
   contract: vaultContract(c),
   via: `${LANE} · convertToAssets(one whole share) @ this row's block`,
 });
