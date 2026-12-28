@@ -228,6 +228,41 @@ const claimCard = (address) =>
     ),
   );
 
+// The prices beside an Aave V3 swap that bought ETH.
+const { useAaveV3EventBody } = await import("@/components/protocol/aave-v3/aave-v3-ct-event-detail");
+const { EventPriceRow } = await import("@/components/shared/event-price-row");
+const swapPrice = (receivedAsset, receivedSymbol) => {
+  const Prices = () => {
+    const { prices } = useAaveV3EventBody({
+      ctx: {
+        eventType: "swap",
+        amount: "2",
+        reserveSymbol: "USDC",
+        swap: {
+          kind: "withdraw_and_swap",
+          receivedAction: "trade",
+          receivedAmount: "2",
+          receivedSymbol,
+          receivedAsset,
+          receivedPrice: { usd: 2000, source: "oracle" },
+          raw: {},
+        },
+      },
+      txHash: "0x1",
+      blockNumber: 1,
+      wallet: who,
+    });
+    return h(EventPriceRow, { price: { gas: null, prices } });
+  };
+  return marks(markup(h(Prices)));
+};
+
+// The icons drawn from a printed name alone: /start's, and a price's unit.
+const { StartCard } = await import("@/components/start/start-card");
+const { PriceUnitMark } = await import("@/components/assets/price-unit-mark");
+const startCard = (symbol) =>
+  marks(markup(h(StartCard, { href: "/start", title: symbol, line: "", tone: "page", icons: [symbol] })));
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -337,6 +372,12 @@ process.stdout.write(
         "ethereum",
       ),
     ),
+    swapPrice: swapPrice(NATIVE, "ETH"),
+    swapPriceWeth: swapPrice("0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2", "WETH"),
+    startEth: startCard("ETH"),
+    startWeth: startCard("WETH"),
+    unitEth: marks(markup(h(PriceUnitMark, { unit: "eth" }))),
+    unitWeth: marks(markup(h(PriceUnitMark, { unit: "WETH" }))),
     walletDeposit: chip(pendingEth("liquity-v1-deposit")),
     walletStake: chip(pendingEth("liquity-v1-stake")),
     cEthMarket: chip(marketAsset.address),
