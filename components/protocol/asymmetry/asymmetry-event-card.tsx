@@ -38,7 +38,7 @@ const branchOf: LiquityForkDeployment["branch"] = (symbol) => {
   );
 };
 
-const DEPLOYMENT: LiquityForkDeployment = {
+export const ASYMMETRY_DEPLOYMENT: LiquityForkDeployment = {
   family: "asymmetry",
   words: ASYMMETRY_FORK,
   debtSymbol: DEBT_SYMBOL,
@@ -56,5 +56,5 @@ export interface AsymmetryEventCardProps {
 }
 
 export function AsymmetryEventCard({ event, isLast, eventNumber }: AsymmetryEventCardProps) {
-  return <LiquityForkEventCard event={event} isLast={isLast} eventNumber={eventNumber} fork={DEPLOYMENT} />;
+  return <LiquityForkEventCard event={event} isLast={isLast} eventNumber={eventNumber} fork={ASYMMETRY_DEPLOYMENT} />;
 }

@@ -8,6 +8,14 @@
 // every figure a SEPOLIA TESTNET figure. A PURE function of the data already
 // in scope on the detail page — no fetching.
 
+import {
+  drawsOverview,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  eventNumber,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
 import { POLARIS_NO_LIVE } from "@/lib/polaris/price-notes";
@@ -32,6 +40,7 @@ import {
 } from "@/lib/polaris/since-last-touch";
 import { polarisAgainstHolding, againstHoldingText, isAgainstHoldingNone } from "@/lib/polaris/against-holding";
 import { formatPeth } from "@/lib/polaris/figure-format";
+import { markdownTimelineSlice } from "@/lib/shared/markdown-history";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   anchorMarketNotes,
@@ -69,6 +78,8 @@ export interface PolarisPositionMarkdownArgs {
   /** The head read is still in flight: the page offers the export as soon as
    *  the index answers, before the live read lands. */
   livePending?: boolean;
+  /** What the page draws and holds, read at the press. */
+  page?: ExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -87,12 +98,14 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   const { view, chain, events, generatedAt } = args;
   const live = chain && !chain.chainStale ? chain : null;
   const stable = view.stableSymbol;
+  const head = exportPageHead(args.page, undefined);
+  const drawn = drawsOverview(args.page) ? args.page : null;
   const lines: string[] = [];
 
   lines.push(`# Polaris (Sepolia testnet) ${stable} position #${view.cdpId}`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `SEPOLIA TESTNET: every figure here is a test figure — the tokens are test tokens and the prices come from ` +
       `the protocol's own testnet oracles. The position is an NFT in the ${stable} market; the holder is whoever ` +
       `holds the NFT. ALL UNITS ARE NATIVE: collateral in pETH (the protocol's own collateral token, bought with ETH from its bonding curve), debt in ` +
@@ -124,7 +137,8 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
     );
   lines.push("");
 
-  if (view.status !== "open") {
+  if (drawn) lines.push(...exportPageOverview(drawn));
+  else if (view.status !== "open") {
     if (view.peakColl > 0) lines.push(`- **Peak collateral:** ${amt(view.peakColl)} pETH`);
     if (view.peakDebt > 0) lines.push(`- **Peak debt:** ${amt(view.peakDebt)} ${stable}`);
     if (view.peakColl > 0 || view.peakDebt > 0) lines.push("");
@@ -151,14 +165,16 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   if (live && view.status === "open") {
     lines.push(`## Live chain state (Sepolia block ${live.blockNumber})`);
     lines.push("");
-    lines.push(
-      `- **Interest rate in force:** ${orNotRead(live.interestRate, (r) => `${pct(r)} per year`)} (${orNotRead(live.primaryRate, pct)} primary + ${orNotRead(live.secondaryRate, pct)} safety)`,
-    );
+    // The overview states the rate, its yearly cost, what is not recorded yet and the equity.
+    if (!drawn)
+      lines.push(
+        `- **Interest rate in force:** ${orNotRead(live.interestRate, (r) => `${pct(r)} per year`)} (${orNotRead(live.primaryRate, pct)} primary + ${orNotRead(live.secondaryRate, pct)} safety)`,
+      );
     // The same projection the card's Costs figure states, on the same base —
     // the RECORDED debt, which is what the contract accrues on. Naming the
     // base in the line itself is what stops a reader recomputing it against
     // the entire debt printed a few lines above and calling this wrong.
-    if (live.recordedDebt > 0 && live.interestRate != null)
+    if (!drawn && live.recordedDebt > 0 && live.interestRate != null)
       lines.push(
         `- **Interest cost at this rate:** ~${amt(live.recordedDebt * live.interestRate)} ${stable} per year, on the debt as recorded (recorded debt × rate)`,
       );
@@ -173,18 +189,19 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
     lines.push(
       `- **Market mode:** ${live.defensiveMode == null ? `not read${minimum}` : live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${orNotRead(live.reserveToDebtRatio, (r) => num(r, 3))}`,
     );
-    if (live.accruedInterest > 0) lines.push(`- **Interest not recorded yet:** ${amt(live.accruedInterest)} ${stable}`);
-    if (live.accruedStables > 0)
+    if (!drawn && live.accruedInterest > 0)
+      lines.push(`- **Interest not recorded yet:** ${amt(live.accruedInterest)} ${stable}`);
+    if (!drawn && live.accruedStables > 0)
       lines.push(
         `- **Stability gain not recorded yet:** ${amt(live.accruedStables)} ${stable} (credited against the debt at the next event)`,
       );
-    if (live.bcTokenGain > 0) lines.push(`- **Reward pETH not recorded yet:** ${amt(live.bcTokenGain)} pETH`);
-    if (live.mintRedeemCollChange !== 0 || live.mintRedeemDebtChange !== 0)
+    if (!drawn && live.bcTokenGain > 0) lines.push(`- **Reward pETH not recorded yet:** ${amt(live.bcTokenGain)} pETH`);
+    if (!drawn && (live.mintRedeemCollChange !== 0 || live.mintRedeemDebtChange !== 0))
       lines.push(
         `- **PSM share not recorded yet:** ${sAmt(live.mintRedeemCollChange)} pETH / ${sAmt(live.mintRedeemDebtChange)} ${stable}`,
       );
     const feed = live.price?.pethInDebt ?? null;
-    if (feed != null) {
+    if (!drawn && feed != null) {
       // The page's "Not recorded yet": the four legs above netted at the feed.
       const p = polarisPendingAtFeed(live, feed);
       if ([p.interest, p.stabilityGain, p.psm, p.reward].some((x) => x !== 0))
@@ -196,7 +213,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
       lines.push(
         `- **pETH price (protocol feed):** ${orNotRead(feed, (f) => `${amt(f)} ${stable}`)} — bonding curve ${orNotRead(live.price.curve, (c) => `${num(c, 4)} ETH per pETH`)} × ETH/USD ${orNotRead(live.price.ethUsd, usd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
       );
-      if (live.entireColl > 0 && feed != null) {
+      if (!drawn && live.entireColl > 0 && feed != null) {
         // The card's figure: from the shown rows (ui-jobs 743).
         // No price, no equity line.
         const equity = polarisEquity(d, {
@@ -217,8 +234,9 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
 
   // The live window's two causes — the same sentence the page's "Since its
   // last touch" row states ("Since its open" where the last touch is the
-  // open), omitted wherever that row does not render.
-  const sinceTouch = live && events.length > 0 ? polarisSinceLastTouch(live, events) : null;
+  // open), omitted wherever that row does not render, and under the overview,
+  // whose equity states both.
+  const sinceTouch = !drawn && live && events.length > 0 ? polarisSinceLastTouch(live, events) : null;
   if (sinceTouch) {
     lines.push(`## ${polarisSinceLabel(sinceTouch)}`);
     lines.push("");
@@ -226,7 +244,8 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
     lines.push("");
   }
 
-  lines.push(...againstHoldingSection(events, chain, stable, args.livePending === true));
+  if (!drawn?.overview.some((line) => line.startsWith("- **Against holding pETH:**")))
+    lines.push(...againstHoldingSection(events, chain, stable, args.livePending === true));
 
   const lifetime = events.length > 0 ? polarisLifetime(events) : null;
   if (lifetime && lifetime.rows > 0) {
@@ -244,20 +263,22 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
       lines.push(
         `- **Minted to the holder:** ${amt(lifetime.mintedToSettle)} ${stable}, where the debt had gone below zero (Σ \`_stablesMintedToEnsureZeroDebt\`)`,
       );
-    if (lifetime.collLiquidated > 0 || lifetime.debtLiquidated > 0)
+    if (!drawn && (lifetime.collLiquidated > 0 || lifetime.debtLiquidated > 0))
       lines.push(
         `- **Liquidated:** ${amt(lifetime.collLiquidated)} pETH taken, ${amt(lifetime.debtLiquidated)} ${stable} cleared`,
       );
     const psmOutcome = polarisPsmOutcomeSentence(lifetime, stable, live?.price?.pethInDebt ?? undefined);
-    // Its "at the latest block's feed price" figure is the card's stat of
-    // the same name.
-    if (psmOutcome) lines.push(`- **PSM outcome at the feed:** ${psmOutcome}`);
+    // The text under More carries it where the page draws its flows.
+    const lead = psmOutcome?.split(" by ")[0];
+    if (psmOutcome && !(lead && args.page?.more.some((line) => line.includes(lead))))
+      lines.push(`- **PSM outcome at the feed:** ${psmOutcome}`);
     lines.push("");
-    lines.push(
-      "The difference in each unit above is the realised outcome. Converting the two units into one figure " +
-        "requires a price for each flow at its own block, which the feed series can supply once a basis is chosen.",
-    );
-    lines.push("");
+    if (!drawn)
+      lines.push(
+        "The difference in each unit above is the realised outcome. Converting the two units into one figure " +
+          "requires a price for each flow at its own block, which the feed series can supply once a basis is chosen.",
+        "",
+      );
   }
 
   const opened = events[0]?.timestamp;
@@ -272,10 +293,12 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
     ...marketNotesSection(
       allNotes,
       missingRateNotes(events, chain, view.status === "open", args.notes ?? [], args.liveNotes ?? []),
+      args.page != null,
     ),
   );
-  lines.push(...liquidationForensicsSection(events, view.market, stable));
-  lines.push(...timelineTable(events, stable, anchoredNotes));
+  lines.push(...liquidationForensicsSection(events, view.market, stable, drawn != null));
+  lines.push(...exportPageEvents(args.page));
+  lines.push(...timelineTable(events, stable, anchoredNotes, args.page));
   return lines.join("\n");
 }
 
@@ -337,7 +360,13 @@ function againstHoldingSection(
  *  premium and collateral ratio at fire the event card renders, so the export
  *  cannot lag the page. Empty on a CDP that was never liquidated, and on a
  *  liquidation whose block the oracle-at-block lane has not priced. */
-function liquidationForensicsSection(events: BaseActivityEvent[], market: PolarisMarket, stable: string): string[] {
+function liquidationForensicsSection(
+  events: BaseActivityEvent[],
+  market: PolarisMarket,
+  stable: string,
+  /** The overview states what was seized and cleared. */
+  drawn: boolean,
+): string[] {
   const rows: string[] = [];
   const value = polarisValueFormat(market);
   for (const e of events) {
@@ -350,13 +379,13 @@ function liquidationForensicsSection(events: BaseActivityEvent[], market: Polari
     const holder = f.path === "sp" ? "Earn Pool" : "market's other positions";
     rows.push(`### Block ${e.blockNumber} — ${fmtUtc(e.timestamp)}`);
     rows.push("");
-    rows.push(`- **Collateral seized (entire):** ${amt(parseFloat(d.collLiquidated ?? "0"))} pETH`);
+    if (!drawn) rows.push(`- **Collateral seized (entire):** ${amt(parseFloat(d.collLiquidated ?? "0"))} pETH`);
     rows.push(
       `- **Collateral to the ${holder}:** ${amt(f.leg)} pETH — the seized total less the owner's surplus (${amt(parseFloat(d.collSurplus ?? "0"))} pETH) and the liquidator's collateral compensation (${amt(parseFloat(d.collateralComp ?? "0"))} pETH)`,
     );
     rows.push(`- **pETH price at that block:** ${value(f.priceInDebt)} ${stable} (the market's own feed)`);
     rows.push(`- **That leg valued at the block:** ${value(f.legValue)} ${stable}`);
-    rows.push(`- **Debt cleared:** ${value(f.cleared)} ${stable} at face`);
+    if (!drawn) rows.push(`- **Debt cleared:** ${value(f.cleared)} ${stable} at face`);
     rows.push(
       `- **Premium:** ${pct2(f.premium)} — the leg's value over the debt it cleared, minus one; the cdpManager's own \`${constant.fn}\` is ${constant.label}`,
     );
@@ -391,7 +420,12 @@ function marketNotesLine(notes: MarketNote[]): string | null {
 /** The notes' own section: one paragraph each, with the two touches (and, when
  *  observed, the PrimaryRateSet log) the fact was read from. Placed before the
  *  timeline table. */
-function marketNotesSection(notes: MarketNote[], missing: string[]): string[] {
+function marketNotesSection(
+  notes: MarketNote[],
+  missing: string[],
+  /** Under a page's copy a PSM note goes without its receipt, whose shares the table lists. */
+  paged: boolean,
+): string[] {
   if (notes.length === 0 && missing.length === 0) return [];
   const out: string[] = ["## Market notes", ""];
   if (notes.length === 0) return [...out, ...missing.flatMap((l) => [l, ""])];
@@ -405,8 +439,8 @@ function marketNotesSection(notes: MarketNote[], missing: string[]): string[] {
       "only the rate, so the later one is what that debt came to cost. A note " +
       "leads with the rate at its later end — what the market charged by then — and consecutive stretches that " +
       "moved the rate the same way are stated as one note, from the first event to the last, with each step it " +
-      "took in named on its receipt. PSM gaps that meet end to end are stated as one note the same way, with each " +
-      "event's share on its receipt.",
+      "took in named on its receipt. PSM gaps that meet end to end are stated as one note the same way, " +
+      (paged ? "and each listed event's share is in the timeline table." : "with each event's share on its receipt."),
   );
   out.push("");
   // PSM gaps that meet end to end are stated once over their whole range
@@ -414,8 +448,7 @@ function marketNotesSection(notes: MarketNote[], missing: string[]): string[] {
   for (const n of mergePsmGapRanges(notes)) {
     out.push(marketNoteSentence(n));
     out.push("");
-    out.push(marketNoteReceiptLine(n));
-    out.push("");
+    if (!paged || n.kind !== "psm-gap") out.push(marketNoteReceiptLine(n), "");
   }
   for (const l of missing) out.push(l, "");
   return out;
@@ -469,9 +502,13 @@ function timelineTable(
    *  the row count and every figure read as they would with no notes at
    *  all. */
   anchoredNotes: ReadonlyMap<string, MarketNote[]>,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  out.push("## Timeline");
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, undefined, {
+    most: page?.most ?? events.length,
+  });
+  out.push(page ? heading : "## Timeline");
   out.push("");
   if (events.length === 0) {
     out.push("_No captured history yet — the indexed backend for this explorer is still being built._");
@@ -483,11 +520,15 @@ function timelineTable(
   out.push(
     `|---|------|--------|-------------------------|------------------------|------------------|-------------------------------|------------------------------------|----------------------|----------------------------------|---------------------------|${txRule()}`,
   );
-  events.forEach((e, i) => {
+  rows.forEach((e, i) => {
     if (!isPolarisEvent(e)) return;
     const d = e.context.data;
-    const coll = d.newColl != null ? amt(parseFloat(d.newColl)) : "—";
-    const debt = d.newDebt != null ? amt(parseFloat(d.newDebt)) : "—";
+    // A liquidation names both sides beside the balances it left.
+    const struck = page != null && d.eventType === "liquidate";
+    const took = (v: string | undefined, unit: string, verb: string) =>
+      !struck ? "" : v != null ? ` (${amt(parseFloat(v))} ${unit} ${verb})` : ` (${unit} ${verb}: not read)`;
+    const coll = `${d.newColl != null ? amt(parseFloat(d.newColl)) : "—"}${took(d.collLiquidated, "pETH", "taken")}`;
+    const debt = `${d.newDebt != null ? amt(parseFloat(d.newDebt)) : "—"}${took(d.debtLiquidated, stable, "cleared")}`;
     const interest = d.accruedInterest != null ? amt(parseFloat(d.accruedInterest)) : "—";
     // The CDP's settled pro-rata share of the market's PSM mints (+) and
     // redemptions (−) at this touch — signed, "—" when this touch carried
@@ -516,7 +557,7 @@ function timelineTable(
     const ratioAtBlock = cr ? crPct2(cr.pct) : "—";
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel, noted)} | ${coll} | ${debt} | ${interest} | ${psm} | ${psmNet} | ${minted} | ${priceAtBlock} | ${ratioAtBlock} |${txTail(e, noted)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel, noted)} | ${coll} | ${debt} | ${interest} | ${psm} | ${psmNet} | ${minted} | ${priceAtBlock} | ${ratioAtBlock} |${txTail(e, noted)}`,
     );
   });
   out.push("");

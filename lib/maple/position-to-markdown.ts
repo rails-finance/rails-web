@@ -43,9 +43,18 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMapleEvent } from "@/lib/shared/types/event-shape";
 import type { MaplePositionView } from "@/components/protocol/maple/maple-position-card";
+import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import type { MapleCardCaptions } from "@/lib/maple/economics";
 import { mapleExitAssets } from "@/lib/maple/exit-value";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   markdownFirstTimestamp,
@@ -67,19 +76,55 @@ export interface MaplePositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
 
+/** What the page's overview does not state of each pool the lender holds. */
+function besideOverview(view: MaplePositionView, live: MaplePositionView["pools"]): string[] {
+  return live.flatMap((p) => {
+    const st = view.poolState?.[p.pool];
+    const cat = MAPLE_POOL_BY_KEY[p.pool];
+    return [
+      `## ${p.symbol} pool`,
+      "",
+      ...(p.currentValue == null
+        ? [`- **Pool claim:** not read. The overview's figure is the deposited principal in its place.`]
+        : []),
+      `- **Deposited principal:** ${p.lifetimeDeposited > 0 ? `${amt(p.depositedPrincipal)} ${p.assetSymbol}, deposits less withdrawals and fills over the whole history` : "none recorded under this wallet's address"}. Shares that arrived by transfer, as a deposit through Maple's router does, are not counted.`,
+      ...(st ? [rateLine(st, p.assetSymbol)] : [`- **NAV vs exit rate:** not read`]),
+      ...(cat ? [contractLine(cat)] : []),
+      "",
+    ];
+  });
+}
+
+const rateLine = (st: MaplePoolState, asset: string): string =>
+  `- **NAV vs exit rate:** ${num(st.navRate, 6)} / ${num(st.exitRate, 6)} ${
+    st.unrealizedLosses == null
+      ? "— whether an impairment is posted could not be read"
+      : st.unrealizedLosses > 0
+        ? `— they DIFFER: an impairment of ${amt(st.unrealizedLosses)} ${asset} is live, and the exit rate is what an exiter actually gets`
+        : `— equal, so no impairment is currently posted on this pool`
+  }`;
+
+const contractLine = (cat: { pool: string; asset: string }): string =>
+  `- **Pool contract:** ${cat.pool} (ERC-4626 share token; the funds asset is ${cat.asset})`;
+
 export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string {
-  const { view, events, captions, generatedAt } = args;
+  const { view, events, captions, generatedAt, page } = args;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const live = view.pools.filter((p) => p.shares + p.escrowedShares > 0);
   const lines: string[] = [];
 
   lines.push(`# Maple lender position — ${view.wallet}`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `This wallet LENDS into Maple's syrup pools; it has borrowed nothing, so there is no debt, no health factor and ` +
-      `no liquidation surface anywhere below — a default socializes through the pool's exit rate instead (see Pool access). ` +
+      `no liquidation surface anywhere below — a default socializes through the pool's exit rate instead${live.length > 0 ? " (see Pool access)" : ""}. ` +
       `Current value is the pool's own \`convertToExitAssets\` read live at a named block. That is the only valid current ` +
       `figure: the loan book accrues interest by the SECOND with no event of any kind, so replaying the timeline below ` +
       `gives this wallet's SHARES exactly and what they are WORTH not at all. ` +
@@ -96,14 +141,15 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
     `- **Status:** ${view.status === "open" ? "Open — lending" : "Closed — no shares and nothing queued"}` +
       `${view.inQueue ? " · has shares waiting in the withdrawal queue" : ""}`,
   );
-  if (view.requestCount > 0)
+  if (!drawn && view.requestCount > 0)
     lines.push(
       `- **Withdrawal requests:** ${view.requestCount} lifetime — each travels a delegate-operated FIFO queue`,
     );
   lines.push("");
 
   // ── The claim ──
-  if (live.length === 0) {
+  if (drawn) lines.push(...exportPageOverview(drawn), ...besideOverview(view, live));
+  else if (live.length === 0) {
     lines.push(`## Pool claim — none`);
     lines.push("");
     lines.push(
@@ -164,17 +210,8 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
             `Whatever was paid for these shares, if anything, happened somewhere Maple's events cannot see.`,
         );
       }
-      if (st != null)
-        lines.push(
-          `- **NAV vs exit rate:** ${num(st.navRate, 6)} / ${num(st.exitRate, 6)} ${
-            st.unrealizedLosses == null
-              ? "— whether an impairment is posted could not be read"
-              : st.unrealizedLosses > 0
-                ? `— they DIFFER: an impairment of ${amt(st.unrealizedLosses)} ${p.assetSymbol} is live, and the exit rate is what an exiter actually gets`
-                : `— equal, so no impairment is currently posted on this pool`
-          }`,
-        );
-      if (cat) lines.push(`- **Pool contract:** ${cat.pool} (ERC-4626 share token; the funds asset is ${cat.asset})`);
+      if (st != null) lines.push(rateLine(st, p.assetSymbol));
+      if (cat) lines.push(contractLine(cat));
       lines.push("");
     }
     const it = captions?.interestEarned;
@@ -244,6 +281,12 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
     if (eventTotal != null) lines.push(`- **Events:** ${eventTotal.toLocaleString("en-US")}`);
     for (const p of view.pools) {
       if (p.lifetimeDeposited <= 0 && p.lifetimeWithdrawn <= 0) continue;
+      if (drawn) {
+        lines.push(
+          `- **${p.symbol} deposits and payouts:** ${amt(p.lifetimeDeposited)} ${p.assetSymbol} deposited under this wallet's address · ${amt(p.lifetimeWithdrawn)} ${p.assetSymbol} paid out`,
+        );
+        continue;
+      }
       lines.push(
         `- **${p.symbol} gross flows:** ${amt(p.lifetimeDeposited)} ${p.assetSymbol} in · ` +
           `${amt(p.lifetimeWithdrawn)} out${p.requestCount > 0 ? ` · ${p.requestCount} withdrawal request${p.requestCount === 1 ? "" : "s"}` : ""}`,
@@ -252,15 +295,22 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
     lines.push("");
   }
 
-  lines.push(...timelineTable(events.filter(isMapleEvent), args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events.filter(isMapleEvent), args.history, page));
   return lines.join("\n");
 }
 
 /** Queue rows move SHARES, not assets; asset rows move both. Keeping the two
  *  in separate columns is the whole point — summing them is the mistake. */
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { unit: "row" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, {
+    unit: page ? "event" : "row",
+    most: page?.most,
+  });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -284,14 +334,14 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
       d.eventType === "request_fill"
         ? `0 (burned from escrow)`
         : d.eventType === "request" || d.eventType === "request_decrease" || d.eventType === "request_cancel"
-          ? `${sign(d.requestShares)} ${d.poolSymbol} (escrow)`
+          ? `${amt(Math.abs(Number(d.requestShares ?? 0)))} ${d.poolSymbol} ${d.eventType === "request" ? "into the queue" : "back from the queue"}`
           : d.sharesDelta
             ? `${sign(d.sharesDelta)} ${d.poolSymbol}`
             : "—";
     const assetCell = d.assetsDelta ? `${sign(d.assetsDelta)} ${d.assetSymbol}` : "—";
     const after = d.sharesAfter != null ? `${amt(Number(d.sharesAfter))} ${d.poolSymbol}` : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${d.poolSymbol} | ${assetCell} | ${shareCell} | ${after} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${d.poolSymbol} | ${assetCell} | ${shareCell} | ${after} |${txTail(e)}`,
     );
   });
   out.push("");

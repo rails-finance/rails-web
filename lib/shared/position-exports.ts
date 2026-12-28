@@ -37,6 +37,8 @@ export interface PositionExportsInput {
   csvFilename: string;
   /** An event's amounts; empty where it moves none. Absent, its token flows. */
   moved?: (e: BaseActivityEvent) => MovedAmount[];
+  /** The same in the Markdown's table, where it says more than the CSV. */
+  listed?: (e: BaseActivityEvent) => MovedAmount[];
   /** Whether an event adds to the position or takes from it, null for neither.
    *  With it the Markdown signs every amount from the position's side; the CSV
    *  keeps the wallet's. */
@@ -52,6 +54,8 @@ export interface PositionExportsInput {
   tables?: () => string[];
   /** The newest events in the page's sentences, and into `notes` the key of each note their marked words open. */
   told?: (notes: Set<string>) => ExportedEvent[];
+  /** The page keeps nothing under its overview's More. */
+  noMore?: boolean;
   /** The whole history for the CSV, where the page holds part of it and has a
    *  read that answers with all of it; rejects where that read fails. */
   whole?: () => Promise<WholeHistory>;
@@ -132,7 +136,8 @@ function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput
 }
 
 function markdown(p: PositionExportsInput): string {
-  const { tl, moved = (e) => movedByFlows(e.flows), adds } = p;
+  const { tl, adds } = p;
+  const moved = p.listed ?? p.moved ?? ((e: BaseActivityEvent) => movedByFlows(e.flows));
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
@@ -152,8 +157,9 @@ function markdown(p: PositionExportsInput): string {
   const drawn = document.querySelector("[data-first-view-stack]");
   const notes = new Set(p.told ? overviewNotes(drawn) : []);
   const told = p.told?.(notes) ?? [];
+  const carried = told.reduce((sum, e) => sum + (e.last && e.n ? e.last - e.n + 1 : 1), 0);
   const counted = p.uncounted || tl.olderCountIsFloor ? null : tl.olderCount + held.length;
-  const said = sentencesNote(told.length, rows.length, counted, cut == null || p.whole != null);
+  const said = sentencesNote(carried, rows.length, counted, cut == null || p.whole != null);
   const out = [
     `# ${p.title}`,
     "",
@@ -167,8 +173,8 @@ function markdown(p: PositionExportsInput): string {
     "",
     "## Overview",
     "",
-    ...(overviewMarkdown(drawn) ?? ["This page does not draw an overview."]),
-    ...(p.told ? ["", ...moreMarkdown(drawn)] : []),
+    ...(overviewMarkdown(drawn, p.told != null) ?? ["This page does not draw an overview."]),
+    ...(p.told && !p.noMore ? ["", ...moreMarkdown(drawn)] : []),
     ...(p.tables?.() ?? []),
     "",
     ...sentencesMarkdown(told),
