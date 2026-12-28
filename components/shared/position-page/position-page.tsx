@@ -50,7 +50,7 @@ export interface PositionFlows
     | "explanation"
     | "standing"
     | "totals"
-    | "inflowsSaid"
+    | "inText"
     | "learnMore"
     | "outcome"
     | "againstHolding"
@@ -170,7 +170,7 @@ export function PositionPage({
                       explanation={flows.explanation}
                       standing={flows.standing}
                       totals={flows.totals}
-                      inflowsSaid={flows.inflowsSaid}
+                      inText={flows.inText}
                       learnMore={flows.learnMore}
                       outcome={flows.outcome}
                       againstHolding={flows.againstHolding}

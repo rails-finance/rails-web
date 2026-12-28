@@ -45,6 +45,8 @@ export interface ProvenanceInfoTabsProps {
   /** The end of the paragraph the Explanation follows on from
    *  (`InfoTabsDisclosure`). */
   moreAt?: HTMLElement | null;
+  /** Short, the Explanation stands open with no "More" (`InfoTabsDisclosure`). */
+  standsShort?: boolean;
 }
 
 export function ProvenanceInfoTabs({
@@ -57,6 +59,7 @@ export function ProvenanceInfoTabs({
   anatomy,
   label = "position explanation",
   moreAt,
+  standsShort,
 }: ProvenanceInfoTabsProps) {
   const [openTab, setOpenTab] = useState<string | null>(
     explanation != null && explanationDefaultOpen ? "explanation" : null,
@@ -116,6 +119,7 @@ export function ProvenanceInfoTabs({
       }}
       keepMounted
       moreAt={moreAt}
+      standsShort={standsShort}
       className={className}
       anatomy={anatomy?.explanation}
     />

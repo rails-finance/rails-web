@@ -29,7 +29,7 @@ import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { StandingSlot } from "@/components/shared/event-pane";
 import { InSentence, TickerUnits } from "@/components/shared/in-sentence";
-import { StandingMore } from "@/components/shared/standing-more";
+import { StandingLearn, StandingMore } from "@/components/shared/standing-more";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -801,7 +801,10 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     )}
                     <StandingSlot />
                   </div>
-                  <CopyProse prose={prose} />
+                  <div className="flex items-center gap-4">
+                    <StandingLearn />
+                    <CopyProse prose={prose} />
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
                   {figures.map((f) => (

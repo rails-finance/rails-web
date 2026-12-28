@@ -51,7 +51,7 @@ import { Plus, X } from "lucide-react";
 import { readFlowsView, writeFlowsView } from "@/lib/shared/flows-view-store";
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
 import { useFlowFocusState, useFlowsWaiting } from "@/components/shared/flow-focus-context";
-import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { LearnMoreButton, LearnMoreModal, LearnMoreWords, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { lifetimeFlowsBarsContent } from "@/lib/shared/learn-more-content";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { CARD_PAD_X, CTRL_GHOST, CTRL_OFF, SECTION_HEADING } from "@/lib/shared/ui-grammar";
@@ -105,9 +105,11 @@ export interface LifetimeFlowsPanelProps {
   standing?: StandingAsk;
   /** The Lifetime totals, where the server adds them up; else the scrubber's. */
   totals?: FlowsTotalsData | null;
-  /** The Explanation states what came in, so the totals leave it out. Aave V3
-   *  alone while ui-jobs 1245 is a trial. */
-  inflowsSaid?: boolean;
+  /** The Explanation is text under the summary: short, it stands with no
+   *  "More"; the totals add only what nothing else on the page states; and the
+   *  "?" is the words "Learn more" beside the copy button. Aave V3 alone while
+   *  ui-jobs 1245 is a trial. */
+  inText?: boolean;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -236,7 +238,7 @@ export function LifetimeFlowsPanel({
   explanation,
   standing: standingAsk,
   totals: totalsGiven,
-  inflowsSaid,
+  inText = false,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -281,6 +283,8 @@ export function LifetimeFlowsPanel({
   const standing = useEventPaneState((s) => s.slots.standing);
   // The end of the overview's summary, where the Explanation's "More" stands.
   const moreAt = useEventPaneState((s) => s.slots.more);
+  const learnSlot = useEventPaneState((s) => s.slots.learn);
+  const learnAt = inText ? learnSlot : null;
   const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat, noReload) : null), [unreadWhat, noReload]);
   const undrawnParts = useMemo<PaneParts | null>(
     () => (undrawn ? { chart: { why: undrawn }, flows: { why: undrawn } } : null),
@@ -337,18 +341,26 @@ export function LifetimeFlowsPanel({
         ) : explanation == null && !outcome && !totals && (pane || !chartWords) ? undefined : (
           <InSentence>
             {explanation}
-            {(totals || outcome || (scrubber != null && againstHolding)) && (
+            {inText ? (
+              <ul className="mt-2 space-y-2 text-sm leading-relaxed text-rb-500 empty:hidden" data-flow-totals="">
+                {totals && <FlowsTotalsBullets t={totals} newOnly />}
+                {outcome}
+                {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
+              </ul>
+            ) : (
+              (totals || outcome || (scrubber != null && againstHolding)) && (
               <ExplainGroup title="Lifetime totals" data-flow-totals="">
-                {totals && <FlowsTotalsBullets t={totals} inflowsSaid={inflowsSaid} />}
+                {totals && <FlowsTotalsBullets t={totals} />}
                 {outcome}
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
               </ExplainGroup>
-            )}
+            ))}
             {!pane && chartWords}
           </InSentence>
         )
       }
-      learnMore={learnMore}
+      learnMore={learnAt ? undefined : learnMore}
+      standsShort={inText && !standingAsk}
       anatomy={FLOWS_ANATOMY}
       label={pane ? "about this position" : `${title} explanation`}
       moreAt={moreAt}
@@ -415,6 +427,9 @@ export function LifetimeFlowsPanel({
             </div>,
             standing,
           )}
+        {learnAt &&
+          learnMore &&
+          createPortal(<LearnMoreWords content={learnMore} anatomy={FLOWS_ANATOMY.learnMore} />, learnAt)}
       </ProvReceiptsScope>
     );
 

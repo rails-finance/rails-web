@@ -86,7 +86,8 @@ export type PaneSlot =
   | "explanation"
   | "figures"
   | "standing"
-  | "more";
+  | "more"
+  | "learn";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment, block and address. */
