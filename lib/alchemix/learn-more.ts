@@ -360,7 +360,7 @@ export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
   details: [
     {
       bold: "Redemptions",
-      text: "a redemption belongs to the whole market and names no position. What it cleared and took from this position is the difference of the readings either side of it, never a figure from its own event.",
+      text: "a redemption belongs to the whole market and names no position. It clears part of each position's debt and takes collateral worth that much, plus the market's redemption fee where it charges one. What one position lost is the difference of the readings either side of it.",
     },
     {
       bold: "Repays",
@@ -375,8 +375,8 @@ export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
       text: "at the liquidation threshold anyone can liquidate, and it costs 1.5% of the collateral above the debt. The collateral repays debt until the LTV is back below the max LTV. Where it no longer covers the debt, or the whole market is below its minimum collateralization, all the debt is cleared from it.",
     },
     {
-      bold: "Interest",
-      text: "none accrues on an Alchemix debt, so no carrying cost is drawn.",
+      bold: "Yield and interest",
+      text: "the vault's yield raises what one of its shares is worth, and with it the collateral's worth. No interest accrues on an Alchemix debt, so no carrying cost is drawn.",
     },
   ],
   links: [ALCHEMIX_DOCS.selfRepayingLoans, ALCHEMIX_DOCS.transmuter, ALCHEMIX_DOCS.fees],

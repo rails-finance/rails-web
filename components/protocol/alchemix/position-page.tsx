@@ -6,11 +6,7 @@
 
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { useMemo, type ReactNode } from "react";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
 import { AlchemixFlowsNote } from "@/components/protocol/alchemix/alchemix-flows-note";
 import { blockTxs, useAlchemixReadAfter } from "@/components/protocol/alchemix/read-after";
@@ -91,20 +87,22 @@ export function AlchemixPositionPage({
         after,
         levels,
         explanation: (
-          <FlowsText>
+          <AlchemixFlowsNote
+            facts={flows.facts}
+            now={state.flowsNow}
+            underlyingSymbol={state.flowUnder?.symbol ?? "the underlying"}
+            mytSymbol={mytSymbol}
+            syntheticSymbol={sym}
+            gas={null}
+            v2Joined={state.v2Events.length > 0}
+          >
             {live && !ended && (
               <AlchemixTerms live={live} mytSymbol={mytSymbol} syntheticSymbol={sym} coords={coords} />
             )}
-            <AlchemixFlowsNote
-              facts={flows.facts}
-              underlyingSymbol={state.flowUnder?.symbol ?? "the underlying"}
-              mytSymbol={mytSymbol}
-              syntheticSymbol={sym}
-              gas={null}
-              v2Joined={state.v2Events.length > 0}
-            />
-          </FlowsText>
+          </AlchemixFlowsNote>
         ),
+        inText: "all",
+        liveOut: state.livePending && position.status !== "closed",
         learnMore: ALCHEMIX_LIFETIME_FLOWS,
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}

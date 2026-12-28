@@ -101,20 +101,11 @@ export const ALCHEMIX_FIRST_VIEW = {
     "This position closed on {date} (block {block}). Nothing on the market can change it after that, so the timeline shows no later redemptions.",
   endedWindowUndated:
     "This position closed at block {block}. Nothing on the market can change it after that, so the timeline shows no later redemptions.",
-  /** The Lifetime flows Explanation's opening lines. */
+  /** The text's line on the debt set aside. */
   terms: {
-    price:
-      "One {vault} share is worth {price}. The vault's yield raises that price, and with it the collateral's worth; the debt stays as it is.",
-    earmarked: "{earmarked} of the debt is set aside for redemptions.",
-    earmarkedCost:
-      "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}.",
+    earmarkedCost: "Clearing the {earmarked} set aside for redemptions would take {shares} at today's share price.",
     earmarkedCostUnread:
-      "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}: the market's redemption fee was not read.",
-    fee: "A redemption takes collateral worth the debt it clears, plus a {fee} fee.",
-    feeUnread:
-      "A redemption takes collateral worth the debt it clears, plus a {fee} fee: the market's rate was not read.",
-    liquidations: "The {market} market has had {count} so far.",
-    noLiquidations: "{count} on the {market} market has been liquidated so far.",
+      "Clearing the {earmarked} set aside for redemptions would take {shares}: the market's redemption fee was not read.",
   },
   notice: {
     atThreshold: "Its LTV of {ltv} is at or past the liquidation threshold of {threshold}, so anyone may liquidate it.",

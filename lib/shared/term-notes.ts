@@ -39,6 +39,12 @@ export const TERM_NOTES = {
       "Everything that came into the position and everything that left it, since its first event, in the token that moved. The chart shows both sides in the token borrowed, with the collateral converted at the oracle price when it moved.",
     ],
   },
+  "alchemix-redemptions": {
+    title: "Redemptions",
+    text: [
+      "Anyone holding the token borrowed can put it in the Transmuter and be paid in vault shares. Those shares come from every open position on the market, and each one's debt is cleared in return. A redemption takes shares worth the debt it clears, plus the market's redemption fee where it charges one.",
+    ],
+  },
   settlements: {
     title: "Settlements",
     text: [

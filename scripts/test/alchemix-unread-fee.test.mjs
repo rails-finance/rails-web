@@ -23,13 +23,12 @@ test("a rate not read is a dash, and a rate of zero is 0%", () => {
   assert.equal(feePercent(25), "0.25%");
 });
 
-test("the terms give no cost and no rate where the fee was not read, and say why", () => {
+test("the line on the earmarked debt gives no cost where the fee was not read, and says why", () => {
   const { read, zero, unread } = shown.terms;
-  assert.match(read, /would take 1\.0K mixUSDC\. .*plus a 0\.25% fee\./);
-  assert.match(zero, /would take 1\.0K mixUSDC\./);
+  assert.match(read, /would take 1\.0K mixUSDC at today's share price\./);
+  assert.match(zero, /would take 1\.0K mixUSDC at/);
   assert.doesNotMatch(zero, /—|not read/);
   assert.match(unread, /would take —: the market's redemption fee was not read\./);
-  assert.match(unread, /plus a — fee: the market's rate was not read\./);
 });
 
 test("the Explanation names the unread fee beside the shares it leaves out", () => {

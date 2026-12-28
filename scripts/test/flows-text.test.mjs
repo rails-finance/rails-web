@@ -47,6 +47,9 @@ const { MAPLE_SIDE, MapleFlowsNote } = await get("components/protocol/maple/mapl
 const { mapleFlowBuckets, maplePoolReplays, MP } = await get("lib/maple/flows.ts");
 const { buildMapleTimeline } = await get("lib/sources/api/maple-timeline.ts");
 const { mapleNoteFacts } = await get("hooks/useMapleFlows.ts");
+const { ALCHEMIX_SIDES, AlchemixFlowsNote } = await get("components/protocol/alchemix/alchemix-flows-note.tsx");
+const { alchemixFlowBuckets, alchemixFlowEvents, alchemixFlowFacts, alchemixFlowReplay } =
+  await get("lib/alchemix/flows.ts");
 const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
 const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
 const { pwnFlowLoan } = await get("hooks/usePwnFlows.ts");
@@ -220,6 +223,7 @@ const TOKEN_FAMILIES = {
   "PWN's debt": [{ debt: pwnDebtSide(true) }, pwnFlowBuckets().filter((b) => b.side === "debt")],
   Maple: [{ supply: MAPLE_SIDE }, mapleFlowBuckets()],
   Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
+  "Alchemix V3": [ALCHEMIX_SIDES, alchemixFlowBuckets()],
 };
 for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
   test(`${family}: every line of the bars has words, on its side`, () => {
@@ -571,4 +575,36 @@ test("Maple: a pool to a sentence, in its token, closed on what its shares are w
     /The rate now of the syrupUSDC pool was not read, so interest since the last event/,
   );
   assert.doesNotMatch(unread["closed-queue"], /not read/);
+});
+
+/** Each recorded Alchemist position's text, by name; `read` false: the live read
+ *  failed. */
+function alchemixTexts(read = true) {
+  const { fixtures } = JSON.parse(
+    readFileSync(new URL("../verify/fixtures/alchemix-flows.json", import.meta.url), "utf8"),
+  );
+  return Object.fromEntries(
+    fixtures.map((f) => {
+      const rp = alchemixFlowReplay(alchemixFlowEvents(f.events, f.underlyingDecimals));
+      const last = rp.replayed.at(-1);
+      const live = { coll: Number(f.live.sharesRaw) / 1e18, debt: Number(f.live.debtRaw ?? 0) / 1e18 };
+      const now = tokensNow(f.status !== "closed", read ? live : null, { coll: last.shares, debt: last.debt });
+      return [
+        f.name,
+        text(h(AlchemixFlowsNote, { ...f, facts: alchemixFlowFacts(rp), now, gas: null, v2Joined: false })),
+      ];
+    }),
+  );
+}
+
+test("Alchemix V3: the vault's shares and the token borrowed, with the market's redemptions on both sides", () => {
+  const t = alchemixTexts();
+  assert.match(t["open-redeemed"], /388K mixUSDC taken by redemptions, leaving 1\.3M mixUSDC deposited\./);
+  assert.match(t["open-repaid"], /0\.62 alETH repaid in vault shares and 5\.94 alETH cleared by redemptions, leaving/);
+  assert.match(t["closed-self-liquidated"], /0\.0541 alETH paid off at a close\.$/);
+  for (const [name, words] of Object.entries(t)) assert.doesNotMatch(words, /unexplained|not read|interest/, name);
+  const unread = alchemixTexts(false);
+  assert.match(unread["open-redeemed"], /holds and owes now was not read/);
+  assert.doesNotMatch(unread["open-redeemed"], /leaving/);
+  assert.doesNotMatch(unread["closed-self-liquidated"], /not read/);
 });
