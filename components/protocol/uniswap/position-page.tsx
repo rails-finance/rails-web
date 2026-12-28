@@ -18,6 +18,7 @@ import { useUniReadAfter } from "@/components/protocol/uniswap/read-after";
 import { UniswapEventCard } from "@/components/protocol/uniswap/uniswap-event-card";
 import { UniswapFirstView } from "@/components/protocol/uniswap/uniswap-first-view";
 import { uniswapExplanation } from "@/components/protocol/uniswap/uniswap-flows-explanation";
+import { uniswapFlowsContent } from "@/lib/uniswap/learn-more";
 import { uniswapTable } from "@/components/protocol/uniswap/uniswap-readout";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { positionExports } from "@/lib/shared/position-exports";
@@ -148,7 +149,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
             over: () => undefined,
             after,
             explanation: uniswapExplanation(c, history),
-            learnMore: null,
+            learnMore: uniswapFlowsContent(p),
             againstHolding: { off: "The overview states the position against its deposits.", standard: "S86" },
           }}
           around={null}

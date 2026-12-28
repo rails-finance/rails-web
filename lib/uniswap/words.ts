@@ -677,6 +677,41 @@ export function readoutTable(p: PoolPosition): PoolTable {
   };
 }
 
+const STAKED = "PancakeSwap's farm holds a staked position, and only its staker can withdraw it, at any block.";
+const NO_HOOK = "The pool has no pause and no hook, so nothing can stop or charge a withdrawal.";
+const SUBSCRIBER = "A subscriber contract is notified of the position's changes.";
+
+/** What the pool's hook can do to a withdrawal; null with no hook. */
+const hookWithdrawal = (p: Pick<PoolPosition, "hooks" | "hookPermissions">): string | null =>
+  !p.hooks
+    ? null
+    : p.hookPermissions.some((f) => REMOVE.has(f))
+      ? `The pool's hook ${short(p.hooks)} runs on every withdrawal and can block it or take from it.`
+      : `The pool's hook ${short(p.hooks)} runs on ${list(hookActions(p.hookPermissions))}, and has no permission on withdrawals.`;
+
+const feeSetter = (p: PoolPosition): string =>
+  p.dynamicFee && p.hooks
+    ? `The hook ${short(p.hooks)} sets this pool's fee, and can change it at any swap.`
+    : `Nobody can change this pool's ${feeLabel(p)} fee.`;
+
+const cutSetter = (pr: UniProtocol): string =>
+  pr === "pancakeswap"
+    ? "The owner of PancakeSwap's factory sets the protocol fee."
+    : "Uniswap's governance sets the protocol fee.";
+
+/** What another contract can do to an open position: its farm, its pool's hook, its subscriber. */
+export const positionControls = (p: PoolPosition): string[] =>
+  isClosed(p)
+    ? []
+    : [p.staked ? STAKED : hookWithdrawal(p), p.hasSubscriber ? SUBSCRIBER : null].filter((s) => s != null);
+
+/** Who can change the pool's terms, for the position's Learn more. */
+export const poolTerms = (p: PoolPosition): string[] => [
+  ...(p.hooks ? [] : [NO_HOOK]),
+  feeSetter(p),
+  `${cutSentence(p.protocolCut)} ${cutSetter(p.protocol)}`,
+];
+
 // ── Door 1: a V4 position's history (rails-ops reference/uniswap-v4-token-amounts-proposal.md §3, §5) ──
 
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
@@ -720,7 +755,6 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
   const opened = p.openedInWindow && p.opened ? p.opened.time : null;
   const newInWindow = !opened && p.openedInWindow;
   const sd = p.sinceDeposit;
-  const removes = p.hookPermissions.some((f) => REMOVE.has(f));
   const position: Seg[][] = [
     ["Each swap pays the pool's fee to the liquidity in range at that moment."],
     ...(opened
@@ -750,17 +784,9 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
         ]
       : []),
     ["The position's share is of the liquidity in range now, the part that earns fees."],
-    p.staked
-      ? ["PancakeSwap's farm holds a staked position, and only its staker can withdraw it, at any block."]
-      : !p.hooks
-        ? ["The pool has no pause and no hook, so nothing can stop or charge a withdrawal."]
-        : removes
-          ? [`The pool's hook ${short(p.hooks)} runs on every withdrawal and can block it or take from it.`]
-          : [
-              `The pool's hook ${short(p.hooks)} runs on ${list(hookActions(p.hookPermissions))}, and has no permission on withdrawals.`,
-            ],
-    ...(p.staked ? [["The pool has no pause and no hook, so nothing can stop or charge a withdrawal."]] : []),
-    ...(p.hasSubscriber ? [["A subscriber contract is notified of the position's changes."]] : []),
+    [p.staked ? STAKED : (hookWithdrawal(p) ?? NO_HOOK)],
+    ...(p.staked ? [[NO_HOOK]] : []),
+    ...(p.hasSubscriber ? [[SUBSCRIBER]] : []),
     ...(p.staked
       ? [["A staked position keeps earning the pool's swap fees, and earns CAKE while it is in range."]]
       : []),
@@ -768,15 +794,8 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
   const pool: Seg[][] = [
     ["Full range fees: what a full-range position in this pool earned in fees in 30 days, as a share of its value."],
     ["A donation to the pool counts as a fee in the pool's figure."],
-    p.dynamicFee && p.hooks
-      ? [`The hook ${short(p.hooks)} sets this pool's fee, and can change it at any swap.`]
-      : [`Nobody can change this pool's ${feeLabel(p)} fee.`],
-    [
-      cutSentence(p.protocolCut),
-      p.protocol === "pancakeswap"
-        ? " The owner of PancakeSwap's factory sets the protocol fee."
-        : " Uniswap's governance sets the protocol fee.",
-    ],
+    [feeSetter(p)],
+    [cutSentence(p.protocolCut), ` ${cutSetter(p.protocol)}`],
   ];
   return [
     {
