@@ -21,12 +21,12 @@ const js = browser ? await bundle("liquity-v2-export.dom.tsx") : null;
 const opts = { skip: browser ? false : "Chromium did not start" };
 test.after(() => browser?.close());
 
-async function open(name, cut, history) {
+async function open(name, cut, history, surplus) {
   const file = path.join(DIR, `${name}.json`);
   const { collateralType, troveId } = JSON.parse(readFileSync(file, "utf8"));
   const tail = { ...(await readTroveFixture(file, collateralType, troveId)), ...cut };
   const { ctx, page } = await openPage(browser, { html: shell('<meta charset="utf-8">'), js });
-  await page.evaluate((x) => window.probe.mount(x), { collateralType, troveId, tail, history });
+  await page.evaluate((x) => window.probe.mount(x), { collateralType, troveId, tail, history, surplus });
   await page.locator("[data-event-id]").first().waitFor();
   await page.waitForTimeout(1500);
   return { ctx, page, tail };
@@ -116,6 +116,70 @@ test("the CSV holds every event where the page holds the newest part; unread, th
   await press();
   assert.equal(await press(), all.length);
   assert.equal(await said.count(), 0);
+  await ctx.close();
+});
+
+/** The CSV a press writes. */
+async function csvOf(page) {
+  const saved = page.waitForEvent("download", { timeout: 5000 });
+  await page.getByRole("button", { name: /share/i }).first().click();
+  await page.getByText("Download CSV").first().click();
+  return readFileSync(await (await saved).path(), "utf8");
+}
+
+test("the CSV of a page that holds the newest part has the rows of the page that holds them all", opts, async () => {
+  const all = [...(await copyOf("liquidated")).events].sort((a, b) => a.blockNumber - b.blockNumber);
+  const last = all.at(-1);
+  // The surplus claimed after the liquidation, which the index does not carry.
+  const surplus = {
+    pool: `0x${"8".repeat(40)}`,
+    decimals: 18,
+    surplusRaw: "4220300000000000000",
+    claimableRaw: "0",
+    blockNumber: last.blockNumber + 200,
+    claimed: {
+      txHash: `0x${"c".repeat(64)}`,
+      logIndex: 3,
+      block: last.blockNumber + 100,
+      timestamp: last.timestamp + 1200,
+      paidRaw: "4220300000000000000",
+    },
+  };
+  // A row of another kind, which the timeline does not draw.
+  const other = { ...last, id: "0xother_1", context: { protocol: "other", data: {} } };
+
+  const held = await open("liquidated", {}, undefined, surplus);
+  const drawn = await csvOf(held.page);
+  const ids = await held.page
+    .locator("[data-event-id]")
+    .evaluateAll((rows) => [...new Set(rows.map((r) => r.getAttribute("data-event-id")))]);
+  await held.ctx.close();
+  const lines = drawn.trim().split("\n");
+  assert.equal(lines.length - 1, all.length + 1);
+  assert.match(lines.at(-1), /Claim collateral/);
+  for (const id of ids) assert.ok(drawn.includes(id.split("_")[0]), id);
+
+  const part = await open(
+    "liquidated",
+    { events: all.slice(-3), hasMore: true, totalEvents: all.length },
+    [other, ...all].reverse(),
+    surplus,
+  );
+  assert.equal(await csvOf(part.page), drawn);
+  await part.ctx.close();
+});
+
+test("a V1 or fork Trove's claim is in both its files, once", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  for (const fork of [false, true])
+    for (const whole of [
+      ["a", "b", "c"],
+      ["a", "b", "c", "claim"],
+    ])
+      assert.deepEqual(await page.evaluate((x) => window.probe.claimFiles(...x), [fork, whole]), [
+        ["c", "claim"],
+        ["a", "b", "c", "claim"],
+      ]);
   await ctx.close();
 });
 

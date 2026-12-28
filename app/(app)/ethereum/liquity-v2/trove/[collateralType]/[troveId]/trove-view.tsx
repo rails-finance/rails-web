@@ -547,10 +547,15 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
-  // The CSV waits for that read. One that failed is read again for the next press.
+  // The CSV waits for that read, and holds the rows the timeline draws of it: the
+  // Trove's events and the claim. One that failed is read again for the next press.
   const wholeHistory = async (): Promise<WholeHistoryFetch> => {
     const got = await flowRead.current;
-    if (got) return { ...got, events: [...got.events].sort(compareEventsInOrder) };
+    if (got) {
+      const rows: BaseActivityEvent[] = got.events.filter(isLiquityEvent);
+      if (claimEvent) rows.push(claimEvent);
+      return { ...got, events: rows.sort(compareEventsInOrder) };
+    }
     setFlowRetry((n) => n + 1);
     throw new Error("The Trove's whole history was not read");
   };
