@@ -12,5 +12,5 @@ export const BAL_KIND_LABEL: Record<BalEventKind, string> = {
   unstaked: "Unstaked",
   minted: "BPT minted",
   burned: "BPT burned",
-  self: "Transfer to self",
+  self: "Transferred to self",
 };
