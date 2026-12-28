@@ -85,7 +85,7 @@ test("interest with no price near its event is named in tokens, left out of the 
   assert.equal(data.collateral.priceChange, null);
   assert.match(
     words(data),
-    /The dollar figures leave out 4 WETH of interest: no price is stored within 7 days of it\./,
+    /The dollar figures leave out 4 WETH of interest: no price is stored within 7 days of it\. Without it, no change in price is given for the supply\./,
   );
 });
 
@@ -132,6 +132,48 @@ test("the day rows reach the api's interest on a saved account, at each stretch'
     }),
     undefined,
   );
+});
+
+test("a long SparkLend history: each stretch at its own day's price, with the one that has none left out", async () => {
+  const { computeSparkEconomics } = await get("../../lib/spark/economics.ts");
+  const { sparkEconomicsExplanation } = await get("../../lib/spark/economics-explanation.tsx");
+  const day = (d, amount, index, usd) => [
+    d,
+    1,
+    1,
+    "supply",
+    [["collateral", WETH, amount, index]],
+    usd ? [[WETH, usd, 1]] : [],
+  ];
+  // 5 WETH at $2,000, 10.4 at the $2,500 of five days before, and 2.288 with nothing nearer than 20 days.
+  const days = interestFromSeries({
+    days: [day(0, 100, 1, 2000), day(100, 104, 1.05, 2000), day(300, 114.4, 1.155), day(500, 116.688, 1.1781)],
+    prices: {
+      [WETH]: {
+        obs: [
+          [295, 2500],
+          [480, 2900],
+        ],
+      },
+    },
+  });
+  const held = { ...view, supplies: [{ ...view.supplies[0], amount: 116.688, amountRaw: `116688${E18.slice(3)}` }] };
+  const long = [{ ...flows[0], supplied: 100, withdrawn: 1, atEvent: { supplied: at(100), withdrawn: at(1) } }];
+  const laneOf = [
+    {
+      ...lane,
+      market: "sparklend",
+      balance: `116688${E18.slice(3)}`,
+      net: `99${E18}`,
+      interest: `17688${E18.slice(3)}`,
+    },
+  ];
+  const data = computeSparkEconomics(held, [], long, laneOf, { days });
+  assert.ok(Math.abs(data.collateral.earned[0].usd - 36_000) < 0.01, "today's $3,000 would give 53,064");
+  assert.ok(Math.abs(data.interestUnpriced[0].amount - 2.288) < 1e-6);
+  assert.equal(data.collateral.priceChange, null);
+  const said = renderToStaticMarkup(sparkEconomicsExplanation(data)).replace(/<[^>]+>/g, "");
+  assert.match(said, /leave out 2\.288 WETH of interest: no price is stored within 7 days of it\./);
 });
 
 test("interest: what has built up since the last event is at today's price, the rest is not", () => {

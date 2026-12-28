@@ -383,7 +383,8 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
         The dollar figures leave out {amounts} of interest:{" "}
         {why === "no-near"
           ? `no price is stored within ${NEAR_DAYS} days of it.`
-          : "the price it built up at was not read."}
+          : "the price it built up at was not read."}{" "}
+        Without it, no change in price is given for the {listWords([...new Set(of.map((i) => i.side))])}.
       </span>,
     );
   }
