@@ -20,7 +20,9 @@ import { timedRead } from "@/lib/shared/position-read-server";
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { isV2LineOnChain, v2ListingPath, v2PositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
-import { loadAlchemixV2Position } from "@/lib/alchemix/v2-page-data";
+import { loadAlchemixV2Position, type AlchemixV2PositionRead } from "@/lib/alchemix/v2-page-data";
+import { alchemixV2PageFixturePath, readAlchemixV2PageFixture } from "@/lib/alchemix/v2-position-page-fixture";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { ALCHEMIX_V2_ACCOUNT } from "@/lib/sources/api/alchemix-v2-backend";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
@@ -30,11 +32,30 @@ export interface AlchemixV2PositionParams {
   account: string;
 }
 
-export async function alchemixV2PositionMetadata(
+type FixtureParam = string | string[] | undefined;
+const one = (v: FixtureParam) => (Array.isArray(v) ? v[0] : v);
+
+/** The page's read: the fixture's where `?fixture=` names one, which never
+ *  falls through to a live read (a file for another account is `missing`). */
+async function readV2(
   deployment: AlchemixDeployment,
   { lineKey, account }: AlchemixV2PositionParams,
+  fixture: FixtureParam,
+): Promise<AlchemixV2PositionRead & { fixture: string | null }> {
+  const name = one(fixture);
+  const file = alchemixV2PageFixturePath(name, process.env, process.cwd());
+  if (!file || !name) return { ...(await loadAlchemixV2Position(deployment.chainId, lineKey, account)), fixture: null };
+  const position = await readAlchemixV2PageFixture(file, lineKey, account);
+  return { position, missing: position == null, fixture: name };
+}
+
+export async function alchemixV2PositionMetadata(
+  deployment: AlchemixDeployment,
+  params: AlchemixV2PositionParams,
+  fixture?: FixtureParam,
 ): Promise<Metadata> {
-  const { position } = await loadAlchemixV2Position(deployment.chainId, lineKey, account);
+  const { lineKey, account } = params;
+  const { position } = await readV2(deployment, params, fixture);
   return positionMetadata({
     session: deployment.session,
     subject: account.toLowerCase(),
@@ -49,14 +70,21 @@ export async function alchemixV2PositionMetadata(
 export async function AlchemixV2PositionPage({
   deployment,
   params,
+  fixture,
 }: {
   deployment: AlchemixDeployment;
   params: AlchemixV2PositionParams;
+  /** `?fixture=<name>`: on a preview or in local dev, the page's read from
+   *  scripts/fixtures/alchemix-v2-position-page. */
+  fixture?: FixtureParam;
 }) {
   const { lineKey, account } = params;
+  const sample = alchemixV2PageFixturePath(one(fixture), process.env, process.cwd()) != null;
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(account, deployment.chainId, { explorer: deployment.session, sample: null });
-  const read = await loadAlchemixV2Position(deployment.chainId, lineKey, account);
+  const holder = sample
+    ? null
+    : startHolderFacts(account, deployment.chainId, { explorer: deployment.session, sample: null });
+  const read = await readV2(deployment, params, fixture);
   if (read.missing) notFound();
   if (!read.position) {
     return (
@@ -70,22 +98,32 @@ export async function AlchemixV2PositionPage({
       </RouteNotFound>
     );
   }
-  // The card states the Alchemist read its debt stands on (ui-jobs 512).
-  const stamp = await timedRead(chainRead(read.position.frozenDebt?.asOfBlock, null), deployment.chainId);
-  return (
-    <HolderFactsGate read={holder} found>
-      <PositionReadProvider
-        focus={{ source: alchemixV2FocusSource(read.position) }}
+  // The page states the Alchemist read its debt stands on (ui-jobs 512).
+  const at = chainRead(read.position.frozenDebt?.asOfBlock, null);
+  const stamp = sample ? at : await timedRead(at, deployment.chainId);
+  const page = (
+    <PositionReadProvider
+      focus={{ source: alchemixV2FocusSource(read.position) }}
+      key={`${lineKey}:${account.toLowerCase()}`}
+      read={stamp}
+    >
+      <AlchemixV2PositionView
         key={`${lineKey}:${account.toLowerCase()}`}
-        read={stamp}
-      >
-        <AlchemixV2PositionView
-          key={`${lineKey}:${account.toLowerCase()}`}
-          deployment={deployment}
-          position={read.position}
-        />
-      </PositionReadProvider>
-    </HolderFactsGate>
+        deployment={deployment}
+        position={read.position}
+      />
+    </PositionReadProvider>
+  );
+  return (
+    <PageFixtureProvider value={read.fixture ? { name: read.fixture } : null}>
+      {holder ? (
+        <HolderFactsGate read={holder} found>
+          {page}
+        </HolderFactsGate>
+      ) : (
+        page
+      )}
+    </PageFixtureProvider>
   );
 }
 
@@ -98,9 +136,10 @@ export interface AlchemixV2EventParams extends AlchemixV2PositionParams {
 export async function alchemixV2EventMetadata(
   deployment: AlchemixDeployment,
   { lineKey, account, eventId }: AlchemixV2EventParams,
+  fixture?: FixtureParam,
 ): Promise<Metadata> {
   const decoded = decodeEventId(eventId);
-  const { position } = await loadAlchemixV2Position(deployment.chainId, lineKey, account);
+  const { position } = await readV2(deployment, { lineKey, account }, fixture);
   const event = position?.events.find((e) => e.id === decoded) ?? null;
   const sym = position?.syntheticSymbol ?? lineKey;
   return eventMetadata({

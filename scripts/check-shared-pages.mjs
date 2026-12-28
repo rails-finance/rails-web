@@ -138,6 +138,12 @@ const MOVED = {
     fixture: "/ethereum/alchemix/eth-alusd/99999901?fixture=sample",
     tabs: ["Overview", "Risk and limits"],
   },
+  "ethereum/alchemix/v2/[lineKey]/[account]": {
+    file: "components/protocol/alchemix/v2-position-page.tsx",
+    component: "AlchemixV2PositionPage",
+    fixture: "/ethereum/alchemix/v2/eth-alusd-v2/0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a?fixture=sample",
+    tabs: [],
+  },
   "ethereum/fluid/[nft]": {
     file: "components/protocol/fluid/position-page.tsx",
     component: "FluidPositionPage",
@@ -207,7 +213,6 @@ const MOVED = {
 const NOT_YET = [
   "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
-  "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",

@@ -62,6 +62,7 @@ import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-p
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { ALCHEMIX_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/position-page-fixture";
+import { ALCHEMIX_V2_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/v2-position-page-fixture";
 import { WALLET_PAGE_FIXTURE_NAMES } from "../../lib/wallet/wallet-page-fixture";
 import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
 import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
@@ -260,6 +261,9 @@ const listed: FixturePage[] = [
   ),
   ...[...ALCHEMIX_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("alchemix", "alchemix-position-page", n, "/ethereum/alchemix", ["lineKey", "tokenId"]),
+  ),
+  ...[...ALCHEMIX_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("alchemix", "alchemix-v2-position-page", n, "/ethereum/alchemix/v2", ["lineKey", "account"]),
   ),
   ...[...AAVE_V4_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("aave-v4", "aave-v4-position-page", n, "/ethereum/aave-v4/spoke/main", "wallet"),

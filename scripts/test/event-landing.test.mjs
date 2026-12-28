@@ -30,7 +30,6 @@ test("a route beside or below one on the list keeps its event page", () => {
   for (const at of [
     "/ethereum/aave-v3/vaults/0x11/0x22",
     "/ethereum/alchemix/transmuter/eth-alusd/7",
-    "/ethereum/alchemix/v2/eth-alusd/0x11",
     "/ethereum/ebisu/stability-pool/weETH/0x11",
     "/ethereum/liquity-v1/stability-pool/0x11",
     "/ethereum/liquity-v1/staking/0x11",

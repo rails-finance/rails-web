@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   PositionCard,
+  type PositionCardDetailSlots,
   type PositionCardHead,
   type PositionCardListingSlots,
   type PositionCardOutcome,
@@ -26,7 +27,7 @@ import {
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { formatUnitsExact } from "@/lib/utils/format";
-import { alchemixPositionName, alchemixV2AccountLabel } from "@/lib/alchemix/naming";
+import { alchemixMarketWord, alchemixPositionName, alchemixV2AccountLabel } from "@/lib/alchemix/naming";
 import type { AlchemixV2PositionSummary } from "@/types/api/alchemix";
 import { NotLoaded } from "@/components/shared/not-loaded";
 import { AmountText } from "@/components/shared/amount-text";
@@ -34,7 +35,16 @@ import { BlockRef } from "@/components/shared/block-ref";
 import { AlchemixIdentity, AlchemixTag, alchemixChip } from "@/components/protocol/alchemix/alchemix-position-card";
 import { V2_WORDS } from "@/lib/alchemix/transmuter-words";
 import type { ChainId } from "@/lib/shared/chains";
-import { v2FrozenDebtProv, v2UnderlyingProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
+import { v2FrozenDebtProv, v2SummedProv, v2UnderlyingProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
+import { v2CreditUnrecorded, v2Held } from "@/lib/alchemix/v2-economics";
+import { ALCHEMIX_V2_FIRST_VIEW as W } from "@/lib/alchemix/v2-first-view-words";
+import type { AlchemixV2Event } from "@/lib/alchemix/v2-lines";
+import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
+import type { PositionPanelRow } from "@/components/shared/position-card-panel";
+import { NOT_READ } from "@/components/shared/first-view/slots";
+import { AssetAmount } from "@/components/shared/asset-amount";
+import { positionName } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 /** alUSD and alETH are 18 decimals each, read from the tokens. */
 const SYNTHETIC_DECIMALS = 18;
@@ -47,7 +57,7 @@ export function closedOn(date: string): string {
 
 export const V2_STATUS: PositionCardStatus = { word: V2_WORDS.status, tone: "muted" };
 
-export function v2DebtHead(p: AlchemixV2PositionSummary, prov?: Provenance): PositionCardHead {
+function v2DebtHead(p: AlchemixV2PositionSummary, prov?: Provenance): PositionCardHead {
   const d = p.frozenDebt;
   if (!d) {
     return {
@@ -83,7 +93,7 @@ export function v2DebtHead(p: AlchemixV2PositionSummary, prov?: Provenance): Pos
   };
 }
 
-export function v2CollateralHead(
+function v2CollateralHead(
   p: AlchemixV2PositionSummary,
   provFor?: (index: number) => Provenance | undefined,
 ): PositionCardHead {
@@ -121,7 +131,7 @@ export function v2CollateralHead(
 }
 
 /** The V3 position(s) this wallet holds now: links, by name. */
-export function v3SuccessorLinks(
+function v3SuccessorLinks(
   p: AlchemixV2PositionSummary,
   hrefFor: (lineKey: string, tokenId: string) => string,
 ): ReactNode {
@@ -141,8 +151,8 @@ export function v3SuccessorLinks(
 }
 
 /** The outcome: Migrated on the snapshot date, the frozen block under it, and
- *  "Now on V3" beside it, as links (`links`) or, on a listing row, a count. */
-export function v2Outcome(p: AlchemixV2PositionSummary, links?: ReactNode): PositionCardOutcome {
+ *  how many V3 positions the wallet holds beside it. */
+function v2Outcome(p: AlchemixV2PositionSummary): PositionCardOutcome {
   const n = p.v3Successors.length;
   return {
     word: V2_WORDS.status,
@@ -157,11 +167,9 @@ export function v2Outcome(p: AlchemixV2PositionSummary, links?: ReactNode): Posi
       value: (
         <div className="mt-2 text-sm">
           {n > 0 ? (
-            (links ?? (
-              <span className="text-lg font-bold text-foreground/80">
-                {n} {n === 1 ? "position" : "positions"}
-              </span>
-            ))
+            <span className="text-lg font-bold text-foreground/80">
+              {n} {n === 1 ? "position" : "positions"}
+            </span>
           ) : (
             <span className="text-lg font-bold text-ink-heading">None</span>
           )}
@@ -171,6 +179,143 @@ export function v2Outcome(p: AlchemixV2PositionSummary, links?: ReactNode): Posi
         </div>
       ),
     },
+  };
+}
+
+/** An amount as the overview draws it: its receipt, and its token as the icon. */
+const Figure = ({ line, iconSize }: { line: TowerLine; iconSize?: number }) => (
+  <Prov info={line.prov} value={line.exact} symbol={line.symbol}>
+    <AssetAmount
+      value={line.amount}
+      symbol={line.symbol}
+      address={line.address}
+      exact={line.exact}
+      iconSize={iconSize}
+    />
+  </Prov>
+);
+
+/** A total of the account's events: `line` where they say one, `why` where part
+ *  of it is not known. None where there was nothing to add up. */
+function totalRow(
+  words: Pick<PositionPanelRow, "id" | "label" | "tip">,
+  line: TowerLine | undefined,
+  why?: { unavailable: string; tip: string },
+): PositionPanelRow[] {
+  if (why) return [{ ...words, value: null, ...why }];
+  return line ? [{ ...words, value: <Figure line={line} iconSize={16} /> }] : [];
+}
+
+/** The account's parts for its page's overview (v2-first-view.tsx): what it
+ *  held and owed in the snapshot, then its events' totals and its V3
+ *  positions. `economics` is null where the page holds part of the events. */
+export function v2PositionSlots({
+  p,
+  events,
+  economics,
+  hrefFor,
+}: {
+  p: AlchemixV2PositionSummary;
+  events: AlchemixV2Event[];
+  economics: ChainTruthTowerData | null;
+  hrefFor: (lineKey: string, tokenId: string) => string;
+}): PositionCardDetailSlots {
+  const coords: AlchemixV2Coords = { chainId: p.chainId as ChainId, lineKey: p.lineKey, account: p.account };
+  const held = v2Held(p, coords);
+  const d = p.frozenDebt;
+  const stale = p.readStale || p.collateral.some((c) => c.readStale);
+  const sign = d?.sign ?? "debt";
+  const heads: PositionCardHead[] = [
+    {
+      id: "collateral",
+      label: W.collateral,
+      labelTip: W.collateralTip,
+      tier: "amount",
+      ...(held.length > 0
+        ? {
+            value: (
+              <div className="flex flex-col gap-1">
+                {held.map((l) => (
+                  <Figure key={l.key} line={l} />
+                ))}
+              </div>
+            ),
+          }
+        : stale
+          ? { value: null, unavailable: NOT_READ }
+          : { value: "None" }),
+    },
+    {
+      id: "debt",
+      label: W.debt[sign],
+      labelTip: W.debtTip[sign],
+      tier: "amount",
+      ...(d
+        ? {
+            value: (
+              <Figure
+                line={{
+                  key: "debt",
+                  symbol: p.syntheticSymbol,
+                  amount: Math.abs(Number(d.raw)) / 10 ** SYNTHETIC_DECIMALS,
+                  exact: formatUnitsExact(d.raw.replace(/^-/, ""), SYNTHETIC_DECIMALS),
+                  usd: null,
+                  prov: v2FrozenDebtProv(p.syntheticSymbol, d.raw, d.asOfBlock, coords),
+                }}
+              />
+            ),
+          }
+        : { value: null, unavailable: NOT_READ }),
+    },
+  ];
+  const line = (key: string) => economics?.debt.exited.find((l) => l.key === key);
+  const part = economics ? undefined : { unavailable: NOT_READ, tip: W.notReadTip };
+  const unsaid = (type: "repay" | "liquidate") =>
+    part && events.some((e) => e.context.data.eventType === type)
+      ? part
+      : v2CreditUnrecorded(events, type)
+        ? { unavailable: W.notRecorded, tip: W.notRecordedTip }
+        : undefined;
+  const minted: TowerLine | undefined =
+    economics && economics.debt.lifetimeInflow > 0
+      ? {
+          key: "minted",
+          symbol: p.syntheticSymbol,
+          amount: economics.debt.lifetimeInflow,
+          exact: economics.debt.lifetimeInflowExact,
+          usd: null,
+          prov: v2SummedProv(
+            W.minted,
+            p.syntheticSymbol,
+            events.filter((e) => e.context.data.eventType === "mint").length,
+            coords,
+          ),
+        }
+      : undefined;
+  const rows = [
+    ...totalRow({ id: "minted", label: W.minted, tip: W.mintedTip }, minted, part),
+    ...totalRow({ id: "burned", label: W.burned, tip: W.burnedTip }, line("burned")),
+    ...totalRow({ id: "repaid", label: W.repaid, tip: W.repaidTip }, line("repaid"), unsaid("repay")),
+    ...totalRow({ id: "self", label: W.self, tip: W.selfTip }, line("liquidated"), unsaid("liquidate")),
+    { id: "v3", label: W.v3, tip: W.v3Tip, value: v3SuccessorLinks(p, hrefFor) ?? W.v3None },
+  ];
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    surface: "detail",
+    status: V2_STATUS,
+    tag: <AlchemixTag market={p.syntheticSymbol} id={alchemixV2AccountLabel(p.account)} />,
+    identity: undefined,
+    name: positionName({
+      market: alchemixMarketWord(p.syntheticSymbol, "v2"),
+      noun: POSITION_NOUN.alchemix,
+      id: p.account,
+    }),
+    heads,
+    panel: [rows, []],
+    counters: null,
+    explainer: { body: null },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
   };
 }
 

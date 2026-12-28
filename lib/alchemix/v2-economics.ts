@@ -61,6 +61,43 @@ const scaled = (raw: bigint, decimals: number) => ({
   exact: formatUnitsExact(raw.toString(), decimals),
 });
 
+/** The collateral in the snapshot, a line per underlying token. Two yield
+ *  tokens over one underlying are the same token and sum. */
+export function v2Held(p: AlchemixV2PositionSummary, coords: AlchemixV2Coords): TowerLine[] {
+  const byUnderlying = new Map<string, { symbol: string; raw: bigint; decimals: number; first: TowerLine["prov"] }>();
+  for (const c of p.collateral) {
+    const u = c.underlying;
+    if (!u || c.readStale) continue;
+    const prev = byUnderlying.get(u.address);
+    const prov = v2UnderlyingProv(
+      u.symbol,
+      u.raw,
+      u.decimals,
+      c.yieldToken.symbol,
+      c.yieldToken.decimals,
+      u.perShareRaw,
+      p.frozenAtBlock,
+      coords,
+    );
+    byUnderlying.set(u.address, {
+      symbol: u.symbol,
+      decimals: u.decimals,
+      raw: (prev?.raw ?? BigInt(0)) + BigInt(u.raw),
+      first: prev?.first ?? prov,
+    });
+  }
+  return [...byUnderlying.entries()]
+    .filter(([, v]) => v.raw > BigInt(0))
+    .map(([address, v]) => ({
+      key: `held-${address}`,
+      symbol: v.symbol,
+      address,
+      ...scaled(v.raw, v.decimals),
+      usd: null,
+      prov: v.first,
+    }));
+}
+
 export function computeAlchemixV2Economics(
   p: AlchemixV2PositionSummary,
   events: BaseActivityEvent[],
@@ -123,40 +160,7 @@ export function computeAlchemixV2Economics(
         ]
       : [];
 
-  // The collateral at close, one line per underlying. Two yield tokens over one
-  // underlying are the same token and sum.
-  const byUnderlying = new Map<string, { symbol: string; raw: bigint; decimals: number; first: TowerLine["prov"] }>();
-  for (const c of p.collateral) {
-    const u = c.underlying;
-    if (!u || c.readStale) continue;
-    const prev = byUnderlying.get(u.address);
-    const prov = v2UnderlyingProv(
-      u.symbol,
-      u.raw,
-      u.decimals,
-      c.yieldToken.symbol,
-      c.yieldToken.decimals,
-      u.perShareRaw,
-      p.frozenAtBlock,
-      coords,
-    );
-    byUnderlying.set(u.address, {
-      symbol: u.symbol,
-      decimals: u.decimals,
-      raw: (prev?.raw ?? BigInt(0)) + BigInt(u.raw),
-      first: prev?.first ?? prov,
-    });
-  }
-  const held: TowerLine[] = [...byUnderlying.entries()]
-    .filter(([, v]) => v.raw > BigInt(0))
-    .map(([address, v]) => ({
-      key: `held-${address}`,
-      symbol: v.symbol,
-      address,
-      ...scaled(v.raw, v.decimals),
-      usd: null,
-      prov: v.first,
-    }));
+  const held = v2Held(p, coords);
   const oneUnit = new Set(held.map((l) => l.symbol)).size === 1;
   const heldExact = held.reduce((a, l) => decimalAdd(a, l.exact!)!, "0");
 
@@ -186,8 +190,7 @@ export function computeAlchemixV2Economics(
   };
 }
 
-/** Whether a debt-side total was withheld because a pre-break log carries no
- *  credit. The view states it in a sentence. */
-export function v2CreditTotalsWithheld(events: BaseActivityEvent[]): boolean {
-  return !sumField(events, "repay", "credit").complete || !sumField(events, "liquidate", "credit").complete;
-}
+/** Whether an event of this kind, from before the break, does not say what debt
+ *  it cleared. */
+export const v2CreditUnrecorded = (events: BaseActivityEvent[], type: "repay" | "liquidate"): boolean =>
+  !sumField(events, type, "credit").complete;
