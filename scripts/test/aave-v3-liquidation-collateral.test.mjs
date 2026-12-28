@@ -127,14 +127,14 @@ test("a supply that is not collateral needs no price of its own", () => {
   for (const read of Object.values(FAMILIES)) near(read(view, aaveV3NotCollateral(chain)).single.liqPrice, WBTC_LIQ);
 });
 
-const export_ = (toMarkdown, chain, view = viewOf(chain)) =>
+const export_ = (toMarkdown, chain, view = viewOf(chain), events = []) =>
   toMarkdown({
     wallet: RAW.wallet,
     marketName: "Arbitrum",
     view,
     chain,
     captions: null,
-    events: [],
+    events,
     generatedAt: new Date(0),
   });
 const EXPORTS = { "Aave V3": aaveV3PositionToMarkdown, SparkLend: sparkPositionToMarkdown };
@@ -156,6 +156,23 @@ for (const [family, toMarkdown] of Object.entries(EXPORTS))
       USDT: { supply: 2_000, collateral: true },
     });
     assert.match(export_(toMarkdown, wbtcOwed), /Debt price at liquidation:\*\* \S+ \/ WBTC /);
+  });
+
+for (const [family, toMarkdown] of Object.entries(EXPORTS))
+  test(`${family}'s liquidation row names the debt repaid and the collateral taken`, () => {
+    const data = {
+      eventType: "liquidation",
+      reserveSymbol: "DAI",
+      collateralSymbol: "WETH",
+      debtToCover: "18000",
+      liquidatedCollateralAmount: "8.67",
+      assetsDelta: "-8.67",
+      side: "supply",
+    };
+    const protocol = family === "SparkLend" ? "spark" : "aave-v3";
+    const event = { id: "e", protocol, timestamp: 0, txHash: "0x1", flows: [], context: { protocol, data } };
+    const md = export_(toMarkdown, answer(), undefined, [event]);
+    assert.match(md, /Liquidation[^|]* \| DAI \/ WETH \| 18,000 repaid \/ 8\.67 taken \|/);
   });
 
 test("the chart's level is the card's price, with a supply that is not collateral beside it", () => {
