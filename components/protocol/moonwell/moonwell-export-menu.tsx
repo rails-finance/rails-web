@@ -6,7 +6,7 @@
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { moonwellPositionToMarkdown, type MoonwellPositionMarkdownArgs } from "@/lib/moonwell/position-to-markdown";
-import type { ExportPage } from "@/lib/shared/export-page";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 
 export function moonwellExports({
   csvFilename,
@@ -29,7 +29,12 @@ export function moonwellExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => moonwellPositionToMarkdown({ ...markdownArgs, page: page?.(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, generatedAt: new Date() };
+      return page
+        ? fitExportPage(page(), (held) => moonwellPositionToMarkdown({ ...args, page: held }))
+        : moonwellPositionToMarkdown(args);
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

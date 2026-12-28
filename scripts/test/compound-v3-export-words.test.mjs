@@ -1,4 +1,4 @@
-// An Ethereum Compound V3 account's copy says each event in the page's own
+// An Ethereum Compound V3 account's copy says each event in the page's
 // sentences (ui-jobs 1244): over every fixture event, the copied words equal
 // the drawn ones. The rows are made in compound-v3-export-words.render.mjs.
 // Run: npm test

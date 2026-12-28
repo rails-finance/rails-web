@@ -21,6 +21,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 export interface HeldTimeline {
   /** Oldest first. */
   sortedEvents: BaseActivityEvent[];
+  /** 0 for an event it has no number for. */
   eventNumberOf: (e: BaseActivityEvent) => number;
   /** The events with the rows the page adds among them, which no count takes
    *  in (an account's e-mode changes), and those it draws without a number. */
@@ -72,7 +73,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     const n = tl.eventNumberOf(e);
     if (events.has(e.id)) counted.push(n);
     if (events.has(e.id) || added(e)) numbers.push(n);
-    return { n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said };
+    return { n: tl.drawn?.unnumbered?.has(e.id) || n === 0 ? null : n, timestamp: e.timestamp, ...said };
   });
   const before = rows
     .slice(
@@ -139,9 +140,12 @@ export function exportPageHead(
   };
 }
 
-/** An event's number in the table: the timeline's, or its place in the list. */
-export const eventNumber = (page: ExportPage | undefined, e: BaseActivityEvent, at: number): string =>
-  page ? page.numberOf(e).toLocaleString("en-US") : String(at);
+/** An event's number in the table: the timeline's ("—" where it has none), or its place in the list. */
+export const eventNumber = (page: ExportPage | undefined, e: BaseActivityEvent, at: number): string => {
+  if (!page) return String(at);
+  const n = page.numberOf(e);
+  return n === 0 ? "—" : n.toLocaleString("en-US");
+};
 
 /** The overview and the text under it. */
 export const exportPageOverview = (page: ExportPage): string[] => [
