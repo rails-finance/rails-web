@@ -24,6 +24,8 @@ export interface ProtocolFeeStep {
   bps: number;
   /** What the step rests on, for the receipt. */
   read: string;
+  /** The last read behind it, for copy that names where the rate comes from. */
+  lastRead: { block: number; date: string };
   /** The day the step began, for copy that dates the change; absent on the
    *  first step. */
   fromDate?: string;
@@ -42,6 +44,7 @@ const ETHEREUM: ProtocolFeeStep[] = [
     fromBlock: 0,
     bps: 25,
     read: "protocolFee() 25, read on 25 and 27 Sep 2026 and at block 26,405,306 on 13 Nov 2026",
+    lastRead: { block: 26_405_306, date: "13 Nov 2026" },
   },
 ];
 
@@ -50,12 +53,14 @@ const BASE: ProtocolFeeStep[] = [
     fromBlock: 0,
     bps: 10,
     read: "protocolFee() 10, read on 25 and 27 Sep 2026 and at block 52,992,079 on 13 Nov 2026; the Alchemist set it to 0 at block 53,552,996",
+    lastRead: { block: 52_992_079, date: "13 Nov 2026" },
   },
   {
     fromBlock: BASE_FEE_CHANGE_BLOCK,
     bps: 0,
     fromDate: "5 Nov 2026",
     read: `ProtocolFeeUpdated(0) at block ${BASE_FEE_CHANGE_BLOCK.toLocaleString("en-US")} (5 Nov 2026 16:15:39 UTC), and protocolFee() 0 at blocks 53,638,119, 54,284,159 and ${BASE_FEE_HEAD_READ.toLocaleString("en-US")} on 13 Nov 2026`,
+    lastRead: { block: BASE_FEE_HEAD_READ, date: "13 Nov 2026" },
   },
 ];
 

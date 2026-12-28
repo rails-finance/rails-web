@@ -10,7 +10,7 @@ import { renderToString } from "react-dom/server";
 
 globalThis.React = React;
 const { LlamalendPositionNotice } = await import("../../components/protocol/llamalend/llamalend-position-notice.tsx");
-const { LlamalendFlowsNote } = await import("../../components/protocol/llamalend/llamalend-flows-note.tsx");
+const { llamalendFlowsContent } = await import("../../components/protocol/llamalend/llamalend-flows-note.tsx");
 const { LlamalendFirstView } = await import("../../components/protocol/llamalend/llamalend-first-view.tsx");
 const { LlamalendPositionCard, viewFromSummary } = await import(
   "../../components/protocol/llamalend/llamalend-position-card.tsx"
@@ -36,7 +36,9 @@ const under = { ...chain, healthFull: -0.02 };
 // Owes more than its bands return.
 const short = { ...under, debt: 60_000 };
 const note = (factory) =>
-  clean(renderToString(h(LlamalendFlowsNote, { facts: null, collSymbol: "WETH", debtSymbol: "crvUSD", factory })));
+  llamalendFlowsContent(factory)
+    .details.map((d) => `${d.bold}: ${d.text}`)
+    .join("\n");
 const router = { push() {}, replace() {}, prefetch() {}, refresh() {}, back() {}, forward() {} };
 const onRoute = (node) =>
   h(

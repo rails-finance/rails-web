@@ -28,7 +28,7 @@ import {
   useFlowFocusRoot,
   useFlowFocusValue,
 } from "@/components/shared/flow-focus-context";
-import { RedeemerFlowsNote } from "@/components/protocol/liquity/redeemer-flows-note";
+import { REDEEMER_FLOWS_CONTENT, RedeemerFlowsNote } from "@/components/protocol/liquity/redeemer-flows-note";
 import {
   redeemerFocus,
   redeemerTimeline,
@@ -276,10 +276,10 @@ export default function RedeemerView({
                     lastDay={lastDay}
                     unreadThrough={unfilledThrough(prices, firstDay, lastDay)}
                     priceFailed={priceRead === "failed"}
-                    pool={prices?.pool ?? null}
                   />
                 ) : undefined
               }
+              learnMore={REDEEMER_FLOWS_CONTENT}
             />
           </div>
           {awaitAt ? (

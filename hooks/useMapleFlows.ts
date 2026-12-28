@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { maplePoolOf } from "@/lib/maple/asset-catalog";
@@ -48,13 +49,25 @@ export interface MapleFlowsPool {
 export interface MapleFlowsNoteFacts extends MapleReplayFacts {
   poolSymbol: string;
   assetSymbol: string;
-  /** Rows by what they did, in this pool. */
-  requests: number;
-  cancellations: number;
-  fills: number;
-  transfers: number;
-  /** Whether the page had a chain read of the pool's exit rate now. */
-  liveRate: boolean;
+  /** Each line's tokens over the life. */
+  sums: FlowSums;
+  /** What the wallet's shares are worth now; null where not read. */
+  now: number | null;
+}
+
+/** What the text says of one pool. */
+export function mapleNoteFacts(replay: MapleFlowReplay, live: MapleLive | null): MapleFlowsNoteFacts {
+  const cat = maplePoolOf(replay.pool);
+  const { [MP.interest]: earned = 0, ...sums } = tokenSums(replay.replayed) as Record<string, number>;
+  const last = replay.replayed.at(-1)?.claim ?? 0;
+  return {
+    ...replay.facts,
+    poolSymbol: cat.symbol,
+    assetSymbol: cat.assetSymbol,
+    // Under a cent it is the rows' rounding.
+    sums: Math.abs(earned) < 0.01 ? sums : { ...sums, [MP.interest]: earned },
+    now: last > 0 || (live?.claim ?? 0) > 0 ? (live?.claim ?? null) : 0,
+  };
 }
 
 export function useMapleFlows(p: MapleFlowsInput): {
@@ -63,7 +76,8 @@ export function useMapleFlows(p: MapleFlowsInput): {
   /** The whole history, where this read it. */
   whole: BaseActivityEvent[] | null;
   focus: FlowFocusValue;
-  facts: MapleFlowsNoteFacts | null;
+  /** One per pool the wallet has used. */
+  facts: MapleFlowsNoteFacts[];
   pools: MapleFlowsPool[];
   pool: string | null;
   setPool: (pool: string) => void;
@@ -128,21 +142,7 @@ export function useMapleFlows(p: MapleFlowsInput): {
     [replay, cat, now, live],
   );
   const focusEvents = useMemo(() => (replay && cat ? mapleFocusEvents(replay, cat.assetSymbol) : []), [replay, cat]);
-  const facts = useMemo<MapleFlowsNoteFacts | null>(() => {
-    if (!replay || !cat) return null;
-    const kinds = replay.replayed.map((r) => r.row.kind);
-    const count = (...k: string[]) => kinds.filter((x) => k.includes(x)).length;
-    return {
-      ...replay.facts,
-      poolSymbol: cat.symbol,
-      assetSymbol: cat.assetSymbol,
-      requests: count("request"),
-      cancellations: count("request_cancel", "request_decrease"),
-      fills: replay.replayed.filter((r) => r.legs.some((l) => l.bucket === MP.queue)).length,
-      transfers: count("transfer_in", "transfer_out"),
-      liveRate: live?.rate != null && live.rate > 0,
-    };
-  }, [replay, cat, live]);
+  const facts = useMemo(() => replays.map((r) => mapleNoteFacts(r, p.live[r.pool] ?? null)), [replays, p.live]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done" ? fetched.read : now == null ? "reading" : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);

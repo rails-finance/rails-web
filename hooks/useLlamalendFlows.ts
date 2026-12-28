@@ -389,7 +389,7 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       replay && changed && p.collSymbol && p.debtSymbol ? llamalendFocusEvents(replay, p.collSymbol, p.debtSymbol) : [],
     [replay, changed, p.collSymbol, p.debtSymbol],
   );
-  const facts = useMemo(() => (replay ? llamalendFlowFacts(replay, changed) : null), [replay, changed]);
+  const facts = useMemo(() => (replay ? llamalendFlowFacts(replay) : null), [replay]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read

@@ -347,12 +347,7 @@ export function MorphoBasePositionSection({
             read={flows.read}
             explanation={
               <div className="space-y-2 text-sm text-rb-500">
-                <MorphoFlowsNote
-                  facts={flows.facts}
-                  loanSymbol={pos.loanSymbol}
-                  collSymbol={pos.collateralSymbol}
-                  name={deployment.name}
-                />
+                <MorphoFlowsNote facts={flows.facts} loanSymbol={pos.loanSymbol} collSymbol={pos.collateralSymbol} />
               </div>
             }
             learnMore={morphoFlowsContent(deployment.name)}

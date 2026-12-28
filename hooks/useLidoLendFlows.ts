@@ -34,11 +34,17 @@ import {
   type LidoLendFlowRow,
 } from "@/lib/lido-lend/flows";
 import { loadLidoLendAtBlock, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
 const NO_EVENTS: never[] = [];
+
+/** What is lent now: the account's direct supply, which the head read gives, and
+ *  its vault shares, which it does not. Undefined where either is unread. */
+const suppliedNow = (direct: number, vault: number | null | undefined) =>
+  vault === undefined ? direct || undefined : vault === null ? undefined : direct + vault;
 
 export interface LidoLendFlowsInput {
   /** The page's rows when they are the whole history; null otherwise. */
@@ -47,11 +53,20 @@ export interface LidoLendFlowsInput {
   open: boolean;
   /** The head read, where the page has it for this account. */
   live: LidoLendHeadResponse | null;
+  /** A vault depositor's shares in WETH (null where unread); absent with no vault side. */
+  vaultValue?: number | null;
+  /** That read failed. */
+  liveFailed?: boolean;
   /** A page fixture's oracle prices, by block, in place of the at-block reads. */
   fixture?: LidoLendFixturePrices;
 }
 
 export interface LidoLendFlowsNoteFacts {
+  /** Each line's tokens over the position's life, and what is held now. */
+  sums: FlowSums;
+  now: TokensNow | null;
+  /** The live read answered with no balance, or failed. */
+  todayUnread: boolean;
   roles: MorphoRoles;
   /** Collateral flows valued at a stored or a read price, at the nearest one's
    *  within 7 days, and with none that near. */
@@ -132,19 +147,24 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
   const h = p.live;
+  const { vaultValue } = p;
   const flowLive = useMemo<MorphoLive | null>(
     () =>
       h
         ? {
             price: h.market.oraclePrice > 0 ? h.market.oraclePrice : null,
             ...(h.position
-              ? { coll: h.position.collateral.n, debt: h.position.debt.n, supply: h.position.supplied.n || undefined }
+              ? {
+                  coll: h.position.collateral.n,
+                  debt: h.position.debt.n,
+                  supply: suppliedNow(h.position.supplied.n, vaultValue),
+                }
               : {}),
             borrowApr: h.market.borrowApr,
             supplyApr: h.market.supplyApr,
           }
         : null,
-    [h],
+    [h, vaultValue],
   );
   const opts = useMemo(
     () =>
@@ -216,7 +236,12 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     );
     const { near, none, notAsked } = morphoUnpriced(replay, missed);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
+    const last = replay.replayed[replay.replayed.length - 1];
+    const held = tokensNow(p.open, h ? (flowLive ?? {}) : null, last);
     return {
+      sums: tokenSums(replay.replayed),
+      now: held,
+      todayUnread: held ? Object.values(held).includes(null) : p.liveFailed === true,
       roles: replay.roles,
       priced: collFlows.length - near - none,
       nearest: near,
@@ -228,6 +253,6 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       settlements: replay.replayed.filter((r) => r.ev.settled != null).length,
       vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
     };
-  }, [replay, prices, missed, wholeRows]);
+  }, [replay, prices, missed, wholeRows, p.open, p.liveFailed, h, flowLive]);
   return { timeline, read, focus, facts, over };
 }

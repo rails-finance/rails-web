@@ -21,7 +21,8 @@ import type { FluidTimelineResponse } from "../api/fetch-fluid-timeline";
  *  `first-borrow` is that position with a borrow after it; `shares` owed DEX
  *  pool shares, was liquidated 119 times and then absorbed; `unpriced`
  *  is the sample with two events' prices taken out; `no-price` is the
- *  sample where the vault's oracle gives no price. */
+ *  sample where the vault's oracle gives no price; `repaid` is `first-borrow`
+ *  repaid and withdrawn, with no liquidation. */
 export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "past",
@@ -31,6 +32,7 @@ export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "shares",
   "unpriced",
   "no-price",
+  "repaid",
 ]);
 
 /** The fixture file `name` names, or null. */

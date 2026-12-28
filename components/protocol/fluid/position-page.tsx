@@ -6,11 +6,7 @@
 
 import type { ReactNode } from "react";
 import type { useFluidFlows } from "@/hooks/useFluidFlows";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { FluidEventCard } from "@/components/protocol/fluid/fluid-event-card";
 import { FluidFlowsNote, fluidFlowsContent } from "@/components/protocol/fluid/fluid-flows-note";
 import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
@@ -27,7 +23,7 @@ import { isFluidEvent } from "@/lib/shared/types/event-shape";
 const PROV_EXEMPT =
   "a page's parts: its figures render inside the overview, the pane and the event cards, which hold the receipts scopes";
 
-export interface FluidPositionPageProps extends LendingPageServed {
+export interface FluidPositionPageProps extends TextPageServed {
   nftId: string;
   /** The position as the page reads it now; null while its read is out. */
   view: FluidPositionView | null;
@@ -54,6 +50,7 @@ export function FluidPositionPage({
   sheet,
   poolShares,
   flows,
+  liveOut,
   ...page
 }: FluidPositionPageProps) {
   const after = useFluidReadAfter(flows.timeline?.unit, flows.facts?.borrower);
@@ -73,14 +70,14 @@ export function FluidPositionPage({
                 after,
                 over: flows.over,
                 explanation: (
-                  <FlowsText>
-                    <FluidFlowsNote
-                      facts={flows.facts}
-                      collSymbol={fluidLegName(view, "supply", chain)}
-                      debtSymbol={fluidLegName(view, "borrow", chain)}
-                    />
-                  </FlowsText>
+                  <FluidFlowsNote
+                    facts={flows.facts}
+                    collSymbol={fluidLegName(view, "supply", chain)}
+                    debtSymbol={fluidLegName(view, "borrow", chain)}
+                  />
                 ),
+                inText: "all",
+                liveOut,
                 learnMore: fluidFlowsContent(),
                 againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
               }

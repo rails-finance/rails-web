@@ -286,7 +286,7 @@ test("the debt's interest is each row's gap to the base unit, never negative", (
 });
 
 test("the AMM's trades between events: sold and bought back where the collateral's gap passes its rounding", () => {
-  const sold = (n: string) => llamalendFlowFacts(llamalendFlowReplay(rows(fx(n)), opts(fx(n))), null);
+  const sold = (n: string) => llamalendFlowFacts(llamalendFlowReplay(rows(fx(n)), opts(fx(n))));
   // 13 Jun 2024: 0.0175 wstETH of 387 sold between the day's borrow and repay.
   assert.equal(sold("closed-repaid").softSold, 1, "one spell in its bands");
   assert.equal(sold("open-interest").softSold + sold("open-interest").boughtBack, 0, "never in its bands");
@@ -330,7 +330,7 @@ test("the debt met from the bands is one figure on the bar and in the Explanatio
       const rp = llamalendFlowReplay(evs, opts(fx(name)));
       const bar = rp.replayed.flatMap((r) => r.legs).reduce((a, l) => a + (l.bucket === LL.metDebt ? l.amount : 0), 0);
       if (evs !== all && bar > 0) carried++;
-      assert.ok(near(bar, llamalendFlowFacts(rp, null).metDebt), `${name}: ${bar}`);
+      assert.ok(near(bar, llamalendFlowFacts(rp).metDebt), `${name}: ${bar}`);
     }
   }
   assert.ok(carried > 0, "a carried self-liquidation");
@@ -689,7 +689,7 @@ test("stored rows need no per-view read, carry no dotted stretch, and the half n
     // row before at the row's price): bought-back 21,452,491 and
     // partial-last 20,464,262, flows only.
     const unsure = t.days.flatMap((d) => d.unsure ?? []);
-    const facts = llamalendFlowFacts(llamalendFlowReplay(rows(s), opts(s)), t);
+    const facts = llamalendFlowFacts(llamalendFlowReplay(rows(s), opts(s)));
     assert.equal(unsure.length, facts.convEstimatedRows, `${name}: only the estimated closes`);
     for (const u of unsure) {
       assert.match(u.why, /valued at this row's oracle price: the repay closed the position/);
@@ -722,7 +722,7 @@ test("a closing repay with the state a block before: the close's amounts, no est
     const b = llamalendFlowReplay(rows(p), opts(p)).replayed;
     const t = llamalendFlowTimeline(rows(p), opts(p))!;
     assert.equal(
-      llamalendFlowFacts(llamalendFlowReplay(rows(p), opts(p)), t).convEstimatedRows,
+      llamalendFlowFacts(llamalendFlowReplay(rows(p), opts(p))).convEstimatedRows,
       0,
       `${name}: no estimate`,
     );

@@ -149,6 +149,8 @@ test("Morpho: a day past the cap was not asked for, one that failed was not read
   assert.equal(morphoMissedDays(rows, wanted, () => true, new Map([[day + 1, 7]])).size, 0);
 });
 
+const EMPTY = { days: [], live: { collateralUsd: 0, debtUsd: 0 } };
+
 test("Liquity V1: draws, prices and gas past the cap are counted apart from a failed read", () => {
   const events = [1, 2, 3].map((n) => ({
     id: `e${n}`,
@@ -170,7 +172,7 @@ test("Liquity V1: draws, prices and gas past the cap are counted apart from a fa
   assert.equal(f.feesUnread, 3);
   assert.deepEqual(f.notAsked, { fees: 2, prices: 2, gas: 2 });
   assert.deepEqual(flows(null).notAsked, { fees: 0, prices: 0, gas: 0 });
-  const said = text(LiquityV1FlowsNote({ ...f, daily: false, life: null }));
+  const said = text(LiquityV1FlowsNote({ ...f, timeline: EMPTY, read: true, daily: false, life: null }));
   for (const noun of ["draws", "events"])
     assert.match(said, new RegExp(`did not ask for the transaction of 2 of those 3 ${noun}: it asks for at most 250 `));
 });
@@ -179,18 +181,19 @@ test("Liquity V1's gas line reads right for one transaction and for several", ()
   const say = (unread, notAsked) =>
     text(
       LiquityV1FlowsNote({
+        timeline: EMPTY,
+        read: true,
         prices: { block: 1, dayClose: 0, nearest: 0 },
         daily: false,
         feesUnread: 0,
-        redistributions: 0,
         life: null,
         gas: { eth: 0, txs: 4, unread },
         notAsked: { fees: 0, prices: 0, gas: notAsked },
       }),
     );
-  assert.match(say(1, 0), /The gas of one was not read, so no total is given here\.$/);
-  assert.match(say(1, 1), /The gas of one was not read, .* The page did not ask for that transaction: /);
-  assert.match(say(3, 2), /The gas of 3 of them was not read, .* did not ask for 2 of those 3 transactions: /);
+  assert.match(say(1, 0), /The gas of 1 of the owner's 4 transactions was not read, so no total is given here\.$/);
+  assert.match(say(1, 1), /The gas of 1 of .* was not read, .* The page did not ask for that transaction: /);
+  assert.match(say(3, 2), /The gas of 3 of .* was not read, .* did not ask for 2 of those 3 transactions: /);
 });
 
 test("Compound V2 keeps the reason of the rows it did ask about", () => {

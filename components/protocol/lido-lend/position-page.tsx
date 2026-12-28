@@ -6,11 +6,7 @@
 
 import type { ReactNode } from "react";
 import type { useLidoLendFlows } from "@/hooks/useLidoLendFlows";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
 import { LidoLendEventCard, type LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
 import { useLidoLendReadAfter } from "@/components/protocol/lido-lend/read-after";
@@ -19,7 +15,7 @@ import { LidoLendFlowsNote, lidoLendFlowsContent } from "@/components/protocol/l
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 
-export interface LidoLendPositionPageProps extends LendingPageServed {
+export interface LidoLendPositionPageProps extends TextPageServed {
   marketId: string;
   account: string;
   /** What puts the position at risk now, and what backs no borrowing yet. */
@@ -38,6 +34,7 @@ export function LidoLendPositionPage({
   flows,
   rows,
   againstHolding,
+  liveOut,
   ...page
 }: LidoLendPositionPageProps) {
   const after = useLidoLendReadAfter(flows.timeline?.unit, rows);
@@ -50,11 +47,9 @@ export function LidoLendPositionPage({
           ? {
               ...flows,
               after,
-              explanation: (
-                <FlowsText>
-                  <LidoLendFlowsNote facts={flows.facts} />
-                </FlowsText>
-              ),
+              explanation: <LidoLendFlowsNote facts={flows.facts} />,
+              inText: "all",
+              liveOut,
               learnMore: lidoLendFlowsContent(),
               againstHolding,
             }

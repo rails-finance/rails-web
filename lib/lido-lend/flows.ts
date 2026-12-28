@@ -95,6 +95,15 @@ export function lidoLendFlowEvents(
       if (s != null && s > ZERO) settledShares.set(f.tx, s);
     }
   const out: MorphoFlowEvent[] = [];
+  // A supply row states its side alone, so each takes the other side's last
+  // balance with it: the replay reads one supply for the account.
+  const held: Record<"lend" | "vault", number | null> = { lend: 0, vault: 0 };
+  const lent = (side: "lend" | "vault", ev: MorphoFlowEvent) => {
+    const other = held[side === "lend" ? "vault" : "lend"];
+    const whole = (v: number | null) => (v == null || other == null ? null : v + other);
+    held[side] = ev.supplyAfter;
+    out.push({ ...ev, supplyBefore: whole(ev.supplyBefore), supplyAfter: whole(ev.supplyAfter) });
+  };
   for (const f of sorted) {
     const r = f.row;
     const stored = storedPrice(r, m);
@@ -142,7 +151,7 @@ export function lidoLendFlowEvents(
     if (r.side === "lend") {
       const kind = r.src === "supply" ? "supply" : r.src === "withdraw" || r.src === "settle" ? "withdraw" : null;
       if (!kind) continue;
-      out.push({
+      lent("lend", {
         ...base,
         kind,
         collAfter: null,
@@ -167,7 +176,7 @@ export function lidoLendFlowEvents(
         // A burn in a fallback exit's transaction keeps the settled shares
         // for the exit's own row.
         const keep = moved < ZERO ? settled : ZERO;
-        out.push({
+        lent("vault", {
           ...base,
           kind: moved > ZERO ? "supply" : "withdraw",
           collAfter: null,
@@ -183,7 +192,7 @@ export function lidoLendFlowEvents(
         continue;
       }
       if (r.src === "fallback_exit" && settled > ZERO) {
-        out.push({
+        lent("vault", {
           ...base,
           kind: "withdraw",
           collAfter: null,
