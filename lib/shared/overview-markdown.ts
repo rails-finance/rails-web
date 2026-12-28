@@ -119,3 +119,7 @@ export function overviewMarkdown(root: Element | null): string[] | null {
   }
   return lines;
 }
+
+/** The notes the overview's marked words open (components/shared/term.tsx), in the order met. */
+export const overviewNotes = (root: Element | null): string[] =>
+  [...(root?.querySelectorAll("[data-term]") ?? [])].map((el) => el.getAttribute("data-term")!);

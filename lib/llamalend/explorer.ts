@@ -9,7 +9,7 @@ import { isLlamalendEvent, type BaseActivityEvent } from "@/lib/shared/types/eve
 import { eventTitleWords, kindTitle, type EventTitle } from "@/lib/shared/event-title";
 import { llamalendT1Caption, llamalendT1Words } from "@/lib/llamalend/head-words";
 import { llamalendExplainerTeaser } from "@/lib/llamalend/explainer-clauses";
-import { firstSentenceText } from "@/lib/llamalend/sentence-text";
+import { firstSentenceText } from "@/lib/shared/sentence-words";
 import type { LlamalendLoanMark } from "@/lib/llamalend/event-figures";
 
 const WORDS = {

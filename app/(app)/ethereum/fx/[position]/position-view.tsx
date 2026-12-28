@@ -46,7 +46,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { Icon } from "@/components/icons/icon";
 import { positionName, positionTitle, shortPositionId } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { useFxPoolTerms, useFxPositionReads, useFxPricesAtRead } from "@/lib/fx/use-event-state";
+import { useFxHeldReads, useFxPoolTerms, useFxPositionReads, useFxPricesAtRead } from "@/lib/fx/use-event-state";
 import { currentHolder, withHolderSpans } from "@/lib/fx/holders";
 import { fxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { useFxFlows, type FxRisk } from "@/hooks/useFxFlows";
@@ -54,6 +54,7 @@ import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-r
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oracleLegAtProv, snapOraclePriceProv } from "@/lib/fx/event-provenance";
 import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
 
 // check:prov reads this (ui-jobs 874).
@@ -356,11 +357,21 @@ export default function FxPositionView({
     });
   }, [view, fxEvents, parsed]);
 
+  const held = useFxHeldReads(socializedReadsMap);
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports: PositionCardExports | null = cardView
     ? {
-        buildMarkdown: () =>
-          fxPositionToMarkdown({
+        buildMarkdown: () => {
+          const drawn = document.querySelector("[data-first-view-stack]");
+          const { origin, pathname } = window.location;
+          return fxPositionToMarkdown({
+            page: {
+              url: `${origin}${pathname}`,
+              overview: overviewMarkdown(drawn) ?? [],
+              notes: overviewNotes(drawn),
+              held,
+              blockPeers,
+            },
             view: cardView,
             anchor: settledAnchor,
             events: fxEvents,
@@ -373,7 +384,8 @@ export default function FxPositionView({
             parts: noTxParts,
             history: markdownHistoryScope(historyWindow, fxEvents),
             generatedAt: new Date(),
-          }),
+          });
+        },
         events: fxEvents,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         csvFilename: `fx-${slug}-activity.csv`,

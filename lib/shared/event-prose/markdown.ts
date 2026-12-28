@@ -12,11 +12,15 @@ export function learnMoreMarkdown(c: LearnMoreContent, linksWord: string): strin
   const paras: string[] = [c.intro];
   if (c.stepsHeading && c.steps) paras.push([c.stepsHeading, ...c.steps.map((s, i) => `${i + 1}. ${s}`)].join("\n"));
   for (const p of c.extraParagraphs ?? []) paras.push(p);
-  if (c.detailsHeading && c.details)
+  const details = [
+    ...(c.detailsHeading && c.details ? [{ heading: c.detailsHeading, details: c.details }] : []),
+    ...(c.detailGroups ?? []),
+  ];
+  for (const g of details)
     paras.push(
       [
-        c.detailsHeading,
-        ...c.details.map(
+        g.heading,
+        ...g.details.map(
           (d) =>
             `- **${d.bold}**: ${
               d.sources?.length ? `${d.text.replace(/\.$/, "")} (${d.sources.map((s) => s.label).join("; ")}).` : d.text

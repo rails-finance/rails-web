@@ -18,7 +18,7 @@ import { transmuterExplainerLines, type TransmuterEvent } from "@/lib/alchemix/t
 import { movedAmount, v2Sentence, type AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import { lineProtocolFeeStep } from "@/lib/alchemix/lines";
-import { firstSentenceText } from "@/lib/alchemix/sentence-text";
+import { firstSentenceText } from "@/lib/shared/sentence-words";
 import { alchemixEventHeading } from "@/lib/alchemix/event-label";
 
 /** What the page knows beyond the rows: the line's share ticker and its

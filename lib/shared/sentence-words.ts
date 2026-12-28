@@ -5,17 +5,13 @@
 
 import { isValidElement, type ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
-import { composeBullets, type ClauseInput } from "@/lib/shared/explainer-prose";
+import { composeBullets, splitFirstSentence, type ClauseInput } from "@/lib/shared/explainer-prose";
+import { tidyProse } from "@/lib/shared/prose-lines";
 import { formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { formatCompact, formatHeadlineAmount } from "@/lib/shared/format-compact";
 
 /** One line of prose: single spaces, none before a stop, no bullet's mark. */
-export const tidyLine = (line: string): string =>
-  line
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^[•◦›] ?/, "")
-    .replace(/ ([.,;:)])/g, "$1");
+export const tidyLine = (line: string): string => tidyProse(line.replace(/\s+/g, " ")).replace(/\n+/g, " ");
 
 interface Said {
   children?: ReactNode;
@@ -76,3 +72,8 @@ export function clauseWords(clauses: ClauseInput[], notes?: Set<string>): string
   }
   return out;
 }
+
+/** The teaser's first sentence, for the event page's browser title (rails-ops
+ *  decision 0045, "Ruled since"); null where it has none. */
+export const firstSentenceText = (teaser: ReactNode | null | undefined): string | null =>
+  (teaser != null && sentenceWords(splitFirstSentence(teaser).head)) || null;

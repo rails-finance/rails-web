@@ -42,9 +42,10 @@ import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 export const EventPageContext = createContext<EventPageShell | null>(null);
 
 /** The event's Copy for LLM build, from a family's card to the column, which
- *  renders inside the card. Null where the family has none
- *  (`ExplorerAdapter.eventMarkdown`). */
-export const EventMarkdownContext = createContext<(() => string) | null>(null);
+ *  renders inside the card. A function where the event's `.md` route serves the
+ *  text too; `copyOnly` where the card alone makes it. Null where the family has
+ *  none (`ExplorerAdapter.eventMarkdown`). */
+export const EventMarkdownContext = createContext<(() => string) | { copyOnly: () => string } | null>(null);
 
 /** The page's h1 (ui-jobs 307): the kind word and the event's main amounts, each
  *  with its token icon, as the family's contract states them. The figures
@@ -235,12 +236,14 @@ function EventPageRows({ c, close }: { c: EventPageContract; close: () => void }
 /** View as Markdown and Copy for LLM, where the family's card builds the text.
  *  Copy for LLM copies the event's Markdown route (the page's URL with `.md`),
  *  so a copy taken before the page's replay lands is the whole text; where the
- *  read fails it copies the page's build. */
+ *  read fails it copies the page's build. A `copyOnly` build is copied as it is. */
 export function EventMarkdownRows({ close }: { close: () => void }) {
   const shareHref = useEventShareHref();
-  const build = useContext(EventMarkdownContext);
+  const made = useContext(EventMarkdownContext);
   const [copied, copy] = useMenuCopied();
-  if (!build || !shareHref) return null;
+  if (!made || !shareHref) return null;
+  const copyOnly = typeof made === "object";
+  const build = copyOnly ? made.copyOnly : made;
   const href = eventMarkdownHref(shareHref);
   const read = () =>
     fetch(href, { cache: "no-store" })
@@ -248,22 +251,24 @@ export function EventMarkdownRows({ close }: { close: () => void }) {
       .catch(() => build());
   return (
     <>
-      <ToolsMenuItem
-        item="view-markdown"
-        icon={<FileText size={16} />}
-        title={W.view_markdown}
-        subtitle={W.view_markdown_hint}
-        href={href}
-        external
-        onClick={close}
-      />
+      {!copyOnly && (
+        <ToolsMenuItem
+          item="view-markdown"
+          icon={<FileText size={16} />}
+          title={W.view_markdown}
+          subtitle={W.view_markdown_hint}
+          href={href}
+          external
+          onClick={close}
+        />
+      )}
       <ToolsMenuItem
         item="copy-for-llm"
         icon={copied === "llm" ? <Check size={16} /> : <Copy size={16} />}
         title={W.copy_llm}
         subtitle={copied === "llm" ? W.copied : W.copy_llm_hint}
         copied={copied === "llm"}
-        onClick={() => copy("llm", read())}
+        onClick={() => copy("llm", copyOnly ? build() : read())}
       />
     </>
   );

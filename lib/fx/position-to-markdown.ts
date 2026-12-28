@@ -42,7 +42,20 @@ import type { FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fxBlockChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
-import { markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
+import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
+import { fxEventClauses } from "@/lib/fx/event-sentences";
+import { fxEventTitle } from "@/lib/fx/explorer";
+import type { FxHeldRead } from "@/lib/fx/use-event-state";
+import { eventTitleWords } from "@/lib/shared/event-title";
+import {
+  EXPORT_SENTENCE_EVENTS,
+  notesMarkdown,
+  sentencesMarkdown,
+  sentencesNote,
+  type ExportedEvent,
+} from "@/lib/shared/export-sentences";
+import { clauseWords } from "@/lib/shared/sentence-words";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 
 export interface FxPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -67,10 +80,26 @@ export interface FxPositionMarkdownArgs {
   /** What the position held at the event before each event, by id
    *  (lib/fx/event-before.ts), as the page's cards read it. */
   before?: ReadonlyMap<string, FxBefore | "reading">;
+  /** The page's words; absent, the export states its figures alone. */
+  page?: FxExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
 }
+
+/** What the page says and holds at the press of the copy. */
+export interface FxExportPage {
+  url: string;
+  /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts). */
+  overview: string[];
+  notes: string[];
+  /** Each row's read as the page holds it (`useFxHeldReads`). */
+  held: (ctx: FxContext, blockNumber: number, txHash: string) => FxHeldRead;
+  /** Rebalance rows sharing a block, by block. */
+  blockPeers: ReadonlyMap<number, number>;
+}
+
+type FxEvent = BaseActivityEvent & { context: { protocol: "fx"; data: FxContext } };
 
 const DUST = 1e-9;
 
@@ -109,16 +138,14 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
 
   lines.push(`# f(x) V2 position #${view.positionId} (${tokenSym} pool)`);
   lines.push("");
+  // A note that repeats a sentence of the page is left out where the page draws it.
+  const drawn = args.page?.overview.length ? args.page.overview : null;
+  const listed = events.filter(isFxEvent).slice(-MARKDOWN_EVENT_ROWS);
+  const told = args.page ? eventSentences(events.filter(isFxEvent), args.history, args.page) : null;
+  const said = told && sentencesNote(told.events.length, listed.length);
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
-      `Current state is the pool's own figure — its \`getPosition\` / \`getPositionDebtRatio\` views read ` +
-      `at a named block. That is the only valid current figure: f(x) charges funding on collateral, and rebalances, ` +
-      `redemptions, pool-wide liquidations and other positions' bad debt move the debt, all with NO transaction of the ` +
-      `owner's, so replaying the timeline below CANNOT state what this position holds now — its Σ is what the ` +
-      `transactions add up to, history only, and the difference against the pool's figure is what the pool moved, ` +
-      `named part by part. ` +
-      `UNITS: ${unitsNote}. Debt is fxUSD token units; fxUSD is not $1-pinned and is never restated as USD. ` +
-      `Everything drifts as the market and position change. Not financial advice.`,
+    `> Snapshot ${args.page ? `of [this Rails page](${args.page.url}) ` : ""}taken ${fmtUtc(generatedAt.getTime() / 1000)}.` +
+      `${said ? ` ${said}` : ""} Not financial advice.`,
   );
   lines.push("");
   lines.push(
@@ -136,7 +163,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   lines.push(
     `- **Status:** ${statusWord}${fxEndedLiquidated(view) ? ` · has been liquidated${liquidations > 1 ? ` (${liquidations}×)` : ""}` : ""}`,
   );
-  if (earlier)
+  if (earlier && !drawn)
     lines.push(
       `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
     );
@@ -146,6 +173,18 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       `- **Tick:** ${view.lastTick} — the tick its shares sat in at the last event; rebalances act on whole ticks`,
     );
   lines.push("");
+
+  if (drawn) lines.push("## Overview", "", ...drawn, "");
+  lines.push(
+    "## What the figures cover",
+    "",
+    "- What the position holds now is the pool's figure, read at the block named below. Funding is charged on collateral, " +
+      "and rebalances, redemptions, pool-wide liquidations and other positions' bad debt move the debt, all with no " +
+      "transaction of the owner's. The timeline therefore does not add up to it.",
+    `- Units: ${unitsNote}.`,
+    "- Debt is in fxUSD, which is not pinned to $1, so it has no dollar figure here.",
+    "",
+  );
 
   // ── Settled position ──
   if (settled.colls == null && settled.debts == null) {
@@ -160,6 +199,9 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   } else {
     lines.push(`## Position (the pool's figure at block ${settled.block ?? "—"})`);
     lines.push("");
+    // The page's sentence covers the last loan alone, which is the whole
+    // history where there is one.
+    const collDrift = drawn && !earlier ? null : collateralMovedLine(moved, colSym);
     const empty = (settled.colls ?? 0) <= 0 && (settled.debts ?? 0) <= 0;
     if (empty) {
       // Nothing left to value: pricing a zero balance would be noise, and the
@@ -167,7 +209,6 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       lines.push(
         `- Both legs settle to **zero** — the position is ${fxEndedLiquidated(view) ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
       );
-      const collDrift = collateralMovedLine(moved, colSym);
       if (collDrift) lines.push(collDrift);
     } else {
       if (settled.colls != null) {
@@ -182,7 +223,6 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
         lines.push(
           `- **Collateral:** ${amt(settled.colls)} ${colSym}${valued} — ${rateDiffers ? `normalized units, not the ${tokenSym} deposited` : `normalized to 18dp (the ${tokenSym} deposited is ${pool.tokenDecimals}dp)`}`,
         );
-        const collDrift = collateralMovedLine(moved, colSym);
         if (collDrift) lines.push(collDrift);
       }
       if (settled.debts != null) {
@@ -193,11 +233,10 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
         );
       }
     }
-    if (!empty && settled.debtRatio != null && (settled.debts ?? 0) > 0) {
+    if (!drawn && !empty && settled.debtRatio != null && (settled.debts ?? 0) > 0) {
       lines.push(
         `- **LTV:** ${num(settled.debtRatio * 100, 1)}% — the pool's OWN \`getPositionDebtRatio\`, the same math its ` +
-          `liquidation path runs. It is judged at the oracle's ANCHOR price, a different leg from the MIN price the USD ` +
-          `figure above uses, so the two are not two views of one number.`,
+          `liquidation path runs. It is judged at the oracle's ANCHOR price, the price the collateral's dollars above use.`,
       );
     }
     lines.push("");
@@ -239,10 +278,38 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     lines.push("");
   }
 
+  if (told) lines.push(...sentencesMarkdown(told.events), ...notesMarkdown(told.notes, TERM_NOTES));
   lines.push(
     ...timelineTable(events.filter(isFxEvent), colSym, tokenSym, rateDiffers, args.history, reads, args.before),
   );
   return lines.join("\n");
+}
+
+/** The newest events in the page's sentences, as the page holds their reads, and the notes their marked
+ *  words and the overview's open. */
+function eventSentences(
+  events: FxEvent[],
+  history: MarkdownHistoryScope | undefined,
+  { held, blockPeers, notes: marked }: FxExportPage,
+): { events: ExportedEvent[]; notes: Set<string> } {
+  const { rows, firstIndex } = markdownTimelineSlice(events, history, { unit: "row" });
+  const from = Math.max(0, rows.length - EXPORT_SENTENCE_EVENTS);
+  const notes = new Set(marked);
+  return {
+    notes,
+    events: rows.slice(from).map((e, i) => {
+      const ctx = e.context.data;
+      const read = held(ctx, e.blockNumber, e.txHash);
+      const row = { ctx, txHash: e.txHash, blockNumber: e.blockNumber, blockPeers: blockPeers.get(e.blockNumber) };
+      return {
+        n: history?.numbers?.get(e.id) ?? firstIndex + from + i,
+        timestamp: e.timestamp,
+        title: eventTitleWords(fxEventTitle(e)),
+        sentences: clauseWords(fxEventClauses(row, read), notes),
+        notLoaded: !read.settled,
+      };
+    }),
+  };
 }
 
 /** The debt's lines: what the transactions add up to, the pool's own
