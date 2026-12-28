@@ -162,6 +162,12 @@ const MOVED = {
     fixture: "/ethereum/maple/0xf3047ca30c50406d0ee3aaebc2d0ccc949369148?fixture=position",
     tabs: [],
   },
+  "ethereum/pwn/[wallet]": {
+    file: "components/protocol/pwn/position-page.tsx",
+    component: "PwnPositionPage",
+    fixture: "/ethereum/pwn/0x6e54a4f2a9f4d6f43be903e1c0805f0943343784?fixture=position",
+    tabs: ["Overview", "Risk and limits"],
+  },
   "ethereum/lido/[wallet]": {
     file: "components/protocol/lido/position-page.tsx",
     component: "LidoPositionPage",
@@ -208,7 +214,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
-  "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",

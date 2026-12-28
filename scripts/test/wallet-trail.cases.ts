@@ -194,12 +194,12 @@ export const WALLET_TRAIL_CASES = {
     eventId: "supply:0xabc:1",
     owner: { wallet: TRAIL_WALLET, position: { market: "Prime" } },
   },
-  "event-loan": {
-    session: "pwn",
-    pathname: `/ethereum/pwn/${TRAIL_WALLET}/event/a`,
-    search: "loan=20&order=asc",
+  "event-market": {
+    session: "seamless",
+    pathname: `/base/seamless/${TRAIL_WALLET}/event/a`,
+    search: "market=core&order=asc",
     eventId: "a",
-    owner: { wallet: TRAIL_WALLET, position: { market: "Loan 20" } },
+    owner: { wallet: TRAIL_WALLET, chain: 8453, position: { market: "Core" } },
   },
   "event-one-market": {
     session: "seamless",
@@ -214,8 +214,8 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: TRAIL_WALLET, position: { market: "yvUSDC", noun: "Holding" } },
   },
   "event-reading": {
-    session: "pwn",
-    pathname: `/ethereum/pwn/${TRAIL_WALLET}/event/a`,
+    session: "yearn",
+    pathname: `/ethereum/yearn/vaults/0x1/${TRAIL_WALLET}/event/a`,
     eventId: "a",
     owner: { wallet: TRAIL_WALLET, position: "reading" },
   },

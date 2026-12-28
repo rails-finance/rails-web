@@ -308,8 +308,8 @@ test("an event page's heading names its position from the page's own read, linke
       "WETH · Trove 224125…27592241250000…00002759",
       `/base/basedollar/weth/${TROVE}`,
     ]);
-    // The loan is kept, the list's order is not.
-    assert.deepEqual((await heading("event-loan")).out, ["Loan 20", `/ethereum/pwn/${W}?loan=20`]);
+    // The market is kept, the list's order is not.
+    assert.deepEqual((await heading("event-market")).out, ["Core", `/base/seamless/${W}?market=core`]);
     // An event's address that opens the position's page has the position's heading.
     assert.equal((await heading("event-aave")).out, null);
     assert.deepEqual((await heading("event-one-market")).out, ["Base", `/base/seamless/${W}`]);

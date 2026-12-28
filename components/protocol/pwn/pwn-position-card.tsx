@@ -67,7 +67,6 @@ import { shortAddress, shortTokenId } from "@/lib/pwn/asset-catalog";
 import { pwnPositionContent } from "@/lib/pwn/position-content";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
 import type { PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
-import { PwnMenuRows } from "./pwn-menu-rows";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 import type { PanelRowBreakdown } from "@/components/shared/stat-breakdown";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -135,7 +134,7 @@ function FungibleAmount({ asset, value, iconSize }: { asset: PwnAsset; value: nu
 
 /** A panel figure in the loan's credit token: compact, its 16 px icon in
  *  place of the ticker, traced to `prov`. */
-function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; prov: Provenance }) {
+export function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; prov: Provenance }) {
   return (
     <TokenFigure symbol={asset.symbol} address={asset.address} figure={`${formatExact(value)} ${asset.symbol}`}>
       <Prov info={prov}>{formatCompact(value)}</Prov>
@@ -149,7 +148,7 @@ function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; 
  *  styled like a token symbol (the panel's Collateral kind row says what kind
  *  of thing it is). Inline: the headline or the panel row around it sets the
  *  type. Wrapped in its provenance when one is supplied. */
-function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: Provenance; iconSize?: number }) {
+export function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: Provenance; iconSize?: number }) {
   const isNft = asset.category === "ERC721" || asset.category === "ERC1155";
   const inner =
     isNft && asset.tokenId != null ? (
@@ -224,7 +223,7 @@ function bundleBreakdown(assets: PwnBundleAsset[], bundleId: string, atBlock?: n
 /** The closed card's collateral note, under its figure: what the bundle
  *  wrapped, once the chain overlay supplied it; else the ERC category for an
  *  unnamed NFT contract (whose value line is a bare address identifier). */
-function collateralNote(v: PwnPositionView): ReactNode {
+export function collateralNote(v: PwnPositionView): ReactNode {
   const c = v.collateral;
   if (!c) return undefined;
   if (v.bundleContents && v.bundleContents.length > 0 && c.tokenId != null) {
@@ -357,7 +356,7 @@ export function loanCostProv(v: PwnPositionView, cost: PwnLoanCost): Provenance 
 }
 
 /** The cost as a figure, traced by loanCostProv. */
-function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost }) {
+export function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost }) {
   const c = v.credit!;
   return (
     <Prov info={loanCostProv(v, cost)}>
@@ -377,7 +376,7 @@ function RateText({ text }: { text: string }) {
 }
 
 /** The interest and its rate as panel rows, where the card is open. */
-function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
+export function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
   const sym = v.credit?.symbol ?? "";
   if (cost.shape === "fixed") {
     const rows: PositionPanelRow[] = [
@@ -429,13 +428,12 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
               <PanelFigure>{formatCompact(cost.interest)}</PanelFigure> {sym}
             </>
           )}
-          {cost.basis === "paid" ? " to the repayment" : " counted to the deadline"}
         </>
       ),
     },
     {
       id: "rate",
-      label: "Accrues",
+      label: "Rate",
       tip: "The yearly rate in the loan's terms, read from the PWN contract at creation.",
       value: (
         <Prov info={positionAprProv(v.version)}>
@@ -589,12 +587,6 @@ export function pwnCardSlots({
 
   const common = { identity, tag, counters: loanCounters(v, detail), name };
   const menu = {
-    leading: () => (
-      <PwnMenuRows
-        loanId={v.loanId}
-        pagePath={`/ethereum/pwn/${viewer ?? v.borrower ?? v.lender ?? ""}?loan=${encodeURIComponent(v.loanId)}`}
-      />
-    ),
     exports: exports ?? undefined,
   };
   const learnMore = pwnPositionContent({

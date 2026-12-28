@@ -24,6 +24,7 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/lido/[wallet]",
   "ethereum/maple/[wallet]",
   "ethereum/liquity-v1/[wallet]",
+  "ethereum/pwn/[wallet]",
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]",
   "ethereum/llamalend/[controller]/[user]",
   "ethereum/makerdao/[vault]",

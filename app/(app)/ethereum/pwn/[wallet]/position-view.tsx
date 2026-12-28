@@ -11,9 +11,7 @@
 // borrower) to several loans; those are separate positions, each its own card on
 // the /pwn listing. Everything replayed from the PWN events.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -29,38 +27,37 @@ import {
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
-import { positionNounOne } from "@/lib/shared/protocols";
+import { POSITION_NOUN, positionNounOne } from "@/lib/shared/protocols";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
 import type { PwnPositionSummary } from "@/lib/sources/api/pwn-positions";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+import { PwnPositionPage } from "@/components/protocol/pwn/position-page";
+import { PwnFirstView } from "@/components/protocol/pwn/pwn-first-view";
+import { PWN_FIRST_VIEW } from "@/lib/pwn/first-view-words";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import { DetailMenu } from "@/components/shared/position-card";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { pwnExports } from "@/components/protocol/pwn/pwn-export-menu";
-import { PwnEventCard } from "@/components/protocol/pwn/pwn-event-card";
-import { loanCostProv, PwnPositionCard, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
+import { loanCostProv, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
 import { PwnPositionExplanation } from "@/components/protocol/pwn/pwn-position-explanation";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { PwnFlowsNote, pwnFlowsContent } from "@/components/protocol/pwn/pwn-flows-note";
 import { usePwnFlows } from "@/hooks/usePwnFlows";
 import { accrueTo, isAccruing, loanCost, loanDeadlineAt, loanDueAt, pwnLoanState } from "@/lib/pwn/economics";
-import { PwnDeadlinePassedRow, PwnLoanTenure } from "@/components/protocol/pwn/pwn-loan-clock";
+import { PwnDeadlinePassedRow } from "@/components/protocol/pwn/pwn-loan-clock";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { positionCollateralProv } from "@/lib/pwn/event-provenance";
 import { fetchPwnCollateralTransfers } from "@/lib/api/fetch-pwn-collateral-transfer";
 import type { PwnCollateralReturn, PwnContext } from "@/lib/shared/types/event-shape";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { pwnExplorer } from "@/lib/pwn/explorer";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PwnPositionCard, LifetimeFlowsPanel and the timeline's cards and rows), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PwnFirstView and PwnPositionPage), which hold the receipts scopes";
 
 interface PwnLoanViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -80,6 +77,8 @@ interface PwnLoanViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** Unix seconds a fixture's answers were read at: the page's now. */
+  readAt?: number;
 }
 
 export default function PwnLoanView({
@@ -90,10 +89,13 @@ export default function PwnLoanView({
   initialCutoffBlock,
   initialOpening,
   initialPositionsFailed = false,
+  readAt,
 }: PwnLoanViewProps) {
-  // The event route draws the sub-nav and the timeline alone: the card in page
-  // mode beside the shared side column (ui-jobs 236, 307).
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  // The event the address opened the page at: its loan is the one shown where
+  // the address names none.
+  const params = useParams<{ eventId?: string }>();
+  const [landed] = useState(() => (params?.eventId ? decodeEventId(params.eventId) : null));
+  const fixture = usePageFixture() != null;
   // Seeded by leg. The timeline is keyed on its events; the roster on the
   // timeline too, since a wallet with none is a real answer the server can seed
   // (`initialSummaries` empty), unless the server's positions read failed
@@ -208,7 +210,7 @@ export default function PwnLoanView({
     };
   }, [wallet, tailTry]);
 
-  const { opening, window: historyWindow } = useOpeningBalance({
+  const { window: historyWindow } = useOpeningBalance({
     cutoffBlock,
     initial: initialOpening,
     path: "/api/pwn/timeline/summary",
@@ -217,11 +219,13 @@ export default function PwnLoanView({
 
   // Which loan this page shows: the ?loan= id if it resolves, else the wallet's
   // most recently created loan. Old links without ?loan land on the latest.
+  const landedEvent = landed ? events.find((e) => e.id === landed) : undefined;
+  const asked = loanParam ?? (landedEvent && isPwnEvent(landedEvent) ? landedEvent.context.data.loanId : null);
   const selected =
-    (loanParam ? summaries.find((s) => s.loanId === loanParam) : undefined) ??
+    (asked ? summaries.find((s) => s.loanId === asked) : undefined) ??
     [...summaries].sort((a, b) => (b.createdBlock ?? 0) - (a.createdBlock ?? 0))[0];
-  // Until the roster answers, the ?loan= id slices the rows on its own.
-  const selectedLoanId = selected?.loanId ?? (positionsLeg !== "ready" ? (loanParam ?? null) : null);
+  // Until the roster answers, the loan asked for slices the rows on its own.
+  const selectedLoanId = selected?.loanId ?? (positionsLeg !== "ready" ? asked : null);
 
   // Bundle collateral overlay: when the collateral is the PWN Token Bundler's
   // ERC-1155, resolve what the bundle wrapped — the bundler's own
@@ -237,7 +241,7 @@ export default function PwnLoanView({
       : null;
   const [bundle, setBundle] = useState<{ key: string; assets: PwnBundleAsset[] } | null>(null);
   useEffect(() => {
-    if (!bundleKey) return;
+    if (!bundleKey || fixture) return;
     const [bundleId, block] = bundleKey.split("@");
     let cancelled = false;
     fetchPwnBundleContents({ bundleId, block: Number(block) })
@@ -248,7 +252,7 @@ export default function PwnLoanView({
     return () => {
       cancelled = true;
     };
-  }, [bundleKey]);
+  }, [bundleKey, fixture]);
 
   // Collateral reused from an earlier loan's default: the same NFT (or bundle)
   // the lender claimed on a previous loan among this wallet's, posted again by
@@ -290,7 +294,7 @@ export default function PwnLoanView({
     value: PwnCollateralReturn | "unknown";
   } | null>(null);
   useEffect(() => {
-    if (!returnKey) return;
+    if (!returnKey || fixture) return;
     const [asset, category, id, lender, borrower, fromBlock, toBlock, priorLoanId] = returnKey.split("|");
     let cancelled = false;
     fetchPwnCollateralTransfers({
@@ -313,7 +317,7 @@ export default function PwnLoanView({
     return () => {
       cancelled = true;
     };
-  }, [returnKey]);
+  }, [returnKey, fixture]);
 
   // Slice the timeline to the selected loan so each loan shows only its own
   // events; the export serializer wants them oldest-first.
@@ -367,10 +371,8 @@ export default function PwnLoanView({
   const returned = collateralReturn && collateralReturn.key === returnKey ? collateralReturn.value : undefined;
   // Where the loan stands by the clock: past its deadline with no repayment or
   // claim it has defaulted, though the index still calls it open.
-  const loanState = view ? pwnLoanState(view) : null;
+  const loanState = view ? pwnLoanState(view, readAt) : null;
   const unclaimed = loanState === "unclaimed";
-  // The loan's rows run from its creation to its close (or to now); the
-  // header states that span against the term the loan was struck for.
   // A repaid loan ran to its repayment (the note holder may claim much later);
   // a defaulted one to the lender's claim.
   const closedAt =
@@ -418,16 +420,6 @@ export default function PwnLoanView({
       })(),
     [wallet, selectedLoanId],
   );
-  // The tx-sibling seam: each card reaches its same-tx peers so a minted / burned
-  // custody card can cross-reference the economic event it accompanies.
-  const siblingsByTx = groupEventsByTx(pwnEvents);
-  // Each loan's creation: the deadline its repayment or claim stands under.
-  const creationByLoan = useMemo(() => {
-    const m = new Map<string, (typeof pwnEvents)[number]>();
-    for (const e of pwnEvents)
-      if (e.context.data.eventType === "created") m.set(`${e.context.data.version}:${e.context.data.loanId}`, e);
-    return m;
-  }, [pwnEvents]);
   const tl = useTimelineEvents(pwnEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `pwn-${wallet}-${selectedLoanId ?? "all"}`,
@@ -443,8 +435,8 @@ export default function PwnLoanView({
     wholeEvents: historyWindow.state === "whole" ? loanEvents : null,
     fetchAll: fetchAllHistory,
     view,
+    now: readAt,
   });
-  const flowFocus = flows.read !== "failed" ? flows.focus : null;
 
   // The top row's price dropdown: the selected loan's two sides, named, with
   // no figure beside either. PWN has no oracle at all — the borrower and the
@@ -493,190 +485,136 @@ export default function PwnLoanView({
       })
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flowFocus}>
-      <div className="py-8 space-y-6">
-        {/* showStamp={false}: PWN has no chain overlay — a recency stamp would
-          assert a freshness the page doesn't have. */}
-        <DetailTopRow
-          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-          session="pwn"
-          wallet={wallet}
-          owner={{
-            wallet,
-            // The side the page reads the loan from.
-            prefix:
-              view && (wallet === view.lender || wallet === view.borrower) ? (
-                <span className="text-rb-500">{wallet === view.lender ? "Lender" : "Borrower"}</span>
-              ) : undefined,
-            position: view ? { noun: positionNounOne("pwn"), id: view.loanId } : loading ? "reading" : null,
-          }}
-          showStamp={false}
-          // The card's ⋮ carries the menu; an event page draws no Tools.
-          tools={false}
-          assets={stripAssets}
-          priceReason={ORACLE_USD_REASON.pwn}
-          closed={view != null && view.status !== "open"}
-        ></DetailTopRow>
+  const noun = POSITION_NOUN.pwn;
+  const named = view ? { noun: positionNounOne("pwn"), id: view.loanId } : null;
+  const closed = (view != null && view.status !== "open") || unclaimed;
+  const retry = () => setTailTry((n) => n + 1);
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="pwn"
+      wallet={wallet}
+      owner={{
+        wallet,
+        // The side the page reads the loan from.
+        prefix:
+          view && (wallet === view.lender || wallet === view.borrower) ? (
+            <span className="text-rb-500">{wallet === view.lender ? "Lender" : "Borrower"}</span>
+          ) : undefined,
+        position: named ?? (loading ? "reading" : null),
+      }}
+      assets={stripAssets}
+      priceReason={ORACLE_USD_REASON.pwn}
+      closed={view != null && view.status !== "open"}
+      tools={false}
+      showPrices={false}
+      showStamp={false}
+    />
+  );
+  // A page with no loan to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
+  if (loading) return bare(<PositionLoading />);
+  if (!view && positionsLeg === "ready")
+    return bare(
+      tailFailed ? (
+        <IndexNotice onRetry={retry} />
+      ) : (
+        <div className="text-sm text-rb-500">No loan captured for this wallet.</div>
+      ),
+    );
 
-        {loading ? (
-          <DetailBodySkeleton />
-        ) : !view && positionsLeg === "ready" ? (
-          // A positions read that answered with no loan, or a timeline that
-          // did not answer; while the positions leg is read or failed, the
-          // timeline stands beside the card slot.
-          tailFailed ? (
-            <IndexNotice onRetry={() => setTailTry((n) => n + 1)} />
-          ) : (
-            <div className="text-sm text-rb-500">No loan captured for this wallet.</div>
-          )
+  const identityText = () => positionTitle("PWN", named ?? { noun, id: wallet });
+  const name = positionName(named ?? { noun, id: wallet }).text;
+  return (
+    <PwnPositionPage
+      wallet={wallet}
+      heading={topRow}
+      overview={
+        view && loanState ? (
+          <PwnFirstView
+            v={view}
+            viewer={wallet}
+            closedAt={closedAt}
+            collected={loanEvents.length > 0 ? loanEvents.some((e) => e.context.data.eventType === "claimed") : null}
+            now={readAt}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <FirstViewMenuRows
+                      noun={noun}
+                      status={{ key: loanState, word: PWN_FIRST_VIEW.status[loanState], tone: STATUS_TONE[loanState] }}
+                      wallet={wallet}
+                      id={{ full: view.loanId, short: `#${view.loanId}` }}
+                      pagePath={`/ethereum/pwn/${wallet}?loan=${encodeURIComponent(view.loanId)}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
         ) : (
-          <>
-            {!onEventPage && !view && (
-              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-            )}
-            {!onEventPage && view && (
-              <>
-                <PwnPositionCard
-                  v={view}
-                  viewer={wallet}
-                  surface="detail"
-                  exports={exports}
-                  explanation={<PwnPositionExplanation v={view} wallet={wallet} />}
-                />
-                {/* Lifetime flows: the bars and the line over the loan's replay
-                (lib/pwn/flows.ts), the collateral in its token and the debt in
-                the credit token, in place of the tower (TO-DO-ui-jobs 206). */}
-                <LifetimeFlowsPanel
-                  againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
-                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                  read={flows.read}
-                  unread={flows.unread}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <PwnFlowsNote
-                        facts={flows.facts}
-                        collSymbol={view.collateral?.symbol ?? "the collateral"}
-                        collLabel={
-                          view.collateral?.tokenId != null && view.collateral.category !== "ERC20"
-                            ? `#${shortTokenId(view.collateral.tokenId)}`
-                            : null
+          <PositionsLegSlot status={positionsLeg} onRetry={retry} />
+        )
+      }
+      explanation={view && <PwnPositionExplanation v={view} wallet={wallet} />}
+      view={view}
+      events={pwnEvents}
+      flows={flows}
+      tl={tl}
+      // A loan past its deadline is not live: no pulsing tip.
+      closed={closed}
+      retryHistory={tailFailed ? retry : undefined}
+      liveWindow={
+        view && unclaimed && deadline != null
+          ? () => (
+              <PwnDeadlinePassedRow
+                deadline={deadline}
+                extended={view.extendedDueAt != null && view.extendedDueAt !== loanDueAt(view)}
+                dueKind={view.dueKind}
+                loanId={view.loanId}
+                version={view.version}
+                now={readAt}
+                owed={
+                  cost && view.credit
+                    ? { amount: cost.total, symbol: view.credit.symbol, prov: loanCostProv(view, cost) }
+                    : null
+                }
+                collateral={
+                  view.collateral
+                    ? view.collateral.tokenId != null && view.collateral.category !== "ERC20"
+                      ? {
+                          name: `${view.collateral.symbol} #${shortTokenId(view.collateral.tokenId)}`,
+                          prov: positionCollateralProv(view.collateral.symbol, view.version),
                         }
-                        creditSymbol={view.credit?.symbol ?? "the credit token"}
-                        apr={isAccruing(view) ? view.accruingInterestApr : null}
-                        role={wallet === view.lender ? "lender" : wallet === view.borrower ? "borrower" : null}
-                      />
-                    </div>
-                  }
-                  learnMore={pwnFlowsContent()}
-                />
-              </>
-            )}
-            <ChainTruthTimeline
-              loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
-              retryHistory={tailFailed ? () => setTailTry((n) => n + 1) : undefined}
-              csvExportCeiling={INDEX_ROW_CEILING}
-              // Matches `PwnEventCard`'s own `persistKey={`pwn:${event.id}`}` —
-              // lets pinned mode (the per-event share route) force a landed
-              // card's detail panel open on its first mount.
-              persistKeyPrefix="pwn"
-              eventPage={(slot) =>
-                pwnExplorer.eventPage({
-                  ...slot,
-                  // Without the loan's row, the loan the event names.
-                  loanId: view?.loanId ?? (isPwnEvent(slot.event) ? slot.event.context.data.loanId : ""),
-                  wallet,
-                  lender: view?.lender ?? null,
-                  borrower: view?.borrower ?? null,
-                })
-              }
-              // A loan past its deadline is not live: no pulsing tip.
-              closed={(view != null && view.status !== "open") || unclaimed}
-              tl={tl}
-              liveWindow={
-                view && unclaimed && deadline != null
-                  ? () => (
-                      <PwnDeadlinePassedRow
-                        deadline={deadline}
-                        extended={view.extendedDueAt != null && view.extendedDueAt !== loanDueAt(view)}
-                        dueKind={view.dueKind}
-                        loanId={view.loanId}
-                        version={view.version}
-                        owed={
-                          cost && view.credit
-                            ? { amount: cost.total, symbol: view.credit.symbol, prov: loanCostProv(view, cost) }
-                            : null
+                      : {
+                          amount: view.collateral.amount,
+                          symbol: view.collateral.symbol,
+                          prov: positionCollateralProv(view.collateral.symbol, view.version),
                         }
-                        collateral={
-                          view.collateral
-                            ? view.collateral.tokenId != null && view.collateral.category !== "ERC20"
-                              ? {
-                                  name: `${view.collateral.symbol} #${shortTokenId(view.collateral.tokenId)}`,
-                                  prov: positionCollateralProv(view.collateral.symbol, view.version),
-                                }
-                              : {
-                                  amount: view.collateral.amount,
-                                  symbol: view.collateral.symbol,
-                                  prov: positionCollateralProv(view.collateral.symbol, view.version),
-                                }
-                            : null
-                        }
-                      />
-                    )
-                  : undefined
-              }
-              // Tenure-first header (the V4 spoke treatment): when this LOAN
-              // actually opened, not when the wallet's window does — `firstAt`
-              // only overrides the tenure toward an EARLIER timestamp, so on the
-              // no-op path (every real PWN wallet today) this is inert.
-              toolbarLeading={
-                loanState !== "running" &&
-                lifetimeFiguresKnown(historyWindow) &&
-                view != null &&
-                view.createdAt != null &&
-                loanEvents.length > 0 ? (
-                  <PwnLoanTenure
-                    state={loanState!}
-                    createdAt={view.createdAt}
-                    deadline={deadline}
-                    closedAt={closedAt}
-                    lastAt={loanEvents[loanEvents.length - 1].timestamp}
-                    fallback={
-                      <TimelineActivityHeader
-                        events={pwnEvents}
-                        closed={view.status !== "open"}
-                        firstAt={opening?.firstTimestamp}
-                      />
-                    }
-                  />
-                ) : (
-                  <TimelineActivityHeader
-                    events={pwnEvents}
-                    closed={view != null && view.status !== "open"}
-                    firstAt={opening?.firstTimestamp}
-                    tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                  />
-                )
-              }
-              renderCard={(event, meta) =>
-                isPwnEvent(event) ? (
-                  <PwnEventCard
-                    event={event}
-                    creation={creationByLoan.get(`${event.context.data.version}:${event.context.data.loanId}`)}
-                    eventNumber={meta.eventNumber}
-                    isLast={meta.isLast}
-                    siblings={siblingsByTx.get(event.txHash) ?? [event]}
-                  />
-                ) : null
-              }
-            />
-            <ProvInspectorLayer />
-          </>
-        )}
-      </div>
-    </FlowFocusContext.Provider>
+                    : null
+                }
+              />
+            )
+          : undefined
+      }
+    />
   );
 }
+
+const STATUS_TONE = { running: "live", unclaimed: "danger", repaid: "muted", defaulted: "danger" } as const;
 
 /** What each of the loan's transactions did, oldest first: "the creation,
  *  which also minted the note", "4 extensions", "the repayment", "the note
