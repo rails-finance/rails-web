@@ -35,3 +35,14 @@ for (const [family, mark] of [
   test(`${family}: open and ended draw ${mark}.png`, () => {
     assert.deepEqual(got[family], { open: [mark], closed: [mark] });
   });
+
+for (const [what, mark] of [
+  ["zeroAddress", "eth"],
+  ["wrapped", "weth"],
+  ["v1Deposit", "eth"],
+  ["v1Stake", "eth"],
+  ["cEth", "eth"],
+])
+  test(`${what}: an event's figures draw ${mark}.png`, () => {
+    assert.deepEqual(got[what], [mark]);
+  });

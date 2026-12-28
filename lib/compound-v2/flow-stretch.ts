@@ -3,6 +3,7 @@
 // Figures need the events round it and not the history before them
 // (lib/shared/ctoken-flows.ts `CTokenOpening`). Pure.
 
+import { NATIVE } from "@/lib/shared/asset-roster";
 import type { CTokenFlowRow, CTokenOpening, CTokenRead } from "@/lib/shared/ctoken-flows";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { compoundV2FlowRows } from "@/lib/compound-v2/flows";
@@ -58,7 +59,7 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
       ([market, supply, supplyIndex, debt, debtIndex, price, block, supplyTs, debtTs, parts, own]) => ({
         market,
         symbol: symbolOf(market),
-        underlying: COMPOUND_V2_MARKET_BY_KEY[market]?.underlying ?? null,
+        underlying: COMPOUND_V2_MARKET_BY_KEY[market] ? (COMPOUND_V2_MARKET_BY_KEY[market].underlying ?? NATIVE) : null,
         supply,
         supplyIndex,
         supplyTs,
