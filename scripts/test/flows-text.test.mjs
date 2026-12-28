@@ -802,8 +802,42 @@ test("Polaris: each side in its token, with what has built up since the last eve
   assert.match(polarisText("unread"), /was not read, so what has built up since the last event is not counted\./);
   // A debt under zero is not minted until the next event.
   assert.doesNotMatch(polarisText("owed"), /minted|\bowed/);
-  assert.match(polarisText("owed"), /debt is below zero: its next event mints the 25\.0 USDp over to its holder\./);
+  assert.match(polarisText("owed"), /debt is below zero: its next event mints 25\.0 USDp to its holder\./);
   assert.doesNotMatch(polarisText("sample"), /below zero/);
   for (const n of ["sample", "gold", "settled", "repaid", "liquidated", "unread", "owed"])
     assert.doesNotMatch(polarisText(n), /unexplained/, n);
+});
+
+test("an amount under 0.000001 is said as that, and its tip has every digit", () => {
+  const facts = {
+    sums: { [PF.deposited]: 2, [PF.reward]: 2.32e-9, [PF.borrowed]: 100 },
+    now: { collateral: 2.00000000232, debt: -4e-8 },
+    pricing: { row: 1, nearest: 0, today: 0, none: 0 },
+  };
+  const markup = renderToStaticMarkup(h(PolarisFlowsNote, { facts, stable: "USDp" }));
+  assert.match(text(h(PolarisFlowsNote, { facts, stable: "USDp" })), /earned under 0\.000001 pETH of rewards/);
+  assert.match(text(h(PolarisFlowsNote, { facts, stable: "USDp" })), /mints under 0\.000001 USDp to its holder/);
+  assert.match(markup, /aria-label="0\.00000000232 pETH"/);
+  assert.match(markup, /aria-label="0\.00000004 USDp"/);
+  // At the floor, and in a figure with a receipt.
+  const at = renderToStaticMarkup(
+    h(TokenFlowsBullets, {
+      sums: { a: 1e-6, b: 9e-7 },
+      sides: [
+        {
+          into: [
+            ["a", "supplied {}"],
+            ["b", "earned {}"],
+          ],
+          out: [],
+          word: "held",
+          symbol: "WETH",
+          receipts: { b: { kind: "derived", summary: "s" } },
+        },
+      ],
+    }),
+  );
+  assert.match(at, /0\.000001 WETH/);
+  assert.match(at, /under 0\.000001 WETH/);
+  assert.doesNotMatch(at, /aria-label="0\.0000009 WETH"|e-7/);
 });

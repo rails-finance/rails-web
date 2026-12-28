@@ -2,7 +2,7 @@
 // one DepositOperation (or one transfer of the deposit NFT) and the sentences
 // its Explanation states, from the row's fields.
 
-import { exactUnits, big } from "./sp-loan-math";
+import { sentenceUnits, big } from "./sp-loan-math";
 import type { PolarisDepositEventRow } from "@/lib/sources/api/polaris-sp-loans";
 
 const ZERO = BigInt(0);
@@ -27,7 +27,7 @@ export function spActNoun(r: PolarisDepositEventRow | null): string {
   return label === "Claimed" ? "claim" : label.startsWith("Withdrew") ? "withdrawal" : "deposit";
 }
 
-const amt = (v: bigint, symbol: string) => `${exactUnits(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${sentenceUnits(v)} ${symbol}`;
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
