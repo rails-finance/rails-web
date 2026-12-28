@@ -25,7 +25,7 @@ import { formatDate } from "@/lib/date";
 import { balChain } from "@/lib/balancer/chains";
 import { BPT } from "@/lib/balancer/explorer";
 import { units } from "@/lib/balancer/position";
-import { balSent, balTotals, type BalEvent, type BalGrowth } from "@/lib/balancer/position-events";
+import { balSent, balTotals, tailUnreadWords, type BalEvent, type BalGrowth } from "@/lib/balancer/position-events";
 import {
   balEventProv,
   cardProv,
@@ -195,7 +195,8 @@ export function BalancerFirstView({
             ...(whole
               ? {
                   value: <Prov info={balEventProv("bpt", first, c)}>{formatDate(first.time)}</Prov>,
-                  under: CARD_WORDS.byTransferSub,
+                  // An add above the index's reach may not be in the list.
+                  ...(r.tail?.unread ? {} : { under: CARD_WORDS.byTransferSub }),
                 }
               : { value: "—", unavailable: true as const, under: W.older }),
           },
@@ -222,11 +223,12 @@ export function BalancerFirstView({
 
   const where = `${LABEL}'s ${p.symbol} pool`;
   const { unplaced } = c;
+  const tail = r.tail?.unread && r.transfers ? tailUnreadWords(r.transfers.throughBlock) : null;
   const left = unplaced && <Unplaced u={unplaced} c={c} />;
   const sent = open ? null : balSent(events);
   const summary = unread ? (
     <>
-      {W.unread(where)} {left}
+      {W.unread(where)} {left} {tail}
     </>
   ) : never ? (
     <>This wallet has never held BPT, the shares of {where}.</>
@@ -254,6 +256,7 @@ export function BalancerFirstView({
           . {W.sentOn}
         </span>
       )}
+      {tail && <> {tail}</>}
     </>
   ) : (
     <>
@@ -261,6 +264,7 @@ export function BalancerFirstView({
       {split && ` It has ${num(split.staked.shares)} ${BPT} of that staked in the pool's gauge.`}{" "}
       {p.paused && !p.recoveryMode ? W.paused : p.recoveryMode ? W.recovery : W.withdraw}
       {left && <> {left}</>}
+      {tail && <> {tail}</>}
     </>
   );
 

@@ -76,7 +76,7 @@ export function BalancerPosition({
 }) {
   const p = useMemo(() => balPosition(r), [r]);
   const history = useMemo(() => balHistory(r), [r]);
-  const c = useMemo(() => ({ p, r, unplaced: history.unplaced }), [p, r, history]);
+  const c = useMemo(() => ({ p, r, unplaced: history.unplaced, unsettled: history.unsettled }), [p, r, history]);
   const { events } = history;
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   // Oldest first: two events of one block keep the order they come in here.

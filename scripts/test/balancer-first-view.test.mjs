@@ -141,3 +141,28 @@ test("BPT that left a gauge after the record's last block is not read, and is no
   has("leftGauge", "this wallet holds is not read yet.");
   has("leftGauge", "22.5 BPT left the wallet after that");
 });
+
+const NEWEST = "Rails could not read what this wallet added or removed after block 26,099,990. Try again in a minute.";
+
+test("with the newest adds and removes unread, a wallet with no BPT is not called closed unless its record ends at none", () => {
+  for (const state of ["tailLeft", "tailCut", "tailNone"]) {
+    has(state, "this wallet holds is not read yet.");
+    has(state, NEWEST);
+    assert.match(got[state].view, /BPT held.*?— not read/, state);
+    for (const words of ["Closed", "Never held", "holds no BPT", "staked or sent on"]) lacks(state, words);
+    assert.doesNotMatch(got[state].explained, /holds no BPT/);
+    assert.ok(got[state].explained.includes(NEWEST), state);
+    assert.deepEqual(got[state].table, ["The pool"]);
+    assert.equal(got[state].unplaced, null);
+    assert.equal(got[state].chart, false);
+  }
+  has("tailClosed", "Closed");
+  has("tailClosed", NEWEST);
+});
+
+test("an open share states what it holds and that its newest adds and removes were not read", () => {
+  has("tailOpen", "This wallet holds 52.4 BPT");
+  has("tailOpen", NEWEST);
+  assert.equal(got.tailOpen.chart, true);
+  lacks("tailRead", "could not read");
+});

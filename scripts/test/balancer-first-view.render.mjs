@@ -23,6 +23,12 @@ const added = (rows) => (r) => {
   r.past.balance = "5000000000000000000";
 };
 
+/** `change`, on an answer whose blocks above the index's reach were not read. */
+const tailless = (change) => (r) => {
+  change(r);
+  r.tail = { from: r.transfers.throughBlock + 1, to: r.head.block, unread: "failed" };
+};
+
 const text = (node) =>
   renderToStaticMarkup(node)
     .replace(/<[^>]+>/g, " ")
@@ -37,7 +43,7 @@ const draw = (name, { read = "done", change = () => {} } = {}) => {
   change(r);
   const p = balPosition(r);
   const history = balHistory(r);
-  const c = { p, r, unplaced: history.unplaced };
+  const c = { p, r, unplaced: history.unplaced, unsettled: history.unsettled };
   const got = read === "done" ? values : null;
   const closed = p.now.shares === 0 && !holdingUnread(c);
   const growth = read === "reading" ? null : balGrowth(r, readingsOf(history.events, got), closed);
@@ -123,6 +129,27 @@ process.stdout.write(
     leftGauge: draw("closed", {
       change: (r) => {
         added([{ to: r.gauges[0] }])(r);
+      },
+    }),
+    // The adds and removes above the index's reach were not read: BPT the events
+    // leave held, a history that ends at none, one that is cut, and none at all.
+    tailLeft: draw("closed", { change: tailless(added([])) }),
+    tailClosed: draw("closed", { change: tailless(() => {}) }),
+    tailCut: draw("closed", {
+      change: tailless((r) => {
+        r.transfers.complete = false;
+      }),
+    }),
+    tailNone: draw("closed", {
+      change: tailless((r) => {
+        r.flows = [];
+        r.transfers.rows = [];
+      }),
+    }),
+    tailOpen: draw("sample", { change: tailless(() => {}) }),
+    tailRead: draw("sample", {
+      change: (r) => {
+        r.tail = { from: r.transfers.throughBlock + 1, to: r.head.block };
       },
     }),
     cut: draw("closed", {

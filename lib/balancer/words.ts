@@ -319,14 +319,14 @@ const rose = (x: number) => {
 /** The card's (i): this position's holdings, the pool's value per share
  *  against when the wallet held its shares, and its adds and removes
  *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History).
- *  `unplaced`: where some of its BPT went is not read, so holding none is not said. */
-export function cardExplainer(p: BalPosition, unplaced = false): ExplainGroupWords[] {
+ *  `unread`: what it holds is not known, so holding none is not said. */
+export function cardExplainer(p: BalPosition, unread = false): ExplainGroupWords[] {
   const held = p.now.shares > 0;
   const yielding = rateTokens(p);
   const holdings = [
     held
       ? `This wallet holds ${num(p.now.shares)} BPT, ${share(p.now.share)} of the pool.`
-      : !unplaced && "This wallet holds no BPT of this pool now.",
+      : !unread && "This wallet holds no BPT of this pool now.",
     held &&
       // A paused pool outside recovery mode pays nothing out until it reopens.
       `${p.paused && !p.recoveryMode ? "Its share comes to" : "It could withdraw"} about ${
