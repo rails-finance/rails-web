@@ -9,7 +9,7 @@ import {
   compoundV2PositionToMarkdown,
   type CompoundV2PositionMarkdownArgs,
 } from "@/lib/compound-v2/position-to-markdown";
-import type { ExportPage } from "@/lib/shared/export-page";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 
 export function compoundV2Exports({
   csvFilename,
@@ -36,7 +36,10 @@ export function compoundV2Exports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => compoundV2PositionToMarkdown({ ...markdownArgs, page: page(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, generatedAt: new Date() };
+      return fitExportPage(page(), (held) => compoundV2PositionToMarkdown({ ...args, page: held }));
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

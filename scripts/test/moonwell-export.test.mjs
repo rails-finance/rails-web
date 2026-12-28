@@ -88,3 +88,14 @@ test("older events not counted: the copy gives no total and no first date", opts
   assert.match(md, /the earlier events are neither listed nor summarised here/);
   assert.doesNotMatch(md, /\*\*First captured activity/);
 });
+
+test("long links: the table lists fewer rows and the head counts them", opts, async () => {
+  const events = (t) => longer(t.events, 120).map((e) => ({ ...e, id: `${e.id}:${"7".repeat(600)}` }));
+  const { md } = await copyOf("closed", (t) => ({ events: events(t) }), "long-links");
+  const listed = Number(md.match(/the table lists (\d+) of 120\./)[1]);
+  assert.ok(listed < 50, `${listed} rows`);
+  assert.equal(md.match(/^\| \d+ \| /gm).length, listed);
+  assert.match(md, new RegExp(`last ${listed} of 120 events`));
+  assert.match(md, /^\| 120 \| /m);
+  assert.equal(told(md).length, 20);
+});

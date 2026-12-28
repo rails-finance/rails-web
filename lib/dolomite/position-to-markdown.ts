@@ -181,7 +181,7 @@ function besideOverview(view: DolomitePositionView, live: DolomiteChainResponse 
   return [...(held.length ? ["## Balances", "", ...held, ""] : []), ...(live ? liveRisk(live, page) : [])];
 }
 
-/** The core's own figures for the account and its markets; under a page's overview, less the ones it states. */
+/** The core's figures for the account and its markets; under a page's overview, less the ones it states. */
 function liveRisk(live: DolomiteChainResponse, page?: ExportPage): string[] {
   const lines: string[] = [];
   lines.push(`## Live risk (at block ${live.blockNumber})`);

@@ -435,11 +435,11 @@ export function timelineTable(
               : d.eventType[0].toUpperCase() + d.eventType.slice(1);
     const isLiq = d.eventType === "liquidation";
     // A swap row names both reserves, given → received; a liquidation's, the
-    // debt repaid and the collateral taken.
+    // collateral seized and the debt repaid.
     const asset = d.swap
       ? `${d.reserveSymbol ?? "—"} → ${d.swap.receivedSymbol ?? "—"}`
       : isLiq
-        ? `${d.reserveSymbol ?? "—"} / ${d.collateralSymbol ?? "—"}`
+        ? `${d.collateralSymbol ?? "—"} / ${d.reserveSymbol ?? "—"}`
         : (d.reserveSymbol ?? "—");
     const rawAmount = isLiq ? d.debtToCover : d.amount;
     // A figure in a token whose decimals did not load reads "not loaded".
@@ -449,7 +449,7 @@ export function timelineTable(
     const amount = d.swap
       ? `${fig(rawAmount, given)} → ${fig(d.swap.receivedAmount, d.swap.receivedAsset ?? d.swap.receivedSymbol)}`
       : isLiq
-        ? `${fig(rawAmount, given)} repaid / ${fig(d.liquidatedCollateralAmount, d.collateralAsset ?? d.collateralSymbol)} taken`
+        ? `${fig(d.liquidatedCollateralAmount, d.collateralAsset ?? d.collateralSymbol)} seized / ${fig(rawAmount, given)} repaid`
         : fig(rawAmount, given);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
