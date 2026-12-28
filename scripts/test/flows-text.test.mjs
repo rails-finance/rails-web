@@ -55,6 +55,7 @@ const { alchemixFlowBuckets, alchemixFlowEvents, alchemixFlowFacts, alchemixFlow
 const { LLAMALEND_SIDES, LlamalendFlowsNote } = await get("components/protocol/llamalend/llamalend-flows-note.tsx");
 const { llamalendFlowBuckets, llamalendFlowEvents, llamalendFlowFacts, llamalendFlowReplay } =
   await get("lib/llamalend/flows.ts");
+const { pendleExplanation } = await get("components/protocol/pendle/pendle-flows-explanation.tsx");
 const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
 const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
 const { pwnFlowLoan } = await get("hooks/usePwnFlows.ts");
@@ -722,4 +723,26 @@ test("Liquity V2's forks: the sums close on price moves and on interest, which s
     forkText("ebisu-sample", { change: { redistDebtGain: 100, entireDebt: 2205.1 } }),
     /took on \$100 of debt from liquidated Troves; .*Later interest added \$4,/,
   );
+});
+
+/** A Pendle sample's text. */
+function pendleText(name, change = () => {}) {
+  const { market, data } = JSON.parse(
+    readFileSync(new URL(`../fixtures/pendle-position-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const p = data.positions.find((x) => x.tokens.market.address === market);
+  change(p);
+  return text(h(Fragment, null, pendleExplanation(p, { block: data.block, meta: data.tokens ?? {}, undrawn: [] })));
+}
+
+test("Pendle: what the routers moved, in the market's asset and token by token", () => {
+  assert.match(
+    pendleText("sample"),
+    /paid in 31\.35 stETH through Pendle’s routers and took out 6\.9 stETH, .*\nIn tokens, it received .* and 6\.9 WETH; it paid .* and 30\.35 WETH\.\nIt bought 21\.03 PT for 20\.25 stETH\.$/,
+  );
+  assert.match(pendleText("sent"), /took out nothing, .*received 1\.03 PT-stETH-24JUN2027; it paid 1 WETH\./s);
+  assert.doesNotMatch(pendleText("closed"), /It bought|not read/);
+  assert.match(pendleText("unread"), /What these amounts come to in stETH was not read\./);
+  const zero = (p) => (p.marks.syToAsset = "0");
+  assert.match(pendleText("sample", zero), /exchange rate reads 0 at block/);
 });
