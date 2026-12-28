@@ -22,6 +22,9 @@ export interface HeldTimeline {
   /** Oldest first. */
   sortedEvents: BaseActivityEvent[];
   eventNumberOf: (e: BaseActivityEvent) => number;
+  /** The events with the rows the page adds among them, which no count takes
+   *  in (an account's e-mode changes), and those it draws without a number. */
+  drawn?: { rows: BaseActivityEvent[]; unnumbered?: ReadonlySet<string> };
 }
 
 export interface ExportPage {
@@ -37,6 +40,9 @@ export interface ExportPage {
   numberOf: (e: BaseActivityEvent) => number;
   /** The newest events in the page's sentences. */
   told: ExportedEvent[];
+  /** How many of its events `told` carries, and the newest one's number among
+   *  them alone; null where they do not follow on from one another. */
+  carried: { events: number; last: number | null };
 }
 
 /** One event's word on the timeline and its sentences; null for an event the family draws no card for. */
@@ -47,10 +53,30 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   const drawn = document.querySelector("[data-first-view-stack]");
   const { origin, pathname } = window.location;
   const notes = new Set(overviewNotes(drawn));
-  const told = tl.sortedEvents.slice(-EXPORT_SENTENCE_EVENTS).flatMap((e) => {
+  const newest = tl.sortedEvents.slice(-EXPORT_SENTENCE_EVENTS);
+  const events = new Set(newest.map((e) => e.id));
+  const own = new Set(tl.sortedEvents.map((e) => e.id));
+  const added = (e: BaseActivityEvent) => !own.has(e.id) && !tl.drawn?.unnumbered?.has(e.id);
+  const numbers: number[] = [];
+  const counted: number[] = [];
+  const rows = tl.drawn?.rows ?? newest;
+  const from = tl.sortedEvents.length > newest.length ? rows.findIndex((e) => e.id === newest[0].id) : 0;
+  const told = rows.slice(from).flatMap((e) => {
     const said = tell(e, notes);
-    return said ? [{ n: tl.eventNumberOf(e), timestamp: e.timestamp, ...said }] : [];
+    if (!said) return [];
+    const n = tl.eventNumberOf(e);
+    if (events.has(e.id)) counted.push(n);
+    if (events.has(e.id) || added(e)) numbers.push(n);
+    return [{ n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said }];
   });
+  const before = rows
+    .slice(
+      0,
+      rows.findIndex((e) => e.id === newest[newest.length - 1]?.id),
+    )
+    .filter(added);
+  const together = counted.length > 0 && numbers.every((n, i) => n === numbers[0] + i);
+  const last = together ? counted[counted.length - 1] - before.length : null;
   return {
     url: `${origin}${pathname}`,
     overview: overviewMarkdown(drawn) ?? [],
@@ -59,6 +85,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     rows: tl.sortedEvents,
     numberOf: tl.eventNumberOf,
     told,
+    carried: { events: counted.length, last },
   };
 }
 
@@ -83,9 +110,10 @@ export function exportPageHead(
   const listed = Math.min(page.rows.length, MARKDOWN_EVENT_ROWS);
   const total = markdownTotalEvents(page.rows, history);
   // A group's events are not among them, and can be newer.
-  const newest = page.told[0]?.n + page.told.length - 1 === total;
+  const { events: carried, last } = page.carried;
+  const newest = last === total;
   const among = history?.folderMembers && !newest ? " outside collapsed groups" : "";
-  const said = sentencesNote(page.told.length, listed, total, true, among);
+  const said = sentencesNote(carried, listed, total, true, among);
   return { of: `of [this Rails page](${page.url}) `, events: said ? `${said} ` : "" };
 }
 
@@ -123,13 +151,18 @@ export const statesAmount = (page: ExportPage, { symbol, amount }: Peak): boolea
 
 /** A closed position's largest balances over its whole history that the
  *  overview, whose peaks are the last life's, does not state. */
-export function peaksNotDrawn(page: ExportPage, supplies: readonly Peak[], borrows: readonly Peak[]): string[] {
+export function peaksNotDrawn(
+  page: ExportPage,
+  supplies: readonly Peak[],
+  borrows: readonly Peak[],
+  over = "over the whole history",
+): string[] {
   const left = (peaks: readonly Peak[], what: string) =>
     peaks
       .filter((p) => p.decimalsUnread || !statesAmount(page, p))
       .map((p) => `- **${what} (${p.symbol}):** ${p.decimalsUnread ? NOT_LOADED_CELL : amt(p.amount)} ${p.symbol}`);
   const lines = [...left(supplies, "Peak supplied"), ...left(borrows, "Peak debt")];
-  return lines.length ? ["## Largest balances over the whole history", "", ...lines, ""] : [];
+  return lines.length ? [`## Largest balances ${over}`, "", ...lines, ""] : [];
 }
 
 /** The overview states a dollar figure under this label. */

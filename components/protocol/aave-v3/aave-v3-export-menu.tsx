@@ -7,6 +7,7 @@
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { QueuedExportRequest } from "@/lib/shared/queued-export";
+import type { ExportPage } from "@/lib/shared/export-page";
 import { aaveV3PositionToMarkdown, type AaveV3PositionMarkdownArgs } from "@/lib/aave-v3/position-to-markdown";
 
 export function aaveV3Exports({
@@ -14,8 +15,11 @@ export function aaveV3Exports({
   scopeNote,
   fetchAllEvents,
   queued,
+  page,
   ...markdownArgs
-}: Omit<AaveV3PositionMarkdownArgs, "generatedAt"> & {
+}: Omit<AaveV3PositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page?: () => ExportPage;
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -31,7 +35,7 @@ export function aaveV3Exports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => aaveV3PositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () => aaveV3PositionToMarkdown({ ...markdownArgs, page: page?.(), generatedAt: new Date() }),
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

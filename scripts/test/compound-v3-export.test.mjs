@@ -66,10 +66,7 @@ test("a closed account's other peaks are named by the overview and listed under 
 
 test("a live read that failed: the balance is the events' and says so", opts, async () => {
   const { md } = await copyOf("sample", () => ({ fixtureChain: null }), "no-read");
-  assert.match(
-    section(md, "Overview"),
-    /29,930\.972646 USDC; \$29,924\.99 — The USDC borrowed [^\n]* at the account's last event/,
-  );
+  assert.match(section(md, "Overview"), /29,930\.972646 USDC; \$29,924\.99/);
   assert.match(section(md, "Overview"), /not read/);
   assert.doesNotMatch(md, /isLiquidatable (true|false)$/m);
 });

@@ -7,8 +7,8 @@ import { fmtUtc } from "@/lib/shared/position-markdown";
 export const EXPORT_SENTENCE_EVENTS = 20;
 
 export interface ExportedEvent {
-  /** The timeline's number. */
-  n: number;
+  /** The timeline's number; null for a row it draws without one. */
+  n: number | null;
   timestamp: number;
   /** The event's word ("Rebalanced"). */
   title: string;
@@ -61,7 +61,10 @@ export function sentencesMarkdown(events: readonly ExportedEvent[]): string[] {
       "",
     );
   for (const e of events) {
-    out.push(`### ${n(e.n)} · ${fmtUtc(e.timestamp)} · ${e.title}${e.notLoaded ? ` (${MARK})` : ""}`, "");
+    out.push(
+      `### ${e.n == null ? "" : `${n(e.n)} · `}${fmtUtc(e.timestamp)} · ${e.title}${e.notLoaded ? ` (${MARK})` : ""}`,
+      "",
+    );
     if (e.sentences) out.push(...e.sentences.map((s) => `- ${s}`));
     else out.push("This event's sentences could not be copied. The page has them.");
     out.push("");
