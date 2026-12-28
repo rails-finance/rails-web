@@ -674,6 +674,7 @@ const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" 
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
+  unread: "This position's events were not read. Try again in a minute.",
   pending: (n: number) => `These events are being read, with ${n.toLocaleString("en-US")} to go.`,
   failed: (attempts: number) =>
     `The token amounts of these events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,

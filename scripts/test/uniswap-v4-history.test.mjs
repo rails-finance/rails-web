@@ -273,6 +273,13 @@ test("pending and failed: no total, and the row says which", () => {
   assert.equal(partial.sinceDeposit, null);
 });
 
+test("with the newest events not read, none is said to be on its way", () => {
+  const r = v4Read({ historyPending: 2, tail: { from: 10, to: 19, unread: "slow" }, archivedHistory: null });
+  const p = poolPosition(r);
+  assert.deepEqual(p.v4History, { kind: "unread" });
+  assert.equal(readoutTable(p).groups[0].rows.find((x) => x.key === "deposits").note, "not read");
+});
+
 test("the fixture leaves V3, other ids and an answer with a history alone", () => {
   const plain = v4Read({ id: "999" });
   assert.equal(applyDevV4AmountsFixture(plain), plain);

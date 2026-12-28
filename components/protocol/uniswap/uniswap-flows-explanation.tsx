@@ -10,7 +10,7 @@ import { Prov } from "@/components/shared/provenance";
 import { Segs } from "@/components/protocol/uniswap/uniswap-readout";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { Amounts } from "@/lib/uniswap/position";
-import { drawnHistory, uniTotals, type UniEvent, type UniHistory } from "@/lib/uniswap/position-events";
+import { TAIL_TOTALS, drawnHistory, uniTotals, type UniEvent, type UniHistory } from "@/lib/uniswap/position-events";
 import { uniTotalProv, type UniReceiptContext } from "@/lib/uniswap/provenance";
 import { v4HistoryState } from "@/lib/uniswap/v4-history";
 import { V4_HISTORY, isClosed, num, rangeBullets, readoutExplainer } from "@/lib/uniswap/words";
@@ -23,7 +23,7 @@ export const pairWords = (a: Amounts, B: string, Q: string): string =>
   [a.base > 0 && `${num(a.base)} ${B}`, a.quote > 0 && `${num(a.quote)} ${Q}`].filter(Boolean).join(" and ") ||
   "nothing";
 
-export function uniswapExplanation(c: UniReceiptContext, { events, tail }: UniHistory): ReactNode {
+export function uniswapExplanation(c: UniReceiptContext, { events, through }: UniHistory): ReactNode {
   const { p } = c;
   const [B, Q] = [p.base.symbol, p.quote.symbol];
   const t = uniTotals(events);
@@ -54,7 +54,11 @@ export function uniswapExplanation(c: UniReceiptContext, { events, tail }: UniHi
         </ExplainGroup>
       )}
       <ExplainGroup title="In and out" data-uniswap-flows="">
-        {tail && <ExplainBullet data-uniswap-tail-unread="">{tail}</ExplainBullet>}
+        {through && (
+          <ExplainBullet data-uniswap-tail-unread="">
+            {through}. {TAIL_TOTALS}
+          </ExplainBullet>
+        )}
         <ExplainBullet data-uniswap-flow="added">Put in {total("Put in", t.added, count("increase"))}.</ExplainBullet>
         {count("decrease") > 0 && (
           <ExplainBullet data-uniswap-flow="removed">

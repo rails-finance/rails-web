@@ -61,6 +61,12 @@ process.stdout.write(
     tailClosed: draw("closed", unreadTail()),
     tailClosedShort: draw("closed", unreadTail(lastOutUnread)),
     tailExplained: explained("sample", unreadTail()),
+    tailClosedExplained: explained("closed", unreadTail(lastOutUnread)),
+    // A collection alone in the blocks not read leaves the liquidity as it was.
+    tailCollectUnread: draw(
+      "closed",
+      unreadTail((r) => r.history.collect.pop()),
+    ),
     closedFeesUnknown: draw("hook", (r) => {
       r.liquidity = "0";
       const last = r.history.decrease.at(-1);

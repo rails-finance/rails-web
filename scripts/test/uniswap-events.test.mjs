@@ -24,6 +24,7 @@ export async function resolve(spec, ctx, next) {
 }`;
 register("data:text/javascript," + encodeURIComponent(hook));
 
+const { formatDate } = await import("../../lib/date.ts");
 const { eventsPlaced, exportCut, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
 const { uniFlows } = await import("../../lib/uniswap/flow-timeline.ts");
 const { uniEventLabel } = await import("../../lib/uniswap/event-label.ts");
@@ -51,7 +52,7 @@ test("an answer without its events' times, places or history keeps the page it h
   assert.equal(eventsPlaced(v4), false);
 });
 
-test("with the newest blocks not read, the index's events are drawn, and a total that they fall short of is not", () => {
+test("with the newest blocks not read, the index's events are drawn, and a chart that they fall short of is not", () => {
   const whole = load("sample");
   const tail = { from: whole.head.block - 9, to: whole.head.block, unread: "slow" };
   const r = { ...whole, history: null, archivedHistory: whole.history, tail };
@@ -59,6 +60,14 @@ test("with the newest blocks not read, the index's events are drawn, and a total
   const got = uniHistory(r);
   assert.deepEqual(got.events, uniHistory(whole).events);
   assert.match(got.tail, new RegExp(`after block ${(tail.from - 1).toLocaleString("en-US")}\\.`));
+  assert.equal(
+    got.through,
+    `Through ${formatDate(whole.head.time - 120)}, block ${(tail.from - 1).toLocaleString("en-US")}`,
+  );
+  // Within two minutes of midnight the block's day is not sure.
+  const midnight = { ...r, head: { ...r.head, time: 1_790_035_200 + 130 } };
+  assert.match(uniHistory(midnight).through, /^Through block [\d,]+$/);
+  assert.equal(uniHistory(whole).through, null);
   assert.match(exportCut(r), /^This list ends at block [\d,]+\. The position's events after it were not read\.$/);
   assert.equal(exportCut(whole), null);
   assert.equal(got.undrawn, null, "they add up to the liquidity at the page's block");
