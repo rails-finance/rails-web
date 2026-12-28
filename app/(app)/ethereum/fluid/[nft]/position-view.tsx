@@ -46,7 +46,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { Image as ImageIcon } from "lucide-react";
-import { FLUID_ADDRESSES, FLUID_UNNAMED, fluidUnscaled, vaultKindOf } from "@/lib/fluid/asset-catalog";
+import { FLUID_ADDRESSES, FLUID_UNNAMED, fluidHeldNow, fluidUnscaled, vaultKindOf } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { fluidLifeOf } from "@/lib/fluid/life";
@@ -451,7 +451,7 @@ export default function FluidPositionView({
   const identityText = () => positionTitle("Fluid", named);
   const name = positionName(named).text;
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";
-  const owed = chain?.borrowExact ?? view?.settled?.borrow ?? view?.debtNet;
+  const owed = chain?.borrowExact ?? (view ? fluidHeldNow(view, "borrow") : undefined);
   return (
     <LandingRowContext.Provider value={landingRow}>
       <FluidPositionPage

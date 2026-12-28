@@ -1,10 +1,12 @@
 // What Fluid hands the shared positions table. A row is one position NFT. The
 // amounts are the vault's settled figures where the index holds them, else the
-// events' sum; a smart side is a count of its DEX pool's shares.
+// events' sum, or "—" where nothing was read since the last event; a smart side
+// is a count of its DEX pool's shares.
 
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
-import { fluidLegAddress, fluidUnscaled, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { fluidHeldNow, fluidLegAddress, fluidUnscaled, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { fluidNotReadSince } from "@/lib/fluid/live-view";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   NO_LATER_EVENT,
@@ -15,18 +17,21 @@ import {
   transactionCount,
 } from "@/lib/shared/positions-table-words";
 
-const held = (symbol: string | null, pool: [string, string] | null, exact: string): HeldAsset[] =>
+const held = (symbol: string | null, pool: [string, string] | null, exact: string, note?: string): HeldAsset[] =>
   fluidUnscaled(exact) || Number(exact) > 0
     ? [
         {
           symbol: symbol ?? poolShareLabel(pool) ?? "DEX shares",
           address: fluidLegAddress(symbol) ?? null,
           amount: fluidUnscaled(exact) ? null : Number(exact),
+          note,
         },
       ]
     : [];
-const supply = (r: FluidPositionSummary, exact: string) => held(r.supplySymbol, r.supplyPoolPair, exact);
-const borrow = (r: FluidPositionSummary, exact: string) => held(r.borrowSymbol, r.borrowPoolPair, exact);
+const supply = (r: FluidPositionSummary, exact: string, note?: string) =>
+  held(r.supplySymbol, r.supplyPoolPair, exact, note);
+const borrow = (r: FluidPositionSummary, exact: string, note?: string) =>
+  held(r.borrowSymbol, r.borrowPoolPair, exact, note);
 
 export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = {
   caption: "Fluid positions",
@@ -37,7 +42,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
       label: CARD_VOCAB.collateral,
       word: "collateral",
       empty: "No collateral",
-      held: (r) => supply(r, r.settled?.supply ?? r.colNet),
+      held: (r) => supply(r, fluidHeldNow(r, "supply"), fluidNotReadSince(r)),
       value: {
         none: "The index stores no price for a Fluid position.",
         standard: "S41",
@@ -48,7 +53,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
       label: CARD_VOCAB.debt,
       word: "debt",
       empty: "No debt",
-      held: (r) => borrow(r, r.settled?.borrow ?? r.debtNet),
+      held: (r) => borrow(r, fluidHeldNow(r, "borrow"), fluidNotReadSince(r)),
       value: {
         none: "The index stores no price for a Fluid position.",
         standard: "S42",

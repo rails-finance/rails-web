@@ -9,7 +9,7 @@
 // stated in the vault's own debt-token unit, and the preamble says so. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
-import { fluidUnscaled } from "@/lib/fluid/asset-catalog";
+import { fluidHeldNow, fluidUnscaled } from "@/lib/fluid/asset-catalog";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import { priceFallText } from "@/lib/shared/price-fall";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -133,11 +133,14 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
     // Index-only fallback: the worker overlay / Σ figures, basis stated.
     const basis = view.settled
       ? "the worker's settled overlay at the stamped block"
-      : "the Σ replay (interest-blind between events)";
+      : view.unread
+        ? "not read since the last transaction"
+        : "the Σ replay (interest-blind between events)";
+    const now = (side: "supply" | "borrow") => (view.unread ? "not read" : stored(fluidHeldNow(view, side)));
     lines.push(`## Position (${basis} — the live read didn't land)`);
     lines.push("");
-    lines.push(`- **Collateral:** ${stored(view.settled?.supply ?? view.colNet)} ${colSym}`);
-    lines.push(`- **Debt:** ${stored(view.settled?.borrow ?? view.debtNet)} ${debtSym}`);
+    lines.push(`- **Collateral:** ${now("supply")} ${colSym}`);
+    lines.push(`- **Debt:** ${now("borrow")} ${debtSym}`);
     lines.push("");
   }
 
