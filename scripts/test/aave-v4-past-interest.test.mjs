@@ -151,3 +151,20 @@ test("a balance the api closes without an index takes the hub's at that hour", (
   assert.ok(Math.abs(usd(open) - 12_500) < 1e-6);
   assert.equal(usd({ ...closed, indexes: undefined }), null);
 });
+
+test("lifetime amounts that did not load are said, and nothing while they load", () => {
+  const said = (failed) =>
+    renderToStaticMarkup(
+      React.createElement(AaveV4FlowsText, {
+        timeline: null,
+        failed,
+        liveRead: true,
+        interest: { supply: null, debt: null },
+        liqNet: null,
+        gasEth: 0,
+        peaks: null,
+      }),
+    );
+  assert.match(said(true), /supplied and borrowed over its life did not load/);
+  assert.doesNotMatch(said(false), /did not load/);
+});
