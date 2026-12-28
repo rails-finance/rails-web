@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { OPEN_PAGE_SOURCES } from "./lib/shared/crawl-rules";
+import { devOrigins } from "./lib/shared/dev-origins";
 import { POLARIS_TESTNET_OPEN, POLARIS_TESTNET_PATH } from "./lib/polaris/testnet";
 
 type Redirect = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>[number];
@@ -200,6 +201,7 @@ const nextConfig: NextConfig = {
   // `next dev` would otherwise write an AGENTS.md into the repo; this repo
   // keeps only CLAUDE.md and README.md as prose (rails-ops decision 0004).
   agentRules: false,
+  allowedDevOrigins: devOrigins(process.env),
   // The api-host pool (lib/api/api-pool.ts) requires undici from node_modules
   // at runtime instead of a bundled copy.
   serverExternalPackages: ["undici"],
