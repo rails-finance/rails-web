@@ -100,6 +100,7 @@
 
 import { hostFetch } from "./lib/host.mjs";
 import { chromium } from "./lib/browser.mjs";
+import { openMore } from "./lib/more.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector, decodeAbiParameters } from "viem";
 import { mainnet } from "viem/chains";
 import fs from "node:fs";
@@ -408,6 +409,8 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
       }
     }
   }
+  // The check against the balance is in the overview's More.
+  await openMore(page);
   const out = {
     url,
     status,

@@ -240,6 +240,7 @@ export default function SkySavingsPositionView({
           position={position}
           asOf={asOf}
           gate={gate}
+          checkedInMore={flowTimeline != null}
           priceAssets={priceAssets}
           priceReason={ORACLE_USD_REASON["sky-savings"]}
           menu={menu}
@@ -247,6 +248,7 @@ export default function SkySavingsPositionView({
       }
       previousOf={previousOf}
       totals={totals}
+      checkedBlock={gate.block}
       flowTimeline={flowTimeline}
       over={over}
       flowsRead={days != null && rates != null}

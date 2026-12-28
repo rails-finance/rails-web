@@ -77,6 +77,7 @@ export function SkySavingsFirstView({
   position,
   asOf,
   gate,
+  checkedInMore,
   priceAssets,
   priceReason,
   menu,
@@ -84,6 +85,8 @@ export function SkySavingsFirstView({
   position: SkyPosition;
   asOf: SkyAsOf;
   gate: SkyGate;
+  /** The Lifetime flows are drawn, and their More states the gate's check. */
+  checkedInMore: boolean;
   priceAssets: LatestPriceAsset[];
   priceReason?: string;
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
@@ -126,7 +129,7 @@ export function SkySavingsFirstView({
       slots={{
         ...slots,
         summary: fillNodes(
-          words,
+          checkedInMore ? words : `${words} ${SKY_FIRST_VIEW.checked}`,
           {
             shares: figure("balance"),
             worth: plain(position.value?.raw),

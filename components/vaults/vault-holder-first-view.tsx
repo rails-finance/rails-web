@@ -71,6 +71,16 @@ const pct = (fraction: number): string => {
   return `${fraction < 0 ? "−" : ""}${text}%`;
 };
 
+/** The Lifetime flows are drawn, and their More states the check of the events
+ *  against the balance; the summary states it where they are not. */
+const checkedInMore = (d: VaultHolderData): boolean => !d.withheld && d.economics != null && d.flows != null;
+
+/** That check for More: the block it was made at and its receipt. */
+export function checkedOf(d: VaultHolderData, coords: VaultTimelineCoords, terms: VaultHolderTerms) {
+  const r = d.timeline.reconcile;
+  return checkedInMore(d) && r?.reconciled ? { block: r.toBlock, info: terms.gate(coords, r) } : null;
+}
+
 export function VaultHolderFirstView({
   data: d,
   terms,
@@ -324,7 +334,7 @@ export function VaultHolderFirstView({
       {firstSeen?.at ? <> since {formatDate(firstSeen.at)}</> : null}.
     </>
   );
-  const checked = r?.reconciled && !never && (
+  const checked = r?.reconciled && !never && !checkedInMore(d) && (
     <>
       {" "}
       <span data-figure="timeline-reconciled">

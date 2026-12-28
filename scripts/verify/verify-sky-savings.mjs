@@ -43,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import { chromium } from "./lib/browser.mjs";
+import { openMore } from "./lib/more.mjs";
 import {
   FLOWS,
   OVERVIEW_ONLY,
@@ -230,6 +231,8 @@ await page.addInitScript(() => {
     localStorage.setItem("rails-flows-view-v1", "full");
   } catch {}
 });
+/** The check of the shares against the contract, in the overview's More. */
+const CHECKED = "[data-figure='sky-checked']";
 for (const [name, holder] of Object.entries(HOLDERS)) {
   const pos = positions[name];
   await page.goto(`${BASE}/ethereum/sky-savings/${holder}`, { waitUntil: "networkidle", timeout: 120000 });
@@ -317,7 +320,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     for (const code of mixedCodes)
       check(`mixed page: referral ${code} on its row`, got.text.includes(`Referral ${code}`));
 
-  // The words (newcomer round 2). The summary states the block the gate
+  // The words (newcomer round 2). More states the block the gate
   // checked; the population counts are the listing's, at its own block.
   const open = pos.data.status === "open";
   const below = BigInt(pos.data.earned.raw) < 0n;
@@ -337,15 +340,21 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
                 : "Sky governance can change the rate at any block\\.",
             ]
           : []),
-        "Checked against the contract at block ([\\d,]+)\\.",
       ].join(" ") +
       "$",
   ).exec(got.summary);
   check(`${name} page: the summary says what it holds, earned and can change`, said != null, got.summary);
+  await openMore(page);
+  const moreSays = await page
+    .locator(CHECKED)
+    .first()
+    .innerText({ timeout: 5000 })
+    .then((t) => t.replace(/\s+/g, " "))
+    .catch(() => "");
   check(
-    `${name} page: the summary's block is the one the gate checked`,
-    said?.at(-1) === grouped(pos.gate.block),
-    `${said?.at(-1)} vs ${grouped(pos.gate.block)}`,
+    `${name} page: More's block is the one the gate checked`,
+    moreSays.includes(`checked against the contract at block ${grouped(pos.gate.block)}`),
+    `"${moreSays}" vs ${grouped(pos.gate.block)}`,
   );
   if (said && open)
     check(
@@ -643,6 +652,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   let checked = null;
   const SECTIONS = {
     overview: `:is([data-first-view-headlines], [data-first-view-summary], [data-first-view-figure])${OVERVIEW_ONLY} span.prov-locate-box`,
+    more: `${CHECKED} span.prov-locate-box`,
     chart: `${PANE} [data-pane-charts] span.prov-locate-box:not([data-pane-flows] *)`,
     flows: "[data-flow-panel] span.prov-locate-box",
   };
@@ -685,6 +695,8 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     }
   };
   await openIn("overview");
+  await openMore(p2);
+  await openIn("more");
   await openPaneTab(p2, "chart", { timeout: 5000 });
   // The chart's figures are drawn after the tab opens.
   await p2.waitForSelector(SECTIONS.chart, { timeout: 15_000 }).catch(() => {});
@@ -698,7 +710,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   );
   check("mixed page: the scaling line reads 10¹⁸", scaling === "10¹⁸", `${scaling}`);
   check(
-    'mixed page: the summary\'s block opens the receipt "Block checked", naming balanceOf and totalSupply at it',
+    'mixed page: More\'s block opens the receipt "Block checked", naming balanceOf and totalSupply at it',
     !!checked &&
       checked.includes(`At block ${grouped(pos.gate.block)} Rails compared`) &&
       checked.includes("balanceOf") &&

@@ -248,6 +248,7 @@
 // The filter arm (a note kind among the type options) was not broken.
 //
 import { chromium } from "./lib/browser.mjs";
+import { openMore } from "./lib/more.mjs";
 import { closeFilterSheet, openFilterSheet, openSheetRow } from "./lib/listing-toolbar.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector, getAddress } from "viem";
 import { mainnet } from "viem/chains";
@@ -829,6 +830,8 @@ async function readPage(vault, holder, { expandRows = false, whole = true } = {}
   } catch {
     /* a dropdown that would not open leaves the text empty, which the check reads as "no note option" */
   }
+  // The check against the balance is in the overview's More.
+  await openMore(page);
   const out = {
     url,
     status,
@@ -1001,7 +1004,7 @@ check(
 const bad1d = FIXTURES.filter((f) => {
   const p = PAGES.get(`${f.vault}:${f.holder}`);
   const own = OWN.get(`${f.vault}:${f.holder}`);
-  // The overview says the events add up, and prints the balance in full.
+  // More says the events add up, and the page prints the balance in full.
   if (own.reconciled)
     return (
       !/add up to/.test(p.reconciledText ?? "") || p.sharesRaw !== own.replayed || !p.bodyText.includes(fullUnits(own))

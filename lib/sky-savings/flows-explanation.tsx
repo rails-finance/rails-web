@@ -1,13 +1,15 @@
 // T3 for Sky Savings Lifetime flows: the bar's figures in plain words, in USDS.
 
 import type { ReactNode } from "react";
+import { Prov } from "@/components/shared/provenance";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { units } from "@/lib/sky-savings/math";
 import type { SkyLifetimeTotals } from "@/lib/sky-savings/flows";
+import { checkedBlockProv } from "@/lib/sky-savings/provenance";
 import type { SkyPosition } from "@/lib/sky-savings/types";
 import { formatCompact } from "@/lib/shared/format-compact";
 
-export function skyFlowsExplanation(p: SkyPosition, totals: SkyLifetimeTotals | null): ReactNode {
+export function skyFlowsExplanation(p: SkyPosition, totals: SkyLifetimeTotals | null, checkedBlock: number): ReactNode {
   const f = (raw: bigint | string) => formatCompact(units(raw));
   const inRaw = BigInt(p.usdsIn.raw);
   const outRaw = BigInt(p.usdsOut.raw);
@@ -44,6 +46,15 @@ export function skyFlowsExplanation(p: SkyPosition, totals: SkyLifetimeTotals | 
       {p.activity.events === 1 ? "" : "s"}; the last stop is the page&rsquo;s block. On the dollar axis one USDS is
       valued at the PSM rate, one USDC for the whole life of sUSDS.
     </>,
+  );
+  items.push(
+    <span data-figure="sky-checked">
+      The shares were checked against the contract at block{" "}
+      <Prov info={checkedBlockProv(checkedBlock)} value={String(checkedBlock)}>
+        {checkedBlock.toLocaleString("en-US")}
+      </Prov>
+      .
+    </span>,
   );
   return <ProseExplainer items={items} />;
 }

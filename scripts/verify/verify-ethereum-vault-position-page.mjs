@@ -263,6 +263,7 @@
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 import { chromium } from "./lib/browser.mjs";
+import { openMore } from "./lib/more.mjs";
 import { execFileSync } from "node:child_process";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { mainnet } from "viem/chains";
@@ -656,6 +657,8 @@ async function pageText(browser, url, { whole = false } = {}) {
   await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
   // The list draws the rows near the window until it is drawn whole.
   const drawn = whole ? await drawWholeList(page) : null;
+  // The check against the balance is in the overview's More.
+  await openMore(page);
   const out = await page.evaluate(() => {
     const drawer = document.querySelector("[data-intro-drawer]");
     const q = (s, a) => document.querySelector(s)?.getAttribute(a) ?? null;

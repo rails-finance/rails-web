@@ -24,7 +24,7 @@ import { aaveHolderTerms } from "@/components/vaults/aave-holder-terms";
 import { morphoHolderTerms } from "@/components/vaults/morpho-holder-terms";
 import { yearnHolderTerms } from "@/components/vaults/yearn-holder-terms";
 import { vaultFlowsExplanation } from "@/components/vaults/vault-flows-explanation";
-import { VaultHolderFirstView } from "@/components/vaults/vault-holder-first-view";
+import { VaultHolderFirstView, checkedOf } from "@/components/vaults/vault-holder-first-view";
 import { vaultHolderNotice } from "@/components/vaults/vault-holder-notice";
 import { vaultReadAfter } from "@/components/vaults/vault-read-after";
 import { VaultTimelineRow } from "@/components/vaults/vault-timeline-row";
@@ -342,6 +342,7 @@ export function VaultHolderPositionPage({
                       { assetSymbol: asset.symbol, shareSymbol: vault.symbol, blockNumber: block },
                       terms.accrual(coords),
                       unreadPriceWords(d.near),
+                      checkedOf(d, coords, terms),
                     )
                   : null,
                 learnMore: vaultFlowsContent(asset.symbol, vault.symbol),
