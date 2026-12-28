@@ -151,6 +151,7 @@ export function PaneFullButton({ pane }: { pane: EventPane }) {
       }}
       className="focus-ring relative inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--page-button)] text-foreground transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-rb-300 max-lg:hidden pointer-coarse:size-8 dark:hover:bg-rb-500/50 [&>svg]:opacity-70 hover:[&>svg]:opacity-100"
       data-pane-full-button=""
+      data-anatomy="Z3.7"
     >
       <Icon size={14} strokeWidth={2.5} aria-hidden />
     </button>
