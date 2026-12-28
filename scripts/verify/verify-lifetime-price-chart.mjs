@@ -147,7 +147,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { notChecked, passExit, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 import { answerFrom, isBlockRead, keepAnswers } from "./lib/saved-block-reads.mjs";
 import {
@@ -2710,15 +2710,17 @@ async function checkChangeRows(page, tag, pg, width) {
       .slice(0, 200),
   );
   // "No event number" is read only where the page's event rows draw theirs:
-  // beside a pane no row does (scripts/verify/lib/row-numbers.mjs).
+  // beside a pane no row does, and the run ends INCOMPLETE; the Base and
+  // Arbitrum pages number their rows (scripts/verify/lib/row-numbers.mjs).
   const numbers = numberAbsence(await rowCensus(page));
   check(
     numbers.readable
       ? `${tag}: each row wears the governance badge and no event number`
-      : `${tag}: each row wears the governance badge (no event number not read: ${numbers.why})`,
+      : `${tag}: each row wears the governance badge`,
     st.rows.every((r) => r.badge === "governance" && (!numbers.readable || !r.numbered)),
     JSON.stringify(st.rows.slice(0, 2)),
   );
+  if (!numbers.readable) notChecked(`${tag}: the change rows draw no event number`, numbers.why);
   // Open the row holding the fixture's change (else the newest) and read its lines.
   const target = st.rows.find((r) => r.days.includes(pg.changes.day)) ?? st.rows[0];
   if (!target) return;
@@ -5797,4 +5799,4 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
 
 await browser.close();
 console.log(`\n${checked - failures}/${checked} checks pass`);
-process.exit(failures === 0 && checked > 0 ? 0 : 1);
+process.exit(failures === 0 && checked > 0 ? passExit(checked) : 1);

@@ -23,7 +23,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { notChecked, passExit, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 
 const COOLDOWN = 7 * 86_400;
@@ -173,10 +173,11 @@ for (const s of list) {
   assert(/^(\d+d( \d+h)?|\d+h( \d+m)?|\d+m|under 1m)$/.test(left), `time left "${left}"`);
   assert((await row.locator("[data-spine-cooldown-glyph]").count()) === 1, "the hourglass node");
   // Read only where the page's event rows draw their numbers: beside a pane
-  // no row does (scripts/verify/lib/row-numbers.mjs).
+  // (the Ethereum Troves) no row does, and the run ends INCOMPLETE; Basedollar's
+  // page on Base numbers its rows (scripts/verify/lib/row-numbers.mjs).
   const numbers = numberAbsence(await rowCensus(page));
   if (numbers.readable) assert((await row.locator("[data-event-number]").count()) === 0, "no event number");
-  else console.log(`    not read: no event number — ${numbers.why}`);
+  else notChecked(`${s.label}: the cooldown row draws no event number`, numbers.why);
   const notesRoot = page.locator("[data-market-notes]");
   const notes = (await notesRoot.count()) ? await notesRoot.first().getAttribute("data-market-notes") : null;
   assert(notes == null || notes === "0", `left out of the notes count (data-market-notes=${notes})`);
@@ -216,4 +217,4 @@ assert(inside >= 1, `at least one Trove inside a cooldown (${inside})`);
 assert(outside >= 1, `at least one Trove outside a cooldown (${outside})`);
 if (batchedSeen === 0) console.log("\n  (no batched Trove inside a cooldown in the samples)");
 console.log(`\n${checks - failures}/${checks} checks passed`);
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(checks));

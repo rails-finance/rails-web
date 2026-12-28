@@ -1359,7 +1359,7 @@ for (const f of FIXTURES) {
           newest === counts.total && oldest === (said ?? 0) + 1,
           `newest pill ${n(newest)} (total ${n(counts.total)}), oldest pill ${n(oldest)} (omitted + 1 = ${n((said ?? 0) + 1)})`,
         );
-      } else if (r.rowCount > 0 && f.arm !== "grouped") {
+      } else if (r.pills.length === 0 && r.rowCount > 0 && f.arm !== "grouped") {
         // Rows drew and none gave a number: the numbering went unread.
         check(`2  ${f.id}: the drawn rows give their numbers`, false, `${r.rowCount} row(s), no number read`);
       } else {
