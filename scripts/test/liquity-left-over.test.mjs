@@ -3,13 +3,15 @@ import "tsx";
 import "../verify/lib/server-only-hook.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 globalThis.React = React;
-const { LiquityFlowsNote } = await import("@/lib/shared/liquity-flows-explanation");
-const { liquityFlowTimeline, liquityV2FlowEvents } = await import("@/lib/shared/liquity-flows");
+const load = createRequire(import.meta.url);
+const { LiquityFlowsNote } = load("../../lib/shared/liquity-flows-explanation.tsx");
+const { liquityFlowTimeline, liquityV2FlowEvents } = load("../../lib/shared/liquity-flows.ts");
 
 const text = (name, surplusClaimed) => {
   const { trove, troves, events, timeline } = JSON.parse(
