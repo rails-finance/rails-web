@@ -188,14 +188,15 @@ export async function readRatesAtTarget(
   return out;
 }
 
-/** The illiquid test over `vaults` at `blockNumber`, by lowercased address.
+/** The illiquid test over `vaults` at `block`, by lowercased address. `block` is
+ *  one read's number and timestamp; without its timestamp no vault is tested.
  *  `queues`, where given, receives each readable vault's withdraw queue (its
  *  market ids, lowercased), which wave 2 reads anyway: the market pages'
  *  "Supplied by vaults" section reads it off the directory. */
 export async function readMetaMorphoIlliquid(
   client: PublicClient,
   chainId: ChainId,
-  blockNumber: bigint,
+  { number: blockNumber, timestamp: blockTime }: { number: bigint; timestamp: bigint | null },
   vaults: readonly string[],
   queuesOut?: Map<string, string[]>,
 ): Promise<Map<string, VaultLiquidity>> {
@@ -264,7 +265,8 @@ export async function readMetaMorphoIlliquid(
   });
 
   // 4. Each market accrued to the block. One whose rate did not answer is unread.
-  const timestamp = Number((await client.getBlock({ blockNumber })).timestamp);
+  if (!blockTime) return out;
+  const timestamp = Number(blockTime);
   const accruing = [...read].filter(([, r]) => readNeedsBorrowRate(r, timestamp)).map(([id, r]) => ({ id, read: r }));
   const borrowRates = await readBorrowRates(client, blockNumber, accruing);
   // The market's totals at the block, as a leg with no supply of the vault's.

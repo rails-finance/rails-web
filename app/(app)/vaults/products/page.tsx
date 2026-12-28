@@ -18,6 +18,8 @@ import { PRODUCTS_HREF } from "@/lib/vaults/routes";
 import { PRODUCTS_PAGE, PRODUCTS_TITLE } from "@/lib/vaults/products-words";
 
 export const dynamic = "force-dynamic";
+// A read that outlasts the page goes on after it, for the next reader.
+export const maxDuration = 60;
 
 export const metadata = {
   title: PRODUCTS_TITLE,

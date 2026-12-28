@@ -93,6 +93,7 @@ function rig(answers) {
     return structuredClone(r.entry.v);
   };
   r.load = () => kept.load(cached);
+  r.unanswered = () => kept.unanswered();
   return r;
 }
 
@@ -268,4 +269,27 @@ test("the index is as old as its oldest answered roster; one with no block state
     Date.UTC(2026, 11, 28, 8) / 1000,
   );
   assert.equal(indexReadAt([at(0, "2026-12-01T00:00:00Z")]), null);
+});
+
+test("a read that took too long: each roster from its last good read under its time, else named as unread", async () => {
+  const r = rig([{ yearn: 5, maple: "none" }]);
+  assert.equal(r.unanswered().gaps.rosters.length, LISTED.length, "nothing held yet");
+  await r.load();
+  r.at = T0 + 3_600_000;
+  const late = r.unanswered();
+  assert.equal(totalOf(late, "yearn"), 5);
+  assert.deepEqual(late.gaps.held, [{ protocol: "yearn", chainId: 1, readAt: new Date(T0).toISOString() }]);
+  assert.deepEqual(late.gaps.rosters, [{ protocol: "maple", chainId: 1 }]);
+  assert.equal(r.reads, 1, "it reads nothing");
+  assert.deepEqual(indexGapLines(late.gaps, "rosters", 9), [
+    "The vaults of Maple on Ethereum are still being read, so their counts are left out.",
+    "The vaults of Yearn on Ethereum are as read at 2026-12-23 10:00 UTC; the next read has not finished.",
+  ]);
+});
+
+test("a fresh instance's slow read is one line that says the lists are still being read", () => {
+  const { gaps } = rig([{ yearn: 5, maple: 5 }]).unanswered();
+  assert.deepEqual(indexGapLines(gaps, "rosters", LISTED.length), [
+    "The vault lists are still being read, so the counts are left out.",
+  ]);
 });

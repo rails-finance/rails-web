@@ -331,7 +331,8 @@ export async function loadMorphoBaseHolderExposure(holder: string): Promise<Morp
     const client = vaultHeadClient("morpho-holder-exposure", MORPHO_BASE_CHAIN_ID);
     // ONE block read. Every balance, every leg and the code read below are
     // pinned to it, so the vaults stacked on the page are one moment.
-    const blockNumber = await client.getBlockNumber();
+    const block = await client.getBlock();
+    const blockNumber = block.number;
 
     // ── the sweep: two requests over the whole census ──────────────────────
     // Shared with loadMorphoBaseHolderSummary above — one sweep, one place the
@@ -344,7 +345,7 @@ export async function loadMorphoBaseHolderExposure(holder: string): Promise<Morp
 
     // ── the held vaults, read as their own pages read them ─────────────────
     const reads = await mapWithLimit(held, VAULT_CONCURRENCY, (vault) =>
-      loadMorphoBaseVault(vault, address, { blockNumber, skipHolderShape: true }),
+      loadMorphoBaseVault(vault, address, { block, skipHolderShape: true }),
     );
 
     const found: MorphoBaseHolderVaultRow[] = reads

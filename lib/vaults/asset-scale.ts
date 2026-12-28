@@ -33,6 +33,7 @@ const ABI = parseAbi([
 ]);
 
 async function readScales(chainId: ChainId, assets: string[]): Promise<Record<string, AssetScale>> {
+  if (assets.length === 0) return {};
   const c = vaultHeadClient("vault-asset-scale", chainId);
   const list = [...new Set(assets.map((a) => a.toLowerCase()))] as Address[];
   const first = await c.multicall({

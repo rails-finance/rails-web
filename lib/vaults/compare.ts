@@ -51,6 +51,16 @@ export function pickedKeys(slots: readonly (string | null)[]): string[] {
   return out.slice(0, COMPARE_MAX);
 }
 
+/** Keys the index does not hold: unread where a roster on the key's chain did
+ *  not answer its latest read, since the vault may be one of its; else not found. */
+export function missingKeys(
+  keys: readonly string[],
+  unanswered: readonly { chainId: number }[],
+): { unread: string[]; notFound: string[] } {
+  const mayBeUnread = (k: string) => isCompareKey(k) && unanswered.some((r) => k.startsWith(`${r.chainId}:`));
+  return { unread: keys.filter(mayBeUnread), notFound: keys.filter((k) => !mayBeUnread(k)) };
+}
+
 // ── Differences ────────────────────────────────────────────────────────────
 
 /** Does a fact differ across the columns? Each value is what the column

@@ -427,23 +427,43 @@ test("a name's transaction, log and kind reach the route's own answer", async ()
   });
 });
 
-test("past the deadline nothing starts, and what is done goes out with the rest missed", async () => {
+test("past the deadline nothing starts, and what is done goes out with the rest missed", async (t) => {
+  // The clock moves by `pass` alone, so a busy machine changes nothing.
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((go) => setImmediate(go));
+  };
+  const pass = async (ms) => {
+    t.mock.timers.tick(ms);
+    await settle();
+  };
   const started = [];
-  const t0 = Date.now();
-  const res = await answerBlocks(
+  let res = null;
+  void answerBlocks(
     new NextRequest("https://rails.example/api/x?wallet=0x1&blocks=1,2,3,4,5,6"),
     2,
     async (request) => {
       const n = Number(request.nextUrl.searchParams.get("block"));
-      started.push(n);
+      started.push([n, Date.now()]);
       // The second never answers.
-      await new Promise((go) => setTimeout(go, n === 2 ? 5_000 : 60));
+      await new Promise((go) => n !== 2 && setTimeout(go, 60));
       return Response.json({ n }, { headers: { "Cache-Control": FINAL } });
     },
     { stopStartingMs: 100, answerByMs: 250 },
-  );
-  assert.ok(Date.now() - t0 < 1_000);
-  assert.deepEqual(started, [1, 2, 3]);
+  ).then((r) => (res = r));
+  await settle();
+  await pass(60);
+  await pass(60);
+  // The third is done at 120, past 100, and no fourth is started.
+  assert.deepEqual(started, [
+    [1, 0],
+    [2, 0],
+    [3, 60],
+  ]);
+  await pass(129);
+  assert.equal(res, null, "the second is waited for until 250");
+  await pass(1);
+  assert.equal(started.length, 3);
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.deepEqual((await res.json()).reads, { 1: { n: 1 }, 2: null, 3: { n: 3 }, 4: null, 5: null, 6: null });
 });

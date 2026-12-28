@@ -20,8 +20,9 @@ import { assetParamLabel, assetParamNames, vaultHasAsset } from "@/lib/vaults/as
 import { VAULT_INDEX_HREF } from "@/lib/vaults/routes";
 import { assetKey } from "@/lib/shared/asset-family";
 import { vaultFamilyLead } from "@/lib/vaults/family-leads";
-import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { vaultIndexForReader } from "@/lib/vaults/index-read";
 import { indexDown } from "@/lib/vaults/index-held";
+import { TryAgainLine } from "@/components/shared/try-again-line";
 import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import {
   chainName,
@@ -158,7 +159,7 @@ const GRID = "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
  *  names the asset, a row stands only where its roster has a vault over it,
  *  its count and link that asset's, and a card with no rows drops out. */
 export async function VaultOverviewCards({ asset }: { asset?: string }) {
-  const index = await loadVaultIndex();
+  const index = await vaultIndexForReader();
   const { rosters, vaults } = index;
   const byKey = new Map(rosters.map((r) => [vaultIndexRosterKey(r), r]));
   const names = assetParamNames(asset);
@@ -213,7 +214,7 @@ export async function VaultOverviewCards({ asset }: { asset?: string }) {
     <>
       {indexGapLines(index.gaps, "rosters").map((line) => (
         <p key={line} className="mt-4 text-sm text-rb-500" data-index-gap="">
-          {line}
+          <TryAgainLine>{line}</TryAgainLine>
         </p>
       ))}
       {indexDown(index) && (
