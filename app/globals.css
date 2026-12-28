@@ -3980,6 +3980,11 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   background-color: var(--background);
   pointer-events: auto;
 }
+/* At the page's top the card runs on under it: a part the keyboard reaches
+   there scrolls the page until it stands clear. */
+html:has([data-swipe-card] :focus) {
+  scroll-padding-bottom: calc(var(--pane-base-h) + var(--pane-gap));
+}
 /* It cuts the card where the window ends, so it rounds the card's corners. */
 [data-pane-base]::before {
   content: "";
