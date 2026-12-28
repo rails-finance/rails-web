@@ -5,6 +5,7 @@
 // holds only the newest part of says so in both files, and what the page did
 // not read is "not read".
 
+import { heldSentence } from "@/lib/shared/csv-cover";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
@@ -54,7 +55,6 @@ export interface PositionExports {
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
-const events = (v: number) => `${n(v)} event${v === 1 ? "" : "s"}`;
 
 const cell = (s: string) => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -75,22 +75,19 @@ const amountCsv = (a: MovedAmount): string =>
 /** What the history the page holds leaves out, and what its numbers count
  *  from; null where it holds all of it. */
 export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" | "uncounted">): string | null {
-  const held = tl.sortedEvents.length;
-  if (uncounted && typeof uncounted === "object") return uncounted.said;
+  const held = tl.sortedEvents;
+  if (uncounted && typeof uncounted === "object") return `${uncounted.said} ${heldSentence(held)}`;
   if (uncounted === "newer")
-    return (
-      `This list is cut short: it holds the oldest ${events(held)}. The newer ones were not read. ` +
-      `The numbers are places in the whole history.`
-    );
+    return `${heldSentence(held)} Newer events may be missing. The numbers are places in the whole history.`;
   if (uncounted === "older")
     return (
-      `This list is cut short: it holds the newest ${events(held)}. The older ones were not read. ` +
+      `${heldSentence(held)} Older events may be missing. ` +
       `The numbers count from the oldest event listed and are not places in the whole history.`
     );
   if (tl.olderCount <= 0) return null;
   const least = tl.olderCountIsFloor;
   return (
-    `This list is cut short: it holds the newest ${n(held)} of ${least ? "at least " : ""}${events(tl.olderCount + held)}. ` +
+    `${heldSentence(held, tl.olderCount + held.length, least)} Older events are left out. ` +
     (least
       ? "The numbers count from that least total, so an event can stand later in the whole history than its number."
       : "The numbers are places in the whole history.")

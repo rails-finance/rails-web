@@ -60,7 +60,7 @@ check("a whole history: numbered, exact, an unread amount named", async () => {
   assert.equal(note, null);
   assert.match(md, /## Events \(all 2, oldest first\)/);
   assert.match(md, /\| 2 \|.*\+1,234\.56789 USDC; ODD: not read \|/);
-  assert.doesNotMatch(md, /cut short/);
+  assert.doesNotMatch(md, /Holds/);
   const rows = csv.split("\r\n");
   assert.equal(rows.length, 3);
   assert.match(rows[1], /^1,.*USDC \+1234\.56789; ODD: not read/);
@@ -69,27 +69,36 @@ check("a whole history: numbered, exact, an unread amount named", async () => {
 check("a counted cut keeps the whole history's numbers", async () => {
   const { md, csv } = await run("files", 60, 100, false);
   assert.match(md, /## Events \(the newest 50 of 160, oldest first\)/);
-  assert.match(md, /it holds the newest 60 of 160 events\. The numbers are places in the whole history\./);
+  assert.match(
+    md,
+    /^Holds 60 of 160 events, \d+ \w+ \d{4} to \d+ \w+ \d{4}\. Older events are left out\. The numbers are places in the whole history\.$/m,
+  );
   assert.match(md, /The CSV lists all 60 events/);
   assert.match(md, /\n\| 160 \|/);
-  assert.match(csv.split("\r\n")[1], /cut short/);
+  assert.match(csv.split("\r\n")[1], /^,,,"Holds 60 of 160 events, .*Older events are left out\./);
   assert.match(csv.split("\r\n")[2], /^101,/);
 });
 
 check("a least total, and a cut nothing counts, say what the numbers count from", async () => {
-  assert.match((await run("files", 3, 10, true)).md, /of at least 13 events\. The numbers count from that least total/);
+  assert.match(
+    (await run("files", 3, 10, true)).md,
+    /Holds 3 of at least 13 events, .*\. Older events are left out\. The numbers count from that least total/,
+  );
   const older = await run("files", 3, 0, false, { uncounted: "older" });
   assert.match(older.md, /are not places in the whole history/);
-  assert.match(older.csv, /cut short/);
-  assert.match(older.note, /cut short/);
-  assert.match((await run("files", 3, 0, false, { uncounted: "newer" })).md, /holds the oldest 3 events/);
+  assert.match(older.csv, /Holds 3 events, .*\. Older events may be missing\./);
+  assert.match(older.note, /Older events may be missing\./);
+  assert.match(
+    (await run("files", 3, 0, false, { uncounted: "newer" })).md,
+    /Holds 3 events, .*\. Newer events may be missing\./,
+  );
 });
 
 check("a cut at neither end states the page's own sentence", async () => {
-  const { md, csv, note } = await run("files", 2, 0, false, { uncounted: { said: "It holds some." } });
-  assert.match(md, /\(2 listed, the whole count not known, oldest first\)\n\nIt holds some\./);
-  assert.match(csv, /It holds some\./);
-  assert.equal(note, "It holds some.");
+  const { md, csv, note } = await run("files", 2, 0, false, { uncounted: { said: "It ends early." } });
+  assert.match(md, /\(2 listed, the whole count not known, oldest first\)\n\nIt ends early\. Holds 2 events, /);
+  assert.match(csv, /It ends early\. Holds 2 events, /);
+  assert.match(note, /^It ends early\. Holds 2 events, /);
 });
 
 check("a history not read is not an empty one", async () => {
