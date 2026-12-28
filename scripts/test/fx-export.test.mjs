@@ -107,6 +107,30 @@ test(
   },
 );
 
+test(
+  "text that stands with no More follows the summary, with no heading and no mention of the button",
+  opts,
+  async () => {
+    const under = await opened("open-funding");
+    const [closed] = await under.position();
+    await under.ctx.close();
+    const p = await opened("open-funding");
+    await p.page.locator("[data-more-pane]").evaluate((pane) => {
+      pane.dataset.morePane = "shown";
+      pane.classList.remove("hidden");
+      for (const x of pane.children) x.classList.remove("hidden");
+    });
+    const [md] = await p.position();
+    const line = "The page shows the text below when the reader presses More under the overview.";
+    assert.ok(closed.includes(line));
+    assert.ok(!/^## More/m.test(md));
+    assert.ok(!md.includes(line));
+    // The same text, once, and nothing else changed.
+    assert.equal(md.replace(/\s+/g, " "), closed.replace("## More", "").replace(line, "").replace(/\s+/g, " "));
+    await p.ctx.close();
+  },
+);
+
 test("a long history: the newest 20 carry sentences, and the head says the table lists more", opts, async () => {
   const p = await opened("busiest");
   const [md, asked] = await p.position();

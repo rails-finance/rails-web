@@ -123,7 +123,7 @@ export function overviewMarkdown(root: Element | null): string[] | null {
 }
 
 /** The text the page holds under the overview's "More", open or not, as Markdown
- *  lines: what it says of the position, then the parts on reading the chart
+ *  lines, headed "More" unless it stands in view (`data-more-pane="shown"`): what it says of the position, then the parts on reading the chart
  *  (`data-about-chart`). Empty where the page has no "More". */
 export function moreMarkdown(root: Element | null): string[] {
   if (!root?.querySelector("[data-standing-more]")) return [];
@@ -139,12 +139,17 @@ export function moreMarkdown(root: Element | null): string[] {
     else if (el.matches("li")) at.push(`- ${said}`);
     else at.push(said, "");
   }
-  const out = ["## More", ""];
+  const shown = pane?.getAttribute("data-more-pane") === "shown";
+  const out = shown ? [] : ["## More", ""];
   if (about.length + chart.length === 0)
     return pane == null || pane.querySelector("[data-standing-read]")
-      ? [...out, "The page had not loaded the text under More when this was copied.", ""]
+      ? [
+          ...out,
+          `The page had not loaded the ${shown ? "rest of this text" : "text under More"} when this was copied.`,
+          "",
+        ]
       : [];
-  out.push("The page shows the text below when the reader presses More under the overview.", "");
+  if (!shown) out.push("The page shows the text below when the reader presses More under the overview.", "");
   if (about.length) out.push(...about, "");
   if (chart.length)
     out.push("### Reading the chart", "", "These paragraphs explain the page's bars and chart.", "", ...chart);
