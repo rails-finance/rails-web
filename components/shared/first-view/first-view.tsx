@@ -202,8 +202,10 @@ const HEADLINE_STEPS = [28, 26, 24, 22, 20];
 
 /** Keeps a headline's figure and icon on one line. The headlines side by side in
  *  a `data-headline-pair` take one size, the largest at which each row fits its
- *  column. A name too long for the last step wraps. */
-function useOneLine() {
+ *  column. A name too long for the last step wraps. Until the first fit the
+ *  column cuts off what runs past it. `drawn` changes when the row is another
+ *  element. */
+function useOneLine(drawn: string) {
   const room = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const own = room.current;
@@ -220,19 +222,29 @@ function useOneLine() {
       const over = () => rows.filter((r) => r.line.offsetWidth > r.width);
       const full = parseFloat(getComputedStyle(rows[0].line).fontSize);
       for (const size of HEADLINE_STEPS) {
-        if (over().length === 0) return;
+        if (over().length === 0) break;
         if (size < full) for (const r of rows) r.line.style.fontSize = `${size}px`;
       }
       for (const { line, width } of over())
         Object.assign(line.style, { whiteSpace: "normal", maxWidth: `${width}px`, flexWrap: "wrap" });
+      own.dataset.headlineRoom = "fitted";
     };
     fit();
-    const seen = new ResizeObserver(fit);
+    // In the next frame: the fit resizes the row the observer watches.
+    let frame = 0;
+    const seen = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     seen.observe(own);
-    // The figure's own width moves as its font loads or its amount arrives.
-    for (const part of own.querySelector("[data-headline-row]")?.children ?? []) seen.observe(part);
-    return () => seen.disconnect();
-  });
+    // The row is as wide as its words, which move as the font loads or an amount arrives.
+    const row = own.querySelector("[data-headline-row]");
+    if (row) seen.observe(row);
+    return () => {
+      cancelAnimationFrame(frame);
+      seen.disconnect();
+    };
+  }, [drawn]);
   return room;
 }
 
@@ -249,7 +261,7 @@ export function Headline({
   small?: boolean;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
-  const room = useOneLine();
+  const room = useOneLine(`${toggle ? "button" : "text"} ${h.pending ? "pending" : "read"}`);
   const figure = (
     <span className="flex flex-col items-start [&_img]:max-w-none [&_img]:shrink-0">
       <span
@@ -287,8 +299,8 @@ export function Headline({
   return (
     <div
       ref={room}
-      className="min-w-0"
-      data-headline-room=""
+      className="min-w-0 data-[headline-room=unfitted]:overflow-x-clip"
+      data-headline-room="unfitted"
       {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}
     >
       <div

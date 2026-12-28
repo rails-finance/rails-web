@@ -92,7 +92,8 @@ export const glanceSharePct = (share: number): string =>
     ? "0%"
     : share < 0.001
       ? "<0.1%"
-      : `${share < 0.01 ? (share * 100).toPrecision(2) : (share * 100).toFixed(1)}%`;
+      : // exponent-safe: toPrecision runs on 0.1 to 1 only
+        `${share < 0.01 ? (share * 100).toPrecision(2) : (share * 100).toFixed(1)}%`;
 
 /** The glance's share from its two sides' values, `null` for a side whose
  *  total leaves an asset with no price out. With nothing owed the first side
