@@ -1,8 +1,9 @@
 // The browser entry term.test.mjs bundles: a marked term in a line of text
 // with the copy button under it.
-import { createElement as h, useRef } from "react";
+import { createElement as h, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CopyProse } from "@/components/shared/copy-prose";
+import { InfoTabsDisclosure } from "@/components/shared/info-disclosure";
 import { Term } from "@/components/shared/term";
 import { aaveV3EconomicsExplanation } from "@/lib/aave-v3/economics-explanation";
 
@@ -30,6 +31,28 @@ const tower = {
   },
 };
 
+/** The text under a summary, `n` words long. */
+function Standing() {
+  const [at, setAt] = useState<HTMLElement | null>(null);
+  const [n, setN] = useState(60);
+  const [openTab, setOpenTab] = useState<string | null>(null);
+  useEffect(() => void Object.assign(window, { words: setN }), []);
+  const content = h("p", null, Array(n).fill("word").join(" "));
+  return h(
+    "div",
+    { id: "standing" },
+    h("p", null, "A summary. ", h("span", { ref: setAt })),
+    h(InfoTabsDisclosure, {
+      tabs: [{ key: "e", label: "about this position", content }],
+      openTab,
+      onOpenTabChange: setOpenTab,
+      keepMounted: true,
+      moreAt: at,
+      standsShort: true,
+    }),
+  );
+}
+
 function Text() {
   const prose = useRef<HTMLDivElement>(null);
   return h(
@@ -43,6 +66,7 @@ function Text() {
     ),
     h(CopyProse, { prose }),
     h("div", { id: "aave" }, aaveV3EconomicsExplanation(tower as never)),
+    h(Standing),
   );
 }
 

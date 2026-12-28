@@ -801,9 +801,9 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     )}
                     <StandingSlot />
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="mt-3.5 flex h-4 items-center gap-4">
                     <StandingLearn />
-                    <CopyProse prose={prose} />
+                    <CopyProse prose={prose} className="" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
