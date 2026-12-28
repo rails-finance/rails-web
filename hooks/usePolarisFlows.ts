@@ -96,8 +96,8 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   useEffect(() => setNow(p.now ?? Date.now() / 1000), [p.now]);
 
   const replay = useMemo(
-    () => (rows && rows.length > 0 && now != null && p.chainSettled ? replayPolaris(rows, live, now) : null),
-    [rows, live, now, p.chainSettled],
+    () => (rows && rows.length > 0 && now != null && p.chainSettled ? replayPolaris(rows, live, now, daily) : null),
+    [rows, live, now, p.chainSettled, daily],
   );
   useEffect(() => {
     if (replay && (replay.unchained.length > 0 || replay.unbalanced.length > 0))

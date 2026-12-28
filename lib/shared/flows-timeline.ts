@@ -291,6 +291,8 @@ export interface FlowLive {
    *  asset carries `priced` (`livePriced`): a model in dollars states its
    *  live total as these rows' shown products, to the cent (ui-jobs 743). */
   assets?: FlowAssetHeld[];
+  /** What the live read has at zero though the last event left a balance. */
+  gone?: { side: FlowSide; symbol: string }[];
   /** Flows a live read states that no event has recorded yet, added to their
    *  buckets at the live stop only (a Liquity Trove's pending redistribution
    *  and batch fee, from getLatestTroveData). With no price, `usd` is null and

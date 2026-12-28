@@ -6434,7 +6434,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S137: true,
     S138: true,
     S139: true,
-    S140: { gap: "standard 3.1" },
+    S140: true,
     S141: true,
     S142: true,
     S143: true,

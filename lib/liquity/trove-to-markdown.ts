@@ -23,6 +23,9 @@ import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
 import { fmtMaxLtv, liquityV2Mcr, ltvPct } from "@/lib/liquity/ltv";
 import { getBatchManagerByAddress } from "@/lib/services/batch-manager-service";
 import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
+import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
+import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 
 export interface TroveMarkdownArgs {
   trove: TroveSummary;
@@ -36,6 +39,24 @@ export interface TroveMarkdownArgs {
    *  stays pure — `new Date()` is unavailable in some runtimes and makes the
    *  output non-deterministic to test. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: TroveExportPage;
+}
+
+export interface TroveExportPage {
+  url: string;
+  /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts). */
+  overview: string[];
+  /** The text under its "More" (`moreMarkdown`). */
+  more: string[];
+  notes: string[];
+  /** Every event the Trove has. */
+  totalEvents: number;
+  numberOf: (e: BaseActivityEvent) => number;
+  /** The newest events in the page's sentences (lib/liquity/trove-export-events.ts). */
+  told: ExportedEvent[];
+  /** What those sentences were written without (`troveExportUnread`). */
+  unread: string[];
 }
 
 // ── Local formatters (full precision, no compact notation) ──
@@ -89,8 +110,11 @@ export function troveToMarkdown(args: TroveMarkdownArgs): string {
   const ct = trove.collateralType;
   const lines = troveSummaryMarkdown(args);
 
+  const { page } = args;
+  if (page) lines.push(...sentencesMarkdown(page.told), ...notesMarkdown(page.notes, TERM_NOTES));
+
   // ── Activity timeline ──
-  lines.push(...timelineTable(events, ct));
+  lines.push(...timelineTable(events, ct, page));
 
   return lines.join("\n");
 }
@@ -106,12 +130,15 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   // ── Header ──
   lines.push(`# Liquity V2 trove — ${ct} #${shortId(trove.id)}`);
   lines.push("");
+  const { page } = args;
+  const said = page && sentencesNote(page.told.length, Math.min(events.length, MARKDOWN_EVENT_ROWS), page.totalEvents);
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtcFromDate(generatedAt)}. ` +
-      `Balances and prices are live reads at generation time and drift as the market and position change. ` +
+    `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
+      `${said ? `${said} ` : ""}Balances and prices are live reads at generation time and drift as the market and position change. ` +
       `Not financial advice.`,
   );
   lines.push("");
+  if (page?.unread.length) lines.push(...page.unread.flatMap((s) => [s, ""]));
 
   const owner = trove.status === "open" ? trove.owner : trove.lastOwner;
   lines.push(`- **Status:** ${statusLabel(trove.status)}${trove.isZombie ? " (dormant, debt below the minimum)" : ""}`);
@@ -121,18 +148,26 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   lines.push("");
 
   // ── Status-specific headline block ──
-  lines.push(...(trove.status === "open" ? openHeadlines(args) : closedOrLiquidatedHeadlines(trove)));
+  // Where the page draws its overview, that states the position.
+  const drawn = page != null && page.overview.length > 0;
+  if (drawn) lines.push("## Overview", "", ...page.overview, "", ...page.more);
+  else lines.push(...(trove.status === "open" ? openHeadlines(args) : closedOrLiquidatedHeadlines(trove)));
 
   // ── Lifetime ──
   lines.push("## Lifetime");
-  lines.push(`- **Peak debt:** ${bold(trove.debt.peak)}`);
-  lines.push(`- **Peak collateral:** ${amt(trove.collateral.peakAmount)} ${ct}`);
+  if (!drawn) {
+    lines.push(`- **Peak debt:** ${bold(trove.debt.peak)}`);
+    lines.push(`- **Peak collateral:** ${amt(trove.collateral.peakAmount)} ${ct}`);
+  }
   if (trove.activity?.createdAt) lines.push(`- **Opened:** ${fmtUtc(trove.activity.createdAt)}`);
   if (trove.activity?.lastActivityAt) lines.push(`- **Last activity:** ${fmtUtc(trove.activity.lastActivityAt)}`);
-  lines.push(
-    `- **Transactions:** ${trove.activity?.transactionCount ?? events.length}` +
-      (trove.activity?.redemptionCount ? ` · **Redemptions:** ${trove.activity.redemptionCount}` : ""),
-  );
+  // The overview counts the transactions and redemptions.
+  if (drawn) lines.push(`- **Events:** ${page.totalEvents.toLocaleString("en-US")}`);
+  else
+    lines.push(
+      `- **Transactions:** ${trove.activity?.transactionCount ?? events.length}` +
+        (trove.activity?.redemptionCount ? ` · **Redemptions:** ${trove.activity.redemptionCount}` : ""),
+    );
   lines.push("");
   return lines;
 }
@@ -243,10 +278,23 @@ function closedOrLiquidatedHeadlines(trove: TroveSummary): string[] {
   return out;
 }
 
-/** The timeline table; exported for its unit test. */
-export function timelineTable(events: BaseActivityEvent[], collateralType: string): string[] {
+/** The event's action in the table and over its sentences; null for a row that is no event of the Trove's. */
+export function troveEventLabel(e: BaseActivityEvent): string | null {
+  if (isCollSurplusClaimEvent(e)) return claimMarkdownLabel(e.context.data);
+  return isLiquityEvent(e) ? actionLabel(getEventActionKey(e), "liquity-v2-troves") : null;
+}
+
+/** The timeline table; exported for its unit test. With `page`, the newest rows
+ *  alone, under the page's numbers. */
+export function timelineTable(all: BaseActivityEvent[], collateralType: string, page?: TroveExportPage): string[] {
   const out: string[] = [];
-  out.push(`## Activity timeline (${events.length} event${events.length === 1 ? "" : "s"}, oldest first)`);
+  const slice = page
+    ? markdownTimelineSlice(all, { totalEvents: page.totalEvents, firstTimestamp: null, folderMembers: 0 })
+    : null;
+  const events = slice?.rows ?? all;
+  out.push(
+    slice?.heading ?? `## Activity timeline (${events.length} event${events.length === 1 ? "" : "s"}, oldest first)`,
+  );
   out.push("");
   if (events.length === 0) {
     out.push("_No transaction history available._");
@@ -255,20 +303,17 @@ export function timelineTable(events: BaseActivityEvent[], collateralType: strin
   out.push(`| # | Date | Action | Debt after (BOLD) | Collateral after (${collateralType}) |${txHead()}`);
   out.push(`|---|------|--------|-------------------|------------------------|${txRule()}`);
   events.forEach((e, i) => {
+    const at = page ? num(page.numberOf(e), 0) : i + 1;
+    const label = troveEventLabel(e) ?? "";
     if (isCollSurplusClaimEvent(e)) {
-      out.push(
-        `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, claimMarkdownLabel(e.context.data))} | — | — |${txTail(e)}`,
-      );
+      out.push(`| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | — | — |${txTail(e)}`);
       return;
     }
     if (!isLiquityEvent(e)) return;
     const d = e.context.data;
     const debtAfter = d.stateAfter ? num(d.stateAfter.debt, 2) : "—";
     const collAfter = d.stateAfter ? amt(d.stateAfter.coll) : "—";
-    const label = actionLabel(getEventActionKey(e), "liquity-v2-troves");
-    out.push(
-      `| ${i + 1} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${debtAfter} | ${collAfter} |${txTail(e)}`,
-    );
+    out.push(`| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${debtAfter} | ${collAfter} |${txTail(e)}`);
   });
   out.push("");
   return out;

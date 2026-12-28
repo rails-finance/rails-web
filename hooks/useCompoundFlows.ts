@@ -18,6 +18,7 @@
 // (components/shared/flow-focus-context.tsx).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -73,6 +74,8 @@ export interface CompoundFlowsInput {
   open: boolean;
   /** The page's live read of the position, where it has one. */
   live: CompoundLive | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** The card's Comet read, for the health view's today. */
   chain?: CompoundMarketChainResponse | null;
   /** The Lifetime flows panel's charts are open: the health view's reads wait
@@ -102,7 +105,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
   focus: FlowFocusValue;
-  facts: CompoundFlowFacts | null;
+  facts: (CompoundFlowFacts & { liveFailed: boolean; held: HeldNow | null }) | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
   replay: CompoundFlowReplay | null;
@@ -379,8 +382,15 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [replay, unscaled],
   );
   const facts = useMemo(
-    () => (replay ? compoundFlowFacts(replay, dailyPrices ? "store" : "carried") : null),
-    [replay, dailyPrices],
+    () =>
+      replay
+        ? {
+            ...compoundFlowFacts(replay, dailyPrices ? "store" : "carried"),
+            liveFailed: p.live == null && p.chainFailed === true,
+            held: timeline && heldNow(timeline, p.live != null),
+          }
+        : null,
+    [replay, dailyPrices, p.live, p.chainFailed, timeline],
   );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"

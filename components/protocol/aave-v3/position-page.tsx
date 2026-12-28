@@ -13,7 +13,7 @@ import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AfterHistory, BeforeUnread, type CardWaits } from "@/components/protocol/aave-family/card-waits";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
@@ -28,7 +28,7 @@ import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/ti
 
 type AaveV3Event = ComponentProps<typeof AaveV3CtEventCard>["event"];
 
-export interface AaveV3PositionPageProps extends LendingPageServed, CardWaits {
+export interface AaveV3PositionPageProps extends TextPageServed, CardWaits {
   wallet: string;
   market: AaveV3MarketKey;
   /** The rows the timeline holds. */
@@ -63,6 +63,7 @@ export function AaveV3PositionPage({
   flowFocus,
   flowsRead,
   levels,
+  liveOut,
   ...page
 }: AaveV3PositionPageProps) {
   const over = useCallback(
@@ -85,6 +86,8 @@ export function AaveV3PositionPage({
               after,
               levels,
               explanation: aaveV3EconomicsExplanation(tower),
+              inText: "flows",
+              liveOut,
               learnMore: aaveV3EconomicsContent({}, tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

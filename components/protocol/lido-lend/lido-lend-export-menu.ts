@@ -7,11 +7,13 @@ import { lidoLendPositionToMarkdown, type LidoLendMarkdownArgs } from "@/lib/lid
 
 export function lidoLendExports({
   csvFilename,
+  csvNote,
   scopeNote,
   ...markdownArgs
 }: Omit<LidoLendMarkdownArgs, "generatedAt"> & {
   /** The CSV's file name, with its `.csv`. */
   csvFilename: string;
+  csvNote?: PositionCardExports["csvNote"];
   /** What the exported rows cover, where the page holds a window. */
   scopeNote?: string;
 }): PositionCardExports {
@@ -19,6 +21,7 @@ export function lidoLendExports({
     buildMarkdown: () => lidoLendPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
     events: markdownArgs.events,
     csvFilename,
+    csvNote,
     scopeNote,
   };
 }

@@ -55,7 +55,7 @@ import {
   fxPoolContract,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, FXUSD_META, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { fxBeforeAfter, useFxEventStateRead, type FxSide } from "@/lib/fx/use-event-state";
+import { fxBeforeAfter, useFxEventStateRead, type FxHeldRead, type FxSide } from "@/lib/fx/use-event-state";
 import {
   decimalSub,
   formatExact,
@@ -254,15 +254,8 @@ export const fxCoordsOf = (ctx: FxContext, txHash?: string, blockNumber?: number
 /** The card's sheet: null while the position's read is on its way, undefined
  *  where the row states no balance (an ownership transfer, or a read that
  *  missed), a sheet once it stands. */
-export function useFxSheet({
-  ctx,
-  txHash,
-  blockNumber,
-  normalizedSymbol,
-  blockPeers,
-  active,
-  before: prior,
-}: FxSheetArgs): EventSheet | null | undefined {
+export function useFxSheet(args: FxSheetArgs): EventSheet | null | undefined {
+  const { ctx, txHash, blockNumber, active } = args;
   const own = useFxEventStateRead(ctx, active ? blockNumber : undefined, txHash);
   // Inside a group the page's read of the pool's events answers for the
   // member, so its group's sheet asks for nothing more.
@@ -270,13 +263,21 @@ export function useFxSheet({
   const socialized = useFxSocializedReads()?.reads;
   const held =
     collecting && socialized != null && blockNumber != null && socialized[blockNumber] && socialized[blockNumber - 1]
-      ? { pool: ctx.pool as FxPoolKey, id: ctx.positionId, reads: socialized }
+      ? { value: { reads: socialized }, settled: true }
       : null;
-  const { value: state, settled } = held ? { value: held, settled: true } : own;
+  return fxSheet(args, held ?? (active ? own : { value: null, settled: false }));
+}
+
+/** The sheet from a row's read: null while it is on its way, undefined where
+ *  the row states no figures. */
+export function fxSheet(
+  { ctx, txHash, blockNumber, normalizedSymbol, blockPeers, before: prior }: Omit<FxSheetArgs, "active">,
+  { value: state, settled }: FxHeldRead,
+): EventSheet | null | undefined {
   if (ctx.eventType === "transfer") return undefined;
   const opened = ctx.eventType === "operate" && ctx.isOpen === true;
   const from = opened ? undefined : prior;
-  if (!(active || held) || !settled || from === "reading") return null;
+  if (!settled || from === "reading") return null;
   const { before, after } = fxBeforeAfter(state, blockNumber);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const pool = meta?.key;

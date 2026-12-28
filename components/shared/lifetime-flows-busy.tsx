@@ -390,7 +390,10 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
  *  "Turned over about 4 times", "over the days with a price" where some have none. */
-export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
+export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "flows" | "all" }) {
+  // `said`: under text that states the flows, on a page whose info bar counts
+  // the events. An inflow that leaves events out says so, unless the text does.
+  const sums = !said || (said === "flows" && (t.depositedLeft || t.borrowedLeft));
   const fig = (v: string, what: string, span: SumSpan | undefined) => (
     <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
       <span className="font-medium tabular-nums">{v}</span>
@@ -398,8 +401,8 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
   );
   return (
     <>
-      <ExplainBullet data-flow-throughput="" data-anatomy="F11">
-        <>
+      {sums && (
+        <ExplainBullet data-flow-throughput="" data-anatomy="F11">
           {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan)}
           {t.depositedLeft && ` (${t.depositedLeft})`}
           {t.borrowed && (
@@ -408,17 +411,22 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
               {fig(t.borrowed, t.secondHeld ? "Paid in" : "Borrowed", t.borrowedSpan)}
             </>
           )}
-          {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
-          <span className="whitespace-nowrap">
-            <span className="font-medium tabular-nums" data-prov-exempt="">
-              {count(t.txs)}
-            </span>{" "}
-            {t.unit}
-            {t.txs === 1 ? "" : "s"}
-          </span>
+          {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`}
+          {!said && (
+            <>
+              ,{" "}
+              <span className="whitespace-nowrap">
+                <span className="font-medium tabular-nums" data-prov-exempt="">
+                  {count(t.txs)}
+                </span>{" "}
+                {t.unit}
+                {t.txs === 1 ? "" : "s"}
+              </span>
+            </>
+          )}
           {t.since ? ` since ${t.since}` : ""}
-        </>
-      </ExplainBullet>
+        </ExplainBullet>
+      )}
       {t.turnover != null && (
         <ExplainBullet data-flow-turnover="">
           Turned over about {count(t.turnover)} times{t.turnoverPart && ", over the days with a price"}

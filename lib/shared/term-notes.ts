@@ -1,0 +1,50 @@
+// The short notes behind a marked term in a position's text (ui-jobs 1245),
+// each written once: the page (term.tsx), the Markdown, Copy for LLM and the
+// checks read this list. Plain data, so a server or a test can read it.
+//
+// The text says what happened to this position; the note says how the term
+// works, one idea in about three short sentences; the "?" explains the whole
+// mechanism. A note is true of every position that marks its term, so it holds
+// no figure of one position. A note opens no other note.
+
+export interface TermNote {
+  title: string;
+  /** One string to a paragraph. */
+  text: readonly string[];
+  link?: { label: string; url: string };
+}
+
+export const TERM_NOTES = {
+  "interest-between-events": {
+    title: "Interest between events",
+    text: [
+      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. In dollars, it takes the price at the later event.",
+    ],
+  },
+  "prices-between-events": {
+    title: "Prices between events",
+    text: [
+      "An event is valued at the oracle's price at its block. A day with no event takes the oracle's price at the end of that day, and today takes the latest one. Where the daily prices are not in hand, the last event's price stands until the next.",
+    ],
+  },
+  "lifetime-flows": {
+    title: "Lifetime flows",
+    text: [
+      "Everything that came into the position and everything that left it, since its first event. In dollars, each amount is valued at the oracle price when it moved, and what is held now at the latest price.",
+    ],
+  },
+  "price-moves": {
+    title: "Price moves",
+    text: [
+      "What the tokens gained or lost in value while they were in the position. It is the gap between their value when they moved in or out and the value of what is held now. The bars show it together with interest, as Market move and interest.",
+    ],
+  },
+  "fx-min-price": {
+    title: "Min price",
+    text: [
+      "The lowest of the pool oracle's prices, and the one the pool uses to decide whether to rebalance or liquidate a tick. The LTVs on this page use the anchor price, which is the same or higher. So an LTV can show below the line when the pool acts.",
+    ],
+  },
+} as const satisfies Record<string, TermNote>;
+
+export type TermKey = keyof typeof TERM_NOTES;

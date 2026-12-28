@@ -79,6 +79,19 @@ export function prefetchHealthFactorAround(
   void reads.load(urlOf(spoke, wallet, blockNumber, asset, reserveId));
 }
 
+/** The read a card has made, as the page holds it; nothing is asked for. */
+export function heldHealthFactorAround(
+  spoke: string | undefined,
+  wallet: string | undefined,
+  blockNumber?: number,
+  asset?: string,
+  reserveId?: number,
+): HealthFactorAround {
+  if (!spoke || !wallet || blockNumber == null) return { status: "miss" };
+  const held = reads.get(urlOf(spoke, wallet, blockNumber, asset, reserveId));
+  return held ? { status: "ok", ...held } : { status: "loading" };
+}
+
 /** The health factor at the end of the block before an event and of its own
  *  block, read from the spoke, with the position's risk premium. Read when
  *  `enabled`, once the reader has rested on the event (hooks/usePageRead.ts). `asset` (the event's reserve symbol) also reads its
@@ -108,6 +121,16 @@ export const hfOf = (wad: string | null): number | null => (wad == null ? null :
  *  id finds it by its token, which a spoke can list once per hub. */
 export const readsReserve = (hf: HealthFactorAround, reserveId: number | undefined): boolean =>
   hf.status === "ok" && hf.reserveId != null && hf.reserveId === reserveId;
+
+/** The read as the event's sentences take it, undefined until it lands. */
+export const healthPairOf = (read: HealthFactorAround, reserveId: number | undefined) =>
+  read.status === "ok"
+    ? {
+        before: hfOf(read.before.wad),
+        after: hfOf(read.after.wad),
+        collateral: readsReserve(read, reserveId) ? read.collateral : undefined,
+      }
+    : undefined;
 
 /** The position's premium at one end of the read, for a debt receipt: its risk
  *  premium and, where the read is of the receipt's reserve, its premium debt

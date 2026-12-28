@@ -1,8 +1,10 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "@/components/shared/use-escape-close";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
+import { proseText } from "@/lib/shared/drawn-words";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 
 /**
@@ -288,7 +290,13 @@ export interface InfoTabsDisclosureProps {
    *  there as the words "More" and "Less" with the chevron, in place of the
    *  (i) row. */
   moreAt?: HTMLElement | null;
+  /** With `moreAt`: text of `SHORT_WORDS` or fewer stands open, with no "More".
+   *  "wait" while its read is out: bars stand in its place, and neither is drawn. */
+  standsShort?: boolean | "wait";
 }
+
+/** The most words that stand under a summary with no "More". */
+const SHORT_WORDS = 60;
 
 /** The row's tones: muted at rest, foreground while either half of the
  *  toggle is hovered or the toggle has keyboard focus, so the (i), the words
@@ -319,7 +327,29 @@ export function InfoTabsDisclosure({
   bare,
   rowToggle,
   moreAt,
+  standsShort,
 }: InfoTabsDisclosureProps) {
+  // Counted once its words are in, as the copy button reads them (drawn-words.ts),
+  // before paint. The choice then stands: a live read landing can add a
+  // sentence, and must not close the text or take the "More" away.
+  const moreRef = useRef<HTMLDivElement>(null);
+  const [short, setShort] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = moreRef.current;
+    if (!standsShort || !moreAt || !el) return setShort(false);
+    setShort(null);
+    if (standsShort === "wait") return;
+    const count = () => {
+      const words = proseText(el).split(/\s+/).filter(Boolean).length;
+      if (words > 0) setShort(words <= SHORT_WORDS);
+      return words > 0;
+    };
+    if (count()) return;
+    const changes = new MutationObserver(() => count() && changes.disconnect());
+    changes.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => changes.disconnect();
+  }, [standsShort, moreAt, tabs.length]);
+  const undecided = moreAt != null && !!standsShort && short === null;
   const paneId = useId();
   const open = tabs.find((t) => t.key === openTab) ?? null;
   const openIndex = open ? tabs.indexOf(open) : -1;
@@ -346,7 +376,7 @@ export function InfoTabsDisclosure({
 
   return (
     <div className={className}>
-      {moreAt && first ? (
+      {moreAt && first && (short || undecided) ? null : moreAt && first ? (
         createPortal(
           <button
             ref={(el) => {
@@ -469,6 +499,12 @@ export function InfoTabsDisclosure({
           </div>
         </>
       )}
+      {undecided && standsShort === "wait" && (
+        <div className="pt-2" data-more-wait="">
+          <SkeletonBar width="100%" height={28} className="flex" />
+          <SkeletonBar width="60%" height={28} className="flex" />
+        </div>
+      )}
       {keepMounted ? (
         // All tab contents stay in the DOM; the pane chrome (and the footer)
         // only shows while a tab is open, and only the open tab's content is
@@ -477,13 +513,15 @@ export function InfoTabsDisclosure({
         // receipts chrome — never a stat surface the coverage tripwire owns.
         <div
           id={moreAt ? paneId : undefined}
-          data-more-pane={moreAt ? "" : undefined}
-          className={open ? pane : "hidden"}
+          ref={moreRef}
+          // "shown": it stands with no "More", so no copy heads it with the word.
+          data-more-pane={moreAt ? (short ? "shown" : "") : undefined}
+          className={open || short ? pane : "hidden"}
           data-prov-exempt=""
           data-anatomy={anatomy}
         >
           {tabs.map((t) => (
-            <div key={t.key} className={open?.key === t.key ? paneBody : "hidden"}>
+            <div key={t.key} className={short ? "pt-2 text-sm" : open?.key === t.key ? paneBody : "hidden"}>
               {t.content}
             </div>
           ))}

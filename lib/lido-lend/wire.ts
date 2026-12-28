@@ -56,6 +56,9 @@ export interface RawLidoLendTimelineResponse {
    *  that counts its two legs. */
   selfTransfersOnce?: boolean;
   truncated: boolean;
+  /** The end the row cap left out; null where it left out none. Absent from an
+   *  api that keeps the oldest rows of a truncated history. */
+  cut?: "older" | null;
   cutoffBlock: number | null;
   span: { from: number; to: number } | null;
   controls: RawLidoLendControls | null;

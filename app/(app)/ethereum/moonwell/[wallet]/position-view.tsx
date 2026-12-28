@@ -206,6 +206,7 @@ export default function MoonwellPositionView({
     wholeEvents: historyWindow.state === "whole" ? moonwellEvents : null,
     fetchAll: fetchAllHistory,
     chain,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     mtokenOf,
     wallet,
     chartsShown: asking.asked,
@@ -347,6 +348,7 @@ export default function MoonwellPositionView({
   return (
     <UnseenDebtProvider debts={cardView ? unlistedOf(cardView, live, history) : []}>
       <MoonwellPositionPage
+        liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}
         overview={

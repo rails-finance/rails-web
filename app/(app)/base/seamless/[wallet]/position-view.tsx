@@ -605,6 +605,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
     wholeEvents: wholeRows ? aaveEvents : null,
     fetchAll: timelineState === "ready" ? fetchFlatHistory : null,
     chain: data,
+    chainFailed: error != null,
     prices,
     health: SEAMLESS_HEALTH,
     pageEvents: aaveEvents,
@@ -729,11 +730,8 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                     read={timelineState === "failed" || timelineState === "unavailable" ? "failed" : flows.read}
                     unread={flows.unread}
                     building={flows.building}
-                    explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
-                        <AaveV3BaseFlowsNote facts={flows.facts} brand="Seamless" pool="the Seamless Pool" />
-                      </div>
-                    }
+                    explanation={<AaveV3BaseFlowsNote facts={flows.facts} timeline={flows.timeline} />}
+                    inText="all"
                     learnMore={aaveV3BaseFlowsContent("Seamless")}
                   />
                 )}

@@ -43,6 +43,12 @@ export function skySavingsEventTitle(event: BaseActivityEvent): EventTitle {
   return makeEventTitle(event, kind, []);
 }
 
+/** Whether an event adds to the position; null for a transfer to itself. */
+export function skyAdds(event: BaseActivityEvent): boolean | null {
+  const kind = isSkySavingsEvent(event) ? event.context.data.eventType : "self";
+  return kind === "self" ? null : kind === "deposit" || kind === "received";
+}
+
 /** The event's heading: the title in words. Also read on the server. */
 export function skySavingsEventHeading(event: BaseActivityEvent): string {
   return eventTitleWords(skySavingsEventTitle(event));

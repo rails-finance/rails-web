@@ -28,13 +28,13 @@ export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: F
   const pool = facts ? facts.rebalances + facts.redemptions + facts.poolLiquidations : 0;
   return (
     <div className="space-y-2" data-fx-flows-note="" data-anatomy="F14">
-      <p>
+      <p data-about-chart="">
         Every figure is in fxUSD, the pool&apos;s debt token: fxUSD is not pinned to a dollar, and the pool&apos;s
         oracle prices {collSymbol} in fxUSD, the price it holds the debt against. Each {collSymbol} flow is converted at
         the price the pool applied to it, so on the collateral side the last line, Market move and funding since the
         last event, is the change in that price since each flow with the funding taken since the last event.
       </p>
-      <p>
+      <p data-about-chart="">
         The pool is read at every block that moved this position, just before and after it, so each event&apos;s lines
         are exact to the pool&apos;s rounding.
         {tokenSymbol !== collSymbol
@@ -68,7 +68,7 @@ export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: F
         </p>
       )}
       {p && (
-        <p>
+        <p data-about-chart="">
           {pricingSentence(p, collSymbol)} No daily price is recorded for f(x), so between events the collateral keeps
           the price of its latest event, a price more than {NEAR_DAYS} days old is stated as such, and the last stop
           takes the oracle&apos;s anchor price at the latest block, the one the position card values it at, or where

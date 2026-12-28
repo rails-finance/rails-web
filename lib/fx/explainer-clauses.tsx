@@ -75,6 +75,7 @@ import { FX_ADDRESSES, FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExternalActor } from "@/lib/fx/external-actor";
 import { fxKeptExact, fxLess, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
 import { exactAbs, formatExact, formatExactFromString, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { Term } from "@/components/shared/term";
 import { priceText } from "@/lib/shared/shown-usd";
 
 /** What the row's read (getPosition at block − 1 and at the block) adds to the
@@ -558,18 +559,15 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
     const line = what === "rebalance" ? before?.rebalanceLine : before?.liquidateLine;
     return clause(
       <>
-        The pool judged the tick at the oracle&rsquo;s min price
+        The pool judged the tick at the <Term note="fx-min-price">min price</Term>
         {before?.minPrice != null ? <>, {priceText(before.minPrice)} at the block before</> : null}
         {line != null ? (
           <>
-            : it {what === "rebalance" ? "rebalances" : "liquidates"} a tick whose LTV there is{" "}
-            {pctOf(line).replace(".0%", "%")} or more
+            , against a {what === "rebalance" ? "rebalance" : "liquidation"} line of {pctOf(line).replace(".0%", "%")}
           </>
         ) : null}
-        {what === "rebalance" ? <>, and a rebalance brings the tick back toward that line at that price</> : null}. The
-        LTVs on this row are read at the anchor price
-        {before?.anchorPrice != null ? <> ({priceText(before.anchorPrice)})</> : null}, at or above the min, so they can
-        show below the line.
+        . This event&rsquo;s LTVs are read at the anchor price
+        {before?.anchorPrice != null ? <>, {priceText(before.anchorPrice)}</> : null}.
       </>,
     );
   };

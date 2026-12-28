@@ -15,6 +15,8 @@ import { LidoLendPositionPage } from "@/components/protocol/lido-lend/position-p
 import { DetailMenu } from "@/components/shared/position-card";
 import { LidoLendPricesContext, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { heldSentence } from "@/lib/shared/csv-cover";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
 import { LidoLendFixtureNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
@@ -55,11 +57,14 @@ export default function LidoLendPositionView({
   const { market, account, position: served, timeline } = data;
   const events = useMemo(() => (timeline?.events ?? []).filter(isLidoLendEvent) as LidoLendEvent[], [timeline]);
   const total = timeline?.totalEvents ?? events.length;
+  const cut = timeline?.cut ?? null;
+  const cutNote = (rows: BaseActivityEvent[]) =>
+    `${heldSentence(rows, total)} ${cut === "newer" ? "Later" : "Earlier"} events are left out.`;
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `lido-lend-${market.id}-${account}`,
     protocolKey: "lido-lend",
-    olderCount: Math.max(0, total - events.length),
+    olderCount: cut === "older" ? Math.max(0, total - events.length) : 0,
   });
   // The head read, off the critical render path.
   const [live, setLive] = useState<LidoLendHeadResponse | null>(fixtureLive ?? null);
@@ -165,10 +170,11 @@ export default function LidoLendPositionView({
         live,
         events,
         csvFilename: `lido-lend-${account.slice(0, 10)}-activity.csv`,
-        ...(events.length < total
+        ...(cut
           ? {
               history: { totalEvents: total, firstTimestamp: null, folderMembers: 0 },
-              scopeNote: `The rows cover the newest ${events.length.toLocaleString("en-US")} of this position's ${total.toLocaleString("en-US")} events.`,
+              csvNote: cutNote,
+              scopeNote: cutNote(events),
             }
           : {}),
       })

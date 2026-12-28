@@ -17,11 +17,7 @@ import { FlowFocusContext, useFlowFocus } from "@/components/shared/flow-focus-c
 import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { CompoundV2EventCard } from "@/components/protocol/compound-v2/compound-v2-event-card";
 import { compoundV2RowWords } from "@/components/protocol/compound-v2/compound-v2-event-header";
@@ -30,7 +26,7 @@ import { useCompoundV2ReadAfter } from "@/components/protocol/compound-v2/read-a
 import { compoundV2Explorer } from "@/lib/compound-v2/explorer";
 import { COMPOUND_V2_FOLDER_REGISTER, COMPOUND_V2_LIQUIDATION_RUNS } from "@/lib/compound-v2/timeline-runs";
 
-export interface CompoundV2PositionPageProps extends LendingPageServed {
+export interface CompoundV2PositionPageProps extends TextPageServed {
   wallet: string;
   /** What the account's state means for its holder now. */
   positionNotice: ReactNode;
@@ -104,6 +100,7 @@ export function CompoundV2PositionPage({
   byDays,
   levels,
   stretches,
+  liveOut,
   ...page
 }: CompoundV2PositionPageProps) {
   const { told } = flows;
@@ -134,11 +131,9 @@ export function CompoundV2PositionPage({
                 ? { read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read, ask: told.ask }
                 : undefined,
               totals: told.totals,
-              explanation: (
-                <FlowsText>
-                  <CompoundV2FlowsNote facts={told.facts} />
-                </FlowsText>
-              ),
+              explanation: <CompoundV2FlowsNote facts={told.facts} />,
+              inText: "all",
+              liveOut,
               learnMore: compoundV2FlowsContent(),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

@@ -371,9 +371,15 @@ export function timelineCsvLines(events: BaseActivityEvent[], family: CsvFamily)
 
 /** Serialize an activity timeline to a CSV string (CRLF line endings, header
  *  row first). With a `family`, its fixed columns; without, the core columns
- *  plus a protocol block for each protocol that appears in `events`. */
-export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily): string {
-  if (family) return [timelineCsvHeader(family), ...timelineCsvLines(events, family)].join("\r\n");
+ *  plus a protocol block for each protocol that appears in `events`. `note`, what
+ *  the list leaves out, stands under the header in the Action column. */
+export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, note?: string | null): string {
+  const under = (columns: Column[]) =>
+    note ? [columns.map((c) => (c.header === "Action" ? csvCell(note) : "")).join(",")] : [];
+  if (family)
+    return [timelineCsvHeader(family), ...under(FAMILY_COLUMNS[family]), ...timelineCsvLines(events, family)].join(
+      "\r\n",
+    );
   const columns: Column[] = [
     ...CORE_COLUMNS,
     ...(events.some(isLiquityEvent) ? LIQUITY_COLUMNS : []),
@@ -382,5 +388,5 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily): st
   ];
   const header = columns.map((c) => csvCell(c.header)).join(",");
   const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
-  return [header, ...rows].join("\r\n");
+  return [header, ...under(columns), ...rows].join("\r\n");
 }

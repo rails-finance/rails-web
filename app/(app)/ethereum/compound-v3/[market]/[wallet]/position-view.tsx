@@ -339,6 +339,7 @@ export default function CompoundPositionView({
     market: cometMarket,
     open: view?.status === "open",
     live: flowLive,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     chain,
     chartsShown: asking.asked,
     viewed: eventId && decodeEventId(eventId),
@@ -430,6 +431,7 @@ export default function CompoundPositionView({
   return (
     <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history, compoundLifeOf(flows))}>
       <CompoundV3PositionPage
+        liveOut={!chainSettled}
         wallet={wallet}
         market={cometMarket}
         heading={topRow}

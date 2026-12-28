@@ -60,36 +60,65 @@ check("a whole history: numbered, exact, an unread amount named", async () => {
   assert.equal(note, null);
   assert.match(md, /## Events \(all 2, oldest first\)/);
   assert.match(md, /\| 2 \|.*\+1,234\.56789 USDC; ODD: not read \|/);
-  assert.doesNotMatch(md, /cut short/);
+  assert.doesNotMatch(md, /Holds/);
   const rows = csv.split("\r\n");
   assert.equal(rows.length, 3);
   assert.match(rows[1], /^1,.*USDC \+1234\.56789; ODD: not read/);
 });
 
+check("amounts name the side their signs are counted from", async () => {
+  const wallet = await run("files", 2, 0, false);
+  assert.match(wallet.md, /\| Amounts \(\+ into the wallet; − out of it\) \|/);
+  assert.match(wallet.csv, /^#,.*,Amounts \(\+ into the wallet; - out of it\),Tx Hash/);
+  // The first event puts tokens in, the second takes them out, the third does neither.
+  const { md, csv } = await run("sides");
+  assert.match(md, /\| Amounts \(\+ into the position; − out of it\) \|/);
+  assert.match(md, /\| 1 \|[^\n]*\| \+5 WETH; \+2 BPT; 1 WETH of fees \|/);
+  assert.match(md, /\| 2 \|[^\n]*\| −5 WETH; −2 BPT; 1 WETH of fees \|/);
+  assert.match(md, /\| 3 \|[^\n]*\| 5 WETH; 2 BPT; 1 WETH of fees \|/);
+  assert.match(csv, /Amounts \(\+ into the wallet; - out of it\)/);
+  for (const row of csv.split("\r\n").slice(1)) assert.match(row, /WETH -5; BPT \+2; WETH 1 of fees/);
+  const none = await run("files", 2, 0, false, { historyNotRead: null }, true);
+  assert.match(none.md, /\| Amounts \|/);
+  assert.match(none.csv, /,Amounts,/);
+});
+
 check("a counted cut keeps the whole history's numbers", async () => {
   const { md, csv } = await run("files", 60, 100, false);
   assert.match(md, /## Events \(the newest 50 of 160, oldest first\)/);
-  assert.match(md, /it holds the newest 60 of 160 events\. The numbers are places in the whole history\./);
-  assert.match(md, /The CSV lists all 60 events/);
+  assert.match(
+    md,
+    /^The list holds 60 of 160 events, \d+ \w+ \d{4} to \d+ \w+ \d{4}\. Earlier events are left out\. The numbers are places in the whole history\.$/m,
+  );
+  assert.match(md, /The CSV has all 60 events/);
   assert.match(md, /\n\| 160 \|/);
-  assert.match(csv.split("\r\n")[1], /cut short/);
+  assert.match(csv.split("\r\n")[1], /^,,,"The list holds 60 of 160 events, .*Earlier events are left out\./);
   assert.match(csv.split("\r\n")[2], /^101,/);
 });
 
 check("a least total, and a cut nothing counts, say what the numbers count from", async () => {
-  assert.match((await run("files", 3, 10, true)).md, /of at least 13 events\. The numbers count from that least total/);
+  assert.match(
+    (await run("files", 3, 10, true)).md,
+    /The list holds 3 of at least 13 events, .*\. Earlier events are left out\. The numbers count from that least total/,
+  );
   const older = await run("files", 3, 0, false, { uncounted: "older" });
   assert.match(older.md, /are not places in the whole history/);
-  assert.match(older.csv, /cut short/);
-  assert.match(older.note, /cut short/);
-  assert.match((await run("files", 3, 0, false, { uncounted: "newer" })).md, /holds the oldest 3 events/);
+  assert.match(older.csv, /The list holds 3 events, .*\. Earlier events may be missing\./);
+  assert.match(older.note, /Earlier events may be missing\./);
+  assert.match(
+    (await run("files", 3, 0, false, { uncounted: "newer" })).md,
+    /The list holds 3 events, .*\. Later events may be missing\./,
+  );
 });
 
 check("a cut at neither end states the page's own sentence", async () => {
-  const { md, csv, note } = await run("files", 2, 0, false, { uncounted: { said: "It holds some." } });
-  assert.match(md, /\(2 listed, the whole count not known, oldest first\)\n\nIt holds some\./);
-  assert.match(csv, /It holds some\./);
-  assert.equal(note, "It holds some.");
+  const { md, csv, note } = await run("files", 2, 0, false, { uncounted: { said: "It ends early." } });
+  assert.match(
+    md,
+    /\(2 listed, the whole count not known, oldest first\)\n\nIt ends early\. The list holds 2 events, /,
+  );
+  assert.match(csv, /It ends early\. The list holds 2 events, /);
+  assert.match(note, /^It ends early\. The list holds 2 events, /);
 });
 
 check("a history not read is not an empty one", async () => {
@@ -118,4 +147,47 @@ check("a token's symbol is no formula, and breaks no cell or row", async () => {
     assert.ok(rows[i].includes(lead), rows[i]);
   assert.ok(rows[6].includes('"A,""B""\nC|D -5"'), rows[6]);
   assert.match(md, /\| 6 \|.*\| −5 A,"B" C\\\|D \|/);
+});
+
+check("a part of More whose read is out or failed is said in its place, beside what did load", async () => {
+  const more = async (pane, around = "") =>
+    (
+      await run(
+        "more",
+        `<p data-first-view-summary>It holds 1. <span data-standing-more></span></p><div ${around}>${pane}</div>`,
+      )
+    )[0];
+  const wait = (read) => `<div data-standing-read="${read}"><span>Reading</span><p>did not load</p></div>`;
+  const chart = "<p data-about-chart>The bars count days.</p>";
+  const said = {
+    all: await more(`<div data-more-pane="">${wait("reading")}</div>`),
+    failed: await more(`<div data-more-pane="">${wait("failed")}</div>`),
+    beside: await more(`<div data-more-pane="">${wait("failed")}${chart}</div>`),
+    flows: await more(`<div data-more-pane=""><p>It opened in May.</p>${chart}</div>`, 'data-flows-out="reading"'),
+    noPane: await more(""),
+    shown: await more('<div data-more-pane="shown"><p>It opened in May.</p></div>', 'data-flows-out="failed"'),
+    done: await more(`<div data-more-pane=""><p>It opened in May.</p></div>`),
+  };
+  const lines = (md) => md.split("\n").filter(Boolean);
+  assert.deepEqual(lines(said.all), ["## More", "The part under More wasn't loaded when this was copied."]);
+  assert.deepEqual(lines(said.failed), ["## More", "The part under More couldn't be read when this was copied."]);
+  assert.deepEqual(lines(said.noPane), lines(said.all));
+  assert.match(
+    said.beside,
+    /The position's summary under More couldn't be read when this was copied\.\n\n### Reading the chart\n\nThe bars/,
+  );
+  assert.match(said.flows, /Some of the text under More wasn't loaded when this was copied\.\n\nIt opened in May\./);
+  assert.deepEqual(lines(said.shown), [
+    "Some of this text couldn't be read when this was copied.",
+    "It opened in May.",
+  ]);
+  assert.doesNotMatch(said.done, /when this was copied/);
+});
+
+check("a line of the summary whose read failed is said under the overview", async () => {
+  const [, overview] = await run(
+    "more",
+    '<p data-first-view-summary>It holds 1.</p><div data-standing-read="failed">did not load</div>',
+  );
+  assert.match(overview, /It holds 1\.\n\nPart of the summary couldn't be read when this was copied\.$/);
 });

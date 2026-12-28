@@ -5,7 +5,6 @@
 // renderer that bolds a figure or attaches its receipt without changing a
 // character, and the Copy for LLM build the event page's actions row copies.
 
-import { focusEventOf } from "@/lib/shared/flow-focus";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
@@ -16,8 +15,9 @@ import { useChainId } from "@/lib/shared/chain-context";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { usePreferences } from "@/lib/shared/preferences-context";
-import { liquityEventProse, type EchoKey, type LiquityEventProse, type ProseSentence } from "@/lib/liquity/event-prose";
-import { liquityEventDecimals, liquityEventLedger } from "@/lib/liquity/event-ledgers";
+import type { EchoKey, LiquityEventProse, ProseSentence } from "@/lib/liquity/event-prose";
+import { liquityEventProseHeld, type LiquityEvent } from "@/lib/liquity/event-prose-held";
+import { liquityEventLedger } from "@/lib/liquity/event-ledgers";
 import { liquityEventMarkdown } from "@/lib/liquity/event-markdown";
 import { redeemerEventHref } from "@/lib/liquity-v2/redeemer-routes";
 import { useTxTroves } from "@/lib/liquity-v2/tx-troves";
@@ -29,8 +29,6 @@ import {
   upfrontFeeProv,
   type EventCoords,
 } from "@/lib/liquity/event-provenance";
-
-type LiquityEvent = BaseActivityEvent & { context: { protocol: "liquity-v2-troves"; data: LiquityContext } };
 
 /** The trove page's facts an event's Copy for LLM header names. */
 export interface LiquityTroveMeta {
@@ -53,24 +51,11 @@ export function useLiquityEventProse(
   const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? event.txHash : undefined);
   const model = focus?.model ?? null;
   const events = focus?.events;
-  const ledger = events ? focusEventOf(events, event.id) : null;
   const claimedAt = claim ? claim.timestamp : undefined;
   const shutdownAt = useContext(LiquityTroveMetaContext)?.shutdownAt ?? null;
   return useMemo(
-    () =>
-      liquityEventProse({
-        ctx,
-        event,
-        previousEvent,
-        currentEvent: event,
-        currentPrice,
-        ledger,
-        collDecimals: model && events ? liquityEventDecimals(model, events, event.id, "collateral") : null,
-        debtDecimals: model && events ? liquityEventDecimals(model, events, event.id, "debt") : null,
-        surplusClaimedAt: claimedAt,
-        shutdownAt,
-      }),
-    [ctx, event, previousEvent, currentPrice, ledger, model, events, claimedAt, shutdownAt],
+    () => liquityEventProseHeld(event, previousEvent, claimedAt, { model, events, currentPrice, shutdownAt }),
+    [event, previousEvent, claimedAt, model, events, currentPrice, shutdownAt],
   );
 }
 

@@ -6,6 +6,7 @@
 import { drawnFigure, type DrawnFigure } from "./drawn-figures";
 import { NOT_WORDS, display, readDrawn, type Reading } from "./drawn-words";
 import { formatExactDecimal } from "@/lib/utils/format";
+import { lackOf, lacks, shortLine, type Lack } from "./unread-parts";
 
 export const NOT_READ = "not read";
 
@@ -27,12 +28,14 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
   return symbol && !dollar && !rest.trimStart().startsWith(symbol) ? `${figure} ${symbol}` : figure;
 }
 
+/** An asset with no mark draws its initial, which is its icon. */
+const ICON = "svg,img,[role=img]";
 /** Not part of what a value says: its icons, its tips, its buttons. */
-const SKIP = `${NOT_WORDS},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
+const SKIP = `${NOT_WORDS},${ICON},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
 
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
 const ticker = (el: Element): string =>
-  el.matches("[data-prov-hidden]") && !el.matches(".sr-only") && !el.querySelector("svg,img")
+  el.matches("[data-prov-hidden]") && !el.matches(".sr-only") && !el.querySelector(ICON)
     ? ((el.matches("[data-asset-popover]") ? el : el.querySelector("[data-asset-popover]"))?.textContent?.trim() ?? "")
     : "";
 
@@ -72,7 +75,9 @@ export function saidBy(el: Element | null): string {
   );
 }
 
-const orNotRead = (said: string): string => (/^[—–-]?$/.test(said) ? NOT_READ : said);
+const orNotRead = (said: string): string =>
+  // A dash alone, or with its reason.
+  /^[—–-]?$/.test(said) ? NOT_READ : said.replace(/^—,? ?(?=[A-Z])/, `${NOT_READ} — `);
 
 /** A labelled part: the label, its tip's words, and what stands with them. */
 function line(label: Element | null, name: string, value: string): string {
@@ -117,5 +122,62 @@ export function overviewMarkdown(root: Element | null): string[] | null {
       if (said) lines.push("", said);
     }
   }
+  for (const l of lacks(root)) if (l.of === "note") lines.push("", shortLine(l));
   return lines;
 }
+
+/** The text the page holds under the overview's "More", open or not, as Markdown
+ *  lines, headed "More" unless it stands in view (`data-more-pane="shown"`): what it says of the position, then the parts on reading the chart
+ *  (`data-about-chart`). A part whose read is out or failed is said in its place.
+ *  Empty where the page has no "More". */
+export function moreMarkdown(root: Element | null): string[] {
+  if (!root?.querySelector("[data-standing-more]")) return [];
+  const about: string[] = [];
+  const chart: string[] = [];
+  const pane = root.querySelector("[data-more-pane]");
+  // A bullet is a list's item, or a row that begins with its mark (explainer-prose.tsx).
+  const mark = /^[•◦›]$/;
+  const bullet = (el: Element) => el.matches("li") || mark.test(el.firstElementChild?.textContent?.trim() ?? "");
+  const parts = [...(pane?.querySelectorAll("p,li,h4,div") ?? [])].filter(
+    (el) => el.matches("[data-standing-read]") || !el.matches("div") || bullet(el),
+  );
+  const shown = pane?.getAttribute("data-more-pane") === "shown";
+  const unread: Lack[] = [];
+  for (const el of parts) {
+    if (parts.some((p) => p !== el && p.contains(el))) continue;
+    if (el.matches("[data-standing-read]")) {
+      unread.push(lackOf(el));
+      continue;
+    }
+    const said = saidBy(el).replace(/^[•◦›]?[,\s]*/, "");
+    if (!said) continue;
+    const at = el.closest("[data-about-chart]") ? chart : about;
+    if (el.matches("h4")) at.push(...(at.length && at.at(-1) !== "" ? [""] : []), `### ${said}`, "");
+    else if (bullet(el)) at.push(`- ${said}`);
+    else at.push(...(at.at(-1)?.startsWith("- ") ? [""] : []), said, "");
+  }
+  const out = shown ? [] : ["## More", ""];
+  // The panel marks its read on what holds the pane.
+  unread.push(...[...root.querySelectorAll("[data-flows-out]")].map(lackOf));
+  if (pane == null && unread.length === 0) unread.push({ read: "idle", of: "more" });
+  const words = about.length + chart.length > 0;
+  const part = (l: Lack) =>
+    !words
+      ? shown
+        ? "The rest of this text"
+        : "The part under More"
+      : l.of === "more"
+        ? "The position's summary under More"
+        : `Some of ${shown ? "this text" : "the text under More"}`;
+  const short = unread.flatMap((l) => [shortLine(l, part(l)), ""]);
+  if (!words) return short.length ? [...out, ...short] : [];
+  if (!shown) out.push("The page shows the text below when the reader presses More under the overview.", "");
+  out.push(...short);
+  if (about.length) out.push(...about, "");
+  if (chart.length) out.push("### Reading the chart", "", ...chart);
+  return out;
+}
+
+/** The notes the overview's marked words open (components/shared/term.tsx), in the order met. */
+export const overviewNotes = (root: Element | null): string[] =>
+  [...(root?.querySelectorAll("[data-term]") ?? [])].map((el) => el.getAttribute("data-term")!);

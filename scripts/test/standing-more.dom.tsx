@@ -27,7 +27,51 @@ function Page({ first }: { first: string | null }) {
   );
 }
 
+/** A page whose chart is drawn while its live read is out: the read adds a
+ *  sentence to the text. */
+let setLive: (words: number | null) => void = () => {};
+function Text() {
+  const [added, set] = useState<number | null>(null);
+  setLive = set;
+  return h(
+    "div",
+    null,
+    h("p", null, "It holds 1 WETH.", h(StandingMore)),
+    h(StandingSlot),
+    h(LifetimeFlowsPanel, {
+      scrubber: h("i"),
+      read: "done",
+      inText: "all",
+      liveOut: added == null,
+      explanation: h(
+        "p",
+        null,
+        Array(50 + (added ?? 0))
+          .fill("word")
+          .join(" "),
+      ),
+      againstHolding: { off: "Not stated here.", standard: "S86" },
+      collapseKey: null,
+    }),
+  );
+}
+
 (window as unknown as { t: unknown }).t = {
+  text() {
+    createRoot(document.getElementById("root")!).render(h(EventPaneRoot, null, h(Text)));
+  },
+  live(added: number) {
+    flushSync(() => setLive(added));
+  },
+  stands() {
+    const pane = document.querySelector("[data-more-pane]");
+    return {
+      waits: document.querySelectorAll("[data-more-wait]").length,
+      more: document.querySelectorAll("[data-more-toggle]").length,
+      open: !!pane && pane.getClientRects().length > 0,
+      out: document.querySelector("[data-flows-out]")?.getAttribute("data-flows-out") ?? null,
+    };
+  },
   mount(first: string | null) {
     createRoot(document.getElementById("root")!).render(h(EventPaneRoot, null, h(Page, { first })));
   },

@@ -9,7 +9,7 @@ import { isPwnEvent, type BaseActivityEvent } from "@/lib/shared/types/event-sha
 import { eventTitleWords, kindTitle, type EventTitle } from "@/lib/shared/event-title";
 import { pwnT1Caption, pwnT1Words } from "@/lib/pwn/head-words";
 import { pwnExplainerTeaser } from "@/lib/pwn/explainer-clauses";
-import { firstSentenceText } from "@/lib/pwn/sentence-text";
+import { firstSentenceText } from "@/lib/shared/sentence-words";
 import type { PwnCoords } from "@/lib/pwn/event-provenance";
 
 const WORDS = {

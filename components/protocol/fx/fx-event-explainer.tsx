@@ -8,8 +8,6 @@
 // value, Prov-echoed against the header / detail receipt.
 
 import type { FxContext } from "@/lib/shared/types/event-shape";
-import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import type { FxCoords } from "@/lib/fx/event-provenance";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import {
   fxOperateContent,
@@ -17,9 +15,9 @@ import {
   fxTransferContent,
   fxEventFallbackContent,
 } from "@/lib/shared/learn-more-content";
-import { composeBullets, eventClauses, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
-import { fxEventSlots } from "@/lib/fx/explainer-clauses";
-import { fxBeforeAfter, useFxEventStateRead } from "@/lib/fx/use-event-state";
+import { composeBullets, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
+import { fxEventClauses } from "@/lib/fx/event-sentences";
+import { useFxEventStateRead } from "@/lib/fx/use-event-state";
 
 export interface FxEventExplainerProps {
   ctx: FxContext;
@@ -57,24 +55,8 @@ export function fxLearnMoreContent(ctx: FxContext, expenseRatio?: number | null)
 }
 
 export function FxEventExplainer({ ctx, txHash, blockNumber, blockPeers, skipLead }: FxEventExplainerProps) {
-  const { value: state, settled } = useFxEventStateRead(ctx, blockNumber, txHash);
-  const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
-  const coords: FxCoords = {
-    txHash,
-    blockNumber,
-    pool: meta?.address,
-    poolLabel: ctx.poolSymbol,
-    positionId: ctx.positionId,
-  };
-  const clauses = eventClauses(
-    fxEventSlots(ctx, coords, {
-      ...fxBeforeAfter(state, blockNumber),
-      fees: state?.fees,
-      expenseRatio: state?.expenseRatio,
-      blockPeers,
-      reading: !settled,
-    }),
-  );
+  const read = useFxEventStateRead(ctx, blockNumber, txHash);
+  const clauses = fxEventClauses({ ctx, txHash, blockNumber, blockPeers }, read);
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 
   return <ProseExplainer items={items} />;

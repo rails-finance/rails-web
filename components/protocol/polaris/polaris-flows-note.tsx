@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ExplainBullet, ExplainGroup, ExplainMore, Fig } from "@/components/shared/explain-groups";
 import type { PolarisFlowFacts } from "@/lib/polaris/flows";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { POLARIS_DOC_LINKS } from "@/lib/polaris/docs-links";
 import { POLARIS_LIQ_CONSTANTS } from "./polaris-liquidation-forensics";
 
@@ -45,7 +46,16 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
           <ExplainBullet>Liquidated took the whole position; Surplus is the owner&apos;s remainder</ExplainBullet>
         )}
         {unpriced > 0 && (
-          <ExplainBullet>{touches(unpriced)} without a feed price take the nearest recorded one</ExplainBullet>
+          <ExplainBullet>
+            {touches(unpriced)} with no stored feed price {unpriced === 1 ? "takes" : "take"} the nearest within{" "}
+            {NEAR_DAYS} days
+          </ExplainBullet>
+        )}
+        {p != null && p.none > 0 && (
+          <ExplainBullet>
+            {touches(p.none)} {p.none === 1 ? "has" : "have"} no {stable} figure for the pETH moved: no feed price is
+            stored within {NEAR_DAYS} days
+          </ExplainBullet>
         )}
       </ExplainGroup>
       <ExplainMore title="More about the sums">

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { ctokenSums, heldNow, type FlowSums, type HeldNow } from "@/lib/shared/flow-sums";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
@@ -56,6 +57,8 @@ export interface MoonwellFlowsInput {
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   /** The page's live read, where it landed. */
   chain: MoonwellChainResponse | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** A market key's mToken address, lowercased. */
   mtokenOf: (market: string) => string;
   /** The account, for the health view's factor reads. */
@@ -87,8 +90,11 @@ export interface MoonwellFlowsFacts {
   liquidations: number;
   transfersIn: number;
   transfersOut: number;
-  /** Whether the live read set today's balances. */
-  live: boolean;
+  sums: FlowSums;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
+  /** A balance today is the last event's, grown at the market's rate. */
+  estimated: boolean;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";
@@ -295,6 +301,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay ? ctokenEventStates(replay) : null), [replay]);
+  const settled = p.chain != null || p.chainFailed === true;
   const facts = useMemo<MoonwellFlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);
@@ -307,10 +314,12 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation" && r.legs.length > 0).length,
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
-      live: live != null,
+      sums: ctokenSums(replay.replayed),
+      held: timeline && heldNow(timeline, p.chain != null && p.chainFailed !== true),
+      estimated: (settled && timeline?.live.assets?.some((a) => a.estimated)) ?? false,
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, live, dailyPrices]);
+  }, [replay, rows, timeline, settled, p.chain, p.chainFailed, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

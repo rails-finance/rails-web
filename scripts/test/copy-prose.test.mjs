@@ -98,7 +98,7 @@ test("the part under More not read, or not to be had: the copy says so, and read
   for (const [read, standing, label, line] of [
     ["idle", true, "Copied without More", "The part under More wasn't loaded when this was copied."],
     ["failed", true, "Copied without More", "The part under More couldn't be read when this was copied."],
-    ["failed", false, "Copied in part", "Some of the text under More couldn't be read when this was copied."],
+    ["failed", false, "Copied in part", "Some of this text couldn't be read when this was copied."],
   ]) {
     await page.evaluate(([r, s]) => window.t.more(r, s), [read, standing]);
     await button(page).click();

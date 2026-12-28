@@ -99,6 +99,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
           tl,
           csvFilename: `${session}-position-${p.id}.csv`,
           moved: (e) => uniMoved(byId.get(e.id)!, p),
+          adds: (e) => byId.get(e.id)!.kind === "increase",
           uncounted: cut == null ? null : { said: cut },
           listNote: v4Said(events),
           tables: () => thenNowMarkdown(uniswapTable(c), "no figure"),

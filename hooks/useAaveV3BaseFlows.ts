@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FolderMembersReader } from "@/lib/shared/folder-members";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import type { FlowsBuilding } from "@/components/shared/lifetime-flows-skeleton";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -93,6 +94,8 @@ export interface AaveV3BaseFlowsInput {
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   /** The Pool read, where it landed. */
   chain: AaveV3PositionChainResponse | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** The oracle's price now by lowercase reserve (the page's read). */
   prices: Record<string, number>;
   /** The price chart's health view (ui-jobs 328, ruling 15): the
@@ -124,11 +127,13 @@ export interface AaveV3BaseFlowsFacts {
   transfersIn: number;
   transfersOut: number;
   interestRows: number;
-  /** Whether the Pool read set today's balances. */
-  live: boolean;
+  /** The live read failed: today's balances are the last events', as they were. */
+  liveFailed: boolean;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
   /** "store": days between events at the daily store's price; "carried":
-   *  the store did not answer, so each reserve keeps its last event's price. */
-  between: "store" | "carried";
+   *  the store did not answer, so each reserve keeps its last event's price; "unkept": this market has none. */
+  between: "store" | "carried" | "unkept";
   /** Debt the Pool wrote off that no row states. */
   writtenOff: { symbol: string; amount: number }[];
   /** "route": the server replayed every row the Base box holds, `events` of
@@ -400,8 +405,9 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       return {
         borrower: route.borrower,
         ...route.facts,
-        live: live != null,
-        between: dailyPrices ? "store" : "carried",
+        liveFailed: live == null && p.chainFailed === true,
+        held: timeline && heldNow(timeline, live != null),
+        between: dailyPrices ? "store" : p.noDailyStore ? "unkept" : "carried",
         writtenOff: aaveBaseWrittenOff(route, opts).map((w) => ({ symbol: w.symbol, amount: w.amount })),
         source: "route",
         events: route.totalEvents,
@@ -426,13 +432,14 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       transfersIn: rows("received"),
       transfersOut: rows("sent"),
       interestRows: replay.replayed.filter((r) => r.legs.some((l) => isAaveBaseInterest(l.bucket))).length,
-      live: live != null,
-      between: dailyPrices ? "store" : "carried",
+      liveFailed: live == null && p.chainFailed === true,
+      held: timeline && heldNow(timeline, live != null),
+      between: dailyPrices ? "store" : p.noDailyStore ? "unkept" : "carried",
       writtenOff: replay.writtenOff.map((w) => ({ symbol: w.symbol, amount: w.amount })),
       source: "page",
       events: replay.replayed.length,
     };
-  }, [replay, live, dailyPrices, route, routeReady, opts]);
+  }, [replay, live, p.chainFailed, p.noDailyStore, timeline, dailyPrices, route, routeReady, opts]);
   const state: FlowsRead = p.pending
     ? "reading"
     : unscaled.length > 0

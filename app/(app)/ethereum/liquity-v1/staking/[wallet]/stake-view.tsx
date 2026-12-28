@@ -97,6 +97,7 @@ export default function StakeView({
       words={STAKE_WORDS}
       reads={reads}
       events={events}
+      eventOf={stTimelineEvent}
       moved={stMoved}
       size={size}
       flows={flows}
