@@ -497,11 +497,11 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
           {said(collMove, collMove.verb === debtMove.verb && collMove.verb !== "stayed at" ? null : collMove.verb)}.
         </>
       ) : debtMove ? (
-        <>its debt {said(debtMove, debtMove.verb)}. How far its collateral fell was not read.</>
+        <>its debt {said(debtMove, debtMove.verb)}. Its collateral change was not read.</>
       ) : collMove ? (
-        <>its collateral {said(collMove, collMove.verb)}. How far its debt fell was not read.</>
+        <>its collateral {said(collMove, collMove.verb)}. Its debt change was not read.</>
       ) : (
-        <>how far its debt and collateral fell was not read.</>
+        <>its debt and collateral changes were not read.</>
       );
     // A run's row can share its block with the owner's close.
     const open = !empties && !(after?.debts === 0 && after.colls === 0);

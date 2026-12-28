@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { Tipped } from "@/components/shared/first-view/first-view";
 import {
   NOT_READ,
   type FirstViewFigure,
@@ -24,7 +25,7 @@ import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { marketPair, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { UniHistory } from "@/lib/uniswap/position-events";
-import { uniTotals } from "@/lib/uniswap/position-events";
+import { TAIL_TOTALS, uniTotals } from "@/lib/uniswap/position-events";
 import { cardProv, lineProv, uniTotalProv, type UniReceiptContext } from "@/lib/uniswap/provenance";
 import {
   CARD_WORDS,
@@ -51,7 +52,7 @@ const ABOVE: readonly RowKey[] = ["earned", "against", "withEarned", "deposits",
 
 export function UniswapFirstView({
   c,
-  history: { events, tail, undrawn },
+  history: { events, tail, through },
   menu,
 }: {
   c: UniReceiptContext;
@@ -101,7 +102,6 @@ export function UniswapFirstView({
   const totals = uniTotals(events);
   // With an event that has no price, the tokens lead and nothing is valued.
   const total = (hook: string, label: string, t: (typeof totals)["added"], tip: string): FirstViewHeadline => {
-    if (undrawn) return { hook, label, tip: `${tip}.`, value: "—", unavailable: true, below: NOT_READ };
     const info = uniTotalProv(label, t, events.length, c);
     const short = t.feesUnknown > 0 && V4_HISTORY.rowShort(t.feesUnknown);
     if (t.value != null)
@@ -126,18 +126,36 @@ export function UniswapFirstView({
     };
   };
 
+  /** The first of the two totals says where both end. */
+  const ending = (h: FirstViewHeadline): FirstViewHeadline =>
+    through
+      ? {
+          ...h,
+          below: (
+            <>
+              <span className="block">{h.below}</span>
+              <span className="block" data-uniswap-tail-unread="">
+                <Tipped tip={TAIL_TOTALS} label={through}>
+                  {through}
+                </Tipped>
+              </span>
+            </>
+          ),
+        }
+      : h;
+
   const s = shown(p);
   const first = events[0];
   const last = events[events.length - 1];
   const where = `${versionLabel(p.version, p.protocol)}'s ${market} pool`;
   const fee = p.dynamicFee ? "whose fee is set by its hook" : `with the ${feeLabel(p)} fee`;
+  // A closed position says it at its totals.
   const tailSaid = tail && <span data-uniswap-tail-unread=""> {tail}</span>;
   const summary = closed ? (
     <>
       This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}
       {!tail && <>, and its last event was on {formatDate(last.time)}</>}.
       {p.uncollected > 0 && <> Some fees are still to collect.</>}
-      {tailSaid}
     </>
   ) : (
     <>
@@ -225,7 +243,7 @@ export function UniswapFirstView({
         },
     headlines: closed
       ? [
-          total("taken-out", "Taken out", totals.out, "The tokens withdrawn and the fees collected"),
+          ending(total("taken-out", "Taken out", totals.out, "The tokens withdrawn and the fees collected")),
           total("put-in", "Put in", totals.added, "The tokens put into the position's liquidity"),
         ]
       : [

@@ -85,13 +85,13 @@ test("a redemption says what this position lost before the market's total, each 
   assert.match(untaken[1], /^This position: the redemption cleared 2\.00 alETH of its earmarked debt,/);
   assert.match(none[1], /^This position: the redemption cleared none of its debt and took none of its collateral\./);
   // A part that cannot be stated gives the reason and no figure.
-  const unknown = "This position: how much of its debt and collateral the redemption took";
+  const unknown = "This position: the debt and collateral the redemption took";
   for (const [lines, reason] of [
-    [step, "is not known, because something else moved it between its readings either side."],
-    [noPrior, "is not known, because it has no reading before the redemption."],
-    [noReading, "was not read."],
-    [absent, "was not read."],
-    [unswept, "was not read: no reading has been taken from the contract past this point yet."],
+    [step, "are not known, because something else changed the position between its two readings."],
+    [noPrior, "are not known, because it has no reading before the redemption."],
+    [noReading, "were not read."],
+    [absent, "were not read."],
+    [unswept, "were not read: the contract has not been read past this block yet."],
   ])
     assert.deepEqual(lines.slice(1, -1), [`${unknown} ${reason}`]);
 });

@@ -56,23 +56,34 @@ test("a closed position's total says which fees it leaves out", () => {
 
 const TAIL = /Rails could not read this position's events after block [\d,]+\. Try again in a minute\./;
 
+const THROUGH =
+  /Through \d+ \w+ 20\d\d, block [\d,]+\.? Rails could not read this position's events after that block, so these totals leave out any since\./;
+
 test("with the newest events not read, the page says from which block, and against deposits is not read", () => {
-  for (const s of ["tailOpen", "tailHook"]) {
+  for (const s of ["tailOpen", "tailHook", "tailOpenCollectUnread"]) {
     assert.match(got[s], TAIL, s);
     assert.match(got[s], /Against deposits.*?— not read/, s);
     assert.match(got[s], /Worth now.*[\d,.]+ USDC Uncollected fees/, s);
   }
-  assert.match(got.tailExplained, TAIL);
+  assert.match(got.tailExplained, THROUGH);
+  assert.match(got.tailOpenCollectExplained, THROUGH);
+  assert.match(got.tailExplained, /Put in [\d,.]+ WETH/);
   for (const s of ["open", "closed", "hook"]) assert.doesNotMatch(got[s], TAIL, s);
 });
 
-test("a closed position whose read events do not end at none states no total and no last event", () => {
-  assert.match(got.tailClosedShort, TAIL);
-  assert.match(got.tailClosedShort, /Taken out.*?— not read.*Put in.*?— not read/);
-  lacks("tailClosedShort", "last event was");
-  lacks("tailClosedShort", "Last event");
-  // Where they do end at none, the totals stand, and the page still says what was not read.
-  assert.match(got.tailClosed, TAIL);
-  assert.match(got.tailClosed, /Put in.*8\.557 WETH and 12,324 USDC/);
-  lacks("tailClosed", "last event was");
+test("a closed position's totals say once where they end, whatever the events that were read add up to", () => {
+  for (const s of ["tailClosed", "tailClosedShort", "tailCollectUnread"]) {
+    const marks = got[s].match(/Through [^.]*block/g) ?? [];
+    // The words, and the tip's name for a screen reader.
+    assert.equal(new Set(marks).size, 1, s);
+    assert.match(got[s], /Taken out.*[\d,.]+ (WETH|USDC).*Through \d+ \w+ 20\d\d, block [\d,]+.*Put in/, s);
+    assert.match(got[s], /Put in.*8\.557 WETH and 12,324 USDC/, s);
+    assert.match(got[s], /so these totals leave out any since/, s);
+    assert.doesNotMatch(got[s], TAIL, s);
+    lacks(s, "last event was");
+    lacks(s, "Last event");
+  }
+  assert.match(got.tailClosedExplained, THROUGH);
+  assert.match(got.tailClosedExplained, /Put in 8\.557 WETH and 12,324 USDC/);
+  lacks("closed", "Through ");
 });

@@ -756,27 +756,28 @@ export function alchemixEventClauses(
         out.push(
           clause(
             <>
-              This position: how much of its debt and collateral the redemption took{" "}
+              This position: the debt and collateral the redemption took{" "}
               {cleared?.reason === "step-between-readings"
-                ? "is not known, because something else moved it between its readings either side"
+                ? "are not known, because something else changed the position between its two readings"
                 : cleared?.reason === "no-prior-reading"
-                  ? "is not known, because it has no reading before the redemption"
+                  ? "are not known, because it has no reading before the redemption"
                   : raw.swept !== "true"
-                    ? "was not read: no reading has been taken from the contract past this point yet"
-                    : "was not read"}
+                    ? "were not read: the contract has not been read past this block yet"
+                    : "were not read"}
               .
             </>,
           ),
         );
       }
-      out.push(
-        clause(
-          <>
-            The whole market: the redemption cleared {shown(raw.amount, sym)} of debt across every open position at
-            once.
-          </>,
-        ),
-      );
+      if (raw.amount != null)
+        out.push(
+          clause(
+            <>
+              The whole market: the redemption cleared {shown(raw.amount, sym)} of debt across every open position at
+              once.
+            </>,
+          ),
+        );
       break;
     }
 

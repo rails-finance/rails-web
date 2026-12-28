@@ -17,6 +17,7 @@
 //
 // Pure: scripts/test/uniswap-events.test.mjs reads it.
 
+import { formatDate } from "../date";
 import { nearestRead, type DatedRead } from "../shared/near-price";
 import { amountsFor, Pricer, quoteIsToken0, sqrtFromX96, type Amounts } from "./position";
 import type { UniPositionRead } from "./types";
@@ -83,6 +84,26 @@ export const drawnHistory = (r: UniPositionRead): UniPositionRead["history"] =>
 
 export const tailUnreadWords = (throughBlock: number): string =>
   `Rails could not read this position's events after block ${throughBlock.toLocaleString("en-US")}. Try again in a minute.`;
+
+/** Why a total stops at the block `throughWords` names. */
+export const TAIL_TOTALS =
+  "Rails could not read this position's events after that block, so these totals leave out any since. Try again in a minute.";
+
+const SLOT_S = 12;
+/** Slots without a block that could lie between the block and the page's. */
+const MISSED = 10;
+
+/** Where the events that were read end: "Through 27 Dec 2026, block 26,100,000"; null where all were
+ *  read. A block's day is counted back from the page's block, 12 seconds each (Ethereum, the one chain
+ *  whose answer has a tail), and left out within two minutes of midnight. */
+export function throughWords(r: Pick<UniPositionRead, "tail" | "head">): string | null {
+  if (!r.tail) return null;
+  const block = r.tail.from - 1;
+  const latest = r.head.time - (r.head.block - block) * SLOT_S;
+  const day = formatDate(latest);
+  const dated = day === formatDate(latest - MISSED * SLOT_S) ? `${day}, ` : "";
+  return `Through ${dated}block ${block.toLocaleString("en-US")}`;
+}
 
 /** What the exports' list of events leaves out, as a sentence; null where it holds them all. */
 export const exportCut = (r: UniPositionRead): string | null =>
@@ -228,8 +249,11 @@ export interface UniHistory {
   reads: UniPriceRead[];
   /** Said where the newest blocks were not read: the events may stop short of the page's block. */
   tail: string | null;
+  /** Where the totals then end (`throughWords`): events that leave the liquidity as it is, a collection
+   *  or an equal add and remove, can be missing with nothing to show it. */
+  through: string | null;
   /** Said where the events do stop short: they do not add up to the liquidity at the page's block, so
-   *  no total or past worth is stated. */
+   *  no chart is drawn. */
   undrawn: string | null;
 }
 
@@ -306,7 +330,7 @@ export function uniHistory(r: UniPositionRead, natives?: readonly string[]): Uni
     };
   });
   const tail = r.tail ? tailUnreadWords(r.tail.from - 1) : null;
-  return { events, reads, tail, undrawn: held === BigInt(r.liquidity) ? null : tail };
+  return { events, reads, tail, through: throughWords(r), undrawn: held === BigInt(r.liquidity) ? null : tail };
 }
 
 export const NO_AMOUNTS: Amounts = { base: 0, quote: 0 };

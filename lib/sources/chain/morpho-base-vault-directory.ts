@@ -33,9 +33,9 @@
 //
 // CACHED FOR TEN MINUTES, WITH THE BLOCK STATED. The directory is the same
 // question for every reader and it is the section's most expensive read, so it
-// goes through Next's data cache (`unstable_cache`, revalidate 300s) and the
+// goes through Next's data cache (`unstable_cache`, revalidate 600s) and the
 // page prints the block the cached reading was taken at — a reader who lands on
-// a four-minute-old directory is told which block it describes. The holder
+// a nine-minute-old directory is told which block it describes. The holder
 // lookup on the same page is NOT cached: it is per address, and stays a read
 // at the head on every request.
 //
