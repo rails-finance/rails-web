@@ -280,6 +280,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/morpho/vaults/info",
   "/ethereum/pendle/[wallet]",
   "/ethereum/pendle/[wallet]/[market]",
+  "/ethereum/pendle/[wallet]/[market]/event/[eventId]",
   "/ethereum/pendle/assets/[token]",
   "/ethereum/pendle/info",
   "/ethereum/pendle/markets",

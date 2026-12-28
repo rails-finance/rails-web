@@ -629,6 +629,9 @@ export interface FlowTimeline {
    *  timeline, and no bars, value line or totals: the page holds no position
    *  (a Liquity V2 redeemer). The one-day rule still applies. */
   chartAlone?: true;
+  /** The page's Explanation states what went in and out, token by token, so
+   *  the panel adds no Totals (a Pendle position). */
+  totalsSaid?: true;
 }
 
 /** Per-timeline words for the scrubber. Every field is optional and defaults

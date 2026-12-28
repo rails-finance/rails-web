@@ -37,6 +37,7 @@ import type {
   FirstViewFigure,
   FirstViewGlance,
   FirstViewOutcome,
+  FirstViewTerm,
   FirstViewHeadline,
   FirstViewHistory,
   FirstViewSlots,
@@ -177,14 +178,31 @@ const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
 function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
     <div data-first-view-outcome={o.tone}>
+      <DatedWord of={o} ink={OUTCOME_INK[o.tone]} />
+    </div>
+  );
+}
+
+/** The day an open position runs to, in the glance's place. */
+export function Term({ term, topline }: { term: FirstViewTerm; topline?: boolean }) {
+  return (
+    <div {...(topline ? { "data-topline-term": "" } : { "data-first-view-term": "" })}>
+      <DatedWord of={term} ink="text-foreground" small={topline} />
+    </div>
+  );
+}
+
+function DatedWord({ of: o, ink, small = false }: { of: FirstViewTerm; ink: string; small?: boolean }) {
+  return (
+    <>
       <div className={`text-sm ${INK.body}`}>
         <Tipped tip={o.tip} figures={o.tipFigures} label={o.label}>
           {o.label}
         </Tipped>
       </div>
-      <div className={`mt-1 text-3xl font-bold sm:text-4xl ${OUTCOME_INK[o.tone]}`}>{o.word}</div>
+      <div className={`mt-1 font-bold ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${ink}`}>{o.word}</div>
       {o.date && <div className="mt-1 text-sm tabular-nums text-rb-500">{o.date}</div>}
-    </div>
+    </>
   );
 }
 
@@ -599,7 +617,7 @@ function FootBlock({ block, at }: { block: number; at?: number | null }) {
 }
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, outcome, headlines, notice, summary, history, note, figures, foot, map } = slots;
+  const { heading, glance, outcome, term, headlines, notice, summary, history, note, figures, foot, map } = slots;
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const identity = usePositionCardIdentity();
@@ -633,9 +651,15 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     </div>
                   )}
                 </div>
-                {(outcome || glance) && (
+                {(outcome || term || glance) && (
                   <div className={FIRST_VIEW.glanceCell}>
-                    {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+                    {outcome ? (
+                      <Outcome outcome={outcome} />
+                    ) : term ? (
+                      <Term term={term} />
+                    ) : (
+                      glance && <Glance glance={glance} />
+                    )}
                   </div>
                 )}
               </div>

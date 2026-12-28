@@ -237,6 +237,7 @@ const nextConfig: NextConfig = {
           "/ethereum/morpho/vaults/[vault]": ["./scripts/fixtures/vault-page/morpho.json"],
           "/ethereum/yearn/vaults/[vault]/[holder]": ["./scripts/fixtures/vault-holder/yearn*"],
           "/ethereum/morpho/vaults/[vault]/[holder]": ["./scripts/fixtures/vault-holder/morpho*"],
+          "/ethereum/pendle/[wallet]/[market]": ["./scripts/fixtures/pendle-position-page/**"],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
           "/ethereum/liquity-v1/[wallet]": ["./scripts/fixtures/liquity-v1-trove-page/**"],
           "/ethereum/ebisu/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],

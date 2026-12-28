@@ -113,6 +113,11 @@ export interface FirstViewOutcome {
   tone: "muted" | "danger" | "caution";
 }
 
+/** The day an open position runs to, in the glance's place: its market's
+ *  maturity. Drawn as an outcome in the page's ink, and the position still has
+ *  a latest reading. */
+export type FirstViewTerm = Omit<FirstViewOutcome, "tone">;
+
 /** A headline: the amount large, its asset beside it, its USD under it. */
 export interface FirstViewHeadline {
   /** `data-first-view-headline`, and the React key. */
@@ -265,6 +270,8 @@ export interface FirstViewSlots {
   glance: FirstViewGlance | null;
   /** A closed position's outcome, drawn in the glance's place. */
   outcome?: FirstViewOutcome | null;
+  /** The day an open position runs to, in the glance's place. */
+  term?: FirstViewTerm | null;
   /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
   /** The debt where no headline states it: nothing owed, or not read. Unset

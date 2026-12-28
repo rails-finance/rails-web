@@ -29,15 +29,16 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/moonwell/[wallet]",
   "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
+  "ethereum/pendle/[wallet]/[market]",
   "ethereum/sky-savings/[holder]",
   "ethereum/spark/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
 ];
 
-/** Polaris's pages at the depth of its CDP's: two keep their event pages, and
- *  the map has none. */
-const BESIDE = /^\/sepolia\/polaris\/(peth|reserve-loans|map)\//;
+/** Pages at the depth of a position's: Polaris's (two keep their event pages,
+ *  and the map has none), and Pendle's markets and assets, which have none. */
+const BESIDE = /^\/(sepolia\/polaris\/(peth|reserve-loans|map)|ethereum\/pendle\/(markets|assets))\//;
 
 /** The new Polaris testnet's pages are the August one's at another address. */
 const twinOf = (pathname: string) => pathname.replace(/^\/sepolia\/polaris-testnet(?=\/)/, "/sepolia/polaris");

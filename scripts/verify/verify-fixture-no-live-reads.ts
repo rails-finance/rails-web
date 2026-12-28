@@ -49,6 +49,7 @@ import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
+import { PENDLE_FIXTURE_NAMES } from "../../lib/pendle/position-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { ASSET_PAGE_FIXTURE_NAMES } from "../../lib/api/asset-page-fixture";
@@ -258,6 +259,17 @@ const listed: FixturePage[] = [
       }));
     }),
   ),
+  // A Pendle position and its newest event: the file names its market and its wallet.
+  ...[...PENDLE_FIXTURE_NAMES].flatMap((n) => {
+    const file = path.join(ROOT, "scripts/fixtures/pendle-position-page", `${n}.json`);
+    const { market, data } = JSON.parse(readFileSync(file, "utf8"));
+    const row = data.timeline.filter((r: { market: string | null }) => r.market === market).at(-1);
+    return ["", `/event/${row.txHash}-${row.logIndex}`].map((p) => ({
+      family: "pendle",
+      url: `/ethereum/pendle/${data.wallet}/${market}${p}?fixture=${n}`,
+      noted: false,
+    }));
+  }),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),

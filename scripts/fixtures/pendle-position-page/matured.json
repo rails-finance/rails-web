@@ -1,0 +1,289 @@
+{
+  "note": "Made up: no wallet, market or transaction here is on chain.",
+  "market": "0x9e4d1e00000000000000000000000000000000a1",
+  "data": {
+    "chainId": 1,
+    "wallet": "0x9e4d1e0000000000000000000000000000000001",
+    "block": 26731555,
+    "timestamp": 1798416000,
+    "positions": [
+      {
+        "tokens": {
+          "market": {
+            "address": "0x9e4d1e00000000000000000000000000000000a1",
+            "symbol": "PENDLE-LPT",
+            "decimals": 18
+          },
+          "sy": {
+            "address": "0x9e4d1e00000000000000000000000000000000a2",
+            "symbol": "SY-wstETH",
+            "decimals": 18
+          },
+          "pt": {
+            "address": "0x9e4d1e00000000000000000000000000000000a3",
+            "symbol": "PT-stETH-26NOV2026",
+            "decimals": 18
+          },
+          "yt": {
+            "address": "0x9e4d1e00000000000000000000000000000000a4",
+            "symbol": "YT-stETH-26NOV2026",
+            "decimals": 18
+          },
+          "yieldToken": {
+            "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "symbol": "wstETH",
+            "decimals": 18
+          },
+          "asset": {
+            "address": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+            "symbol": "stETH",
+            "decimals": 18,
+            "type": "token",
+            "syDecimals": 18
+          },
+          "expiry": 1795651200
+        },
+        "balances": {
+          "pt": "19900000000000000000",
+          "yt": "0",
+          "lp": "0"
+        },
+        "lpSplit": {
+          "pt": "0",
+          "sy": "0"
+        },
+        "ytInterest": {
+          "sy": "0",
+          "asset": "0"
+        },
+        "rewards": {
+          "yt": [],
+          "lp": []
+        },
+        "marks": {
+          "source": "oracle-twap",
+          "twapSeconds": 900,
+          "oracle": {
+            "increaseCardinalityRequired": false,
+            "cardinalityRequired": 76,
+            "oldestObservationSatisfied": true,
+            "ready": true
+          },
+          "ptToSy": "813669650000000000",
+          "ytToSy": "0",
+          "lpToSy": "1871440195000000000",
+          "syToAsset": "1229000000000000000",
+          "ptToAsset": "1000000000000000000",
+          "ytToAsset": "0",
+          "lpToAsset": "2300000000000000000"
+        },
+        "value": {
+          "sy": {
+            "pt": "16192026037000000000",
+            "yt": "0",
+            "lp": "0",
+            "interest": "0",
+            "total": "16192026037000000000"
+          },
+          "asset": {
+            "pt": "19900000000000000000",
+            "yt": "0",
+            "lp": "0",
+            "interest": "0",
+            "total": "19900000000000000000"
+          }
+        },
+        "apy": {
+          "current": null,
+          "entry": {
+            "ptWeighted": 0.03841069374835241,
+            "ptBought": "34900000000000000000",
+            "assetPaid": "33900000000000000000",
+            "assetPerPt": "971346705000000000",
+            "buys": 2,
+            "unpriced": 0
+          }
+        },
+        "maturity": {
+          "expiry": 1795651200,
+          "expired": true,
+          "secondsToExpiry": 0,
+          "pt": {
+            "assetAtExpiry": "19900000000000000000",
+            "redeemableNow": true
+          },
+          "yt": {
+            "valueAsset": "0",
+            "interestAsset": "0",
+            "claimable": false
+          },
+          "lp": {
+            "removable": true,
+            "swapsOpen": false
+          }
+        },
+        "flows": {
+          "pt": {
+            "in": "34900000000000000000",
+            "out": "15000000000000000000",
+            "net": "19900000000000000000"
+          },
+          "yt": {
+            "in": "0",
+            "out": "0",
+            "net": "0"
+          },
+          "lp": {
+            "in": "0",
+            "out": "0",
+            "net": "0"
+          },
+          "sy": {
+            "in": "0",
+            "out": "0",
+            "net": "0"
+          },
+          "tokens": {
+            "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+              "in": "15000000000000000000",
+              "out": "33900000000000000000",
+              "net": "-18900000000000000000"
+            }
+          },
+          "syEquivalent": {
+            "in": "12214983713000000000",
+            "out": "28216113416000000000",
+            "net": "-16001129703000000000"
+          },
+          "asset": {
+            "in": "15000000000000000000",
+            "out": "33900000000000000000",
+            "net": "-18900000000000000000"
+          },
+          "events": 3,
+          "firstBlock": 24380000,
+          "lastBlock": 26560750
+        },
+        "boundaries": []
+      }
+    ],
+    "timeline": [
+      {
+        "block": 24380000,
+        "timestamp": 1770000000,
+        "txHash": "0x9e4d1e0000000000000000000000000000000000000000000000000000000001",
+        "txIndex": 12,
+        "logIndex": 41,
+        "router": "v4",
+        "event": "SwapPtAndToken",
+        "kind": "buy-pt",
+        "role": "both",
+        "market": "0x9e4d1e00000000000000000000000000000000a1",
+        "legs": [
+          {
+            "leg": "token",
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "amount": "-24100000000000000000"
+          },
+          {
+            "leg": "pt",
+            "token": null,
+            "amount": "24900000000000000000"
+          }
+        ],
+        "syEquivalent": "-20083333333000000000",
+        "syToAsset": "1200000000000000000",
+        "asset": "-24100000000000000000",
+        "impliedApy": 0.04109009525368568,
+        "partial": false
+      },
+      {
+        "block": 24809000,
+        "timestamp": 1775184000,
+        "txHash": "0x9e4d1e0000000000000000000000000000000000000000000000000000000002",
+        "txIndex": 12,
+        "logIndex": 42,
+        "router": "v4",
+        "event": "SwapPtAndToken",
+        "kind": "buy-pt",
+        "role": "both",
+        "market": "0x9e4d1e00000000000000000000000000000000a1",
+        "legs": [
+          {
+            "leg": "token",
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "amount": "-9800000000000000000"
+          },
+          {
+            "leg": "pt",
+            "token": null,
+            "amount": "10000000000000000000"
+          }
+        ],
+        "syEquivalent": "-8132780083000000000",
+        "syToAsset": "1205000000000000000",
+        "asset": "-9800000000000000000",
+        "impliedApy": 0.03173898400007258,
+        "partial": false
+      },
+      {
+        "block": 26560750,
+        "timestamp": 1796352000,
+        "txHash": "0x9e4d1e0000000000000000000000000000000000000000000000000000000003",
+        "txIndex": 12,
+        "logIndex": 43,
+        "router": "v4",
+        "event": "ExitPostExpToToken",
+        "kind": "exit",
+        "role": "both",
+        "market": "0x9e4d1e00000000000000000000000000000000a1",
+        "legs": [
+          {
+            "leg": "pt",
+            "token": null,
+            "amount": "-15000000000000000000"
+          },
+          {
+            "leg": "token",
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "amount": "15000000000000000000"
+          }
+        ],
+        "syEquivalent": "12214983713000000000",
+        "syToAsset": "1228000000000000000",
+        "asset": "15000000000000000000",
+        "impliedApy": null,
+        "partial": false
+      }
+    ],
+    "coverage": null,
+    "unplacedYts": [],
+    "notMarkets": [],
+    "truncated": false,
+    "tokens": {
+      "0xae7ab96520de3a18e5e111b5eaab095312d7fe84": {
+        "symbol": "stETH",
+        "decimals": 18
+      },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+        "symbol": "wstETH",
+        "decimals": 18
+      },
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+        "symbol": "WETH",
+        "decimals": 18
+      },
+      "0x808507121b80c02388fad14726482e061b8da827": {
+        "symbol": "PENDLE",
+        "decimals": 18
+      }
+    },
+    "provenance": {
+      "chain": "ethereum",
+      "routerEvents": "pendle_router_events",
+      "routerThroughBlock": 26731555,
+      "routerStatic": "0x263833d47ea3fa4a30f269323aba6a107f9eb14c",
+      "oracle": "0x5542be50420e88dd7d5b4a3d488fa6ed82f6dac2"
+    }
+  }
+}

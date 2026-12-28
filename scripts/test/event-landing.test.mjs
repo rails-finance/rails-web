@@ -35,6 +35,8 @@ test("a route beside or below one on the list keeps its event page", () => {
     "/ethereum/liquity-v1/staking/0x11",
     "/ethereum/liquity-v2/stability-pool/WETH/0x11",
     "/ethereum/cow/0x11",
+    "/ethereum/pendle/markets/0x11",
+    "/ethereum/pendle/assets/0x11",
     "/sepolia/polaris/peth/0x11",
     "/sepolia/polaris/reserve-loans/7",
     "/sepolia/polaris/stability-pool/usdp/7",
@@ -42,6 +44,8 @@ test("a route beside or below one on the list keeps its event page", () => {
     assert.equal(eventLands(`${at}/event/0xab-1`), false, at);
   // A page with no event has no position's title to name.
   assert.equal(eventLands("/sepolia/polaris/map/0x11"), false);
+  assert.equal(eventLands("/ethereum/pendle/markets/0x11"), false);
+  assert.equal(eventLands("/ethereum/pendle/assets/0x11"), false);
 });
 
 test("the new Polaris testnet's pages follow the August one's rule", () => {

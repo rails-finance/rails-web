@@ -1,4 +1,4 @@
-// Two display rules of the Pendle explorer (rails-ops ui-jobs 654), pure so the
+// Display rules of the Pendle explorer (rails-ops ui-jobs 654), pure so the
 // unit tests run them directly (scripts/test/pendle-rules.test.mjs).
 
 import type { PendleLegValues, PendleMarks, PendlePosition } from "./types";
@@ -75,3 +75,16 @@ const FIXED_APY_MAX = 100;
 
 /** Whether an Effective Fixed APY is withheld: over the bound, or not a finite number. */
 export const fixedApyWithheld = (apy: number): boolean => !Number.isFinite(apy) || apy > FIXED_APY_MAX;
+
+/** Whether the wallet holds nothing in the market at the block. */
+export function positionClosed(p: Pick<PendlePosition, "balances" | "ytInterest" | "rewards">): boolean {
+  const zero = (v: string | null) => v == null || v === "0";
+  return (
+    zero(p.balances.pt) &&
+    zero(p.balances.yt) &&
+    zero(p.balances.lp) &&
+    zero(p.ytInterest.sy) &&
+    p.rewards.yt.length === 0 &&
+    p.rewards.lp.length === 0
+  );
+}

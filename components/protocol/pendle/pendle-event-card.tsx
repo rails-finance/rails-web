@@ -18,7 +18,6 @@ import { AssetPopover } from "@/components/shared/asset-popover";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { LinkedValue } from "@/components/shared/linked-value";
 import {
-  KIND_LABEL,
   PENDLE_CHAIN_ID,
   ROUTER_NAME,
   amountText,
@@ -31,6 +30,7 @@ import {
   symbolOf,
   units,
 } from "@/lib/pendle/format";
+import { eventId, eventLabel } from "@/lib/pendle/event-label";
 import { eventAssetProv, legProv, tradeApyProv } from "@/lib/pendle/provenance";
 import { fixedApyWithheld } from "@/lib/pendle/rules";
 import { PENDLE_WORDS, fixedApyReason } from "@/lib/pendle/words";
@@ -63,11 +63,6 @@ function TokenIcon({ tok, kind, tokens }: { tok: PendleToken; kind: string; toke
   );
 }
 
-/** The event's verb: a zero-price-impact add (the KeepYt events) names the YT it keeps. */
-export function eventLabel(row: Pick<PendleTimelineRow, "kind" | "event">): string {
-  return /KeepYt$/.test(row.event) ? "Add liquidity, keep YT" : KIND_LABEL[row.kind];
-}
-
 const KIND_UNIT: Record<string, string> = { pt: "PT", yt: "YT", lp: "LP", sy: "SY" };
 
 export function PendleEventCard({
@@ -88,7 +83,7 @@ export function PendleEventCard({
   /** A market page's caller and receiver. */
   parties?: { caller: string | null; receiver: string | null };
 }) {
-  const id = `${row.txHash}-${row.logIndex}`;
+  const id = eventId(row);
   // The wallet a market row names: the receiver, which on a limit fill is the maker.
   const wallet = side === "market" ? (parties?.receiver ?? null) : null;
   const legs = row.legs
