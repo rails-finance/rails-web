@@ -74,7 +74,9 @@ export function saidBy(el: Element | null): string {
   );
 }
 
-const orNotRead = (said: string): string => (/^[—–-]?$/.test(said) ? NOT_READ : said);
+const orNotRead = (said: string): string =>
+  // A dash alone, or with its reason.
+  /^[—–-]?$/.test(said) ? NOT_READ : said.replace(/^—,? ?(?=[A-Z])/, `${NOT_READ} — `);
 
 /** A labelled part: the label, its tip's words, and what stands with them. */
 function line(label: Element | null, name: string, value: string): string {

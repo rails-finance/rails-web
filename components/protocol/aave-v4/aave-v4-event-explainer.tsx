@@ -21,7 +21,7 @@ import {
   type AaveV4Event,
 } from "@/lib/aave-v4/event-prose";
 import type { EventProvDetail } from "@/lib/aave-v4/position-provenance";
-import { useHealthFactorAround, hfOf, readsReserve } from "@/lib/aave-v4/use-health-factor-around";
+import { healthPairOf, useHealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import { amountProv, repaidProv, repaidValue, seizedProv, seizedValue } from "./aave-v4-head";
 import { aaveV4CowView } from "@/lib/aave-v4/swaps";
 import { aaveV4PositionOwner } from "@/lib/aave-v4/other-owner";
@@ -126,19 +126,11 @@ export function AaveV4EventExplainer({
     ctx.reserveSymbol,
     ctx.reserveId,
   );
-  const hf =
-    hfRead.status === "ok"
-      ? {
-          before: hfOf(hfRead.before.wad),
-          after: hfOf(hfRead.after.wad),
-          collateral: readsReserve(hfRead, ctx.reserveId) ? hfRead.collateral : undefined,
-        }
-      : undefined;
   const prose = aaveV4EventProse({
     ctx,
     siblings: siblings ?? [event],
     self: event,
-    hf,
+    hf: healthPairOf(hfRead, ctx.reserveId),
     previousRate,
     debtLifeInterest,
   });

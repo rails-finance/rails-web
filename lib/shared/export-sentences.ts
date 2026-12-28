@@ -28,8 +28,9 @@ export interface ExportedNote {
 const n = (v: number) => v.toLocaleString("en-US");
 
 /** What the head of the export says of the two lists, and of the events in
- *  neither. `total` is the whole history's count, null where the page has not read it. */
-export function sentencesNote(carried: number, listed: number, total: number | null): string | null {
+ *  neither. `total` is the whole history's count, null where the page has not read it;
+ *  `csvWhole` is false where no read answers with every event. */
+export function sentencesNote(carried: number, listed: number, total: number | null, csvWhole = true): string | null {
   if (carried === 0) return null;
   const of = total != null && total > listed ? ` of ${n(total)}` : "";
   const said =
@@ -37,7 +38,7 @@ export function sentencesNote(carried: number, listed: number, total: number | n
       ? `Every event listed carries its sentences from the page${of && `; the table lists ${n(listed)}${of}`}.`
       : `The newest ${n(carried)} events carry their sentences from the page; the table lists ${n(listed)}${of}.`;
   if (total != null && !of) return said;
-  return `${said} ${total == null ? "Earlier events" : "The others"} are left out here; the page's CSV download holds every event.`;
+  return `${said} ${total == null ? "Earlier events" : "The others"} are left out here${csvWhole ? "; the page's CSV download holds every event" : ""}.`;
 }
 
 const MARK = "some details not loaded";

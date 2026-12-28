@@ -32,6 +32,11 @@ import { liquidationBuffer, type AaveSpokeCardInfo, type ReserveStats } from "@/
 import { v4Apy } from "@/lib/aave-v4/rates";
 import { hubChipParts } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
 import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
+import type { AaveV4Event } from "@/lib/aave-v4/event-prose";
+import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
+import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
+import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 
 export interface AaveV4SpokeMarkdownArgs {
   spokeName: string;
@@ -47,6 +52,28 @@ export interface AaveV4SpokeMarkdownArgs {
   /** When the snapshot was taken (copy time). Passed in so the serializer stays
    *  pure — `new Date()` makes the output non-deterministic to test. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: AaveV4ExportPage;
+}
+
+export interface AaveV4ExportPage {
+  url: string;
+  /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts).
+   *  Empty on a page that draws none (Base's). */
+  overview: string[];
+  /** The text under its "More" (`moreMarkdown`). */
+  more: string[];
+  notes: string[];
+  /** The timeline's rows, oldest first: a swap is one. */
+  rows: BaseActivityEvent[];
+  /** Every event the timeline has; null where the older ones are not counted. */
+  totalEvents: number | null;
+  numberOf: (e: BaseActivityEvent) => number;
+  /** The event's word on the timeline, naming the account where it moved another's position. */
+  titleOf: (e: AaveV4Event) => string;
+  movesAnother: (e: AaveV4Event) => boolean;
+  /** The newest events in the page's sentences (lib/aave-v4/export-events.ts). */
+  told: ExportedEvent[];
 }
 
 // ── Local formatters (full precision, no compact notation) ──
@@ -98,14 +125,22 @@ function netDebt(r: ReserveStats): number {
 }
 
 export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
-  const { spokeName, wallet, card, generatedAt } = args;
+  const { spokeName, wallet, card, generatedAt, page } = args;
+  // Where the page draws its overview, that states the position.
+  const drawn = page != null && page.overview.length > 0;
+  const whole = page == null || page.totalEvents === page.rows.length;
   const lines: string[] = [];
 
   // ── Header ──
   lines.push(`# Aave V4 position — ${spokeName} spoke`);
   lines.push("");
+  const listed = Math.min(page?.rows.length ?? 0, MARKDOWN_EVENT_ROWS);
+  const said = page && sentencesNote(page.told.length, listed, page.totalEvents, page.totalEvents != null);
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtcFromDate(generatedAt)}. ` +
+    `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
+      `${said ? `${said} ` : ""}` +
+      // A page without an overview works its counts and peaks out from its rows.
+      `${!drawn && !whole ? `The counts and peaks cover the newest ${num(page.rows.length, 0)} events alone. ` : ""}` +
       `Balances, prices, and health factor are live reads at generation time and ` +
       `drift as the market and position change. Not financial advice.`,
   );
@@ -121,7 +156,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   lines.push(
     `- **Spoke:** ${spokeName} (${hubChip.collateral} hub${hubChip.debt ? ` · debt on ${hubChip.debt}` : ""})`,
   );
-  if (card.liquidationCount > 0) {
+  if (!drawn && card.liquidationCount > 0) {
     const earlier = card.isClosed ? card.ending.earlier : null;
     lines.push(
       `- **Liquidations:** ${card.liquidationCount} on this spoke` +
@@ -133,7 +168,13 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   lines.push("");
 
   // ── Status-specific headline block ──
-  if (card.isClosed) {
+  if (drawn) {
+    lines.push("## Overview", "", ...page.overview, "", ...page.more);
+    // Its headlines total each side in dollars: the assets, and what each falls to.
+    // Without the spoke's read a balance adds up the events, which takes all of them.
+    const read = args.reserves.some((r) => r.currentSupplied != null || r.currentBorrowed != null);
+    if (!card.isClosed && !card.openUnknown && (whole || read)) lines.push(...assetsNow(args));
+  } else if (card.isClosed) {
     lines.push(...closedHeadlines(card));
   } else if (!card.openUnknown) {
     lines.push(...openHeadlines(args));
@@ -145,18 +186,29 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   // the reserves no instant could be priced without (ui-jobs 743).
   const peak = (r: AaveV4UsdResult | null) =>
     r == null ? "none" : r.prov == null ? aaveV4NoFigureLine(r) : usd(r.usd);
-  lines.push(
-    `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, card.peakSupply, card.peakSupplyUnpriced, card.peakSupplyWithheld))}`,
-  );
-  lines.push(
-    `- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld))}`,
-  );
+  if (!drawn) {
+    lines.push(
+      `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, card.peakSupply, card.peakSupplyUnpriced, card.peakSupplyWithheld))}`,
+    );
+    lines.push(
+      `- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld))}`,
+    );
+  }
   const opened = args.events[0]?.timestamp;
   const last = args.events[args.events.length - 1]?.timestamp;
-  if (opened) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
+  if (opened && whole) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${card.txCount}`);
+  if (!page) lines.push(`- **Transactions:** ${card.txCount}`);
+  else
+    lines.push(
+      `- **Events:** ${page.totalEvents != null ? num(page.totalEvents, 0) : `${num(page.rows.length, 0)} read; older ones are left out, and how many is not known`}`,
+    );
   lines.push("");
+
+  if (page) {
+    lines.push(...sentencesMarkdown(page.told), ...notesMarkdown(page.notes, TERM_NOTES), ...pageTable(page));
+    return lines.join("\n");
+  }
 
   // ── Activity timeline ──
   lines.push(...timelineTable(args.events));
@@ -245,6 +297,45 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   }
   out.push("");
 
+  out.push(...collateralLiqPrices(card, buf));
+
+  // ── Economics ──
+  const econ: string[] = [];
+  const pnl = card.interestPnl;
+  if (pnl?.hasData && sidesDrawn) {
+    const verb = pnl.netUsd >= 0 ? "earned" : "paid";
+    econ.push(`- **Net interest carry:** ${usd(Math.abs(pnl.netUsd))} ${verb} (earned interest − accrued interest)`);
+    for (const a of pnl.assets) {
+      if (a.supplyInterest > 0) {
+        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${usd(a.supplyInterestUsd)})`);
+      }
+      if (a.borrowInterest > 0) {
+        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${usd(a.borrowInterestUsd)})`);
+      }
+    }
+    if (pnl.unattributed) {
+      econ.push(
+        `  - Some balance was opened via a swap aggregator / transfer-in, so its interest can't be attributed from the event record.`,
+      );
+    }
+  }
+  const balLines = balanceLines(args);
+  if (econ.length || balLines.length) {
+    out.push("## Economics");
+    out.push(...econ);
+    if (balLines.length) {
+      if (econ.length) out.push("");
+      out.push("**Current balances**");
+      out.push(...balLines);
+    }
+    out.push("");
+  }
+
+  return out;
+}
+
+function collateralLiqPrices(card: AaveSpokeCardInfo, buf: ReturnType<typeof liquidationBuffer>): string[] {
+  const out: string[] = [];
   // Per-asset liquidation prices (collateral assets only — those that back debt).
   // Where some of the collateral is also borrowed the position has no single
   // price, so even one asset's is listed, worked out with both sides moving.
@@ -269,28 +360,11 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
       out.push("");
     }
   }
+  return out;
+}
 
-  // ── Economics ──
-  const econ: string[] = [];
-  const pnl = card.interestPnl;
-  if (pnl?.hasData && sidesDrawn) {
-    const verb = pnl.netUsd >= 0 ? "earned" : "paid";
-    econ.push(`- **Net interest carry:** ${usd(Math.abs(pnl.netUsd))} ${verb} (earned interest − accrued interest)`);
-    for (const a of pnl.assets) {
-      if (a.supplyInterest > 0) {
-        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${usd(a.supplyInterestUsd)})`);
-      }
-      if (a.borrowInterest > 0) {
-        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${usd(a.borrowInterestUsd)})`);
-      }
-    }
-    if (pnl.unattributed) {
-      econ.push(
-        `  - Some balance was opened via a swap aggregator / transfer-in, so its interest can't be attributed from the event record.`,
-      );
-    }
-  }
-  // Current per-asset balances (token + USD), for assets with a live position.
+/** Current per-asset balances (token + USD), for assets with a live position. */
+function balanceLines({ reserves, prices }: AaveV4SpokeMarkdownArgs): string[] {
   const balLines: string[] = [];
   for (const r of reserves) {
     const s = netSupply(r);
@@ -303,18 +377,16 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     if (d > 0.0001) parts.push(`${amt(d)} borrowed${price != null ? ` (${usd(shownUsd(d, price))})` : ""}`);
     balLines.push(`- **${r.symbol}:** ${parts.join(", ")}`);
   }
-  if (econ.length || balLines.length) {
-    out.push("## Economics");
-    out.push(...econ);
-    if (balLines.length) {
-      if (econ.length) out.push("");
-      out.push("**Current balances**");
-      out.push(...balLines);
-    }
-    out.push("");
-  }
+  return balLines;
+}
 
-  return out;
+/** An open position's assets under the overview: each balance, and each collateral's liquidation price. */
+function assetsNow(args: AaveV4SpokeMarkdownArgs): string[] {
+  const balances = balanceLines(args);
+  return [
+    ...(balances.length ? ["## Current balances", ...balances, ""] : []),
+    ...collateralLiqPrices(args.card, liquidationBuffer(args.card)),
+  ];
 }
 
 function closedHeadlines(card: AaveSpokeCardInfo): string[] {
@@ -332,6 +404,41 @@ function closedHeadlines(card: AaveSpokeCardInfo): string[] {
   } else {
     out.push(
       `- This position is **closed**${card.ending.earlier ? " — since it last started from nothing, the owner cleared any debt and withdrew what it supplied" : " — all debt was repaid and supplied collateral withdrawn by the owner"}.`,
+    );
+  }
+  out.push("");
+  return out;
+}
+
+/** The newest rows of the page's timeline, under its numbers. */
+function pageTable(page: AaveV4ExportPage): string[] {
+  const { rows, heading } = markdownTimelineSlice(page.rows, {
+    totalEvents: page.totalEvents,
+    firstTimestamp: null,
+    folderMembers: 0,
+  });
+  const out = [heading, ""];
+  if (rows.length === 0) return [...out, "_No transaction history available._"];
+  const events = rows.filter(isAaveV4Event) as AaveV4Event[];
+  if (events.some(page.movesAnother))
+    out.push(`An action marked "for" an address moved that account's position. The CSV leaves it out.`, "");
+  if (events.some((e) => e.context.data.swap))
+    out.push("A swap's cells state what was given, then what was received.", "");
+  out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after |${txHead()}`);
+  out.push(`|---|------|--------|-------|--------|--------------|------------|${txRule()}`);
+  for (const e of events) {
+    const legs = [e.context.data, e.context.data.swap?.received.context?.data as AaveV4Context | undefined].filter(
+      (d) => d != null,
+    );
+    const cell = (of: (d: AaveV4Context) => string) => {
+      const said = legs.map(of);
+      return said.every((x) => x === "—") ? "—" : said.join(" → ");
+    };
+    const figure = (v: string | undefined) => (v != null ? amt(toNum(v)) : "—");
+    out.push(
+      `| ${num(page.numberOf(e), 0)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, page.titleOf(e))} | ` +
+        `${cell((d) => d.reserveSymbol ?? d.collateralSymbol ?? "—")} | ${cell((d) => figure(d.amount))} | ` +
+        `${cell((d) => figure(d.supplyAfter))} | ${cell((d) => figure(d.debtAfter))} |${txTail(e)}`,
     );
   }
   out.push("");

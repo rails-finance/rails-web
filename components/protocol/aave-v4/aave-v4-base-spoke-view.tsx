@@ -78,6 +78,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
     historyComplete,
     countDetail,
     fetchAllHistory,
+    exportPage,
     focusRoot,
     tl,
   } = useAaveV4SpokePosition(props);
@@ -192,6 +193,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
         events: positionEvents,
         csvFilename: `${session}-${rawSpoke}-${wallet.slice(0, 10)}-activity.csv`,
         fetchAllEvents: !historyComplete ? fetchAllHistory : undefined,
+        page: exportPage,
       })
     : null;
 
