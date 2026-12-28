@@ -17,14 +17,16 @@ export const MAKER_FIRST_VIEW = {
     moved:
       "This {ilk} vault was closed by moving its collateral and debt to another vault on {ended}. At its peak it held {coll} against {debt} of debt.",
     liquidated:
-      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}. It {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedEmptied:
-      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and its owner emptied it on {ended}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and its owner emptied it on {ended}. It {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedMoved:
-      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and what remained was moved to another vault on {ended}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and what remained was moved to another vault on {ended}. It {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedUndated:
       "This {ilk} vault was liquidated. At its peak it held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
   },
+  /** How long a liquidated vault had been open; `last` where it had an earlier life. */
+  openSpan: (last: boolean) => (last ? "had been open for {span} since it was last opened" : "was open for {span}"),
   /** The minimum ratio in force at the liquidation, or without its number. */
   minimum: (mat: string | null) => (mat ? `the ${mat} minimum` : "the minimum"),
   /** The outcome's tips where the card's do not say how the vault ended. */

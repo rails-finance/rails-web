@@ -531,7 +531,7 @@ test("Maker: a vault used again after a liquidation tells its later life, the li
   lacks("makerReopened", "Collateral seized");
   // Liquidated again: the later liquidation's figures, the earlier one's date.
   has("makerReopenedSeized", "was liquidated on 21 Jan 2026");
-  has("makerReopenedSeized", "at its peak held 5.00 ETH against 1.0K");
+  has("makerReopenedSeized", "days since it was last opened and at its peak held 5.00 ETH against 1.0K");
   lacks("makerReopenedSeized", "Liquidations seized it");
   has("makerReopenedSeized", "took to auction since it was last opened.");
   has("makerReopenedSeized", "took off it since it was last opened.");

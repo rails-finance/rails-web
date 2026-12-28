@@ -265,7 +265,11 @@ export function MakerdaoFirstView({
           coll,
           debt,
           drawn: debtSym,
-          open: life?.to != null ? openSpan({ from: life.from, to: life.to }, W.openForTip) : "—",
+          open: fillNodes(
+            W.openSpan(life?.reopened === true),
+            { span: life?.to != null ? openSpan({ from: life.from, to: life.to }, W.openForTip) : "—" },
+            "the Maker overview's summary",
+          ),
           minimum: W.minimum(minimum != null ? pct(minimum) : null),
         },
         "the Maker overview's summary",
