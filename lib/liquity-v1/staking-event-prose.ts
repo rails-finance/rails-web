@@ -34,7 +34,7 @@ export function stEventLabel(r: StakeProseRow): string {
   if (change > ZERO) return "Staked";
   if (change < ZERO) return "Unstaked";
   if (big(r.lusd_gain) > ZERO || big(r.eth_gain) > ZERO) return "Claimed";
-  return "Touched";
+  return "No change";
 }
 
 /** The row's sentences, each one fact, never none. */
@@ -45,9 +45,9 @@ export function stEventSentences(r: StakeProseRow): string[] {
   if (change < ZERO) out.push(`The staker unstaked ${amt(-change, "LQTY")}.`);
   if (change === ZERO) out.push("The staker called unstake with 0, which claims the fees and moves no LQTY.");
   const lusd = big(r.lusd_gain);
-  if (lusd > ZERO) out.push(`The touch paid the staker ${amt(lusd, "LUSD")} of borrowing fees.`);
+  if (lusd > ZERO) out.push(`The event paid the staker ${amt(lusd, "LUSD")} of borrowing fees.`);
   const eth = big(r.eth_gain);
-  if (eth > ZERO) out.push(`The touch paid the staker ${amt(eth, "ETH")} of redemption fees.`);
-  if (change !== ZERO && lusd === ZERO && eth === ZERO) out.push("No fees were pending, so the touch paid none.");
+  if (eth > ZERO) out.push(`The event paid the staker ${amt(eth, "ETH")} of redemption fees.`);
+  if (change !== ZERO && lusd === ZERO && eth === ZERO) out.push("No fees were pending, so the event paid none.");
   return out;
 }

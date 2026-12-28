@@ -50,7 +50,7 @@ export function spEventLabel(r: SpProseRow): string {
   if (change < ZERO) return "Withdrew";
   if (big(r.yield_gain_claimed) > ZERO || big(r.coll_gain_claimed) > ZERO) return "Claimed";
   if (big(r.yield_gain_since) - big(r.yield_gain_claimed) > ZERO) return "Compounded";
-  return "Touched";
+  return "No change";
 }
 
 /** The row's sentences, each one fact, never none. `coll` is the branch's
@@ -64,7 +64,7 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
   const loss = big(r.deposit_loss);
   if (loss > ZERO)
     out.push(
-      `Liquidations since the previous touch had burned ${amt(loss, stable)} of the deposit; this touch wrote it.`,
+      `Liquidations since the previous event had burned ${amt(loss, stable)} of the deposit; this event wrote it.`,
     );
   const gain = big(r.yield_gain_since);
   const claimed = big(r.yield_gain_claimed);
@@ -96,10 +96,10 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
   if (collOut > ZERO)
     out.push(
       stashBefore > ZERO
-        ? `The touch sent ${amt(collOut, coll)} to the depositor, the ${amt(stashBefore, coll)} stashed at earlier touches included.`
-        : `The touch sent ${amt(collOut, coll)} to the depositor.`,
+        ? `The event sent ${amt(collOut, coll)} to the depositor, the ${amt(stashBefore, coll)} stashed at earlier events included.`
+        : `The event sent ${amt(collOut, coll)} to the depositor.`,
     );
   if (change === ZERO && loss === ZERO && gain === ZERO && collIn === ZERO && collOut === ZERO)
-    out.push("The touch moved nothing.");
+    out.push("The event moved nothing.");
   return out;
 }

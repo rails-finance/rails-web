@@ -1355,8 +1355,8 @@ export function CombinedFlows({
             {
               bold: "Each day's bars",
               text: over
-                ? `in the panel at the foot of the screen: ${barsWords(hasDebt).toLowerCase()}. Days close together share a bar, and events close together share a mark.`
-                : `${barsWords(hasDebt)}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
+                ? `in the panel at the foot of the screen: ${barsWords(hasDebt, model.secondHeld).toLowerCase()}. Days close together share a bar, and events close together share a mark.`
+                : `${barsWords(hasDebt, model.secondHeld)}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
             },
           ]
         : []),
@@ -1634,7 +1634,7 @@ export function CombinedFlows({
       flows={flows}
       rows={barRows(model, hasDebt, lineScale.axisLabel)}
       low={prices.length > 0 && !inRisk && !alone}
-      words={barsWords(hasDebt)}
+      words={barsWords(hasDebt, model.secondHeld)}
       docked={over}
     />
   );
@@ -1939,10 +1939,10 @@ const dotsAfter = ({ collateral, debt }: AfterSides) => ({
 });
 
 /** Where a page reads the position after the selected event. */
-const afterHelp = ({ labels, words }: FlowModel, hasDebt: boolean) => [
+const afterHelp = ({ labels, words, secondHeld }: FlowModel, hasDebt: boolean) => [
   {
     bold: "The dots",
-    text: `with an event selected, ${hasDebt ? "collateral and debt" : `the ${labels.collateral.toLowerCase()}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
+    text: `with an event selected, ${secondHeld ? `the ${labels.collateral} and the ${labels.debt}` : hasDebt ? "collateral and debt" : `the ${labels.collateral.toLowerCase()}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
   },
   {
     bold: "The rings",
@@ -1950,7 +1950,7 @@ const afterHelp = ({ labels, words }: FlowModel, hasDebt: boolean) => [
   },
   {
     bold: "With an event selected",
-    text: `the bars show what was held${hasDebt ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
+    text: `the bars show what was held${hasDebt && !secondHeld ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
   },
 ];
 
@@ -3354,10 +3354,12 @@ function DayOnAxis({ day, x, w }: { day: string | null; x: number; w: number }) 
 const OWN_TOKENS = "Each bar is in its own token; the lengths do not compare.";
 
 /** How to read the scrubber's bars. */
-const barsWords = (hasDebt: boolean) =>
-  hasDebt
-    ? "Added or repaid above the line, withdrawn or borrowed below it"
-    : "Added above the line, withdrawn below it";
+const barsWords = (hasDebt: boolean, secondHeld?: true) =>
+  secondHeld
+    ? "Put in or paid in above the line, withdrawn or claimed below it"
+    : hasDebt
+      ? "Added or repaid above the line, withdrawn or borrowed below it"
+      : "Added above the line, withdrawn below it";
 
 /** A row of bars: the sides it adds up, and its scale in words. */
 interface BarRow {
@@ -3373,7 +3375,12 @@ const barRows = (model: FlowModel, hasDebt: boolean, unit: (v: number) => string
     ? [{ sides: SIDES, unit }]
     : (hasDebt ? SIDES : SIDES.slice(0, 1)).map((s) => {
         const own = model.sideUnits![s];
-        return { sides: [s], unit: (v) => formatFlowToken(v, own, false), head: `${model.labels[s]}, ${own.symbol}` };
+        const label = model.labels[s];
+        return {
+          sides: [s],
+          unit: (v) => formatFlowToken(v, own, false),
+          head: label.includes(own.symbol) ? label : `${label}, ${own.symbol}`,
+        };
       });
 const SIDES: readonly FlowSide[] = ["collateral", "debt"];
 

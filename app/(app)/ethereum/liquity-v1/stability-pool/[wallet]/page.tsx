@@ -15,11 +15,15 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import DepositView from "./deposit-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { readPoolPageFixture } from "@/lib/liquity-v1/pool-page-fixture";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 interface Props {
   params: Promise<{ wallet: string }>;
+  /** `?fixture=<name>`: a saved page (lib/liquity-v1/pool-page-fixture.ts). */
+  searchParams: Promise<{ fixture?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
@@ -38,13 +42,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function LiquityV1DepositPage({ params }: Props) {
+export default async function LiquityV1DepositPage({ params, searchParams }: Props) {
   const { wallet: rawWallet } = await params;
   const depositor = normalizeDepositor(rawWallet);
   if (!depositor) notFound();
+  const fixture = await readPoolPageFixture("deposit", (await searchParams).fixture, depositor);
+  if (fixture === "missing") notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: null });
-  const initial = await loadLiquityV1Deposit(depositor);
+  const holder = startHolderFacts(depositor, MAINNET_CHAIN_ID, { explorer: "liquity-v1", sample: fixture });
+  const initial = fixture ? fixture.timeline : await loadLiquityV1Deposit(depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is LUSD, the ETH it is paid and its LQTY.
   const keys = [
@@ -53,10 +59,19 @@ export default async function LiquityV1DepositPage({ params }: Props) {
     assetKey(MAINNET_CHAIN_ID, TOKEN_ADDRESSES.LQTY),
   ];
   return (
-    <HolderFactsGate read={holder} found={initial != null}>
-      <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 deposit">
-        <DepositView key={depositor} depositor={depositor} initial={initial} />
-      </AimGate>
-    </HolderFactsGate>
+    // Under a fixture the client reads nothing keyed on the page's address.
+    <PageFixtureProvider value={fixture ? { name: fixture.name } : null}>
+      <HolderFactsGate read={holder} found={initial != null}>
+        <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Liquity V1 deposit">
+          <DepositView
+            key={depositor}
+            depositor={depositor}
+            initial={initial}
+            nowSec={fixture?.capturedAt ?? Math.floor(Date.now() / 1000)}
+            fixture={fixture}
+          />
+        </AimGate>
+      </HolderFactsGate>
+    </PageFixtureProvider>
   );
 }

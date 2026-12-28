@@ -36,6 +36,21 @@ test("a day's bar goes up for what came in and down for what went out", () => {
   assert.deepEqual(flows.get(3), { into: side(0, 10), out: side() });
 });
 
+test("a second side that is held goes up for what was paid in and down for a claim", () => {
+  const buckets = [
+    { key: "add", event: "Deposit", side: "collateral", dir: "in" },
+    { key: "paid", event: "", flow: "movement", side: "debt", dir: "in" },
+    { key: "claimed", event: "", flow: "movement", side: "debt", dir: "out" },
+  ];
+  const rows = [
+    { day: 0, cum: { add: 100, paid: 4 } },
+    { day: 3, cum: { add: 100, paid: 4, claimed: 4 } },
+  ];
+  const flows = dayFlows({ rows, buckets, secondHeld: true });
+  assert.deepEqual(flows.get(0), { into: side(100, 4), out: side() });
+  assert.deepEqual(flows.get(3), { into: side(), out: side(0, 4) });
+});
+
 test("a movement with no event name is in the bar, and one with no price is named", () => {
   const buckets = [
     { key: "add", event: "Deposit", side: "collateral", dir: "in" },

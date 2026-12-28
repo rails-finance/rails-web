@@ -273,7 +273,7 @@ export function LiquityV2DepositEventCard({
     head: {
       sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
       label,
-      labelTip: label === "Touched" ? DEPOSIT_TOUCH_TIP : undefined,
+      labelTip: label === "No change" ? DEPOSIT_TOUCH_TIP : undefined,
       deltas,
     },
     caption: label,

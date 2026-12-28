@@ -538,6 +538,10 @@ export interface FlowTimeline {
    *  on its own axis (`sideAxis`). `unit` names the figures a view cannot
    *  place on a side. */
   sideUnits?: Record<FlowSide, FlowUnit>;
+  /** Set where the second side is held too: what a pool deposit or a stake is
+   *  paid and has not claimed. The day's bars then draw it as the first side,
+   *  paid in above the line and claimed below it. */
+  secondHeld?: true;
   buckets: FlowBucket[];
   /** Ascending by day. */
   days: FlowDayRow[];
@@ -766,6 +770,7 @@ export interface FlowModel {
    *  (`FlowTimeline.sideUnits`), and each bar's axis. */
   sideUnits?: Record<FlowSide, FlowUnit>;
   sideAxes?: Record<FlowSide, { max: number; ticks: number[] }>;
+  secondHeld?: true;
   buckets: FlowBucket[];
   /** One per active day, ascending. */
   rows: FlowRow[];
@@ -1671,6 +1676,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           sideAxes: { collateral: axisFor(sidePeak.collateral), debt: axisFor(sidePeak.debt) },
         }
       : {}),
+    ...(t.secondHeld ? { secondHeld: true as const } : {}),
     buckets: t.buckets,
     rows,
     start,

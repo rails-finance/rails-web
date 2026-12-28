@@ -123,7 +123,7 @@ test("a reported loss with no liquidation has its own sentence", () => {
   const notes = spLiquidationNotes("rETH", POOL, read);
   assert.equal(
     spLiquidationsSentence(notes[1]),
-    "Between blocks 24,947,289 and 25,000,000, the closing touch wrote 0.000000000000000001 BOLD burned and 0 rETH paid in, and no liquidation between the two touches accounts for it",
+    "Between blocks 24,947,289 and 25,000,000, the closing event wrote 0.000000000000000001 BOLD burned and 0 rETH paid in, and no liquidation between the two events accounts for it",
   );
 });
 

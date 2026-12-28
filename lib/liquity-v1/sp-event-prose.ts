@@ -41,7 +41,7 @@ export function spEventLabel(r: SpProseRow): string {
   if (change < ZERO) return "Withdrew";
   if (r.operation === "withdrawETHGainToTrove") return "ETH to Trove";
   if (big(r.eth_gain) > ZERO || big(r.lqty_gain) > ZERO) return "Claimed";
-  return "Touched";
+  return "No change";
 }
 
 /** The row's sentences, each one fact, never none. */
@@ -60,17 +60,17 @@ export function spEventSentences(r: SpProseRow): string[] {
   const loss = big(r.deposit_loss);
   if (loss > ZERO)
     out.push(
-      `Liquidations since the previous touch had burned ${amt(loss, "LUSD")} of the deposit; this touch wrote it.`,
+      `Liquidations since the previous event had burned ${amt(loss, "LUSD")} of the deposit; this event wrote it.`,
     );
   const eth = big(r.eth_gain);
   if (eth > ZERO)
     out.push(
       r.operation === "withdrawETHGainToTrove"
-        ? `Liquidations had paid ${amt(eth, "ETH")} in; the touch sent it to the depositor's Trove as collateral.`
-        : `Liquidations had paid ${amt(eth, "ETH")} in; the touch sent it to the depositor.`,
+        ? `Liquidations had paid ${amt(eth, "ETH")} in; the event sent it to the depositor's Trove as collateral.`
+        : `Liquidations had paid ${amt(eth, "ETH")} in; the event sent it to the depositor.`,
     );
   const lqty = big(r.lqty_gain);
-  if (lqty > ZERO) out.push(`The touch paid the depositor ${amt(lqty, "LQTY")}.`);
-  if (change === ZERO && loss === ZERO && eth === ZERO && lqty === ZERO) out.push("The touch moved nothing.");
+  if (lqty > ZERO) out.push(`The event paid the depositor ${amt(lqty, "LQTY")}.`);
+  if (change === ZERO && loss === ZERO && eth === ZERO && lqty === ZERO) out.push("The event moved nothing.");
   return out;
 }

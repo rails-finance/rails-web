@@ -398,6 +398,17 @@ const SUB = "col-span-full grid grid-cols-subgrid";
  *  none. */
 const USD_RULE =
   "border-l border-edge-raised pl-4 group-data-[sheet-usd=none]/side:border-l-0 group-data-[sheet-usd=none]/side:pl-0";
+/** Whether a side states no dollar at all. */
+const statesNoUsd = (s: SheetSide): boolean =>
+  "none" in s.total &&
+  !s.total.none &&
+  [
+    ...s.carry,
+    ...s.carry.flatMap((r) => r.sub ?? []),
+    ...(s.before ? [s.before] : []),
+    ...s.rows,
+    ...(s.assets ?? []),
+  ].every((r) => !r.usd);
 /** The breakdown's tint: the event card's ground. */
 const TINT = "bg-[var(--event-ground,var(--surface-raised))]";
 
@@ -529,16 +540,7 @@ function SidePanel({
   const listed = breakdown && ((s.assets?.length ?? 0) > 0 || (s.repaid?.length ?? 0) > 0);
   const name = s.name ?? (s.side === "collateral" ? WORDS.collateral : WORDS.debt);
   const totalAmount: SheetRow | undefined = s.totalAmount && { key: "total", label: "", amount: s.totalAmount };
-  const noUsd =
-    "none" in s.total &&
-    !s.total.none &&
-    [
-      ...s.carry,
-      ...s.carry.flatMap((r) => r.sub ?? []),
-      ...(s.before ? [s.before] : []),
-      ...s.rows,
-      ...(s.assets ?? []),
-    ].every((r) => !r.usd);
+  const noUsd = statesNoUsd(s);
   // In one column the total line follows the column switch as the rows do.
   const phoneAmount = totalAmount != null && (col === "tokens" || "none" in s.total);
   return (
@@ -875,7 +877,7 @@ export function EventSheetView({
   // and the phone's column toggle.
   const switchOut = slot !== undefined || pane != null;
   const lead = part ? null : sheet.lead;
-  const columnSwitch = (
+  const columnSwitch = sides.some((s) => !statesNoUsd(s)) && (
     <div
       role="group"
       aria-label={WORDS.column}

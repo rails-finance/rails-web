@@ -35,9 +35,9 @@ export function forkSpInfoView(fork: LiquityForkDeployment, closing?: ReactNode)
           its place, and the branch&apos;s interest pays the deposit a yield in {S}.
         </li>
         <li>
-          The pool writes what changed only when the depositor touches the deposit. A touch either claims both gains or
-          neither: unclaimed yield joins the deposit and unclaimed collateral is stashed. A deposit&apos;s page also
-          shows the deposit now, and the collateral and yield the next touch would pay.{" "}
+          The pool writes what changed only at the deposit's events. An event either claims both gains or neither:
+          unclaimed yield joins the deposit and unclaimed collateral is stashed. A deposit&apos;s page also shows the
+          deposit now, and the collateral and yield the next event would pay.{" "}
           <Link href={dep.spPath} className={INLINE_LINK}>
             See the deposits
           </Link>
