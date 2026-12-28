@@ -7,9 +7,8 @@
 // alone (`feeOnly`). Each figure carries its receipt
 // (lib/cow/surplus-provenance.ts). Drawn as the Aave V3 card draws the
 // amounts behind a swap (`data-event-row-lines`). In these sentences each
-// amount is followed by its icon and its symbol in words; item 248's
-// icon-only rule covers figure cells. The fee's unit is written out, "basis
-// points", its title explaining it.
+// amount is followed by its symbol in words. The fee's unit is written out,
+// "basis points", its title explaining it.
 
 import { Prov } from "@/components/shared/provenance";
 import { ExactTip } from "@/components/shared/amount-text";
