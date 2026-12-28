@@ -214,7 +214,9 @@ export default async function EthereumMorphoVaultPositionPage({ params, searchPa
     );
   }
 
-  const lookup = await resolveHolder(typed);
+  const found = await resolveHolder(typed);
+  // A transaction names no holder.
+  const lookup = found.kind === "txhash" ? { ...found, error: "invalid" as const } : found;
   // The holder's name and kind, read beside the page's reads.
   const facts = startHolderFacts(lookup.address, CHAIN, { explorer: "morpho", sample: null });
   const data = await load(address, lookup.address?.toLowerCase());
