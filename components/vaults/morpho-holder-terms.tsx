@@ -110,15 +110,21 @@ export const morphoHolderTerms = (f: VaultHolderFacts): VaultHolderTerms => ({
     ),
     extraCells: (rowCoords) => [shareOfVaultCell(event, rowCoords, shareUnit)],
     extraRows: (rowCoords) => [shareOfVaultRow(event, rowCoords, shareUnit)],
-    detailNotes: (rowCoords) => (
-      <VaultAllocationDetail
-        event={event}
-        earlier={earlier}
-        coords={rowCoords}
-        assetSymbol={f.asset.symbol}
-        withheld={f.withheld}
-      />
-    ),
+    detailNotes: (rowCoords) =>
+      event.extra?.kind === "metamorpho" && event.extra.allocation ? (
+        <VaultAllocationDetail
+          event={event}
+          earlier={earlier}
+          coords={rowCoords}
+          assetSymbol={f.asset.symbol}
+          withheld={f.withheld}
+        />
+      ) : (
+        <p className="mt-3 text-[12px] leading-relaxed text-rb-500" data-figure="row-markets-unread">
+          Not read: the markets this address&rsquo;s claim sat in at block {event.blockNumber.toLocaleString("en-US")}.
+          The page reads them for its newest events, and tries a failed read again on the next visit.
+        </p>
+      ),
   }),
 });
 

@@ -129,17 +129,27 @@ export function VaultHolderFirstView({
     value: unavailableWords(why),
     unavailable: true,
   });
-  const whyNoSum = withheld ? "decimals disagree" : "not stated";
 
+  const fraction =
+    d.totalSupply && BigInt(d.totalSupply.raw) > ZERO ? Number(shares.raw) / Number(d.totalSupply.raw) : null;
   const worth: FirstViewHeadline = {
     hook: "worth-now",
     label: "Worth now",
     tip: withheld ?? `What this address's shares are worth in ${asset.symbol} now, by the vault's conversion.`,
     ...(withheld
-      ? none(whyNoSum)
+      ? none("decimals disagree")
       : claim
         ? { value: amount(claim, holdingClaimProv(c, "Worth now")) }
         : none(NOT_READ)),
+    ...(open && fraction != null
+      ? {
+          below: (
+            <span className="tabular-nums" data-figure="holder-fraction">
+              <Prov info={holdingFractionProv(c)}>{pct(fraction)}</Prov> of the vault
+            </span>
+          ),
+        }
+      : {}),
   };
   const ok = earned.status === "ok" && !withheld ? earned : null;
   // Money that went in and out many times makes a percentage of all of it read
@@ -160,6 +170,8 @@ export function VaultHolderFirstView({
           ? "This address's history in the vault did not come back from Ethereum just now."
           : "This address's history is not drawn, so nothing is added up."
         : NO_SUM[earned.status]);
+  const unread = life.unread != null || earned.status === "unread" || earned.status === "carried";
+  const whyNoSum = withheld ? "decimals disagree" : unread ? NOT_READ : "not stated";
   // The notice under the overview says why a history is not drawn.
   const noSumSaid = noSumTip != null && !(earned.status === "unreplayed" && !withheld);
   const noSum = (label: string, tip: string) => ({
@@ -249,7 +261,7 @@ export function VaultHolderFirstView({
     label: W.sharePrice,
     tip: withheld ?? W.sharePriceTip(vault.symbol, asset.symbol),
     ...(withheld
-      ? none(whyNoSum)
+      ? none("decimals disagree")
       : d.sharePrice
         ? {
             value: (
@@ -264,15 +276,13 @@ export function VaultHolderFirstView({
     label: W.withdraw,
     tip: withheld ?? W.withdrawTip(asset.symbol),
     ...(withheld
-      ? none(whyNoSum)
+      ? none("decimals disagree")
       : d.maxWithdraw
         ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
         : none(NOT_READ)),
   };
 
   // ── the glance ─────────────────────────────────────────────────────────────
-  const fraction =
-    d.totalSupply && BigInt(d.totalSupply.raw) > ZERO ? Number(shares.raw) / Number(d.totalSupply.raw) : null;
   const glance: FirstViewGlance = {
     label: W.glance,
     tip: fraction == null ? W.glanceTipUnread : W.glanceTip(pct(fraction)),
