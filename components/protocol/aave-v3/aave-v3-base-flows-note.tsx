@@ -11,7 +11,7 @@ import type { AaveV3BaseFlowsFacts } from "@/hooks/useAaveV3BaseFlows";
 import { INTEREST_ACCRUED, INTEREST_EARNED } from "@/lib/aave-v3-base/flows";
 import { listWords } from "@/lib/shared/flows-sum";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
-import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
 import { formatNumber } from "@/lib/utils/format";
 
 export const AAVE_V3_BASE_PHRASES: FlowPhrases = {
@@ -57,7 +57,7 @@ export function AaveV3BaseFlowsNote({
       <FlowsBullets
         sums={flowSums(timeline)}
         phrases={AAVE_V3_BASE_PHRASES}
-        held={heldNow(timeline)}
+        held={facts.held}
         lifetimeMarked={!carried}
       />
       {facts.liveFailed && stillOpen(timeline) && TODAY_NOT_COUNTED}

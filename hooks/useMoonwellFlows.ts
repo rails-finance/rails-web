@@ -315,11 +315,11 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
       sums: ctokenSums(replay.replayed),
-      held: timeline && heldNow(timeline),
+      held: timeline && heldNow(timeline, p.chain != null && p.chainFailed !== true),
       estimated: (settled && timeline?.live.assets?.some((a) => a.estimated)) ?? false,
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, timeline, settled, dailyPrices]);
+  }, [replay, rows, timeline, settled, p.chain, p.chainFailed, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

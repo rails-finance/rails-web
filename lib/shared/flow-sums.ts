@@ -31,13 +31,16 @@ export function ctokenSums(replayed: readonly Pick<CTokenReplayed, "price" | "le
   return sums;
 }
 
-/** What each side is worth now, by the bars; null where a balance or a price of
- *  it is missing. */
+/** What each side is worth now, by the bars; null where today's balance or a
+ *  price of it is missing. */
 export type HeldNow = { collateral: number | null; debt: number | null };
 
-export function heldNow({ live }: Pick<FlowTimeline, "live">): HeldNow {
-  const whole = (side: FlowSide, usd: number) =>
-    live.assets?.some((a) => a.side === side && (a.unread || a.unpriced)) ? null : usd;
+/** Null for an account that is not closed while no live read has answered
+ *  (`read`): its balances are the last events'. */
+export function heldNow({ live }: Pick<FlowTimeline, "live">, read: boolean): HeldNow | null {
+  const missing = (live.assets ?? []).filter((a) => a.unread || a.unpriced || a.estimated);
+  if (!read && (live.collateralUsd > 0 || live.debtUsd > 0 || missing.length > 0)) return null;
+  const whole = (side: FlowSide, usd: number) => (missing.some((a) => a.side === side) ? null : usd);
   return { collateral: whole("collateral", live.collateralUsd), debt: whole("debt", live.debtUsd) };
 }
 

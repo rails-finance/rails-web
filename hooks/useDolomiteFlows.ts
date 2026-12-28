@@ -18,6 +18,7 @@
 // marker (/api/chain/dolomite/risk-log).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -99,6 +100,8 @@ export interface DolomiteFlowsFacts {
   used: string[];
   /** The live read failed: today's balances are the last events', grown. */
   liveFailed: boolean;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";
@@ -319,9 +322,10 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
       trades: rowsWith((k) => tradeKeys.has(k)),
       used: [...new Set(replay.replayed.flatMap((r) => r.legs.map((l) => l.bucket)))],
       liveFailed: live == null && p.chainFailed === true,
+      held: timeline && heldNow(timeline, live != null),
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, live, p.chainFailed, dailyPrices]);
+  }, [replay, live, p.chainFailed, timeline, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

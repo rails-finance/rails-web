@@ -552,8 +552,13 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   // A failed read leaves them unread (`missed`).
   const estimated = live != null && (replayed?.live.assets?.some((a) => a.estimated) ?? false);
   const held = useMemo(
-    () => (replayed ? heldNow(replayed) : p.open === false ? { collateral: 0, debt: 0 } : live && heldOf(live)),
-    [replayed, p.open, live],
+    () =>
+      replayed
+        ? heldNow(replayed, live != null && !p.chainFailed)
+        : p.open === false
+          ? { collateral: 0, debt: 0 }
+          : live && heldOf(live),
+    [replayed, p.open, live, p.chainFailed],
   );
   const facts = useMemo<CompoundV2FlowsFacts | null>(() => {
     if (!replay || !rows) return null;

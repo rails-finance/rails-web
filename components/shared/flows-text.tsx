@@ -72,11 +72,14 @@ export function FlowsBullets({
   sums,
   phrases,
   held,
+  whyGiven = false,
   lifetimeMarked,
 }: {
   sums: FlowSums;
   phrases: FlowPhrases;
   held?: HeldNow | null;
+  /** The family's own bullets say why a side has no figure today. */
+  whyGiven?: boolean;
   lifetimeMarked: boolean;
 }) {
   const parts = (lines: readonly FlowPhrase[]) =>
@@ -89,6 +92,8 @@ export function FlowsBullets({
   const whole = Object.keys(sums).every((b) => named.has(b));
   const closes = (side: keyof HeldNow, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
     held && whole ? rest(restOf(sums, into, out, held[side]), held[side], word) : null;
+  const noColl = held?.collateral === null && collIn.length > 0;
+  const noDebt = held?.debt === null && debtIn.length > 0;
   const lead = <>Over its {lifetimeMarked ? <Term note="lifetime-flows">lifetime</Term> : "lifetime"}, this position</>;
   return (
     <>
@@ -103,6 +108,12 @@ export function FlowsBullets({
         <ExplainBullet>
           {collIn.length > 0 ? "It" : lead} {listed(debtIn)}
           {debtOut.length > 0 && <>; {listed(debtOut)}</>}.{closes("debt", phrases.debtIn, phrases.debtOut, "owed")}
+        </ExplainBullet>
+      )}
+      {held && !whyGiven && (noColl || noDebt) && (
+        <ExplainBullet>
+          What it {noColl && noDebt ? "holds and owes" : noColl ? "holds" : "owes"} now has no full dollar figure, so
+          these amounts are not compared with it.
         </ExplainBullet>
       )}
     </>
@@ -181,12 +192,14 @@ export const carriedBullet = (why: string, of = "market", marked = true) => (
  *  rest on: the last recorded balance, grown at the market's rate or as it was. */
 export const TODAY_ESTIMATED = (
   <ExplainBullet data-today-estimated="">
-    Interest since the last event is estimated at the market&apos;s rate.
+    Today&apos;s balance was not read, so interest since the last event is estimated at the market&apos;s rate and these
+    amounts are not compared with what is held.
   </ExplainBullet>
 );
 export const TODAY_NOT_COUNTED = (
   <ExplainBullet data-today-estimated="">
-    Interest since the last event is not counted: today&apos;s balance was not read.
+    Today&apos;s balance was not read, so interest since the last event is not counted and these amounts are not
+    compared with what is held.
   </ExplainBullet>
 );
 

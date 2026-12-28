@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FolderMembersReader } from "@/lib/shared/folder-members";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import type { FlowsBuilding } from "@/components/shared/lifetime-flows-skeleton";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -128,6 +129,8 @@ export interface AaveV3BaseFlowsFacts {
   interestRows: number;
   /** The live read failed: today's balances are the last events', as they were. */
   liveFailed: boolean;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each reserve keeps its last event's price. */
   between: "store" | "carried";
@@ -403,6 +406,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
         borrower: route.borrower,
         ...route.facts,
         liveFailed: live == null && p.chainFailed === true,
+        held: timeline && heldNow(timeline, live != null),
         between: dailyPrices ? "store" : "carried",
         writtenOff: aaveBaseWrittenOff(route, opts).map((w) => ({ symbol: w.symbol, amount: w.amount })),
         source: "route",
@@ -429,12 +433,13 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       transfersOut: rows("sent"),
       interestRows: replay.replayed.filter((r) => r.legs.some((l) => isAaveBaseInterest(l.bucket))).length,
       liveFailed: live == null && p.chainFailed === true,
+      held: timeline && heldNow(timeline, live != null),
       between: dailyPrices ? "store" : "carried",
       writtenOff: replay.writtenOff.map((w) => ({ symbol: w.symbol, amount: w.amount })),
       source: "page",
       events: replay.replayed.length,
     };
-  }, [replay, live, p.chainFailed, dailyPrices, route, routeReady, opts]);
+  }, [replay, live, p.chainFailed, timeline, dailyPrices, route, routeReady, opts]);
   const state: FlowsRead = p.pending
     ? "reading"
     : unscaled.length > 0

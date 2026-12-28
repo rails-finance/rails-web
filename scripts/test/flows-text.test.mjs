@@ -91,11 +91,15 @@ test("once the live read has failed an open position says what its interest sinc
   });
   const none = { block: 0, day: 0, nearest: 0, today: 0, live: 0, carried: 0, latest: 0, none: 0 };
   const facts = { between: "store", priced: none, pricing: none, writtenOff: [], transfers: 0, notAsked: 0 };
-  const estimated = "Interest since the last event is estimated at the market's rate.";
+  const estimated =
+    "Today's balance was not read, so interest since the last event is estimated at the market's rate and these amounts are not compared with what is held.";
   const says = [
     [DolomiteFlowsNote, estimated],
     [CompoundFlowsNote, estimated],
-    [AaveV3BaseFlowsNote, "Interest since the last event is not counted: today's balance was not read."],
+    [
+      AaveV3BaseFlowsNote,
+      "Today's balance was not read, so interest since the last event is not counted and these amounts are not compared with what is held.",
+    ],
   ];
   for (const [Note, words] of says) {
     const say = (liveFailed, usd) =>
@@ -134,7 +138,6 @@ test("a side closes on what price moves did, and only where the sum is whole", (
   );
   for (const [s, held] of [
     [sums, null],
-    [sums, { collateral: null, debt: null }],
     [sums, { collateral: 800, debt: 300 }],
     [
       { ...sums, [CT.supplied]: null },
@@ -146,4 +149,32 @@ test("a side closes on what price moves did, and only where the sum is whole", (
     ],
   ])
     assert.doesNotMatch(say(s, held), /Price moves/);
+});
+
+test("today's worth: none before the live read answers, and a side with a missing figure says so", async () => {
+  const { heldNow } = await import("@/lib/shared/flow-sums");
+  const live = (assets, collateralUsd = 100) => ({ live: { collateralUsd, debtUsd: 0, assets } });
+  const usdc = { side: "collateral", symbol: "USDC", amount: 100, usd: 100 };
+  assert.equal(heldNow(live([usdc]), false), null);
+  assert.equal(heldNow(live([{ ...usdc, unread: true }], 0), false), null);
+  assert.deepEqual(heldNow(live([], 0), false), { collateral: 0, debt: 0 });
+  assert.deepEqual(heldNow(live([usdc]), true), { collateral: 100, debt: 0 });
+  for (const gap of ["unread", "unpriced", "estimated"])
+    assert.deepEqual(heldNow(live([{ ...usdc, [gap]: true }]), true), { collateral: null, debt: 0 }, gap);
+  const say = (held, whyGiven) =>
+    text(
+      h(FlowsBullets, {
+        sums: { [CT.supplied]: 1000 },
+        phrases: CTOKEN_PHRASES,
+        held,
+        whyGiven,
+        lifetimeMarked: false,
+      }),
+    );
+  assert.match(
+    say({ collateral: null, debt: 0 }),
+    /What it holds now has no full dollar figure, so these amounts are not compared with it\.$/,
+  );
+  assert.doesNotMatch(say({ collateral: null, debt: 0 }, true), /compared/);
+  assert.doesNotMatch(say(null), /compared|Price moves/);
 });

@@ -7,7 +7,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { carriedBullet, FlowsBullets, nEvents, PricingBullets, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { CV3, type CompoundFlowFacts } from "@/lib/compound/flows";
-import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, type FlowPhrases, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
@@ -19,7 +19,7 @@ const DOCS = {
 
 export interface CompoundFlowsNoteProps {
   /** `liveFailed`: today's balance is the last event's, grown. */
-  facts: (CompoundFlowFacts & { liveFailed?: boolean }) | null;
+  facts: (CompoundFlowFacts & { liveFailed?: boolean; held?: HeldNow | null }) | null;
   timeline: FlowTimeline | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
@@ -61,7 +61,7 @@ export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: Comp
       <FlowsBullets
         sums={flowSums(timeline)}
         phrases={compoundPhrases(baseSymbol)}
-        held={facts.noFigure > 0 ? null : heldNow(timeline)}
+        held={facts.noFigure > 0 ? null : facts.held}
         lifetimeMarked={!carried}
       />
       {facts.liveFailed && baseHeld && TODAY_ESTIMATED}

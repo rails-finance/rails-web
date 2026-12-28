@@ -8,7 +8,7 @@ import type { DolomiteFlowsFacts } from "@/hooks/useDolomiteFlows";
 import { carriedBullet, FlowsBullets, stillOpen, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { DL } from "@/lib/dolomite/flows";
-import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 
 const DOCS = "https://docs.dolomite.io/";
@@ -91,7 +91,7 @@ export function DolomiteFlowsNote({
       <FlowsBullets
         sums={flowSums(timeline)}
         phrases={DOLOMITE_PHRASES}
-        held={facts.pricing.none > 0 ? null : heldNow(timeline)}
+        held={facts.pricing.none > 0 ? null : facts.held}
         lifetimeMarked={false}
       />
       {facts.liveFailed && stillOpen(timeline) && TODAY_ESTIMATED}

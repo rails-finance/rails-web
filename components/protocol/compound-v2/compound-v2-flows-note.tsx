@@ -40,6 +40,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
         sums={facts.sums}
         phrases={CTOKEN_PHRASES}
         held={noFigure > 0 ? null : facts.held}
+        whyGiven={facts.estimated || facts.unread != null}
         lifetimeMarked={!carried}
       />
       {facts.unread && (

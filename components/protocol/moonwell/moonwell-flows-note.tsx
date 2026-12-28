@@ -24,6 +24,7 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
         sums={facts.sums}
         phrases={CTOKEN_PHRASES}
         held={facts.noFigure > 0 ? null : facts.held}
+        whyGiven={facts.estimated}
         lifetimeMarked={!carried}
       />
       {facts.estimated && TODAY_ESTIMATED}

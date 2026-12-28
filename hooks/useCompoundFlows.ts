@@ -18,6 +18,7 @@
 // (components/shared/flow-focus-context.tsx).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -104,7 +105,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
   focus: FlowFocusValue;
-  facts: (CompoundFlowFacts & { liveFailed: boolean }) | null;
+  facts: (CompoundFlowFacts & { liveFailed: boolean; held: HeldNow | null }) | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
   replay: CompoundFlowReplay | null;
@@ -386,9 +387,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
         ? {
             ...compoundFlowFacts(replay, dailyPrices ? "store" : "carried"),
             liveFailed: p.live == null && p.chainFailed === true,
+            held: timeline && heldNow(timeline, p.live != null),
           }
         : null,
-    [replay, dailyPrices, p.live, p.chainFailed],
+    [replay, dailyPrices, p.live, p.chainFailed, timeline],
   );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
