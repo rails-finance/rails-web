@@ -365,11 +365,9 @@ test("every page with an event route names its position to the heading", () => {
     const src = readFileSync(path.join(REPO, f), "utf8");
     return /eventId|onEventPage/.test(src) && !/\bposition: /.test(src);
   });
-  // Polaris is frozen: its heading reads the wallet summary for the name. Balancer's layout from before the shared
-  // page draws no events; its event route draws position-page.tsx, which names the position.
-  const exempt = ["components/shared/detail-back-row.tsx", "components/protocol/balancer/balancer-position-page.tsx"];
+  // Polaris is frozen: its heading reads the wallet summary for the name.
   assert.deepEqual(
-    missing.filter((f) => !f.includes("/polaris/") && !exempt.includes(f)),
+    missing.filter((f) => !f.includes("/polaris/") && f !== "components/shared/detail-back-row.tsx"),
     [],
   );
 });

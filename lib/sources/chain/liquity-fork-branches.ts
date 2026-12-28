@@ -106,8 +106,8 @@ export interface LiquityForkBranchState {
   scr: number;
   /** The queue, front (redeemed first) → back. Zombies lead it. */
   queue: LiquityForkQueueEntry[];
-  /** Troves in the branch's own sorted list (SortedTroves.getSize). */
-  listedCount: number;
+  /** Troves in the branch's own sorted list (SortedTroves.getSize), null when that was not read. */
+  listedCount: number | null;
   /** True when the list outgrew WALK_CAP: the queue holds only its FRONT
    *  (the walk starts at the tail, so what's elided is the back — the
    *  highest rates, furthest from redemption) and the rate span / averages

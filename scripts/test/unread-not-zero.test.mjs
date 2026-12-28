@@ -51,6 +51,8 @@ test("the Liquity V2 family: totals are stated only when every branch answered",
 test("the Liquity V2 family: a list with Troves that was not walked is unread, and an empty one is empty", () => {
   assert.equal(got.forkListUnread, true);
   assert.equal(got.forkListEmpty, false);
+  assert.match(got.forkSizeUnread, /Troves — not read Rates set — not read This branch's Troves were not read/);
+  assert.match(got.forkSizeZero, /Troves 0 Rates set no queued troves No troves on this branch/);
 });
 
 test("Alchemix V2: collateral that did not answer is not None", () => {

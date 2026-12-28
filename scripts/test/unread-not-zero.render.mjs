@@ -81,7 +81,9 @@ const out = {};
 // ── The Liquity V2 family: one branch of two unread, and a list unread ──
 {
   const { emptyBranch, settleBranch, settleBranches } = await import("@/lib/sources/chain/liquity-fork-settle");
-  const { LiquityForkBranchesStamp } = await import("@/components/protocol/liquity-fork/liquity-fork-branches-view");
+  const { LiquityForkBranchesStamp, LiquityForkBranchesView } = await import(
+    "@/components/protocol/liquity-fork/liquity-fork-branches-view"
+  );
   const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1, troveManager: A(1) };
   const E18 = n(10) ** n(18);
   const raw = {
@@ -107,7 +109,23 @@ const out = {};
   out.forkUnread = stamp([good, emptyBranch(b)]);
   const none = { ...raw, listed: [], allIds: [] };
   out.forkListUnread = settleBranch(b, none, 100).queueUnread;
-  out.forkListEmpty = settleBranch(b, { ...none, listSize: n(0), idsCount: n(0) }, 100).queueUnread;
+  const empty = { ...none, listSize: n(0), idsCount: n(0) };
+  out.forkListEmpty = settleBranch(b, empty, 100).queueUnread;
+  const { LIQUITY_FAMILY_TERMS } = await import("@/lib/liquity/ltv");
+  const VIEW = {
+    protocolName: "Ebisu",
+    basePath: "/ethereum/ebisu",
+    learnMore: {
+      terms: LIQUITY_FAMILY_TERMS.ebisu,
+      protocolName: "Ebisu",
+      stablecoin: "ebUSD",
+      docsLink: { label: "Ebisu", url: "https://ebisu.money" },
+    },
+  };
+  const card = (r) =>
+    text(h(LiquityForkBranchesView, { data: settleBranches(cfg, 26_000_000, [settleBranch(b, r, 100)]), ...VIEW }));
+  out.forkSizeUnread = card({ ...none, listSize: null, branchDebtRaw: n(0) });
+  out.forkSizeZero = card({ ...empty, branchDebtRaw: n(0) });
 }
 
 // ── Alchemix V2: collateral in the snapshot that did not answer ──

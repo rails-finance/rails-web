@@ -397,7 +397,7 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
     ccr: b.ccr,
     scr: b.scr,
     queue,
-    listedCount: r.listSize != null ? Number(r.listSize) : active.length,
+    listedCount: r.listSize != null ? Number(r.listSize) : null,
     queueCapped,
     queueUnread,
     idsTotal: r.idsCount != null ? Number(r.idsCount) : null,
