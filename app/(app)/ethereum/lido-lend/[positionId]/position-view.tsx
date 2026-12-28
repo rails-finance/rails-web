@@ -145,7 +145,7 @@ export default function LidoLendPositionView({
         borrowShares: position?.borrow?.borrowShares ?? null,
         supplyShares: position?.lend?.supplyShares ?? null,
       },
-      ...(position?.vault ? { vaultValue: position.vault.value?.n ?? null } : {}),
+      indexed: position ?? null,
     });
   }, [flowRows, market, live, account, position]);
 
