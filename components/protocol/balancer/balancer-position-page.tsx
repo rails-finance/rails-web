@@ -115,7 +115,7 @@ const named = (chainId: BalChainId, pool: string, wallet: string) => ({
   wallet,
 });
 
-export function BalancerPositionPage(props: PageProps) {
+export async function BalancerPositionPage(props: PageProps) {
   const { chainId, pool, wallet, search } = props;
   if (!isWallet(pool) || !isWallet(wallet)) notFound();
   return (

@@ -60,11 +60,9 @@ const markup = (node) => renderToStaticMarkup(h(AppRouterContext.Provider, { val
 
 /** The server's components run in turn, as Next runs them. */
 async function served(node) {
-  while (node.type === UniswapPositionPage || node.type === BalancerPositionPage || isAsync(node.type))
-    node = await node.type(node.props);
+  while (node.type?.constructor?.name === "AsyncFunction") node = await node.type(node.props);
   return node;
 }
-const isAsync = (type) => typeof type === "function" && type.constructor.name === "AsyncFunction";
 
 /** The placeholder, where the page sends one, and the page that takes its place. */
 async function draw(page) {
