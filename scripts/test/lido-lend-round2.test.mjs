@@ -305,6 +305,7 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
     market: M,
     head: { block: 26_562_491, timestamp: 1_796_453_399, price: 1.2234, pos },
     index: { collateralRaw: null, borrowShares: null, supplyShares: s.lend.supplyShares },
+    indexed: s,
   };
   const r = lidoLendAgainstHolding(input);
   assert.ok(r);
@@ -318,16 +319,37 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
   assert.equal(lidoLendAgainstHolding({ ...input, head: null }), null);
   assert.equal(lidoLendAgainstHolding({ ...input, index: { ...input.index, supplyShares: "1" } }), null);
   // A holder still in the vault: its deposit in, its shares now in WETH.
-  const held = lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: 20.1 });
+  const inVault = (value, more = {}) => ({
+    borrow: null,
+    lend: null,
+    vault: { shares: { raw: "5", n: 0 }, value },
+    totalsBlock: 26_562_000,
+    ...more,
+  });
+  const held = lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault({ n: 20.1 }) });
   assert.ok(held);
+  assert.equal(againstHoldingReceipt(held).at, "at today's oracle price, with balances at block 26,562,000");
+  // With a direct supply and a debt too, every balance is the index's: 3 lent and 2 owed there.
+  const mixed = lidoLendAgainstHolding({
+    ...input,
+    rows: [...rowsOf(A.holder), ...rows],
+    indexed: inVault({ n: 20.1 }, { lend: { supplied: { n: 3 } }, borrow: { collateral: { n: 0 }, debt: { n: 2 } } }),
+  });
+  assert.deepEqual([mixed.tokens[0].symbol, mixed.tokens[0].held, mixed.tokens[0].owed], ["WETH", 23.1, 2]);
+  // A closed vault side leaves the head's balances.
+  const closed = lidoLendAgainstHolding({
+    ...input,
+    indexed: { ...s, vault: { shares: { raw: "0", n: 0 }, value: null } },
+  });
+  assert.equal(againstHoldingReceipt(closed).at, "at today's oracle price");
   assert.ok(Math.abs(againstHoldingReceipt(held).usd - (20.1 - 20.08)) < 1e-9);
   // Shares received from another address: the flows are not the owner's alone.
   const moved = rowsOf(A.holder).map((r) =>
     r.src === "vault_transfer_in" ? { ...r, detail: { ...r.detail, from: A.depositor } } : r,
   );
-  assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, vaultValue: 20.1 }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, indexed: inVault({ n: 20.1 }) }), null);
   // An unread vault balance.
-  assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: null }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault(null) }), null);
 });
 
 test("the wallet card's split words match the position card's, by what holds the lot", async () => {
