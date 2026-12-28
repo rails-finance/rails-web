@@ -22,7 +22,7 @@ const { AAVE_V3_BASE_FLOW_BUCKETS } = await get("lib/aave-v3-base/flows.ts");
 const { dolomiteFlowBuckets } = await get("lib/dolomite/flows.ts");
 const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
 const { ctokenFlowBuckets, CT } = await get("lib/shared/ctoken-flows.ts");
-const { flowSums } = await get("lib/shared/flow-sums.ts");
+const { flowSums, heldNow } = await get("lib/shared/flow-sums.ts");
 
 const LISTS = { collateral: { in: "collIn", out: "collOut" }, debt: { in: "debtIn", out: "debtOut" } };
 const FAMILIES = {
@@ -152,7 +152,6 @@ test("a side closes on what price moves did, and only where the sum is whole", (
 });
 
 test("today's worth: none before the live read answers, and a side with a missing figure says so", async () => {
-  const { heldNow } = await import("@/lib/shared/flow-sums");
   const live = (assets, collateralUsd = 100) => ({ live: { collateralUsd, debtUsd: 0, assets } });
   const usdc = { side: "collateral", symbol: "USDC", amount: 100, usd: 100 };
   assert.equal(heldNow(live([usdc]), false), null);
