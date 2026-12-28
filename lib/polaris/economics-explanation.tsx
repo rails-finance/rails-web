@@ -101,7 +101,7 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
         •
       </span>
       <span className="min-w-0">
-        Priced at each event, the market&rsquo;s trades changed its equity by{" "}
+        Priced at each event, the market&rsquo;s trades changed this position&rsquo;s equity by{" "}
         <Prov info={effectProv} value={formatExact(lifetime.psmEffectAtSettle)}>
           {signed(lifetime.psmEffectAtSettle)}
         </Prov>

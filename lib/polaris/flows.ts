@@ -587,6 +587,8 @@ export interface PolarisFlowOptions {
    *  per pETH]` ascending (`polarisSeriesKey`); null or absent where the store
    *  did not answer, and a day between events keeps the last event's price. */
   daily?: [number, number][] | null;
+  /** The store's read failed, which leaves `daily` null too. */
+  dailyUnread?: boolean;
 }
 
 /** The daily price store's series for a market's stablecoin
@@ -778,7 +780,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
       ? {}
       : {
           carriedWhy: {
-            [COLL]: "the daily price store did not answer, so a day between events keeps the last event's price.",
+            [COLL]: `${o.dailyUnread ? "the daily price store did not answer" : "no daily price is stored for this day"}, so a day between events keeps the last event's price.`,
           },
         }),
     indexes,
@@ -1011,8 +1013,9 @@ export interface PolarisFlowFacts {
   /** Rows that minted gains to the holder. */
   settledRows: number;
   /** The days between events took the daily price store's price, or kept the
-   *  last event's where the store did not answer. */
-  between: "store" | "carried";
+   *  last event's where the store did not answer (`unread`) or holds none
+   *  (`empty`); null where no completed day with collateral lies between them. */
+  between: "store" | "unread" | "empty" | null;
 }
 
 export function polarisFlowFacts(
@@ -1020,6 +1023,7 @@ export function polarisFlowFacts(
   live: PolarisLive | null,
   daily: [number, number][] | null = null,
   open = rp.replayed.at(-1)?.coll !== 0,
+  o: { now?: number; dailyUnread?: boolean } = {},
 ): PolarisFlowFacts {
   const pricing: Record<PolarisPriceFrom, number> = { row: 0, nearest: 0, today: 0, none: 0 };
   for (const r of rp.replayed) if (r.legs.some((l) => PL_COLL_KEYS.has(l.bucket))) pricing[r.priceFrom]++;
@@ -1027,6 +1031,12 @@ export function polarisFlowFacts(
   // A debt under zero is minted at the next event, not yet.
   const pending = live?.open ? polarisPendingLegs(live).filter((l) => l.bucket !== PF.settled) : [];
   const last = rs.at(-1);
+  // A completed day the collateral was held through with no event of its own.
+  const dayOf = (ts: number) => Math.floor(ts / DAY_S);
+  const quiet = rs.some((r, i) => {
+    const next = rs[i + 1]?.row.ts ?? (open ? o.now : undefined);
+    return r.coll > 0 && next != null && dayOf(next) - dayOf(r.row.ts) > 1;
+  });
   return {
     sums: tokenSums([...rs, { legs: pending }]),
     now: tokensNow(open, live && { coll: live.entireColl, debt: live.entireDebt }, {
@@ -1036,6 +1046,6 @@ export function polarisFlowFacts(
     pricing,
     liquidated: rs.some((r) => r.row.kind === "liquidation"),
     settledRows: rs.filter((r) => r.legs.some((l) => l.bucket === PF.settled)).length,
-    between: daily && daily.length > 0 ? "store" : "carried",
+    between: !quiet ? null : daily && daily.length > 0 ? "store" : o.dailyUnread ? "unread" : "empty",
   };
 }

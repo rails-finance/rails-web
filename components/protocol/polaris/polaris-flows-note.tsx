@@ -4,7 +4,8 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { ExplainBullet } from "@/components/shared/explain-groups";
+import { ExplainBullet, Fig } from "@/components/shared/explain-groups";
+import { formatFlowToken } from "@/lib/shared/flows-timeline";
 import { ChartPriceBullets, TokenFlowsBullets } from "@/components/shared/flows-text";
 import { PETH_SYMBOL, PF, type PolarisFlowFacts } from "@/lib/polaris/flows";
 import { POLARIS_DOC_LINKS } from "@/lib/polaris/docs-links";
@@ -69,15 +70,24 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
         ]}
         lifetimeMarked={false}
       />
+      {now?.debt != null && now.debt < 0 && (
+        <ExplainBullet>
+          Its debt is below zero: its next event mints the{" "}
+          <Fig>{formatFlowToken(-now.debt, { symbol: stable, scale: 0 })}</Fig> over to its holder.
+        </ExplainBullet>
+      )}
       {now == null && (
         <ExplainBullet data-today-estimated="">
           What the position holds and owes now was not read, so what has built up since the last event is not counted.
         </ExplainBullet>
       )}
       <ChartPriceBullets nearest={p.nearest + p.today} noFigure={p.none} unit={stable} at="block" />
-      {facts.between === "carried" && (
+      {(facts.between === "unread" || facts.between === "empty") && (
         <ExplainBullet>
-          The daily prices did not come back, so between events the chart keeps the price of the latest one.
+          {facts.between === "unread"
+            ? "The daily prices did not come back"
+            : "No daily prices are stored for these days"}
+          , so between events the chart keeps the price of the latest one.
         </ExplainBullet>
       )}
     </ul>

@@ -62,7 +62,7 @@ if (inPart("fixtures")) {
     const settled = signedAmount(f.life.psmAtSettle, s.stable);
     check(
       `1. ${name}: the bullet states each share at the price it settled at (${f.life.psmAtSettle.toFixed(4)})`,
-      text.includes(`Priced at each event, the market’s trades changed its equity by ${settled}`),
+      text.includes(`Priced at each event, the market’s trades changed this position’s equity by ${settled}`),
       text || "no bullet",
     );
     const today = s.chain ? signedAmount(f.psmNow, s.stable) : null;

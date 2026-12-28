@@ -761,8 +761,20 @@ test("Alchemix V3's Learn more states the market's redemption fee and the block 
   assert.match(fee(1, "unknown"), /redemption fee was not read\.$/);
 });
 
+test("Polaris: a position opened today says nothing of daily prices, read or not", () => {
+  const row = (ts, coll) => ({ row: { ts, kind: "adjust" }, legs: [], coll, debt: 1, priceFrom: "row" });
+  const between = (rows, now, dailyUnread) =>
+    polarisFlowFacts({ replayed: rows }, null, null, true, { now, dailyUnread }).between;
+  const D = 86_400;
+  assert.equal(between([row(10 * D, 1)], 10.5 * D, false), null);
+  assert.equal(between([row(10 * D, 1)], 11.5 * D, true), null);
+  assert.equal(between([row(10 * D, 1)], 12.5 * D, true), "unread");
+  assert.equal(between([row(10 * D, 1)], 12.5 * D, false), "empty");
+  assert.equal(between([row(10 * D, 0), row(20 * D, 1)], 20.5 * D, false), null);
+});
+
 /** A Polaris sample's text. */
-function polarisText(name, { daily = null } = {}) {
+function polarisText(name, { daily = null, dailyUnread = false, now } = {}) {
   const j = JSON.parse(
     readFileSync(new URL(`../fixtures/polaris-position-page/${name}.json`, import.meta.url), "utf8"),
   );
@@ -770,7 +782,7 @@ function polarisText(name, { daily = null } = {}) {
   const live = polarisFlowLive(j.chain);
   const rp = replayPolaris(polarisFlowRows(events), live, j.now);
   const open = j.chain ? j.chain.isOpen : true;
-  const facts = polarisFlowFacts(rp, live, daily, open);
+  const facts = polarisFlowFacts(rp, live, daily, open, { now: now ?? j.now, dailyUnread });
   return text(h(PolarisFlowsNote, { facts, stable: j.market === "goldp" ? "GOLDp" : "USDp" }));
 }
 
@@ -778,9 +790,10 @@ test("Polaris: each side in its token, with what has built up since the last eve
   const open = polarisText("sample");
   assert.match(
     open,
-    /and 318 USDp cleared by the market&#x27;s trades, leaving 198 USDp owed\.\nThe daily prices did not come/,
+    /and 318 USDp cleared by the market&#x27;s trades, leaving 198 USDp owed\.\nNo daily prices are stored for these days, so/,
   );
-  assert.doesNotMatch(polarisText("sample", { daily: [[20000, 1]] }), /daily prices/);
+  assert.match(polarisText("sample", { dailyUnread: true }), /The daily prices did not come back, so/);
+  assert.doesNotMatch(polarisText("sample", { daily: [[20000, 1]] }), /daily prices/i);
   assert.match(polarisText("settled"), /and minted 5\.9K USDp of gains to its holder;/);
   assert.match(
     polarisText("liquidated"),
@@ -789,6 +802,8 @@ test("Polaris: each side in its token, with what has built up since the last eve
   assert.match(polarisText("unread"), /was not read, so what has built up since the last event is not counted\./);
   // A debt under zero is not minted until the next event.
   assert.doesNotMatch(polarisText("owed"), /minted|\bowed/);
+  assert.match(polarisText("owed"), /debt is below zero: its next event mints the 25\.0 USDp over to its holder\./);
+  assert.doesNotMatch(polarisText("sample"), /below zero/);
   for (const n of ["sample", "gold", "settled", "repaid", "liquidated", "unread", "owed"])
     assert.doesNotMatch(polarisText(n), /unexplained/, n);
 });
