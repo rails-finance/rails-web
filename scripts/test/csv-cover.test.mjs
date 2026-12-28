@@ -1,4 +1,5 @@
-// What a list that holds part of a history says of itself (lib/shared/csv-cover.ts).
+// What a list that holds part of a history says of itself (lib/shared/csv-cover.ts),
+// and where a CSV with no builder of its own puts it (lib/shared/events-to-csv.ts).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,6 +7,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { heldSentence } = await import("../../lib/shared/csv-cover.ts");
+const { eventsToCsv } = await import("../../lib/shared/events-to-csv.ts");
 
 const DAY = 86_400;
 const FIRST = Date.UTC(2025, 2, 4) / 1000;
@@ -29,4 +31,13 @@ test("the count, the total where it is known, and the first and last dates in an
   assert.equal(heldSentence(rows), "Holds 3 events, 4 Mar 2025 to 6 Mar 2025.");
   assert.equal(heldSentence([row(0)]), "Holds 1 event, 4 Mar 2025.");
   assert.equal(heldSentence([], 9), "Holds 0 of 9 events.");
+});
+
+test("the note stands alone under the header, and a whole list has none", () => {
+  const lines = eventsToCsv([row(0)], undefined, "Holds 1 of 2 events, 4 Mar 2025. Newer events are left out.").split(
+    "\r\n",
+  );
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], ',,"Holds 1 of 2 events, 4 Mar 2025. Newer events are left out.",,,,,,');
+  assert.equal(eventsToCsv([row(0)]).split("\r\n").length, 2);
 });

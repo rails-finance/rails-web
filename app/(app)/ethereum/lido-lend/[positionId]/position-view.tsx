@@ -15,6 +15,7 @@ import { LidoLendPositionPage } from "@/components/protocol/lido-lend/position-p
 import { DetailMenu } from "@/components/shared/position-card";
 import { LidoLendPricesContext, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { heldSentence } from "@/lib/shared/csv-cover";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
 import { LidoLendFixtureNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
@@ -168,7 +169,8 @@ export default function LidoLendPositionView({
         ...(events.length < total
           ? {
               history: { totalEvents: total, firstTimestamp: null, folderMembers: 0 },
-              scopeNote: `The rows cover the newest ${events.length.toLocaleString("en-US")} of this position's ${total.toLocaleString("en-US")} events.`,
+              csvNote: (rows) => `${heldSentence(rows, total)} Newer events are left out.`,
+              scopeNote: `${heldSentence(events, total)} Newer events are left out.`,
             }
           : {}),
       })
