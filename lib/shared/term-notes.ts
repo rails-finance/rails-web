@@ -42,7 +42,7 @@ export const TERM_NOTES = {
   settlements: {
     title: "Settlements",
     text: [
-      "A lender can cancel part of what they supplied against a borrower's debt, and take the same value of the borrower's collateral at the oracle price. No bonus is paid. The borrower's debt and collateral fall together.",
+      "A lender can cancel part of what they supplied against a borrower's debt, and take the same value of the borrower's collateral at the oracle price. No bonus is paid.",
     ],
   },
   "price-moves": {
