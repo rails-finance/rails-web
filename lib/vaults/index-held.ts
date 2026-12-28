@@ -167,8 +167,8 @@ export interface IndexKeeper {
 
 export const newIndexKeeper = (): IndexKeeper => ({ held: new Map(), last: null, triedAt: 0 });
 
-/** The index's two reads over one keeper: `refresh` for the data cache to
- *  store, `load` for a page. `read` is the plain read, shared among callers. */
+/** The index's reads over one keeper: `refresh` for the data cache to
+ *  store, `load` for a page, `unanswered` for one whose read took too long. `read` is the plain read, shared among callers. */
 export function keptIndex(
   keeper: IndexKeeper,
   read: () => Promise<VaultIndexRead>,
@@ -203,5 +203,19 @@ export function keptIndex(
       return withHeld(newest, keeper.held, now(), listed());
     }
   };
-  return { refresh, load };
+  /** Each listed roster from its last good read, or named as unread. */
+  const unanswered = (): VaultIndexRead =>
+    withHeld(
+      {
+        vaults: [],
+        yields: {},
+        takenAt: new Date(now()).toISOString(),
+        gaps: { rosters: [], held: [], holders: false, yields: false },
+        rosters: [],
+      },
+      keeper.held,
+      now(),
+      listed(),
+    );
+  return { refresh, load, unanswered };
 }

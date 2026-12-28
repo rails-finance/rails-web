@@ -23,6 +23,7 @@
 //
 // SERVER-ONLY.
 
+import { forReader } from "@/lib/api/kept-hourly";
 import Link from "next/link";
 import {
   GlossaryLink,
@@ -33,7 +34,7 @@ import {
 } from "@/components/shared/protocol-info-page";
 import { AaveFirstPartySources } from "@/components/vaults/aave-first-party-sources";
 import { Prov } from "@/components/shared/provenance";
-import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
+import { aaveEthereumVaultDirectoryForReader } from "@/lib/sources/chain/aave-ethereum-vault-directory";
 import { aaveVaultCatalogueProv, aaveVaultFamilyCountProv } from "@/lib/aave-vaults/vault-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ethereumVaultRosterHref, ethereumVaultsListingHref } from "@/lib/vaults/routes";
@@ -134,7 +135,7 @@ const MENU: readonly [MenuSection, ...MenuSection[]] = [
 ];
 
 export async function AaveVaultsInfo() {
-  const [census, data] = await Promise.all([loadCensus(), loadAaveEthereumVaultDirectory()]);
+  const [census, data] = await Promise.all([forReader(loadCensus(), () => []), aaveEthereumVaultDirectoryForReader()]);
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
   const empty = census.filter((c) => c.participants === 0);
   const emptyBlocks = new Set(empty.map((c) => c.censusBlock));

@@ -22,7 +22,7 @@ import {
   iporFusionPageFixture,
   iporFusionVaultFixture,
 } from "@/lib/ipor-fusion/page-fixture";
-import { loadIporFusionVaultDirectory } from "@/lib/sources/chain/ipor-fusion-vault-directory";
+import { iporFusionVaultDirectoryForReader } from "@/lib/sources/chain/ipor-fusion-vault-directory";
 import { IPOR_ROLE_LOG_LANE, loadIporFusionVault } from "@/lib/sources/chain/ipor-fusion-vault";
 import { iporFusionRoster, iporFusionRosterEntry, type IporFusionChainId } from "@/lib/ipor-fusion/vault-roster";
 import { iporRosterCensusProv } from "@/lib/ipor-fusion/vault-provenance";
@@ -89,7 +89,7 @@ export async function IporFusionRosterPage({
   const saved = chainId === 1 && iporFusionPageFixture(fixture);
   if (fixture && chainId === 1 && !saved && railFixturesAllowed(process.env)) notFound();
   const initialSearch = sp.toString();
-  const data = saved ? iporFusionDirectoryFixture() : await loadIporFusionVaultDirectory(chainId);
+  const data = saved ? iporFusionDirectoryFixture() : await iporFusionVaultDirectoryForReader(chainId);
   const page = (
     <div className="min-h-screen">
       <div className="py-8">

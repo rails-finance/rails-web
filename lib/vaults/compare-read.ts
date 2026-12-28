@@ -39,7 +39,7 @@ import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { VAULT_SHAPE_FACET_LABEL, isVaultPositionShape } from "@/lib/aave-vaults/vault-position";
 import type { MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
-import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { vaultIndexForReader } from "@/lib/vaults/index-read";
 import { chainName, vaultIndexHref, vaultIndexRosterKey, vaultIndexRosterKeyOf } from "@/lib/vaults/index-rosters";
 import { vaultIndexRowReceipts } from "@/lib/vaults/row-receipts";
 import type { VaultRowReceipts } from "@/components/vaults/vault-heads";
@@ -105,6 +105,8 @@ export interface CompareRead {
   columns: CompareColumn[];
   /** Keys in `?v=` the index does not hold, as given. */
   notFound: string[];
+  /** Keys that may belong to a roster the index could not read. */
+  unread: string[];
 }
 
 const WORDS = {
@@ -427,19 +429,24 @@ async function holdersOf(v: VaultSummary): Promise<CompareHolders> {
 // ── The page's read ────────────────────────────────────────────────────────
 
 export async function readCompare(keys: readonly string[]): Promise<CompareRead> {
-  const { vaults, rosters } = await loadVaultIndex();
+  if (keys.length === 0) return { columns: [], notFound: [], unread: [] };
+  const { vaults, rosters, gaps } = await vaultIndexForReader();
   const readOf = new Map(
     rosters.map((r) => [vaultIndexRosterKey(r), { blockNumber: r.blockNumber || undefined, readBy: r.readBy }]),
   );
   const byKey = new Map(vaults.map((v) => [compareKey(v.chainId, v.address), v]));
   const chosen: VaultSummary[] = [];
-  const notFound: string[] = [];
+  const missing: string[] = [];
   for (const k of keys) {
     const v = isCompareKey(k) ? byKey.get(k) : undefined;
     if (v) chosen.push(v);
-    else notFound.push(k);
+    else missing.push(k);
   }
-  if (chosen.length === 0) return { columns: [], notFound };
+  // With a roster unread, a vault the index does not hold may be one of its.
+  const mayBeUnread = (k: string) => isCompareKey(k) && gaps.rosters.some((r) => k.startsWith(`${r.chainId}:`));
+  const unread = missing.filter(mayBeUnread);
+  const notFound = missing.filter((k) => !mayBeUnread(k));
+  if (chosen.length === 0) return { columns: [], notFound, unread };
   const [series, reads, holders] = await Promise.all([
     loadVaultHealthSeries(chosen),
     Promise.all(chosen.map(familyRead)),
@@ -502,5 +509,5 @@ export async function readCompare(keys: readonly string[]): Promise<CompareRead>
       lineProvs,
     };
   });
-  return { columns, notFound };
+  return { columns, notFound, unread };
 }

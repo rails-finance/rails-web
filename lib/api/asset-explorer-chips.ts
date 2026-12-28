@@ -492,7 +492,7 @@ export async function unpricedPage(
   const { chips, listed } = await assetChips([]);
   const hit = listed.find((l) => l.chain === chain && l.token === t);
   if (!hit) return null;
-  const figures = await assetCardFigures().catch(() => [] as [string, CardFigure][]);
+  const figures = (await assetCardFigures()) ?? [];
   return {
     symbol: hit.symbol,
     chips: chips.get(`${chain}:${t}`) ?? [],

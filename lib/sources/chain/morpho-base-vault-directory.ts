@@ -57,7 +57,7 @@
 // and vaults are grouped by asset so no two quantities of different things are
 // ever placed in one ordered list.
 
-import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
@@ -320,7 +320,8 @@ const sharedRead = (chainId: MetaMorphoChainId) =>
 // An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The arguments are part of the cache key, so each chain is its own entry. The
 // key's version moves when a row gains a field (the queue, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory", "2"], {
+const cachedDirectory = keptHourly("metamorpho-vault-directory", sharedRead, {
+  version: "2",
   revalidate: DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -328,7 +329,7 @@ const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory
  * Every catalogued vault on `chainId` at one pinned block, cached for ten
  * minutes. A failed read is returned stale and NOT cached — `unstable_cache`
  * would otherwise serve the failure for the whole window — so a reader after a
- * blip gets a fresh attempt.
+ * blip gets a fresh attempt. No answer is older than an hour (kept-hourly.ts).
  */
 export async function loadMetaMorphoVaultDirectory(
   chainId: MetaMorphoChainId,
@@ -336,6 +337,14 @@ export async function loadMetaMorphoVaultDirectory(
   const cached = await cachedDirectory(chainId);
   if (isReadable(cached)) return cached;
   return sharedRead(chainId);
+}
+
+/** The same for a page a reader waits on: stale past 15 s. */
+export async function metaMorphoVaultDirectoryForReader(
+  chainId: MetaMorphoChainId,
+): Promise<MorphoBaseVaultDirectoryResponse> {
+  const roster = loadMetaMorphoVaultRoster(chainId);
+  return forReader(loadMetaMorphoVaultDirectory(chainId), async () => empty(await roster));
 }
 
 /** Base's directory: `loadMetaMorphoVaultDirectory(8453)`. */

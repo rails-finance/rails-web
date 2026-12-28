@@ -18,8 +18,8 @@
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
-import { loadMetaMorphoVaultDirectory } from "@/lib/sources/chain/morpho-base-vault-directory";
-import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
+import { metaMorphoVaultDirectoryForReader } from "@/lib/sources/chain/morpho-base-vault-directory";
+import { aaveEthereumVaultDirectoryForReader } from "@/lib/sources/chain/aave-ethereum-vault-directory";
 import { MORPHO_BLUE } from "@/lib/sources/chain/metamorpho-illiquid";
 import { AAVE_STATA_FACTORY, AAVE_UMBRELLA } from "@/lib/aave-vaults/vault-catalog";
 import { toAssetsDown } from "@/lib/vaults/illiquid";
@@ -54,7 +54,7 @@ export async function readMorphoSuppliedBy(
     roster: `the MetaMorpho roster on ${chainName}`,
   };
   try {
-    const dir = await loadMetaMorphoVaultDirectory(chainId);
+    const dir = await metaMorphoVaultDirectoryForReader(chainId);
     if (dir.chainStale) return { ...base, failed: true };
     const vaults = dir.rows.filter((r) => r.queue?.includes(id));
     if (vaults.length === 0) return { ...base, block: dir.blockNumber, head: dir.head };
@@ -123,7 +123,7 @@ export async function readAaveCoreSuppliedBy(asset: SuppliedByRead["asset"]): Pr
     roster: "Aave's vault roster on Ethereum",
   };
   try {
-    const dir = await loadAaveEthereumVaultDirectory();
+    const dir = await aaveEthereumVaultDirectoryForReader();
     if (dir.chainStale) return { ...base, failed: true };
     const byAddress = new Map(dir.rows.map((r) => [r.address, r]));
     const rows: SuppliedByRow[] = [];

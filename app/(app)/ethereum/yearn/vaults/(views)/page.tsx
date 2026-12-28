@@ -15,11 +15,15 @@
 // census block. There is no positions listing, so the figure links nowhere;
 // one address's holding opens from the vault page's finder (V4). The rows are
 // V1 vault rows (ui-jobs 407).
+import { readerWait } from "@/lib/api/kept-hourly";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
 import { YearnVaultDirectoryView } from "@/components/vaults/yearn-vault-directory-view";
-import { loadYearnEthereumVaultDirectory, YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
+import {
+  yearnEthereumVaultDirectoryForReader,
+  YEARN_CHAIN_ID,
+} from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { protocolForHref } from "@/lib/shared/protocols";
 import { loadYearnVaultRoster } from "@/lib/yearn/vault-roster";
@@ -43,12 +47,16 @@ export async function generateMetadata() {
 
 export default async function YearnVaultRosterPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const initialSearch = toURLSearchParams(await searchParams).toString();
-  const data = await loadYearnEthereumVaultDirectory();
+  const wait = readerWait();
+  const data = await yearnEthereumVaultDirectoryForReader();
   const [census, yields] = await Promise.all([
-    loadYearnCensus(),
-    loadVaultYields(
-      YEARN_CHAIN_ID,
-      data.rows.map((r) => r.address),
+    wait(loadYearnCensus(), () => []),
+    wait(
+      loadVaultYields(
+        YEARN_CHAIN_ID,
+        data.rows.map((r) => r.address),
+      ),
+      () => ({}),
     ),
   ]);
 

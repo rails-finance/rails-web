@@ -22,7 +22,8 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
 import { VaultDirectoryView } from "@/components/vaults/vault-directory-view";
-import { loadMetaMorphoVaultDirectory } from "@/lib/sources/chain/morpho-base-vault-directory";
+import { readerWait } from "@/lib/api/kept-hourly";
+import { metaMorphoVaultDirectoryForReader } from "@/lib/sources/chain/morpho-base-vault-directory";
 import { fetchVaultPositions } from "@/lib/api/fetch-vault-positions";
 import { ssrHop } from "@/lib/shared/listing-ssr";
 import { protocolForPathname } from "@/lib/shared/protocols";
@@ -62,15 +63,19 @@ export async function MetaMorphoRosterPage({
   initialSearch: string;
 }) {
   const protocol = protocolForPathname(metaMorphoVaultRosterHref(chainId))!;
-  const data = await loadMetaMorphoVaultDirectory(chainId);
+  const wait = readerWait();
+  const data = await metaMorphoVaultDirectoryForReader(chainId);
   const [census, yields, scales] = await Promise.all([
-    loadMetaMorphoCensus(chainId),
-    loadVaultYields(
-      chainId,
-      data.rows.map((r) => r.address),
+    wait(loadMetaMorphoCensus(chainId), () => []),
+    wait(
+      loadVaultYields(
+        chainId,
+        data.rows.map((r) => r.address),
+      ),
+      () => ({}),
     ),
     // The "decimals disagree" standing, as the index reads it (ui-jobs 664).
-    loadAssetScales(chainId, [...new Set(data.rows.map((r) => r.asset.address))]),
+    wait(loadAssetScales(chainId, [...new Set(data.rows.map((r) => r.asset.address))]), () => ({})),
   ]);
 
   return (

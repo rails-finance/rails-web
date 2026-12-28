@@ -2,6 +2,7 @@
 // with the bearer token. Imported by the Pendle pages and the markets proxy only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { forReader } from "@/lib/api/kept-hourly";
 import { ApiReadError, sharedApiRead } from "@/lib/api/shared-read";
 import type { PendleMarketPage, PendleRoster, PendleTokenMeta, PendleWalletPositions } from "@/lib/pendle/types";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -48,7 +49,8 @@ export const readPendleMarket = (market: string, readerIp?: string, before?: str
  *  2.2 s, on the old box in Nov 2026. */
 const ROSTER_TIMEOUT_MS = 30_000;
 
-/** The roster, shared by every reader; kept ten minutes, as the backend keeps it. A read past its deadline is
+/** The roster, shared by every reader; kept ten minutes, as the backend keeps it, and
+ *  never served older than an hour here. A read past its deadline is
  *  `unreachable`, as a failed connection is, and is not kept. */
 export async function readPendleRoster(readerIp?: string): Promise<PendleRead<PendleRoster>> {
   if (!process.env.RAILS_API_URL) return { ok: false, status: 500, code: "no_api_url" };
@@ -57,6 +59,7 @@ export async function readPendleRoster(readerIp?: string): Promise<PendleRead<Pe
       revalidate: 600,
       timeoutMs: ROSTER_TIMEOUT_MS,
       readerIp,
+      hourly: true,
     });
     return { ok: true, data };
   } catch (e) {
@@ -64,6 +67,10 @@ export async function readPendleRoster(readerIp?: string): Promise<PendleRead<Pe
     return { ok: false, status: 502, code: "unreachable" };
   }
 }
+
+/** The roster for a page a reader waits on: `unreachable` past 15 s. */
+export const pendleRosterForReader = (readerIp?: string): Promise<PendleRead<PendleRoster>> =>
+  forReader(readPendleRoster(readerIp), () => ({ ok: false, status: 502, code: "unreachable" }));
 
 /** The symbol and decimals of the outside tokens a market's router events
  *  move, through the shared token-metadata path (token_meta, then the chain);

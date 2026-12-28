@@ -11,6 +11,8 @@
 // is lent and the holder shares, which link to the vault's page for theirs;
 // the page mounts the inspector. The read is lib/vaults/compare-read.ts.
 
+import { Suspense } from "react";
+import { TryAgainLine } from "@/components/shared/try-again-line";
 import { VaultCompare } from "@/components/vaults/vault-compare";
 import { ComparePicker } from "@/components/vaults/compare-picker";
 import { VaultIndexHead } from "@/components/vaults/vault-index-head";
@@ -35,9 +37,6 @@ export default async function VaultComparePage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const first = (x: string | string[] | undefined) => (Array.isArray(x) ? x[0] : x);
   const { keys, malformed } = parseCompareParam(first(sp.v));
-  const read = await readCompare(keys);
-  const columns = read.columns;
-  const notFound = [...malformed, ...read.notFound];
   return (
     <div className="min-h-screen py-8" data-anatomy="E1" data-compare-page="">
       <header className="mb-6">
@@ -46,9 +45,29 @@ export default async function VaultComparePage({ searchParams }: { searchParams:
           {COMPARE_PAGE.lead}
         </p>
       </header>
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-raised" data-compare-pending="" />}>
+        <Compared keys={keys} malformed={malformed} />
+      </Suspense>
+      <ProvInspectorLayer />
+    </div>
+  );
+}
+
+/** The vaults picked, the picker, and the comparison. */
+async function Compared({ keys, malformed }: { keys: string[]; malformed: string[] }) {
+  const read = await readCompare(keys);
+  const columns = read.columns;
+  const notFound = [...malformed, ...read.notFound];
+  return (
+    <>
       {notFound.length > 0 && (
         <p className="mb-4 text-sm break-all text-rb-500" data-compare-not-found={notFound.join(",")}>
           {COMPARE_PAGE.notFound(notFound)}
+        </p>
+      )}
+      {read.unread.length > 0 && (
+        <p className="mb-4 text-sm break-all text-rb-500" data-compare-unread={read.unread.join(",")}>
+          <TryAgainLine>{COMPARE_PAGE.notRead(read.unread)}</TryAgainLine>
         </p>
       )}
       <div className="mb-8">
@@ -63,7 +82,6 @@ export default async function VaultComparePage({ searchParams }: { searchParams:
           <VaultCompare columns={columns} />
         </ProvSection>
       )}
-      <ProvInspectorLayer />
-    </div>
+    </>
   );
 }

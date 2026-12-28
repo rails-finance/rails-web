@@ -17,9 +17,10 @@
 // its cache entry expires, and while it fails the count is stated as not read
 // and the prose stands.
 
+import { forReader } from "@/lib/api/kept-hourly";
 import { GlossaryLink, ProtocolInfoPage, type InfoTerm, type InfoView } from "@/components/shared/protocol-info-page";
 import { Prov } from "@/components/shared/provenance";
-import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
+import { yearnEthereumVaultDirectoryForReader } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { loadYearnCensus } from "@/lib/yearn/vault-census";
 import { LastCensus } from "@/components/vaults/census-sentences";
 import {
@@ -100,8 +101,8 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
 export default async function YearnVaultsInfoPage() {
   const [roster, data, census] = await Promise.all([
     loadYearnVaultRoster(),
-    loadYearnEthereumVaultDirectory(),
-    loadYearnCensus(),
+    yearnEthereumVaultDirectoryForReader(),
+    forReader(loadYearnCensus(), () => []),
   ]);
   const { vaults, factories, censusBlock } = roster;
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
