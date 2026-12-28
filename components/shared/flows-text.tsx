@@ -275,11 +275,11 @@ export function ChartPriceBullets({
   );
 }
 
-/** No balance from the live read: what the chart's last stop rests on. */
+/** No balance from the live read: what the chart's last point rests on. */
 export const TOKENS_ESTIMATED = (
   <ExplainBullet data-today-estimated="">
-    Today&apos;s balances were not read, so the chart estimates interest since the last event at the market&apos;s rate,
-    and these amounts are not compared with what is held.
+    Today&apos;s balances were not read, so the chart&apos;s last point estimates interest since the last event at the
+    market&apos;s rate, and these amounts are not compared with what is held.
   </ExplainBullet>
 );
 
