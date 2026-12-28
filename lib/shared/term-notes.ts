@@ -51,6 +51,12 @@ export const TERM_NOTES = {
       "Maker charges a yearly fee on a vault's debt, at a rate set for its collateral type. It builds up all the time, and no event records it. The fee between two events is the debt just before the later one less the debt just after the earlier one.",
     ],
   },
+  "liquidation-reserve": {
+    title: "Liquidation reserve",
+    text: [
+      "Opening a Trove adds 200 LUSD to its debt and sets it aside. It is cancelled when the owner closes the Trove, or when a redemption clears the rest of the debt. A liquidation pays it to the liquidator instead.",
+    ],
+  },
   "price-moves": {
     title: "Price moves",
     text: [

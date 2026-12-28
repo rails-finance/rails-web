@@ -30,6 +30,9 @@ const { MORPHO_SIDES } = await get("components/protocol/morpho/morpho-flows-note
 const { MakerFlowsNote, makerPhrases } = await get("components/protocol/makerdao/makerdao-flows-note.tsx");
 const { makerFlowBuckets, makerFlowEvents, makerFlowTimeline, makerPricing, MK, replayMaker } =
   await get("lib/makerdao/flows.ts");
+const { LiquityV1FlowsNote, liquityV1Phrases } = await get("lib/shared/liquity-flows-explanation.tsx");
+const { liquityV1FlowEvents } = await get("lib/liquity-v1/flows.ts");
+const { liquityFlowBuckets, liquityFlowTimeline } = await get("lib/shared/liquity-flows.ts");
 const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
@@ -40,6 +43,7 @@ const FAMILIES = {
   "Compound V2 and Moonwell": [CTOKEN_PHRASES, ctokenFlowBuckets({ brand: "Compound", receipt: "cToken" })],
   "Aave V3 on Base": [AAVE_V3_BASE_PHRASES, AAVE_V3_BASE_FLOW_BUCKETS],
   MakerDAO: [makerPhrases("DAI"), makerFlowBuckets("DAI")],
+  "Liquity V1": [liquityV1Phrases(false), liquityFlowBuckets(false, "v1")],
   Dolomite: [DOLOMITE_PHRASES, dolomiteFlowBuckets()],
   "Compound V3": [
     compoundPhrases("USDC"),
@@ -382,4 +386,58 @@ test("a debt at a fixed price: a gap its fees do not explain is said to be one",
   assert.match(say(90), /These amounts leave \$10 unexplained\.$/);
   assert.match(say(0), /These amounts leave \$100 unexplained\.$/);
   assert.doesNotMatch(say(100), /Later|unexplained/);
+});
+
+/** A Liquity V1 sample's text. */
+function liquityV1Text(name, { live = true } = {}) {
+  const j = JSON.parse(
+    readFileSync(new URL(`../fixtures/liquity-v1-trove-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const last = j.summaries.at(-1);
+  const open = last.status === "open";
+  const events = j.events.filter((e) => e.context.data.epoch === last.epoch);
+  const m = liquityV1FlowEvents({
+    events,
+    reads: new Map(Object.entries(j.reads.events)),
+    asked: null,
+    daily: null,
+    surplus: null,
+  });
+  const { chain: c } = j;
+  const timeline = liquityFlowTimeline(m.events, {
+    collSymbol: "ETH",
+    debtSymbol: "LUSD",
+    family: "v1",
+    surplusClaimed: false,
+    now: events.at(-1).timestamp + 90_000,
+    dailyColl: null,
+    live: open && live ? { price: c.price, coll: c.coll, debt: c.debt } : null,
+  });
+  return text(
+    h(LiquityV1FlowsNote, {
+      ...m,
+      timeline,
+      read: !open || live,
+      surplusClaimed: false,
+      daily: true,
+      life: { n: 1, of: 1 },
+    }),
+  );
+}
+
+test("Liquity V1: the sums close on price moves, and LUSD's on nothing", () => {
+  const open = liquityV1Text("sample");
+  assert.match(open, /taken by redemptions\. Price moves added \$17K, leaving \$1\.1M supplied\./);
+  assert.match(
+    open,
+    /was charged \$[\d.K]+ in borrowing fees and set aside \$200 as its liquidation reserve; \$167K redeemed\./,
+  );
+  assert.doesNotMatch(open, /Later|unexplained|interest/);
+  assert.match(liquityV1Text("closed"), /\$200 of reserve cancelled and \$[\d.]+K redeemed\./);
+  assert.match(liquityV1Text("liquidated"), /; \$100K liquidated\./);
+  for (const name of ["closed", "liquidated"]) assert.doesNotMatch(liquityV1Text(name), /leaving|not compared/, name);
+  assert.match(
+    liquityV1Text("sample", { live: false }),
+    /holds and owes now was not read, so these amounts are not compared/,
+  );
 });

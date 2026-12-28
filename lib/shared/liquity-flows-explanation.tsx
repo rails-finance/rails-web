@@ -3,7 +3,12 @@
 // remainders hold, the prices, and how a closed life and a zombie read.
 
 import type { ReactNode } from "react";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { carriedBullet, FlowsBullets, stillOpen } from "@/components/shared/flows-text";
 import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
+import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { LQ } from "@/lib/shared/liquity-flows";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
 export interface LiquityFlowsNoteProps {
@@ -81,6 +86,12 @@ export function troveLives(events: { collAfter: number; debtAfter: number }[]): 
 }
 
 export interface LiquityV1FlowsNoteProps {
+  timeline: FlowTimeline | null;
+  /** What the Trove holds and owes is known: it is closed, or the live read
+   *  answered with ETH's price. */
+  read: boolean;
+  /** The ETH a close left over was claimed. */
+  surplusClaimed: boolean;
   /** How the events' ETH prices were found (lib/liquity-v1/flows.ts). */
   prices: { block: number; dayClose: number; nearest: number };
   /** ETH's daily closing price was read. */
@@ -90,8 +101,6 @@ export interface LiquityV1FlowsNoteProps {
   /** Of the draws, the prices and the gas not read, those of transactions the
    *  page did not ask for (lib/liquity-v1/flows.ts). */
   notAsked?: { fees: number; prices: number; gas: number };
-  /** Rows that applied redistribution gains. */
-  redistributions: number;
   /** This life's number and the wallet's lives. */
   life: { n: number; of: number } | null;
   /** The gas the owner's own transactions paid (lib/liquity-v1/flows.ts). */
@@ -100,6 +109,34 @@ export interface LiquityV1FlowsNoteProps {
    *  (lib/liquity-v1/flows.ts). */
   surplusOnBlockPrice?: boolean;
 }
+
+/** A Liquity V1 Trove's lines. Its debt grows by nothing but a redistribution. */
+export const liquityV1Phrases = (surplusClaimed: boolean): FlowPhrases => ({
+  collIn: [
+    [LQ.deposited, "deposited {}"],
+    [LQ.redistColl, "took in {} from liquidated Troves"],
+  ],
+  collOut: [
+    [LQ.withdrawn, "{} withdrawn"],
+    [LQ.collRedeemed, "{} taken by redemptions"],
+    [LQ.collLiquidated, "{} liquidated"],
+    [LQ.surplus, surplusClaimed ? "{} left over and claimed" : "{} left over to claim"],
+  ],
+  debtIn: [
+    [LQ.borrowed, "borrowed {} of LUSD"],
+    [LQ.upfront, "was charged {} in borrowing fees"],
+    [LQ.reserve, "set aside {} as its [liquidation reserve|liquidation-reserve]"],
+    [LQ.redistDebt, "took on {} of debt from liquidated Troves"],
+  ],
+  debtOut: [
+    [LQ.repaid, "{} repaid"],
+    [LQ.reserveBurned, "{} of reserve cancelled"],
+    [LQ.debtRedeemed, "{} redeemed"],
+    [LQ.debtLiquidated, "{} liquidated"],
+  ],
+  collIdle: true,
+  debtGrows: "debt from liquidated Troves",
+});
 
 const fmtGasEth = (eth: number): string => (eth < 0.001 ? eth.toFixed(6) : eth.toFixed(4));
 
@@ -114,68 +151,70 @@ const notAskedOf = (
 
 /** The Explanation lines for a Liquity V1 Trove life (lib/liquity-v1/flows.ts). */
 export function LiquityV1FlowsNote({
+  timeline,
+  read,
+  surplusClaimed,
   prices,
   daily,
   feesUnread,
   notAsked,
-  redistributions,
   life,
   gas,
   surplusOnBlockPrice,
 }: LiquityV1FlowsNoteProps): ReactNode {
+  if (!timeline) return null;
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
   return (
-    <div className="space-y-2" data-liquity-flows-note="v1" data-anatomy="F14">
-      <p>
-        The collateral side adds up to what the Trove holds: ETH deposited, plus redistribution gains from liquidated
-        Troves, less what was withdrawn, taken by redemptions and liquidated (and the surplus left to claim where a
-        Recovery Mode liquidation or a redemption that cancelled the last of the debt closed the Trove). Each flow is
-        valued at Liquity&apos;s ETH price at its block, so the last line, Market move, is the change in ETH&apos;s
-        price since each flow.
-        {surplusOnBlockPrice &&
-          " The surplus the closing redemption left is the collateral less the ETH taken from the Trove, which is the LUSD redeemed divided by the PriceFeed price at its block."}
-      </p>
-      <p>
-        The debt side adds up to what the Trove owes, in LUSD at its $1 face: borrowed, plus the borrowing fees, the 200
-        LUSD liquidation reserve the open adds and any debt redistributed from liquidated Troves, less what was repaid,
-        redeemed and liquidated. Liquity V1 charges no interest, so between events the debt stays as its last event left
-        it. The reserve is burned when the owner closes the Trove or a redemption cancels the last of its debt (Reserve
-        burned); a liquidation pays it to the liquidator, so there it is part of the debt liquidated.
-        {feesUnread > 0 &&
-          ` The fee of ${n(feesUnread, "one draw", "draws")} was not read from its transaction, so it stays in Borrowed.${notAskedOf(notAsked?.fees, feesUnread, ["draw", "draws"])}`}
-      </p>
-      <p>
-        A redistribution has no event of its own: a liquidation the Stability Pool cannot cover shares its debt and ETH
-        out to the open Troves, and each Trove takes its share at its next transaction, which records the gains before
-        its own change. That step is put on Redistribution gains and Redistributed debt at that event.{" "}
-        {redistributions === 0
-          ? "None reached this life."
-          : `Gains reached this life at ${n(redistributions, "one event", "events")}.`}
-      </p>
-      <p>
-        ETH is valued at the price Liquity&apos;s price feed held at each event&apos;s block: recorded with each
-        redemption and liquidation, and read from the transaction for the owner&apos;s own events.
-        {prices.dayClose > 0 &&
-          ` ${n(prices.dayClose, "One event whose transaction was not read takes", "events whose transactions were not read take")} that day's closing price.`}
-        {prices.nearest > 0 &&
-          ` ${n(prices.nearest, "One event takes", "events take")} the nearest recorded price before ${prices.nearest === 1 ? "it" : "them"}.`}
-        {notAskedOf(notAsked?.prices, prices.dayClose + prices.nearest, ["event", "events"])}{" "}
-        {daily
-          ? "Between events the line and the bars take ETH's price at each day's close from 19 May 2025 (the last price any Liquity V2 WETH Trove recorded that day); before then, the price of the Trove's latest event, a price more than 30 days old stated as such."
-          : "Between events the line and the bars keep the price of the Trove's latest event, a price more than 30 days old stated as such."}
-      </p>
-      <p>
-        The bars and the sums cover this life of the Trove
-        {life && life.of > 1 ? ` (life ${life.n} of ${life.of} for this wallet; each has its own page)` : ""}. A
-        liquidated or closed life&apos;s slider stops the day after its last event.
-      </p>
-      {gas && gas.txs > 0 && (
-        <p data-liquity-v1-flows-gas="">
-          {gas.unread === 0
-            ? `The owner's ${n(gas.txs, "transaction", "transactions")} on this life paid ${fmtGasEth(gas.eth)} ETH in gas. A redemption's or a liquidation's gas is paid by its caller.`
-            : `Each of the owner's transactions states its gas on its card. The gas of ${n(gas.unread, "one", "of them")} was not read, so no total is given here.${notAskedOf(notAsked?.gas, gas.unread, ["transaction", "transactions"], null)}`}
-        </p>
+    <ul className="space-y-2" data-liquity-flows-note="v1" data-anatomy="F14">
+      <FlowsBullets
+        sums={flowSums(timeline)}
+        phrases={liquityV1Phrases(surplusClaimed)}
+        held={heldNow(timeline, read)}
+        lifetimeMarked
+      />
+      {!read && stillOpen(timeline) && (
+        <ExplainBullet data-today-estimated="">
+          What the Trove holds and owes now was not read, so these amounts are not compared with it.
+        </ExplainBullet>
       )}
-    </div>
+      {life && life.of > 1 && (
+        <ExplainBullet>
+          These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has its own page.
+        </ExplainBullet>
+      )}
+      {surplusOnBlockPrice && (
+        <ExplainBullet>
+          What the closing redemption left over was not read, so it is worked out from ETH&apos;s price at that block.
+        </ExplainBullet>
+      )}
+      {feesUnread > 0 && (
+        <ExplainBullet>
+          {`The fee of ${n(feesUnread, "one draw", "draws")} was not read, so it is counted as borrowed.${notAskedOf(notAsked?.fees, feesUnread, ["draw", "draws"])}`}
+        </ExplainBullet>
+      )}
+      {prices.dayClose > 0 && (
+        <ExplainBullet>
+          {`${n(prices.dayClose, "One event has", "events have")} no ETH price read at ${prices.dayClose === 1 ? "its block, so it takes" : "their blocks, so they take"} that day's closing price.`}
+        </ExplainBullet>
+      )}
+      {prices.nearest > 0 && (
+        <ExplainBullet>
+          {`${n(prices.nearest, "One event has", "events have")} no ETH price read for ${prices.nearest === 1 ? "its day, so it takes" : "their days, so they take"} the price of the Trove's nearest priced event before ${prices.nearest === 1 ? "it" : "them"}, or the first one after.`}
+        </ExplainBullet>
+      )}
+      {!!notAsked?.prices && (
+        <ExplainBullet>
+          {notAskedOf(notAsked.prices, prices.dayClose + prices.nearest, ["event", "events"]).trim()}
+        </ExplainBullet>
+      )}
+      {!daily && carriedBullet("ETH's daily prices are not in hand", "Trove", false)}
+      {gas && gas.txs > 0 && (
+        <ExplainBullet data-liquity-v1-flows-gas="">
+          {gas.unread === 0
+            ? `The owner's ${n(gas.txs, "transaction", "transactions")} paid ${fmtGasEth(gas.eth)} ETH in gas.`
+            : `The gas of ${gas.unread === gas.txs ? "" : `${gas.unread.toLocaleString("en-US")} of `}the owner's ${n(gas.txs, "transaction", "transactions")} was not read, so no total is given here.${notAskedOf(notAsked?.gas, gas.unread, ["transaction", "transactions"], null)}`}
+        </ExplainBullet>
+      )}
+    </ul>
   );
 }
