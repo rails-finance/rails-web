@@ -1,0 +1,92 @@
+// A Liquity V2 Trove's copy (ui-jobs 1244): the page's overview and what is
+// under it, the newest events in the page's sentences, one numbered table, and
+// nothing asked for at the press. That an event's words equal its card's is
+// liquity-v2-export-words.test.mjs's.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+const { readTroveFixture } = await import("../../lib/liquity/trove-page-fixture.ts");
+const { readFileSync } = await import("node:fs");
+
+const CEILING = 40_000;
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/liquity-v2-trove-page");
+const browser = await launch();
+const js = browser ? await bundle("liquity-v2-export.dom.tsx") : null;
+const opts = { skip: browser ? false : "Chromium did not start" };
+test.after(() => browser?.close());
+
+async function copyOf(name, cut = {}) {
+  const file = path.join(DIR, `${name}.json`);
+  const { collateralType, troveId } = JSON.parse(readFileSync(file, "utf8"));
+  const tail = { ...(await readTroveFixture(file, collateralType, troveId)), ...cut };
+  const { ctx, page } = await openPage(browser, { html: shell('<meta charset="utf-8">'), js });
+  await page.evaluate((x) => window.probe.mount(x), { collateralType, troveId, tail });
+  await page.locator("[data-event-id]").first().waitFor();
+  await page.waitForTimeout(1500);
+  const summary = await page
+    .locator("[data-first-view-summary]")
+    .evaluate((el) => el.firstChild.textContent)
+    .catch(() => null);
+  const before = await page.evaluate(() => window.probe.asked.length);
+  await page.getByRole("button", { name: /share/i }).first().click();
+  await page.getByText("Copy as Markdown for LLMs").first().click();
+  await page.waitForFunction(() => window.probe.copied.length > 0);
+  const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
+  await ctx.close();
+  return { md, asked, summary, events: tail.events };
+}
+
+const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
+const told = (md) =>
+  section(md, "What each event did")
+    .split(/^(?=### )/m)
+    .slice(1);
+
+test(
+  "a long history: the newest 20 events carry sentences, the newest 50 are listed, and nothing is asked for",
+  opts,
+  async () => {
+    const { md, asked, summary } = await copyOf("redemptions");
+    assert.deepEqual(asked, []);
+    assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50\./);
+    assert.equal(told(md).length, 20);
+    assert.ok(told(md).every((e) => /^- \S/m.test(e)));
+    assert.match(md, /^## Recent activity \(last 50 of 149 events, oldest first\)$/m);
+    assert.match(told(md).at(-1), /^### 149 · /);
+    assert.match(md, /^\| 100 \| /m);
+    assert.match(md, /^\| 149 \| /m);
+    assert.ok(summary && md.includes("## Overview"));
+    assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);
+  },
+);
+
+test("a short history: every event carries its sentences", opts, async () => {
+  const { md, events } = await copyOf("sample2");
+  assert.match(md, /Every event listed carries its sentences from the page\./);
+  assert.equal(told(md).length, events.length);
+});
+
+test("a history the page holds the newest part of keeps the timeline's numbers", opts, async () => {
+  const { md } = await copyOf("sample2", { hasMore: true, totalEvents: 1000 });
+  assert.match(told(md).at(-1), /^### 1,000 · /);
+  assert.match(md, /^\| 1,000 \| /m);
+  assert.match(md, /of 1,000 events, oldest first\)$/m);
+});
+
+for (const name of ["sample", "closed", "liquidated", "redeemed", "shutdown"])
+  test(`${name}: the copy stays under the ceiling and states its events`, opts, async () => {
+    const { md, asked } = await copyOf(name);
+    assert.deepEqual(asked, []);
+    assert.ok(told(md).length > 0);
+    assert.ok(!/undefined|NaN|\[object|•/.test(md));
+    // The overview states the position once.
+    assert.equal(section(md, "Headlines"), "");
+    assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);
+    if (process.env.OUT) (await import("node:fs")).writeFileSync(`${process.env.OUT}/v2-${name}.md`, md);
+  });

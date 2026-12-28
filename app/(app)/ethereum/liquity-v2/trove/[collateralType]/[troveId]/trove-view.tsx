@@ -85,6 +85,8 @@ import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
 import { troveExports } from "@/components/trove/TroveExportMenu";
+import { troveExportEvents } from "@/lib/liquity/trove-export-events";
+import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -884,6 +886,29 @@ export default function TroveView({
           events: tl.sortedEvents,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
           reading: queue.loading,
+          page: () => {
+            const drawn = document.querySelector("[data-first-view-stack]");
+            const { origin, pathname } = window.location;
+            return {
+              url: `${origin}${pathname}`,
+              overview: overviewMarkdown(drawn) ?? [],
+              more: moreMarkdown(drawn),
+              notes: overviewNotes(drawn),
+              totalEvents: tl.sortedEvents.length + tl.olderCount,
+              numberOf: tl.eventNumberOf,
+              told: troveExportEvents(
+                tl.sortedEvents,
+                tl.eventNumberOf,
+                {
+                  model: flowFocus.model,
+                  events: flowFocus.events,
+                  currentPrice: collateralPrice,
+                  shutdownAt: troveMeta.shutdownAt,
+                },
+                surplusState,
+              ),
+            };
+          },
         }),
       }}
       identityText={identityText}

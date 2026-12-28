@@ -135,9 +135,9 @@ export function moreMarkdown(root: Element | null): string[] {
     const said = saidBy(el).replace(/^[•◦›] ?/, "");
     if (!said) continue;
     const at = el.closest("[data-about-chart]") ? chart : about;
-    if (el.matches("h4")) at.push(`### ${said}`, "");
+    if (el.matches("h4")) at.push(...(at.length && at.at(-1) !== "" ? [""] : []), `### ${said}`, "");
     else if (el.matches("li")) at.push(`- ${said}`);
-    else at.push(said, "");
+    else at.push(...(at.at(-1)?.startsWith("- ") ? [""] : []), said, "");
   }
   const shown = pane?.getAttribute("data-more-pane") === "shown";
   const out = shown ? [] : ["## More", ""];
