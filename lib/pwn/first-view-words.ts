@@ -23,6 +23,14 @@ export const PWN_FIRST_VIEW = {
   principalTip: "What the lender advanced. It is fixed for the life of the loan.",
   ran: "Ran for",
   ranTip: "From the loan's creation to its repayment, against the time to its deadline.",
+  openFor: "Open for",
+  openForTip:
+    "From the loan's creation to now. Past the deadline, the collateral stays with the protocol until the lender claims it.",
+  claimedAfter: "Claimed after",
+  claimedAfterTip: "From the deadline to the lender's claim on the collateral.",
+  extendedFrom: "Extended from",
+  extendedFromTip:
+    "The deadline the loan's terms struck. An extension moved it later; the principal and the interest terms did not change.",
   status: { running: "Running", unclaimed: "Defaulted, not claimed", repaid: "Repaid", defaulted: "Defaulted" },
   lent: "This wallet lent {principal} against {collateral} on {opened}.",
   borrowed: "This wallet borrowed {principal} against {collateral} on {opened}.",

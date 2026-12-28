@@ -813,6 +813,7 @@ const SHEET_SUBJECTS = {
     {
       label: "loan 20",
       path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
+      pane: true,
       // 1 Nov 2023, the repayment; Default state is the one swap value.
       event: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
       second: "created:3325cf7144a87e1a2d9d23e2080800752a39637b813e27678a009a902a1d0dc4:4",
@@ -2506,6 +2507,7 @@ await verifyFamily("llamalend-closed", {
 await verifyFamily("pwn", {
   listingPath: "/ethereum/pwn",
   rowHrefRe: /^\/ethereum\/pwn\/0x[0-9a-fA-F]{40}\?loan=/,
+  linkFrom: "pane",
 });
 await verifySheet("pwn");
 await verifyFamily("liquity-v1", {

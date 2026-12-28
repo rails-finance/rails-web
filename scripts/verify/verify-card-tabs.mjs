@@ -7,7 +7,7 @@
 // `data-card-tab-open`. Each card keeps its own tab; the Display preference
 // "Figures first" (`figuresFirst` in localStorage `timeline-display-v3`) is the
 // tab a card opens on. The event page draws no strip: the explanation (T3)
-// stands open above the sheet. This script proves, on a PWN card,
+// stands open above the sheet. This script proves, on an Aave vault holder's card,
 // which opens in place:
 //
 //   a. an opened card draws the strip with exactly the two tabs, Explanation
@@ -57,9 +57,9 @@ import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
  *  sheet. The first has the two events `b` opens. */
 const SUBJECTS = [
   {
-    name: "PWN loan 20",
-    path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
-    id: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
+    name: "Aave vault 0x7bc3…/0x6348…",
+    path: "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0",
+    id: "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:77",
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`

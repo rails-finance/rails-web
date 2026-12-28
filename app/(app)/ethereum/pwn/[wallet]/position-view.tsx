@@ -23,7 +23,6 @@ import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import {
   TIMELINE_WINDOW_ROWS,
-  lifetimeFiguresKnown,
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";

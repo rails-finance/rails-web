@@ -10,21 +10,10 @@ import type { ReactNode } from "react";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
 import { NOT_READ, firstViewFromCard } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import type { PositionCardHead } from "@/components/shared/position-card";
-import type { PositionPanelRow } from "@/components/shared/position-card-panel";
-import { daysText } from "@/components/protocol/pwn/pwn-loan-clock";
-import {
-  AssetValue,
-  CostFigure,
-  CreditFigure,
-  collateralNote,
-  costRows,
-  pwnCardSlots,
-  type PwnPositionView,
-} from "@/components/protocol/pwn/pwn-position-card";
+import { pwnLoanSlots, type PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
+import { useMountedNow } from "@/hooks/useMountedNow";
 import { formatDate } from "@/lib/date";
-import { isAccruing, loanCost, loanDeadlineAt, pwnLoanState, type PwnLoanState } from "@/lib/pwn/economics";
-import { positionCollateralProv, positionCreditProv } from "@/lib/pwn/event-provenance";
+import { isAccruing, loanCost, loanDeadlineAt, pwnLoanState } from "@/lib/pwn/economics";
 import { PWN_FIRST_VIEW as W } from "@/lib/pwn/first-view-words";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -45,72 +34,6 @@ function said(a: PwnAsset | null): string {
 
 /** An amount the headlines state with its receipt, said in the summary. */
 const plain = (words: string): ReactNode => <span data-prov-exempt="">{words}</span>;
-
-/** The collateral and what the loan costs, named for where the loan stands. */
-function headsOf(v: PwnPositionView, state: PwnLoanState): PositionCardHead[] {
-  const cost = loanCost(v);
-  const coll = state === "repaid" ? "returned" : state === "defaulted" ? "claimed" : "held";
-  const debt = state === "repaid" ? "repaid" : state === "running" && !isAccruing(v) ? "owed" : "atDeadline";
-  const contents = collateralNote(v);
-  return [
-    {
-      id: "collateral",
-      label: W.collateral[coll],
-      labelTip: W.collateralTip[coll],
-      tier: "amount",
-      value: v.collateral ? (
-        <AssetValue asset={v.collateral} prov={positionCollateralProv(v.collateral.symbol, v.version)} />
-      ) : null,
-      ...(contents ? { below: contents } : {}),
-    },
-    {
-      id: "debt",
-      label: W.debt[debt],
-      labelTip: W.debtTip[debt],
-      tier: "amount",
-      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
-    },
-  ];
-}
-
-function principalRow(v: PwnPositionView): PositionPanelRow[] {
-  return v.credit
-    ? [
-        {
-          id: "principal",
-          label: W.principal,
-          tip: W.principalTip,
-          ...(v.credit.decimalsUnread
-            ? { value: null, unavailable: NOT_READ }
-            : {
-                value: (
-                  <CreditFigure
-                    asset={v.credit}
-                    value={v.credit.amount}
-                    prov={positionCreditProv(v.credit.symbol, v.version)}
-                  />
-                ),
-              }),
-        },
-      ]
-    : [];
-}
-
-/** How long a repaid loan ran, against the time to its deadline. */
-function ranRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | null): PositionPanelRow[] {
-  const due = loanDeadlineAt(v);
-  const term = due != null && v.createdAt != null ? due - v.createdAt : null;
-  return state === "repaid" && closedAt != null && term != null && v.createdAt != null
-    ? [
-        {
-          id: "ran",
-          label: W.ran,
-          tip: W.ranTip,
-          value: plain(`${daysText(closedAt - v.createdAt)} of ${daysText(term)} days`),
-        },
-      ]
-    : [];
-}
 
 export function PwnFirstView({
   v,
@@ -134,49 +57,42 @@ export function PwnFirstView({
   /** The loan's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }) {
-  const card = pwnCardSlots({ v, surface: "detail", viewer });
-  if (card.surface !== "detail") return null;
+  const clock = useMountedNow();
   const state = pwnLoanState(v, now);
+  const card = pwnLoanSlots({ v, state, viewer, closedAt, now: now ?? clock });
   const cost = loanCost(v);
   const due = loanDeadlineAt(v);
-  const slots = firstViewFromCard(
-    {
-      ...card,
-      heads: [...headsOf(v, state), ...card.heads.filter((h) => h.id === "due")],
-      panel: [principalRow(v), [...(cost ? costRows(v, cost) : []), ...ranRow(v, state, closedAt)]],
+  const slots = firstViewFromCard(card, {
+    hook: "pwn-first-view",
+    noun: POSITION_NOUN.pwn,
+    heading: {
+      protocol: { icon: "pwn", text: "PWN", label: "PWN", tip: W.protocolTip },
+      market: null,
+      id: { text: `#${v.loanId}`, label: `${positionNounOne("pwn")} ${v.loanId}`, tip: W.idTip },
+      menu,
     },
-    {
-      hook: "pwn-first-view",
-      noun: POSITION_NOUN.pwn,
-      heading: {
-        protocol: { icon: "pwn", text: "PWN", label: "PWN", tip: W.protocolTip },
-        market: null,
-        id: { text: `#${v.loanId}`, label: `${positionNounOne("pwn")} ${v.loanId}`, tip: W.idTip },
-        menu,
-      },
-      glance: null,
-      ...(state === "running"
-        ? {}
-        : {
-            outcome: {
-              label: W.outcome,
-              word: state === "repaid" ? W.status.repaid : W.status.defaulted,
-              ...(state === "repaid" ? {} : { tip: W.defaultedTip }),
-              date: state === "repaid" ? closedAt && formatDate(closedAt) : due && formatDate(due),
-              tone: state === "repaid" ? ("muted" as const) : ("danger" as const),
-            },
-          }),
-      headlines: ["collateral", "debt"],
-      figures: ["principal", "interest", "rate", state === "repaid" ? "ran" : "due"],
-      // The other party, and the loan read from its side.
-      note: card.identity,
-      foot: {
-        readBlock: null,
-        prices: { assets: priceAssets, reason: ORACLE_USD_REASON.pwn, subject: POSITION_NOUN.pwn },
-      },
-      map: null,
+    glance: null,
+    ...(state === "running"
+      ? {}
+      : {
+          outcome: {
+            label: W.outcome,
+            word: state === "repaid" ? W.status.repaid : W.status.defaulted,
+            ...(state === "repaid" ? {} : { tip: W.defaultedTip }),
+            date: state === "repaid" ? closedAt && formatDate(closedAt) : due && formatDate(due),
+            tone: state === "repaid" ? ("muted" as const) : ("danger" as const),
+          },
+        }),
+    headlines: ["collateral", "debt"],
+    figures: ["principal", "interest", "rate", ...(state === "repaid" ? [] : ["due"]), "time", "extended-from"],
+    // The other party, and the loan read from its side.
+    note: card.identity,
+    foot: {
+      readBlock: null,
+      prices: { assets: priceAssets, reason: ORACLE_USD_REASON.pwn, subject: POSITION_NOUN.pwn },
     },
-  );
+    map: null,
+  });
   const first = viewer === v.lender ? W.lent : viewer === v.borrower ? W.borrowed : W.neither;
   const then =
     state === "running"
