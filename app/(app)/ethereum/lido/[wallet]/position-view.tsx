@@ -15,7 +15,14 @@ import { LidoPositionPage } from "@/components/protocol/lido/position-page";
 import { useLidoReadAfter } from "@/components/protocol/lido/read-after";
 import { lidoWalletHref } from "@/lib/lido/explorer";
 import { lidoFlowTimeline, movesStake } from "@/lib/lido/flows";
-import { eventRowId, transferKinds, weiNumber, type LidoHistoryAnswer, type LidoHistoryRow } from "@/lib/lido/history";
+import {
+  eventRowId,
+  lidoMoved,
+  transferKinds,
+  weiNumber,
+  type LidoHistoryAnswer,
+  type LidoHistoryRow,
+} from "@/lib/lido/history";
 import { lineProv } from "@/lib/lido/provenance";
 import { lidoStake } from "@/lib/lido/stake";
 import { lidoLifetime, lidoStakes } from "@/lib/lido/stake-after";
@@ -23,6 +30,7 @@ import { lifetimeEarnedProv } from "@/lib/lido/stake-provenance";
 import type { LidoStakeRead } from "@/lib/lido/types";
 import { CARD_WORDS, FLOWS, HISTORY } from "@/lib/lido/words";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -81,6 +89,27 @@ export default function LidoPositionView({
   const identityText = () => positionTitle("Lido", { noun, id: wallet });
   const name = positionName({ noun, id: wallet }).text;
   const open = BigInt(r.now.totalEth) > BigInt(0);
+  // The older event an address names stands under a capped list, unnumbered
+  // and past the gap, so the exports leave it out.
+  const listed = useMemo(() => new Map(rows.map((row) => [eventRowId(row), row])), [rows]);
+  const { tl } = timeline;
+  const exports = positionExports({
+    title: identityText(),
+    status: open ? CARD_WORDS.open : CARD_WORDS.closed,
+    wallet,
+    tl: older ? { ...tl, sortedEvents: tl.sortedEvents.filter((e) => listed.has(e.id)) } : tl,
+    csvFilename: `lido-${wallet}.csv`,
+    moved: (e) => lidoMoved(listed.get(e.id)!),
+    uncounted: read?.truncated ? "older" : null,
+    historyNotRead:
+      history.kind === "ok"
+        ? null
+        : history.kind === "unavailable"
+          ? HISTORY.notRead
+          : history.kind === "incomplete"
+            ? HISTORY.incomplete
+            : HISTORY.hidden,
+  });
   return (
     <LidoPositionPage
       r={r}
@@ -122,7 +151,7 @@ export default function LidoPositionView({
                     name={name}
                   />
                 ),
-                exports: { off: "No exports on this card yet.", standard: "S57" },
+                exports,
               }}
               identityText={identityText}
               name={name}

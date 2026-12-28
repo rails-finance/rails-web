@@ -16,6 +16,22 @@ import type { VaultHolderData } from "@/lib/vaults/holder-data";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
+/** `vaultHolderNotice`'s states as text for the exports; null where the events
+ *  are drawn or there are none. */
+export function vaultHistoryNotRead(d: VaultHolderData, maxRows: number): string | null {
+  const { unread, reconcile, coverage, history } = d.timeline;
+  if (unread) return "Ethereum did not answer for this address's history in the vault.";
+  if (coverage.withheldAbove != null) {
+    const basis = withheldBasisOf(coverage);
+    return `This address has ${withheldCountWords(basis, coverage.withheldAbove)} share transfers on this vault${withheldPaneWords(basis, coverage.withheldAbove, maxRows)}`;
+  }
+  if (reconcile && !reconcile.reconciled)
+    return `This address's share transfers do not add up to the vault's balance at block ${n(reconcile.toBlock)}.`;
+  if (history?.building)
+    return `This history is still loading: ${n(history.building.keptRows)} of ${n(history.building.totalRows)} events are stored.`;
+  return null;
+}
+
 export function vaultHolderNotice(d: VaultHolderData, coords: VaultTimelineCoords, terms: VaultHolderTerms): ReactNode {
   const { reconcile: r, coverage, history } = d.timeline;
   const said = (figure: string, body: ReactNode) => (

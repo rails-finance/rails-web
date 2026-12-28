@@ -7,6 +7,7 @@
 // cell blank, and one whose past side was not read shows "—".
 
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { NOT_READ } from "@/lib/shared/overview-markdown";
 
 export interface ThenNowRow {
   id: string;
@@ -16,6 +17,8 @@ export interface ThenNowRow {
   now: string;
   /** A fact with no past side by nature (a change, a setting). */
   single?: true;
+  /** The empty cell is a figure the page did not read, where it could have been. */
+  unread?: true;
   /** One line under the label: why a figure moved or why a cell is empty. Up to
    *  eight words, lower case, no full stop; the (i) carries the full account. */
   note?: string;
@@ -36,7 +39,10 @@ export interface ThenNowWords {
 
 const figure = (text: string, info: Provenance | null) => (info ? <Prov info={info}>{text}</Prov> : text);
 
-export function thenNowMarkdown({ then, now, groups }: ThenNowWords): string[] {
+/** `missing` is a cell with no figure to read: "—" as the table draws it, or its word. */
+export function thenNowMarkdown({ then, now, groups }: ThenNowWords, missing = "—"): string[] {
+  const said = (cell: string | null, r: ThenNowRow) =>
+    cell != null && cell !== "—" ? cell : r.unread ? NOT_READ : missing;
   return groups.flatMap((g) => [
     "",
     `### ${g.title}`,
@@ -45,8 +51,8 @@ export function thenNowMarkdown({ then, now, groups }: ThenNowWords): string[] {
     then ? "|---|---:|---:|" : "|---|---:|",
     ...g.rows.map((r) =>
       then
-        ? `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.single ? "" : (r.then ?? "—")} | ${r.now} |`
-        : `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.now} |`,
+        ? `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.single ? "" : said(r.then, r)} | ${said(r.now, r)} |`
+        : `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${said(r.now, r)} |`,
     ),
   ]);
 }

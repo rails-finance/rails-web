@@ -3,6 +3,7 @@
 // timeline reads (coordinates, kind, label); the card reads the row, which the
 // page looks up by the event's id.
 
+import { movedPart, type MovedAmount } from "@/lib/shared/moved-amount";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import type { LiquityV2DepositEventRow } from "@/lib/sources/api/liquity-v2-sp";
@@ -15,6 +16,14 @@ export const SP_FIRST_READ = 500;
 export const SP_WHOLE_LIFE_READ = 5000;
 
 /** `chainId`: the deployment's chain, for the transaction link (Basedollar's is Base). */
+/** What a touch moved, for the exports. */
+export const spMoved = (r: LiquityV2DepositEventRow<string>, stable: string, collateral: string): MovedAmount[] => [
+  ...movedPart(stable, r.top_up_or_withdrawal, 18, r.top_up_or_withdrawal.startsWith("-") ? "withdrawn" : "deposited"),
+  ...movedPart(collateral, r.coll_gain_claimed, 18, "claimed"),
+  ...movedPart(stable, r.yield_gain_claimed, 18, "of yield claimed"),
+  ...movedPart(stable, r.deposit_loss, 18, "used by liquidations since the event before"),
+];
+
 export function spTimelineEvent(
   r: LiquityV2DepositEventRow<string>,
   chainId: ChainId = MAINNET_CHAIN_ID,

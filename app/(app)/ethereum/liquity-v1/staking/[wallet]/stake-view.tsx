@@ -20,7 +20,7 @@ import { liquityV1StakeEventPage } from "@/lib/liquity-v1/staking-explorer";
 import { stStakeFlows, stStakeFlowsFromDays } from "@/lib/liquity-v1/staking-flow-timelines";
 import { stakeLifetime, stakeNow, stakeNowFromChain } from "@/lib/liquity-v1/staking-math";
 import { liquityV1StakeHref, LIQUITY_V1_STAKING_PATH } from "@/lib/liquity-v1/staking-routes";
-import { ST_FIRST_READ, ST_WHOLE_LIFE_READ, stTimelineEvent } from "@/lib/liquity-v1/staking-timeline-events";
+import { ST_FIRST_READ, ST_WHOLE_LIFE_READ, stMoved, stTimelineEvent } from "@/lib/liquity-v1/staking-timeline-events";
 import { liquityV1StakeSizeDims } from "@/lib/liquity-v1/staking-timeline-size";
 import {
   readLiquityV1Staking,
@@ -97,6 +97,7 @@ export default function StakeView({
       words={STAKE_WORDS}
       reads={reads}
       events={events}
+      moved={stMoved}
       size={size}
       flows={flows}
       flowsOver={flowsOver}

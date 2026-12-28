@@ -24,12 +24,10 @@ import { balancerTable } from "@/components/protocol/balancer/balancer-readout";
 import { useBalReadAfter } from "@/components/protocol/balancer/read-after";
 import { useShareValues, type ShareValuesRead } from "@/components/protocol/balancer/use-share-values";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { formatDate } from "@/lib/date";
 import { balChain } from "@/lib/balancer/chains";
-import { BAL_KIND_LABEL } from "@/lib/balancer/event-label";
-import { BPT, balActivity, balancerExplorer } from "@/lib/balancer/explorer";
+import { balActivity, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
 import { balFlows } from "@/lib/balancer/flow-timeline";
-import { balPosition, units } from "@/lib/balancer/position";
+import { balPosition } from "@/lib/balancer/position";
 import {
   balGrowth,
   balHistory,
@@ -40,10 +38,10 @@ import {
 } from "@/lib/balancer/position-events";
 import { holdingUnread } from "@/lib/balancer/provenance";
 import type { BalShareValues } from "@/lib/balancer/types";
-import { CARD_WORDS, EVENT_WORDS, LABEL, OVERVIEW, listed } from "@/lib/balancer/words";
+import { CARD_WORDS, EVENT_WORDS, LABEL, OVERVIEW } from "@/lib/balancer/words";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { num } from "@/lib/uniswap/words";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -109,19 +107,6 @@ export function BalancerPosition({
   const identityText = () => positionTitle(LABEL, words);
   const name = positionName(words).text;
   const holderHref = `${home}/${wallet}`;
-  const markdown = () =>
-    [
-      `## ${identityText()}`,
-      ...thenNowMarkdown(balancerTable(c)),
-      "",
-      "### Events",
-      "",
-      ...events.map((e) => {
-        const tokens = listed(p.tokens.flatMap((t, i) => (e.amounts?.[i] ? [`${num(e.amounts[i])} ${t.symbol}`] : [])));
-        const bpt = e.sharesRaw == null ? "BPT not known" : `${num(units(e.sharesRaw, 18))} ${BPT}`;
-        return `- ${formatDate(e.time)} · ${BAL_KIND_LABEL[e.kind]} · ${[bpt, tokens].filter(Boolean).join(" · ")}`;
-      }),
-    ].join("\n");
   const menu = (
     <DetailMenu
       pill={{ noun }}
@@ -151,7 +136,16 @@ export function BalancerPosition({
             />
           </FirstViewMenuRows>
         ),
-        exports: { buildMarkdown: markdown, events: activity, csvFilename: `${session}-${pool}-${wallet}.csv` },
+        exports: positionExports({
+          title: identityText(),
+          status: !closed ? "Open" : events.length ? CARD_WORDS.closed : OVERVIEW.neverWord,
+          wallet,
+          tl,
+          csvFilename: `${session}-${pool}-${wallet}.csv`,
+          moved: (e) => balMoved(byId.get(e.id)!, r),
+          uncounted: r.transfers.complete ? null : { said: EVENT_WORDS.exportCut },
+          tables: () => thenNowMarkdown(balancerTable(c), "no figure"),
+        }),
       }}
       identityText={identityText}
       name={name}

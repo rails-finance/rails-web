@@ -82,6 +82,7 @@ import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline
 import { addToSum, NO_SUM, type RunSum } from "@/lib/shared/run-aggregates";
 import { shiftDecimal } from "@/lib/utils/format";
 import { renderRunFolders } from "@/lib/shared/run-folders";
+import { movedAmount, movedSigned, type MovedAmount } from "@/lib/shared/moved-amount";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { KIND_LABEL, type VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
@@ -105,6 +106,14 @@ export function vaultEventToActivity(event: VaultHolderEvent, chainId: ChainId, 
     etherscanUrl: explorerUrl(chainId, "tx", event.txHash),
   };
 }
+
+/** What a vault event moved, for the exports: its shares by their sign, and the
+ *  asset leg the vault stated beside them. No amount is scaled where the
+ *  vault's decimals and its asset's disagree (`withheld`). */
+export const vaultMoved = (e: VaultHolderEvent, shares: string, asset: string, withheld: boolean): MovedAmount[] => [
+  ...movedSigned(shares, e.sharesDelta, withheld ? null : e.shareDecimals),
+  ...(e.assets == null ? [] : [movedAmount(asset, e.assets, withheld ? null : e.assetDecimals)]),
+];
 
 const RUN_KINDS = new Set(["deposit", "withdrawal", "transfer-in", "transfer-out"]);
 

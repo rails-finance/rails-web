@@ -144,10 +144,23 @@ async function copyLink(page) {
   }
   const row = menu.locator('[role="menuitem"]', { hasText: /^Link to this/ }).first();
   await row.waitFor({ timeout: 10000 });
-  const over = await row.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return top == null || el.contains(top) ? null : top.outerHTML.slice(0, 80);
+  // On a scrolled page the heading's veil is over the row for the menu's first
+  // frames, so the answer is read once it has stood unchanged for 300 ms.
+  const over = await row.evaluate(async (el) => {
+    const read = () => {
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top == null || el.contains(top) ? null : top.outerHTML.slice(0, 80);
+    };
+    const start = performance.now();
+    let said = read();
+    let since = start;
+    while (performance.now() - since < 300 && performance.now() - start < 3000) {
+      await new Promise((go) => requestAnimationFrame(go));
+      const now = read();
+      if (now !== said) [said, since] = [now, performance.now()];
+    }
+    return said;
   });
   check("the menu's link row takes a press: nothing stands over it", over === null, over ?? "");
   // A covered row is pressed by the keyboard, so the checks after it still run.

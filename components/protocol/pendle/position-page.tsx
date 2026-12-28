@@ -22,12 +22,13 @@ import { pendleNoteRows } from "@/components/protocol/pendle/pendle-note-rows";
 import { usePendleReadAfter } from "@/components/protocol/pendle/read-after";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { eventId } from "@/lib/pendle/event-label";
-import { pendleActivities, pendleExplorer } from "@/lib/pendle/explorer";
+import { pendleActivities, pendleExplorer, pendleMoved } from "@/lib/pendle/explorer";
 import { pendleFlows } from "@/lib/pendle/flow-timeline";
 import { marketName } from "@/lib/pendle/format";
 import { pendleMarketHref, pendleWalletHref } from "@/lib/pendle/routes";
 import { positionClosed } from "@/lib/pendle/rules";
 import type { PendleWalletPositions } from "@/lib/pendle/types";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -87,7 +88,16 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
             />
           </FirstViewMenuRows>
         ),
-        exports: { off: "No exports on this card yet.", standard: "S57" },
+        exports: positionExports({
+          title: identityText(),
+          status: closed ? "Closed" : expired ? "Matured" : "Open",
+          wallet,
+          tl,
+          csvFilename: `pendle-${market}-${wallet}.csv`,
+          moved: (e) => pendleMoved(byId.get(e.id)!, t, meta),
+          uncounted: data.truncated ? "newer" : null,
+          listNote: "The list holds router events only.",
+        }),
       }}
       identityText={identityText}
       name={name}

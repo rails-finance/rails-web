@@ -26,6 +26,7 @@ import { SkySavingsFirstView } from "@/components/protocol/sky-savings/sky-savin
 import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { skyPositionHref } from "@/lib/sky-savings/constants";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
@@ -214,7 +215,13 @@ export default function SkySavingsPositionView({
             name={name}
           />
         ),
-        exports: { off: "No exports on this card yet.", standard: "S57" },
+        exports: positionExports({
+          title: identityText(),
+          status: open ? SKY_FIRST_VIEW.statusOpen : SKY_FIRST_VIEW.statusClosed,
+          wallet: position.holder,
+          tl,
+          csvFilename: `sky-savings-${position.holder}.csv`,
+        }),
       }}
       identityText={identityText}
       name={name}

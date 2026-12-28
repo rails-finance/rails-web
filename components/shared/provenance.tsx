@@ -41,6 +41,7 @@ import { BlockRef } from "@/components/shared/block-ref";
 import { AfterFigure, useTickerUnit } from "@/components/shared/in-sentence";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
+import { recordFigure } from "@/lib/shared/drawn-figures";
 import { DustToggle } from "@/components/shared/dust-reserves";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
 import { notationApplies } from "@/lib/shared/prov-notation";
@@ -1170,6 +1171,7 @@ export function Prov({
   useEffect(() => {
     if (!registry) return;
     const { exact, display, sym } = capture();
+    recordFigure(ref.current, { exact, symbol: sym });
     registry.register({ id, info, value: exact, display, symbol: sym, source, el: ref.current, echo });
   });
   useEffect(() => {

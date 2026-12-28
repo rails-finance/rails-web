@@ -17,15 +17,14 @@ import { thenNowMarkdown } from "@/components/shared/then-now-table";
 import { useUniReadAfter } from "@/components/protocol/uniswap/read-after";
 import { UniswapEventCard } from "@/components/protocol/uniswap/uniswap-event-card";
 import { UniswapFirstView } from "@/components/protocol/uniswap/uniswap-first-view";
-import { pairWords, uniswapExplanation } from "@/components/protocol/uniswap/uniswap-flows-explanation";
+import { uniswapExplanation } from "@/components/protocol/uniswap/uniswap-flows-explanation";
 import { uniswapTable } from "@/components/protocol/uniswap/uniswap-readout";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { formatDate } from "@/lib/date";
+import { positionExports } from "@/lib/shared/position-exports";
 import { marketPair, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { uniExplorer } from "@/lib/uniswap/deployments";
-import { uniEventLabel } from "@/lib/uniswap/event-label";
-import { headAmounts, uniActivity, uniswapExplorer } from "@/lib/uniswap/explorer";
+import { uniActivity, uniMoved, uniswapExplorer } from "@/lib/uniswap/explorer";
 import { uniFlows } from "@/lib/uniswap/flow-timeline";
 import { poolPosition } from "@/lib/uniswap/position";
 import { uniHistory } from "@/lib/uniswap/position-events";
@@ -63,22 +62,6 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
   const protocol = versionLabel(p.version, p.protocol);
   const identityText = () => positionTitle(protocol, words);
   const name = positionName(words).text;
-  const markdown = () =>
-    [
-      `## ${identityText()}`,
-      ...thenNowMarkdown(uniswapTable(c)),
-      "",
-      "### Events",
-      "",
-      ...events.map((e) => {
-        const fees = e.kind === "collect" ? "" : e.fees == null ? " · fees not known" : "";
-        const paid =
-          e.fees && (e.fees.base > 0 || e.fees.quote > 0)
-            ? ` · fees ${pairWords(e.fees, p.base.symbol, p.quote.symbol)}`
-            : "";
-        return `- ${formatDate(e.time)} · ${uniEventLabel(e)} · ${pairWords(headAmounts(e), p.base.symbol, p.quote.symbol)}${paid}${fees}`;
-      }),
-    ].join("\n");
   const menu = (
     <DetailMenu
       pill={{ noun }}
@@ -98,11 +81,15 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
             name={name}
           />
         ),
-        exports: {
-          buildMarkdown: markdown,
-          events: activity,
+        exports: positionExports({
+          title: identityText(),
+          status: closed ? CARD_WORDS.closed : "Open",
+          wallet: p.holder,
+          tl,
           csvFilename: `${session}-position-${p.id}.csv`,
-        },
+          moved: (e) => uniMoved(byId.get(e.id)!, p),
+          tables: () => thenNowMarkdown(uniswapTable(c), "no figure"),
+        }),
       }}
       identityText={identityText}
       name={name}

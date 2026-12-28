@@ -60,6 +60,7 @@ import { hostFetch } from "./lib/host.mjs";
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS } from "./_timeline-window.mjs";
+import { headNotes, FLAT_PP } from "./lib/head-notes.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, openedNote, setMarketNotes, showLiveGroup, showNoteRows } from "./lib/market-notes.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
@@ -377,12 +378,17 @@ function computeLive(events, rates, overlay) {
         fromRate: round4(rateA * 100),
         liveRate: round4(live * 100),
         amt: amount,
+        // Unrounded: a head row is drawn from 0.005 points up.
+        ends: [rateA, live],
         aboveFloor: Math.max(rateA, live) >= LIVE_FLOOR,
       });
     }
   }
   return out;
 }
+
+/** A live side's move as its family states it, in points, unrounded. */
+const movePp = (page, l) => (shownRate(page.proto, l.ends[1]) - shownRate(page.proto, l.ends[0])) * 100;
 
 /** The id the page renders a note under. */
 const noteId = (page, n) =>
@@ -417,8 +423,19 @@ const countLine = (page) =>
     .filter({ hasText: /^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/ })
     .first();
 
+/** The answers of the page's own live Pool reads, by page. */
+const liveReads = new WeakMap();
+const lastLiveRead = async (page) =>
+  (await Promise.all(liveReads.get(page) ?? [])).filter((r) => r?.reserves && !r.chainStale).at(-1) ?? null;
+
 async function open(context, url) {
   const page = await context.newPage();
+  const reads = [];
+  liveReads.set(page, reads);
+  page.on("response", (r) => {
+    if (/^\/api\/chain\/(?:aave-v3|spark)\/position$/.test(new URL(r.url()).pathname) && r.ok())
+      reads.push(r.json().catch(() => null));
+  });
   await page.goto(`${BASE}${url}`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await countLine(page)
     .waitFor({ state: "visible", timeout: 180000 })
@@ -582,6 +599,9 @@ for (const p of PAGES) {
   const above = live.filter((l) => l.aboveFloor);
   const below = live.filter((l) => !l.aboveFloor);
   const sides = (ls) => ls.map((l) => `${l.reserve}/${l.side}`).join(", ");
+  // Held and above the floor, with a move that rounds to 0.00 points: check 2
+  // owes these no row (rails-ops market-notes §9).
+  const flat = above.filter((l) => Math.abs(movePp(p, l)) < FLAT_PP);
   // Nothing traded since the pin: the live notes are the pin's, exactly. Once
   // it has, a side can close, open or re-anchor, and only the unmoved ones are
   // still the pin's to state — 1b2 holds those.
@@ -590,7 +610,7 @@ for (const p of PAGES) {
       ? `1b. ${p.wallet.slice(0, 10)}… — traded since block ${blk(through)}: ${above.length} live note(s) clear the floor, ${below.length} do not`
       : `1b. ${p.wallet.slice(0, 10)}… — ${want.live.length} live note(s) clear the floor, ${want.liveBelowFloor.length} do not`,
     moved || (above.length === want.live.length && below.length === want.liveBelowFloor.length),
-    `above ${above.length} (${sides(above)}), below ${below.length} (${sides(below)})`,
+    `above ${above.length} (${sides(above)}), ${flat.length} of them flat at this read (${sides(flat)}), below ${below.length} (${sides(below)})`,
   );
   // Every live side, against the pin where the pin still speaks for it:
   //   same earlier end  → the pin's touch type, rate and side of the floor;
@@ -634,12 +654,9 @@ for (const p of PAGES) {
           .filter(Boolean)
           .join(" · "),
   );
-  // No family draws a live note whose move rounds to 0.00 points (rails-ops
-  // market-notes §9), so those sides are expected off the page.
-  const drawn = above.filter(
-    (n) => Math.abs(shownRate(p.proto, n.liveRate / 100) - shownRate(p.proto, n.fromRate / 100)) * 100 >= 0.005,
-  );
-  data.expected = { historical: got, since, above: drawn, below, through };
+  // Which live notes the page owes is settled at check 2, from the live read
+  // the page drew from.
+  data.expected = { historical: got, since, through };
 }
 
 // 1c. BREAK the rule: read B's OWN transaction for the later end, and show the
@@ -696,12 +713,42 @@ for (const p of PAGES) {
   const head = ids.filter((i) => i.endsWith("-head"));
   const historical = ids.filter((i) => !i.endsWith("-head"));
   const stubbedWhale = FLOOR_STUBBED && p === PAGES[0];
-  const wantHead = stubbedWhale ? exp.above.length + exp.below.length : exp.above.length;
+  // A supply rate moves with every deposit and borrow, so a side near 0.005
+  // points can be flat at one read and a row at the next. The rows are held to
+  // the read the page drew from; without it, to the script's own, where a side
+  // within 0.05 points of that line may be either.
+  const pageRead = await lastLiveRead(page);
+  const overlay = pageRead ?? data.overlay;
+  const live = computeLive(data.events, data.rates, overlay).map((l) => ({
+    ...l,
+    id: noteId(p, { ...l, to: null }),
+    movePp: movePp(p, l),
+  }));
+  const rows = headNotes(
+    live.map((l) => (stubbedWhale ? { ...l, aboveFloor: true } : l)),
+    head,
+    pageRead != null,
+  );
+  exp.above = live.filter((l) => rows.owed.includes(l.id) || (rows.undecided.includes(l.id) && head.includes(l.id)));
+  exp.below = live.filter((l) => !l.aboveFloor);
+  data.overlay = overlay;
+  const wantHead = exp.above.length;
+  const headSaid =
+    `head rows ${head.join(", ") || "none"}; owed by ${pageRead ? "the page's own live read" : "this script's live read"} ` +
+    `${rows.owed.join(", ") || "none"}; every held side: ` +
+    live.map((l) => `${l.reserve}/${l.side} ${l.movePp.toFixed(4)}${l.aboveFloor ? "" : " (below)"}`).join(", ");
 
   check(
     `2. ${p.wallet.slice(0, 10)}… shows ${exp.historical.length} historical + ${wantHead} head row(s)${exp.since.length ? ` (${exp.since.length} of them since the pin)` : ""}`,
-    historical.length === exp.historical.length && head.length === wantHead,
-    `${historical.length} historical, ${head.length} head`,
+    historical.length === exp.historical.length &&
+      head.length === wantHead &&
+      rows.missing.length + rows.flat.length + rows.faults.length === 0,
+    `${historical.length} historical, ${head.length} head; ${headSaid}`,
+  );
+  check(
+    `2z. ${p.wallet.slice(0, 10)}… — every head row is for a side the account holds, above the floor`,
+    rows.faults.length === 0,
+    rows.faults.join(", "),
   );
   check(
     `2a. ${p.wallet.slice(0, 10)}… — every pinned id is on the page`,

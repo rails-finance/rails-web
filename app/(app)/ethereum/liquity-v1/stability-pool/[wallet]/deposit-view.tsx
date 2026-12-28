@@ -20,7 +20,7 @@ import { liquityV1DepositEventPage } from "@/lib/liquity-v1/sp-explorer";
 import { spDepositFlows, spDepositFlowsFromDays } from "@/lib/liquity-v1/sp-flow-timelines";
 import { depositLifetime, depositNow, depositNowFromChain, priceUnits } from "@/lib/liquity-v1/sp-math";
 import { liquityV1DepositHref, LIQUITY_V1_SP_PATH } from "@/lib/liquity-v1/sp-routes";
-import { SP_FIRST_READ, SP_WHOLE_LIFE_READ, spTimelineEvent } from "@/lib/liquity-v1/sp-timeline-events";
+import { SP_FIRST_READ, SP_WHOLE_LIFE_READ, spMoved, spTimelineEvent } from "@/lib/liquity-v1/sp-timeline-events";
 import { liquityV1SpSizeDims } from "@/lib/liquity-v1/sp-timeline-size";
 import {
   readLiquityV1Sp,
@@ -99,6 +99,7 @@ export default function DepositView({
       words={DEPOSIT_WORDS}
       reads={reads}
       events={events}
+      moved={spMoved}
       size={size}
       flows={flows}
       flowsOver={flowsOver}

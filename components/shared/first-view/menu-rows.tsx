@@ -90,7 +90,7 @@ export function FirstViewMenuRows({
   return (
     <>
       <div
-        className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-xs text-rb-500"
+        className="flex items-center gap-2 px-4 pb-1.5 pt-2 text-xs text-rb-500"
         data-first-view-menu-status={status.key}
       >
         <span className={`size-2 shrink-0 rounded-full ${DOT[status.tone]}`} aria-hidden />

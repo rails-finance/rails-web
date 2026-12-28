@@ -107,6 +107,9 @@ export const EVENT_WORDS = {
     past_cap: "The BPT this event moved is older than one read of this wallet returns.",
     unmatched: "Rails could not match one amount of BPT to this event.",
   },
+  /** The exports' words for a wallet whose older transfers were not read. */
+  exportCut:
+    "This list is cut short: it holds every add and remove, and the newest of the wallet's other BPT moves. The older moves were not read. The numbers count the events listed and are not places in the whole history.",
   noSharesShort: { above_reach: "not recorded yet", past_cap: "not read", unmatched: "not matched" },
   heldUnknown: "The BPT held after this event is not known.",
   unmatched: (kind: "minted" | "burned") =>
@@ -211,6 +214,8 @@ export interface BalRow {
   now: string;
   /** A fact with no past side by nature (a change, a setting): its past cell stays blank. */
   single?: true;
+  /** The empty cell was not read, where a figure could stand. */
+  unread?: true;
   /** One line under the label, up to eight words. */
   note?: string;
 }
@@ -226,6 +231,7 @@ export function readoutTable(p: BalPosition): BalTable {
   // The wallet's past side reads its Vault balance only, so with a stake the
   // wallet's rows show the present alone; the pool's rows keep the window.
   const w = p.windowWithheld ? null : t;
+  const unread = t && !w ? { unread: true as const } : {};
   const wallet: BalRow[] = [
     {
       key: "shares",
@@ -234,8 +240,16 @@ export function readoutTable(p: BalPosition): BalTable {
       then: w ? num(w.shares) : null,
       now: num(p.now.shares),
       ...(p.windowWithheld ? { note: "staked BPT read now only" } : {}),
+      ...unread,
     },
-    { key: "share", part: "yours", label: "Share of pool", then: w ? share(w.share) : null, now: share(p.now.share) },
+    {
+      key: "share",
+      part: "yours",
+      label: "Share of pool",
+      then: w ? share(w.share) : null,
+      now: share(p.now.share),
+      ...unread,
+    },
     ...p.tokens.map(
       (tok, i): BalRow => ({
         key: `token:${i}`,
@@ -243,6 +257,7 @@ export function readoutTable(p: BalPosition): BalTable {
         label: tok.symbol,
         then: w ? num(w.holds[i]) : null,
         now: num(p.now.holds[i]),
+        ...unread,
       }),
     ),
   ];
@@ -258,7 +273,16 @@ export function readoutTable(p: BalPosition): BalTable {
         now: num(p.now.pool[i]),
       }),
     ),
-    { key: "rate", part: "pool", label: "BPT rate", then: null, now: rateText(p), single: true },
+    {
+      key: "rate",
+      part: "pool",
+      label: "BPT rate",
+      then: null,
+      now: rateText(p),
+      single: true,
+      // A pool younger than the window has no change to state.
+      ...(t && p.rateChange == null ? { unread: true as const } : {}),
+    },
     ...(p.feePct == null
       ? []
       : [

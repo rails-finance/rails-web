@@ -6,6 +6,7 @@ import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapt
 import { formatDateLong } from "@/lib/date";
 import { explorerUrl } from "@/lib/shared/chains";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { movedByFlows, movedPart, type MovedAmount } from "@/lib/shared/moved-amount";
 import { marketPair } from "@/lib/shared/position-name";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { uniExplorer } from "./deployments";
@@ -37,6 +38,25 @@ export function uniActivity(e: UniEvent, p: PoolPosition): BaseActivityEvent {
       })),
     etherscanUrl: explorerUrl(p.chainId, "tx", e.txHash),
   };
+}
+
+/** What an event moved, for the exports: the tokens its head names, then the
+ *  fees in what it paid, unread where one reading of the block cannot split them. */
+export function uniMoved(e: UniEvent, p: PoolPosition): MovedAmount[] {
+  // A collection of fees alone names them as what it paid.
+  const fees = e.feesRaw;
+  const allFees = e.kind === "collect" && fees?.base === e.raw.base && fees.quote === e.raw.quote;
+  const as = e.kind === "collect" ? "of fees, within the amounts it paid" : "of fees";
+  return [
+    ...movedByFlows(uniActivity(e, p).flows),
+    ...(fees
+      ? allFees
+        ? []
+        : (["base", "quote"] as const).flatMap((t) => movedPart(p[t].symbol, fees[t], p[t].decimals, as))
+      : e.kind === "collect"
+        ? []
+        : [{ symbol: "Fees", exact: null }]),
+  ];
 }
 
 /** The tokens an event's head names: what it put in or took out of the

@@ -38,6 +38,8 @@ import type { TransmuterEvent } from "@/lib/alchemix/transmuter-lines";
 import { TRANSMUTER_WORDS as TW } from "@/lib/alchemix/transmuter-words";
 import { explorerUrl } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { alchemixMoved } from "@/lib/alchemix/moved";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { isTransmuterEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -248,7 +250,14 @@ export function TransmuterPositionView({
                     ) : null}
                   </FirstViewMenuRows>
                 ),
-                exports: { off: "No exports on this card yet.", standard: "S57" },
+                exports: positionExports({
+                  title: identityText(),
+                  status: state.word,
+                  wallet: holder,
+                  tl,
+                  csvFilename: `alchemix-transmuter-${p.lineKey}-${p.nftId}.csv`,
+                  moved: alchemixMoved,
+                }),
               }}
               identityText={identityText}
               name={name}
