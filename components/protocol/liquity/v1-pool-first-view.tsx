@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
+  glanceSharePct,
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
@@ -131,14 +132,14 @@ function glanceOf(
       mark: null,
       ...(p.pending ? { pending: true } : { unavailable: NOT_READ }),
     };
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const info = prov(exactUnits(held), exactUnits(p.pool.totalRaw), p.pool.block);
+  const part = share > 0 && share < 0.001 ? "under 0.1%" : glanceSharePct(share);
   return {
     label: w.glance,
     tip: w.glanceTip(part, `${formatCompact(units(p.pool.totalRaw))} ${symbol}`),
-    tipFigures: [
-      { label: w.glance, value: part, info: prov(exactUnits(held), exactUnits(p.pool.totalRaw), p.pool.block) },
-    ],
+    tipFigures: [{ label: w.glance, value: part, info }],
     share: Math.min(1, share),
+    figure: { value: glanceSharePct(share), info },
     mark: null,
   };
 }
@@ -404,7 +405,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
             ),
             figureOf(lusdEarned, lusd, pending, asOf),
             ethEarned,
-            figureOf({ label: w.staked, tip: w.stakedTip }, lqty("staked"), false, asOf),
+            figureOf({ label: w.putIn, tip: w.stakedTip }, lqty("staked"), false, asOf),
           ],
       summary,
     },

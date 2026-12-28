@@ -76,6 +76,7 @@ export const STAKE_WORDS = {
   ethToClaim: "ETH to claim",
   ethToClaimTip: "The stake's share of the redemption fees since its last event. The next one pays it out.",
   staked: "Staked",
+  putIn: "Put in",
   stakedTip: "All the LQTY put in over the stake's life.",
   unstaked: "Unstaked",
   unstakedTip: "All the LQTY taken out over the stake's life.",

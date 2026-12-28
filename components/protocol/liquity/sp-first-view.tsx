@@ -12,6 +12,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
+  glanceSharePct,
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
@@ -309,7 +310,8 @@ function spPoolGlance(p: SpDepositFirstViewProps, w: ReturnType<typeof spFirstVi
       ...(p.pending ? { pending: true } : { unavailable: NOT_READ }),
     };
   const S = dep.stable.symbol;
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const info = spPoolShareProv(row.collateral_type, exactUnits(live.now), exactUnits(pool.totalRaw), pool.block, dep);
+  const part = share > 0 && share < 0.001 ? "under 0.1%" : glanceSharePct(share);
   const total = `${formatCompact(units(pool.totalRaw))} ${S}`;
   return {
     label: w.glance,
@@ -318,10 +320,11 @@ function spPoolGlance(p: SpDepositFirstViewProps, w: ReturnType<typeof spFirstVi
       {
         label: w.glance,
         value: part,
-        info: spPoolShareProv(row.collateral_type, exactUnits(live.now), exactUnits(pool.totalRaw), pool.block, dep),
+        info,
       },
     ],
     share: Math.min(1, share),
+    figure: { value: glanceSharePct(share), info },
     mark: null,
   };
 }

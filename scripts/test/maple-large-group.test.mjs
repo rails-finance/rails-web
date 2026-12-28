@@ -74,7 +74,7 @@ test("a lender's figures come from the whole history the flows panel reads, and 
   const p = await open(SAMPLES.lender(501));
   assert.deepEqual(p.asked(), ["positions", "timeline", "whole history"]);
   const text = await p.text();
-  assert.match(text, /Since the last event ?\+[\d,.]+ USDC/);
+  assert.match(text, /Since its last event ?\+[\d,.]+ USDC/);
   assert.match(text, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
   assert.match(text, /rose from 1\.0000 to 1\.1200 today/);
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [0, 0]);
@@ -86,7 +86,7 @@ test("where that read failed, they wait for the large group and are stated once 
   assert.deepEqual(p.asked(), ["positions", "timeline", "whole history"]);
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [1, 1]);
   const before = await p.text();
-  assert.match(before, /Since the last event ?— USDC/);
+  assert.match(before, /Since its last event ?— USDC/);
   assert.match(before, /worked out once the group of 501 events is opened/);
   assert.match(before, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
   assert.match(before, /1 Mar 2025 time in the pool not read/);
@@ -95,7 +95,7 @@ test("where that read failed, they wait for the large group and are stated once 
   await p.page.waitForTimeout(300);
   const text = await p.text();
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [0, 0]);
-  assert.match(text, /Since the last event ?\+[\d,.]+ USDC/);
+  assert.match(text, /Since its last event ?\+[\d,.]+ USDC/);
   assert.match(text, /1 Mar 2025 [\d,]+ days in the pool/);
   assert.match(text, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
   assert.match(text, /rose from 1\.0000 to 1\.1200 today/);
@@ -106,7 +106,7 @@ test("and a group of 500 is read by the page, as it was", opts, async () => {
   const p = await open(SAMPLES.lender(500), { chartFails: true });
   assert.deepEqual(p.asked(), ["group", "positions", "timeline", "whole history"]);
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [0, 0]);
-  assert.match(await p.text(), /Since the last event ?\+[\d,.]+ USDC/);
+  assert.match(await p.text(), /Since its last event ?\+[\d,.]+ USDC/);
   await p.ctx.close();
 });
 

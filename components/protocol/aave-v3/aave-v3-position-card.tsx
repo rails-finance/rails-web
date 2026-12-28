@@ -82,7 +82,7 @@ import { aaveV3PositionModal, type AaveV3Deployment } from "@/lib/aave-v3/event-
 import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aave-v3-positions";
 import type { AaveV3PositionChainResponse, PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
-import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ReserveRead } from "@/lib/aave-family/reserve-read";
 import { aaveV3PriceOf, aaveV3UsdOf, type AaveV3UsdRows } from "@/lib/aave-v3/usd-receipt";
 import type { AaveV3Face } from "@/lib/aave-v3/price-notes";
@@ -180,7 +180,7 @@ export interface AaveV3PositionView {
  *  price it. */
 function reserveUsd(v: AaveV3PositionView, address: string, amount: number): number | null {
   const p = aaveV3PriceOf(v.priceByAddress, address);
-  return p != null ? shownUsd(amount, p) : null;
+  return p != null ? heldUsd(amount, p) : null;
 }
 
 /** The rows a side's dollar receipt is built from. */

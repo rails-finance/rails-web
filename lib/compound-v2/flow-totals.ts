@@ -333,6 +333,7 @@ export function compoundV2TotalsData(
               : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
+    inflow: o.words.inflow ?? "Deposited",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",
     depositedSpan: span("collateral"),
     borrowedSpan: span("debt"),

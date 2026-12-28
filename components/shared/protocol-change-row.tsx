@@ -68,6 +68,18 @@ export function ChangeValues({ change: c }: { change: FlowChange }) {
   );
 }
 
+/** A change's words with each figure kept whole where the line wraps ("145%"). */
+const wholeFigures = (words: string) =>
+  words.split(/(\d[\d.,]*\s?%)/).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /** The changes in one gap, as one row. */
 export function ProtocolChangeRow({ group }: { group: ProtocolChangeGroup }) {
   const chainId = useChainId();
@@ -96,7 +108,7 @@ export function ProtocolChangeRow({ group }: { group: ProtocolChangeGroup }) {
           >
             {one ? (
               <>
-                <span className="max-sm:hidden">{words}</span>
+                <span className="max-sm:hidden">{wholeFigures(words)}</span>
                 {/* A phone's caption stands over the spine: the name alone,
                     its values in the opened line. */}
                 <span className="sm:hidden">{all[0].name}</span>

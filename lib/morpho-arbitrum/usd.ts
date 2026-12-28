@@ -13,7 +13,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { MorphoWalletChainResponse } from "@/lib/api/fetch-morpho-wallet";
 import type { UsdLeg } from "@/lib/shared/holder-usd-receipt";
-import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd } from "@/lib/shared/holder-usd-receipt";
 import { AAVE_V3_ARBITRUM_ORACLE } from "@/lib/aave-v3-arbitrum/asset-catalog";
 import { morphoCollateralPrice, morphoUsdReceipt } from "@/lib/morpho/usd-receipt";
 import { morphoAaveOraclePriceNote } from "@/lib/morpho/price-notes";
@@ -92,12 +92,12 @@ export function morphoArbitrumUsd(read: Pick<MorphoWalletChainResponse, "positio
       continue;
     }
     const u: MorphoArbitrumMarketUsd = {
-      supplyUsd: shownUsd(p.currentSupply, px),
-      borrowUsd: shownUsd(p.currentDebt, px),
+      supplyUsd: heldUsd(p.currentSupply, px),
+      borrowUsd: heldUsd(p.currentDebt, px),
       collateralUsd:
         p.collateral > 0
           ? p.oraclePrice > 0
-            ? shownUsd(p.collateral, morphoCollateralPrice(collateralArgs(p, px, null)).price)
+            ? heldUsd(p.collateral, morphoCollateralPrice(collateralArgs(p, px, null)).price)
             : null
           : 0,
     };

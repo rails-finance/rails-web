@@ -45,6 +45,18 @@ test("one token: amount × price, the price an oracle read at its block", () => 
   assert.match(p.summary, /at block 123/);
 });
 
+test("dust that rounds to $0.00 keeps a value above zero, and nothing held is 0", () => {
+  const leg = (amount) => ({ token: "WETH", amount, amountNote: "Σ", price: 1000, priceNote: "p" });
+  const of = (...amounts) =>
+    holderUsdReceipt({ what: "Collateral in USD", legs: amounts.map(leg), block: 1, via: "GET /x" });
+  const dust = of(0.000001, 0.000002);
+  assert.ok(dust.usd > 0 && dust.usd < 0.01, String(dust.usd));
+  assert.ok(rows(dust.prov).some((r) => r.endsWith("=< $0.01")));
+  assert.ok(!rows(dust.prov).some((r) => r.endsWith("=$0.00")));
+  assert.equal(of(0).usd, 0);
+  assert.equal(of(1, 0.000001).usd, 1000);
+});
+
 test("several tokens: each leg worked out, then the sum", () => {
   const { prov: p } = holderUsdReceipt({
     what: "The wallet's collateral in USD",

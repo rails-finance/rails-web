@@ -281,7 +281,7 @@ export function mapleCardSlots({
     lastActivityAt: v.lastActivityAt,
     eventCount: v.txCount,
     // The foot strip reads transactions, warnings, then the age (ui-jobs 270).
-    ...(detail ? { order: "age-last" as const, countNounVisible: !closed } : {}),
+    ...(detail ? { order: "age-last" as const } : {}),
   };
   // Closed, or some shares wait in the withdrawal queue: the wallet still
   // earns on them until the request fills.

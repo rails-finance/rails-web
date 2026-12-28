@@ -48,7 +48,7 @@ export interface UsdLeg {
 }
 
 // The shown-values arithmetic lives in lib/shared/shown-usd.ts, dependency-free.
-export { shownPrice, shownUsd, shownComposedPrice, amountText, priceText } from "@/lib/shared/shown-usd";
+export { heldUsd, shownPrice, shownUsd, shownComposedPrice, amountText, priceText } from "@/lib/shared/shown-usd";
 const cents = centsOf;
 
 /** The receipt and the figure it rebuilds. */
@@ -100,7 +100,11 @@ export function holderUsdReceipt(opts: {
   const whole = (t: string) => `$${formatExactDecimal(t)}`;
   const products = legs.map((l) => product(l.amount, l.price));
   const total = products.reduce((s, p) => s + p, 0);
-  const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : cents(total);
+  // Products that each round to $0.00 still hold something: the sum before
+  // rounding, which prints as "< $0.01".
+  const unrounded = eth ? 0 : legs.reduce((s, l) => s + l.amount * l.price, 0);
+  const dust = digits == null && unrounded > 0 && products.every((p) => p === 0);
+  const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : dust ? unrounded : cents(total);
   const many = legs.length > 1;
   const shownNote = opts.shownAs && `${digits != null ? "" : "to the cent, "}shown as ${opts.shownAs(usd)}`;
   const inputs: ProvInput[] = legs.flatMap((l, i) => {
@@ -136,7 +140,7 @@ export function holderUsdReceipt(opts: {
     // Each leg's product, in full or to the cent: the rows multiply out to the figure.
     rows.push({
       label: `${l.label ?? l.token} amount × price`,
-      value: digits != null ? whole(wholes[i]!) : valueText(products[i]),
+      value: digits != null ? whole(wholes[i]!) : valueText(dust ? l.amount * l.price : products[i]),
       kind: "derived",
       step: true,
       ...(!many && shownNote ? { note: shownNote } : {}),

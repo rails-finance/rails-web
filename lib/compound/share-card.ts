@@ -13,7 +13,7 @@
 // (lib/compound-base/share-card.ts), which asks the same question of a live
 // chain read instead of an indexed row.
 
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { heldUsd } from "@/lib/shared/shown-usd";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { formatUsd } from "@/lib/shared/format-event";
@@ -63,7 +63,7 @@ export function compoundEffectiveSide(position: CompoundPositionSummary): {
  *  743); null when this market didn't price it. */
 function assetUsd(priceByAddress: Record<string, number> | undefined, address: string, amount: number): number | null {
   const p = priceByAddress?.[address.toLowerCase()];
-  return typeof p === "number" && p > 0 ? shownUsd(amount, p) : null;
+  return typeof p === "number" && p > 0 ? heldUsd(amount, p) : null;
 }
 
 /** Total USD across a set of legs, null the moment any contributing leg is

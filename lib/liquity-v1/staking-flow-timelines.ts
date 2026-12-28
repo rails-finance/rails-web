@@ -24,6 +24,7 @@ const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   address: TOKEN_ADDRESSES.LQTY,
   label: "LQTY stake",
   heldBasis: "the stake after its last event; only the staker's events move it.",
+  inflow: "Staked",
   buckets: BUCKETS,
   open,
   nowSec,

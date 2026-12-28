@@ -679,7 +679,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
       if (/Untraced input|the page does not hold/.test(t)) untraced.push(t.split("\n")[0]);
       if (!scaling && /dividing by/.test(t)) scaling = t.match(/dividing by (\S+)/)[1];
       if (/^Block checked\n/.test(t)) checked = t;
-      if (!share && /^Share price\n1 sUSDS = /.test(t)) share = t;
+      if (!share && /^Share price\n[\d.]+ USDS/.test(t)) share = t;
       await p2.keyboard.press("Escape");
       await p2.waitForTimeout(80);
     }

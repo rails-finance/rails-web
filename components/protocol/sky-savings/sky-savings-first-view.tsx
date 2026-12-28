@@ -10,7 +10,12 @@
 import { type ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
-import { NOT_READ, firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
+import {
+  NOT_READ,
+  firstViewFromCard,
+  glanceSharePct,
+  type FirstViewGlance,
+} from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
 import { Prov } from "@/components/shared/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -18,7 +23,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import { units } from "@/lib/sky-savings/math";
-import { checkedBlockProv, vaultTotalProv } from "@/lib/sky-savings/provenance";
+import { checkedBlockProv, vaultShareProv, vaultTotalProv } from "@/lib/sky-savings/provenance";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
 // check:prov reads this.
@@ -43,7 +48,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
     };
   const share = Math.min(1, Math.max(0, Number(held) / Number(supply)));
   const total = asOf.chi ? Number((supply * BigInt(asOf.chi)) / RAY) / 1e18 : null;
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const part = share > 0 && share < 0.001 ? "under 0.1%" : glanceSharePct(share);
   const totalInfo = vaultTotalProv(gate, asOf);
   return {
     label: SKY_FIRST_VIEW.glance,
@@ -59,6 +64,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
       ? { tipFigures: [{ label: SKY_FIRST_VIEW.glanceTotal, value: `${formatCompact(total)} USDS`, info: totalInfo }] }
       : {}),
     share,
+    figure: { value: glanceSharePct(share), info: vaultShareProv(gate, asOf, p.shares.raw) },
     mark: null,
   };
 }

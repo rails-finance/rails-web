@@ -33,7 +33,7 @@ import { AAVE_VAULT_TIMELINE_KEY, aaveVaultTimelineRuns, vaultEventToActivity } 
 import { vaultFlowsContent } from "@/lib/shared/learn-more-content";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
-import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import { boundaryFromVaultDrawn } from "@/lib/shared/timeline-boundary";
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import { vaultExplorer } from "@/lib/vaults/explorer";
@@ -139,7 +139,7 @@ export function VaultHolderPositionPage({
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), d.flows, "done");
 
   const open = BigInt(d.shares.raw) > BigInt(0);
-  const noun = POSITION_NOUN[terms.session];
+  const noun = HOLDING_NOUN;
   const protocol = HOLDER_FAMILY[d.family].protocol.label;
   const identityText = () => positionTitle(protocol, { market: vault.symbol, noun, id: holder });
   const name = positionName({ market: vault.symbol, noun, id: holder }).text;

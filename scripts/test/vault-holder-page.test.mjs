@@ -126,8 +126,8 @@ test("a replay that differs states both figures and draws no event", () => {
 });
 
 test("an open holding states its share of the vault in figures", () => {
-  assert.match(said.open.overview, /0\.75% of the vault/);
-  assert.ok(!/of the vault Profit/.test(said.closed.overview));
+  assert.match(said.open.overview, /Share of the vault 0\.75%/);
+  assert.ok(!/Share of the vault/.test(said.closed.overview));
 });
 
 test("a history not read is said as that, never as one that differs", () => {

@@ -4,7 +4,7 @@
 // the event page's title, its first sentence (rails-ops decision 0045).
 
 import type { AlchemixV3Context, BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { formatUnitsExact, numberText } from "@/lib/utils/format";
+import { formatUnitsExact, groupDigits, numberText } from "@/lib/utils/format";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import { TRANSMUTER_POKE_SENTENCE } from "@/lib/alchemix/transmuter-words";
 
@@ -55,7 +55,7 @@ export function transmuterExplainerLines(
   ];
   for (const leg of ordered) {
     const d = leg.context.data;
-    const amount = (field: string) => formatUnitsExact(d.raw[field] ?? "0", 18);
+    const amount = (field: string) => groupDigits(formatUnitsExact(d.raw[field] ?? "0", 18));
     switch (d.eventType) {
       case "transmuter_position_created":
         out.push(

@@ -4,7 +4,7 @@
 // sits beside a head one. Pure, for lib/wallet/families/compound.ts.
 
 import { cometUsdPrice } from "@/lib/compound/comet-usd";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { heldUsd } from "@/lib/shared/shown-usd";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { scaled } from "@/lib/wallet/summary-row";
 
@@ -27,7 +27,7 @@ export function cometHeadUsd(
   const usdOf = (amount: number, price: number): number | undefined => {
     if (amount === 0) return 0;
     const u = cometUsdPrice(live, price, ethUsd ?? undefined);
-    return u ? shownUsd(amount, u.usd) : undefined;
+    return u ? heldUsd(amount, u.usd) : undefined;
   };
   let collateralUsd: number | undefined = 0;
   for (const c of live.collateral) {

@@ -12,6 +12,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
+  glanceSharePct,
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
@@ -25,7 +26,7 @@ import { VaultVenueMark } from "@/components/vaults/vault-venue-mark";
 import { formatDate } from "@/lib/date";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { positionName } from "@/lib/shared/position-name";
-import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
@@ -62,6 +63,9 @@ const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, string> = {
 };
 
 /** One decimal from 1%, two figures under it, a true minus. */
+/** An icon in the lower figures; a headline's is AssetAmount's own size. */
+const FIGURE_ICON = 16;
+
 const pct = (fraction: number): string => {
   const a = Math.abs(fraction * 100);
   if (a === 0) return "0%";
@@ -106,7 +110,7 @@ export function VaultHolderFirstView({
 
   // ── amounts in the asset ───────────────────────────────────────────────────
   const amountOf = (raw: string): RawAmount => ({ raw, value: Number(raw) / 10 ** asset.decimals });
-  const amount = (a: RawAmount, info: Provenance, signed = false): ReactNode => (
+  const amount = (a: RawAmount, info: Provenance, signed = false, iconSize?: number): ReactNode => (
     <Prov info={info}>
       <AssetAmount
         value={a.value}
@@ -115,6 +119,7 @@ export function VaultHolderFirstView({
         exact={formatUnitsExact(a.raw, asset.decimals)}
         display={a.value === 0 ? "0" : signed && a.value > 0 ? `+${formatCompact(a.value)}` : undefined}
         signed={signed}
+        iconSize={iconSize}
       />
     </Prov>
   );
@@ -145,15 +150,6 @@ export function VaultHolderFirstView({
       : claim
         ? { value: amount(claim, holdingClaimProv(c, "Worth now")) }
         : none(NOT_READ)),
-    ...(open && fraction != null
-      ? {
-          below: (
-            <span className="tabular-nums" data-figure="holder-fraction">
-              <Prov info={holdingFractionProv(c)}>{pct(fraction)}</Prov> of the vault
-            </span>
-          ),
-        }
-      : {}),
   };
   const ok = earned.status === "ok" && !withheld ? earned : null;
   // Money that went in and out many times makes a percentage of all of it read
@@ -207,14 +203,23 @@ export function VaultHolderFirstView({
         }
       : noSum("Profit or loss", profitTip)),
   };
-  const side = (dir: "in" | "out"): FirstViewFigure => {
+  const side = (dir: "in" | "out", iconSize?: number): FirstViewFigure => {
     const label = dir === "in" ? "Put in" : "Taken out";
     const tip =
       dir === "in"
         ? `Every amount of ${asset.symbol} this address put into the vault. Shares received from another address count at their worth when they arrived.`
         : `Every amount of ${asset.symbol} this address took out of the vault. Shares sent to another address count at their worth when they left.`;
     return ok
-      ? { label, tip, value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)) }
+      ? {
+          label,
+          tip,
+          value: amount(
+            amountOf(dir === "in" ? ok.inRaw : ok.outRaw),
+            holdingFlowSideProv(c, ok, dir),
+            false,
+            iconSize,
+          ),
+        }
       : noSum(label, tip);
   };
   const since: FirstViewFigure = {
@@ -235,6 +240,7 @@ export function VaultHolderFirstView({
           address={vault.address}
           exact={formatUnitsExact(shares.raw, d.shareDecimals)}
           display={open ? undefined : "0"}
+          iconSize={FIGURE_ICON}
         />
       </Prov>
     ),
@@ -281,7 +287,7 @@ export function VaultHolderFirstView({
     ...(withheld
       ? none("decimals disagree")
       : d.maxWithdraw
-        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
+        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c), false, FIGURE_ICON) }
         : none(NOT_READ)),
   };
 
@@ -293,6 +299,14 @@ export function VaultHolderFirstView({
       ? { tipFigures: [{ label: W.glance, value: pct(fraction), info: holdingFractionProv(c) }] }
       : { unavailable: NOT_READ }),
     share: fraction == null ? null : Math.min(1, fraction),
+    ...(fraction != null
+      ? {
+          figure: {
+            value: glanceSharePct(fraction),
+            info: holdingFractionProv(c),
+          },
+        }
+      : {}),
     mark: null,
   };
 
@@ -335,7 +349,7 @@ export function VaultHolderFirstView({
 
   const slots: FirstViewSlots = {
     hook: "vault-holder-first-view",
-    noun: POSITION_NOUN[terms.session],
+    noun: HOLDING_NOUN,
     heading: {
       protocol: family.protocol,
       market: {
@@ -345,7 +359,7 @@ export function VaultHolderFirstView({
       },
       // A holding is its holder's address, which the heading above names.
       id: null,
-      name: positionName({ market: vault.symbol, noun: POSITION_NOUN[terms.session], id: d.holder }),
+      name: positionName({ market: vault.symbol, noun: HOLDING_NOUN, id: d.holder }),
       status: open ? null : { word: never ? W.never : W.closed, tone: "muted" },
       menu,
     },
@@ -364,12 +378,12 @@ export function VaultHolderFirstView({
     figures: never
       ? [price]
       : open
-        ? [side("in"), side("out"), sharesHeld, price, withdraw, since, ...endorsed]
-        : [side("in"), price, since, ...endorsed],
+        ? [side("in", FIGURE_ICON), side("out", FIGURE_ICON), sharesHeld, price, withdraw, since, ...endorsed]
+        : [side("in", FIGURE_ICON), price, since, ...endorsed],
     foot: {
       readBlock: d.block,
       readAt: d.at,
-      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN[terms.session] },
+      prices: { assets: priceAssets, reason: priceReason, subject: HOLDING_NOUN },
       counters: null,
     },
     map: null,

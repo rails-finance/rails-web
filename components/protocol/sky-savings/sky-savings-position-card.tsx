@@ -210,7 +210,6 @@ export function skySavingsCardSlots({
               value: (
                 <Prov info={chiProv(asOf)} value={rayExact(asOf.chi)} symbol={USDS.symbol}>
                   <span className="tabular-nums">
-                    <PanelFigure>1</PanelFigure> {SUSDS.symbol} ={" "}
                     <PanelFigure>{rayNumber(asOf.chi).toFixed(6)}</PanelFigure> {USDS.symbol}
                   </span>
                 </Prov>

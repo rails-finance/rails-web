@@ -30,6 +30,10 @@ const cents = centsOf;
  *  product of the shown values, to the cent. Every figure whose receipt shows
  *  its rows is drawn from this. */
 export const shownUsd = (amount: number, price: number): number => cents(shownAmount(amount) * shownPrice(price));
+/** What a held amount is worth, for a position's figures: `shownUsd`, and the
+ *  product before rounding where that comes to $0.00 for an amount above zero,
+ *  so the figure prints as "< $0.01". */
+export const heldUsd = (amount: number, price: number): number => shownUsd(amount, price) || amount * price;
 /** The same product in a numeraire other than the dollar (a Compound V2
  *  liquidation in the oracle's ETH years), to six decimal places. */
 export const shownEth = (amount: number, price: number): number =>
