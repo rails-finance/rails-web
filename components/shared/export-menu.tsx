@@ -68,6 +68,8 @@ export type ExportMenuProps = {
    *  this page spent a strand removing. Absent means `events` IS the whole
    *  history. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
+  /** What the CSV's rows leave out, for its first line; null where they are the history. */
+  csvNote?: (rows: BaseActivityEvent[]) => string | null;
   /** The CSV whole, where the page builds its own (lib/shared/position-exports.ts). */
   buildCsv?: () => string;
   /** Output file name for the CSV download, including the `.csv` extension. */
@@ -102,6 +104,7 @@ export type ExportMenuProps = {
 export function ExportMenu({
   buildMarkdown,
   buildCsv,
+  csvNote,
   reading = false,
   events,
   fetchAllEvents,
@@ -190,7 +193,7 @@ export function ExportMenu({
     // Lead with a UTF-8 BOM so Excel reads non-ASCII token symbols correctly.
     // A page with a queued export writes its family's fixed columns, the same
     // bytes the queued file carries for the same rows.
-    const csv = "\uFEFF" + (buildCsv ? buildCsv() : eventsToCsv(rows, queued?.protocol));
+    const csv = "\uFEFF" + (buildCsv ? buildCsv() : eventsToCsv(rows, queued?.protocol, csvNote?.(rows)));
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

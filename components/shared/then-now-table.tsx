@@ -22,6 +22,8 @@ export interface ThenNowRow {
   /** One line under the label: why a figure moved or why a cell is empty. Up to
    *  eight words, lower case, no full stop; the (i) carries the full account. */
   note?: string;
+  /** Colours the figure now as a gain or a loss; its words say which. */
+  tone?: "gain" | "loss";
   info: Provenance | null;
   /** The row's `data-*` hooks. */
   data?: Record<string, string>;
@@ -36,6 +38,8 @@ export interface ThenNowWords {
   now: string;
   groups: ThenNowGroup[];
 }
+
+export const TONE_CLASS = { gain: "text-green-600 dark:text-green-400", loss: "text-red-600 dark:text-red-400" };
 
 const figure = (text: string, info: Provenance | null) => (info ? <Prov info={info}>{text}</Prov> : text);
 
@@ -91,7 +95,9 @@ export function ThenNowTable({ then, now, groups, rowAnatomy }: ThenNowWords & {
                     {row.single ? "" : row.then == null ? "—" : figure(row.then, row.info)}
                   </span>
                 )}
-                <span className="text-right text-foreground">{figure(row.now, row.info)}</span>
+                <span className={`text-right ${row.tone ? TONE_CLASS[row.tone] : "text-foreground"}`}>
+                  {figure(row.now, row.info)}
+                </span>
               </li>
             ))}
           </ul>

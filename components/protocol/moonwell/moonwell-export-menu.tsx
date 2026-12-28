@@ -6,13 +6,17 @@
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { moonwellPositionToMarkdown, type MoonwellPositionMarkdownArgs } from "@/lib/moonwell/position-to-markdown";
+import type { ExportPage } from "@/lib/shared/export-page";
 
 export function moonwellExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page,
   ...markdownArgs
-}: Omit<MoonwellPositionMarkdownArgs, "generatedAt"> & {
+}: Omit<MoonwellPositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press; Base's page gives none. */
+  page?: () => ExportPage;
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -25,7 +29,7 @@ export function moonwellExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => moonwellPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () => moonwellPositionToMarkdown({ ...markdownArgs, page: page?.(), generatedAt: new Date() }),
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

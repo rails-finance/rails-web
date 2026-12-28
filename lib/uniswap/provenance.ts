@@ -356,7 +356,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         summary: `Impermanent loss — how much less the position is worth now than the tokens the same liquidity held at ${at(r.then)}, valued at the pool's price at ${at(r.head)}, before and after its 30-day fees.`,
         contract: poolContract(c),
         via: via(c, `blocks ${n(r.then.block)} and ${n(r.head.block)}`),
-        formula: "1 − worth now ÷ held then valued now; with fees, 1 − (worth now + fees) ÷ the same",
+        formula: "1 − worth now ÷ held then valued now; with fees, (worth now + fees) ÷ the same − 1",
         inputs: [
           chain(`sqrtPriceX96 · ${at(r.then)}`, past?.sqrtPriceX96 ?? "–"),
           derived(`held then, valued now, ${Q}`, fig(p.holdThen)),
@@ -659,7 +659,7 @@ export function uniTotalProv(
   return {
     kind: "derived",
     pclass: "emitted",
-    source: { block: c.r.head.block },
+    source: { block: c.r.tail ? c.r.tail.from - 1 : c.r.head.block },
     summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),

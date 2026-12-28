@@ -38,9 +38,19 @@ import { fxLiquidationMoved } from "@/lib/fx/row-figures";
 import { useFxHeadSpec, useFxRowChange } from "./fx-event-header";
 import { FX_HEADS, useFxOpened } from "./fx-cells";
 import type { FxBefore } from "@/lib/fx/event-before";
-import { useFxSheet } from "./fx-sheet";
+import { fxSheet, useFxSheet } from "./fx-sheet";
 import { FxEventExplainer, fxLearnMoreContent } from "./fx-event-explainer";
-import { useFxPoolTerms } from "@/lib/fx/use-event-state";
+import { useFxHeldReads, useFxPoolTerms } from "@/lib/fx/use-event-state";
+import { EventMarkdownContext } from "@/components/shared/event-page-aside";
+import { useEventShareHref } from "@/components/shared/event-share-context";
+import { fxEventClauses } from "@/lib/fx/event-sentences";
+import { fxEventTitle } from "@/lib/fx/explorer";
+import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
+import { eventCopyMarkdown } from "@/lib/shared/event-copy";
+import { eventTitleWords } from "@/lib/shared/event-title";
+import { positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { clauseWords } from "@/lib/shared/sentence-words";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { FxLedgerProvider } from "./fx-ledger";
 
@@ -234,15 +244,8 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
   // The position's read, and with it the sheet, starts when the card first opens.
   const [active, setActive] = useState(false);
   const onOpen = useCallback(() => setActive(true), []);
-  const sheet = useFxSheet({
-    ctx,
-    txHash: event.txHash,
-    blockNumber: event.blockNumber,
-    normalizedSymbol,
-    blockPeers,
-    active,
-    before,
-  });
+  const row = { ctx, txHash: event.txHash, blockNumber: event.blockNumber, blockPeers };
+  const sheet = useFxSheet({ ...row, normalizedSymbol, active, before });
 
   const slots: EventCardSlots = {
     event: {
@@ -304,5 +307,29 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
     },
     learnMore: <LearnMore inline content={fxLearnMoreContent(ctx, terms?.expenseRatio)} />,
   };
-  return <EventCard slots={slots} avatar={null} />;
+  const held = useFxHeldReads(useFxSocializedReads()?.reads ?? null);
+  const shareHref = useEventShareHref();
+  const copyOnly = () => {
+    const notes = new Set<string>();
+    const read = held(ctx, event.blockNumber, event.txHash);
+    return eventCopyMarkdown({
+      title: eventTitleWords(fxEventTitle(event)),
+      position: positionTitle("f(x)", { market: tokenSym, noun: POSITION_NOUN.fx, id: ctx.positionId }),
+      n: eventNumber,
+      timestamp: event.timestamp,
+      txHash: event.txHash,
+      block: event.blockNumber,
+      url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
+      sentences: clauseWords(fxEventClauses(row, read), notes),
+      notes,
+      // The card's, or before it opens the same sheet over what the page holds.
+      sheet: sheet === null ? fxSheet({ ...row, normalizedSymbol, before }, read) : sheet,
+      learnMore: fxLearnMoreContent(ctx, terms?.expenseRatio),
+    });
+  };
+  return (
+    <EventMarkdownContext.Provider value={{ copyOnly }}>
+      <EventCard slots={slots} avatar={null} />
+    </EventMarkdownContext.Provider>
+  );
 }

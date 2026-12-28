@@ -50,7 +50,7 @@ export function InlineAssetCluster({ assets, size = 28, overlap = 9, max = 3 }: 
   const visible = overflows ? assets.slice(0, max) : assets;
   const hidden = overflows ? assets.slice(max) : [];
   return (
-    <span className="inline-flex items-center">
+    <span className="inline-flex items-center" data-asset-cluster={assets.map((a) => a.symbol).join(", ")}>
       {visible.map((a, i) => (
         <span
           key={`${a.symbol}-${i}`}

@@ -435,7 +435,6 @@ const redemptionOutcome = (shutDown) =>
         },
       },
       1450,
-      "Net to the borrower:",
       shutDown,
     ),
   )

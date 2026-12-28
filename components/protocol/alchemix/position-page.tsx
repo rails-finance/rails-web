@@ -6,11 +6,7 @@
 
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { useMemo, type ReactNode } from "react";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
 import { AlchemixFlowsNote } from "@/components/protocol/alchemix/alchemix-flows-note";
 import { blockTxs, useAlchemixReadAfter } from "@/components/protocol/alchemix/read-after";
@@ -20,7 +16,7 @@ import type { AlchemistPositionState } from "@/hooks/useAlchemistPosition";
 import { formatDate } from "@/lib/date";
 import { alchemixExplorer } from "@/lib/alchemix/explorer";
 import { ALCHEMIX_FIRST_VIEW as W } from "@/lib/alchemix/first-view-words";
-import { ALCHEMIX_LIFETIME_FLOWS } from "@/lib/alchemix/learn-more";
+import { alchemixLifetimeFlows } from "@/lib/alchemix/learn-more";
 import type { AlchemixDeployment } from "@/lib/alchemix/lines";
 import {
   AlchemixLineEventBlocksContext,
@@ -91,21 +87,23 @@ export function AlchemixPositionPage({
         after,
         levels,
         explanation: (
-          <FlowsText>
+          <AlchemixFlowsNote
+            facts={flows.facts}
+            now={state.flowsNow}
+            underlyingSymbol={state.flowUnder?.symbol ?? "the underlying"}
+            mytSymbol={mytSymbol}
+            syntheticSymbol={sym}
+            gas={null}
+            v2Joined={state.v2Events.length > 0}
+          >
             {live && !ended && (
               <AlchemixTerms live={live} mytSymbol={mytSymbol} syntheticSymbol={sym} coords={coords} />
             )}
-            <AlchemixFlowsNote
-              facts={flows.facts}
-              underlyingSymbol={state.flowUnder?.symbol ?? "the underlying"}
-              mytSymbol={mytSymbol}
-              syntheticSymbol={sym}
-              gas={null}
-              v2Joined={state.v2Events.length > 0}
-            />
-          </FlowsText>
+          </AlchemixFlowsNote>
         ),
-        learnMore: ALCHEMIX_LIFETIME_FLOWS,
+        inText: "all",
+        liveOut: state.livePending && position.status !== "closed",
+        learnMore: alchemixLifetimeFlows(coords.chainId, coords.lineKey),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}
       around={around}

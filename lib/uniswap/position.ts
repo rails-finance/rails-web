@@ -218,6 +218,8 @@ export interface PoolPosition {
   /** Whether this read includes the position's history (its deposits and the day it opened): always
    *  on V3, except on Base when Rails's index did not answer and the chain answered alone. */
   historyRead: boolean;
+  /** The newest events were not read (`UniPositionRead.tail`). */
+  tailUnread: boolean;
   /** The pool's contract (V3) or its id in the PoolManager (V4). */
   pool: string;
   base: UniToken;
@@ -406,6 +408,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
             : null,
         }),
     historyRead: r.history !== null,
+    tailUnread: r.tail != null,
     pool: r.pool,
     base: quoteIs0 ? r.token1 : r.token0,
     quote: quoteIs0 ? r.token0 : r.token1,

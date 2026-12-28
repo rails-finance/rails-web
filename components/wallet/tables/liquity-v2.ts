@@ -40,7 +40,7 @@ export const LIQUITY_V2_WALLET_TABLES: readonly WalletTable[] = [
           ...troveCollateral,
           value: {
             of: (p) => (stateOf(p)?.record?.withdrawal ? null : p.collateralUsd),
-            title: "At the branch's price in Liquity V2's price feed, read for this page.",
+            title: "At a price worked out from Chainlink's feeds, read for this page.",
             missing: "The branch's pool holds 0 since its shutdown.",
           },
         },

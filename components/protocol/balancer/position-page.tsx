@@ -7,7 +7,7 @@
 // (`historyPlaced`); any other keeps balancer-position-page.tsx's card and
 // table.
 
-import { useMemo } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { BookOpen } from "lucide-react";
 import { DetailMenu } from "@/components/shared/position-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -25,7 +25,7 @@ import { useBalReadAfter } from "@/components/protocol/balancer/read-after";
 import { useShareValues, type ShareValuesRead } from "@/components/protocol/balancer/use-share-values";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { balChain } from "@/lib/balancer/chains";
-import { balActivity, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
+import { balActivity, balAdds, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
 import { balFlows } from "@/lib/balancer/flow-timeline";
 import { balPosition } from "@/lib/balancer/position";
 import {
@@ -33,9 +33,11 @@ import {
   balHistory,
   readingsOf,
   type BalEvent,
+  exportCut,
   type BalPlacedRead,
   type BalReading,
 } from "@/lib/balancer/position-events";
+import { holdingUnread } from "@/lib/balancer/provenance";
 import type { BalShareValues } from "@/lib/balancer/types";
 import { CARD_WORDS, EVENT_WORDS, LABEL, OVERVIEW } from "@/lib/balancer/words";
 import { positionExports } from "@/lib/shared/position-exports";
@@ -74,8 +76,8 @@ export function BalancerPosition({
   sample?: BalShareValues | null;
 }) {
   const p = useMemo(() => balPosition(r), [r]);
-  const c = useMemo(() => ({ p, r }), [p, r]);
   const history = useMemo(() => balHistory(r), [r]);
+  const c = useMemo(() => ({ p, r, unplaced: history.unplaced, unsettled: history.unsettled }), [p, r, history]);
   const { events } = history;
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   // Oldest first: two events of one block keep the order they come in here.
@@ -89,7 +91,8 @@ export function BalancerPosition({
     storageKey: `${session}-${pool}-${wallet}`,
     protocolKey: session,
   });
-  const closed = p.now.shares === 0;
+  const unread = holdingUnread(c);
+  const closed = p.now.shares === 0 && !unread;
   const values = useShareValues(pool, wallet, { any: events.length > 0, sample });
   const readings = useMemo(() => readingsOf(events, values.values), [events, values.values]);
   const growth = useMemo(
@@ -105,6 +108,13 @@ export function BalancerPosition({
   const identityText = () => positionTitle(LABEL, words);
   const name = positionName(words).text;
   const holderHref = `${home}/${wallet}`;
+  /** The menu's and the exports' status. */
+  const status: ComponentProps<typeof FirstViewMenuRows>["status"] = closed
+    ? { key: "closed", word: events.length ? CARD_WORDS.closed : OVERVIEW.neverWord, tone: "muted" }
+    : unread
+      ? { key: "unread", word: OVERVIEW.unreadWord, tone: "muted" }
+      : { key: "open", word: "Open", tone: "live" };
+  const cut = exportCut(r);
   const menu = (
     <DetailMenu
       pill={{ noun }}
@@ -112,11 +122,7 @@ export function BalancerPosition({
         leading: () => (
           <FirstViewMenuRows
             noun={noun}
-            status={
-              closed
-                ? { key: "closed", word: events.length ? CARD_WORDS.closed : OVERVIEW.neverWord, tone: "muted" }
-                : { key: "open", word: "Open", tone: "live" }
-            }
+            status={status}
             wallet={wallet}
             id={null}
             pagePath={`${home}/position/${pool}/${wallet}`}
@@ -134,12 +140,13 @@ export function BalancerPosition({
         ),
         exports: positionExports({
           title: identityText(),
-          status: !closed ? "Open" : events.length ? CARD_WORDS.closed : OVERVIEW.neverWord,
+          status: status.word,
           wallet,
           tl,
           csvFilename: `${session}-${pool}-${wallet}.csv`,
           moved: (e) => balMoved(byId.get(e.id)!, r),
-          uncounted: r.transfers.complete ? null : { said: EVENT_WORDS.exportCut },
+          adds: (e) => balAdds(byId.get(e.id)!),
+          uncounted: cut == null ? null : { said: cut },
           tables: () => thenNowMarkdown(balancerTable(c), "no figure"),
         }),
       }}

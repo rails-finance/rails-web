@@ -9,7 +9,7 @@ import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ether
 // numbers without the page — a verifier re-deriving the roster, or a reader
 // checking one vault's totals against the block the response names.
 //
-// The loader caches its reading for five minutes and refuses to cache a failed
+// The loader caches its reading for ten minutes and refuses to cache a failed
 // one (lib/sources/chain/yearn-ethereum-vault-directory.ts), so a bad minute on
 // the RPC is answered as `chainStale: true` with no figures rather than as stale
 // numbers.

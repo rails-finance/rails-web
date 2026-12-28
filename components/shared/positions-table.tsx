@@ -12,9 +12,10 @@
 //
 // A row states what the index stores: whose position it is, its two sides, its
 // status and when it last moved. Dollars are a stored value marked ≈, never a
-// live read (rails-ops decisions/0041). An ended position shows its peaks,
-// named beside the amount and with no dollars (rails-ops
-// standards/lexicon.md, "Number abbreviations").
+// live read; Liquity V2's listing alone takes a price the api keeps
+// (rails-ops decisions/0041, point 2). An ended position shows its peaks, named
+// beside the amount and with no dollars (rails-ops standards/lexicon.md,
+// "Number abbreviations").
 //
 // Below lg each row is a card of two or three lines, where a long name, tag or
 // amount wraps whole; from lg it gives way. Below xl a value sits under its
@@ -36,6 +37,7 @@ import { Facehash } from "@/components/shared/facehash";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
 import { MountedAge } from "@/components/shared/mounted-age";
+import { OldPriceLabel } from "@/components/shared/old-price-label";
 import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
@@ -68,6 +70,15 @@ export interface PositionsTableSide<T> {
     of: (row: T) => number | null | undefined;
     title: string | ((row: T) => string);
     missing: string | ((row: T) => string);
+    /** Whether the row's answer carries the figure at all; where it does not,
+     *  the side draws no dollars. Left out, every row's does. */
+    carried?: (row: T) => boolean;
+    /** The figure is the amount at a price the server keeps, which
+     *  `data-kept-price-usd` marks in place of `data-stored-usd`. */
+    keptPrice?: true;
+    /** When the figure's price is from, where it is old; null where it is not.
+     *  It draws the site's "Old price" label, with this in the tip. */
+    old?: (row: T) => string | null;
   }>;
   /** What an ended position held at its height, under the side's peak name; null
    *  where the row does not record it. */
@@ -207,7 +218,8 @@ function SideCells<T>({
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
-  const valued = featureOn(side.value);
+  const stated = featureOn(side.value);
+  const valued = stated?.carried?.(row) === false ? undefined : stated;
   const lone = col === "supplied" ? alone : null;
   const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;
@@ -225,6 +237,8 @@ function SideCells<T>({
       ? "Not loaded."
       : undefined;
   const usd = valued?.of(row);
+  const old = (!ended && !lone && usd != null && valued?.old?.(row)) || null;
+  const oldPrice = old && <OldPriceLabel note={{ word: "Old price", lines: [old] }} />;
 
   let value: ReactNode = null;
   const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
@@ -236,7 +250,7 @@ function SideCells<T>({
     value = (
       <span
         title={usd === undefined ? "Not loaded." : usd === null ? missing : usdTitle}
-        data-stored-usd={usd ?? "none"}
+        {...{ [valued.keptPrice ? "data-kept-price-usd" : "data-stored-usd"]: usd ?? "none" }}
       >
         {usdText(usd)}
       </span>
@@ -278,13 +292,18 @@ function SideCells<T>({
                 `${held.length} assets`
               )}
             </span>
-            <span className="block text-xs text-rb-500 xl:hidden">
-              {value}
-              {!ended && !lone && (
-                <span aria-hidden className={value ? undefined : "lg:hidden"}>
-                  {value ? ` ${side.word}` : side.label}
-                </span>
-              )}
+            <span
+              className={`${oldPrice ? "flex flex-wrap items-center gap-x-1.5 gap-y-1" : "block"} text-xs text-rb-500 xl:hidden`}
+            >
+              <span>
+                {value}
+                {!ended && !lone && (
+                  <span aria-hidden className={value ? undefined : "lg:hidden"}>
+                    {value ? ` ${side.word}` : side.label}
+                  </span>
+                )}
+              </span>
+              {oldPrice}
             </span>
           </span>
         )}
@@ -295,7 +314,10 @@ function SideCells<T>({
         data-dt-stack-hidden=""
         className="whitespace-nowrap tabular-nums text-rb-500 max-xl:p-0!"
       >
-        <span className="max-xl:hidden">{held.length > 0 && value}</span>
+        <span className={`max-xl:hidden ${oldPrice ? "flex items-center gap-1.5" : ""}`}>
+          {held.length > 0 && value}
+          {held.length > 0 && oldPrice}
+        </span>
       </DataTableCell>
     </>
   );

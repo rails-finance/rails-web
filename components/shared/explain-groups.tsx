@@ -1,7 +1,6 @@
 // The Explanation pane's grouped bullets (rails-ops
 // standards/explanation-copy-charter.md, "Brief bullets"): a two-or-three-word
-// heading over short bullets, one fact each, figures first. Anything past one
-// phone screen goes behind an `<ExplainMore>` disclosure.
+// heading over short bullets, one fact each, figures first.
 
 import type { ReactNode } from "react";
 import { INK } from "@/lib/shared/ui-grammar";
@@ -63,21 +62,6 @@ export function ExplainSub({ children, ...rest }: { children: ReactNode } & Reco
       </span>
       <span className="min-w-0">{children}</span>
     </li>
-  );
-}
-
-/** The second disclosure: what does not fit in one phone screen. */
-export function ExplainMore({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <details className="group mt-3" data-explain-more="">
-      <summary className="cursor-pointer list-none text-xs font-semibold text-rb-500 hover:text-foreground [&::-webkit-details-marker]:hidden">
-        <span className="inline-block transition-transform group-open:rotate-90" aria-hidden>
-          ›
-        </span>{" "}
-        {title}
-      </summary>
-      <div className={`mt-1.5 space-y-1.5 text-xs leading-relaxed ${INK.body}`}>{children}</div>
-    </details>
   );
 }
 

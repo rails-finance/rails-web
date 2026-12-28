@@ -1,79 +1,71 @@
-// The Lifetime flows panel's Explanation lines and "?" for a PWN loan
+// The Lifetime flows panel's text and "?" for a PWN loan
 // (lib/pwn/flows.ts; rails-ops reference/lifetime-flows-scrubber.md, "PWN").
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import type { PwnFlowFacts } from "@/lib/pwn/flows";
-import { aprText } from "@/lib/pwn/economics";
-import { formatNumber } from "@/lib/utils/format";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { TokenFlowsBullets } from "@/components/shared/flows-text";
+import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
+import { formatDate } from "@/lib/date";
+import { loanDeadlineAt } from "@/lib/pwn/economics";
+import { PWN, type PwnFlowFacts } from "@/lib/pwn/flows";
+import type { TokenSide } from "@/lib/shared/flow-sums";
 
 const DOCS = "https://docs.pwn.xyz";
 
 export interface PwnFlowsNoteProps {
   facts: PwnFlowFacts | null;
-  collSymbol: string;
-  /** "#58", where the collateral is one NFT or bundle. */
-  collLabel: string | null;
-  creditSymbol: string;
-  apr: number | null;
-  /** Which party the viewed wallet is, where it is one. */
-  role: "lender" | "borrower" | null;
+  view: PwnPositionView;
 }
 
-export function PwnFlowsNote({ facts, collSymbol, collLabel, creditSymbol, apr, role }: PwnFlowsNoteProps): ReactNode {
-  const f = facts;
-  const coll = collLabel ? `${collSymbol} ${collLabel}` : collSymbol;
+/** The debt's lines. The collateral moves once in and once out, whole, which
+ *  the overview's summary says. */
+export const pwnDebtSide = (accrues: boolean) =>
+  ({
+    into: [
+      [PWN.principal, "paid the borrower {}"],
+      [PWN.interest, accrues ? "charged {} of interest" : "charged {} of fixed interest"],
+    ],
+    out: [
+      [PWN.repaid, "{} repaid"],
+      [PWN.cleared, "{} cleared by the lender's claim"],
+    ],
+    word: "owed",
+    grows: accrues,
+  }) as const satisfies Pick<TokenSide, "into" | "out" | "word" | "grows">;
+
+export function PwnFlowsNote({ facts: f, view: v }: PwnFlowsNoteProps): ReactNode {
+  const due = loanDeadlineAt(v);
+  const moves = v.extensionCount ?? 0;
+  // v1.1 lets only the LOAN note's holder extend; that is the lender where the
+  // wallet that made the loan sent every extension.
+  const byLender = !!v.extensionsBy?.length && v.extensionsBy.every((a) => a === v.lender);
+  const repaidAt = v.repaidAt ?? null;
   return (
-    <div className="space-y-2" data-pwn-flows-note="" data-anatomy="F14">
-      <p>
-        The bars are the loan&apos;s two sides: the collateral the borrower locked ({coll}) and the debt the borrower
-        owes the lender.
-        {role === "lender"
-          ? " This wallet is the lender: the debt is what it is owed."
-          : role === "borrower"
-            ? " This wallet is the borrower: the debt is what it owes."
-            : ""}{" "}
-        PWN has no price oracle, so nothing states what the {collSymbol} is worth in {creditSymbol}: the collateral bar
-        is in {collSymbol} and the debt bar in {creditSymbol}, each on its own scale. The line draws each side on its
-        own scale too.
-      </p>
-      <p>
-        Only three rows move a token: the creation locks the collateral and pays out the principal, and the loan ends
-        with a repayment (the collateral goes back to the borrower) or, after the deadline, the lender&apos;s claim on
-        the collateral in place of the repayment (Claimed by the lender, Cleared by the default claim). Extensions, the
-        LOAN note&apos;s mint and burn, and the note holder&apos;s collection of a repayment move nothing on either
-        side.
-      </p>
-      {f && !f.accrues && (
-        <p>
-          Interest (dashed) is fixed in the terms: the repay total less the principal
-          {f.interest > 0 ? `, ${formatNumber(f.interest)} ${creditSymbol}` : ""}. The contract asks for the whole total
-          whenever the borrower repays, so it is owed from the creation and the debt stays flat until the loan ends.
-        </p>
+    <ul className="space-y-2" data-pwn-flows-note="" data-anatomy="F14">
+      {f && (
+        <TokenFlowsBullets
+          sums={f.sums}
+          sides={[{ ...pwnDebtSide(f.accrues), symbol: v.credit?.symbol ?? "the credit token", now: f.owedNow }]}
+          lifetimeMarked={false}
+          subject="this loan"
+        />
       )}
-      {f && f.accrues && (
-        <p>
-          Interest (dashed) accrues by the minute at the terms&apos; rate{apr != null ? ` (${aprText(apr)})` : ""}: the
-          principal × the rate × the whole minutes since the creation, as the contract sums it, so each figure is exact
-          to the token&apos;s base unit. The line grows by that sum to the end of each day. A repayment is refused once
-          the deadline passes, so the debt stops growing there.
-          {f.interest > 0 ? ` The rows booked ${formatNumber(f.interest)} ${creditSymbol} of it.` : ""}
-          {f.pendingInterest > 0
-            ? ` ${formatNumber(f.pendingInterest)} ${creditSymbol} has built up since the creation with no row recording it; at today it is on the Interest line.`
-            : ""}
-        </p>
+      {f?.lapsed && f.accrues && <ExplainBullet>Interest stopped at the deadline.</ExplainBullet>}
+      {moves > 0 && (
+        <ExplainBullet>
+          {byLender ? "The lender" : "The holder of the loan's NFT"} moved the deadline later
+          {moves === 1 ? "" : moves === 2 ? " twice" : ` ${moves.toLocaleString("en-US")} times`}, and the interest
+          terms did not change.
+        </ExplainBullet>
       )}
-      {f?.lapsed && (
-        <p>
-          The deadline has passed with no repayment and no claim. Nothing is written when a deadline passes, so the
-          collateral is still in escrow and the debt stands at what was owed at the deadline until the lender claims.
-        </p>
+      {v.status === "repaid" && repaidAt != null && due != null && repaidAt > due && (
+        <ExplainBullet>
+          It was repaid after its deadline of {formatDate(due)}, which the contract refuses without an extension, so an
+          extension is missing from this record.
+        </ExplainBullet>
       )}
-      <p>
-        PWN is not in the shared daily price store and needs no price here: between events each side stays in its token,
-        the debt growing only where the terms accrue.
-      </p>
-    </div>
+    </ul>
   );
 }
 
@@ -100,7 +92,15 @@ export function pwnFlowsContent(): LearnMoreContent {
       },
       {
         bold: "Default",
-        text: "a repayment is refused once the deadline passes; the lender may then claim the collateral in place of the repayment. Nothing is written until the claim.",
+        text: "a repayment is refused once the deadline passes, and interest stops there; the lender may then claim the collateral in place of the repayment. Nothing is written until the claim.",
+      },
+      {
+        bold: "The loan's NFT",
+        text: "the lender's claim on the loan is an NFT with the loan's number. The lender can transfer it while the loan runs, and the repayment or the collateral goes to whoever holds it. Its holder can extend the deadline.",
+      },
+      {
+        bold: "No price oracle",
+        text: "nothing in PWN states what the collateral is worth in the credit token, so each side is counted in its token and drawn on its own scale.",
       },
     ],
     links: [{ label: "PWN docs", url: DOCS }],

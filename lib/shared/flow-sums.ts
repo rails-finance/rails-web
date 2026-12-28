@@ -2,6 +2,7 @@
 // that states them (components/shared/flows-text.tsx), and the words of each
 // line in a sentence.
 
+import type { Provenance } from "@/components/shared/provenance";
 import type { CTokenReplayed } from "./ctoken-flows";
 import { legEvents, type FlowSide, type FlowTimeline } from "./flows-timeline";
 import { shownPrice, shownUsd } from "./shown-usd";
@@ -29,6 +30,39 @@ export function ctokenSums(replayed: readonly Pick<CTokenReplayed, "price" | "le
     for (const { bucket, amount } of legs)
       sums[bucket] = price > 0 ? (sums[bucket] ?? 0) + shownUsd(amount, shownPrice(price)) : (sums[bucket] ?? null);
   return sums;
+}
+
+/** Each line's tokens, from a family's replay: one token to a line. */
+export function tokenSums(replayed: readonly { legs: readonly { bucket: string; amount: number }[] }[]): FlowSums {
+  const sums: Record<string, number> = {};
+  for (const { legs } of replayed) for (const { bucket, amount } of legs) sums[bucket] = (sums[bucket] ?? 0) + amount;
+  return sums;
+}
+
+/** What is held and owed now, in each side's token, by the live read; null for
+ *  one it did not state. `supply` is a lender's, beside a borrower's
+ *  collateral. */
+export interface TokensNow {
+  collateral: number | null;
+  supply: number | null;
+  debt: number | null;
+}
+
+/** Null while an open position's live read is not in. */
+export function tokensNow(
+  open: boolean,
+  live: { coll?: number; supply?: number; debt?: number } | null,
+  last: { coll: number; supply?: number; debt: number },
+): TokensNow | null {
+  if (!open) return { collateral: 0, supply: 0, debt: 0 };
+  if (!live) return null;
+  // A side the read leaves out is not read, unless the last event left none.
+  const now = (v: number | undefined, was: number | undefined) => v ?? (was ? null : 0);
+  return {
+    collateral: now(live.coll, last.coll),
+    supply: now(live.supply, last.supply),
+    debt: now(live.debt, last.debt),
+  };
 }
 
 /** What each side is worth now, by the bars; null where today's balance or a
@@ -66,6 +100,50 @@ export function restOf(
   return held - total(into) + total(out);
 }
 
+/** One token's lines, each with its words, and what is held of it now. */
+export interface TokenSide {
+  symbol: string;
+  into: readonly FlowPhrase[];
+  out: readonly FlowPhrase[];
+  /** Undefined or null: not in hand, so nothing closes the sum. */
+  now: number | null | undefined;
+  /** Follows the amount held: "supplied", "owed". */
+  word: string;
+  /** The balance grows between events. */
+  grows: boolean;
+  /** What takes from the balance between events, where one thing does: "a fall
+   *  in the pool's rate". */
+  falls?: string;
+  /** What adds to a balance that earns nothing, where one thing does. */
+  rises?: string;
+  /** A line's amount with something of its own to trace: its receipt. */
+  receipts?: Readonly<Record<string, Provenance>>;
+}
+
+/** Under this share of a side's largest amount, a gap is rounding. */
+const ROUNDING = 5e-4;
+/** And under this one, what is held is dust a close left. */
+const DUST = 1e-6;
+
+/** What the tokens now come to over what moved: later interest where the
+ *  balance grows, what takes from it where one thing does, else unexplained. `none` where they agree, and where the side
+ *  is closed. */
+export function tokenRest(
+  sums: FlowSums,
+  { into, out, now, grows, falls, rises }: TokenSide,
+): { kind: "none" | "interest" | "rise" | "fall" | "unexplained"; amount: number; open: boolean } | null {
+  if (now == null) return null;
+  const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
+  const [i, o] = [total(into), total(out)];
+  const amount = now - i + o;
+  const most = Math.max(i, o, now);
+  const near = most * ROUNDING;
+  const open = now > most * DUST;
+  if (Math.abs(amount) <= near) return { kind: "none", amount: 0, open };
+  const kind = !open ? "unexplained" : amount > 0 ? (grows ? "interest" : rises && "rise") : falls && "fall";
+  return { kind: kind || "unexplained", amount, open };
+}
+
 /** How many of the lines' amounts have no price, interest aside. */
 export const unpricedFlows = ({ days }: Pick<FlowTimeline, "days">): number =>
   days.reduce(
@@ -77,7 +155,7 @@ export const unpricedFlows = ({ days }: Pick<FlowTimeline, "days">): number =>
   );
 
 /** A line's bucket and its words: "{}" is the amount, and words in brackets
- *  open the note on interest between events. */
+ *  open a note, the one on interest between events unless "|" names another. */
 export type FlowPhrase = readonly [bucket: string, words: string];
 
 /** Each side's lines in the order the sentence names them. */
@@ -86,4 +164,11 @@ export interface FlowPhrases {
   collOut: readonly FlowPhrase[];
   debtIn: readonly FlowPhrase[];
   debtOut: readonly FlowPhrase[];
+  /** The collateral earns nothing, so a price move alone closes its sum. */
+  collIdle?: true;
+  /** No line states the interest, so the price moves close each sum with it. */
+  interestInRest?: true;
+  /** What the debt grows by, for a debt counted at a fixed price, which no
+   *  price move closes: "stability fees". */
+  debtGrows?: string;
 }

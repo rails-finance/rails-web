@@ -18,6 +18,7 @@ import { useUniReadAfter } from "@/components/protocol/uniswap/read-after";
 import { UniswapEventCard } from "@/components/protocol/uniswap/uniswap-event-card";
 import { UniswapFirstView } from "@/components/protocol/uniswap/uniswap-first-view";
 import { uniswapExplanation } from "@/components/protocol/uniswap/uniswap-flows-explanation";
+import { uniswapFlowsContent } from "@/lib/uniswap/learn-more";
 import { uniswapTable } from "@/components/protocol/uniswap/uniswap-readout";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { positionExports } from "@/lib/shared/position-exports";
@@ -27,7 +28,7 @@ import { uniExplorer } from "@/lib/uniswap/deployments";
 import { uniActivity, uniMoved, uniswapExplorer } from "@/lib/uniswap/explorer";
 import { uniFlows } from "@/lib/uniswap/flow-timeline";
 import { poolPosition } from "@/lib/uniswap/position";
-import { uniHistory } from "@/lib/uniswap/position-events";
+import { exportCut, uniHistory } from "@/lib/uniswap/position-events";
 import type { UniPositionRead } from "@/lib/uniswap/types";
 import { CARD_WORDS, isClosed, positionNumber, versionLabel } from "@/lib/uniswap/words";
 
@@ -55,6 +56,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
   const after = useUniReadAfter(events, flows.timeline.unit?.scale ?? 0, c);
   const focus = useFlowFocusValue(useFlowFocusRoot(flows.focus), flows.timeline, "done");
 
+  const cut = exportCut(r);
   const closed = isClosed(p);
   const noun = POSITION_NOUN[session];
   const market = marketPair(p.base.symbol, p.quote.symbol);
@@ -88,6 +90,8 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
           tl,
           csvFilename: `${session}-position-${p.id}.csv`,
           moved: (e) => uniMoved(byId.get(e.id)!, p),
+          adds: (e) => byId.get(e.id)!.kind === "increase",
+          uncounted: cut == null ? null : { said: cut },
           tables: () => thenNowMarkdown(uniswapTable(c), "no figure"),
         }),
       }}
@@ -100,7 +104,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
     tl,
     closed,
     liveWindow: { none: "A Uniswap position has no rate-change cooldown.", standard: "S106" },
-    loadOlder: { none: "The answer holds every event of the position.", standard: "S109" },
+    loadOlder: { none: "The answer holds every event of the position that was read.", standard: "S109" },
     persistKeyPrefix: `${session}:${p.id}`,
     eventPage: (slot) => uniswapExplorer.eventPage({ ...slot, e: byId.get(slot.event.id)!, p }),
     emptyLabel: "This position has no event.",
@@ -133,18 +137,20 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
               showStamp={false}
             />
           }
-          overview={<UniswapFirstView c={c} events={events} menu={menu} />}
+          overview={<UniswapFirstView c={c} history={history} menu={menu} />}
           notice={null}
-          focus={focus}
+          focus={history.undrawn ? null : focus}
           map={{ none: "Not a lending or CDP explorer, so no rail map.", standard: "S280" }}
           activity={{ off: "The pool's changes have no tab yet.", standard: "S87" }}
           flows={{
             read: "done",
-            timeline: flows.timeline,
+            timeline: history.undrawn ? null : flows.timeline,
+            undrawn: history.undrawn ?? undefined,
             over: () => undefined,
             after,
-            explanation: uniswapExplanation(c, events),
-            learnMore: null,
+            explanation: uniswapExplanation(c, history),
+            inText: "all",
+            learnMore: uniswapFlowsContent(p),
             againstHolding: { off: "The overview states the position against its deposits.", standard: "S86" },
           }}
           around={null}

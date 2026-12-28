@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { Check, Copy, Loader2 } from "lucide-react";
 import { writeLater } from "@/lib/shared/clipboard";
 import { proseText } from "@/lib/shared/drawn-words";
+import { lacks, shortLine, type Lack } from "@/lib/shared/unread-parts";
 
 const WORDS = {
   copy: "Copy text",
@@ -25,22 +26,6 @@ const SAID_MS = 2000;
 const WAIT_MS = 15_000;
 const LOOK_MS = 100;
 
-/** A part the prose still lacks: all of the text under More, some of it, or a
- *  line of the summary (a family's note whose read failed). */
-interface Lack {
-  read: string;
-  of: "more" | "some" | "note";
-}
-
-function lacks(prose: HTMLElement): Lack[] {
-  return [...prose.querySelectorAll("[data-standing-read],[data-flows-out]")].map((el) => {
-    const standing = el.getAttribute("data-standing-read");
-    return standing != null
-      ? { read: standing, of: el.closest("[data-more-pane]") ? "more" : "note" }
-      : { read: el.getAttribute("data-flows-out")!, of: "some" };
-  });
-}
-
 const reading = (prose: HTMLElement) => lacks(prose).some((l) => l.read === "reading");
 
 /** Until no read is under way in the prose, or the wait is up. */
@@ -49,16 +34,6 @@ async function readIn(prose: HTMLElement): Promise<void> {
   while (prose.isConnected && reading(prose) && Date.now() < until)
     await new Promise((done) => setTimeout(done, LOOK_MS));
 }
-
-const PART: Record<Lack["of"], string> = {
-  more: "The part under More",
-  some: "Some of this text",
-  note: "Part of the summary",
-};
-
-/** The line a short copy ends in, for each part it lacks. */
-const shortLine = ({ read, of }: Lack) =>
-  `${PART[of]} ${read === "failed" ? "couldn't be read" : "wasn't loaded"} when this was copied.`;
 
 /** "wait": words still to come keep the button's room. */
 type Shown = "yes" | "wait" | "no";
@@ -118,7 +93,7 @@ export function CopyProse({
     let short: Lack[] = [];
     const text = () => {
       short = lacks(el);
-      return [over, proseText(el), short.map(shortLine).join("\n")].filter(Boolean).join("\n\n");
+      return [over, proseText(el), short.map((l) => shortLine(l)).join("\n")].filter(Boolean).join("\n\n");
     };
     try {
       if (reading(el)) {

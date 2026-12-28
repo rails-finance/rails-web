@@ -195,7 +195,7 @@ export function IporFusionInfoPage({ chainId }: { chainId: IporFusionChainId }) 
           , each found from the creation event the factory emits. Anyone may deploy from the factory, so a vault on the
           list is not one IPOR curates. The list is a floor: a vault deployed by hand or by an earlier factory emits no
           such event, and a vault made since that block joins when the census runs again. Every figure is read from
-          chain at one block, at most five minutes old.
+          chain at one block, and re-read at most every ten minutes.
         </p>
       ),
     },

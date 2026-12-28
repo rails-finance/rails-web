@@ -4,13 +4,13 @@
 // Each family reads what Rails already reads for its vault roster, and adds at
 // most one multicall:
 //
-//   • Morpho Blue (Base, Ethereum): the MetaMorpho directory, cached five
+//   • Morpho Blue (Base, Ethereum): the MetaMorpho directory, cached ten
 //     minutes, holds every funded vault's withdraw queue (read with the
 //     illiquid test). The vaults whose queue names the market are this
 //     market's; one multicall at the head reads `market(id)` and
 //     `position(id, vault)` for each, N + 1 calls per page load, and converts
 //     the supply shares over the market's totals as Blue last settled them.
-//   • Aave V3 Core (Ethereum): the Aave vault directory, cached five minutes,
+//   • Aave V3 Core (Ethereum): the Aave vault directory, cached ten minutes,
 //     holds every static aToken and Umbrella stake with its asset, total
 //     assets, share price and, for a stake, the reserve it covers and its
 //     owner. No new chain read.

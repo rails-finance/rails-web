@@ -180,8 +180,12 @@ test("closed with the collateral reads Closed, never Liquidated", () => {
     /was closed on .+, its debt paid out of its collateral\. The most it held was/,
   );
   assert.ok(!/Liquidated/.test(text(overview.closed)));
-  assert.deepEqual(notes(overview.closed), ["close", "redemptions"]);
-  assert.match(noteText(overview.closed), /The owner paid the debt with .+ of the collateral and got .+ back\./);
+  // One life: the text under the summary has the close's amounts, and the note keeps the net.
+  assert.deepEqual(notes(overview.closed), ["redemptions"]);
+  assert.match(
+    noteText(overview.closed),
+    /Redemptions came to [−+][\d.,K]+ \w+ for its owner: the debt they cleared less/,
+  );
 });
 
 test("a reopened position's overview is its latest life's, the one before in the note", () => {
@@ -191,6 +195,8 @@ test("a reopened position's overview is its latest life's, the one before in the
     /It was emptied on .+ and opened again on .+\. The figures here start from then\./,
   );
   assert.ok(!/liquidated/.test(noteText(overview.reopened)));
+  if (notes(overview.reopened).includes("redemptions"))
+    assert.match(noteText(overview.reopened), /(Since|After) it opened again, redemptions /);
 });
 
 test("a liquidator's close reads Liquidated, and one in an earlier life is a line of the note", () => {

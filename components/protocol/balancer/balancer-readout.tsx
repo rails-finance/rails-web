@@ -12,14 +12,15 @@ import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups"
 import { ThenNowTable, thenNowMarkdown, type ThenNowWords } from "@/components/shared/then-now-table";
 import { BalancerReadStamp } from "@/components/protocol/balancer/balancer-position-card";
 import { balPosition } from "@/lib/balancer/position";
-import { lineProv, type BalReceiptContext } from "@/lib/balancer/provenance";
+import { holdingUnread, lineProv, type BalReceiptContext } from "@/lib/balancer/provenance";
 import type { BalPositionRead } from "@/lib/balancer/types";
 import { READOUT, readoutExplainer, readoutTable } from "@/lib/balancer/words";
 
 const SCOPE = "balancer-readout";
 
 /** The two columns, each figure with its receipt; `skip` leaves rows out by
- *  their label, and a group left with none. */
+ *  their label, and a group left with none. The wallet's rows are left out
+ *  where what it holds is not known. */
 export function balancerTable(c: BalReceiptContext, skip: readonly string[] = []): ThenNowWords {
   const words = readoutTable(c.p);
   return {
@@ -29,7 +30,7 @@ export function balancerTable(c: BalReceiptContext, skip: readonly string[] = []
       .map((g) => ({
         title: g.title,
         rows: g.rows
-          .filter((row) => !skip.includes(row.label))
+          .filter((row) => !skip.includes(row.label) && !(row.part === "yours" && holdingUnread(c)))
           .map((row) => ({
             ...row,
             id: `${row.part}:${row.label}`,

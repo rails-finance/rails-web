@@ -1142,13 +1142,17 @@ L5:
         text: |-
           the debt changes only when the owner borrows or repays, or a redemption or liquidation reaches the Trove.
       - bold: |-
+          Prices
+        text: |-
+          a day between events takes ETH's closing price from 19 May 2025, and before then keeps the price of the Trove's last event.
+      - bold: |-
           Debt taken on
         text: |-
           each draw adds the LUSD received plus a one-time fee, and opening adds the 200 LUSD reserve.
       - bold: |-
           Redistribution
         text: |-
-          when the Stability Pool runs short, a liquidated Trove's debt and ETH pass to the other Troves by their collateral.
+          when the Stability Pool runs short, a liquidated Trove's debt and ETH pass to other Troves by their collateral, recorded at each one's next transaction.
       - bold: |-
           Recovery Mode
         text: |-

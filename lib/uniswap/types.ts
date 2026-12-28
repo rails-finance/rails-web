@@ -174,6 +174,11 @@ export interface UniPositionRead {
    *  of the chain (Sieve), with the block the index was read through. */
   source?: "sieve";
   checkpoint?: UniCheckpoint;
+  /** Present where the chain's logs above `checkpoint` were not read. `history` is then null and
+   *  `archivedHistory` holds the events through the checkpoint, in `history`'s shape; null on V4 where an
+   *  event's amounts are not stored. */
+  tail?: { from: number; to: number; unread: "slow" | "failed" };
+  archivedHistory?: UniPositionRead["history"];
   /** V4 from Rails's index: the position's liquidity changes by salt (ModifyLiquidity), through
    *  `checkpoint`. Absent or null where the read went to the chain alone. */
   liquidityHistory?: null | {

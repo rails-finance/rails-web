@@ -1,30 +1,20 @@
 "use client";
 
-// The terms an Alchemist position runs on, at the head of the Lifetime flows
-// Explanation: how the vault's yield reaches it, the debt set aside for
-// redemptions and what clearing it would take, the redemption fee and the
-// market's liquidations.
+// What clearing the debt set aside for redemptions would take from an Alchemist
+// position now.
 
-import type { ReactNode } from "react";
 import { receipted } from "@/components/protocol/alchemix/alchemix-first-view";
-import { formatSharePrice } from "@/components/protocol/alchemix/alchemix-position-card";
-import { Prov } from "@/components/shared/provenance";
-import {
-  lineLiquidationsProv,
-  liveFigureProv,
-  sharePriceProv,
-  type AlchemixCoords,
-} from "@/lib/alchemix/event-provenance";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { liveFigureProv, type AlchemixCoords } from "@/lib/alchemix/event-provenance";
 import { ALCHEMIX_FIRST_VIEW } from "@/lib/alchemix/first-view-words";
 import { feePercent, protocolFeeNow } from "@/lib/alchemix/protocol-fee";
-import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatUnitsExact } from "@/lib/utils/format";
 import type { AlchemixLiveState } from "@/types/api/alchemix";
 
 // check:prov reads this.
 const PROV_EXEMPT =
-  "the Lifetime flows Explanation's opening lines: the panel (components/shared/lifetime-flows-panel.tsx) holds the receipts scope they draw in";
+  "the Lifetime flows Explanation's line on the earmarked debt: the panel (components/shared/lifetime-flows-panel.tsx) holds the receipts scope it draws in";
 
 const W = ALCHEMIX_FIRST_VIEW.terms;
 const NAME = "the Alchemix Explanation's terms";
@@ -42,58 +32,17 @@ export function AlchemixTerms({
   coords: AlchemixCoords;
 }) {
   const u = live.collateral.underlying;
-  const under = u?.symbol ?? "underlying";
-  const vault = live.collateral.mytAddress;
   const price = u?.sharePriceRaw ? Number(u.sharePriceRaw) / 10 ** u.decimals : null;
-  const fee = protocolFeeNow(coords.chainId, coords.lineKey);
-  const earmarked = live.earmarked && live.earmarked.formatted > 0 ? live.earmarked : null;
+  const { earmarked } = live;
+  if (!u || !price || !earmarked || !(earmarked.formatted > 0)) return null;
+  const under = u.symbol ?? "underlying";
   // The cost takes the fee in, so with no fee read there is no cost.
-  const shares = earmarked && price && fee ? (earmarked.formatted / price) * (1 + fee.bps / 10_000) : null;
-  const costUnread = earmarked != null && !!price && !fee;
-  const liquidations = live.health?.lineLiquidations ?? null;
-  const lines: ReactNode[] = [];
-  if (u && price != null)
-    lines.push(
-      fillNodes(
-        W.price,
-        {
-          vault: vault ? (
-            <a
-              href={explorerUrl(coords.chainId as ChainId, "address", vault)}
-              target="_blank"
-              rel="noopener"
-              className="link"
-            >
-              {mytSymbol}
-            </a>
-          ) : (
-            mytSymbol
-          ),
-          price: (
-            <Prov
-              info={sharePriceProv(
-                mytSymbol,
-                under,
-                u.sharePriceRaw,
-                u.decimals,
-                u.sharePriceAsOfBlock,
-                vault ?? null,
-                coords,
-              )}
-              value={String(price)}
-              symbol={under}
-            >
-              {formatSharePrice(price, u.decimals)} {under}
-            </Prov>
-          ),
-        },
-        NAME,
-      ),
-    );
-  if (earmarked)
-    lines.push(
-      fillNodes(
-        shares != null ? W.earmarkedCost : costUnread ? W.earmarkedCostUnread : W.earmarked,
+  const fee = protocolFeeNow(coords.chainId, coords.lineKey);
+  const shares = fee ? (earmarked.formatted / price) * (1 + fee.bps / 10_000) : null;
+  return (
+    <ExplainBullet data-alchemix-terms="">
+      {fillNodes(
+        shares != null ? W.earmarkedCost : W.earmarkedCostUnread,
         {
           earmarked: receipted(
             earmarked.formatted,
@@ -130,61 +79,10 @@ export function AlchemixTerms({
                   ],
                   source: { block: live.asOfBlock },
                 })
-              : costUnread
-                ? feePercent(null)
-                : null,
+              : feePercent(null),
         },
         NAME,
-      ),
-    );
-  if (!fee) lines.push(fillNodes(W.feeUnread, { fee: feePercent(null) }, NAME));
-  else if (fee.bps > 0)
-    lines.push(
-      fillNodes(
-        W.fee,
-        {
-          fee: (
-            <Prov
-              info={{
-                kind: "chain",
-                pclass: "state",
-                summary: "Redemption fee. The market's protocolFee, in hundredths of a percent.",
-                contract: { name: "Alchemist V3" },
-                via: fee.read,
-                verify: { kind: "recompute", text: "Call protocolFee() on the Alchemist" },
-              }}
-              value={String(fee.bps / 100)}
-            >
-              {feePercent(fee.bps)}
-            </Prov>
-          ),
-        },
-        NAME,
-      ),
-    );
-  if (liquidations) {
-    const n = liquidations.count;
-    lines.push(
-      fillNodes(
-        n > 0 ? W.liquidations : W.noLiquidations,
-        {
-          market: sym,
-          count: (
-            <Prov info={lineLiquidationsProv(n, liquidations.throughBlock, coords)} value={String(n)}>
-              {n === 0 ? "No position" : `${n.toLocaleString("en-US")} ${n === 1 ? "liquidation" : "liquidations"}`}
-            </Prov>
-          ),
-        },
-        NAME,
-      ),
-    );
-  }
-  if (lines.length === 0) return null;
-  return (
-    <div className="space-y-2" data-alchemix-terms="">
-      {lines.map((l, i) => (
-        <p key={i}>{l}</p>
-      ))}
-    </div>
+      )}
+    </ExplainBullet>
   );
 }

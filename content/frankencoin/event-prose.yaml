@@ -505,16 +505,6 @@ position_words:
     Each mint sets aside {share} of its amount as its reserve share.
   challenge_phases: |-
     A challenge of the declared price runs two phases of {phase} each.
-  challenge_sale: |-
-    In the first anyone can avert it by buying the challenger's stake at the declared price.
-  challenge_sale_two: |-
-    In the second the position's collateral sells at a price that falls to zero.
-  challenge_phase_v1: |-
-    The first phase ends at the position's expiry where that comes sooner.
-  expires: |-
-    It expires on {expiry}, in {days} days; then anyone may buy its collateral in a forced sale.
-  expires_v1: |-
-    It expires on {expiry}, in {days} days, and cannot mint after that.
 
 # ── Sentences more than one template says ──
 shared_sentences:

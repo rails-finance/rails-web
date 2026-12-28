@@ -46,7 +46,15 @@ export interface TroveEconomics {
 export interface TroveCollateral {
   amount: number; // Current collateral amount
   amountRaw: string; // Raw value from DB (wei)
-  valueUsd: number; // Current USD value
+  valueUsd: number; // USD value at the last event
+  /** Only where the request asked (?livePrice=1): the branch's last price the
+   *  server kept, however old, and when it was read (unix seconds). Null where
+   *  none is kept. */
+  livePriceUsd?: number | null;
+  livePriceAt?: number | null;
+  /** Set by the listing's fetch: the price was old when the page read it
+   *  (lib/liquity-v2/list-fetch.ts). */
+  livePriceOld?: boolean;
   symbol: string; // "WETH", "wstETH", or "rETH"
   peakAmount: number; // Historical peak collateral
   peakAmountRaw: string; // Peak raw value (wei)

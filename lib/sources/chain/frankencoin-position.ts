@@ -143,9 +143,11 @@ export async function loadFrankencoinPositionFromChain(positionRaw: string): Pro
 
     const collateralToken = at<string>("collateral");
     const mintedRaw = at<bigint>("minted");
+    const isClosed = at<boolean>("isClosed");
     // A position with no readable minted() and no collateral() is not a
     // Frankencoin Position clone — answer the stale stub, never invent state.
-    if (collateralToken == null || mintedRaw == null) return stub(key);
+    // One whose isClosed() did not answer is neither open nor closed.
+    if (collateralToken == null || mintedRaw == null || isClosed == null) return stub(key);
 
     const riskPremiumRes = first[FNS.length];
     const isV2 = riskPremiumRes?.status === "success";
@@ -185,7 +187,6 @@ export async function loadFrankencoinPositionFromChain(positionRaw: string): Pro
     const start = at<bigint>("start");
     const cooldown = at<bigint>("cooldown");
     const challengedAmountRaw = at<bigint>("challengedAmount");
-    const isClosed = at<boolean>("isClosed") ?? false;
     const original = at<string>("original");
     const owner = at<string>("owner");
 

@@ -102,7 +102,7 @@ test("a row past the blocks the page asks for says it was not asked for, a faile
   const said = (asked, prices) => {
     const rp = llamalendFlowReplay(llamalendFlowEvents(bare, prices, null, asked), opts);
     const t = llamalendFlowTimeline(llamalendFlowEvents(bare, prices, null, asked), opts);
-    return { why: t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why), facts: llamalendFlowFacts(rp, t) };
+    return { why: t.days.flatMap((d) => d.unsure ?? []).map((u) => u.why), facts: llamalendFlowFacts(rp) };
   };
   // Every block asked for and none answered.
   const failed = said(new Set(blocks));
@@ -361,12 +361,13 @@ test("trades that are over are stated plainly: what is still converted, or what 
   for (const name of ["stillConverted", "lost"]) assert.equal(cautions(n[name]), false, name);
 });
 
-test("the Explanation says who the interest goes to by the market's kind, and nothing where it is not known", () => {
+test("the flows' Learn more says who the interest goes to by the market's kind, and nothing where it is not known", () => {
   const n = NOTICE();
   assert.match(n.noteMint, /scrvUSD savers and veCRV lockers/);
-  assert.doesNotMatch(n.noteMint, /market&#x27;s lenders/);
-  assert.match(n.noteLend, /market&#x27;s lenders/);
-  assert.doesNotMatch(n.noteUnknown, /interest goes to/);
+  assert.doesNotMatch(n.noteMint, /market's lenders/);
+  assert.match(n.noteLend, /market's lenders/);
+  assert.doesNotMatch(n.noteUnknown, /goes to/);
+  for (const text of [n.noteMint, n.noteLend, n.noteUnknown]) assert.match(text, /raises the prices of the bands/);
 });
 
 const flat = (html) =>

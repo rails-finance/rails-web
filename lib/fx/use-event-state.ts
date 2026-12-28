@@ -7,7 +7,7 @@
 // card is opened. The position card asks once for every rebalance block, to
 // split its unexplained debt change into what rebalances cleared and the rest.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import type { FxEventState, FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import type { FxContext } from "@/lib/shared/types/event-shape";
@@ -18,8 +18,10 @@ import { isFxPoolKey } from "@/lib/fx/asset-catalog";
 export type { FxEventState, FxStateAt };
 
 const cache = new Map<string, Promise<FxEventState | null>>();
-/** The URLs whose answer is in. */
-const answered = new Set<string>();
+/** The answers that are in, by URL. */
+const answered = new Map<string, FxEventState>();
+/** The URLs whose last read failed. */
+const missed = new Set<string>();
 
 const isState = (d: unknown): d is FxEventState => d != null && typeof d === "object" && "reads" in d;
 
@@ -46,8 +48,13 @@ function load(url: string): Promise<FxEventState | null> {
   if (!p) {
     p = fetchState(url);
     p.then((v) => {
-      if (v == null) cache.delete(url);
-      else answered.add(url);
+      if (v == null) {
+        cache.delete(url);
+        missed.add(url);
+      } else {
+        answered.set(url, v);
+        missed.delete(url);
+      }
     });
     cache.set(url, p);
   }
@@ -57,10 +64,6 @@ function load(url: string): Promise<FxEventState | null> {
 /** Whether a row's read has answered. */
 export const isFxEventStateHeld = (ctx: FxContext, blockNumber: number, txHash: string): boolean =>
   answered.has(fxEventStateUrl(ctx, blockNumber, txHash) ?? "");
-
-function useStateAt(url: string | null): FxEventState | null {
-  return useStateAtRead(url).value;
-}
 
 /** The read and whether it has answered (a miss answers null). */
 function useStateAtRead(url: string | null): { value: FxEventState | null; settled: boolean } {
@@ -88,6 +91,44 @@ function useStateAtRead(url: string | null): { value: FxEventState | null; settl
   return { value: state.value, settled: true };
 }
 
+/** A row's read as a card holds it: `settled` once it has answered, a miss as null. */
+export interface FxHeldRead {
+  value: Pick<FxEventState, "reads" | "fees" | "expenseRatio"> | null;
+  settled: boolean;
+  /** The balances came with another read, without the row's own fees. */
+  partial?: boolean;
+}
+
+/** The position's balances at a block and the one before, from any read of it that is in. */
+function heldElsewhere(ctx: FxContext, blockNumber: number): Record<string, FxStateAt> | null {
+  const of = `/api/chain/fx/event-state?${new URLSearchParams({ pool: ctx.pool, id: ctx.positionId })}&`;
+  for (const [url, { reads }] of answered)
+    if (url.startsWith(of) && reads[blockNumber] && reads[blockNumber - 1]) return reads;
+  return null;
+}
+
+/** What the page holds of a row's read, asked at the press of an export: its card's answer, else the
+ *  page's read of the pool's events (`pageReads`) or of the position over its events, else not settled. It asks for nothing. */
+export function useFxHeldReads(
+  pageReads: Record<string, FxStateAt> | null,
+): (ctx: FxContext, blockNumber: number, txHash: string) => FxHeldRead {
+  const fixture = useFxFixtureReads();
+  return useCallback(
+    (ctx, blockNumber, txHash) => {
+      const url = fxEventStateUrl(ctx, blockNumber, txHash);
+      if (!url) return { value: null, settled: true };
+      if (fixture) return { value: { reads: fixture.reads }, settled: true };
+      const own = answered.get(url);
+      if (own) return { value: own, settled: true };
+      if (pageReads?.[blockNumber] && pageReads[blockNumber - 1]) return { value: { reads: pageReads }, settled: true };
+      const reads = heldElsewhere(ctx, blockNumber);
+      if (reads) return { value: { reads }, settled: true, partial: true };
+      return { value: null, settled: missed.has(url) };
+    },
+    [fixture, pageReads],
+  );
+}
+
 /** The read's URL for one row, or null where the row states nothing about the
  *  position's amounts (an ownership handover). Operates also ask for the fee
  *  the transaction's caller paid. */
@@ -100,13 +141,8 @@ export function fxEventStateUrl(ctx: FxContext, blockNumber?: number, txHash?: s
   return `/api/chain/fx/event-state?${q.toString()}`;
 }
 
-/** One row's before/after read; null while loading or after a miss, and the
- *  card then draws what the event states. */
-export function useFxEventState(ctx: FxContext, blockNumber?: number, txHash?: string): FxEventState | null {
-  return useStateAt(fxEventStateUrl(ctx, blockNumber, txHash));
-}
-
-/** The same read, with whether it has answered. */
+/** One row's before/after read, with whether it has answered; null while
+ *  loading or after a miss, and the card then draws what the event states. */
 export function useFxEventStateRead(
   ctx: FxContext,
   blockNumber?: number,

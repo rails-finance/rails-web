@@ -15,8 +15,6 @@ import { PwnEventCard } from "@/components/protocol/pwn/pwn-event-card";
 import { PwnFlowsNote, pwnFlowsContent } from "@/components/protocol/pwn/pwn-flows-note";
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import type { usePwnFlows } from "@/hooks/usePwnFlows";
-import { shortTokenId } from "@/lib/pwn/asset-catalog";
-import { isAccruing } from "@/lib/pwn/economics";
 import { flowCellProv } from "@/lib/pwn/event-provenance";
 import { pwnExplorer } from "@/lib/pwn/explorer";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
@@ -72,24 +70,13 @@ export interface PwnPositionPageProps extends Pick<PositionTimeline, "tl" | "clo
   wallet: string;
   heading: ReactNode;
   overview: ReactNode;
-  /** The loan in words, over the note on its flows. */
-  explanation: ReactNode;
   /** Null until the loan's row is read. */
   view: PwnPositionView | null;
   events: PwnEvent[];
   flows: Flows;
 }
 
-export function PwnPositionPage({
-  wallet,
-  heading,
-  overview,
-  explanation,
-  view,
-  events,
-  flows,
-  ...served
-}: PwnPositionPageProps) {
+export function PwnPositionPage({ wallet, heading, overview, view, events, flows, ...served }: PwnPositionPageProps) {
   const after = usePwnReadAfter(flows);
   const siblings = useMemo(() => groupEventsByTx(events), [events]);
   // Each loan's creation: the deadline its repayment or claim stands under.
@@ -129,7 +116,6 @@ export function PwnPositionPage({
       ) : null,
   };
   const over: PositionFlows["over"] = () => undefined;
-  const c = view?.collateral;
   return (
     <PositionPage
       heading={heading}
@@ -147,19 +133,8 @@ export function PwnPositionPage({
               timeline: flows.timeline,
               over,
               after,
-              explanation: (
-                <div className="space-y-2 text-sm text-rb-500">
-                  {explanation}
-                  <PwnFlowsNote
-                    facts={flows.facts}
-                    collSymbol={c?.symbol ?? "the collateral"}
-                    collLabel={c?.tokenId != null && c.category !== "ERC20" ? `#${shortTokenId(c.tokenId)}` : null}
-                    creditSymbol={view.credit?.symbol ?? "the credit token"}
-                    apr={isAccruing(view) ? view.accruingInterestApr : null}
-                    role={wallet === view.lender ? "lender" : wallet === view.borrower ? "borrower" : null}
-                  />
-                </div>
-              ),
+              explanation: <PwnFlowsNote facts={flows.facts} view={view} />,
+              inText: "all",
               learnMore: pwnFlowsContent(),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

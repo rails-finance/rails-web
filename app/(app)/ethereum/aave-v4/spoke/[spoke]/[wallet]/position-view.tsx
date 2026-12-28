@@ -156,6 +156,7 @@ export default function AaveV4PositionView({
         events: p.positionEvents,
         csvFilename: `${SESSION}-${spokeSlug}-${wallet.slice(0, 10)}-activity.csv`,
         fetchAllEvents: !historyComplete ? p.fetchAllHistory : undefined,
+        page: p.exportPage,
       })
     : null;
   return (

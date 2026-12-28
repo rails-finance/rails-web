@@ -762,15 +762,12 @@ try {
     `hasLoan ${inbandLive.hasLoan}, chainStale ${inbandLive.chainStale}, outcome "${inbandOutcome}"`,
   );
   check("inband: opening row prices its first band at 83,966.3", firstBand.test(openText));
+  // How band prices move and who the interest goes to is in Learn more
+  // (scripts/test/llamalend-position-page.test.mjs).
   check(
-    "inband: the position today in full says band prices rise with interest",
-    /Band prices rise with the market's interest/.test(flowsText),
+    "inband: the text counts what soft liquidation received",
+    /In soft liquidation it received [\d.,]+[KM]? crvUSD for the collateral sold/.test(flowsText),
   );
-  check(
-    "inband: flows put the converted balance on the collateral bar",
-    /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(flowsText),
-  );
-  check("inband: mint market line in the position today in full", /This is a mint market/.test(flowsText));
   check("inband: opening row reads Opened loan", /Opened loan/.test(openText));
   await p2.close();
 

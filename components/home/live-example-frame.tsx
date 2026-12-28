@@ -101,6 +101,8 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         still
         trove={trove}
         currentPrice={price}
+        heldPrice={price}
+        nowRead={liveState && price ? "known" : "unread"}
         shutdown={null}
         surplusClaimed={false}
         surplusState={null}

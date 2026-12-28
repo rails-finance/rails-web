@@ -9,7 +9,7 @@ import { isFxEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shap
 import { eventTitleWords, kindTitle, type EventTitle } from "@/lib/shared/event-title";
 import { fxT1Caption, fxT1Words } from "@/lib/fx/head-words";
 import { fxExplainerTeaser } from "@/lib/fx/explainer-clauses";
-import { firstSentenceText } from "@/lib/fx/sentence-text";
+import { firstSentenceText } from "@/lib/shared/sentence-words";
 import type { FxCoords } from "@/lib/fx/event-provenance";
 import { FX_POOLS, isFxPoolKey, type FxPoolKey } from "@/lib/fx/asset-catalog";
 
@@ -91,5 +91,5 @@ export const fxExplorer: ExplorerAdapter<FxEventPageInput> = {
     eventId: event.id,
     description: fxEventPageDescription(pool, positionId, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

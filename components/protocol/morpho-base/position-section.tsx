@@ -201,6 +201,8 @@ export function MorphoBasePositionSection({
     lltv: pos.lltv,
     open: morphoViewFromSweep(pos, wallet, chain).status === "open",
     live: flowLive,
+    // The page draws this section once its live read is in or has failed.
+    liveSettled: true,
     risk: morphoRisk(live),
   });
 
@@ -347,12 +349,7 @@ export function MorphoBasePositionSection({
             read={flows.read}
             explanation={
               <div className="space-y-2 text-sm text-rb-500">
-                <MorphoFlowsNote
-                  facts={flows.facts}
-                  loanSymbol={pos.loanSymbol}
-                  collSymbol={pos.collateralSymbol}
-                  name={deployment.name}
-                />
+                <MorphoFlowsNote facts={flows.facts} loanSymbol={pos.loanSymbol} collSymbol={pos.collateralSymbol} />
               </div>
             }
             learnMore={morphoFlowsContent(deployment.name)}

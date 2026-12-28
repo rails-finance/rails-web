@@ -18,7 +18,7 @@ import { ownerPaidGas } from "@/components/shared/event-price-row";
 import { externalActor } from "@/lib/shared/external-actor";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { useMoonwellCoords, useMoonwellDeployment } from "@/lib/moonwell/deployment-context";
-import { moonwellT1Caption, moonwellTransferOutLead, useMoonwellHeadSpec } from "./moonwell-event-header";
+import { moonwellEventCaption, useMoonwellHeadSpec } from "./moonwell-event-header";
 import { useMoonwellCells } from "./moonwell-event-detail";
 import { useMoonwellSheet } from "./moonwell-event-sheet";
 import {
@@ -182,13 +182,7 @@ export function MoonwellEventCard({ event, isLast, eventNumber }: MoonwellEventC
     },
     spine,
     head,
-    caption: page
-      ? event.actionLabel
-      : moonwellT1Caption(
-          ctx,
-          event.actionLabel,
-          kind === "transfer_out" ? moonwellTransferOutLead(ctx, event.wallet, coords.mtoken, symbol) : undefined,
-        ),
+    caption: page ? event.actionLabel : moonwellEventCaption(event, coords.mtoken, symbol),
     // A transfer received: the sender acted (ui-jobs 304).
     actor: { by: extBy ?? undefined, byOwner: kind === "transfer_in" ? false : undefined },
     cells,

@@ -107,9 +107,6 @@ export const EVENT_WORDS = {
     past_cap: "The BPT this event moved is older than one read of this wallet returns.",
     unmatched: "Rails could not match one amount of BPT to this event.",
   },
-  /** The exports' words for a wallet whose older transfers were not read. */
-  exportCut:
-    "This list is cut short: it holds every add and remove, and the newest of the wallet's other BPT moves. The older moves were not read. The numbers count the events listed and are not places in the whole history.",
   noSharesShort: { above_reach: "not recorded yet", past_cap: "not read", unmatched: "not matched" },
   heldUnknown: "The BPT held after this event is not known.",
   unmatched: (kind: "minted" | "burned") =>
@@ -130,6 +127,14 @@ export const EVENT_WORDS = {
   },
   valuePast: "The BPT rate is read at this wallet's 40 newest event blocks, and this event is older.",
   valueAbove: "The BPT rate at this event is not in Rails's record yet.",
+};
+
+/** BPT that moved past the index's reach (`BalUnplaced`), said around its amount. */
+export const UNPLACED = {
+  record: (throughBlock: number) =>
+    `Rails's record of this wallet's BPT moves ends at block ${throughBlock.toLocaleString("en-US")}.`,
+  some: "Some of its BPT",
+  left: "left the wallet after that, staked or sent on, and where it went is not read yet.",
 };
 
 /** The shared position page's overview and Explanation. */
@@ -162,6 +167,10 @@ export const OVERVIEW = {
   whileHeldTip:
     "How much the BPT rate, the pool's value per BPT, changed from this wallet's first event with a reading to its last. In a weighted pool it leaves out price moves between the tokens.",
   neverWord: "Never held",
+  unreadWord: "Not read",
+  unread: (where: string) => `How much BPT of ${where} this wallet holds is not read yet.`,
+  /** After what a wallet that holds none sent away. */
+  sentOn: "BPT another contract holds for this wallet, such as a staking service, is not counted here.",
   withdraw: "It can be withdrawn for its part of each token the pool holds, and swaps change that mix.",
   paused: "The pool is paused, so nothing can be added or withdrawn until it reopens.",
   recovery: "The pool is in recovery mode, where BPT can still be withdrawn for its part of each token.",
@@ -306,14 +315,15 @@ const rose = (x: number) => {
 
 /** The card's (i): this position's holdings, the pool's value per share
  *  against when the wallet held its shares, and its adds and removes
- *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History). */
-export function cardExplainer(p: BalPosition): ExplainGroupWords[] {
+ *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History).
+ *  `unread`: what it holds is not known, so holding none is not said. */
+export function cardExplainer(p: BalPosition, unread = false): ExplainGroupWords[] {
   const held = p.now.shares > 0;
   const yielding = rateTokens(p);
   const holdings = [
     held
       ? `This wallet holds ${num(p.now.shares)} BPT, ${share(p.now.share)} of the pool.`
-      : "This wallet holds no BPT of this pool now.",
+      : !unread && "This wallet holds no BPT of this pool now.",
     held &&
       // A paused pool outside recovery mode pays nothing out until it reopens.
       `${p.paused && !p.recoveryMode ? "Its share comes to" : "It could withdraw"} about ${

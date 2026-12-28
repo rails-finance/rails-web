@@ -5,7 +5,7 @@
 // browser reads the contract's getters at head for an open position and the rest
 // of a long history. A fixture makes no read.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 
 interface Timeline<Row, Position> {
@@ -76,18 +76,31 @@ export function usePoolReads<Row, Position extends { status: "open" | "closed" }
   const [lifeRows, setLifeRows] = useState<Row[] | null>(null);
   const [days, setDays] = useState<Day[] | null>(null);
   const [lifeRead, setLifeRead] = useState<FlowsRead>("reading");
+  // One read under way at a time; one that failed can be made again.
+  const life = useRef<Promise<Row[]> | null>(null);
+  const readLife = useCallback(() => {
+    life.current ??= reader.timeline("asc", wholeRead).then(
+      (d) => {
+        setLifeRows(d.rows);
+        setLifeRead("done");
+        return d.rows;
+      },
+      (e) => {
+        life.current = null;
+        throw e;
+      },
+    );
+    return life.current;
+  }, [reader, wholeRead]);
   useEffect(() => {
     if (fixture || firstRows == null || firstWhole) return;
     let live = true;
-    const read =
-      total > wholeRead
-        ? reader.days().then((d) => live && setDays(d.days))
-        : reader.timeline("asc", wholeRead).then((d) => live && setLifeRows(d.rows));
+    const read = total > wholeRead ? reader.days().then((d) => live && setDays(d.days)) : readLife();
     read.then(() => live && setLifeRead("done")).catch(() => live && setLifeRead("failed"));
     return () => {
       live = false;
     };
-  }, [fixture, firstRows, firstWhole, total, wholeRead, reader]);
+  }, [fixture, firstRows, firstWhole, total, wholeRead, reader, readLife]);
   /** Every event, oldest first; null while the page holds only the newest. */
   const whole = useMemo(
     () => (firstWhole && firstRows ? [...firstRows].reverse() : lifeRows),
@@ -106,6 +119,10 @@ export function usePoolReads<Row, Position extends { status: "open" | "closed" }
     chain,
     chainPending,
     whole,
+    /** Every row, from the read the page makes for its flows: waits for it, or
+     *  makes it again after a failure. Null where the page holds them all, or
+     *  there are too many to read at once. */
+    readWhole: fixture == null && whole == null && total <= wholeRead ? readLife : null,
     days,
     /** The events the timeline lists, oldest first. */
     listed,

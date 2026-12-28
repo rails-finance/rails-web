@@ -360,12 +360,24 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
         text: "a one-time borrowing fee taken when debt is drawn, equivalent to about 7 days of average interest.",
       },
       {
+        bold: "Prices",
+        text: "what moved is valued at the branch's price at its event, and a day between events at the branch's price at that day's close. The change in price since each event closes the collateral's sum.",
+      },
+      ...(opts.isBatched
+        ? [
+            {
+              bold: "Management fee",
+              text: "the delegate's fee accrues with the interest. Between two events the two are split by their yearly rates.",
+            },
+          ]
+        : []),
+      {
         bold: "Lifetime flows",
         text: "the towers decompose everything that ever moved through the trove: deposited, withdrawn, borrowed, repaid, redeemed, liquidated.",
       },
       {
         bold: "Redemption outcome",
-        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's own price; the second reprices the same collateral at the latest block's price. A rise in the collateral since makes the second figure larger, a fall makes it smaller.",
+        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's own price; the second reprices the same collateral at the latest block's price. Above zero, the redemptions cleared more debt than the collateral was worth; a rise in the collateral since makes the second figure smaller. Neither counts the redemption fee, which stays with the trove as collateral.",
       },
       {
         bold: "Liquidation reserve",
@@ -415,6 +427,10 @@ export function aaveV4EconomicsContent(
     },
   ];
   if (has.bars) {
+    details.push({
+      bold: "Prices",
+      text: "what moved is valued at its on-chain price at its event's block, and what is held at the latest block's. The change in price since each event, with the interest, is the difference between the two.",
+    });
     details.push({
       bold: "Bars",
       text: "the collateral and the debt on one dollar axis at the day the cursor stands on, over the last active days of the position's life.",

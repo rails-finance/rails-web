@@ -335,7 +335,7 @@ const vaultGapProv_ = (c: MorphoVaultCoords, lost: VaultGapLost): Provenance => 
 // the CENSUS count (a sweep of the two factories' creation events, a floor);
 // per row three STATE reads (`name()`, `totalAssets()`, `curator()`/`owner()`);
 // and DERIVED counts over those reads (how many vaults an asset group holds,
-// how many hold nothing). The directory is cached for five minutes and prints
+// how many hold nothing). The directory is cached for ten minutes and prints
 // the block it describes, which every receipt below also names.
 
 /** How many vaults the directory lists — the census roster's size, and what it

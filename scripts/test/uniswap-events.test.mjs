@@ -24,7 +24,8 @@ export async function resolve(spec, ctx, next) {
 }`;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { eventsPlaced, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
+const { formatDate } = await import("../../lib/date.ts");
+const { eventsPlaced, exportCut, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
 const { uniFlows } = await import("../../lib/uniswap/flow-timeline.ts");
 const { uniEventLabel } = await import("../../lib/uniswap/event-label.ts");
 const { poolPosition } = await import("../../lib/uniswap/position.ts");
@@ -49,6 +50,34 @@ test("an answer without its events' times, places or history keeps the page it h
   e.txHash = e.v4.txHash;
   delete e.v4;
   assert.equal(eventsPlaced(v4), false);
+});
+
+test("with the newest blocks not read, the index's events are drawn, and a chart that they fall short of is not", () => {
+  const whole = load("sample");
+  const tail = { from: whole.head.block - 9, to: whole.head.block, unread: "slow" };
+  const r = { ...whole, history: null, archivedHistory: whole.history, tail };
+  assert.equal(eventsPlaced(r), true);
+  const got = uniHistory(r);
+  assert.deepEqual(got.events, uniHistory(whole).events);
+  assert.match(got.tail, new RegExp(`after block ${(tail.from - 1).toLocaleString("en-US")}\\.`));
+  assert.equal(
+    got.through,
+    `Through ${formatDate(whole.head.time - 120)}, block ${(tail.from - 1).toLocaleString("en-US")}`,
+  );
+  // Within two minutes of midnight the block's day is not sure.
+  const midnight = { ...r, head: { ...r.head, time: 1_790_035_200 + 130 } };
+  assert.match(uniHistory(midnight).through, /^Through block [\d,]+$/);
+  assert.equal(uniHistory(whole).through, null);
+  assert.match(exportCut(r), /^This list ends at block [\d,]+\. The position's events after it were not read\.$/);
+  assert.equal(exportCut(whole), null);
+  assert.equal(got.undrawn, null, "they add up to the liquidity at the page's block");
+  assert.equal(poolPosition(r).sinceDeposit, null, "no figure against deposits");
+  const short = structuredClone(r);
+  short.archivedHistory.increase.pop();
+  assert.equal(uniHistory(short).undrawn, uniHistory(short).tail);
+  // A whole history says neither, and an answer with the tail unread and no events keeps the page it had.
+  assert.deepEqual([uniHistory(whole).tail, uniHistory(whole).undrawn], [null, null]);
+  assert.equal(eventsPlaced({ ...r, archivedHistory: null }), false);
 });
 
 test("V3: a collection's fees are what it paid less what was withdrawn before it", () => {

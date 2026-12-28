@@ -51,7 +51,7 @@
 // since the last census shows after the next run, and the stamp says so. The
 // chain read below is the fallback, only where the route does not answer.
 //
-// NOT CACHED. The directory's five-minute cache is right for a reading every
+// NOT CACHED. The directory's ten-minute cache is right for a reading every
 // visitor shares; this one is about one address.
 
 import { parseAbi, type ContractFunctionParameters } from "viem";

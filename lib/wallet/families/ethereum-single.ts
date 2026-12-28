@@ -483,7 +483,7 @@ export const liquityV2: FamilyModule = {
           card: { kind: "liquity-v2", row: t, prices },
           collateralUsd,
           debtUsd: t.debt.current,
-          usdSource: "Liquity V2 price feed, debt in BOLD",
+          usdSource: "a price worked out from Chainlink's feeds, debt in BOLD",
           usdOwnOracle: collateralUsd != null,
           buffer: cr != null && mcr != null ? 1 - mcr / cr : undefined,
           riskFigure:

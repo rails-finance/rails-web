@@ -23,7 +23,7 @@
 // strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
@@ -96,6 +96,10 @@ import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { readExportPage } from "@/lib/shared/export-page";
+import { numbersOfRows } from "@/lib/shared/timeline-folder";
+import { tellAaveV3Event } from "@/lib/aave-v3/export-events";
+import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
 import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
@@ -596,11 +600,46 @@ export default function AaveV3PositionDetail({
     [market],
   );
 
+  const loadedHistory = { events: aaveEvents, folders: servedFolders };
+  const unlisted =
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          loadedHistory,
+          cardView.priceByAddress,
+        );
+  // The timeline's numbers, whichever stretch of it is drawn.
+  const numbers =
+    list?.placed.numbers ??
+    numbersOfRows(
+      servedRows ?? timelineEvents.map((event) => ({ kind: "event" as const, event })),
+      (opening?.totalEvents ?? 0) + 1,
+    );
   // The export shapes: the card's ⋮.
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
+  const exportScope = markdownHistoryScope(historyWindow, aaveEvents, servedFolders);
+  const exportPage = () =>
+    readExportPage(
+      {
+        sortedEvents: aaveEvents,
+        eventNumberOf: (e) => numbers.get(e.id) ?? 0,
+        drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+        missing: emodeChangesMissing(read.switchesRead),
+      },
+      tellAaveV3Event({
+        market,
+        neighbours: read.neighbours,
+        sharedBlocks: read.sharedBlocks,
+        readBefore: read.readBefore,
+        unlisted: unseenDebtOf(unlisted),
+      }),
+    );
   const exports = view
     ? aaveV3Exports({
+        page: exportPage,
         configLog,
         wallet,
         marketName: MARKET_NAME[market] ?? "Core",
@@ -620,7 +659,7 @@ export default function AaveV3PositionDetail({
           params: { wallet, market },
           totalEvents: preloadTotal,
         },
-        history: markdownHistoryScope(historyWindow, aaveEvents, servedFolders),
+        history: exportScope,
         scopeNote: exportScopeNote(historyWindow, aaveEvents, "this wallet's whole history", servedFolders),
       })
     : null;
@@ -649,16 +688,6 @@ export default function AaveV3PositionDetail({
       showStamp={false}
     />
   );
-  const loadedHistory = { events: aaveEvents, folders: servedFolders };
-  const unlisted =
-    cardView == null
-      ? []
-      : aaveFamilyUnlistedDebts(
-          chain && !chain.chainStale ? chain : null,
-          cardView.borrows,
-          loadedHistory,
-          cardView.priceByAddress,
-        );
   const overview = cardView && (
     <AaveV3FirstView
       card={{

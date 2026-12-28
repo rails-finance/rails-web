@@ -15,7 +15,7 @@
 // A ZERO AND AN ABSENCE STAY APART: `totalAssets` zero is an empty vault, a
 // reading; null is a call that did not answer.
 //
-// CACHED FOR FIVE MINUTES PER CHAIN, WITH THE BLOCK STATED; a failed read is
+// CACHED FOR TEN MINUTES PER CHAIN, WITH THE BLOCK STATED; a failed read is
 // never cached. The Yearn roster's loader keeps the same contract.
 
 import { unstable_cache } from "next/cache";
@@ -42,7 +42,7 @@ const PER = 4;
  *  further, so the count is a fact about the code. */
 const DIRECTORY_REQUESTS: Record<IporFusionChainId, number> = { 1: 3, 42161: 4, 8453: 4 };
 
-export const IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS = 300;
+export const IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -185,7 +185,7 @@ const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory
 });
 
 /** Every censused IPOR Fusion vault on `chainId` at one pinned block, cached
- *  five minutes; a failed read is returned stale and not cached. */
+ *  ten minutes; a failed read is returned stale and not cached. */
 export async function loadIporFusionVaultDirectory(
   chainId: IporFusionChainId,
 ): Promise<IporFusionVaultDirectoryResponse> {

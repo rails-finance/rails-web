@@ -84,7 +84,10 @@ import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
+import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import { troveExports } from "@/components/trove/TroveExportMenu";
+import { troveExportEvents, troveExportUnread } from "@/lib/liquity/trove-export-events";
+import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -199,6 +202,8 @@ export default function TroveView({
   const [liveState, setLiveState] = useState<TroveStateData | undefined>(undefined);
   // The live state's answer names no block: the card states the chain head and when it arrived (ui-jobs 512).
   const [liveRead, setLiveRead] = useState<PositionRead | null>(null);
+  // That read ended without the Trove's state.
+  const [liveFailed, setLiveFailed] = useState(false);
   useReportPositionRead(liveRead);
   const [prices, setPrices] = useState<OraclePricesData | undefined>(initialPrices ?? undefined);
 
@@ -244,6 +249,7 @@ export default function TroveView({
       // Reset second-wave chain state when switching source so a stale
       // rails-server reading never lingers under chain-sourced summary data.
       setLiveState(undefined);
+      setLiveFailed(false);
 
       // The rails-server index is the sole serving path. Oracle price is shared
       // (already chain-rooted) and best-effort.
@@ -322,12 +328,14 @@ export default function TroveView({
         if (stateResponse.success && stateResponse.data) {
           setLiveState(stateResponse.data);
           setLiveRead({ kind: "latest", block: null, at: Math.floor(Date.now() / 1000) });
-        }
+        } else setLiveFailed(true);
       } else {
+        setLiveFailed(true);
         console.error("Failed to fetch blockchain state");
       }
     } catch (err) {
       console.error("Error parsing blockchain state:", err);
+      setLiveFailed(true);
     }
   };
 
@@ -486,11 +494,13 @@ export default function TroveView({
   });
   // A retry of that read, from the timeline's cut-page notice.
   const [flowRetry, setFlowRetry] = useState(0);
+  /** That read, for the CSV: its rows, or null where it failed. */
+  const flowRead = useRef<Promise<WholeHistoryFetch | null> | null>(null);
   useEffect(() => {
     if (totalEvents == null) return;
     let cancelled = false;
     setFlowHistory({ events: null, read: "reading", capped: null });
-    (async () => {
+    flowRead.current = (async () => {
       const seen = new Map<string, BaseActivityEvent>();
       try {
         for (let offset = 0; offset < FLOW_HISTORY_PAGES * 1_000; offset += 1_000) {
@@ -498,13 +508,15 @@ export default function TroveView({
           for (const e of page.events ?? []) seen.set(e.id, e);
           if (!page.pagination?.hasMore) {
             if (!cancelled) setFlowHistory({ events: [...seen.values()], read: "done", capped: null });
-            return;
+            return { events: [...seen.values()], missing: 0 };
           }
         }
         if (!cancelled) setFlowHistory({ events: null, read: "failed", capped: [...seen.values()] });
+        return { events: [...seen.values()], missing: Math.max(1, totalEvents - seen.size) };
       } catch (err) {
         console.warn("Lifetime flows history not read:", err);
         if (!cancelled) setFlowHistory({ events: null, read: "failed", capped: null });
+        return null;
       }
     })();
     return () => {
@@ -540,6 +552,18 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
+  // The CSV waits for that read, and holds the rows the timeline draws of it: the
+  // Trove's events and the claim. One that failed is read again for the next press.
+  const wholeHistory = async (): Promise<WholeHistoryFetch> => {
+    const got = await flowRead.current;
+    if (got) {
+      const rows: BaseActivityEvent[] = got.events.filter(isLiquityEvent);
+      if (claimEvent) rows.push(claimEvent);
+      return { ...got, events: rows.sort(compareEventsInOrder) };
+    }
+    setFlowRetry((n) => n + 1);
+    throw new Error("The Trove's whole history was not read");
+  };
   // The "Against holding" line's inputs (components/trove/use-trove-against-holding.ts):
   // ownership over the whole history, and BOLD's head price where the page
   // reads one; a fixture page reads none, so BOLD stands at its face. Kept
@@ -882,8 +906,33 @@ export default function TroveView({
           debtInFront: troveData.isZombie ? null : queue.debtInFront,
           trovesAhead: queue.trovesAhead,
           events: tl.sortedEvents,
+          fetchAllEvents: totalEvents == null ? undefined : wholeHistory,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
           reading: queue.loading,
+          page: () => {
+            const drawn = document.querySelector("[data-first-view-stack]");
+            const { origin, pathname } = window.location;
+            return {
+              url: `${origin}${pathname}`,
+              overview: overviewMarkdown(drawn) ?? [],
+              more: moreMarkdown(drawn),
+              notes: overviewNotes(drawn),
+              totalEvents: tl.sortedEvents.length + tl.olderCount,
+              numberOf: tl.eventNumberOf,
+              told: troveExportEvents(
+                tl.sortedEvents,
+                tl.eventNumberOf,
+                {
+                  model: flowFocus.model,
+                  events: flowFocus.events,
+                  currentPrice: collateralPrice,
+                  shutdownAt: troveMeta.shutdownAt,
+                },
+                surplusState,
+              ),
+              unread: troveExportUnread(tl.sortedEvents, surplusState, flowFocus.read === "done"),
+            };
+          },
         }),
       }}
       identityText={identityText}
@@ -929,10 +978,20 @@ export default function TroveView({
     );
   }
 
+  // A fixture's state after its last event stands in for the live read.
+  const nowRead =
+    !flowOpen || ((liveState ?? fixtureState) && flowPrice)
+      ? "known"
+      : liveState || fixture || liveFailed
+        ? "unread"
+        : "out";
+
   return (
     <LiquityV2PositionPage
       trove={troveData}
       currentPrice={collateralPrice}
+      heldPrice={flowPrice}
+      nowRead={nowRead}
       shutdown={shutdown}
       surplusClaimed={flowSurplusClaimed}
       surplusState={surplusState}

@@ -9,14 +9,18 @@ import {
   compoundV2PositionToMarkdown,
   type CompoundV2PositionMarkdownArgs,
 } from "@/lib/compound-v2/position-to-markdown";
+import type { ExportPage } from "@/lib/shared/export-page";
 
 export function compoundV2Exports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
   queued,
+  page,
   ...markdownArgs
-}: Omit<CompoundV2PositionMarkdownArgs, "generatedAt"> & {
+}: Omit<CompoundV2PositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
   /** Loads the wallet's whole history for the CSV, on a page that drew a
@@ -32,7 +36,7 @@ export function compoundV2Exports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => compoundV2PositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () => compoundV2PositionToMarkdown({ ...markdownArgs, page: page(), generatedAt: new Date() }),
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

@@ -8,7 +8,7 @@
 //
 // IT IS A PAGE, not a drawer: a Multicall3 wave over the whole catalogue is a
 // reading a reader chooses to open, and a surface a reader chooses is a surface
-// a reader can link to. The loader caches for five minutes and never caches a
+// a reader can link to. The loader caches for ten minutes and never caches a
 // failure.
 //
 // TWO LANES MEET HERE. The rows' Total assets and Share price are the chain

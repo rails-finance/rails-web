@@ -305,30 +305,41 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
   // order makes the below-minimum set a prefix, so a prefix scan would give the
   // same answer today — but it would be an answer that depends on the ordering
   // being right, which is the thing this page is claiming rather than assuming.
-  const belowMinimum = data.queue.filter((e) => e.liquidatable).length;
+  // Null where a Trove's ratio, or the list, did not answer.
+  const unread = data.queueDebtTotal == null;
+  const belowMinimum =
+    unread || data.queue.some((e) => e.liquidatable == null) ? null : data.queue.filter((e) => e.liquidatable).length;
 
   return (
     <div className="rounded-xl bg-raised px-4 py-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-foreground">The queue right now</span>
         <span className="text-[11px] tabular-nums text-rb-500">
-          <Prov info={stampServerRead(queueOrderProv(), readBy)}>
-            {data.queue.length} {data.queue.length === 1 ? "trove" : "troves"}
-          </Prov>
+          {unread ? (
+            "not read"
+          ) : (
+            <Prov info={stampServerRead(queueOrderProv(), readBy)}>
+              {data.queue.length} {data.queue.length === 1 ? "trove" : "troves"}
+            </Prov>
+          )}
         </span>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
         <Stat label={`${DEBT_SYMBOL} in the queue`}>
-          <Prov
-            {...readReceipt(
-              stampServerRead(queueDebtTotalProv(), readBy),
-              data.queueDebtTotal,
-              data.exact?.queueDebtTotal,
-            )}
-          >
-            <AmountText value={data.queueDebtTotal} format="compact" /> {DEBT_SYMBOL}
-          </Prov>
+          {data.queueDebtTotal == null ? (
+            "—"
+          ) : (
+            <Prov
+              {...readReceipt(
+                stampServerRead(queueDebtTotalProv(), readBy),
+                data.queueDebtTotal,
+                data.exact?.queueDebtTotal,
+              )}
+            >
+              <AmountText value={data.queueDebtTotal} format="compact" /> {DEBT_SYMBOL}
+            </Prov>
+          )}
         </Stat>
         <Stat label="First in line">
           {front?.icr != null ? (
@@ -340,12 +351,16 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           )}
         </Stat>
         <Stat label="Below the minimum">
-          <Prov info={stampServerRead(queueBelowMinimumProv(), readBy)}>
-            {/* The contract's own comparison, stated as the fact it is — and
-                stated even at zero, because "none" is the answer a reader came
-                for. A dash here would mean the read didn't happen. */}
-            <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{belowMinimum}</span>
-          </Prov>
+          {/* The contract's own comparison, stated as the fact it is — and
+              stated even at zero, because "none" is the answer a reader came
+              for. A dash here means the read didn't happen. */}
+          {belowMinimum == null ? (
+            "—"
+          ) : (
+            <Prov info={stampServerRead(queueBelowMinimumProv(), readBy)}>
+              <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{belowMinimum}</span>
+            </Prov>
+          )}
         </Stat>
       </div>
 
@@ -353,13 +368,15 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           both what the minimum is and what falling under it does. */}
       {data.queue.length > 0 && (
         <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
-          {belowMinimum === 0
-            ? `No Trove in the queue is below the ${ratio(data.mcr)} minimum, so none is liquidatable at this price.`
-            : `${belowMinimum} ${belowMinimum === 1 ? "Trove sits" : "Troves sit"} below the ${ratio(data.mcr)} minimum and ${belowMinimum === 1 ? "is" : "are"} liquidatable now, by anyone.`}
+          {belowMinimum == null
+            ? `Not every Trove's ratio answered on this read, so how many are below the ${ratio(data.mcr)} minimum is not known.`
+            : belowMinimum === 0
+              ? `No Trove in the queue is below the ${ratio(data.mcr)} minimum, so none is liquidatable at this price.`
+              : `${belowMinimum} ${belowMinimum === 1 ? "Trove sits" : "Troves sit"} below the ${ratio(data.mcr)} minimum and ${belowMinimum === 1 ? "is" : "are"} liquidatable now, by anyone.`}
         </p>
       )}
 
-      {data.queue.length === 0 ? (
+      {unread ? (
         <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
           The sorted list didn&rsquo;t answer on this read, so the queue is withheld rather than estimated.
         </p>

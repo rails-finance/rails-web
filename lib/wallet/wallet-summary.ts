@@ -32,6 +32,8 @@ export interface WalletSummary {
   address: string;
   /** `<chain>/<family>` → the protocol's counts. */
   protocols: Record<string, WalletSummaryProtocol>;
+  /** True where a listing read did not answer: positions may be missing. */
+  partial?: boolean;
   /** When this browser read it, ms since the epoch. */
   readAt: number;
 }
@@ -62,7 +64,7 @@ function fromCounts(c: WalletCounts, readAt: number): WalletSummary {
       ...(held.length === 1 && held[0].href ? { href: held[0].href } : {}),
     };
   }
-  return { address: c.address, protocols, readAt };
+  return { address: c.address, protocols, readAt, ...(c.partial ? { partial: true } : {}) };
 }
 
 function readAll(): Record<string, WalletSummary> {
@@ -108,7 +110,7 @@ export function readWalletSummary(address: string): Promise<WalletSummary> {
         if (!r.ok || !c || c.error) throw new Error(c?.error ?? `summary answered ${r.status}`);
         const summary = fromCounts(c, Date.now());
         // Part of the wallet (a listing read did not answer) is not kept.
-        if (!c.partial) keep(summary);
+        if (!summary.partial) keep(summary);
         return summary;
       })
       .finally(() => inFlight.delete(key));

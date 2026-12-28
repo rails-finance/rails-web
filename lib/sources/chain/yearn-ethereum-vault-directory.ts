@@ -38,7 +38,7 @@
 //   • a vault whose `isEndorsed()` did not answer — `endorsed: null`, which is
 //     not `false`: an unread badge is no badge and no claim either way.
 //
-// CACHED FOR FIVE MINUTES, WITH THE BLOCK STATED, and a failed read is never
+// CACHED FOR TEN MINUTES, WITH THE BLOCK STATED, and a failed read is never
 // cached — the same contract the Base roster's loader keeps.
 
 import { unstable_cache } from "next/cache";
@@ -72,10 +72,10 @@ const REGISTRY_ABI = parseAbi(["function isEndorsed(address) view returns (bool)
  *  count is a fact about the code. */
 const DIRECTORY_REQUESTS = 5;
 
-/** How long a roster reading is served before it is re-read: five minutes. The
+/** How long a roster reading is served before it is re-read: ten minutes. The
  *  page states the block it was read at, so a cached reading is never passed off
  *  as the head. */
-export const YEARN_DIRECTORY_REVALIDATE_SECONDS = 300;
+export const YEARN_DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -243,7 +243,7 @@ async function readDirectory(): Promise<YearnVaultDirectoryResponse> {
 }
 
 /** Is any row's `totalAssets` a real figure? A stale reading must not be cached
- *  for five minutes — the next request should try the chain again. */
+ *  for ten minutes — the next request should try the chain again. */
 const isReadable = (d: YearnVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
@@ -258,7 +258,7 @@ const cachedDirectory = unstable_cache(sharedRead, ["yearn-ethereum-vault-direct
 
 /**
  * Every catalogued Yearn V3 vault on Ethereum at one pinned block, cached for
- * five minutes. A failed read is returned stale and NOT cached —
+ * ten minutes. A failed read is returned stale and NOT cached —
  * `unstable_cache` would otherwise serve the failure for the whole window — so a
  * reader after a blip gets a fresh attempt.
  */

@@ -127,7 +127,8 @@ const fmtAbs = (h?: string): string => formatNumber(Math.abs(Number(h)));
 
 /** A transfer's other side, named as the header names it: the account number,
  *  with the wallet only when it is not the page's own. `counterparty` on a
- *  transfer leg is the other account's owner, which is usually this wallet. */
+ *  transfer leg is the other account's owner, which is usually this wallet.
+ *  A sentence calls it, so its words can be read without drawing it. */
 export function OtherAccount({ ctx, owner }: { ctx: DolomiteContext; owner?: string }) {
   if (ctx.counterpartyAccountNumber == null)
     return ctx.counterparty ? (
@@ -423,7 +424,7 @@ function dolomiteEventSlotsBase(
         happened: [
           clause(
             <>
-              Received {moved()} from <OtherAccount ctx={ctx} owner={coords.owner} />.
+              Received {moved()} from {OtherAccount({ ctx, owner: coords.owner })}.
             </>,
           ),
         ],
@@ -449,7 +450,7 @@ function dolomiteEventSlotsBase(
         happened: [
           clause(
             <>
-              Sent {moved()} to <OtherAccount ctx={ctx} owner={coords.owner} />.
+              Sent {moved()} to {OtherAccount({ ctx, owner: coords.owner })}.
             </>,
           ),
         ],

@@ -9,11 +9,7 @@ import type { ReactNode } from "react";
 import type { useMorphoFlows } from "@/hooks/useMorphoFlows";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card";
 import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";
 import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
@@ -24,7 +20,7 @@ import { MORPHO_FOLDER_REGISTER, MORPHO_LIQUIDATION_RUNS } from "@/lib/morpho/ti
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 
-export interface MorphoPositionPageProps extends LendingPageServed {
+export interface MorphoPositionPageProps extends TextPageServed {
   /** `<marketId>-<user>`, as it appears in the URL. */
   positionId: string;
   /** The market and its tokens; null where the index holds no row. */
@@ -43,6 +39,7 @@ export function MorphoPositionPage({
   events,
   folders,
   flows,
+  liveOut,
   ...page
 }: MorphoPositionPageProps) {
   const { market: marketId, user } = splitMorphoPositionId(positionId);
@@ -63,17 +60,15 @@ export function MorphoPositionPage({
               ...flows,
               after,
               explanation: (
-                <FlowsText>
-                  <MorphoFlowsNote
-                    facts={flows.facts}
-                    loanSymbol={market.loanSymbol}
-                    collSymbol={market.collateralSymbol}
-                    name="Morpho Blue"
-                    again={flows.again}
-                    nearOnly
-                  />
-                </FlowsText>
+                <MorphoFlowsNote
+                  facts={flows.facts}
+                  loanSymbol={market.loanSymbol}
+                  collSymbol={market.collateralSymbol}
+                  again={flows.again}
+                />
               ),
+              inText: "all",
+              liveOut,
               learnMore: morphoFlowsContent("Morpho Blue"),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

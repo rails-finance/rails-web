@@ -43,6 +43,7 @@
 
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, PwnContext } from "@/lib/shared/types/event-shape";
 import { isPwnEvent } from "@/lib/shared/types/event-shape";
@@ -557,6 +558,10 @@ export function pwnFocusEvents(rp: PwnFlowReplay): PwnFocusEvent[] {
 
 /** What the Explanation counts. */
 export interface PwnFlowFacts {
+  /** Each line's tokens over the life. */
+  sums: FlowSums;
+  /** What the loan owes now, in the credit token. */
+  owedNow: number;
   accrues: boolean;
   /** Interest over the life, in the credit token: booked on rows, and built
    *  since the last row (an open loan). */
@@ -576,6 +581,8 @@ export function pwnFlowFacts(rp: PwnFlowReplay, now: number): PwnFlowFacts {
   const r = rp.replayed;
   const sum = (k: string) => r.reduce((a, x) => a + legOf(x, k), 0);
   return {
+    sums: tokenSums(r),
+    owedNow: rp.owedNow,
     accrues: pwnAccrues(rp.loan),
     interest: sum(PWN.interest),
     pendingInterest: rp.pendingInterest,
