@@ -25,6 +25,8 @@ register("data:text/javascript," + encodeURIComponent(hook));
 
 const { pendleFlows } = await import("../../lib/pendle/flow-timeline.ts");
 const { PENDLE_FIXTURE_NAMES } = await import("../../lib/pendle/position-page-fixture.ts");
+const { pendleActivities } = await import("../../lib/pendle/explorer.ts");
+const { compareWithinBlock } = await import("../../lib/shared/event-order.ts");
 const { eventLabel, eventId } = await import("../../lib/pendle/event-label.ts");
 
 const load = (name) =>
@@ -99,4 +101,23 @@ test("every sample's events have a name and an address of their own", () => {
     assert.equal(new Set(rows.map(eventId)).size, rows.length);
     for (const r of rows) assert.ok(eventLabel(r));
   }
+});
+
+test("two router events of one block keep the order they happened in", () => {
+  const { rows } = flowsOf(load("sample"));
+  const first = rows[0];
+  // One transaction's two events, then another transaction of the block.
+  const block = [
+    { ...first, logIndex: 48 },
+    { ...first, logIndex: 112 },
+    { ...first, txHash: `0x${"ab".repeat(32)}`, logIndex: 7 },
+  ];
+  // As the timeline sorts what it is given (hooks/useTimelineEvents.ts).
+  const sorted = [...pendleActivities(block, "0x1")].sort(
+    (a, b) => a.timestamp - b.timestamp || compareWithinBlock(a, b),
+  );
+  assert.deepEqual(
+    sorted.map((e) => e.id),
+    block.map(eventId),
+  );
 });

@@ -344,10 +344,7 @@ export function PendleFirstView({
   const toClaim = rewards.length > 0 || BigInt(p.ytInterest.sy ?? "0") > BigInt(0);
   const summary = closed ? (
     <>
-      This wallet holds no PT, YT or LP in {inMarket}
-      {p.ytInterest.sy == null
-        ? ", and has no rewards to claim there. Its unclaimed yield was not read."
-        : ", and has no yield or rewards to claim there."}{" "}
+      This wallet holds no PT, YT or LP in {inMarket}, and has no yield or rewards to claim there.{" "}
       {expired ? "The market matured on" : "The market matures on"} {maturityDate(t.expiry)}.
     </>
   ) : (
@@ -363,6 +360,7 @@ export function PendleFirstView({
           Its {names(unread, "and")} {unread.length === 1 ? "balance was" : "balances were"} not read.
         </>
       )}
+      {p.ytInterest.sy == null && <> Its unclaimed yield was not read.</>}
     </>
   );
 
@@ -397,7 +395,7 @@ export function PendleFirstView({
     outcome: closed
       ? {
           label: "Status",
-          tip: `This wallet holds no PT, YT or LP in the market and has no ${p.ytInterest.sy == null ? "rewards" : "yield or rewards"} to claim at this block.`,
+          tip: `This wallet holds no PT, YT or LP in the market and has no yield or rewards to claim at this block.`,
           word: "Closed",
           date: last ? <>Last router event {formatDate(last.timestamp)}</> : null,
           tone: "muted",

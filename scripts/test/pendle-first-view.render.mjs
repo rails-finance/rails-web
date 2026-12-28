@@ -49,8 +49,12 @@ process.stdout.write(
       p.tokens.expiry = 1830000000;
     }),
     closedNoDecimals: draw("closed", noDecimals),
+    closedFlowsUnread: draw("closed", (p) => {
+      p.flows.asset = null;
+    }),
     closedInterestUnread: draw("closed", (p) => {
       p.ytInterest = { sy: null, asset: null };
+      p.value.asset = { ...p.value.asset, interest: null, total: null };
     }),
   }),
 );

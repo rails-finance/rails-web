@@ -28,6 +28,11 @@ export function pendleActivity(row: PendleTimelineRow, wallet: string): BaseActi
   };
 }
 
+/** The rows as the timeline takes them, oldest first as the server sends them:
+ *  their ids do not order two events of one block, so the order given does. */
+export const pendleActivities = (rows: readonly PendleTimelineRow[], wallet: string): BaseActivityEvent[] =>
+  rows.map((row) => pendleActivity(row, wallet));
+
 /** The verb and the first two amounts, as the card's head states them. */
 export function pendleEventTitle(
   row: PendleTimelineRow,

@@ -41,11 +41,19 @@ test("a position with an unread balance is not closed", () => {
     rewards: { yt: [], lp: [] },
   });
   assert.equal(positionClosed(p("0")), true);
-  assert.equal(positionClosed(p("0", null)), true);
+  assert.equal(positionClosed(p("0", null)), false);
   assert.equal(positionClosed(p(null)), false);
   assert.equal(positionClosed(p("0", "1")), false);
+  // Yield stays claimable once the YT is sold, so an unread one keeps it open.
+  has("closedInterestUnread", "This wallet holds no PT, YT or LP in");
   has("closedInterestUnread", "Its unclaimed yield was not read.");
+  assert.match(got.closedInterestUnread, /or its rate\. not read Maturity.*fee on YT yield\. not read Unclaimed rewards/);
+  lacks("closedInterestUnread", "Closed");
   lacks("closedInterestUnread", "no yield");
+});
+
+test("totals that were not worked out are not read, on a position left", () => {
+  assert.match(got.closedFlowsUnread, /not in it\. not read Paid in.*not in it\. not read Status/);
 });
 
 test("an amount whose decimals were not read says so, and is no 0", () => {
