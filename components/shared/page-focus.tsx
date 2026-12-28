@@ -6,10 +6,16 @@
 //
 // Chrome scrolls to a part before it says the part has the focus, so that
 // scroll is by the mark before. When the mark changes, the page goes back to
-// where it stood and is scrolled again only if the part is out of view.
+// where it stood and is scrolled again only if the part is out of view. It is
+// left alone where nothing scrolled and no Tab or arrow key moved the focus: a
+// press, or a focus given with `preventScroll`. While the page is scrolling
+// already, it waits for the end of that.
 
 import { useEffect } from "react";
 import { markPage } from "@/lib/shared/page-marks";
+
+/** How long after its last scroll the page counts as still. */
+const STILL_MS = 100;
 
 const HEADER = "[data-site-header], [data-profile-frame], [data-stack-row]";
 
@@ -37,8 +43,10 @@ export function PageFocus() {
     let el: Element | null = null;
     let release: (() => void) | undefined;
     let stood = window.scrollY;
-    let pressed = false;
+    let scrolledAt = -Infinity;
+    let byKey = false;
     let frame = 0;
+    let wait = 0;
     // A part taken out of the page while it has the focus says nothing in Safari.
     const gone = new MutationObserver(() => {
       if (!el?.isConnected) mark(null, null);
@@ -59,11 +67,18 @@ export function PageFocus() {
       mark(to, target);
       if (to === was) return;
       const moved = window.scrollY !== stood;
-      if (moved) window.scrollTo({ top: stood, behavior: "instant" });
-      // A press moves the focus with no scroll.
-      else if (pressed) return;
-      // By the next frame Safari, which says so first, has scrolled by the mark.
+      if (!moved && !byKey) return;
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
+      const settle = () => {
+        if (document.activeElement !== target) return;
+        const left = scrolledAt + STILL_MS - performance.now();
+        if (left > 0) wait = window.setTimeout(settle, left);
+        else bringIntoView(target);
+      };
+      if (performance.now() - scrolledAt < STILL_MS) return settle();
+      if (moved) window.scrollTo({ top: stood, behavior: "instant" });
+      // By the next frame Safari, which says so first, has scrolled by the mark.
       frame = requestAnimationFrame(() => bringIntoView(target));
     };
     const onOut = (e: FocusEvent) => {
@@ -73,24 +88,23 @@ export function PageFocus() {
     };
     const onScroll = () => {
       stood = window.scrollY;
+      scrolledAt = performance.now();
     };
-    const onPress = () => {
-      pressed = true;
-    };
-    const onKey = () => {
-      pressed = false;
+    // Only while the key's own work runs, which is when it moves the focus.
+    const onKey = (e: KeyboardEvent) => {
+      byKey = e.key === "Tab" || e.key.startsWith("Arrow");
+      if (byKey) window.setTimeout(() => (byKey = false));
     };
     document.addEventListener("focusin", onIn);
     document.addEventListener("focusout", onOut);
     window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("pointerdown", onPress, true);
     document.addEventListener("keydown", onKey, true);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
       document.removeEventListener("focusin", onIn);
       document.removeEventListener("focusout", onOut);
       window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("keydown", onKey, true);
       mark(null, null);
       gone.disconnect();
