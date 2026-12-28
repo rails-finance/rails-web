@@ -2599,7 +2599,6 @@ function ChainTruthTimelineBody({
     return () => obs.disconnect();
   }, [hasMore, events]);
 
-  const windowed = hasMore ? rows.slice(0, windowSize) : rows;
   const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
   // Each drawn row stamps its moment as `data-row-at`; the hairline between
@@ -2636,19 +2635,18 @@ function ChainTruthTimelineBody({
   const hiddenAbove = (rowIdx: number): boolean => {
     if (rowIdx === 0) return false;
     if (placed?.filterKey != null) {
-      const [above, below] = [windowed[rowIdx - 1], windowed[rowIdx]];
+      const [above, below] = [rows[rowIdx - 1], rows[rowIdx]];
       const lowest = (above.kind === "folder" && above.members?.[0]?.ordinal) || numbersOf(above).lo;
       const highest = (below.kind === "folder" && below.members?.at(-1)?.ordinal) || numbersOf(below).hi;
       return lowest > highest + 1;
     }
     if (!tl.isFiltered) return false;
-    const lo = rowSpan(windowed[rowIdx]).top;
-    const hi = rowSpan(windowed[rowIdx - 1]).bottom;
+    const lo = rowSpan(rows[rowIdx]).top;
+    const hi = rowSpan(rows[rowIdx - 1]).bottom;
     return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
   };
   const opensDay = (rowIdx: number): boolean =>
-    dayMarks &&
-    (rowIdx === 0 || utcDay(rowSpan(windowed[rowIdx - 1]).bottom) !== utcDay(rowSpan(windowed[rowIdx]).top));
+    dayMarks && (rowIdx === 0 || utcDay(rowSpan(rows[rowIdx - 1]).bottom) !== utcDay(rowSpan(rows[rowIdx]).top));
   const markFor = (ts: number, id: string): ReactNode => <FlowDayMark ts={ts} flash={flashId === id} />;
   /** The newest of a run's members (the first on a tie). */
   const newestOf = (list: BaseActivityEvent[]): number =>
@@ -2811,9 +2809,10 @@ function ChainTruthTimelineBody({
       (n, r) => n + (r.kind === "event" ? 1 : r.kind === "run" ? r.events.length : (r.matched ?? r.folder.count)),
       0,
     );
-  /** A row for `NearRows`: what stands round it, its words, and how it draws. */
+  /** A row for `NearRows`: what stands round it, its words, and how it draws.
+   *  It answers for every row of the list, drawn or not. */
   const nearRow = (rowIdx: number): NearRow => {
-    const row = windowed[rowIdx];
+    const row = rows[rowIdx];
     // Below is older, so a note FOLLOWS the event it is known to have happened
     // before.
     const rowNotes = notesFor(row);
@@ -2852,7 +2851,7 @@ function ChainTruthTimelineBody({
             // it carries the date.
             datePrefix: dateOnce(
               row.event.timestamp,
-              rowIdx > 0 && windowed[rowIdx - 1].kind === "event" ? rowSpan(windowed[rowIdx - 1]).bottom : null,
+              rowIdx > 0 && rows[rowIdx - 1].kind === "event" ? rowSpan(rows[rowIdx - 1]).bottom : null,
             ),
           })
         ) : row.kind === "folder" ? (
