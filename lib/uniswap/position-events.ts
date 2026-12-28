@@ -74,14 +74,19 @@ export interface UniPriceRead extends DatedRead {
   block: number;
 }
 
-/** Whether every event names its transaction, its time and its place, which
- *  the position page needs: an answer from before the server gave them, or
+/** Whether every event names its transaction, its time and its place, and on V4
+ *  carries its receipt, which the position page needs: an answer from before the server gave them, or
  *  with no history, keeps the page it had. */
 export function eventsPlaced(r: UniPositionRead): boolean {
   const h = r.history;
   if (!h || h.increase.length === 0 || (r.historyPending ?? 0) > 0 || r.historyFailed) return false;
   return [...h.increase, ...h.decrease, ...h.collect].every(
-    (e) => (e.time ?? 0) > 0 && e.order != null && e.orderInTx != null && (e.txHash ?? e.v4?.txHash) != null,
+    (e) =>
+      (r.version !== "v4" || e.v4 != null) &&
+      (e.time ?? 0) > 0 &&
+      e.order != null &&
+      e.orderInTx != null &&
+      (e.txHash ?? e.v4?.txHash) != null,
   );
 }
 
@@ -289,33 +294,41 @@ export const isNothing = (a: Amounts | null): boolean => a == null || (a.base ==
 export const worthOf = (a: Amounts, price: Pick<UniEventPrice, "value"> | null): number | null =>
   a.base === 0 ? a.quote : price ? a.base * price.value + a.quote : null;
 
-/** What went in and what came out, each event at its price. `value` null where
- *  an event has no price; the amounts stand either way. */
-export function uniTotals(
-  events: readonly UniEvent[],
-): Record<"added" | "removed" | "fees" | "out", { amounts: Amounts; value: number | null }> {
+export interface UniTotal {
+  amounts: Amounts;
+  /** Null where an event has no price; the amounts stand either way. */
+  value: number | null;
+  /** Events whose fees are not known, which the total is short by. */
+  feesUnknown: number;
+}
+
+/** What went in and what came out, each event at its price. */
+export function uniTotals(events: readonly UniEvent[]): Record<"added" | "removed" | "fees" | "out", UniTotal> {
+  const feesUnknown = events.filter((e) => e.fees == null).length;
   const sum = (of: (e: UniEvent) => Amounts | null) =>
-    events.reduce<{ amounts: Amounts; value: number | null }>(
+    events.reduce<UniTotal>(
       (s, e) => {
         const a = of(e);
         if (!a || isNothing(a)) return s;
         const w = worthOf(a, e.price);
         return {
+          ...s,
           amounts: { base: s.amounts.base + a.base, quote: s.amounts.quote + a.quote },
           value: s.value == null || w == null ? null : s.value + w,
         };
       },
-      { amounts: NO_AMOUNTS, value: 0 },
+      { amounts: NO_AMOUNTS, value: 0, feesUnknown: 0 },
     );
   const removed = sum((e) => (e.kind === "decrease" ? e.moved : null));
   const fees = sum((e) => e.fees);
   return {
     added: sum((e) => (e.kind === "increase" ? e.moved : null)),
     removed,
-    fees,
+    fees: { ...fees, feesUnknown },
     out: {
       amounts: { base: removed.amounts.base + fees.amounts.base, quote: removed.amounts.quote + fees.amounts.quote },
       value: removed.value == null || fees.value == null ? null : removed.value + fees.value,
+      feesUnknown,
     },
   };
 }

@@ -29,6 +29,7 @@ import { cardProv, lineProv, uniTotalProv, type UniReceiptContext } from "@/lib/
 import {
   CARD_WORDS,
   TERMS,
+  V4_HISTORY,
   feeLabel,
   isClosed,
   num,
@@ -102,13 +103,14 @@ export function UniswapFirstView({
   // With an event that has no price, the tokens lead and nothing is valued.
   const total = (hook: string, label: string, t: (typeof totals)["added"], tip: string): FirstViewHeadline => {
     const info = uniTotalProv(label, t, events.length, c);
+    const short = t.feesUnknown > 0 && V4_HISTORY.rowShort(t.feesUnknown);
     if (t.value != null)
       return {
         hook,
         label,
         tip: `${tip}, each event at the pool's price then.`,
         value: inQuote(t.value, info),
-        below: pairWords(t.amounts, B, Q),
+        below: `${pairWords(t.amounts, B, Q)}${short ? `, ${short}` : ""}`,
       };
     const lead = t.amounts.quote > 0 ? "quote" : "base";
     return {
@@ -120,7 +122,7 @@ export function UniswapFirstView({
           <AssetAmount value={t.amounts[lead]} symbol={p[lead].symbol} address={p[lead].address} />
         </Prov>
       ),
-      below: `${lead === "quote" ? `and ${num(t.amounts.base)} ${B}. ` : ""}Not valued in ${Q}: an event has no price within ${NEAR_DAYS} days.`,
+      below: `${lead === "quote" ? `and ${num(t.amounts.base)} ${B}. ` : ""}Not valued in ${Q}: an event has no price within ${NEAR_DAYS} days.${short ? ` The total is ${short}.` : ""}`,
     };
   };
 

@@ -386,7 +386,19 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       };
     }
     case "size:yours":
-      if (!p.inRange) return null;
+      if (!p.inRange)
+        return {
+          kind: "derived",
+          pclass: "state",
+          source: head,
+          summary: `Active liquidity share — 0: the pool's price is outside the position's range at ${at(r.head)}, so none of its liquidity is in use.`,
+          contract: poolContract(c),
+          via: via(c, `block ${n(r.head.block)}`),
+          inputs: [
+            chain("sqrtPriceX96", r.now.sqrtPriceX96),
+            chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+          ],
+        };
       return {
         kind: "derived",
         pclass: "state",
@@ -648,13 +660,14 @@ export function uniTotalProv(
     kind: "derived",
     pclass: "emitted",
     source: { block: c.r.head.block },
-    summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.`,
+    summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
     formula: "Σ (base amount × price at the event + quote amount)",
     inputs: [
       derived(`${B} and ${Q}`, `${fig(t.amounts.base)}, ${fig(t.amounts.quote)}`),
       ...(t.value == null ? [] : [derived(label, `${fig(t.value)} ${Q}`)]),
+      ...(t.feesUnknown > 0 ? [derived("events with fees not known", String(t.feesUnknown))] : []),
     ],
   };
 }

@@ -779,7 +779,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   ))}
                 </div>
               </div>
-              {outcome && slots.more && <div data-first-view-more="">{slots.more}</div>}
+              {outcome && slots.more && <div data-first-view-more-table="">{slots.more}</div>}
               {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
               read's block and the price strip at the left, the activity
               counters at the right. */}
