@@ -97,7 +97,7 @@ export interface FxExportPage {
   url: string;
   /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts). */
   overview: string[];
-  /** The text under its "More" (`moreMarkdown`). */
+  /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
   notes: string[];
   /** Each row's read as the page holds it (`useFxHeldReads`). */

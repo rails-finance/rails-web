@@ -66,7 +66,7 @@ export interface AaveV4ExportPage {
   /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts).
    *  Empty on a page that draws none (Base's). */
   overview: string[];
-  /** The text under its "More" (`moreMarkdown`). */
+  /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
   notes: string[];
   /** The timeline's rows, oldest first: a swap is one. */

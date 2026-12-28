@@ -11,7 +11,8 @@ import {
   type ExportedEvent,
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
-import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { explanationNotLoaded, NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
@@ -34,7 +35,7 @@ export interface ExportPage {
   url: string;
   /** The overview's lines, empty where the page draws none. */
   overview: string[];
-  /** The text under its "More". */
+  /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
   /** The key of each note a marked word opens, the events' after the overview's. */
   notes: string[];
@@ -88,7 +89,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   return {
     url: `${origin}${pathname}`,
     overview: overviewMarkdown(drawn) ?? [],
-    more: moreMarkdown(drawn),
+    more: underOverview(drawn),
     notes: [...notes],
     rows: tl.sortedEvents,
     numberOf: tl.eventNumberOf,

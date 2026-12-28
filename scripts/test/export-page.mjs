@@ -12,7 +12,7 @@ import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CEILING = 40_000;
 
-/** Each run of words the page holds under "More", figures aside, is in the copy. */
+/** Each run of words the page holds under "More" and in its notice, figures aside, is in the copy. */
 const missing = (md, pane) => {
   const plain = (s) =>
     s
@@ -22,16 +22,18 @@ const missing = (md, pane) => {
   const under = plain(md);
   return pane.map(plain).filter((s) => s.split(" ").length > 3 && !under.includes(s));
 };
-/** The text nodes under "More", its buttons and marks aside; none where the page has no "More". */
+/** The text nodes under "More" and in the page's notice, buttons and marks aside; none where the page has neither. */
 const underMore = (page) =>
   page.locator("body").evaluate((body) => {
-    const pane = body.querySelector("[data-more-pane]");
-    if (!pane) return [];
-    const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
     const out = [];
-    while (walk.nextNode())
-      if (!walk.currentNode.parentElement.closest("button,svg,.sr-only,[role=tooltip],[data-prov-hidden]"))
-        out.push(walk.currentNode.textContent);
+    for (const pane of body.querySelectorAll(
+      "[data-more-pane],[data-position-notice],[data-trove-position-notice],[data-maker-vault-notice]",
+    )) {
+      const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode())
+        if (!walk.currentNode.parentElement.closest("button,svg,.sr-only,[role=tooltip],[data-prov-hidden]"))
+          out.push(walk.currentNode.textContent);
+    }
     return out;
   });
 

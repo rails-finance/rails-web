@@ -235,7 +235,7 @@ export function LidoLendPositionNotice({
   if (caution.length === 0 && lines.length === 0) return null;
   return (
     <ProvReceiptsScope registry={registry} bounds={false}>
-      <div className="space-y-3">
+      <div className="space-y-3" data-position-notice="">
         {caution.length > 0 && (
           <div
             className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
