@@ -20,8 +20,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { RailHeader } from "@/components/shared/rail-header";
 import { YearnVaultPage } from "@/components/vaults/yearn-vault-page";
+import { YearnVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { metaMorphoVaultHref, yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
@@ -31,6 +33,7 @@ import { loadYearnEthereumVault } from "@/lib/sources/chain/yearn-ethereum-vault
 import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
 import { isYearnRosterVault, loadYearnVaultRoster, yearnRosterEntry } from "@/lib/yearn/vault-roster";
 import { YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
+import { yearnVaultPageFixture } from "@/lib/vaults/page-fixture";
 import { loadVaultPageSeries } from "@/lib/vaults/yield-read";
 import { loadVaultHolders } from "@/lib/vaults/holders-read";
 import { loadVaultCensusRow } from "@/lib/vaults/census-read";
@@ -52,9 +55,11 @@ const firstParam = (v: string | string[] | undefined): string | null =>
  *  React's cache() collapses the two into one chain read. */
 const load = cache((vault: string) => loadYearnEthereumVault(vault));
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { vault } = await params;
   const address = vault.toLowerCase();
+  const fixture = await yearnVaultPageFixture(firstParam((await searchParams).fixture), address);
+  if (fixture) return { title: `${fixture.data.vault.censusName} · Yearn V3` };
   if (!(await isYearnRosterVault(address))) return { title: "Yearn V3 vault" };
   const data = await load(address);
   const name = data.vault.name ?? data.vault.censusName;
@@ -69,6 +74,29 @@ export default async function YearnVaultRoute({ params, searchParams }: Props) {
   const { vault } = await params;
   const address = vault.toLowerCase();
   if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
+
+  // `?fixture=sample`: a made-up vault, on a preview or in local dev
+  // (lib/vaults/page-fixture.ts).
+  const fixture = await yearnVaultPageFixture(firstParam((await searchParams).fixture), address);
+  if (fixture)
+    return (
+      <PageFixtureProvider value={{ name: "sample" }}>
+        <div className="min-h-screen py-8">
+          <header className="mb-5" data-skel-section="page-header">
+            <RailHeader session="yearn" venue="subPage" />
+          </header>
+          <YearnVaultPage
+            data={fixture.data}
+            strip={null}
+            census={null}
+            holders={null}
+            health={<YearnVaultHealth data={fixture.data} series={fixture.series} />}
+          />
+          <ProvInspectorLayer />
+        </div>
+      </PageFixtureProvider>
+    );
+
   const entry = await yearnRosterEntry(address);
   if (!entry) {
     const roster = await loadYearnVaultRoster();
@@ -120,6 +148,11 @@ export default async function YearnVaultRoute({ params, searchParams }: Props) {
               strategyPages={strategyPages}
               census={census}
               holders={holders}
+              health={
+                <Suspense fallback={null}>
+                  <YearnVaultHealth data={data} />
+                </Suspense>
+              }
               protects={
                 <Suspense fallback={null}>
                   <VaultProtectsSection

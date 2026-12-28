@@ -188,7 +188,7 @@ import {
   timelineSearched,
   TimelineTooLong,
 } from "@/components/shared/timeline-searched-notice";
-import { cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-size";
+import { cutFootWords, cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -3343,8 +3343,14 @@ function ChainTruthTimelineBody({
                 says where it starts. */}
                 {pane && boundaryAtBottom && segments?.month == null && oldestLoadedAt != null && (
                   <p className="px-10 pt-3 text-center text-sm text-rb-500" data-anatomy="L8.1" data-list-starts="">
-                    {tl.isFiltered ? "The loaded events start" : "The list starts"} on {formatDate(oldestLoadedAt)}.
-                    Earlier events are not loaded yet.
+                    {cutFootWords({
+                      from: formatDate(oldestLoadedAt),
+                      listed: tl.servedEventCount,
+                      earlier: effectiveBoundary?.omitted ?? null,
+                      atLeast: effectiveBoundary?.lowerBound === true,
+                      filtered: tl.isFiltered,
+                      loads: loadOlder != null || segments != null,
+                    })}
                   </p>
                 )}
                 {/* The button alone: how many rows the page holds is not a figure

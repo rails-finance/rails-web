@@ -101,6 +101,7 @@ import {
   withheldBasisOf,
 } from "@/lib/shared/vault-holder-timeline";
 import { NotLoaded } from "@/components/shared/not-loaded";
+import { morphoVaultTermsNotes, shareOfVaultCell, shareOfVaultRow } from "@/components/vaults/morpho-holder-terms";
 import { vaultEventContent } from "@/lib/shared/learn-more-content";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SheetRow } from "@/components/shared/event-sheet";
@@ -448,118 +449,5 @@ function GateFailure({
       {r.refetched && ` ${refetchWords(r.refetchDiffered)}`} The figures above are unaffected: they were read at block{" "}
       {n(timeline.blockNumber)}.
     </p>
-  );
-}
-
-/** What proportion of the vault this address held after the row — the page's
- *  own central question, asked at a block the address chose by transacting. */
-function shareOfVaultCell(event: VaultHolderEvent, coords: VaultTimelineCoords, shareUnit: string): EventCellSpec {
-  const supply = supplyAt(event);
-  const balance = BigInt(event.balanceAfter);
-  return {
-    kind: "stat",
-    key: "share-of-vault",
-    label: "Share of the vault after this",
-    figure: "row-share-of-vault",
-    tip: supply
-      ? `This address's balance over the ${shareText(raw(supply, event.shareDecimals), event.shareDecimals)} ${shareUnit} in existence at block ${event.blockNumber.toLocaleString("en-US")}.`
-      : "The vault's supply at this block was not read, so no proportion is stated.",
-    // Derived from the balance and the supply at the row's block.
-    changed: event.sharesDelta !== "0",
-    inputs: ["balance"],
-    value:
-      supply && BigInt(supply) > BigInt(0)
-        ? {
-            after: {
-              text: pctText(Number(balance) / Number(BigInt(supply))),
-              info: morphoVaultTimelineShareOfVaultProv(coords),
-            },
-          }
-        : { after: { text: <NotLoaded className="text-sm font-semibold text-rb-500" /> } },
-  };
-}
-
-/** The same proportion as a row of the sheet's breakdown: the balance over
- *  the supply at the row's block, with the receipt the cell has. */
-function shareOfVaultRow(event: VaultHolderEvent, coords: VaultTimelineCoords, shareUnit: string): SheetRow {
-  const supply = supplyAt(event);
-  const read = supply && BigInt(supply) > BigInt(0);
-  return {
-    key: "share-of-vault",
-    label: "Share of the vault after this",
-    amount: read
-      ? {
-          text: pctText(Number(BigInt(event.balanceAfter)) / Number(BigInt(supply))),
-          info: morphoVaultTimelineShareOfVaultProv(coords),
-        }
-      : { text: "Not read on this page" },
-    tip: supply
-      ? `This address's balance over the ${shareText(raw(supply, event.shareDecimals), event.shareDecimals)} ${shareUnit} in existence at block ${event.blockNumber.toLocaleString("en-US")}.`
-      : "The vault's supply at this block was not read, so no proportion is stated.",
-  };
-}
-
-/** Vault-wide terms that changed for every holder at once, as the house note
- *  the timeline shell places among the rows by block.
- *
- *  ⚠️ THE LINE THAT SURVIVED THE MOVE. Until 2026-09-20 these sat in a block of
- *  their own ABOVE the list, because "a row is something this holder did" and a
- *  note happened to every holder at once. That distinction is now carried by
- *  the note row itself — its own ground, its hollow spine diamond, its own
- *  register — rather than by position on the page, which is what lets a reader
- *  see WHEN the terms moved relative to their own events. What has not changed
- *  is that a note is counted in nothing: it reaches the list through
- *  `ChainTruthTimeline`'s `notes` prop, which keeps it out of `tl`,
- *  `displayedEvents`, `eventOptions`, the type and asset filters, the toolbar's
- *  row count and the boundary card's by-type histogram alike.
- *
- *  The words and the receipt are built HERE and carried on the note, because
- *  what a performance fee or a rename MEANS is MetaMorpho's mechanic — see
- *  `VaultTermsNote` in lib/shared/market-note.ts. */
-export function morphoVaultTermsNotes(
-  coords: VaultTimelineCoords,
-  notes: MorphoVaultNote[],
-  shareUnit: string,
-): MarketNote[] {
-  return vaultTermsNotes(
-    notes,
-    {
-      address: coords.vault ?? "",
-      shareSymbol: shareUnit,
-      protocolId: coords.chainId === 1 ? "morpho" : "morpho-base",
-    },
-    (note) => {
-      const prov = morphoVaultTimelineNoteProv(coords, note);
-      switch (note.kind) {
-        case "fee": {
-          // The WAD is the contract's own unit; the percentage is the same
-          // number read in the units the fee is quoted in everywhere else.
-          const pct = numberText(Number(note.fields.newFee) / 1e16, { maximumFractionDigits: 4 });
-          return {
-            headline: `${pct}%`,
-            quantity: "performance fee",
-            statement: `the vault's performance fee was set to ${pct}% of the interest its markets earn, which the contract stores as ${note.fields.newFee}`,
-            says: "The vault's share of the interest its markets earn changed for every holder at once.",
-            prov,
-          };
-        }
-        case "vault-name":
-          return {
-            headline: note.fields.name,
-            quantity: "share token name",
-            statement: `the share token was named "${note.fields.name}"`,
-            says: "The vault's share token was given its name.",
-            prov,
-          };
-        case "vault-symbol":
-          return {
-            headline: note.fields.symbol,
-            quantity: "share token symbol",
-            statement: `the share token's symbol was set to "${note.fields.symbol}"`,
-            says: "The vault's share token was given its symbol.",
-            prov,
-          };
-      }
-    },
   );
 }
