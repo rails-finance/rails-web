@@ -19,10 +19,11 @@ test("while it vests: the date and the block it matures at, the time to go, and 
   const { matures, since, second } = shown.vesting;
   assert.match(matures.text, /^≈ \d+ \w+ 2027 27,988,800 · about \d+ days$/);
   assert.match(since.text, /20 Sep 2026 .*26,016,000/);
-  assert.equal(second.unread, "not read");
+  assert.match(second.text, / as of 26,\d{3},\d{3}$/);
 });
 
 test("once matured: the block, and the block the market is indexed to", () => {
+  assert.doesNotMatch(shown.matured.second.text, /as of/);
   assert.equal(shown.matured.matures.label, "Matured");
   assert.match(shown.matured.matures.text, /27,988,800 .*the market is indexed to .*27,988,807/);
 });

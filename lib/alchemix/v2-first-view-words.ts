@@ -13,6 +13,7 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   collateral: "Collateral in the snapshot",
   collateralTip:
     "What the account's vault shares were worth in the token under them, at the rate V2 used in that block.",
+  short: (vaults: string) => `without its ${vaults} shares, whose worth was not read`,
   debt: { debt: "Debt in the snapshot", credit: "Credit in the snapshot", none: "Debt in the snapshot" },
   debtTip: {
     debt: "What the account owed. Yield on its collateral paid V2 debt down, so this can be less than it borrowed and never repaid.",
@@ -36,6 +37,7 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
     "The positions this wallet holds in the same market of Alchemix V3. They carry on from the snapshot, so their figures and these are the same position at two times.",
   v3None: "None",
   held: "When Alchemix V2 was migrated to V3 on {closed}, this account held {collateral} and owed {debt}.",
+  atLeast: "at least {collateral}",
   heldFree: "When Alchemix V2 was migrated to V3 on {closed}, this account held {collateral} and owed nothing.",
   owedOnly: "When Alchemix V2 was migrated to V3 on {closed}, this account held no collateral and owed {debt}.",
   empty: "When Alchemix V2 was migrated to V3 on {closed}, this account held no collateral and owed nothing.",

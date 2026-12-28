@@ -250,7 +250,20 @@ export function transmuterPositionSlots({
           label: W.vestedSoFar,
           labelTip: W.vestedTip(myt),
           tier: "amount",
-          ...(vested ? { value: <Figure line={vested} /> } : { value: null, unavailable: NOT_READ }),
+          ...(vested
+            ? {
+                value: (
+                  <>
+                    <Figure line={vested} />
+                    {p.maturity.matured !== true && p.maturity.referenceBlock != null ? (
+                      <Small>
+                        {W.vestedAt} <BlockRef block={p.maturity.referenceBlock} size={12} />
+                      </Small>
+                    ) : null}
+                  </>
+                ),
+              }
+            : { value: null, unavailable: NOT_READ }),
         },
   ];
   const part = (id: string, label: string, tip: string, line: TowerLine | undefined): PositionPanelRow[] =>

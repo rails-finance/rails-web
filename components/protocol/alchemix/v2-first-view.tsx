@@ -11,7 +11,7 @@ import { NOT_READ, firstViewFromCard } from "@/components/shared/first-view/slot
 import { closedOn, v2PositionSlots } from "@/components/protocol/alchemix/v2-position-card";
 import { formatDate } from "@/lib/date";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
-import { v2Held } from "@/lib/alchemix/v2-economics";
+import { v2Held, v2VaultsUnread } from "@/lib/alchemix/v2-economics";
 import { V2_WORDS } from "@/lib/alchemix/transmuter-words";
 import { ALCHEMIX_V2_FIRST_VIEW as W } from "@/lib/alchemix/v2-first-view-words";
 import type { AlchemixV2Event } from "@/lib/alchemix/v2-lines";
@@ -96,7 +96,12 @@ export function AlchemixV2FirstView({
     collateral: unread
       ? NOT_READ
       : held.length > 0
-        ? plain(listWords(held.map((l) => `${formatCompact(l.amount)} ${l.symbol}`)))
+        ? plain(
+            (v2VaultsUnread(p).length > 0 ? W.atLeast : "{collateral}").replace(
+              "{collateral}",
+              listWords(held.map((l) => `${formatCompact(l.amount)} ${l.symbol}`)),
+            ),
+          )
         : "no collateral",
     debt: d ? plain(`${formatCompact(Math.abs(Number(d.raw)) / 1e18)} ${sym}`) : NOT_READ,
     minted: plain(`${formatCompact(minted)} ${sym}`),

@@ -95,6 +95,11 @@ export function v2WorthLine(
   };
 }
 
+/** The vaults whose shares' worth in the snapshot was not read, by name: the
+ *  collateral stated leaves them out. */
+export const v2VaultsUnread = (p: AlchemixV2PositionSummary): string[] =>
+  p.collateral.filter((c) => c.readStale || (!c.underlying && c.shares.raw !== "0")).map((c) => c.yieldToken.symbol);
+
 /** The collateral in the snapshot, a line per underlying token. Two yield
  *  tokens over one underlying are the same token and sum. */
 export function v2Held(p: AlchemixV2PositionSummary, coords: AlchemixV2Coords): TowerLine[] {

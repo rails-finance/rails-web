@@ -36,12 +36,13 @@ import { AlchemixIdentity, AlchemixTag, alchemixChip } from "@/components/protoc
 import { V2_WORDS } from "@/lib/alchemix/transmuter-words";
 import type { ChainId } from "@/lib/shared/chains";
 import { v2FrozenDebtProv, v2SummedProv, v2UnderlyingProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
-import { v2CreditUnrecorded, v2Held } from "@/lib/alchemix/v2-economics";
+import { v2CreditUnrecorded, v2Held, v2VaultsUnread } from "@/lib/alchemix/v2-economics";
 import { ALCHEMIX_V2_FIRST_VIEW as W } from "@/lib/alchemix/v2-first-view-words";
 import type { AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
 import type { PositionPanelRow } from "@/components/shared/position-card-panel";
 import { NOT_READ } from "@/components/shared/first-view/slots";
+import { listWords } from "@/lib/shared/flows-sum";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -222,6 +223,7 @@ export function v2PositionSlots({
 }): PositionCardDetailSlots {
   const coords: AlchemixV2Coords = { chainId: p.chainId as ChainId, lineKey: p.lineKey, account: p.account };
   const held = v2Held(p, coords);
+  const short = v2VaultsUnread(p);
   const d = p.frozenDebt;
   const stale = p.readStale || p.collateral.some((c) => c.readStale);
   const sign = d?.sign ?? "debt";
@@ -238,6 +240,11 @@ export function v2PositionSlots({
                 {held.map((l) => (
                   <Figure key={l.key} line={l} />
                 ))}
+                {short.length > 0 && (
+                  <span className="text-xs font-normal text-rb-500" data-prov-exempt="" data-alchemix-v2-short="">
+                    {W.short(listWords(short))}
+                  </span>
+                )}
               </div>
             ),
           }
@@ -271,11 +278,7 @@ export function v2PositionSlots({
   const line = (key: string) => economics?.debt.exited.find((l) => l.key === key);
   const part = economics ? undefined : { unavailable: NOT_READ, tip: W.notReadTip };
   const unsaid = (type: "repay" | "liquidate") =>
-    part && events.some((e) => e.context.data.eventType === type)
-      ? part
-      : v2CreditUnrecorded(events, type)
-        ? { unavailable: W.notRecorded, tip: W.notRecordedTip }
-        : undefined;
+    part ?? (v2CreditUnrecorded(events, type) ? { unavailable: W.notRecorded, tip: W.notRecordedTip } : undefined);
   const minted: TowerLine | undefined =
     economics && economics.debt.lifetimeInflow > 0
       ? {
@@ -294,7 +297,7 @@ export function v2PositionSlots({
       : undefined;
   const rows = [
     ...totalRow({ id: "minted", label: W.minted, tip: W.mintedTip }, minted, part),
-    ...totalRow({ id: "burned", label: W.burned, tip: W.burnedTip }, line("burned")),
+    ...totalRow({ id: "burned", label: W.burned, tip: W.burnedTip }, line("burned"), part),
     ...totalRow({ id: "repaid", label: W.repaid, tip: W.repaidTip }, line("repaid"), unsaid("repay")),
     ...totalRow({ id: "self", label: W.self, tip: W.selfTip }, line("liquidated"), unsaid("liquidate")),
     { id: "v3", label: W.v3, tip: W.v3Tip, value: v3SuccessorLinks(p, hrefFor) ?? W.v3None },

@@ -7,6 +7,7 @@ export const TRANSMUTER_FIRST_VIEW = {
   marketTip: (sym: string) => `The Transmuter that takes ${sym}. Each deposit is a position of its own.`,
   depositedTip: "What the position was opened with. It cannot be added to.",
   vestedSoFar: "Vested so far",
+  vestedAt: "as of",
   vestedTip: (myt: string) =>
     `A deposit vests in equal parts every block until it matures. A claim pays the vested part out in ${myt} and returns the rest, less an early exit fee.`,
   paidOutTip: (myt: string) => `The ${myt} the claim paid for the part that had vested.`,

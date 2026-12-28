@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { v2Held } = await import("../../lib/alchemix/v2-economics.ts");
+const { v2Held, v2VaultsUnread } = await import("../../lib/alchemix/v2-economics.ts");
 
 const coords = { chainId: 1, lineKey: "eth-alusd-v2", account: `0x${"1".repeat(40)}` };
 const DAI = `0x${"d".repeat(40)}`;
@@ -37,4 +37,11 @@ test("two vaults over one token add up, under a receipt that states the sum and 
 
 test("shares worth nothing, or whose worth was not read, draw no line", () => {
   assert.deepEqual(held([vault("yvDAI", 2, "0"), { ...vault("aDAI", 3, `7${E18}`), readStale: true }]), []);
+});
+
+test("a vault whose worth was not read is named, one that held nothing is not", () => {
+  const stale = { ...vault("aDAI", 3, `7${E18}`), readStale: true };
+  const noRate = { ...vault("yvDAI", 2, `5${E18}`), underlying: null };
+  const empty = { ...vault("wstETH", 4, "0"), underlying: null };
+  assert.deepEqual(v2VaultsUnread({ collateral: [stale, noRate, empty] }), ["aDAI", "yvDAI"]);
 });

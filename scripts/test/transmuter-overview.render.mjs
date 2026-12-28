@@ -48,7 +48,9 @@ const figures = (p) => {
       prov: { kind: "chain", summary: "" },
     },
     lines: computeTransmuterEconomics(p, { stake: coords, claim: p.claim ? coords : null }),
-    vested: null,
+    vested: p.claim
+      ? null
+      : { key: "vested", symbol: "alUSD", amount: 1, exact: "1", usd: null, prov: { kind: "chain", summary: "" } },
     maturity: {
       estimate,
       prov: transmuterMaturityProv(p.maturity.startBlock, p.maturity.maturationBlock, coords, estimate),

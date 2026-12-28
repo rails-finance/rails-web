@@ -195,3 +195,17 @@ test("Morpho: the banner reads the context, set only once the file was read", ()
   assert.match(view, /const fixture = usePageFixture\(\) != null;/);
   assert.doesNotMatch(view, /fixture\?: boolean/);
 });
+
+test("Alchemix: each page's route module mounts the context, and its event route draws that page", () => {
+  const routes = [
+    ["v2/[lineKey]/[account]", "V2Position", "v2-route"],
+    ["transmuter/[lineKey]/[nftId]", "TransmuterPosition", "transmuter-route"],
+  ];
+  for (const [dir, page, module] of routes) {
+    const at = `app/(app)/ethereum/alchemix/${dir}`;
+    const drawn = new RegExp(`return Ethereum(Alchemix)?${page}Page\\(\\{ params, searchParams \\}\\)`);
+    assert.match(src(`${at}/event/[eventId]/page.tsx`), drawn, at);
+    assert.match(src(`${at}/page.tsx`), new RegExp(`from "@/lib/alchemix/${module}"`), at);
+    assert.match(src(`lib/alchemix/${module}.tsx`), /<PageFixtureProvider\s+value=\{/, module);
+  }
+});
