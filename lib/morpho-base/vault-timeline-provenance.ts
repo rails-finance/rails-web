@@ -178,7 +178,7 @@ export const morphoVaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareD
     kind: "recompute",
     text: `To check: ask any ${chainWord(c)} archive node for the vault's convertToAssets(10^${shareDecimals}) at block ${c.blockNumber ?? "this row's block"}.`,
   },
-  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, as the vault answered. The block is the one this address's transaction landed in. The vault converts against its extrapolated total assets and against a supply that includes the performance-fee shares its next accrual would mint. The exponent is the vault's decimals, read at the page's block. Nothing was read between this row and the next, and this page draws no line between them.`,
+  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, as the vault answered. The block is the one this address's transaction landed in. The vault converts against its extrapolated total assets and against a supply that includes the performance-fee shares its next accrual would mint. The exponent is the vault's decimals, read at the page's block.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · convertToAssets(one whole share) @ this row's block`,
 });

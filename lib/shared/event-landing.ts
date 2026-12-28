@@ -29,6 +29,7 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/morpho/[positionId]",
   "ethereum/sky-savings/[holder]",
   "ethereum/spark/[wallet]",
+  "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
 ];
 

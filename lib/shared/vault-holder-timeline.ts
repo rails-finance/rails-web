@@ -513,19 +513,20 @@ export interface VaultHolderTimeline {
 }
 
 /** Cut a whole, gated, DESCENDING life to the draw window, and state the cut.
- *  A life at or under `VAULT_TIMELINE_DRAW_ROWS` is handed over whole and
+ *  A life at or under `rows` is handed over whole and
  *  `drawn` is undefined. The share balance before the oldest drawn row is the
  *  row below it's `balanceAfter` — the same figure that row's own before-arrow
  *  states — scaled by the row's own `shareDecimals`; the unit is the page's
  *  to add (the loader does not hold the share symbol). */
 export function vaultDrawWindow<E extends VaultHolderEvent>(
   allEvents: E[],
+  rows: number = VAULT_TIMELINE_DRAW_ROWS,
 ): { events: E[]; drawn?: NonNullable<VaultHolderTimeline["coverage"]["drawn"]> } {
-  if (allEvents.length <= VAULT_TIMELINE_DRAW_ROWS) return { events: allEvents };
-  const events = allEvents.slice(0, VAULT_TIMELINE_DRAW_ROWS);
+  if (allEvents.length <= rows) return { events: allEvents };
+  const events = allEvents.slice(0, rows);
   const oldestDrawn = events[events.length - 1];
-  const below = allEvents[VAULT_TIMELINE_DRAW_ROWS];
-  const omitted = allEvents.slice(VAULT_TIMELINE_DRAW_ROWS);
+  const below = allEvents[rows];
+  const omitted = allEvents.slice(rows);
   const byKind = new Map<string, number>();
   for (const e of omitted) byKind.set(e.kind, (byKind.get(e.kind) ?? 0) + 1);
   const shares = scaleShares(below.balanceAfter, below.shareDecimals);

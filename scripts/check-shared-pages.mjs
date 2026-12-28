@@ -77,6 +77,13 @@ const MOVED = {
       "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
     tabs: ["Overview", "Risk and limits"],
   },
+  "ethereum/yearn/vaults/[vault]/[holder]": {
+    file: "components/vaults/vault-holder-position-page.tsx",
+    component: "VaultHolderPositionPage",
+    fixture:
+      "/ethereum/yearn/vaults/0x310b7ea7475a0b449cfd73be81522f1b88efafaa/0xb634316e06cc0b358437cbadd4dc94f1d3a92b3b?fixture=sample",
+    tabs: ["Overview"],
+  },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
@@ -199,7 +206,6 @@ const NOT_YET = [
   "ethereum/maple/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
-  "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",
   "sepolia/polaris/stability-pool/[market]/[id]",

@@ -172,7 +172,7 @@ export const yearnVaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareDe
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for the vault's convertToAssets(10^${shareDecimals}) at block ${c.blockNumber ?? "this row's block"}.`,
   },
-  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, the block this address's transaction landed in, as the vault answered. The exponent is the decimals the vault reported at the page's block: a Yearn V3 vault mirrors its asset's decimals and adds no offset, so on the 6-decimal assets that make up most of this roster a fixed 10^18 would ask a question a trillion times too large. Nothing was read between this row and the next, and this page draws no line between them.`,
+  summary: `Share price at this event — what one whole share converted to in ${asset(c)}${atBlock(c)}, the block this address's transaction landed in, as the vault answered. The exponent is the decimals the vault reported at the page's block: a Yearn V3 vault mirrors its asset's decimals and adds no offset, so on the 6-decimal assets that make up most of this roster a fixed 10^18 would ask a question a trillion times too large.`,
   contract: vaultContract(c),
   via: `${LANE} · convertToAssets(one whole share) @ the block this row is in`,
 });

@@ -462,6 +462,6 @@ function explainerLines(event: VaultHolderEvent, shareUnit: string, assetSymbol:
   })();
   return [
     line,
-    `The share price on this row was read at block ${event.blockNumber.toLocaleString("en-US")}, the block this transaction landed in. It says nothing about the blocks before or after it, and this page draws no line between one row's price and the next.`,
+    `The share price on this row was read at block ${event.blockNumber.toLocaleString("en-US")}, the block this transaction landed in. It says nothing about the blocks before or after it.`,
   ];
 }

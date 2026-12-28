@@ -35,6 +35,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import type { AssetScale } from "@/lib/vaults/asset-scale";
+import { assetScaleAbsentTip, assetScaleReceiptNote } from "@/lib/vaults/asset-scale-words";
+import { MetaMorphoVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { VaultBadDebtSection } from "@/components/vaults/vault-bad-debt-section";
 import { MorphoBaseVaultPage as MorphoBaseVaultPageView } from "@/components/vaults/morpho-base-vault-page";
@@ -143,6 +146,8 @@ export async function MetaMorphoVaultRoute({
         readVaultConfig(chainId, address, data.blockNumber, data.vault.createdBlock),
       ]);
 
+  const scale = (assetScales as Record<string, AssetScale>)[data.vault.asset.address.toLowerCase()];
+
   return (
     <FocusSourceGate source={data.vault} chain={chainId} what="This vault">
       <div className="min-h-screen">
@@ -171,6 +176,18 @@ export async function MetaMorphoVaultRoute({
                 <Suspense fallback={null}>
                   <VaultBadDebtSection chainId={chainId} vault={address} />
                 </Suspense>
+              }
+              // Base's holder page draws the section.
+              health={
+                chainId === 1 && (
+                  <Suspense fallback={null}>
+                    <MetaMorphoVaultHealth
+                      data={data}
+                      withheld={scale ? assetScaleAbsentTip(data.vault.asset.symbol, scale) : undefined}
+                      scaleNote={scale ? assetScaleReceiptNote(data.vault.asset.symbol, scale) : undefined}
+                    />
+                  </Suspense>
+                )
               }
               protects={
                 <Suspense fallback={null}>

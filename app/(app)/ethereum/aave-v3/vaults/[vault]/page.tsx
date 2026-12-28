@@ -32,6 +32,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { AaveVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { AaveEthereumVaultPage } from "@/components/vaults/aave-ethereum-vault-page";
 import { listingMetadata } from "@/lib/shared/page-metadata";
@@ -133,6 +134,11 @@ export default async function AaveEthereumVaultRoute({ params, searchParams }: P
               strip={series.strip}
               attestation={attestation}
               holders={holders}
+              health={
+                <Suspense fallback={null}>
+                  <AaveVaultHealth data={data} />
+                </Suspense>
+              }
               protects={
                 <Suspense fallback={null}>
                   <VaultProtectsSection

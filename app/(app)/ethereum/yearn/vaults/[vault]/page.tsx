@@ -22,6 +22,7 @@ import { notFound, redirect } from "next/navigation";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
 import { YearnVaultPage } from "@/components/vaults/yearn-vault-page";
+import { YearnVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { metaMorphoVaultHref, yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
@@ -120,6 +121,11 @@ export default async function YearnVaultRoute({ params, searchParams }: Props) {
               strategyPages={strategyPages}
               census={census}
               holders={holders}
+              health={
+                <Suspense fallback={null}>
+                  <YearnVaultHealth data={data} />
+                </Suspense>
+              }
               protects={
                 <Suspense fallback={null}>
                   <VaultProtectsSection

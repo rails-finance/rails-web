@@ -1,4 +1,4 @@
-// The holder pages' "How the vault is doing" (V7; rails-ops ui-jobs 553): the
+// "How the vault is doing" (V7; rails-ops ui-jobs 553): the
 // readout's 130 days of share price and total assets from the daily store
 // (lib/vaults/yield-read.ts), and what the page read at its block, worked into
 // the five lines (lib/vaults/health.ts) on the server. Streamed behind its own
@@ -14,7 +14,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import type { ChainId } from "@/lib/shared/chains";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import type { VaultFamily } from "@/lib/vaults/families";
-import { vaultHealth, type HealthInput } from "@/lib/vaults/health";
+import { vaultHealth, type HealthInput, type HealthKey } from "@/lib/vaults/health";
 import { healthLines } from "@/lib/vaults/health-words";
 import { tooSmallToMeasure } from "@/lib/vaults/yield";
 import { loadVaultHealthSeries } from "@/lib/vaults/health-read";
@@ -42,6 +42,9 @@ export interface VaultHealthSectionProps {
   lostAssets?: HealthInput["lostAssets"];
   steward: HealthInput["steward"];
   contracts: ReadContract[];
+  /** The lines drawn, where the page says the others elsewhere. */
+  only?: readonly HealthKey[];
+  className?: string;
   links?: SectionMenuLink[];
 }
 
@@ -75,7 +78,7 @@ export async function VaultHealthSection(p: VaultHealthSectionProps) {
       amountsWithheld: p.amountsWithheld,
     },
     WORDS,
-  );
+  ).filter((l) => !p.only || p.only.includes(l.key));
   return (
     <VaultHealth
       lines={lines}
@@ -92,6 +95,7 @@ export async function VaultHealthSection(p: VaultHealthSectionProps) {
       readBy={p.readBy}
       contracts={p.contracts}
       links={p.links}
+      {...(p.className != null ? { className: p.className } : {})}
     />
   );
 }
