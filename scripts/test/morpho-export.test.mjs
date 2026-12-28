@@ -45,7 +45,7 @@ test("an open position keeps what the overview lacks: the debt's parts, the orac
 
 test("a liquidation's row names both sides", opts, async () => {
   const { md } = await copyOf("sample");
-  assert.match(md, /\| USDC \/ wstETH \| 10,000 cleared \/ 4\.292376 taken \|/);
+  assert.match(md, /\| wstETH \/ USDC \| 4\.292376 seized \/ 10,000 repaid \|/);
 });
 
 test("an event whose market read is not in is marked", opts, async () => {

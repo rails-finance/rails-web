@@ -47,6 +47,22 @@ test("a long history: 20 events told and 50 listed, under the timeline's numbers
   assert.doesNotMatch(md, /^\| 70 \| /m);
 });
 
+test("long sentences and long links: the table lists fewer rows and the head counts them", opts, async () => {
+  const { md } = await copyOf(
+    "sample",
+    (d, m) => ({
+      timeline: long(120)(d, m).timeline.map((r) => ({
+        ...r,
+        legs: r.legs.flatMap((l) => Array.from({ length: 12 }, () => l)),
+      })),
+    }),
+    "long-legs",
+  );
+  const [, listed] = md.match(/the table lists (\d+) of 120/);
+  assert.ok(Number(listed) < 50 && Number(listed) >= 20, listed);
+  assert.equal(md.match(/^\| \d+ \| /gm).length, Number(listed));
+});
+
 test("a history cut short gives no total, and says later events may be missing", opts, async () => {
   const { md } = await copyOf("sample", (d, m) => ({ ...long(120)(d, m), truncated: true }), "cut");
   assert.match(md, /Later events may be missing\./);

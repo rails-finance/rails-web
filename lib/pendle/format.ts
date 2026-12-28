@@ -1,7 +1,7 @@
 // Pendle figures as the pages draw them: raw integers scaled by each token's
 // decimals, 1e18-scaled rates, APYs as percentages, maturity in words.
 
-import { formatNumber, shiftDecimal } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber, shiftDecimal } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import type { PendleEventKind, PendleMarketTokens, PendleToken } from "@/lib/pendle/types";
 
@@ -39,6 +39,12 @@ export function units(raw: string | null | undefined, decimals: number | null | 
 export function amountText(raw: string | null | undefined, decimals: number | null | undefined): string {
   const n = units(raw, decimals);
   return n == null ? "–" : formatNumber(n);
+}
+
+/** The amount in full, for the position's copy. */
+export function exactText(raw: string | null | undefined, decimals: number | null | undefined): string {
+  const e = exact(raw, decimals);
+  return e == null ? "–" : formatExactDecimal(e);
 }
 
 /** A 1e18-scaled rate as a number (asset per PT, SY per LP). */

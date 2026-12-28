@@ -44,8 +44,9 @@ function byCard(
   for (let events = 0; from > 0 && events < EXPORT_SENTENCE_EVENTS; ) events += cards[--from].length;
   return cards.slice(from).map((events) => {
     const numbers = events.map(numberOf);
-    const [n, last] = [Math.min(...numbers), Math.max(...numbers)];
-    return { n, ...(last > n ? { last } : {}), timestamp: events[0].timestamp, ...tell(events) };
+    // 0 is an event the timeline does not number.
+    const [n, last] = [Math.min(...numbers) || null, Math.max(...numbers)];
+    return { n, ...(n != null && last > n ? { last } : {}), timestamp: events[0].timestamp, ...tell(events) };
   });
 }
 

@@ -17,7 +17,7 @@ export function pendleExportEvents(
   notes: Set<string>,
 ): ExportedEvent[] {
   return held.slice(-EXPORT_SENTENCE_EVENTS).map((e): ExportedEvent => {
-    const at = { n: numberOf(e), timestamp: e.timestamp };
+    const at = { n: numberOf(e) || null, timestamp: e.timestamp };
     const row = rowOf(e);
     if (!row) return { ...at, title: e.actionLabel, sentences: null };
     const said = pendleEventSentences(row, tokens, meta, "wallet").map((s) => sentenceWords(s, notes));
