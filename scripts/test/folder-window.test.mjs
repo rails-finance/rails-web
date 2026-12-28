@@ -768,6 +768,25 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   }
 });
 
+test("an idle page draws a synced list ahead to 400 rows and no further", { skip }, async () => {
+  const { ctx, page } = await open({ count: 900, loose: true, sync: true });
+  try {
+    await page.waitForSelector("[data-event-id]");
+    // The count has settled once it stands for 3 s, the longest a turn waits for an idle page.
+    let now = await drawnRows(page);
+    for (let stood = 0, left = 120; stood < 12 && left > 0; left--) {
+      await page.waitForTimeout(250);
+      const next = await drawnRows(page);
+      stood = next.drawn === now.drawn ? stood + 1 : 0;
+      now = next;
+    }
+    assert.equal(now.drawn, 400);
+    assert.ok(now.loaded >= 900, `${now.loaded} loaded`);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("a history the page opens on whole draws, however many rows it has", { skip }, async () => {
   // Until the page is hydrated, and with the timeline synced, the list draws its first 50 rows.
   for (const [width, sync] of [
