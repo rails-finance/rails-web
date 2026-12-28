@@ -459,7 +459,7 @@ export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
 const listWords = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-// The site's floor (lib/utils/format.ts, `TINY_AMOUNT_FLOOR`), which this module cannot import.
+// The site's floor (`TINY_AMOUNT_FLOOR`, lib/utils/format.ts).
 const TINY = 1e-6;
 const TINY_TEXT = "<0.000001";
 
