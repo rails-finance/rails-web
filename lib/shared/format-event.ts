@@ -2,7 +2,7 @@
 
 import type { GasCost } from "@/lib/shared/types/activity";
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
-import { formatDayMonth } from "@/lib/date";
+import { formatDate, formatDayMonth } from "@/lib/date";
 import { numberText } from "@/lib/utils/format";
 
 /** The contract address for `symbol` among an event's own flows — but only
@@ -92,4 +92,10 @@ export function formatUsd(value: number | undefined | null): string {
 /** Shorten an address: "0x1234…abcd" */
 export function shortAddr(a: string): string {
   return `${a.slice(0, 6)}\u2026${a.slice(-4)}`;
+}
+
+/** A moment in full, "20 Sep 2026 14:05 UTC"; a run's first and last. */
+export function momentWords(from: number, to = from): string {
+  const said = (ts: number) => `${formatDate(ts)} ${formatTimestamp(ts)} UTC`;
+  return said(from) === said(to) ? said(from) : `${said(from)} to ${said(to)}`;
 }

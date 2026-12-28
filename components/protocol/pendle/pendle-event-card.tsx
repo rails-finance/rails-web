@@ -41,6 +41,7 @@ import type {
   PendleToken,
   PendleTokenMeta,
 } from "@/lib/pendle/types";
+import { OutArrow } from "@/components/shared/out-arrow";
 
 const ROLE_WORDS: Record<PendleRole, string> = {
   caller: "The wallet called the router; another address received.",
@@ -176,7 +177,7 @@ export function PendleEventCard({
           label={router.name}
           className="link-muted text-xs"
         >
-          {router.name} ↗
+          {router.name} <OutArrow />
         </LinkedValue>,
         <span key="e" className="text-xs text-rb-500">
           {row.event}

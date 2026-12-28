@@ -31,6 +31,7 @@ import { followsInPlace, valuePress } from "@/lib/shared/spine-amount-press";
 import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { startNavigationProgressOnClick } from "@/components/nav/navigation-progress";
+import { OutArrowed } from "@/components/shared/out-arrow";
 
 /** The cue every linked value wears; the caller's `className` sets the type. */
 const LINK_CUE =
@@ -243,7 +244,7 @@ function LinkedValueLink(props: LinkedValueProps) {
           {context ? <span className="mb-1 block">{context}</span> : null}
           {external ? (
             <a href={href} target="_blank" rel="noopener" {...tipLink}>
-              {tip}
+              <OutArrowed words={tip} />
             </a>
           ) : (
             <Link href={href} prefetch={false} {...tipLink}>

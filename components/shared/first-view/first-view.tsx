@@ -26,6 +26,7 @@ import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
+import { CopyProse } from "@/components/shared/copy-prose";
 import { StandingSlot } from "@/components/shared/event-pane";
 import { InSentence, TickerUnits } from "@/components/shared/in-sentence";
 import { StandingMore } from "@/components/shared/standing-more";
@@ -731,6 +732,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const identity = usePositionCardIdentity();
+  const prose = useRef<HTMLDivElement>(null);
   const hue = identity?.hue ?? null;
   const disc = identity && hue != null && hasProtocolGlyph(identity.protocol.id) ? identity.protocol.id : null;
   // The heading's words to the position heading.
@@ -777,26 +779,29 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               </div>
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
-                  <p
-                    className={`text-[15px] leading-7 ${INK.body} ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
-                    data-anatomy="Z1.5"
-                    data-first-view-summary=""
-                  >
-                    <InSentence>
-                      {history ? (
-                        <FirstViewHistorySummary history={history} />
-                      ) : (
-                        (summary ?? <FirstViewSummary slots={slots} />)
-                      )}
-                    </InSentence>
-                    <StandingMore />
-                  </p>
-                  {note && (
-                    <div className="mt-3 text-ink-body" data-first-view-note="">
-                      {note}
-                    </div>
-                  )}
-                  <StandingSlot />
+                  <div ref={prose}>
+                    <p
+                      className={`text-[15px] leading-7 ${INK.body} ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
+                      data-anatomy="Z1.5"
+                      data-first-view-summary=""
+                    >
+                      <InSentence>
+                        {history ? (
+                          <FirstViewHistorySummary history={history} />
+                        ) : (
+                          (summary ?? <FirstViewSummary slots={slots} />)
+                        )}
+                      </InSentence>
+                      <StandingMore />
+                    </p>
+                    {note && (
+                      <div className="mt-3 text-ink-body" data-first-view-note="">
+                        {note}
+                      </div>
+                    )}
+                    <StandingSlot />
+                  </div>
+                  <CopyProse prose={prose} />
                 </div>
                 <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
                   {figures.map((f) => (

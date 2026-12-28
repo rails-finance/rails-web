@@ -1,6 +1,6 @@
 "use client";
 
-// The pane beside the timeline, filling the window (ui-jobs 1233, a trial).
+// The pane beside the timeline, filling the window (ui-jobs 1233, 1241).
 // The same pane, tabs, heading and steps, fixed over the page
 // (globals.css, `[data-pane-full]`), from `FULL_QUERY` up: below it the pane
 // has a screen of its own already (event-view.tsx).
