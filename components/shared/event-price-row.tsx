@@ -2,8 +2,8 @@
 
 // T2's price row (rails-ops reference/shared-event-card-spec.md §3; ui-jobs
 // 309 step 3, 761): the gas the owner paid, the event's outcome (claimable,
-// P/L) and a then/today chip per symbol the cells value, led by one clock
-// press for all of them. The shell draws it from
+// P/L) and a then/today chip per symbol the cells value, its icon before the
+// price, led by one clock press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
 import { priceUnread } from "@/components/shared/sheet-unread";
@@ -261,7 +261,7 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
               {text}
             </Prov>
           ) : (
-            <Prov info={p.info} value={exact} icon={icon}>
+            <Prov info={p.info} value={exact} icon={icon} iconFirst>
               {text}
             </Prov>
           )
