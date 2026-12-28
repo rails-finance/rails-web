@@ -4,13 +4,11 @@
 // every digit of it. A figure the page has no answer for reads "not read".
 
 import { drawnFigure, type DrawnFigure } from "./drawn-figures";
+import { NOT_WORDS, display, readDrawn, type Reading } from "./drawn-words";
 import { formatExactDecimal } from "@/lib/utils/format";
 
 export const NOT_READ = "not read";
 
-/** Not part of what a value says: its icons, its tips, its buttons. */
-const SKIP =
-  "svg,img,script,style,.sr-only,[data-prov-hidden],[data-asset-popover],[data-standing-more],[data-more-toggle],[data-first-view-pending]";
 const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 
 /** A drawn number with every digit held: "17.8K" → "17,763.3 BOLD". The drawn
@@ -29,48 +27,42 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
   return symbol && !dollar && !rest.trimStart().startsWith(symbol) ? `${figure} ${symbol}` : figure;
 }
 
+/** Not part of what a value says: its icons, its tips, its buttons. */
+const SKIP = `${NOT_WORDS},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
+
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
 const ticker = (el: Element): string =>
   el.matches("[data-prov-hidden]") && !el.matches(".sr-only") && !el.querySelector("svg,img")
-    ? (el.querySelector("[data-asset-popover]")?.textContent?.trim() ?? "")
+    ? ((el.matches("[data-asset-popover]") ? el : el.querySelector("[data-asset-popover]"))?.textContent?.trim() ?? "")
     : "";
 
-const display = (n: Node | null): string => (n instanceof Element ? getComputedStyle(n).display : "inline");
-
-function read(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
-  if (!(node instanceof Element)) return "";
-  if (node.matches(SKIP)) {
-    const t = ticker(node);
+const EXACT: Reading = {
+  skip: SKIP,
+  instead(el) {
+    const t = ticker(el);
     return t && ` ${t}`;
-  }
-  // A stated block draws an icon for the word (`BlockRef`).
-  if (node.matches("[data-block-ref]")) return `block ${node.textContent?.trim()}`;
-  let out = "";
-  let before: Node | null = null;
-  for (const child of node.childNodes) {
-    const shown = display(child);
-    const said = shown === "none" ? "" : read(child);
-    if (!said) continue;
-    // Two parts on lines or in cells of their own have no words between them.
-    const apart = [before, child].some((n) => n && !/^(inline|contents)/.test(display(n)));
+  },
+  // Two parts on lines or in cells of their own have no words between them.
+  between(before, child) {
+    const apart = [before, child].some((n) => !/^(inline|contents)/.test(display(n)));
     const figures =
       before instanceof Element &&
       child instanceof Element &&
       drawnFigure(before) != null &&
       drawnFigure(child) != null;
-    out += (before && out.trim() && (apart || figures) ? ", " : "") + said;
-    before = child;
-  }
-  const figure = drawnFigure(node);
-  return figure ? exactText(out.replace(/\s+/g, " ").trim(), figure) : out;
-}
+    return apart || figures ? ", " : "";
+  },
+  said(el, out) {
+    const figure = drawnFigure(el);
+    return figure ? exactText(out.replace(/\s+/g, " ").trim(), figure) : out;
+  },
+};
 
 /** What an element says: its figures exact with their tickers, on one line. */
 export function saidBy(el: Element | null): string {
   if (!el) return "";
   return (
-    read(el)
+    readDrawn(el, EXACT)
       .replace(/\s+/g, " ")
       // A figure's ticker, then the same ticker drawn beside it.
       .replace(/(\d) (\S+)(?:,? \2)+(?=$|[\s.,;:)])/g, "$1 $2")

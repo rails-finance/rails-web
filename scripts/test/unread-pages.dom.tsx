@@ -15,7 +15,7 @@ import SparkPositionDetail from "@/app/(app)/ethereum/spark/[wallet]/position-vi
 import { lastFigure, ScrubberMark } from "@/components/shared/lifetime-flows-lw";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PositionCardStripProvider, useProtocolRowWords } from "@/components/shared/position-card-strip";
-import { ReceiptRegistry } from "@/components/shared/provenance";
+import { provInspector, ReceiptRegistry } from "@/components/shared/provenance";
 import morpho from "../fixtures/morpho-position-page/sample.json";
 import compound from "../fixtures/compound-v2-position-page/sample.json";
 import spark from "../fixtures/spark-position-page/sample.json";
@@ -25,6 +25,8 @@ import aave from "../fixtures/aave-v3-position-page/sample.json";
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+// A figure registers its receipt only while the inspector is armed.
+provInspector.getArmed = () => true;
 /** Every registry of receipts the page has filled. */
 const registries = new Set<ReceiptRegistry>();
 const proto = ReceiptRegistry.prototype as Any;

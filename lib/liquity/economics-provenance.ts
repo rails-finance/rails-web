@@ -1,5 +1,6 @@
 // The receipts of a Liquity-family Trove's lifetime figures.
 
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { type SumSpan, sumRows, sumRowsOf } from "@/lib/shared/sum-receipt";
 import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format";
@@ -50,7 +51,7 @@ const termRows = (t: InterestTerms, debtNow?: number): Provenance["inputs"] => [
 // event history (lib/liquity/economics.ts: each operation's collateral and
 // debt change, by sign and by operation). Each summary is written out as a
 // `summary:` literal so check:receipts reads it.
-const flow = (p: { summary: string; formula: string }): Provenance => ({
+const flow = (p: Pick<Provenance, "summary" | "formula" | "words">): Provenance => ({
   kind: "derived",
   via: "added up across the trove's events",
   ...p,
@@ -58,6 +59,7 @@ const flow = (p: { summary: string; formula: string }): Provenance => ({
 
 export const collClaimableProv = (times: Times): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.collateralClaimable,
     summary:
       "Claimable surplus — the collateral left over once a liquidation had covered the trove's debt. The owner can claim it.",
     formula: "Σ liquidation collateral surplus",
@@ -67,6 +69,7 @@ export const collClaimableProv = (times: Times): Provenance => ({
 
 export const debtLiquidatedProv = (times: Times): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.debtLiquidated,
     summary: "Liquidated debt — the BOLD debt cleared when the trove was liquidated.",
     formula: "Σ liquidation debt changes",
   }),
@@ -80,6 +83,7 @@ export const debtLiquidatedProv = (times: Times): Provenance => ({
  *  its last activity where the page does not hold that event. */
 export const troveOpenForProv = (opened: string, closed: string): Provenance => ({
   kind: "derived",
+  words: TROVE_NOTES.openFor,
   summary:
     "Open for — the time from the trove's opening to the day it closed or was liquidated, in days up to 90, months up to two years, then years.",
   via: "the trove's first event and the event that ended it",
@@ -95,6 +99,7 @@ export const troveOpenForProv = (opened: string, closed: string): Provenance => 
 export const troveEndedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: TROVE_NOTES.ended,
   summary:
     "The day the trove ended — the block time of its liquidation, or of the transaction that left it with no debt and no collateral.",
   via: "the ending event's block timestamp, from the index",
@@ -107,6 +112,7 @@ export const troveEndedProv = (block: number | undefined, txHash: string | undef
  *  (`holdsRedemptions`). `debtSymbol` is the deployment's stablecoin. */
 export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times: Times): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.redemptions,
     summary: `Redemptions — how many redemptions reached the trove, and the ${debtSymbol} debt they cleared from it, added up across its redemption events.`,
     // The figure is the index's count: the events added where they are as many.
     formula: `${times.length === count ? "count(redemption events)" : "redemptions"} · Σ redemption debt changes`,
@@ -118,6 +124,7 @@ export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times
  *  index counts, a rule: the index's count, read as it is. */
 export const troveRedemptionCountProv = (count: number, times: Times): Provenance => ({
   ...(times.length === count ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "indexed" as const }),
+  words: TROVE_NOTES.redemptionCount,
   summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
   via: "the trove's redemption count from the index",
   ...(times.length === count
@@ -131,6 +138,7 @@ export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, ti
   holdsRedemptions(count, times)
     ? {
         ...flow({
+          words: TROVE_NOTES.redeemedDebt,
           summary: `Debt redeemed — the ${debtSymbol} debt redemptions cleared from the trove, added up across its redemption events.`,
           formula: "Σ redemption debt changes",
         }),
@@ -161,6 +169,7 @@ const partText = (sum: DecimalSum | undefined) => (sum ? decimalSumText(sum) : "
 
 export const troveCollSeizedProv = (parts: SeizedParts): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.collateralSeized,
     summary:
       "Collateral seized — the collateral the liquidation took from the trove, less any surplus left over for the owner to claim.",
     formula: "Σ |liquidation collateral changes| − Σ liquidation collateral surplus",
@@ -173,6 +182,7 @@ export const troveCollSeizedProv = (parts: SeizedParts): Provenance => ({
 
 export const troveInterestPaidProv = (terms: InterestTerms): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.interestPaid,
     summary:
       "Interest and fees paid — everything repaid, redeemed or liquidated, minus everything borrowed. What is left is the interest, management fees and upfront borrowing fees the trove was charged over its life.",
     formula: "(repaid + redeemed + liquidated) − borrowed",
@@ -186,6 +196,7 @@ export const troveInterestPaidProv = (terms: InterestTerms): Provenance => ({
 export const troveOpenedProv = (block: number | undefined, txHash: string | undefined): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: TROVE_NOTES.opened,
   summary: "The day the trove opened — the block time of the transaction that opened it.",
   via: "the opening event's block timestamp, from the index",
   ...(block != null || txHash
@@ -197,6 +208,7 @@ export const troveOpenedProv = (block: number | undefined, txHash: string | unde
  *  closed trove repaid at its close. */
 export const troveInterestToDateProv = (terms: InterestTerms, debtNow: number): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.interestToDate,
     summary:
       "Interest and fees charged so far — everything repaid, redeemed or liquidated, plus the debt today, minus everything borrowed. What is left is the interest, management fees and upfront borrowing fees the trove has been charged.",
     formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
@@ -219,6 +231,7 @@ export const troveInterestReplayedProv = (open: boolean, times: Times): Provenan
 /** A liquidation's cleared debt, from its operation row. */
 export const troveLiquidatedDebtProvFor = (debtSymbol: string, change: string | undefined): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.debtLiquidated,
     summary: `Debt cleared — the ${debtSymbol} debt the liquidation cancelled, from its operation row.`,
     formula: "−(liquidation debt change from operation)",
   }),
@@ -227,6 +240,7 @@ export const troveLiquidatedDebtProvFor = (debtSymbol: string, change: string | 
 
 export const troveRateChangesProv = (times: Times): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.rateChanges,
     summary: "Rate changes — how many times the owner set a new interest rate, counted across the trove's events.",
     formula: "count(adjustTroveInterestRate events)",
   }),
@@ -235,6 +249,7 @@ export const troveRateChangesProv = (times: Times): Provenance => ({
 
 export const troveDelegateJoinsProv = (times: Times): Provenance => ({
   ...flow({
+    words: TROVE_NOTES.delegateJoins,
     summary:
       "Delegate joins — how many times the trove joined a delegate's batch, counted across its events. An opening inside a batch counts as one.",
     formula: "count(setInterestBatchManager + openTroveAndJoinBatch events)",

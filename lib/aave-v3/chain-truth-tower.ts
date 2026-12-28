@@ -1176,11 +1176,15 @@ export function computeAaveV3Economics(
   if (lifetime || laneInterest) {
     const heldKeys = new Set<string>();
     for (const cur of supplyLines) {
-      heldKeys.add(cur.key.toLowerCase());
       const r = view.supplies.find((h) => h.address === cur.key);
       const lane = r ? laneFor(laneInterest, r.address, "supply") : undefined;
+      const split = r && lane ? splitHeld(r.amountRaw, r.decimals, lane) : null;
+      // More taken out than put in: the interest is the balance less that
+      // negative net, which `lifeInterest` states.
+      if (lane && !split) continue;
+      heldKeys.add(cur.key.toLowerCase());
       let amt = 0;
-      if (r && lane) amt = splitHeld(r.amountRaw, r.decimals, lane)?.interest ?? 0;
+      if (split) amt = split.interest;
       else {
         const f = lifetime?.get(cur.symbol);
         if (f) amt = legInterest(cur.amount, supplyIn(f) - supplyOut(f), supplyIn(f));

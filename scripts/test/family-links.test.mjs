@@ -64,7 +64,8 @@ const external = (a, href) => {
   assert.match(a, /rel="noopener"/);
 };
 /** The text a reader sees: the markup without its tags. */
-const text = (html) => html.replace(/<[^>]*>/g, "");
+/** The outbound arrow's icon reads as the "↗" it replaced (out-arrow.tsx). */
+const text = (html) => html.replace(/<svg[^>]*data-out-arrow=""/g, "↗$&").replace(/<[^>]*>/g, "");
 /** The CoW trade card gained its "?" (ui-jobs 988) after the fixture was rendered: its trigger's title is the one text it adds. */
 const withoutLearnMore = (t) => t.replace("How a CoW Protocol trade settles", "");
 /** It gained its Position cell (ui-jobs 1020) after the fixture too: the cell's label, wallet and market. */
@@ -188,7 +189,9 @@ test("Polaris: a place outside Rails names Etherscan; the line's words are the v
       a,
       /^<a href="https:\/\/sepolia\.etherscan\.io\/address\/0x[0-9a-f]{40}" target="_blank" rel="noopener"/,
     );
-    assert.ok(a.endsWith(">") && after[name].includes(`${a}${words} ↗</a>`), "the line keeps its words and ↗");
+    const line = after[name].slice(after[name].indexOf(a)).split("</a>")[0];
+    assert.equal(text(line.replace(/<!-- -->/g, "")), `${words} ↗`, "the line keeps its words");
+    assert.doesNotMatch(line, /↗/, "and its arrow is an icon");
     assert.match(after[name], new RegExp(`data-anatomy="T10\\.1·polaris" data-peth-row-place="${kind}"`));
   }
   external(

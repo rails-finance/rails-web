@@ -94,6 +94,7 @@ export interface FluidPositionView {
   settled: { supply: string; borrow: string; updatedBlock: number | null } | null;
   /** FluidPositionSummary's: no read since the last event. */
   unread?: boolean;
+  lastBlockNumber?: number | null;
   owner: string | null;
   eventCount: number;
   /** Distinct transactions of the position's own (sweeps excluded) — what the
@@ -149,7 +150,12 @@ function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: Flui
     live != null
       ? liveSettledProv(side, sym, live.blockNumber, serverReadOf(live))
       : v.settled
-        ? settledNowProv(side, sym, v.settled.updatedBlock)
+        ? settledNowProv(
+            side,
+            sym,
+            v.settled.updatedBlock,
+            v.settled.updatedBlock != null && v.settled.updatedBlock === v.lastBlockNumber,
+          )
         : positionSigmaProv(side, sym);
   return (
     <Prov info={prov}>
@@ -507,6 +513,7 @@ export function viewFromSummary(s: FluidPositionSummary): FluidPositionView {
     colNet: s.colNet,
     debtNet: s.debtNet,
     settled: s.settled,
+    lastBlockNumber: s.lastBlockNumber,
     unread: s.unread,
     owner: s.owner,
     eventCount: s.eventCount,

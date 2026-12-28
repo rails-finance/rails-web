@@ -477,6 +477,7 @@ export function InfoTabsDisclosure({
         // receipts chrome — never a stat surface the coverage tripwire owns.
         <div
           id={moreAt ? paneId : undefined}
+          data-more-pane={moreAt ? "" : undefined}
           className={open ? pane : "hidden"}
           data-prov-exempt=""
           data-anatomy={anatomy}

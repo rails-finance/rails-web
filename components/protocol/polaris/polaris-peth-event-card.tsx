@@ -46,6 +46,7 @@ import { PETH_PLACE_NAMES, pethPlaceHref } from "@/lib/polaris/peth-place-links"
 import { polarisTokens, polarisTokensByAddress, polarisVenues } from "@/lib/polaris/contracts";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { PethLedgerRow } from "@/lib/sources/api/polaris-peth";
+import { OutArrow } from "@/components/shared/out-arrow";
 import { polarisPethSheet } from "./polaris-peth-sheet";
 
 /** The pETH family's tokens on one testnet, by the ledger's names for them. */
@@ -123,7 +124,7 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
           label={to.words}
           className={INLINE_LINK}
         >
-          {to.tip}
+          {to.words} <OutArrow />
         </LinkedValue>
       ) : (
         <Link href={to.href} prefetch={false} className={INLINE_LINK}>

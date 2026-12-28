@@ -2190,6 +2190,24 @@ label[for] {
   line-height: 1.55;
   max-width: 64ch;
 }
+/* the figure's words, at the head of its receipt */
+[data-receipt-words] {
+  margin-bottom: 0.6rem;
+}
+[data-receipt-words] .prov-note {
+  font-size: 13px;
+  color: var(--foreground);
+}
+/* a note's working, in words */
+.prov-note-working {
+  margin-top: 0.4rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.prov-note-working::before {
+  content: "= ";
+}
 .prov-scaling {
   overflow-wrap: anywhere;
 }
@@ -3955,17 +3973,17 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   overflow: hidden auto;
   scrollbar-width: thin;
 }
-/* The full-screen button closes the pane's first row, beside the steps. */
-[data-pane-place="full"] {
+/* The full-screen button ends the pane's first row, after the steps. */
+[data-pane-place] {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
-[data-pane-place="full"] > [data-pane-slot] {
+[data-pane-place] > [data-pane-slot] {
   flex: 1;
   min-width: 0;
 }
-[data-pane-place="full"] > button {
+[data-pane-place] > button {
   margin-top: 0.25rem;
 }
 /* The run of the tabs and the foot beside the timeline: from under the pane's

@@ -396,7 +396,21 @@ export function LifetimeFlowsPanel({
             </p>
           )}
         </section>
-        {standing && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, standing)}
+        {standing &&
+          createPortal(
+            <div
+              data-prov-scope="flows"
+              // The copy button reads it: words under More still to come, or not read (copy-prose.tsx).
+              data-flows-out={
+                !standingAsk && (scrubber == null || daysOnly) && (read === "reading" || read === "failed")
+                  ? read
+                  : undefined
+              }
+            >
+              {infoTabs}
+            </div>,
+            standing,
+          )}
       </ProvReceiptsScope>
     );
 

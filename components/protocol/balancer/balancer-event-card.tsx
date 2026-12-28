@@ -22,6 +22,7 @@ import { CARD_WORDS, EVENT_WORDS, listed } from "@/lib/balancer/words";
 import { balChain } from "@/lib/balancer/chains";
 import type { ChainId } from "@/lib/shared/chains";
 import { num, pct, short } from "@/lib/uniswap/words";
+import { OutArrow } from "@/components/shared/out-arrow";
 
 // check:prov reads this.
 const PROV_EXEMPT = "EventCard (components/shared/event-card.tsx) mounts the card's receipts scope";
@@ -157,7 +158,7 @@ export function BalancerEventCard({
                   label={short(e.other)}
                   className="link-muted font-mono text-xs"
                 >
-                  {short(e.other)} ↗
+                  {short(e.other)} <OutArrow />
                 </LinkedValue>,
               ],
             },

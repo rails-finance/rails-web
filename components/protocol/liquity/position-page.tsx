@@ -53,8 +53,6 @@ export interface LiquityV2PositionPageProps {
   map: ReactNode | undefined;
   /** The branch's redemptions; undefined where the branch has no series. */
   redemptions: PaneActivity | undefined;
-  /** The pane has a button that fills the window with it. */
-  fullScreen?: boolean;
   /** The loaded Liquity events, oldest first. */
   liquityEvents: BaseActivityEvent[];
   tl: TimelineEventsState;
@@ -92,7 +90,6 @@ export function LiquityV2PositionPage({
   branchNotice,
   map,
   redemptions,
-  fullScreen,
   liquityEvents,
   tl,
   retryHistory,
@@ -154,7 +151,6 @@ export function LiquityV2PositionPage({
       map={map}
       figureTabs={FIGURE_PARTS}
       activity={redemptions}
-      fullScreen={fullScreen}
       flows={
         economics
           ? {

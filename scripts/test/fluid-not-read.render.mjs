@@ -14,6 +14,7 @@ const { buildFluidPositionRows } = await import("@/lib/sources/api/fluid-positio
 const { fluidHeldNow } = await import("@/lib/fluid/asset-catalog");
 const { FLUID_POSITIONS_TABLE } = await import("@/components/protocol/fluid/positions-table");
 const { fluidCardSlots, viewFromSummary } = await import("@/components/protocol/fluid/fluid-position-card");
+const { settledNowProv } = await import("@/lib/fluid/event-provenance");
 const { fluidShareCardModel } = await import("@/lib/fluid/share-card");
 const { fluidPositionToMarkdown } = await import("@/lib/fluid/position-to-markdown");
 
@@ -68,5 +69,15 @@ process.stdout.write(
     unread: drawn({ unread: true }),
     never: drawn({}),
     read: drawn({ unread: false, chain: { nft_id: "1", supply: "5", borrow: "21", owner: null, updated_block: "2" } }),
+    lastBlock: viewFromSummary(buildFluidPositionRows([raw({})])[0]).lastBlockNumber,
+    receipts: [
+      settledNowProv("borrow", "USDC", 25_000_000, true),
+      settledNowProv("borrow", "USDC", 25_000_009),
+      settledNowProv("borrow", "USDC", 2, true),
+    ].map((p) => ({
+      summary: p.summary,
+      via: p.via,
+      check: p.verify.text,
+    })),
   }),
 );
