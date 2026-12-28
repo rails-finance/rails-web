@@ -140,6 +140,7 @@ import { parseEnv } from "node:util";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const LIVE = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE);
@@ -1478,7 +1479,7 @@ if (!LIVE) {
   skipped("D1–D3. live checks", `BASE is ${BASE}; run with BASE=https://rails.finance after deploy`);
 } else {
   const get = async (p) => {
-    const res = await fetch(`${BASE}${p}`, { headers: { "user-agent": "rails-verify" } });
+    const res = await hostFetch(`${BASE}${p}`, { headers: { "user-agent": "rails-verify" } });
     const buf = Buffer.from(await res.arrayBuffer());
     return {
       status: res.status,

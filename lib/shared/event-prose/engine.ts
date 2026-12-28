@@ -48,6 +48,14 @@ type Fill<E extends string> = (
   links?: ProseLinks,
 ) => { text: string; segs: ProseSeg<E>[]; uses: string[] };
 
+const reported = new Set<string>();
+/** Says once in the console what an explanation left out. */
+function report(why: string, sentence: string): void {
+  if (reported.has(sentence)) return;
+  reported.add(sentence);
+  console.error(why, sentence);
+}
+
 export class Speaker<E extends string = string> {
   private said = new Map<string, ProseSentence<E>>();
   private t: EventTemplate;
@@ -71,8 +79,17 @@ export class Speaker<E extends string = string> {
   withhold(ids: ReadonlySet<string>, why: string): void {
     this.held = { ids, why, stated: false };
   }
-  /** `links`: placeholders whose words open a page inside Rails. */
+  /** `links`: placeholders whose words open a page inside Rails. A sentence the
+   *  template lacks, or one with a figure missing, is left out and reported:
+   *  a throw here would take the whole page down. */
   say(id: string, emph?: Record<string, E | "bold">, links?: ProseLinks): void {
+    try {
+      this.put(id, emph, links);
+    } catch (err) {
+      report(err instanceof Error ? err.message : String(err), `${this.t.id} ${id}`);
+    }
+  }
+  private put(id: string, emph?: Record<string, E | "bold">, links?: ProseLinks): void {
     const s = this.sentenceOf(this.t, id);
     if (this.held?.ids.has(id)) {
       const { why, stated } = this.held;
@@ -117,7 +134,7 @@ export function eventProseEngine<K extends string, E extends string = string>(
   }
 
   /** Fill a string's placeholders. A placeholder the values lack is an error
-   *  in the generator, so it throws. */
+   *  in the generator, so it throws; `Speaker.say` leaves that sentence out. */
   function fill(
     text: string,
     env: FmtEnv,
