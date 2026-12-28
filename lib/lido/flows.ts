@@ -218,6 +218,7 @@ export function lidoFlowTimeline(o: LidoFlowInput, only?: ReadonlySet<string>): 
       restNote: { collateral: "what oracle reports added to the shares held, through the share rate" },
       basis: { collateral: FLOWS.basis },
       heldBasis: { collateral: FLOWS.heldBasis },
+      inflow: "Staked",
       throughput: "each at the share rate by its block",
       throughputFormula: "Σ shares × share rate",
       linePrices: "in ETH, at the share rate last read by each day",

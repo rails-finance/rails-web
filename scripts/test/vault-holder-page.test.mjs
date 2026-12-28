@@ -58,7 +58,9 @@ for (const name of files)
 
 test("a holding states its worth and what it made in the vault's asset", () => {
   assert.match(said.long.overview, /worth 1\.3M crvUSD \. It has made a profit of 108\.6K crvUSD since 10 Nov 2024/);
-  assert.match(said.long.overview, /Its events add up to the vault’s balance at block 26,724,900/);
+  // The check against the balance is in More, once.
+  assert.match(said.long.explanation, /The events add up to the vault’s balance at block 26,724,900 ?, to the wei/);
+  assert.ok(!/add up to the vault/.test(said.long.overview));
   // The list draws the newest 1,000; the totals are the whole life's.
   assert.equal(said.long.rows, 1000);
   assert.equal(said.long.notice, "");
@@ -127,8 +129,8 @@ test("a replay that differs states both figures and draws no event", () => {
 });
 
 test("an open holding states its share of the vault in figures", () => {
-  assert.match(said.open.overview, /0\.75% of the vault/);
-  assert.ok(!/of the vault Profit/.test(said.closed.overview));
+  assert.match(said.open.overview, /Share of the vault 0\.75%/);
+  assert.ok(!/Share of the vault/.test(said.closed.overview));
 });
 
 test("a history not read is said as that, never as one that differs", () => {

@@ -40,7 +40,7 @@ export const PWN_FIRST_VIEW = {
     claimedDue: "The loan's deadline was not read. The wait for the claim is counted from it.",
     terms: "The interest in the loan's terms was not read.",
   },
-  ran: "Ran for",
+  ran: "Open for",
   ranTip: "From the loan's creation to its repayment, against the time to its deadline.",
   openFor: "Open for",
   openForTip:

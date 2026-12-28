@@ -221,4 +221,5 @@ test("a heading's tags: the listing's words and order, the noun said and not dra
   // An account keyed by the wallet is its market, and one word where it has none.
   assert.deepEqual(words({ market: "Core", noun: "Position", id: W }, "aave-v3"), ["Core"]);
   assert.equal(words({ noun: "Trove", id: W }, "liquity-v1"), null);
+  assert.deepEqual(words({ noun: "Stake", id: W }, "lido"), ["Stake"]);
 });

@@ -95,12 +95,12 @@ function Fig({
   );
 }
 
-/** "2024-01-01 17:38 UTC" from a unix-seconds integer string. */
+/** "1 Jan 2024, 17:38 UTC" from a unix-seconds integer string. */
 function fmtTs(v?: string): string {
   if (v == null) return "—";
   const d = new Date(Number(v) * 1000);
   const pad = (x: number) => String(x).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+  return `${formatDate(d)}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
 }
 
 const isNftCollateral = (ctx: PwnContext): boolean =>

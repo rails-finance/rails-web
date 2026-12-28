@@ -31,7 +31,7 @@
 // of that table on purpose: the `protocol` prop selects both the config row
 // and the OPS lookup below.
 
-import { priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { priceText, heldUsd, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -663,7 +663,7 @@ export function useLiquityCardSlots({
   const priceUsd = lv ? lv.priceUsd : (v.priceUsd ?? null);
   // The USD line is the product its receipt shows: the
   // collateral and the price as the rows print them, to the cent.
-  const collUsd = priceUsd != null ? shownUsd(coll, priceUsd) : lv ? null : (v.collateralUsd ?? null);
+  const collUsd = priceUsd != null ? heldUsd(coll, priceUsd) : lv ? null : (v.collateralUsd ?? null);
   const crPct = lv ? lv.icrPct : (v.collateralRatioPct ?? null);
   // Each deployment states the ratio its docs' way (decision 0065): LTV, debt
   // ÷ collateral value, or a collateral ratio.

@@ -32,10 +32,10 @@ import { positionLink } from "@/lib/shared/position-link";
 const worthHead = (p: SkyPosition, asOf: SkyAsOf | null): PositionCardHead => {
   const v = p.value ? units(p.value.raw) : 0;
   // An open holder with no worth read (the wallet view's stored card) draws a dash.
-  if (!asOf && p.status === "open") return { id: "worth", label: "Worth", tier: "amount", value: null };
+  if (!asOf && p.status === "open") return { id: "worth", label: "Worth now", tier: "amount", value: null };
   return {
     id: "worth",
-    label: "Worth",
+    label: "Worth now",
     tier: "amount",
     labelTip:
       "What the sUSDS held redeems for in USDS at the page's block: the share count times the share price, rounded down as the contract rounds it.",
@@ -210,7 +210,6 @@ export function skySavingsCardSlots({
               value: (
                 <Prov info={chiProv(asOf)} value={rayExact(asOf.chi)} symbol={USDS.symbol}>
                   <span className="tabular-nums">
-                    <PanelFigure>1</PanelFigure> {SUSDS.symbol} ={" "}
                     <PanelFigure>{rayNumber(asOf.chi).toFixed(6)}</PanelFigure> {USDS.symbol}
                   </span>
                 </Prov>

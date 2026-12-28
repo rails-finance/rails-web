@@ -10,15 +10,16 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   noPrices: "V2 was migrated on 2 April 2026, so no price is read for it.",
   outcomeTip:
     "The snapshot of V2's positions. The market's collateral left V2 that day, and Alchemix recreated the positions in V3.",
-  collateral: "Collateral in the snapshot",
+  collateral: "Final collateral",
   collateralTip:
-    "What the account's vault shares were worth in the token under them, at the rate V2 used in that block.",
+    "What the account held in the snapshot of 2 April 2026, when V2's positions were migrated: its vault shares, in the token under them at the rate V2 used in that block.",
   short: (vaults: string) => `without its ${vaults} shares, whose worth was not read`,
-  debt: { debt: "Debt in the snapshot", credit: "Credit in the snapshot", none: "Debt in the snapshot" },
+  debt: { debt: "Final debt", credit: "Final credit", none: "Final debt" },
   debtTip: {
-    debt: "What the account owed. Yield on its collateral paid V2 debt down, so this can be less than it borrowed and never repaid.",
-    credit: "Yield the account was owed past its debt. It was never drawn.",
-    none: "The account owed nothing.",
+    debt: "What the account owed in the snapshot of 2 April 2026, when V2's positions were migrated. Yield on its collateral paid V2 debt down, so this can be less than it borrowed and never repaid.",
+    credit:
+      "Yield the account was owed past its debt in the snapshot of 2 April 2026, when V2's positions were migrated. It was never drawn.",
+    none: "The account owed nothing in the snapshot of 2 April 2026, when V2's positions were migrated.",
   },
   minted: "Borrowed",
   mintedTip: "Everything the account minted against its collateral, by its events.",
@@ -50,9 +51,11 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   borrowed: " It had borrowed {minted} since {since}.",
   /** The note's lines. */
   heldAs: "The collateral was {shares}.",
+  /** Several vaults, each with less than the smallest figure a page states. */
+  heldAsDust: "The collateral was shares in {vaults}, under {smallest} of each.",
   worth: ", worth ",
   yieldPaid:
-    "{docs} say yield on the collateral paid down the debt. No event records it, so these figures do not add up to the debt in the snapshot.",
+    "{docs} say yield on the collateral paid down the debt. No event records it, so these figures do not add up to the final debt.",
   swept:
     "That day the market's collateral moved to Alchemix's {safe}{how}, and the positions were recreated in V3 from the snapshot, according to {docs}.",
   sweptHow: " in {tx}",

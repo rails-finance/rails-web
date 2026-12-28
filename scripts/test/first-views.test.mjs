@@ -632,7 +632,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   has("compoundLive", "price feeds and Borrow CFs. 12.9K USDC");
   // Past the liquidation point there is no drop left: the point stands in.
   has("compoundPastPoint", "Liquidation point");
-  has("compoundPastPoint", "26.4K of borrow balance");
+  has("compoundPastPoint", "26.4K USDC of borrow balance");
   lacks("compoundPastPoint", "Liquidates on a drop of");
   has("compoundLive", "Liquidates on a drop of");
   has("compoundLive", "54%");

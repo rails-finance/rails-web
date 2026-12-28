@@ -95,7 +95,7 @@ import {
   type CompoundV2LiveRead,
 } from "./compound-v2-risk-slot";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
-import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd } from "@/lib/shared/holder-usd-receipt";
 import { compoundV2DebtDollars, compoundV2UsdReceipt } from "@/lib/compound-v2/usd-receipt";
 import { compoundV2LastEventDebtNote, type CompoundV2Face } from "@/lib/compound-v2/price-notes";
 
@@ -157,7 +157,7 @@ const markOf = (r: { market: string; symbol: string }): AssetMark => ({
  *  price it. */
 function lineUsd(v: CompoundV2PositionView, market: string, amount: number): number | null {
   const p = v.priceByMarket?.[market];
-  return typeof p === "number" && p > 0 ? shownUsd(amount, p) : null;
+  return typeof p === "number" && p > 0 ? heldUsd(amount, p) : null;
 }
 
 /** Each line's oracle USD for the dust rule (components/shared/dust-reserves);

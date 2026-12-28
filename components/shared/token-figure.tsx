@@ -7,7 +7,7 @@
 
 import type { ReactNode } from "react";
 import { AssetPopover } from "@/components/shared/asset-popover";
-import { AfterFigure, useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, useTickerUnit } from "@/components/shared/in-sentence";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 
 export function TokenFigure({
@@ -27,7 +27,7 @@ export function TokenFigure({
       <TokenChipIcon symbol={symbol} address={address} size={16} filterable={false} untitled />
     </AssetPopover>
   );
-  if (useInSentence())
+  if (useTickerUnit())
     return (
       <>
         {children}

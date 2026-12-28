@@ -26,7 +26,7 @@ import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-
 import { PartyChip, type ChainTruthRowSpec, type ChainTruthStat } from "@/components/shared/chain-truth-event";
 import { useStatCells } from "@/components/shared/chain-truth-cells";
 import { ALCHEMIX_TRANSMUTER } from "@/lib/alchemix/learn-more";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import type { AlchemixV3Context, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
@@ -221,7 +221,6 @@ function detailStats(legs: TransmuterEvent[], mytSymbol: string, early: Transmut
       stats.push({
         label,
         value: exact,
-        display: formatExact(Number(exact)),
         symbol,
         prov: transmuterEmittedProv(field, symbol, raw, coords),
       });
@@ -236,7 +235,6 @@ function detailStats(legs: TransmuterEvent[], mytSymbol: string, early: Transmut
           stats.push({
             label,
             value: exact,
-            display: formatExact(Number(exact)),
             symbol: d.syntheticSymbol,
             prov: transmuterEarlyClaimProv(part, d.syntheticSymbol, early, coords),
           });

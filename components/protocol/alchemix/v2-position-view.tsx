@@ -16,6 +16,8 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { DetailMenu } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { AlchemixV2FirstView } from "@/components/protocol/alchemix/v2-first-view";
@@ -34,7 +36,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { isAlchemixV2Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixV2PositionData } from "@/types/api/alchemix";
 
 // check:prov reads this.
@@ -56,22 +58,32 @@ const Worth = ({ line }: { line: TowerLine }) => (
   </>
 );
 
-/** Under the summary: the vault shares, why the totals do not add up to the
+/** The smallest amount `formatCompact` states; under it a figure is "<0.000001". */
+const SMALLEST = 0.000001;
+
+/** The summary's More: the vault shares, why the totals do not add up to the
  *  debt, and where the collateral went. */
 function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coords: AlchemixV2Coords }) {
   const shares = p.collateral.filter((c) => !c.readStale && c.shares.raw !== "0");
   // Several vaults over one token: the headline adds them up, so each says its worth.
   const under = shares.flatMap((c) => (c.underlying ? [c.underlying.address] : []));
   const added = new Set(under).size < under.length;
+  const sharesOf = (c: (typeof shares)[number]) => Number(c.shares.raw) / 10 ** c.yieldToken.decimals;
+  const dust =
+    shares.length > 1 &&
+    shares.every(
+      (c) => sharesOf(c) < SMALLEST && Number(c.underlying?.raw ?? 0) / 10 ** (c.underlying?.decimals ?? 0) < SMALLEST,
+    );
   const { sweptTo, sweepTxHash } = p.closure;
   return (
     <div className="space-y-1 text-sm text-ink-body" data-alchemix-v2-note="">
       {shares.length > 0 && (
         <p>
           {fillNodes(
-            W.heldAs,
+            dust ? W.heldAsDust : W.heldAs,
             {
-              shares: shares.map((c, i) => (
+              ...(dust ? { smallest: numberText(SMALLEST, { maximumFractionDigits: 6 }) } : {}),
+              [dust ? "vaults" : "shares"]: shares.map((c, i) => (
                 <span key={c.yieldToken.address}>
                   {i > 0 && (i === shares.length - 1 ? " and " : ", ")}
                   <Prov
@@ -86,9 +98,9 @@ function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coo
                     value={formatUnitsExact(c.shares.raw, c.yieldToken.decimals)}
                     symbol={c.yieldToken.symbol}
                   >
-                    {formatCompact(Number(c.shares.raw) / 10 ** c.yieldToken.decimals)} {c.yieldToken.symbol} shares
+                    {dust ? c.yieldToken.symbol : `${formatCompact(sharesOf(c))} ${c.yieldToken.symbol} shares`}
                   </Prov>
-                  {added && c.underlying && <Worth line={v2WorthLine(c, c.underlying, p, coords)} />}
+                  {added && !dust && c.underlying && <Worth line={v2WorthLine(c, c.underlying, p, coords)} />}
                 </span>
               )),
             },
@@ -118,6 +130,15 @@ function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coo
       </p>
     </div>
   );
+}
+
+/** The note behind "More", at the end of the summary: this page draws no
+ *  Lifetime flows, whose Explanation stands there on the others. */
+function NoteBehindMore(props: Parameters<typeof Note>[0]) {
+  const pane = useEventPane();
+  const moreAt = useEventPaneState((s) => s.slots.more);
+  if (!pane) return <Note {...props} />;
+  return moreAt && <ProvenanceInfoTabs explanation={<Note {...props} />} label="about this position" moreAt={moreAt} />;
 }
 
 export function AlchemixV2PositionView({
@@ -177,7 +198,7 @@ export function AlchemixV2PositionView({
           events={events}
           economics={economics}
           hrefFor={(lineKey, tokenId) => v3PositionPath(deployment, lineKey, tokenId)}
-          note={<Note p={p} coords={coords} />}
+          note={<NoteBehindMore p={p} coords={coords} />}
           menu={
             <DetailMenu
               pill={{ noun }}

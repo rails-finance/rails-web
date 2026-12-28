@@ -17,10 +17,12 @@ import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from 
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { DIFFERENCE_NOTE, formatUsdValue, numberText } from "@/lib/utils/format";
 
-/** Dollars as the sheet prints them: cents under $10, whole dollars above;
+/** Dollars as the sheet prints them: cents under $10, whole dollars above, and
+ *  "< $0.01" for an amount under a cent;
  *  `signed` puts "+" on a gain (a loss always reads "−"). */
 export function sheetUsd(v: number, signed = false): string {
   const a = Math.abs(v);
+  if (a > 0 && a < 0.01) return formatUsdValue(a);
   const body =
     a < 10
       ? numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 })

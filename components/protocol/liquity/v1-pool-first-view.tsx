@@ -9,9 +9,10 @@
 // where the index is behind the chain they are the events' alone, with their date.
 
 import type { ReactNode } from "react";
-import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount, openForFigure } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
+  glanceSharePct,
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
@@ -105,11 +106,16 @@ function figureOf(
     ...extra,
     ...(amount
       ? {
-          value: (
-            <>
-              {figure(amount.raw, amount.symbol, amount.info)} {amount.symbol}
-            </>
-          ),
+          value:
+            amount.raw === ZERO ? (
+              <Prov info={amount.info}>
+                <NoAmount />
+              </Prov>
+            ) : (
+              <>
+                {figure(amount.raw, amount.symbol, amount.info)} {amount.symbol}
+              </>
+            ),
         }
       : missing(pending)),
   };
@@ -131,14 +137,14 @@ function glanceOf(
       mark: null,
       ...(p.pending ? { pending: true } : { unavailable: NOT_READ }),
     };
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const info = prov(exactUnits(held), exactUnits(p.pool.totalRaw), p.pool.block);
+  const part = glanceSharePct(share);
   return {
     label: w.glance,
     tip: w.glanceTip(part, `${formatCompact(units(p.pool.totalRaw))} ${symbol}`),
-    tipFigures: [
-      { label: w.glance, value: part, info: prov(exactUnits(held), exactUnits(p.pool.totalRaw), p.pool.block) },
-    ],
+    tipFigures: [{ label: w.glance, value: part, info }],
     share: Math.min(1, share),
+    figure: { value: glanceSharePct(share), info },
     mark: null,
   };
 }
@@ -368,7 +374,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
       glance: glanceOf(live?.stake ?? null, p, "LQTY", w, stShareProv),
       headlines: closed
         ? [
-            headline("staked", { label: w.staked, tip: w.stakedTip }, lqty("staked"), { muted: true }),
+            headline("staked", { label: w.putIn, tip: w.putInTip }, lqty("staked"), { muted: true }),
             headline("lusd-earned", lusdEarned, lusd, { muted: true }),
           ]
         : [
@@ -404,7 +410,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
             ),
             figureOf(lusdEarned, lusd, pending, asOf),
             ethEarned,
-            figureOf({ label: w.staked, tip: w.stakedTip }, lqty("staked"), false, asOf),
+            figureOf({ label: w.putIn, tip: w.putInTip }, lqty("staked"), false, asOf),
           ],
       summary,
     },

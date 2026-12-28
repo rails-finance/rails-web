@@ -23,7 +23,7 @@ import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
-import { POSITION_NOUN, positionNounOne } from "@/lib/shared/protocols";
+import { positionNounOne } from "@/lib/shared/protocols";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
 import type { PwnPositionSummary } from "@/lib/sources/api/pwn-positions";
 import { PwnPositionPage } from "@/components/protocol/pwn/position-page";
@@ -481,8 +481,8 @@ export default function PwnLoanView({
       })
     : null;
 
-  const noun = POSITION_NOUN.pwn;
-  const named = view ? { noun: positionNounOne("pwn"), id: view.loanId } : null;
+  const noun = positionNounOne("pwn");
+  const named = view ? { noun, id: view.loanId } : null;
   const closed = (view != null && view.status !== "open") || unclaimed;
   const retry = () => setTailTry((n) => n + 1);
   const topRow = (

@@ -10,7 +10,7 @@
 
 import { TokenChipIcon } from "./token-chip-icon";
 import { AssetPopover } from "./asset-popover";
-import { AfterFigure, tickerWord, useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, tickerWord, useTickerUnit } from "@/components/shared/in-sentence";
 import { formatExact, groupDigits, withRealMinus } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -59,7 +59,7 @@ export function AssetAmount({
   display,
   exactUnit,
 }: AssetAmountProps) {
-  const inSentence = useInSentence();
+  const inSentence = useTickerUnit();
   // Full pipeline precision (String(n) round-trip, no 3-dp re-rounding) — the
   // strict-truth figure behind the compact headline, for both the popover and
   // the provenance trace.

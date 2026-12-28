@@ -297,6 +297,8 @@ export type FlowsTotalsData = {
   turnoverPart?: true;
   /** The bars' window's first day, where the window is cut. */
   since: string | null;
+  /** The word for what came in (`FlowWords.inflow`). */
+  inflow: string;
   /** How each flow is priced, and the receipt's formula
    *  (`FlowWords.throughput`, `throughputFormula`). */
   priced: string;
@@ -377,6 +379,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
+    inflow: model.words.inflow ?? "Deposited",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
     depositedSpan: span("collateral"),
     borrowedSpan: span("debt"),
@@ -397,7 +400,7 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
     <>
       <ExplainBullet data-flow-throughput="" data-anatomy="F11">
         <>
-          Deposited {fig(t.deposited, "Deposited", t.depositedSpan)}
+          {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan)}
           {t.depositedLeft && ` (${t.depositedLeft})`}
           {t.borrowed && (
             <>
