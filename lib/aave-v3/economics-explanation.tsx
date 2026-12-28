@@ -232,13 +232,14 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
               <>
                 {" "}
                 (
-                {earnedLines
-                  .map((l) =>
-                    opts.fullUsd && (l.usd ?? 0) < 0.5
+                {listWords(
+                  earnedLines.map((l) =>
+                    // Under half a dollar a figure in dollars would round to $0.
+                    (l.usd ?? 0) < 0.5
                       ? `${formatNumber(l.amount)} ${l.symbol}`
                       : `${usdOnly(l.usd ?? 0)} on ${l.symbol}`,
-                  )
-                  .join(" and ")}
+                  ),
+                )}
                 )
               </>
             ) : null}
@@ -364,8 +365,9 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       items.push(
         <span key="liq-net">
           Liquidations took {tokenList(data.collateral.liquidated)} of collateral to clear{" "}
-          {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt, a net {signedUsd(net)} to the
-          borrower; the liquidation&apos;s card sets out the bonus and the {treasury} treasury&apos;s fee.
+          {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt, a net{" "}
+          <span className="whitespace-nowrap">{signedUsd(net)}</span> to the borrower; the liquidation&apos;s card sets
+          out the bonus and the {treasury} treasury&apos;s fee.
         </span>,
       );
     else
@@ -374,8 +376,8 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
           Liquidations took {taken} of collateral to clear{" "}
           {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt:{" "}
           <Fig>{fmt(collLiquidated, valued, collSym)}</Fig> against <Fig>{fmt(debtLiquidated, valued, debtSym)}</Fig>
-          {data.flowsPricedAtEvents ? " at the prices of the day" : ""}, a net {signedUsd(net)} to the borrower: the
-          liquidation bonus
+          {data.flowsPricedAtEvents ? " at the prices of the day" : ""}, a net{" "}
+          <span className="whitespace-nowrap">{signedUsd(net)}</span> to the borrower: the liquidation bonus
           {data.liquidationFeeZero
             ? `, all of it to the liquidator (the ${treasury} protocol fee on the bonus was 0)`
             : split.length > 0
