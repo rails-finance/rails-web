@@ -156,7 +156,7 @@ export default function AaveV4PositionView({
     activeCard && pnl
       ? {
           ...activeCard,
-          interestPnl: v4InterestAtEvents(pnl, reserves, p.prices, flows.past, historyComplete && p.sharesMatch),
+          interestPnl: v4InterestAtEvents(pnl, reserves, p.prices, flows.past, p.sharesMatch),
         }
       : activeCard;
   const exports = card

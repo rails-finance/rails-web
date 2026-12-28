@@ -286,7 +286,9 @@ export function useAaveV4SpokePosition({
       : [];
     return {
       ...patched,
-      interestPnl: computeAaveV4InterestPnl(patchedReserves, chainTruthPrices),
+      // With older events not on the page the principal is short, and a balance
+      // they opened would read as one that came with no event.
+      interestPnl: wholeSpoke ? computeAaveV4InterestPnl(patchedReserves, chainTruthPrices) : null,
       // The interest inside today's balances, for the card's "incl." lines:
       // since each balance last started from zero, on this spoke's rows.
       interestSinceZero: computeAaveV4InterestSinceZero(

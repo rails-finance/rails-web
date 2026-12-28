@@ -153,7 +153,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
     `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
       `${said ? `${said} ` : ""}` +
       // A page without an overview works its counts and peaks out from its rows.
-      `${!drawn && !whole ? `The counts and peaks cover the newest ${num(page.rows.length, 0)} events alone. ` : ""}` +
+      `${!drawn && !whole ? `The counts and peaks cover the newest ${num(page.rows.length, 0)} events alone, and the interest is left out because it needs every event. ` : ""}` +
       `Balances, prices, and health factor are live reads at generation time and ` +
       `drift as the market and position change. Not financial advice.`,
   );

@@ -139,11 +139,11 @@ export function v4InterestAtEvents(
   reserves: readonly ReserveStats[],
   prices: Prices,
   past: V4PastInterest | null,
-  /** `v4LifetimeInterest`'s. */
-  complete: boolean,
+  /** The live balances are those the events left. */
+  sharesMatch: boolean,
 ): AaveV4InterestPnl {
   // The live shares never match the events' where a balance came with no event.
-  const whole = complete || pnl.unattributed;
+  const whole = sharesMatch || pnl.unattributed;
   const accounted = (axis: Axis) =>
     whole &&
     reserves.every((r) => {
