@@ -99,11 +99,13 @@ async function readPage(url, [width, height]) {
     drawn.add(url);
     await page.waitForTimeout(2500);
     const top = () => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    // Counted over the page: a tab may hold nothing to press (a map with no point chosen).
+    const read = { focus: 0, press: 0 };
     const both = async (tab) => {
       await top();
       await page.waitForTimeout(150);
       const keyed = await page.evaluate(readCard, true);
-      check(`a. ${at}, ${tab}: something in the card takes focus`, keyed.read > 0);
+      read.focus += keyed.read;
       check(`a. ${at}, ${tab}: focus clear of the tabs and the foot`, !keyed.over.length, keyed.over.join("; "));
       // Until the panel's foot is in view, and still is once the page has settled.
       for (let n = 0; n < 6; n++) {
@@ -119,7 +121,7 @@ async function readPage(url, [width, height]) {
         if (!moved) break;
       }
       const pressed = await page.evaluate(readCard, false);
-      check(`b. ${at}, ${tab}: something in the card takes a press`, pressed.read > 0);
+      read.press += pressed.read;
       check(`b. ${at}, ${tab}: the card ends over the tabs`, pressed.gap >= 0, `${pressed.gap}px`);
       check(`b. ${at}, ${tab}: each part takes its press`, !pressed.over.length, pressed.over.join("; "));
     };
@@ -137,6 +139,8 @@ async function readPage(url, [width, height]) {
         await both(`${word}, ${(await chip.textContent())?.trim()}`);
       }
     }
+    check(`a. ${at}: the cards hold parts that take focus`, read.focus > 0);
+    check(`b. ${at}: the cards hold parts that take a press`, read.press > 0);
   } catch (e) {
     check(at, false, String(e).split("\n")[0]);
   } finally {
