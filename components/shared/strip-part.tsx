@@ -10,6 +10,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEventPane } from "@/components/shared/event-pane";
+import { usePageMark } from "@/lib/shared/page-marks";
 
 const EASE = { duration: 240, easing: "cubic-bezier(0.28, 0.11, 0.32, 1)" };
 
@@ -96,6 +97,7 @@ export function PageVeil({ on, under }: { on: boolean; under: "heading" | "strip
     const t = window.setTimeout(() => setDrawn(false), EASE.duration);
     return () => window.clearTimeout(t);
   }, [on]);
+  usePageMark("veilOn", drawn && on ? "" : null);
   return drawn
     ? createPortal(
         <div

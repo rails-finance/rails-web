@@ -3261,14 +3261,6 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   --one-band: var(--surface-raised);
 }
 
-/* A page whose Share floats over the feedback button on a touch screen
-   (FloatingShare): the footer's foot clears both. */
-@media (hover: none) {
-  body:has([data-floating-share]) [data-footer-foot] {
-    padding-bottom: 9rem;
-  }
-}
-
 /* The flanks' wide spread (`--flank-stub`, `--flank-gap`) from 1280px. */
 @media (min-width: 80rem) {
   :root {
@@ -3492,7 +3484,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 
 /* A position page with a pane draws no app footer (ui-jobs 1140): the page
    ends under the last row, and the legal row is at the wallet panel's foot. */
-body:has([data-pane-dock]) footer[data-anatomy="H8"] {
+html[data-pane-page] footer[data-anatomy="H8"] {
   display: none;
 }
 
@@ -3700,7 +3692,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   }
 }
 /* The feedback button is of the page while a part is open. */
-body:has([data-page-veil]:not([data-shut])) [data-feedback-button] {
+html[data-veil-on] [data-feedback-button] {
   z-index: 27;
 }
 [data-page-veil="strip"] {
@@ -3791,8 +3783,9 @@ html[data-header-fixed][data-pane-docked] {
 }
 /* The site header's controls, the heading's and the profile menu stand inside
    that padding:
-   with it, each focus they take would scroll the page. */
-html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [data-stack-row]) :focus) {
+   with it, each focus they take would scroll the page
+   (components/shared/page-focus.tsx). */
+html:is([data-menu-open], [data-focus-in="header"]) {
   scroll-padding-top: 0;
 }
 /* The header and the docked strip on glass. The ground is a layer of its own
@@ -3905,7 +3898,7 @@ html:has([data-profile-menu], :is([data-site-header], [data-profile-frame], [dat
 [data-heading-part] [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--header-stuck-h, 9rem) - 1rem);
 }
-body:has([data-event-dock]) [data-strip-part-scroll] {
+html[data-dock-at] [data-strip-part-scroll] {
   max-height: calc(100dvh - var(--pane-strip-h, 9rem) - var(--pane-peek) - 0.5rem);
 }
 /* The first view, a notice under it and the timeline's settings row stand one
@@ -4013,7 +4006,7 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
 }
 /* At the page's top the card runs on under it: a part the keyboard reaches
    there scrolls the page until it stands clear. */
-html:has([data-swipe-card] :focus) {
+html[data-focus-in="card"] {
   scroll-padding-bottom: calc(var(--pane-base-h) + var(--pane-gap));
 }
 /* It cuts the card where the window ends, so it rounds the card's corners. */
@@ -4276,13 +4269,13 @@ html.dark {
 [data-event-view] [role="tab"] {
   min-height: 2.75rem;
 }
-body:has([data-event-dock]) {
+html[data-dock-at] body {
   padding-bottom: var(--pane-peek);
 }
-body:has([data-event-dock="out"]):not(:has([data-page-wait])) [data-feedback-button] {
+html[data-dock-at="out"]:not([data-page-waits]) [data-feedback-button] {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
-body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-button] {
+html[data-dock-at="in"]:not([data-page-waits]) [data-feedback-button] {
   bottom: calc(var(--pane-peek) + 0.75rem);
 }
 @media (prefers-reduced-motion: reduce) {

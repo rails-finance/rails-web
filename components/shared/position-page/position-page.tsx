@@ -38,6 +38,7 @@ import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { LifeCount } from "@/lib/shared/life-count-store";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
+import { usePageMark } from "@/lib/shared/page-marks";
 import { PageWaitingContext } from "@/components/shared/position-page/page-shown";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
@@ -217,6 +218,7 @@ function PageBody({
 }) {
   const page = useRef<HTMLDivElement>(null);
   const { waiting, has } = usePageWait(page, { still, bare });
+  usePageMark("pageWaits", waiting ? "" : null);
   return (
     <>
       {!still && <PageWaitStatus waiting={waiting} count={count} />}

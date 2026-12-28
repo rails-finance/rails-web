@@ -1,0 +1,100 @@
+"use client";
+
+// Marks the page while the focus is in the header or in a pane's card
+// (`html[data-focus-in]`), where app/globals.css sets how far from the window's
+// edges a focused part must stand.
+//
+// Chrome scrolls to a part before it says the part has the focus, so that
+// scroll is by the mark before. When the mark changes, the page goes back to
+// where it stood and is scrolled again only if the part is out of view.
+
+import { useEffect } from "react";
+import { markPage } from "@/lib/shared/page-marks";
+
+const HEADER = "[data-site-header], [data-profile-frame], [data-stack-row]";
+
+const placeOf = (el: Element) => (el.closest(HEADER) ? "header" : el.closest("[data-swipe-card]") ? "card" : null);
+
+/** The browser's own rule: a part out of view goes to the middle, one partly in
+ *  view to the nearer edge. */
+function bringIntoView(el: Element) {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  const top = parseFloat(css.scrollPaddingTop) || 0;
+  const bottom = root.clientHeight - (parseFloat(css.scrollPaddingBottom) || 0);
+  const r = el.getBoundingClientRect();
+  if (r.top >= top && r.bottom <= bottom) return;
+  const out = r.bottom <= top || r.top >= bottom;
+  const toTop = r.top - top;
+  const toBottom = r.bottom - bottom;
+  const by = out ? (toTop + toBottom) / 2 : Math.abs(toTop) < Math.abs(toBottom) ? toTop : toBottom;
+  window.scrollBy({ top: by, behavior: "instant" });
+}
+
+export function PageFocus() {
+  useEffect(() => {
+    let place: string | null = null;
+    let el: Element | null = null;
+    let release: (() => void) | undefined;
+    let stood = window.scrollY;
+    let pressed = false;
+    let frame = 0;
+    // A part taken out of the page while it has the focus says nothing in Safari.
+    const gone = new MutationObserver(() => {
+      if (!el?.isConnected) mark(null, null);
+    });
+    const mark = (to: string | null, target: Element | null) => {
+      el = target;
+      if (to === place) return;
+      place = to;
+      release?.();
+      release = to ? markPage("focusIn", to) : undefined;
+      gone.disconnect();
+      if (to) gone.observe(document.body, { childList: true, subtree: true });
+    };
+    const onIn = (e: FocusEvent) => {
+      const target = e.target as Element;
+      const to = placeOf(target);
+      const was = place;
+      mark(to, target);
+      if (to === was) return;
+      const moved = window.scrollY !== stood;
+      if (moved) window.scrollTo({ top: stood, behavior: "instant" });
+      // A press moves the focus with no scroll.
+      else if (pressed) return;
+      // By the next frame Safari, which says so first, has scrolled by the mark.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => bringIntoView(target));
+    };
+    const onOut = (e: FocusEvent) => {
+      // It keeps the focus while the window itself is left. Where the focus goes
+      // on to another part, that part's own event sets the mark.
+      if (!e.relatedTarget && document.activeElement !== e.target) mark(null, null);
+    };
+    const onScroll = () => {
+      stood = window.scrollY;
+    };
+    const onPress = () => {
+      pressed = true;
+    };
+    const onKey = () => {
+      pressed = false;
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey, true);
+      mark(null, null);
+      gone.disconnect();
+    };
+  }, []);
+  return null;
+}
