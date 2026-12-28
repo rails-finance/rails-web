@@ -87,6 +87,18 @@ export const TERM_NOTES = {
       "What the tokens gained or lost in value while they were in the position. It is the gap between their value when they moved in or out and the value of what is held now. The bars show it together with interest, as Market move and interest.",
     ],
   },
+  "fx-funding": {
+    title: "Funding",
+    text: [
+      "The pool charges a position for being open, and takes the charge from its collateral. No event records it. The position's next event shows what was taken since the one before.",
+    ],
+  },
+  "fx-bad-debt": {
+    title: "Other positions' bad debt",
+    text: [
+      "A liquidation can leave part of a debt unpaid. The pool then spreads that part over every other open position, so each owes a little more. No event of those positions records it.",
+    ],
+  },
   "fx-min-price": {
     title: "Min price",
     text: [

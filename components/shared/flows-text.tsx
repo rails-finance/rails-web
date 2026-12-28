@@ -203,11 +203,12 @@ export function TokenFlowsBullets({
     const into = parts(s.into);
     const out = parts(s.out);
     const rest = tokenRest(sums, s);
-    const left = rest?.open && (rest.kind === "interest" || rest.kind === "fall" || into.length + out.length > 1) && (
-      <>
-        , leaving {amount(s.now!)} {s.word}
-      </>
-    );
+    const left = rest?.open &&
+      (rest.kind === "interest" || rest.kind === "rise" || rest.kind === "fall" || into.length + out.length > 1) && (
+        <>
+          , leaving {amount(s.now!)} {s.word}
+        </>
+      );
     return (
       <ExplainBullet key={s.symbol + s.word}>
         {i > 0 || lead ? (
@@ -224,6 +225,13 @@ export function TokenFlowsBullets({
           <>
             {" "}
             Later interest added {amount(rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "rise" && (
+          <>
+            {" "}
+            Since then {s.rises} added {amount(rest.amount)}
             {left}.
           </>
         )}

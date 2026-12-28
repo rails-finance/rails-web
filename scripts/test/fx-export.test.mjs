@@ -85,13 +85,12 @@ test(
     assert.ok(events(md).every((e) => /^- \S/m.test(e)));
     const said = wordsOf(section(md, "Overview"));
     for (const s of drawn.split(/(?<=\.) (?=[A-Z])/)) assert.ok(said.includes(wordsOf(s)), s);
-    // All of "More", with the parts on the chart under their heading.
+    // All of "More", and nothing on how to read the chart: that is the "?"'s.
     const under = section(md, "More");
-    const [position, chart] = under.split("### Reading the chart");
+    assert.ok(!under.includes("### Reading the chart"));
     const pane = await more(p.page);
-    assert.equal(pane.filter((x) => x.chart).length, 3);
-    assert.ok(pane.some((x) => !x.chart));
-    for (const x of pane) assert.ok(wordsOf(x.chart ? chart : position).includes(wordsOf(x.text)), x.text);
+    assert.ok(pane.length > 0 && pane.every((x) => !x.chart));
+    for (const x of pane) assert.ok(wordsOf(under).includes(wordsOf(x.text.replace(/^•/, ""))), x.text);
     // The initial an asset without a mark draws is its icon.
     assert.match(md, /^- \*\*Collateral:\*\* 1\.990383677515562908 stETH;/m);
     // Six rebalances name the min price; its rule stands once, after the prose.

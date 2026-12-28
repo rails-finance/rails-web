@@ -778,11 +778,10 @@ check(
   check("1801 r4 P7: a closed position states no redemption state", !/Redemption is/.test(p.overview));
   checkRows(p, "1801 r4 P9: the transfer row reads Transferred · to", /Transferred\s*·\s*to\s*0x/.test(p.text));
   checkAbsent(p, "1801 r4 P9: no row reads Ownership Transfer", !/Ownership Transfer/.test(p.text));
-  // The flows' how-to-read: funding is the pool's one move here.
+  // The text: funding is the pool's one move here.
   check(
-    "1801 r4 P9: the flows key names funding and no rebalance or redemption",
-    /Funding, the collateral the pool takes as its funding charge/.test(p.flows) &&
-      !/Taken by rebalances|Taken by redemptions/.test(p.flows),
+    "1801 r4 P9: the text names funding and no rebalance or redemption",
+    /taken as funding/.test(p.flows) && !/by rebalances|by redemptions/i.test(p.flows),
   );
 
   const t1 = await json("/api/fx/position/wsteth/1/timeline");

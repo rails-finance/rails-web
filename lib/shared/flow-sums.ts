@@ -114,6 +114,8 @@ export interface TokenSide {
   /** What takes from the balance between events, where one thing does: "a fall
    *  in the pool's rate". */
   falls?: string;
+  /** What adds to a balance that earns nothing, where one thing does. */
+  rises?: string;
   /** A line's amount with something of its own to trace: its receipt. */
   receipts?: Readonly<Record<string, Provenance>>;
 }
@@ -128,8 +130,8 @@ const DUST = 1e-6;
  *  is closed. */
 export function tokenRest(
   sums: FlowSums,
-  { into, out, now, grows, falls }: TokenSide,
-): { kind: "none" | "interest" | "fall" | "unexplained"; amount: number; open: boolean } | null {
+  { into, out, now, grows, falls, rises }: TokenSide,
+): { kind: "none" | "interest" | "rise" | "fall" | "unexplained"; amount: number; open: boolean } | null {
   if (now == null) return null;
   const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
   const [i, o] = [total(into), total(out)];
@@ -138,7 +140,7 @@ export function tokenRest(
   const near = most * ROUNDING;
   const open = now > most * DUST;
   if (Math.abs(amount) <= near) return { kind: "none", amount: 0, open };
-  const kind = !open ? "unexplained" : amount > 0 ? grows && "interest" : falls && "fall";
+  const kind = !open ? "unexplained" : amount > 0 ? (grows ? "interest" : rises && "rise") : falls && "fall";
   return { kind: kind || "unexplained", amount, open };
 }
 
