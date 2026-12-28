@@ -85,8 +85,7 @@ const overview = (
     ),
   );
 };
-const note = (chain, clone = true) =>
-  clean(renderToString(h(FrankencoinFlowsNote, { facts: null, collSymbol: "WETH", clone, chain })));
+const note = (chain) => clean(renderToString(h(FrankencoinFlowsNote, { facts: null, collSymbol: "WETH", chain })));
 
 /** The sample with its running challenge begun `ago` days back, over a
  *  ten-day phase. */

@@ -57,6 +57,12 @@ export const TERM_NOTES = {
       "Opening a Trove adds 200 LUSD to its debt and sets it aside. It is cancelled when the owner closes the Trove, or when a redemption clears the rest of the debt. A liquidation pays it to the liquidator instead.",
     ],
   },
+  "reserve-share": {
+    title: "Reserve share",
+    text: [
+      "Part of every Frankencoin mint is kept in the system's reserve. It counts as debt, and it is given back as the debt is repaid. If losses have drawn the reserve down, less comes back.",
+    ],
+  },
   "price-moves": {
     title: "Price moves",
     text: [

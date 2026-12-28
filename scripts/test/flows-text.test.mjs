@@ -5,9 +5,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "tsx";
 import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement as h, Fragment } from "react";
 import "../verify/lib/server-only-hook.mjs";
+
+const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+Module._extensions[".yaml"] = (m, filename) => {
+  m.exports = { __esModule: true, default: parseContent(readFileSync(filename, "utf8"), filename) };
+};
 
 const get = async (p) => {
   const m = await import(`../../${p}`);
@@ -37,6 +43,11 @@ const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
 const { fluidFlowBuckets } = await get("lib/fluid/flows.ts");
+const { FRANKENCOIN_SIDES, FrankencoinFlowsNote } = await get(
+  "components/protocol/frankencoin/frankencoin-flows-note.tsx",
+);
+const { frankencoinFlowBuckets, frankencoinFlowEvents, frankencoinFlowFacts, frankencoinFlowReplay } =
+  await get("lib/frankencoin/flows.ts");
 
 const LISTS = { collateral: { in: "collIn", out: "collOut" }, debt: { in: "debtIn", out: "debtOut" } };
 const FAMILIES = {
@@ -198,6 +209,7 @@ test("today's worth: none before the live read answers, and a side with a missin
 const TOKEN_FAMILIES = {
   "Morpho and Lido Lend": [MORPHO_SIDES, morphoFlowBuckets({ borrower: true, lender: true, settled: true })],
   Fluid: [FLUID_SIDES, fluidFlowBuckets(true)],
+  Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
 };
 for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
   test(`${family}: every line of the bars has words, on its side`, () => {
@@ -440,4 +452,38 @@ test("Liquity V1: the sums close on price moves, and LUSD's on nothing", () => {
     liquityV1Text("sample", { live: false }),
     /holds and owes now was not read, so these amounts are not compared/,
   );
+});
+
+/** A Frankencoin sample's text, its terms aside. */
+function frankencoinText(name, { live, open = true, reads = true, before = (e) => e } = {}) {
+  const j = JSON.parse(
+    readFileSync(new URL(`../fixtures/frankencoin-position-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const now = live === undefined ? { coll: j.chain.collateral, debt: j.chain.minted } : live;
+  const events = frankencoinFlowEvents(j.timeline.events, reads ? new Map(Object.entries(j.reads)) : null).map(before);
+  const replay = frankencoinFlowReplay(events, { collSymbol: "WETH", now: 2e9, open, live: now });
+  const facts = frankencoinFlowFacts(replay, now, open);
+  return text(h(FrankencoinFlowsNote, { facts, collSymbol: "WETH", chain: null }));
+}
+
+test("Frankencoin: a mint's parts and the sales are named, and nothing grows between events", () => {
+  const sample = frankencoinText("sample");
+  assert.match(sample, /; 5\.00 WETH sold by challenge, leaving 15\.0 WETH held\./);
+  assert.match(
+    sample,
+    /as its reserve share and was charged 4\.6K ZCHF of interest up front; .*, leaving 33K ZCHF owed\.$/,
+  );
+  assert.doesNotMatch(sample, /Later interest|unexplained|not read/);
+  assert.match(
+    frankencoinText("sample", { live: { coll: 15, debt: 34_000 } }),
+    /These amounts leave 1\.0K ZCHF unexplained\.$/,
+  );
+  assert.match(frankencoinText("sample", { live: null }), /holds and owes now was not read/);
+  assert.match(frankencoinText("sample", { reads: false }), /The receipts of 5 mints or repayments were not read/);
+  const closed = frankencoinText("closed", { live: null, open: false });
+  assert.match(closed, /cleared by challenge sales\.$/);
+  // Its events ended, but it still holds something.
+  assert.doesNotMatch(frankencoinText("expired", { open: false }), /unexplained/);
+  const odd = (e, i) => (i === 1 ? { ...e, mintedBefore: BigInt(1) } : e);
+  assert.match(frankencoinText("sample", { before: odd }), /starts? from a balance the event before/);
 });

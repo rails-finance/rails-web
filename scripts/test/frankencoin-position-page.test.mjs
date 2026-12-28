@@ -395,14 +395,15 @@ test("the glance waits while the live read is out and says not read once it fail
   assert.match(glance(o.failedBare), /not read/);
 });
 
-test("the Explanation states the terms of a mint, a challenge and the expiry, and nothing without the read", () => {
+test("the text states the terms of a mint and a challenge, and none without the read; the expiry is in Learn more", () => {
   const n = R().note;
   assert.match(text(n.sample), /5\.00% a year, paid up front to expiry: [\d.]+% of the amount today/);
   assert.match(text(n.sample), /sets aside 20% of its amount/);
   assert.match(text(n.sample), /two phases of 10 days each/);
-  assert.match(text(n.sample), /then anyone may buy its collateral in a forced sale/);
   assert.match(text(n.v1), /fixed at opening/);
-  assert.doesNotMatch(text(n.v1), /forced sale/);
+  const expiry = (c) => c.details.find((d) => d.bold === "Expiry").text;
+  assert.match(expiry(R().help.v2), /anyone may buy its collateral in a forced sale/);
+  assert.doesNotMatch(expiry(R().help.v1), /forced sale/);
   for (const name of ["expired", "unread"]) assert.doesNotMatch(n[name], /data-frankencoin-terms/, name);
 });
 
