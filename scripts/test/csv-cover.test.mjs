@@ -7,7 +7,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { heldSentence } = await import("../../lib/shared/csv-cover.ts");
-const { eventsToCsv } = await import("../../lib/shared/events-to-csv.ts");
+const { eventsToCsv, timelineCsvHeader } = await import("../../lib/shared/events-to-csv.ts");
 
 const DAY = 86_400;
 const FIRST = Date.UTC(2025, 2, 4) / 1000;
@@ -40,4 +40,17 @@ test("the note stands alone under the header, and a whole list has none", () => 
   assert.equal(lines.length, 3);
   assert.equal(lines[1], ',,"Holds 1 of 2 events, 4 Mar 2025. Newer events are left out.",,,,,,');
   assert.equal(eventsToCsv([row(0)]).split("\r\n").length, 2);
+});
+
+test("Token Flows names the side its signs are counted from, and stays plain where no side covers every row", () => {
+  const head = (protocol) =>
+    eventsToCsv([{ ...row(0), context: { protocol, data: {} } }])
+      .split("\r\n")[0]
+      .split(",")[4];
+  assert.equal(head("fluid"), "Token Flows (+ to the wallet)");
+  assert.equal(head("morpho"), "Token Flows (+ into the position)");
+  assert.equal(head("compound"), "Token Flows");
+  for (const family of ["aave-v3", "spark", "maple", "compound-v2"])
+    assert.ok(timelineCsvHeader(family).includes(",Token Flows (+ to the wallet),"), family);
+  assert.ok(timelineCsvHeader("compound-v3").includes(",Token Flows,"));
 });

@@ -74,12 +74,38 @@ function summarizeFlows(flows: AssetFlow[] | undefined): string {
     .join("; ");
 }
 
+// The side a "+" in Token Flows is counted from, by the protocol of the rows.
+// Compound V3, Liquity V2 and its forks have none: there a "+" is also
+// collateral an absorb, a liquidation or a redemption took.
+const WALLET_SIDE = "Token Flows (+ to the wallet)";
+const POSITION_SIDE = "Token Flows (+ into the position)";
+const FLOWS_HEAD: Record<string, string | undefined> = {
+  "aave-v3": WALLET_SIDE,
+  "aave-v4": WALLET_SIDE,
+  spark: WALLET_SIDE,
+  "compound-v2": WALLET_SIDE,
+  moonwell: WALLET_SIDE,
+  maple: WALLET_SIDE,
+  fluid: WALLET_SIDE,
+  llamalend: WALLET_SIDE,
+  "liquity-v1": WALLET_SIDE,
+  pwn: WALLET_SIDE,
+  morpho: POSITION_SIDE,
+  makerdao: POSITION_SIDE,
+  fx: POSITION_SIDE,
+  frankencoin: POSITION_SIDE,
+  polaris: POSITION_SIDE,
+  "lido-lend": POSITION_SIDE,
+  dolomite: POSITION_SIDE,
+};
+const FLOWS_PLAIN = "Token Flows";
+
 const CORE_COLUMNS: Column[] = [
   { header: "Date (UTC)", get: (e) => isoDate(e.timestamp) },
   { header: "Block", get: (e) => e.blockNumber },
   { header: "Action", get: (e) => exportActionLabel(e) },
   { header: "Wallet", get: (e) => e.wallet },
-  { header: "Token Flows", get: (e) => summarizeFlows(e.flows) },
+  { header: FLOWS_PLAIN, get: (e) => summarizeFlows(e.flows) },
   { header: "Gas (ETH)", get: (e) => e.gas?.gasCostEth ?? "" },
   { header: "Gas (USD)", get: (e) => e.gas?.gasCostUsd ?? "" },
   { header: "Tx Hash", get: (e) => e.txHash },
@@ -212,7 +238,8 @@ function aaveV3Flows(e: BaseActivityEvent): string {
 
 const HEAD: Column[] = CORE_COLUMNS.filter((c) => ["Date (UTC)", "Block", "Action", "Wallet"].includes(c.header));
 const TAIL: Column[] = CORE_COLUMNS.filter((c) => ["Tx Hash", "Etherscan"].includes(c.header));
-const FLOWS: Column = { header: "Token Flows", get: (e) => summarizeFlows(e.flows) };
+const FLOWS: Column = { header: FLOWS_PLAIN, get: (e) => summarizeFlows(e.flows) };
+const WALLET_FLOWS: Column = { ...FLOWS, header: WALLET_SIDE };
 
 // Aave V3 and SparkLend balance cells hold what the aToken / variable debt
 // token held (`balanceBasis: "chain"`, decision 0033). A row the server sent
@@ -228,7 +255,7 @@ const v3Collateral = (d: AaveV3Context) => d.collateralAsset ?? d.collateralSymb
 const v3Supply = (d: AaveV3Context) => (d.eventType === "liquidation" ? v3Collateral(d) : v3Reserve(d));
 
 const AAVE_V3_FAMILY: Column[] = [
-  { header: "Token Flows", get: aaveV3Flows },
+  { header: WALLET_SIDE, get: aaveV3Flows },
   col<AaveV3Context>(isAaveV3Event, "Reserve", (d) => d.reserveSymbol),
   col<AaveV3Context>(isAaveV3Event, "Amount", (d) => d.amount, v3Reserve),
   col<AaveV3Context>(isAaveV3Event, "Price (USD)", (d) => d.price?.usd),
@@ -254,7 +281,7 @@ const sparkCollateral = (d: SparkContext) => d.collateralAsset ?? d.collateralSy
 const sparkSupply = (d: SparkContext) => (d.eventType === "liquidation" ? sparkCollateral(d) : sparkReserve(d));
 
 const SPARK_FAMILY: Column[] = [
-  FLOWS,
+  WALLET_FLOWS,
   col<SparkContext>(isSparkEvent, "Reserve", (d) => d.reserveSymbol),
   col<SparkContext>(
     isSparkEvent,
@@ -287,7 +314,7 @@ const SPARK_FAMILY: Column[] = [
 
 // Maple's rows carry no price, so its file has no USD column.
 const MAPLE_FAMILY: Column[] = [
-  FLOWS,
+  WALLET_FLOWS,
   col<MapleContext>(isMapleEvent, "Pool", (d) => d.poolSymbol),
   col<MapleContext>(isMapleEvent, "Asset", (d) => d.assetSymbol),
   col<MapleContext>(isMapleEvent, "Assets", (d) => d.assetsDelta),
@@ -332,7 +359,7 @@ const v2UsdLiq = (e: BaseActivityEvent, leg: "seizedValue" | "clearedValue"): st
   return v && v.numeraire === "USD" ? v[leg].toFixed(2) : "";
 };
 const COMPOUND_V2_FAMILY: Column[] = [
-  FLOWS,
+  WALLET_FLOWS,
   col<CompoundV2Context>(isCompoundV2Event, "Market", (d) => d.marketSymbol),
   col<CompoundV2Context>(isCompoundV2Event, "Amount", (d) => d.assetsDelta),
   col<CompoundV2Context>(isCompoundV2Event, "cTokens", (d) => d.cTokensDelta),
@@ -381,7 +408,8 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, not
     ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
     ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
   ];
-  const header = columns.map((c) => csvCell(c.header)).join(",");
+  const side = events.map((e) => FLOWS_HEAD[e.context?.protocol ?? ""]).find(Boolean);
+  const header = columns.map((c) => csvCell((c.header === FLOWS_PLAIN && side) || c.header)).join(",");
   const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
   const lead = note ? [columns.map((c) => (c.header === "Action" ? csvCell(note) : "")).join(",")] : [];
   return [header, ...lead, ...rows].join("\r\n");
