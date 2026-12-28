@@ -1,0 +1,75 @@
+// Bring a timeline row into the list, by its event's number.
+// ----------------------------------------------------------------------------
+// A long history opens on its newest rows, the older ones under a gap that
+// states their numbers (`data-timeline-gap="1-270"`, anatomy L8.2), and like
+// events stand in one closed group whose pill states its members' numbers
+// (`data-group-lo`, `data-group-hi`). `reachRow` reads on from the gap that
+// holds the number until it holds it no more, then opens the group that does.
+//
+//   import { reachRow } from "./lib/reach-row.mjs";
+//   if (await reachRow(page, id, num)) await selectRow(page, id);
+//
+// Each press on a gap is one read of the page's own route, so a caller's page
+// budget counts them; `reads` caps them.
+
+import { drawWholeList, restoreNearRows } from "../../lib/timeline-draw.mjs";
+import { CLOSED_GROUP, openGroup } from "./group-rows.mjs";
+
+/** The gap that holds number `n`: "reading", "failed", "idle", "too long"
+ *  where nothing reads it, or null where no gap holds it. */
+const gapAt = (page, n, press = false) =>
+  page.evaluate(
+    ([n, press]) => {
+      const gap = [...document.querySelectorAll("[data-timeline-gap]")].find((g) => {
+        const [lo, hi] = g.getAttribute("data-timeline-gap").split("-").map(Number);
+        return lo <= n && n <= hi;
+      });
+      if (!gap) return null;
+      const status = gap.getAttribute("data-timeline-gap-status");
+      const button = gap.querySelector("[data-timeline-gap-read]");
+      if (!button && status !== "reading") return "too long";
+      if (press && status === "idle") button.click();
+      return status;
+    },
+    [n, press],
+  );
+
+/** True once the row of event `id`, number `n`, is in the list. */
+export async function reachRow(page, id, n, { reads = 12, timeout = 30_000 } = {}) {
+  const row = page.locator(`[data-event-id="${id.replace(/"/g, '\\"')}"]`).first();
+  const drawn = async () => (await row.count()) > 0;
+  if (await drawn()) return true;
+  // A gap or a group far from the window is not drawn either.
+  let { synced } = await drawWholeList(page);
+  try {
+    for (let i = 0; i < reads && !(await drawn()); i++) {
+      const status = await gapAt(page, n, true);
+      if (status === null) break;
+      if (status === "failed" || status === "too long") return false;
+      const until = Date.now() + timeout;
+      const named = () =>
+        page.locator("[data-timeline-gap]").evaluateAll((g) => g.map((e) => e.dataset.timelineGap).join());
+      const before = await named();
+      while (Date.now() < until && (await named()) === before && (await gapAt(page, n)) !== "failed")
+        await page.waitForTimeout(100);
+      synced = (await drawWholeList(page)).synced || synced;
+    }
+    if (await drawn()) return true;
+    const groups = page.locator(CLOSED_GROUP);
+    const at = await groups.evaluateAll(
+      (frames, n) =>
+        frames.findIndex((f) => {
+          const pill = f.querySelector("[data-group-lo]");
+          return pill && Number(pill.dataset.groupLo) <= n && n <= Number(pill.dataset.groupHi);
+        }),
+      n,
+    );
+    if (at >= 0) await openGroup(page, groups.nth(at), { allMembers: "held" }).catch(() => {});
+    return await row
+      .waitFor({ state: "attached", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+  } finally {
+    await restoreNearRows(page, synced).catch(() => {});
+  }
+}
