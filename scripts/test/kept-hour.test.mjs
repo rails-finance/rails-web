@@ -70,9 +70,14 @@ test("a roster's census is asked before its directory, and its other reads have 
     ["lib/vaults/compare-read.ts", "await vaultIndexForReader("],
   ]) {
     const src = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
-    const read = src.indexOf(directory);
-    assert.ok(read > 0 && src.indexOf("= readerWait(rest())") > read && src.indexOf("= secondWait()") < read, file);
-    if (file.endsWith(".tsx")) assert.ok(src.indexOf("const censusRead = forReader(") < read, file);
+    const at = (words) => {
+      const i = src.indexOf(words);
+      assert.ok(i >= 0, `${file}: ${words}`);
+      return i;
+    };
+    const read = at(directory);
+    assert.ok(at("= secondWait()") < read && at("= readerWait(rest())") > read, file);
+    if (file.endsWith(".tsx")) assert.ok(at("const censusRead = forReader(") < read, file);
   }
 });
 
