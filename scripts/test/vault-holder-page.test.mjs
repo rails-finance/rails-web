@@ -120,7 +120,7 @@ test("a replay that differs states both figures and draws no event", () => {
     /add up to 1 yvUSDT-1, and the vault’s balance at block 26,724,932 is 3\.517648/,
   );
   assert.equal(said.unreconciled.charted, false);
-  assert.match(said.unreconciled.overview, /Put in Put in\. .*? not stated/);
+  assert.match(said.unreconciled.overview, /Put in Put in\. .*? not read/);
 });
 
 test("an open holding states its share of the vault in figures", () => {

@@ -1186,8 +1186,8 @@ check(
 // Earned (decision 0048) is the claim plus every amount out minus every amount
 // in, over the vault's whole history. This suite makes eth_calls only, so it
 // reads the figure's shape and the statement behind it: a signed integer in the
-// asset's units that is the printed Earned figure, or "not read" or "not
-// stated" in its place, with the reason in the summary or in the notice.
+// asset's units that is the printed Earned figure, or "not read" in its place,
+// with the reason in the summary or in the notice. "Not stated" is nowhere.
 const earnedBad = [];
 for (const f of HOLDERS) {
   const p = pageOf(f);
@@ -1208,8 +1208,7 @@ for (const f of HOLDERS) {
     }
     if (p.holderEarned?.symbol !== assetSymOf(f)) earnedBad.push(`${k} Earned ticker "${p.holderEarned?.symbol}"`);
   } else if (["carried", "unreplayed", "unread"].includes(p.holderEarnedStatus ?? "")) {
-    const words = p.holderEarnedStatus === "unreplayed" ? /not (?:read|stated)/ : /not read/;
-    if (p.holderEarned?.text != null || !words.test(p.holderEarned?.said ?? ""))
+    if (p.holderEarned?.text != null || !/not read/.test(p.holderEarned?.said ?? ""))
       earnedBad.push(`${k} Earned ${p.holderEarnedStatus}, printed "${p.holderEarned?.said}"`);
     const why = {
       carried: /share price on the day of one of this address's transfers could not be read/,
@@ -1218,9 +1217,10 @@ for (const f of HOLDERS) {
     if (why ? !why.test((p.holderSummary ?? "").replace(/\u2019/g, "'")) : !p.holderWhyNotDrawn)
       earnedBad.push(`${k} Earned ${p.holderEarnedStatus} with no reason on the page`);
   } else earnedBad.push(`${k} Earned status "${p.holderEarnedStatus}"`);
+  if (/not stated/i.test(p.bodyText ?? "")) earnedBad.push(`${k} says "not stated"`);
 }
 check(
-  '6d2 Profit or loss is a signed integer in the asset\'s units whose exact figure and ticker are on the printed element, or it says "not read" or "not stated" with the reason',
+  '6d2 Profit or loss is a signed integer in the asset\'s units whose exact figure and ticker are on the printed element, or it says "not read" with the reason, and "not stated" is nowhere on the page',
   earnedBad.length === 0,
   earnedBad.slice(0, 3).join("; ") ||
     `${HOLDERS.length} holders: ${HOLDERS.map((f) => pageOf(f).holderEarnedStatus).join(", ")}`,
