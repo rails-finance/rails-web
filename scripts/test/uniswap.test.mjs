@@ -24,6 +24,7 @@ const { poolPosition, hookPermissions, protocolCut, amountsFor } = await import(
 const { pairCards, orderCards } = await import("../../lib/uniswap/pairs.ts");
 const { UNI_DEPLOYMENTS, historyFor } = await import("../../lib/uniswap/deployments.ts");
 const {
+  againstHoldingWords,
   readoutTable,
   readoutExplainer,
   cardExplainer,
@@ -199,6 +200,14 @@ test("fees over the window are liquidity times the change in fee growth inside",
   assert.ok(p.againstHolding !== null && p.againstHoldingWithFees > p.againstHolding);
   assert.equal(cardStatus(p), null);
   assert.equal(rows(p).yours.earned.now, "2 USDT");
+  assert.match(rows(p).yours.withEarned.now, /^[\d.,]+% ahead of holding$/);
+  assert.equal(rows(p).yours.withEarned.tone, "gain");
+});
+
+test("a change against holding says which way it goes, with no sign", () => {
+  assert.deepEqual(againstHoldingWords(0.0784), { text: "7.84% ahead of holding", tone: "gain" });
+  assert.deepEqual(againstHoldingWords(-0.012), { text: "1.20% behind holding", tone: "loss" });
+  assert.deepEqual(againstHoldingWords(-0.00001), { text: "level with holding" });
 });
 
 test("a position whose liquidity changed in the window states no 30-day fees", () => {
