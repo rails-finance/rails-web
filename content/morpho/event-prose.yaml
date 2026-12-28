@@ -471,7 +471,7 @@ shared_sentences:
       {coll_symbol} would now need to fall {fall_after} to reach liquidation, against {fall_before} before.
   liq.after:
     when: |-
-      the position has debt after the event, and none before or no change in its distance to liquidation
+      the position has debt after the event and nothing to compare with: none before, a health factor below 1 before, or no change in its distance to liquidation
     text: |-
       {coll_symbol} would need to fall {fall_after} from this block's oracle price for the position to reach liquidation.
   liq.below:
