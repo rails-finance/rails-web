@@ -19,13 +19,14 @@ import {
   type LidoTransferKind,
 } from "@/lib/lido/history";
 import { transferProv } from "@/lib/lido/provenance";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
 import { STETH, WSTETH } from "@/lib/lido/types";
 import { HISTORY, SHEET, num, rateText } from "@/lib/lido/words";
 import type { Provenance } from "@/components/shared/provenance";
 
-const ETH = { symbol: "ETH", address: "0x0000000000000000000000000000000000000000" };
+const ETH = { symbol: "ETH", address: NATIVE };
 const amountOf = (raw: string) => num(weiNumber(raw));
 
 export function lidoSheet({

@@ -125,6 +125,11 @@ const v2Run = (eventType) =>
     COMPOUND_V2_LIQUIDATION_RUNS,
     run("compound-v2", { eventType, market: "eth", marketSymbol: "ETH", assetsDelta: "-2", cTokensDelta: "-2" }),
   );
+const { CompoundV2EventCard } = await import("@/components/protocol/compound-v2/compound-v2-event-card");
+const compoundRows = JSON.parse(
+  readFileSync(new URL("../fixtures/compound-v2-position-page/sample.json", import.meta.url), "utf8"),
+).timeline.events.filter((e) => e.context.data.marketSymbol === "ETH");
+const cEthCards = compoundRows.map((event) => markup(h(CompoundV2EventCard, { event, siblings: compoundRows })));
 
 process.stdout.write(
   `${JSON.stringify({
@@ -165,6 +170,7 @@ process.stdout.write(
       LIQUITY_V1_REDEMPTION_RUNS,
       run("liquity-v1", { eventType: "redemption", collDelta: "-2", debtDelta: "-3" }),
     ),
+    cEthCards: marks(cEthCards.join("")),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),
   })}\n`,
   () => process.exit(0),
