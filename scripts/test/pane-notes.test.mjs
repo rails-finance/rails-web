@@ -37,6 +37,15 @@ test("a press chooses a note, with its moment and no transaction or event", { sk
   await ctx.close();
 });
 
+test("the row's name says who set the note; the strip's words for its day do not", { skip }, async () => {
+  const { ctx, page, run } = await open();
+  const name = (id) => page.locator(`[data-market-note="${id}"] button`).getAttribute("aria-label");
+  assert.equal(await name("top"), "top, set by governance");
+  assert.equal(await name("alone"), "alone");
+  assert.deepEqual((await run("at")).words.toSorted(), ["alone", "same", "top"]);
+  await ctx.close();
+});
+
 test("the steps stop at every event and note, in the list's order, both ways", { skip }, async () => {
   const { ctx, run, card } = await open();
   const order = ["note:top", "e0", "note:alone", "e1", "note:same", "e2"];

@@ -55,6 +55,7 @@ function List() {
             marker: { attr: "data-market-note", value: n.id },
             header: n.id,
             meta: null,
+            spine: n.id === "top" ? { actor: "governance" } : {},
             when: { ts: n.ts },
           } as Parameters<typeof NoteRowShell>[0],
           `body of ${n.id}`,
@@ -87,6 +88,15 @@ function List() {
   notes: (on: boolean) => flushSync(() => show(on)),
   at: () => {
     const { card, at, events, notes, oldest, newest } = pane.get();
-    return { card, tx: at?.tx ?? null, ts: at?.ts ?? null, events, stops: notes.length, oldest, newest };
+    return {
+      card,
+      tx: at?.tx ?? null,
+      ts: at?.ts ?? null,
+      events,
+      stops: notes.length,
+      words: notes.map((n) => n.words),
+      oldest,
+      newest,
+    };
   },
 };

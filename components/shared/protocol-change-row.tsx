@@ -3,7 +3,7 @@
 // A protocol change in the event history (rails-ops TO-DO-ui-jobs 448;
 // reference/lifetime-price-chart.md, ruling 10a): the market-note row
 // (`NoteRowShell`'s T1 shape, as a rate note draws) with its own spine glyph,
-// the sliders, and the governance badge. One row per gap between two of the
+// the sliders. One row per gap between two of the
 // account's events: a lone change states its words at rest ("WBTC collateral
 // factor 70% → 60%"); more read "Protocol changes" with their count and
 // dates. Opened, the days newest first and one line per change: its name, its value before and after inside the

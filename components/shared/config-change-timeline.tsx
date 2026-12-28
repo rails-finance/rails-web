@@ -4,7 +4,7 @@
 // forks, Aave V4): the spine and rows of a position's Activity timeline (L3),
 // one row a change, newest first, each a T1 card on the shared event-card shell
 // (components/shared/event-card.tsx), as CoW's trades are. The node is the
-// protocol change's with the governance badge, its glyph the setting's family,
+// protocol change's, its glyph the setting's family,
 // an arrow where a cap, a rate or the collateral terms moved one way, and the
 // warning tone where a change stopped something (`ChangeMark`, from the same
 // generator as the words); the head is the change

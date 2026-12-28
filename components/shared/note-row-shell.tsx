@@ -95,7 +95,7 @@ export function NoteRowShell(props: NoteRowShellProps) {
     actor === "governance" || rateTone === "governance" ? "governance" : rateTone === "formula" ? "the protocol" : null;
   const label = by ? `${props.label}, set by ${by}` : props.label;
   return pane && seat != null && props.when ? (
-    <NoteCard {...props} label={label} when={props.when} pane={pane} seat={seat} />
+    <NoteCard {...props} name={label} when={props.when} pane={pane} seat={seat} />
   ) : (
     <NoteInRow {...props} label={label} />
   );
@@ -110,6 +110,7 @@ function NoteCard({
   icon,
   isLast = false,
   label,
+  name,
   marker,
   header,
   children,
@@ -120,7 +121,7 @@ function NoteCard({
   inPane,
   pane,
   seat,
-}: NoteRowShellProps & { when: NoteWhen; pane: EventPane; seat: number }) {
+}: NoteRowShellProps & { name: string; when: NoteWhen; pane: EventPane; seat: number }) {
   const scale = useTimelineScale();
   const registry = useReceiptRegistry();
   const id = noteCard(marker.value);
@@ -164,7 +165,7 @@ function NoteCard({
             type="button"
             className="pointer-events-none absolute inset-0 z-20 rounded-xl"
             data-spine-toggle=""
-            aria-label={label}
+            aria-label={name}
             aria-controls="event-pane-panel"
             aria-current={chosen ? "true" : undefined}
             onClick={choose}
@@ -274,7 +275,9 @@ function NoteInRow({ icon, isLast = false, label, marker, header, children, meta
                 // (note-gap.tsx). Under it: the caption, centred on the spine
                 // on the page's ground — the date alone, as an event row's
                 // phone caption carries no words.
-                <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
+                <div
+                  className={`flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]${meta === null ? " max-sm:hidden" : ""}`}
+                >
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"
                     style={{ backgroundColor: "var(--spine-ground, var(--background))" }}
