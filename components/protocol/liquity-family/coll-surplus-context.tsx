@@ -6,6 +6,7 @@
 // (hooks/useLiquityCollSurplus.ts). Null outside a liquidated Trove's page.
 
 import { createContext, useContext } from "react";
+import { surplusClaimOf } from "@/lib/shared/liquity-coll-surplus-claim";
 import type { CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
 export interface CollSurplusState {
@@ -18,7 +19,10 @@ export const CollSurplusCtx = createContext<CollSurplusState | null>(null);
 
 /** The claim that paid out the surplus this transaction credited, if any. */
 export function useSurplusClaimFor(txHash: string | undefined): CollSurplusClaim | null {
-  const s = useContext(CollSurplusCtx);
-  if (!s || !txHash || s.creditTx.toLowerCase() !== txHash.toLowerCase()) return null;
-  return s.claimed;
+  return useSurplusClaimRead(txHash) ?? null;
+}
+
+/** The same, undefined where the page has not read the pool (surplusClaimOf). */
+export function useSurplusClaimRead(txHash: string | undefined): CollSurplusClaim | null | undefined {
+  return surplusClaimOf(useContext(CollSurplusCtx), txHash);
 }

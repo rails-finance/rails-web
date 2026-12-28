@@ -28,6 +28,15 @@ export interface ClaimSource {
   claimed: CollSurplusClaim | null;
 }
 
+/** The claim of the surplus `txHash` credited: null where the pool still holds
+ *  it, undefined where the page has not read it. */
+export function surplusClaimOf(
+  read: { creditTx: string; claimed: CollSurplusClaim | null } | null | undefined,
+  txHash: string | undefined,
+): CollSurplusClaim | null | undefined {
+  return read && txHash && read.creditTx.toLowerCase() === txHash.toLowerCase() ? read.claimed : undefined;
+}
+
 export function collSurplusClaimEvent(args: {
   source: ClaimSource | null | undefined;
   family: CollSurplusClaimContext["family"];

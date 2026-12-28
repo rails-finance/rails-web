@@ -31,3 +31,17 @@ test("a claimed surplus says what its card says, alone and with another Trove's"
   assert.equal(got.claims.length, 2);
   for (const { page, words } of got.claims) assert.deepEqual(words, page);
 });
+
+test("a liquidation says its surplus was claimed, waits to be, or that the page has not read which", () => {
+  const says = [
+    /share, and the owner claimed it from the branch.s surplus pool on 17 Dec 2026\./,
+    /share: it is claimable by the owner from the branch.s surplus pool\./,
+    /share and went to the branch.s surplus pool for the owner to claim\. This page hasn.t read whether it was claimed\./,
+  ];
+  assert.equal(got.surplus.length, 3);
+  got.surplus.forEach(({ words, page }, i) => {
+    assert.match(words, says[i]);
+    assert.match(page, says[i]);
+    assert.equal(/claimable by the owner/.test(page), i === 1);
+  });
+});
