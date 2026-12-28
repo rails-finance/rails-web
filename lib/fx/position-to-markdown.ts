@@ -32,7 +32,7 @@
 import { FX_NO_ANCHOR } from "@/lib/fx/price-notes";
 import { fxPositionCollUsd } from "@/lib/fx/usd-receipt";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isFxEvent } from "@/lib/shared/types/event-shape";
+import { isFxEvent, type FxContext } from "@/lib/shared/types/event-shape";
 import { fxEndedLiquidated } from "@/lib/fx/loans";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
@@ -379,12 +379,25 @@ function timelineTable(
   const ownChange = (e: BaseActivityEvent): { coll: string; debt: string } | null => {
     if (e.blockNumber == null) return null;
     const peers = poolRowsPerBlock.get(e.blockNumber) ?? 1;
-    if (statedBlocks.has(e.blockNumber)) return { coll: "included above", debt: "included above" };
+    if (statedBlocks.has(e.blockNumber))
+      return { coll: "this position included above", debt: "this position included above" };
     const change = fxBlockChange(reads, e.blockNumber);
-    if (!change) return null;
+    if (!change) return { coll: "this position not read", debt: "this position not read" };
     statedBlocks.add(e.blockNumber);
     const who = peers > 1 ? `this position, the block's ${peers} rows together` : "this position";
     return { coll: `${who} ${changeCell(change.coll, colSym)}`, debt: `${who} ${changeCell(change.debt, "fxUSD")}` };
+  };
+  // What the run took across the pool or the tick, named so beside the
+  // position's own change (rails-ops ui-jobs 1243).
+  const wholeRun = (e: BaseActivityEvent, d: FxContext, scope: "pool" | "tick") => {
+    const took = Number(d.tickRebColls ?? "0") || 0;
+    const repaid = Number(d.tickRebFxusdDebts ?? "0") || 0;
+    const rate = rateDiffers ? reads?.[String(e.blockNumber)]?.rate : null;
+    const converted = rate != null ? ` (${amt((took * Number(rate)) / 1e18)} ${colSym})` : "";
+    return {
+      coll: took > 0 ? `whole ${scope} −${amt(took)} ${tokenSym}${converted}` : null,
+      debt: repaid > 0 ? `whole ${scope} repaid ${amt(repaid)}` : null,
+    };
   };
   out.push(
     `| # | Date | Action | Collateral Δ | fxUSD Δ | Collateral after (${colSym}) | Debt after (fxUSD) | Moved since previous | Implied debt after |${txHead()}`,
@@ -409,14 +422,9 @@ function timelineTable(
           // position's own change first, where the page read the block.
           action = `Pool-wide liquidation (tick ${d.rebalancedTick}${d.emptiesPosition ? ", liquidated whole" : ""})`;
           const own = ownChange(e);
-          const poolColl =
-            d.tickRebColls && Number(d.tickRebColls) > 0 ? `pool −${amt(Number(d.tickRebColls))} ${tokenSym}` : null;
-          const poolDebt =
-            d.tickRebFxusdDebts && Number(d.tickRebFxusdDebts) > 0
-              ? `pool repaid ${amt(Number(d.tickRebFxusdDebts))}`
-              : null;
-          colD = [own?.coll, poolColl].filter(Boolean).join("; ") || "—";
-          debtD = [own?.debt, poolDebt].filter(Boolean).join("; ") || "—";
+          const run = wholeRun(e, d, "pool");
+          colD = [own?.coll, run.coll].filter(Boolean).join("; ") || "—";
+          debtD = [own?.debt, run.debt].filter(Boolean).join("; ") || "—";
           impliedCell = "—";
           break;
         }
@@ -438,14 +446,9 @@ function timelineTable(
             ? `Pool-wide rebalance (moved tick ${d.rebalancedTick})`
             : `Tick ${d.rebalancedTick} rebalanced (whole tick)`;
         const own = ownChange(e);
-        const tickColl =
-          d.tickRebColls && Number(d.tickRebColls) > 0 ? `${scope} −${amt(Number(d.tickRebColls))} ${tokenSym}` : null;
-        const tickDebt =
-          d.tickRebFxusdDebts && Number(d.tickRebFxusdDebts) > 0
-            ? `${scope} repaid ${amt(Number(d.tickRebFxusdDebts))}`
-            : null;
-        colD = [own?.coll, tickColl].filter(Boolean).join("; ") || "—";
-        debtD = [own?.debt, tickDebt].filter(Boolean).join("; ") || "—";
+        const run = wholeRun(e, d, scope);
+        colD = [own?.coll, run.coll].filter(Boolean).join("; ") || "—";
+        debtD = [own?.debt, run.debt].filter(Boolean).join("; ") || "—";
         impliedCell = "—";
         break;
       }
@@ -467,13 +470,13 @@ function timelineTable(
   });
   out.push("");
   out.push(
-    `_Collateral deltas on an **Operate** row are ${tokenSym} TOKEN units (as transferred); liquidation and tick rows ` +
-      `are RATE-NORMALIZED ${colSym} units${rateDiffers ? ` — a different quantity, via the pool's own token rate` : ` at 18dp rather than the token's own`}. ` +
+    `_Collateral deltas on an **Operate** row are ${tokenSym} TOKEN units (as transferred), and so are the amounts named for ` +
+      `the liquidator, the whole tick or the whole pool; "this position" amounts are RATE-NORMALIZED ${colSym} units${rateDiffers ? ` — a different quantity, via the pool's own token rate` : ` at 18dp rather than the token's own`}. ` +
       `The two systems never mix or sum — and neither reconciles against the settled ` +
       `collateral above, because funding moves collateral with no transaction at all. On a **rebalance**, **redemption** or ` +
       `**pool-wide liquidation** row, "this position …" is the pool's own getPosition at the block before the row and at ` +
       `the row's block — the position's own change; a block holding several such rows is read once and its first row ` +
-      `states it. The "tick" and "pool" amounts beside it are what the WHOLE TICK or pool gave up, not this position's ` +
+      `states it. The "whole tick" and "whole pool" amounts beside it are what the WHOLE TICK or pool gave up, not this position's ` +
       `slice. "Collateral after" and "Debt after" are the pool's getPosition at the row's block; "Moved since ` +
       `previous" is what the pool moved on the debt between the event just before and this one, in fxUSD: a rise is ` +
       `other positions' bad debt where the row says so. "0" is no move; "—" means the page did not hold the debt ` +
