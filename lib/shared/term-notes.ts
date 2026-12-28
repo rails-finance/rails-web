@@ -27,6 +27,12 @@ export const TERM_NOTES = {
       "What the tokens gained or lost in value while they were in the position. It is the gap between their value when they moved in or out and the value of what is held now. The bars show it together with interest, as Market move and interest.",
     ],
   },
+  "fx-min-price": {
+    title: "Min price",
+    text: [
+      "The lowest of the pool oracle's prices, and the one the pool uses to decide whether to rebalance or liquidate a tick. The LTVs on this page use the anchor price, which is the same or higher. So an LTV can show below the line when the pool acts.",
+    ],
+  },
 } as const satisfies Record<string, TermNote>;
 
 export type TermKey = keyof typeof TERM_NOTES;

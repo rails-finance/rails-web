@@ -6,12 +6,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { TERM_NOTES } from "../../lib/shared/term-notes.ts";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
 const FLOWS = JSON.parse(readFileSync(new URL("../verify/fixtures/fx-flows.json", import.meta.url), "utf8")).fixtures;
 const { terms } = JSON.parse(
   readFileSync(new URL("../fixtures/fx-position-page/open.json", import.meta.url), "utf8"),
 ).reads;
+
+/** An export stays under this, so an assistant takes it whole. */
+const CEILING = 40 * 1024;
 
 const browser = await launch();
 const js = browser ? await bundle("fx-export.dom.tsx") : null;
@@ -90,6 +94,12 @@ test(
     for (const x of pane) assert.ok(wordsOf(x.chart ? chart : position).includes(wordsOf(x.text)), x.text);
     // The initial an asset without a mark draws is its icon.
     assert.match(md, /^- \*\*Collateral:\*\* 1\.990383677515562908 stETH;/m);
+    // Six rebalances name the min price; its rule stands once, after the prose.
+    assert.equal(events(md).filter((e) => e.includes("The pool judged the tick at the min price, $")).length, 6);
+    const rule = TERM_NOTES["fx-min-price"].text[0];
+    assert.equal(md.split(rule).length, 2);
+    assert.ok(md.indexOf(rule) > md.indexOf("## What each event did"));
+    assert.ok(Buffer.byteLength(md) < CEILING);
     // The overview states the position once.
     assert.equal(section(md, "Position"), "");
     assert.match(md, /read at block \d+\. Funding/);
@@ -108,6 +118,12 @@ test("a long history: the newest 20 carry sentences, and the head says the table
     Array.from({ length: 20 }, (_, i) => 241 + i),
   );
   assert.match(md, /^\| 260 \| /m);
+  await p.ctx.close();
+});
+
+test("the most rebalanced history stays under the ceiling", opts, async () => {
+  const p = await opened("redemptions");
+  assert.ok(Buffer.byteLength((await p.position())[0]) < CEILING);
   await p.ctx.close();
 });
 
