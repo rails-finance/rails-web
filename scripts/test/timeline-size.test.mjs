@@ -301,17 +301,14 @@ test("cutUnloadedWords: a cut past the loaded rows (ui-jobs 762)", () => {
 });
 
 test("a list that stops at a cut says how many it leaves out where the page cannot load them", () => {
-  const cut = { from: "17 Aug 2025", listed: 1000, earlier: 509, atLeast: false, filtered: false, loads: false };
-  assert.equal(
-    size.cutFootWords(cut),
-    "The list shows the newest 1,000 events, back to 17 Aug 2025. 509 earlier events are not listed.",
-  );
+  const cut = { from: "17 Aug 2025", earlier: 509, atLeast: false, filtered: false, loads: false };
+  assert.equal(size.cutFootWords(cut), "The list starts on 17 Aug 2025. This page leaves out 509 events before that.");
   assert.match(
     size.cutFootWords({ ...cut, earlier: 1, filtered: true }),
-    /^The filters search .* 1 earlier event is not/,
+    /^The loaded events start .* leaves out one event before that\.$/,
   );
-  assert.match(size.cutFootWords({ ...cut, atLeast: true }), /At least 509 earlier events are not listed/);
-  assert.match(size.cutFootWords({ ...cut, earlier: null }), /Earlier events are not listed\.$/);
+  assert.match(size.cutFootWords({ ...cut, atLeast: true }), /leaves out at least 509 events before that/);
+  assert.match(size.cutFootWords({ ...cut, earlier: null }), /leaves out the events before that\.$/);
   assert.equal(
     size.cutFootWords({ ...cut, loads: true }),
     "The list starts on 17 Aug 2025. Earlier events are not loaded yet.",

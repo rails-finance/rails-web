@@ -170,11 +170,11 @@ export function cutUnloadedWords(o: {
 
 /** Under a list beside a pane that stops at a cut: where it starts, and what
  *  is before it. `loads`: the page has a way to the earlier events (`loadOlder`
- *  or its month reads); with none it says how many it leaves out. */
+ *  or its month reads); with none it says how many it leaves out. How many it
+ *  lists is not a figure for the reader (rails-ops decision 0019). */
 export function cutFootWords(o: {
   /** The oldest loaded event's day in words. */
   from: string;
-  listed: number;
   /** Null where they are not counted. */
   earlier: number | null;
   /** `earlier` is a floor. */
@@ -182,10 +182,16 @@ export function cutFootWords(o: {
   filtered: boolean;
   loads: boolean;
 }): string {
-  if (o.loads)
-    return `${o.filtered ? "The loaded events start" : "The list starts"} on ${o.from}. Earlier events are not loaded yet.`;
-  const n = (v: number) => v.toLocaleString("en-US");
-  const head = `${o.filtered ? "The filters search" : "The list shows"} the newest ${n(o.listed)} events, back to ${o.from}.`;
-  if (o.earlier == null) return `${head} Earlier events are not listed.`;
-  return `${head} ${o.atLeast ? "At least " : ""}${n(o.earlier)} earlier ${o.earlier === 1 ? "event is" : "events are"} not listed.`;
+  const head = `${o.filtered ? "The loaded events start" : "The list starts"} on ${o.from}.`;
+  if (o.loads) return `${head} Earlier events are not loaded yet.`;
+  const n = o.earlier?.toLocaleString("en-US");
+  const left =
+    o.earlier == null
+      ? "the events"
+      : o.atLeast
+        ? `at least ${n} ${o.earlier === 1 ? "event" : "events"}`
+        : o.earlier === 1
+          ? "one event"
+          : `${n} events`;
+  return `${head} This page leaves out ${left} before that.`;
 }

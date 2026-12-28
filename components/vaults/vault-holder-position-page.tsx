@@ -173,7 +173,7 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
       info: terms.sharePrice(d),
     },
   ];
-  const priceReason = ORACLE_USD_REASON[terms.session];
+  const priceReason = terms.priceReason ?? ORACLE_USD_REASON[terms.session];
 
   const timeline: PositionTimeline = {
     tl,
@@ -228,7 +228,16 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
     "data-vault-block": block,
     "data-vault-timeline": holder,
     "data-vault-timeline-rows": events.length,
+    "data-vault-timeline-notes": notes?.length ?? 0,
     ...(cut ? { "data-vault-timeline-of": cut.of } : {}),
+    ...(life.history
+      ? {
+          "data-history-source": life.history.source,
+          "data-history-cut": life.history.cut ?? "",
+          "data-history-tail-rows": life.history.tailRows,
+          "data-history-head-rows": life.history.headRows,
+        }
+      : {}),
     ...(flows
       ? {
           "data-vault-flows-tower": holder,
@@ -236,6 +245,9 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
           "data-burned-raw": flows.burnedShares.toString(),
           "data-transferred-in-raw": flows.transferredInShares.toString(),
           "data-transferred-out-raw": flows.transferredOutShares.toString(),
+          "data-deposited-assets-raw": flows.depositedAssets.toString(),
+          "data-withdrawn-assets-raw": flows.withdrawnAssets.toString(),
+          "data-assetless-rows": flows.counts.assetlessTransfers,
           "data-shares-now-raw": d.shares.raw,
           "data-claim-now-raw": d.claim?.raw ?? "",
         }

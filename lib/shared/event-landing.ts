@@ -10,6 +10,7 @@
  *  below one of these (`aave-v3/vaults/…`) is not taken for it. */
 export const LANDING_ROUTES: readonly string[] = [
   "ethereum/aave-v3/[wallet]",
+  "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/[lineKey]/[tokenId]",
   "ethereum/asymmetry/[collateralType]/[troveId]",

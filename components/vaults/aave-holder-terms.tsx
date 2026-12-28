@@ -36,6 +36,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { durationWords } from "@/lib/shared/flows-changes";
 import { vaultEventContent } from "@/lib/shared/learn-more-content";
 import { vaultTermsNotes, type MarketNote } from "@/lib/shared/market-note";
+import { AAVE_VAULT_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { shareText } from "@/lib/shared/vault-amount-text";
 import {
@@ -81,6 +82,7 @@ export const aaveHolderTerms = (f: VaultHolderFacts): VaultHolderTerms => {
     holderHref: ethereumVaultHref(f.vault.address, f.holder),
     holdersHref: ethereumVaultsListingHref({ vault: f.vault.address }),
     persistPrefix: "aave-vault",
+    priceReason: AAVE_VAULT_USD_REASON,
     learnMore: vaultEventContent(family),
     rewards: HOLDING_REWARDS[family],
     row: {

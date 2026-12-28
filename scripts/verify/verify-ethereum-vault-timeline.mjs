@@ -43,17 +43,11 @@
 // was touched, which is the point — the row grammar did not move. 48/48 · 1
 // SKIP, unchanged.
 //
-// ── 2026-09-08 · THE ROWS MOVED ONTO `ChainTruthTimeline` ───────────────────
-// The page's hand-rolled row list is gone: the rows ride the house shell, which
-// COLLAPSES consecutive deposits or withdrawals into one folder row and windows
-// the list at 100. Three checks compared the DOM position-for-position against
-// this script's own LOG list and had to be restated against its own ROW list —
-// the same logs, grouped by this script's own copy of the collapse rule
-// (`ownRows`, `MIN_TRANSACTIONS`, `WINDOW_CHUNK` above the fixtures). 2c now asserts the
-// painted rows are that grouping and that the `data-vault-timeline-rows`
-// attribute is still the WHOLE life; 4e and 10b walk the row list and make
-// their per-event assertions on the rows that are single events, because a
-// collapsed run wears no action word and no single date.
+// ── THE ROWS ───────────────────────────────────────────────────────────────
+// The page stands its events beside one pane. "Group like events" is turned off
+// here, so a row is one log of this script's own sweep, and the list is drawn
+// whole before it is counted: 2c, 4e and 10b hold the rows to that sweep one by
+// one. A row's figures stand in the pane, so 11a opens every row there.
 //
 // ⚠️ AND ONE CHECK WAS FOUND TO BE WRONG, not merely outdated. 9a ("no SVG
 // geometry carries the rows' share prices") counted ROWS rather than DISTINCT
@@ -244,7 +238,7 @@
 //     and the period together, which is the shape a real violation takes.
 //
 // ── PROVED IT CAN FAIL, 2026-09-21, BASE=http://localhost:3741 (check 7e) ──
-// Clean: 52/52 · 1 SKIP (4d). Two breaks in components/vaults/aave-vault-timeline.tsx,
+// Clean: 52/52 · 1 SKIP (4d). Two breaks in the timeline as the page drew it then,
 // one at a time:
 //  (a) a note counted in the toolbar's total — `olderCount` plus
 //      `timeline.notes.length`. 51/52: FAIL 7e alone.
@@ -262,6 +256,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { enGb } from "./lib/date.mjs";
 import { showNoteRows } from "./lib/market-notes.mjs";
+import { openPaneTab, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 
@@ -476,12 +472,16 @@ const shareText = (raw, decimals) => {
   const text = value.toLocaleString("en-US", { maximumFractionDigits: 6 });
   return value !== 0 && parseFloat(text.replace(/,/g, "")) === 0 ? exactUnits(raw, decimals) : text;
 };
-/** …`lib/shared/format-event.ts` shortDate + shortDateYear: en-GB, UTC. */
-const dayPrefix = (unix) =>
-  `${enGb(new Date(unix * 1000), { timeZone: "UTC", month: "short", day: "numeric" })} '${String(
-    new Date(unix * 1000).getUTCFullYear(),
-  ).slice(-2)}`;
-const dayKey = (unix) => new Date(unix * 1000).toISOString().slice(0, 10);
+/** The balance in every decimal, grouped en-US, as the page's full figures print. */
+const fullUnits = (own) => {
+  const s = own.replayed.padStart(own.decimals + 1, "0");
+  const whole = BigInt(s.slice(0, s.length - own.decimals)).toLocaleString("en-US");
+  const rest = own.decimals ? s.slice(-own.decimals).replace(/0+$/, "") : "";
+  return rest ? `${whole}.${rest}` : whole;
+};
+/** A row's day in its name: en-GB, UTC. */
+const dayWords = (unix) =>
+  enGb(new Date(unix * 1000), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
 // ── this script's own chain reads ───────────────────────────────────────────
 
@@ -709,8 +709,11 @@ const context = await browser.newContext({
 });
 // Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
 await showNoteRows(context);
+// Each event its own row, so a row here is a log of this script's own sweep;
+// verify-ethereum-vault-position-page.mjs holds the groups.
+await ungroupBesidePane(context);
 
-async function readPage(vault, holder, { expandRows = false } = {}) {
+async function readPage(vault, holder, { expandRows = false, whole = true } = {}) {
   const page = await context.newPage();
   const url = `${BASE}/ethereum/aave-v3/vaults/${vault}${holder ? `/${holder}` : ""}`;
   const res = await page.goto(url, { waitUntil: "networkidle", timeout: 180_000 });
@@ -741,19 +744,19 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
   const countLineText = await text(
     "[data-vault-timeline-rows] [data-skel-section='detail-timeline-header'] [data-anatomy~='L1.2']",
   );
-  // ⚠️ EVENT HEADERS ONLY. Since 2026-09-20 the vault's own notes sit AMONG
-  // these rows (ChainTruthTimeline's `notes` prop), and a note's header panel
-  // carries `role="button"` exactly as a card's does. Counting one as a row
-  // here would make every row-count check below read a note as an event, which
-  // is the one thing the notes prop exists to prevent.
-  const heads = page.locator("[data-vault-timeline-rows] [role='button']");
-  const eventHeadIdx = await heads.evaluateAll((els) =>
-    els.map((e, i) => (e.closest("[data-market-note]") ? -1 : i)).filter((i) => i >= 0),
+  // The list draws the rows near the window: drawn whole, its rows are the life.
+  const drawn = holder && whole ? await drawWholeList(page) : null;
+  // EVENT ROWS ONLY: a note's row carries no `data-event-id`.
+  const rowsRead = await page.locator("[data-vault-timeline-rows] [data-event-id]").evaluateAll((els) =>
+    els.map((e) => ({
+      id: e.getAttribute("data-event-id"),
+      at: Number(e.getAttribute("data-row-at")),
+      // The row's name as a reader's assistive tech hears it: "Withdrew, 5 Jun 2026".
+      label: e.querySelector("[id$='-label']")?.textContent?.trim() ?? "",
+      text: e.innerText.replace(/\s+/g, " ").trim(),
+    })),
   );
-  const domRows = eventHeadIdx.length;
-  const headerTexts = await heads.evaluateAll((els) =>
-    els.filter((e) => !e.closest("[data-market-note]")).map((e) => e.innerText.replace(/\s+/g, " ").trim()),
-  );
+  const domRows = rowsRead.length;
   // The note rows as the page actually drew them, in DOM order, each with the
   // id of the event row it sits under — a note is placed by block and renders
   // immediately AFTER its anchor in a newest-first list, so the pair is what
@@ -776,16 +779,25 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
       };
     }),
   );
-  if (expandRows) {
-    for (let i = 0; i < domRows; i++) {
-      try {
-        await heads.nth(i).click({ force: true, timeout: 4000 });
-      } catch {
-        /* a row that would not open is caught by the tripwire count below */
-      }
+  if (drawn) await restoreNearRows(page, drawn.synced);
+  // Each row's figures stand in the pane, one row at a time, so the tripwire is
+  // read at every one.
+  const uncoveredRead = new Set();
+  const readUncovered = async () => {
+    for (const t of await page
+      .locator("[data-prov-uncovered]")
+      .evaluateAll((els) => els.map((e) => e.textContent?.trim().slice(0, 60) ?? "")))
+      uncoveredRead.add(t);
+  };
+  let opened = 0;
+  if (expandRows)
+    for (const row of rowsRead) {
+      if (!(await selectRow(page, row.id)) || !(await openPaneTab(page, "figures"))) continue;
+      opened++;
+      await page.waitForTimeout(300);
+      await readUncovered();
     }
-    await page.waitForTimeout(900);
-  }
+  await readUncovered();
   // THE TYPE FILTER'S OWN OPTIONS. Read by opening the dropdown and closing it
   // again — the options are not in the DOM until it opens, and the one thing
   // this check is for (a note kind offered as a selectable event type) is only
@@ -825,11 +837,12 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
     rowCountOf: rowCountOf == null ? null : Number(rowCountOf),
     countLine: countLineText,
     domRows,
-    headerTexts,
+    rows: rowsRead,
+    opened,
+    sharesRaw: await attr("[data-vault-flows-tower]", "data-shares-now-raw"),
     noteRows,
     filterOptionText,
     noteCount: Number((await attr("[data-vault-timeline-notes]", "data-vault-timeline-notes")) ?? 0),
-    noteText: await text("[data-vault-timeline-notes]"),
     reconciledText: await text("[data-figure='timeline-reconciled']"),
     unreconciledText: await text("[data-figure='timeline-unreconciled']"),
     horizonText: await text("[data-figure='timeline-horizon']"),
@@ -837,29 +850,17 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
     buildingText: await text("[data-figure='timeline-building']"),
     unreadText: await text("[data-figure='timeline-unread']"),
     accrualText: await text("[data-figure='timeline-accrual']"),
-    cooldownState: await attr("[data-position-card]", "data-holder-cooldown-state"),
-    // The holder card's Cooldown line, its label and its value.
-    holderCooldownText: await text("[data-position-card] p:has([data-figure='holder-cooldown'])"),
+    cooldownState: await attr("[data-holder-cooldown-state]", "data-holder-cooldown-state"),
+    // The Cooldown line under the overview, its label and its value.
+    holderCooldownText: await text("p:has([data-figure='holder-cooldown'])"),
     bodyText: (await page.locator("body").innerText()).replace(/\s+/g, " "),
-    // The vault's readout (V7, ui-jobs 553) states the vault's 30-day yield as a
-    // yearly rate (decision 0047); 8b reads the rest of the page.
-    bodyTextOutsideReadout: await page.evaluate(() => {
-      const readout = document.querySelector("[data-vault-health]");
-      const t = document.body.innerText;
-      return (readout ? t.replace(readout.innerText, " ") : t).replace(/\s+/g, " ");
-    }),
-    cardStatus: await attr("[data-position-card]", "data-status"),
-    timelineText: (await page.locator("[data-vault-timeline]").count())
-      ? (await page.locator("[data-vault-timeline]").first().innerText()).replace(/\s+/g, " ")
-      : "",
-    // Every SVG geometry inside the timeline, for check 9.
+    timelineText: rowsRead.map((r) => `${r.label} ${r.text}`).join(" "),
+    // Every SVG geometry inside the rows, for check 9.
     svgGeometry: await page
-      .locator("[data-vault-timeline] path, [data-vault-timeline] polyline, [data-vault-timeline] polygon")
+      .locator("[data-event-id] path, [data-event-id] polyline, [data-event-id] polygon")
       .evaluateAll((els) => els.map((e) => e.getAttribute("d") || e.getAttribute("points") || "")),
     tripwireBookends: await page.locator("[data-prov-tripwire]").count(),
-    uncovered: await page
-      .locator("[data-prov-uncovered]")
-      .evaluateAll((els) => els.map((e) => e.textContent?.trim().slice(0, 60))),
+    uncovered: [...uncoveredRead],
   };
   await page.close();
   return out;
@@ -878,43 +879,6 @@ const PAGES = new Map();
 const ROUTES = new Map();
 const OWN = new Map();
 
-// ── this script's own copy of the two render rules the shared timeline applies
-// The rows the page PAINTS are no longer one per log: consecutive deposits or
-// withdrawals collapse into one folder row (lib/aave-vaults/timeline-runs.tsx)
-// and the list is windowed (`WINDOW_CHUNK` in
-// components/shared/chain-truth-timeline.tsx). Both are restated here rather
-// than read out of the source — an expectation taken from the thing under test
-// cannot catch a change to it — and both are applied to THIS SCRIPT's own log
-// list, so what is compared against the DOM is still the chain's answer.
-// Mirrors TIMELINE_PAGE_ROWS in lib/shared/timeline-opening-balance.ts — move it with it.
-const WINDOW_CHUNK = 50;
-// The group floor, `GROUP_MIN_TRANSACTIONS` in lib/shared/timeline-chunks.ts:
-// five or more consecutive transactions of one kind are one run, whatever
-// their length (rails-ops decision 0039).
-const MIN_TRANSACTIONS = 5;
-// The two transfer kinds collapse too (2026-09-10, the transfer folders), one
-// direction to a folder.
-const RUN_KINDS = new Set(["deposit", "withdrawal", "transfer-in", "transfer-out"]);
-/** This script's own log list, grouped the way the page draws it. */
-function ownRows(key) {
-  const events = OWN.get(key).rows;
-  const out = [];
-  let i = 0;
-  while (i < events.length) {
-    if (!RUN_KINDS.has(events[i].kind)) {
-      out.push({ kind: "event", events: [events[i]] });
-      i += 1;
-      continue;
-    }
-    let j = i + 1;
-    while (j < events.length && events[j].kind === events[i].kind) j += 1;
-    const run = events.slice(i, j);
-    if (new Set(run.map((e) => e.txHash)).size >= MIN_TRANSACTIONS) out.push({ kind: "run", events: run });
-    else for (const e of run) out.push({ kind: "event", events: [e] });
-    i = j;
-  }
-  return out;
-}
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   PAGES.set(key, await readPage(f.vault, f.holder));
@@ -1037,18 +1001,23 @@ check(
 const bad1d = FIXTURES.filter((f) => {
   const p = PAGES.get(`${f.vault}:${f.holder}`);
   const own = OWN.get(`${f.vault}:${f.holder}`);
-  const said = own.reconciled ? p.reconciledText : p.unreconciledText;
-  if (!said) return true;
+  // The overview says the events add up, and prints the balance in full.
+  if (own.reconciled)
+    return (
+      !/add up to/.test(p.reconciledText ?? "") || p.sharesRaw !== own.replayed || !p.bodyText.includes(fullUnits(own))
+    );
+  const said = p.unreconciledText ?? "";
   return !said.includes(shareText(own.replayed, own.decimals)) || !said.includes(shareText(own.onChain, own.decimals));
 });
 check(
-  "1d the page STATES both figures on its face, in this section's own print rule",
+  "1d the page STATES that the events add up to the balance, and prints it in full; both figures where they differ",
   bad1d.length === 0,
   bad1d.length
     ? bad1d
         .map((f) => {
           const own = OWN.get(`${f.vault}:${f.holder}`);
-          return `${short(f.vault)}: expected "${shareText(own.replayed, own.decimals)}" and "${shareText(own.onChain, own.decimals)}"`;
+          const p = PAGES.get(`${f.vault}:${f.holder}`);
+          return `${short(f.vault)}: expected ${fullUnits(own)}, page ${p.sharesRaw}, "${(p.reconciledText ?? p.unreconciledText ?? "nothing").slice(0, 90)}"`;
         })
         .join(" | ")
     : "5 fixtures",
@@ -1093,7 +1062,7 @@ async function ownHeavySpine(vault, holder, blockNumber) {
 // which of the two it is depends on what earlier runs already stored, and the
 // visit-by-visit progress is verify-ethereum-vault-position-page.mjs's T5b.
 const hRoute = await readRoute(HEAVY.vault, HEAVY.holder);
-const hPage = await readPage(HEAVY.vault, HEAVY.holder);
+const hPage = await readPage(HEAVY.vault, HEAVY.holder, { whole: false });
 // ONE SWEEP, to whichever of the route's and the page's blocks is later: this
 // life takes a row most hours, so each is then held to this script's own rows
 // at or below ITS OWN block (`ownRowsAt`).
@@ -1244,14 +1213,11 @@ for (const f of FIXTURES) {
       (e.blockNumber === t.events[i - 1].blockNumber && e.logIndex < t.events[i - 1].logIndex),
   );
   if (!ordered) bad2b.push(`${short(f.vault)}/${short(f.holder)}`);
-  // The ATTRIBUTE is the whole life, always — it is the set the gate above
-  // reconciled. The PAINTED rows are that life after run collapse, capped by
-  // the shared timeline's render window; both are this script's own arithmetic
-  // over its own logs, never a figure taken off the page.
-  const wantRows = Math.min(WINDOW_CHUNK, ownRows(key).length);
-  if (p.rowCountAttr !== own.rows.length || p.domRows !== wantRows)
+  // The attribute and the rows drawn are both the whole life, one row to a log
+  // and in this script's own order.
+  if (p.rowCountAttr !== own.rows.length || p.rows.map((r) => r.id).join() !== own.rows.map((r) => r.id).join())
     bad2c.push(
-      `${short(f.vault)}/${short(f.holder)}: DOM ${p.domRows} (attr ${p.rowCountAttr}) vs own ${wantRows} rows over ${own.rows.length} logs`,
+      `${short(f.vault)}/${short(f.holder)}: DOM ${p.domRows} rows (attr ${p.rowCountAttr}) vs own ${own.rows.length} logs, or another order`,
     );
 }
 check("2a the row count equals this script's own log count", bad2a.length === 0, bad2a.join(" | ") || "5 fixtures");
@@ -1260,7 +1226,11 @@ check(
   bad2b.length === 0,
   bad2b.join(", ") || "5 fixtures",
 );
-check("2c the rendered DOM draws exactly that many rows", bad2c.length === 0, bad2c.join(" | ") || "5 fixtures");
+check(
+  "2c the rendered DOM draws exactly those rows, in that order",
+  bad2c.length === 0,
+  bad2c.join(" | ") || "5 fixtures",
+);
 
 const bad2d = FIXTURES.filter((f) => {
   const own = OWN.get(`${f.vault}:${f.holder}`);
@@ -1392,16 +1362,11 @@ const bad4e = [];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const p = PAGES.get(key);
-  // A collapsed run is one row standing for several, and it wears no action
-  // word of its own (its summed verbs say what happened). So the walk is over
-  // the ROW list, and the assertion is made on the rows that are single events.
-  const rows = ownRows(key);
-  for (let i = 0; i < Math.min(p.headerTexts.length, rows.length); i++) {
-    if (rows[i].kind === "run") continue;
-    const event = rows[i].events[0];
+  for (const event of OWN.get(key).rows) {
+    const row = p.rows.find((r) => r.id === event.id);
     const want = LABELS[event.kind](event);
-    if (!p.headerTexts[i].includes(want))
-      bad4e.push(`${short(f.vault)} row ${i}: header "${p.headerTexts[i].slice(0, 40)}" lacks "${want}"`);
+    if (!row?.label.includes(want) || !row.text.includes(want))
+      bad4e.push(`${short(f.vault)} ${event.id.slice(0, 10)}: row "${row?.text.slice(0, 40)}" lacks "${want}"`);
   }
 }
 check(
@@ -1598,7 +1563,7 @@ const bad7e = sghoKeys.filter((k) => {
   // drawn beside those rows. `domRows` is deliberately NOT compared here: a
   // resting page collapses runs, so it is smaller than the row count for a
   // reason that has nothing to do with notes — and it can no longer count one
-  // in any case, since `heads` is scoped to `[data-event-id]`.
+  // in any case, since a row is counted by its `data-event-id`.
   if (p.rowCountAttr !== own.rows.length) return true;
   // The toolbar's own total. It led with "Showing 1,000 of" until the
   // 2026-09-24 amendment and now opens the line; reading it by the retired
@@ -1652,14 +1617,14 @@ for (const f of FIXTURES) {
   const suffix = p.bodyText.match(USD_SUFFIX_RE);
   if (figures.length !== expected || suffix)
     bad8a.push(
-      `${short(f.vault)}/${short(f.holder)}: ${figures.length} dollar figure(s) (${figures.join(", ") || "none"}) on a ${p.cardStatus ?? "?"} card${suffix ? `; "${suffix[0]}"` : ""}`,
+      `${short(f.vault)}/${short(f.holder)}: ${figures.length} dollar figure(s) (${figures.join(", ") || "none"}) ${suffix ? `; "${suffix[0]}"` : ""}`,
     );
-  const ret = p.bodyTextOutsideReadout.match(RETURN_RE);
+  const ret = p.bodyText.match(RETURN_RE);
   if (ret) bad8b.push(`${short(f.vault)}/${short(f.holder)}: "${ret[0]}"`);
 }
 check("8a no sampled page carries a dollar figure", bad8a.length === 0, bad8a.join(", ") || `${FIXTURES.length} pages`);
 check(
-  "8b no APY, no annualised figure and no rate of return outside the vault's readout",
+  "8b no APY, no annualised figure and no rate of return",
   bad8b.length === 0,
   bad8b.join(", ") || `${FIXTURES.length} pages`,
 );
@@ -1711,43 +1676,29 @@ check(
 const bad10a = FIXTURES.filter((f) => {
   const own = OWN.get(`${f.vault}:${f.holder}`);
   const p = PAGES.get(`${f.vault}:${f.holder}`);
-  return !(p.reconciledText ?? "").includes(shareText(own.replayed, own.decimals));
+  return !p.bodyText.includes(fullUnits(own));
 });
 check(
-  "10a the reconcile figures print in en-US, judged against this script's own re-format of its own chain read",
+  "10a the balance the events add up to prints in en-US, judged against this script's own re-format of its own chain read",
   bad10a.length === 0,
-  bad10a
-    .map(
-      (f) =>
-        `${short(f.vault)} expected "${shareText(OWN.get(`${f.vault}:${f.holder}`).replayed, OWN.get(`${f.vault}:${f.holder}`).decimals)}"`,
-    )
-    .join(" | ") || `${FIXTURES.length} pages`,
+  bad10a.map((f) => `${short(f.vault)} expected "${fullUnits(OWN.get(`${f.vault}:${f.holder}`))}"`).join(" | ") ||
+    `${FIXTURES.length} pages`,
 );
 const bad10b = [];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const own = OWN.get(key);
   const p = PAGES.get(key);
-  // The first row of each UTC day carries the date; it must be this script's
-  // own en-GB UTC format of its own block-timestamp read.
-  // Same walk as 4e: the date prefix is a property of an EVENT card, and a
-  // collapsed run carries a date RANGE instead. The day-grouping itself still
-  // runs over the flat event list — the shared timeline computes it there —
-  // so a run in the middle does not restart it.
-  const rows = ownRows(key);
-  for (let i = 0; i < Math.min(p.headerTexts.length, rows.length); i++) {
-    if (rows[i].kind === "run") continue;
-    const event = rows[i].events[0];
-    const flat = own.rows.indexOf(event);
-    const prev = flat > 0 ? own.rows[flat - 1] : null;
-    if (prev && dayKey(event.timestamp) === dayKey(prev.timestamp)) continue;
-    const want = dayPrefix(event.timestamp);
-    if (!p.headerTexts[i].includes(want))
-      bad10b.push(`${short(f.vault)} row ${i}: header "${p.headerTexts[i].slice(0, 50)}" lacks "${want}"`);
+  // Each row is named with its day, and carries its time.
+  for (const event of own.rows) {
+    const row = p.rows.find((r) => r.id === event.id);
+    const want = dayWords(event.timestamp);
+    if (row?.at !== event.timestamp || !row.label.endsWith(want))
+      bad10b.push(`${short(f.vault)} ${event.id.slice(0, 10)}: named "${row?.label.slice(0, 60)}", wanted "${want}"`);
   }
 }
 check(
-  "10b every day-leading row carries its date in en-GB UTC, equal to this script's own format of its own timestamp read",
+  "10b every row is named with its date in en-GB UTC, equal to this script's own format of its own timestamp read",
   bad10b.length === 0,
   bad10b.slice(0, 3).join(" | ") || `${FIXTURES.length} pages`,
 );
@@ -1772,13 +1723,19 @@ if (![...expanded.values()].some((p) => p.tripwireBookends > 0)) {
     "no tripwire bookends in the DOM — a production build renders none",
   );
 } else {
-  const bad11a = FIXTURES.filter((f) => expanded.get(`${f.vault}:${f.holder}`).uncovered.length > 0);
+  const bad11a = FIXTURES.filter((f) => {
+    const p = expanded.get(`${f.vault}:${f.holder}`);
+    return p.uncovered.length > 0 || p.opened !== p.domRows;
+  });
   check(
     "11a with a holder, every row expanded: no uncovered figure",
     bad11a.length === 0,
     bad11a.length
       ? bad11a
-          .map((f) => `${short(f.vault)}: ${expanded.get(`${f.vault}:${f.holder}`).uncovered.slice(0, 4).join(" · ")}`)
+          .map((f) => {
+            const p = expanded.get(`${f.vault}:${f.holder}`);
+            return `${short(f.vault)}: ${p.opened} of ${p.domRows} rows opened; ${p.uncovered.slice(0, 4).join(" · ")}`;
+          })
           .join(" | ")
       : `${FIXTURES.length} pages, ${FIXTURES.reduce((a, f) => a + expanded.get(`${f.vault}:${f.holder}`).domRows, 0)} rows expanded`,
   );

@@ -1,39 +1,22 @@
 // ONE EVENT — /ethereum/aave-v3/vaults/<vault>/<holder>/event/<id>.
 // ----------------------------------------------------------------------------
-// A vault event is a log the vault emitted about one address, and until now it
-// was the only kind of event in Rails a reader could not link to. This route is
-// the link's other end: a thin re-render of the position page one segment up,
-// in which `ChainTruthTimeline` finds `eventId` on the route params and draws
-// ONE card with its detail open, plus "View in timeline →" back to
-// `<position>?at=<id>`.
+// The holding's page one segment up, opened on this event
+// (lib/shared/event-landing.ts).
 //
-// THE ID IS A CHAIN COORDINATE. A vault event's id is `txHash:logIndex` — the
-// log's own place on chain, which is exactly what a permalink needs and what a
-// served folder's `responseId` explicitly is not. It rides the path as one
-// opaque, percent-encoded segment.
+// THE ID IS A CHAIN COORDINATE — `txHash:logIndex`, percent-encoded into one
+// opaque segment.
 //
-// ⚠️ THE WEI-EXACT GATE IS NOT BYPASSED, AND COULD NOT BE. This page draws no
-// timeline of its own: it renders the position page, whose timeline section
-// states the gate first and renders `ChainTruthTimeline` only where the
-// replayed balance equalled `balanceOf` at the page's block. A gate that failed
-// therefore draws no card here either — it states both figures, exactly as the
-// list does. A single card still states figures the list would only state after
-// the reconcile passed, so a pinned page that answered anyway would be the one
-// place in the section where the gate did not hold.
-//
-// ⚠️ AND THE DRAW WINDOW STILL BINDS. The loader hands the client the newest
-// `VAULT_TIMELINE_DRAW_ROWS` rows of a long life. An event OLDER than that cut
-// is not among the served events, and pinned mode says so — the same notice a
-// fabricated id gets, because from this page's side the two are the same fact:
-// the id is not among the events Rails has served for this position. Lifting
-// the cut for one card needs an event-by-coordinate read, which is the server
-// half the share programme still has open.
+// The holding's page draws its events only where the replayed balance equalled
+// `balanceOf` at the page's block, so a check that failed draws no card here
+// either. An event older than the newest `VAULT_TIMELINE_DRAW_ROWS` is not
+// among the events the page holds, and the landing says so.
 
 import type { Metadata } from "next";
 
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { vaultEventPageDescription } from "@/lib/vaults/explorer";
 import { findVaultTailEvent } from "@/lib/vaults/event-share-card";
+import { vaultHolderFixture } from "@/lib/vaults/holder-fixture";
 import { ethereumVaultHref } from "@/lib/vaults/routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AAVE_VAULT_TAIL_VERSION } from "@/lib/shared/vault-holder-timeline";
@@ -43,6 +26,7 @@ import AaveEthereumVaultPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ vault: string; holder: string; eventId: string }>;
+  searchParams: Promise<{ fixture?: string | string[] }>;
 }
 
 // Restated rather than re-exported (Next reads this segment option by static
@@ -61,7 +45,7 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 // card agree about what was found. `market` is omitted because Aave's address
 // book names vault ADDRESSES, not symbols — there is no name to print without
 // a read, and a title is not worth one.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { vault, holder, eventId } = await params;
   const address = vault.toLowerCase();
   const who = holder.toLowerCase();
@@ -69,8 +53,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // A typed name is resolved by the page, on the server, never by metadata —
   // and the tail is keyed by address, so a name simply finds no event and the
   // title falls back to the position's own.
+  // A fixture page reads nothing live, for its title either.
+  const fixture = await vaultHolderFixture("aave", searchParams, address, who);
   const event =
-    ADDRESS.test(address) && ADDRESS.test(who)
+    !fixture && ADDRESS.test(address) && ADDRESS.test(who)
       ? await findVaultTailEvent({
           chainId: MAINNET_CHAIN_ID,
           vault: address,
@@ -93,13 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-// THIN: the same parent page, the same params. The nested segment sits inside
-// the same `[vault]/[holder]` layout, so every provider still wraps it and no
-// component below learns a new prop — `ChainTruthTimeline` finds out it is on
-// an event route from `useParams().eventId` itself. `params` carries an extra
-// `eventId` key the parent's own type does not declare; passing the same
-// promise through stays structurally valid, since the parent reads only
-// `vault` and `holder` off it.
-export default async function AaveEthereumVaultEventPage({ params }: Props) {
-  return AaveEthereumVaultPositionPage({ params });
+export default async function AaveEthereumVaultEventPage({ params, searchParams }: Props) {
+  const { vault, holder } = await params;
+  return AaveEthereumVaultPositionPage({ params: Promise.resolve({ vault, holder }), searchParams });
 }

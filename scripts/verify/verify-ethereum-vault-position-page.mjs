@@ -61,10 +61,9 @@
 //       again in the figures the BARS are drawn from, the claim now against
 //       this script's own `convertToAssets`, the asset-less rows counted
 //   T8  regression: the two shipped vault verifiers still pass unchanged
-//   T9  the card on the page is the listing's card, in its detail render
+//   T9  the page names this holder and this vault, and states its own balance
 //   10  the fixtures still are what the checks above assume they are
-//   T15 the holder card: four headlines in order, at most six stats, Earned
-//       equal to the panel's end minus its net inflow, the (i) named
+//   T15 put in, taken out, and profit or loss, wei-exact
 //
 // ── FIXTURES (plan §5), AS INPUTS ───────────────────────────────────────────
 //   F2  stkwaEthUSDC.v1 / 0xdd62… — 8 rows, a cooldown row, a live wallet
@@ -223,7 +222,7 @@
 //  (o) the cut summary counts one row too few (`omitted` from DRAW_ROWS + 1).
 //      FAIL T5c1b on all three: "served transfer-in 6149 … own transfer-in 6150".
 //  (p) `data-vault-timeline-of` states the window, not the life
-//      (components/vaults/aave-vault-timeline.tsx). FAIL T5c3 on all three:
+//      (the timeline as the page drew it then). FAIL T5c3 on all three:
 //      "wrapper 1000/1000", with the count line still right.
 //  (q) a Tier 0 life handed over whole, uncut (the aave loader skips
 //      `vaultDrawWindow` at or under the horizon). FAIL T5e and T5e2: "4034
@@ -256,7 +255,8 @@
 // SKIP OUT LOUD naming that reason. A run whose T4 skipped has not tested the
 // distrust path; wait for the next epoch and run again.
 //
-import { holdingCardChecks, readHoldingCard } from "./lib/holding-card.mjs";
+import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 import { chromium } from "./lib/browser.mjs";
 import { execFileSync } from "node:child_process";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
@@ -353,12 +353,9 @@ const CEILING = 14000;
  *  behind the cut. `HORIZON` is still the tier boundary; it stopped being the
  *  window. Restated here for the same reason the two figures above are. */
 const DRAW_ROWS = 1000;
-/** `WINDOW_CHUNK` in components/shared/chain-truth-timeline.tsx, and the group
- *  floor `GROUP_MIN_TRANSACTIONS` in lib/shared/timeline-chunks.ts — both
- *  restated here, because a check that read them off the source could not
- *  catch a change to either. */
-// Mirrors TIMELINE_PAGE_ROWS in lib/shared/timeline-opening-balance.ts — move it with it.
-const WINDOW_CHUNK = 50;
+/** The group floor, `GROUP_MIN_TRANSACTIONS` in lib/shared/timeline-chunks.ts,
+ *  restated here, because a check that read it off the source could not catch a
+ *  change to it. */
 const MIN_TRANSACTIONS = 5;
 /** The kinds the run spec collapses, and the rule it collapses them by
  *  (rails-ops decision 0039): five or more consecutive transactions of one
@@ -649,9 +646,11 @@ const putTail = async (f, body) => {
 /** Visible words as the reader sees them: rendered `innerText`, never the RSC
  *  payload and never `body.textContent` — a `hidden` drawer's prose is not on
  *  the face, and the payload made an earlier vault check vacuous. */
-async function pageText(browser, url) {
+async function pageText(browser, url, { whole = false } = {}) {
   const page = await browser.newPage();
   await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
+  // The list draws the rows near the window until it is drawn whole.
+  const drawn = whole ? await drawWholeList(page) : null;
   const out = await page.evaluate(() => {
     const drawer = document.querySelector("[data-intro-drawer]");
     const q = (s, a) => document.querySelector(s)?.getAttribute(a) ?? null;
@@ -667,20 +666,12 @@ async function pageText(browser, url) {
       historyCut: q("[data-history-source]", "data-history-cut"),
       historyTail: q("[data-history-source]", "data-history-tail-rows"),
       historyHead: q("[data-history-source]", "data-history-head-rows"),
-      historyText: document.querySelector("[data-history-source]")?.innerText ?? "",
+      addsUp: document.querySelector("[data-figure='timeline-reconciled']")?.innerText ?? "",
       pageBlock: Number(q("[data-vault-block]", "data-vault-block")),
-      cardId: q("[data-position-card]", "data-position-card"),
-      // The plain card (V8, ui-jobs 553) carries `data-position-card` on a wrapper
-      // around the shared PositionCard, so the detail shell sits inside it.
-      cardReceipts: !!(
-        document.querySelector("[data-position-card]")?.closest("[data-skel-section='detail-card']") ??
-        document.querySelector("[data-position-card] [data-skel-section='detail-card']")
+      holder: q("[data-vault-timeline]", "data-vault-timeline"),
+      vaultLinks: [...document.querySelectorAll("[data-vault-holder-first-view] a[href]")].map((a) =>
+        a.getAttribute("href"),
       ),
-      cardExplanation: [...document.querySelectorAll("[data-skel-section='detail-card'] button")]
-        .map((b) => `${b.innerText.trim()} ${b.getAttribute("aria-label") ?? ""}`.trim())
-        .join(" | "),
-      cardSharesRaw: q("[data-position-card]", "data-shares-raw"),
-      cardStatus: q("[data-position-card]", "data-status"),
       towerPresent: !!document.querySelector("[data-vault-flows-tower]"),
       tower: {
         minted: q("[data-vault-flows-tower]", "data-minted-raw"),
@@ -692,42 +683,27 @@ async function pageText(browser, url) {
         shares: q("[data-vault-flows-tower]", "data-shares-now-raw"),
         claim: q("[data-vault-flows-tower]", "data-claim-now-raw"),
         assetless: q("[data-vault-flows-tower]", "data-assetless-rows"),
-        // The figures the BARS are drawn from, after the feeder decided which
-        // bucket each flow belongs in — a different claim from the raw sums.
-        barMinted: q("[data-vault-flows-tower]", "data-tower-minted"),
-        barReceived: q("[data-vault-flows-tower]", "data-tower-received"),
-        barBurned: q("[data-vault-flows-tower]", "data-tower-burned"),
-        barOut: q("[data-vault-flows-tower]", "data-tower-transferred-out"),
-        barShares: q("[data-vault-flows-tower]", "data-tower-shares-now"),
-        barDeposited: q("[data-vault-flows-tower]", "data-tower-deposited"),
-        barWithdrawn: q("[data-vault-flows-tower]", "data-tower-withdrawn"),
-        barClaim: q("[data-vault-flows-tower]", "data-tower-claim-now"),
+        putIn: q("[data-vault-flows-tower]", "data-put-in-raw"),
+        takenOut: q("[data-vault-flows-tower]", "data-taken-out-raw"),
+        earned: q("[data-vault-flows-tower]", "data-earned-raw"),
       },
       rows: document.querySelectorAll("[data-vault-timeline-rows] [data-skel-section='detail-event']").length,
       // ── the shared timeline shell ─────────────────────────────────────
-      // The toolbar, and the ROW ORDER as it is actually painted: a lone
-      // event card carries the event's id and its own block; a collapsed run
-      // is one row whose aria-label states how many members it stands for and
-      // of what. Both selectors are read in one query so the array is in
-      // document order.
+      // The toolbar, and the ROW ORDER as it is actually painted: an event's row
+      // carries its id, and a group's row the key its members make, "grp-", the
+      // kind, its first and last times and its count.
       timelineToolbar: !!document.querySelector(
         "[data-vault-timeline-rows] [data-skel-section='detail-timeline-header']",
       ),
       timelineRows: [
-        ...document.querySelectorAll(
-          "[data-vault-timeline-rows] [data-event-id], [data-vault-timeline-rows] [data-group-frame='closed'] [role='button'][aria-expanded][aria-label]",
-        ),
+        ...document.querySelectorAll("[data-vault-timeline-rows] :is([data-event-id], [data-pane-card^='grp-'])"),
       ].map((el) => {
-        const label = el.getAttribute("aria-label");
-        if (label && el.closest("[data-group-frame]")) {
-          const m = /^(\d[\d,]*) ([^,]+?)s?, /.exec(label);
-          return { kind: "run", count: m ? Number(m[1].replace(/,/g, "")) : null, member: m ? m[2] : null };
-        }
-        // The block is NOT read here: a collapsed card renders no detail
-        // panel, so `data-row-block` exists only on an open one. The id is
-        // the row's identity either way, and the route's own JSON is what
-        // says which block it belongs to.
-        return { kind: "event", id: el.getAttribute("data-event-id") };
+        const m = /^grp-(.+)-\d+-\d+-(\d+)$/.exec(el.getAttribute("data-pane-card") ?? "");
+        // The block is not read here: the route's own JSON says which block an
+        // id belongs to.
+        return m
+          ? { kind: "run", count: Number(m[2]), member: m[1], text: el.innerText.replace(/\s+/g, " ").trim() }
+          : { kind: "event", id: el.getAttribute("data-event-id") };
       }),
       paintedEvents: document.querySelectorAll("[data-vault-timeline-rows] [data-event-id]").length,
       horizonText: document.querySelector("[data-figure='timeline-horizon']")?.innerText ?? "",
@@ -756,8 +732,11 @@ async function pageText(browser, url) {
       unreconciledText: document.querySelector("[data-figure='timeline-unreconciled']")?.innerText ?? "",
     };
   });
+  if (drawn) await restoreNearRows(page, drawn.synced);
+  // Words on the face: a figure's explanation, kept for a screen reader, is not.
+  await page.addStyleTag({ content: ".sr-only { display: none !important }" });
+  out.words = (await page.evaluate(() => document.body.innerText)).split(/\s+/).filter(Boolean).length;
   await page.close();
-  out.words = out.text.split(/\s+/).filter(Boolean).length;
   return out;
 }
 
@@ -1058,12 +1037,11 @@ check(
 );
 const f2Page = await pageText(browser, pageUrl(F2));
 check(
-  "T3g the page states the split under the timeline heading",
+  "T3g the page was drawn from the store and the head, and states that the events add up to the balance",
   f2Page.historySource === "stored+head" &&
-    /rows at or below block [\d,]+ were kept/.test(f2Page.historyText) &&
-    /read now/.test(f2Page.historyText) &&
-    /reconciled at block/.test(f2Page.historyText),
-  f2Page.historyText.replace(/\s+/g, " ").slice(0, 150),
+    Number(f2Page.historyTail) > 0 &&
+    f2Page.addsUp.includes(`balance at block ${f2Page.pageBlock.toLocaleString("en-US")}`),
+  `${f2Page.historySource}, ${f2Page.historyTail} + ${f2Page.historyHead} rows; "${f2Page.addsUp}"`,
 );
 console.log(`      · timing (informational): cold ${cold.ms} ms, warm ${warm.ms} ms on F2`);
 
@@ -1446,7 +1424,7 @@ check(
 // F5 is the tower's fixture: it has transfers in BOTH directions and mints, so
 // a build that summed transfers into the minted bar is visible here where it
 // would not be on F2.
-// The tower's figures are the PAGE's own reading, so every expectation here is
+// The figures are the PAGE's own reading, so every expectation here is
 // re-derived at the block the PAGE states — not at the block a separate route
 // call happened to answer at, which is a different moment.
 const f5Page = await pageText(browser, pageUrl(F5));
@@ -1469,24 +1447,12 @@ check(
   f5Page.tower.minted === f5Own.sums.minted.toString() && f5Page.tower.in === f5Own.sums.in.toString(),
   `page minted ${f5Page.tower.minted}, own mints ${f5Own.sums.minted}, own transfers in ${f5Own.sums.in}`,
 );
-// …and the same claim about the BARS, which is what a reader sees. The raw
-// attribute above is the reducer's sum; this one is what the feeder handed the
-// tower, and a build that added transfers into the minted bar moves only this.
-const f5Dec = 18;
-const scaled = (raw) => String(Number(raw) / Math.pow(10, f5Dec));
-const barMismatch = [
-  ["minted", f5Page.tower.barMinted, scaled(f5Own.sums.minted)],
-  ["received", f5Page.tower.barReceived, scaled(f5Own.sums.in)],
-  ["burned", f5Page.tower.barBurned, scaled(f5Own.sums.burned)],
-  ["transferred out", f5Page.tower.barOut, scaled(f5Own.sums.out)],
-  ["shares now", f5Page.tower.barShares, scaled(f5Own.balance)],
-].filter(([, page, own]) => page !== own);
+// …and the same claim about what a reader sees: Put in counts a share received
+// at its worth, so it is at least what was deposited, and above it here.
 check(
-  "T7c2 …and the BARS carry the same split — a transfer never lands in the minted bar",
-  barMismatch.length === 0,
-  barMismatch.length
-    ? barMismatch.map(([k, page, own]) => `${k}: bar ${page}, own ${own}`).join(" | ")
-    : `5 bar figures against this script's own sums`,
+  "T7c2 …and Put in and Taken out count the transfers' worth beside the deposits and the withdrawals",
+  BigInt(f5Page.tower.putIn ?? 0) > f5Own.sums.deposited && BigInt(f5Page.tower.takenOut ?? 0) > f5Own.sums.withdrawn,
+  `put in ${f5Page.tower.putIn} over ${f5Own.sums.deposited} deposited, taken out ${f5Page.tower.takenOut} over ${f5Own.sums.withdrawn} withdrawn`,
 );
 check(
   "T7d burned and transferred out are this script's own sums",
@@ -1563,16 +1529,13 @@ await new Promise((r) => setTimeout(r, 20_000));
 // expectation below is THIS SCRIPT's own grouping of the ROUTE's own rows.
 const f7Route = await readRoute(routeUrl(F7));
 const f7Events = f7Route.json?.timeline?.events ?? [];
-const f7Page = await pageText(browser, pageUrl(F7));
+const f7Page = await pageText(browser, pageUrl(F7), { whole: true });
 const f7Runs = ownRuns(f7Events);
 const f7RunRows = f7Runs.filter((r) => r.kind === "run");
 
 check(
   "T11a the fixture still has consecutive same-kind rows to collapse",
-  // Deeper than the render window, so T11d's "fewer painted than the life has"
-  // is a real claim — stated as the window rather than as a literal, which is
-  // what it always meant.
-  f7Events.length > WINDOW_CHUNK && f7RunRows.length > 0,
+  f7Events.length > 50 && f7RunRows.length > 0,
   `${f7Events.length} rows, own grouping gives ${f7RunRows.length} runs (longest ${Math.max(0, ...f7RunRows.map((r) => r.events.length))})`,
 );
 check(
@@ -1580,10 +1543,9 @@ check(
   f7Page.timelineToolbar === true,
   `toolbar present ${f7Page.timelineToolbar}`,
 );
-// The window is a PREFIX of the row list, so the expectation is the first
-// `WINDOW_CHUNK` of this script's own grouping — right whether or not this
-// fixture's life ever grows past it.
-const f7Visible = f7Runs.slice(0, WINDOW_CHUNK);
+// The list was drawn whole, so the expectation is the whole of this script's
+// own grouping.
+const f7Visible = f7Runs;
 check(
   "T11c the DOM's rows are this script's own grouping of the route's rows",
   f7Page.timelineRows.length === f7Visible.length &&
@@ -1596,10 +1558,10 @@ check(
   // satisfy "fewer than the life has" and this check would go green on the
   // worst outcome it exists to catch. Measured — the first break below drew
   // zero cards and this line read PASS until the floor was added.
-  "T11d fewer cards are painted than the life has rows, and more than none",
+  "T11d a grouped event draws no row of its own: fewer are painted than the life has, and more than none",
   f7Page.paintedEvents > 0 &&
-    f7Page.paintedEvents < f7Events.length &&
-    f7Page.paintedEvents <= WINDOW_CHUNK + f7RunRows.length,
+    f7Page.paintedEvents === f7Runs.length - f7RunRows.length &&
+    f7Page.paintedEvents < f7Events.length,
   `${f7Page.paintedEvents} cards painted, ${f7RunRows.length} run rows, ${f7Events.length} rows in the life`,
 );
 // The head row is the newest. Which row that IS depends on whether the newest
@@ -1665,34 +1627,21 @@ check(
 async function openRowDetail(url, id) {
   const page = await browser.newPage();
   await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
-  await page.waitForSelector("[data-vault-timeline-rows] [data-event-id]", { timeout: 60_000 });
-  const wrapper = page.locator(`[data-vault-timeline-rows] [data-event-id="${id}"]`);
-  // The row's own control: a token chip is a `role="button"` too.
-  await wrapper
-    .locator('[data-anatomy~="T1"] [data-row-control][role="button"], [data-spine-toggle]')
-    .locator("visible=true")
-    .first()
-    .evaluate((el) => el.click());
-  // An opened card shows its Explanation tab first; the figures are the other.
-  await wrapper
-    .locator('[data-card-tab="figures"]')
-    .first()
-    .evaluate((el) => el.click())
-    .catch(() => {});
-  await page.waitForSelector("[data-row-balance-after]", { timeout: 30_000 });
-  // The sheet's breakdown holds the balance before and after (decision 0042).
-  await wrapper
-    .locator("[data-sheet-switch]")
-    .first()
-    .evaluate((el) => el.click())
-    .catch(() => {});
-  await page.waitForTimeout(400);
-  const out = await wrapper.evaluate((w) => {
-    const el = w.querySelector("[data-row-balance-after]");
+  // The row is chosen, and its figures stand in the pane beside the list.
+  await selectRow(page, id);
+  await openPaneTab(page, "figures");
+  const body = paneBody(page, "figures", id);
+  await body.locator("[data-row-balance-after]").first().waitFor({ state: "attached", timeout: 30_000 });
+  const out = await body.evaluate((w) => {
+    const el = w.querySelector("[data-row-balance-after]") ?? w.closest("[data-row-balance-after]");
+    // The amount alone: the token's mark after it can be a letter.
     const fig = (key) =>
-      (w.querySelector(`[data-sheet] [data-sheet-row="${key}"] [data-sheet-col="amount"]`)?.textContent ?? "")
-        .replace(/\s+/g, " ")
-        .trim();
+      /^[+−]?[\d,.]+/.exec(
+        (
+          w.querySelector(`[data-sheet-row="${key}"] :is([data-sheet-col="phone"], [data-sheet-col="amount"])`)
+            ?.textContent ?? ""
+        ).trim(),
+      )?.[0] ?? "";
     return {
       before: el?.getAttribute("data-row-balance-before") ?? null,
       after: el?.getAttribute("data-row-balance-after") ?? null,
@@ -1821,33 +1770,56 @@ const t8b = rerun("verify-ethereum-vault-positions.mjs");
 // a sibling suite that quietly lost a check would pass a `>=` and go red here.
 check("T8b verify-ethereum-vault-positions.mjs still passes, unchanged", /^53\/53 checks passed/.test(t8b), t8b);
 
-// ═══ T9 — the card is the listing's card ══════════════════════════════════
+// ═══ T9 — the page is this pair's ══════════════════════════════════════════
 check(
-  "T9a the position page draws the listing's own card for this pair",
-  f2Page.cardId === `${F2.vault}:${F2.holder}`,
-  `card ${f2Page.cardId}`,
+  "T9a the page names this holder, and its overview links this vault",
+  f2Page.holder === F2.holder && f2Page.vaultLinks.some((h) => h.endsWith(`/vaults/${F2.vault}`)),
+  `holder ${f2Page.holder}, links ${f2Page.vaultLinks.join(", ") || "none"}`,
 );
 check(
-  "T9b it is the DETAIL render, which the listing's row is not — its own receipts scope",
-  f2Page.cardReceipts === true,
-  `inside the detail-card shell: ${f2Page.cardReceipts}`,
-);
-check(
-  "T9c and that render carries the Explanation pane the listing row has no room for",
-  /explanation/i.test(f2Page.cardExplanation),
-  f2Page.cardExplanation || "(no heading buttons on the card)",
-);
-check(
-  "T9d and its shares are the PAGE's own reading, not a second block's",
-  f2Page.cardSharesRaw === warmOwn.balance.toString(),
-  `card ${f2Page.cardSharesRaw}, own balanceOf ${warmOwn.balance}`,
+  "T9b and its shares are the PAGE's own reading, not a second block's",
+  f2Page.tower.shares === warmOwn.balance.toString(),
+  `page ${f2Page.tower.shares}, own balanceOf ${warmOwn.balance}`,
 );
 
-// ═══ T15 — the holder card (ui-jobs 407 step 4, 410) ══════════════════════
-// F5 has stated legs and read legs (transfers both ways): Earned is the card's
-// sum of the replay in wei, the panel's end minus its net inflow the same
-// replay as the panel draws it. WETH, 18 decimals.
-holdingCardChecks(check, "T15", await readHoldingCard(browser, pageUrl(F5)), 18);
+// ═══ T15 — put in, taken out, profit or loss (ui-jobs 407 step 4, 410) ═════
+// F2's life is served whole, so its legs are this script's to add up: a mint's
+// and a burn's is the ERC-4626 word, a transfer's its shares at the share price
+// at its block, which T3f held equal on both paths.
+{
+  let putIn = 0n;
+  let takenOut = 0n;
+  let transfers = 0n;
+  for (const r of coldTransfers) {
+    const shares = BigInt(r.sharesDelta);
+    const size = shares < 0n ? -shares : shares;
+    let worth = r.assets != null ? BigInt(r.assets) : null;
+    if (worth == null && r.sharePriceAtBlock != null) {
+      worth = (size * BigInt(r.sharePriceAtBlock)) / 10n ** BigInt(r.shareDecimals);
+      transfers++;
+    }
+    if (worth == null) continue;
+    if (shares > 0n) putIn += worth;
+    else takenOut += worth;
+  }
+  // A transfer's worth is a division: one unit each.
+  const near = (a, b) => a != null && (BigInt(a) > b ? BigInt(a) - b : b - BigInt(a)) <= transfers;
+  check(
+    "T15a put in and taken out equal this script's own sums",
+    near(f2Page.tower.putIn, putIn) && near(f2Page.tower.takenOut, takenOut),
+    `page in ${f2Page.tower.putIn} out ${f2Page.tower.takenOut}, own in ${putIn} out ${takenOut}`,
+  );
+}
+for (const [name, p] of [
+  ["F2", f2Page],
+  ["F5", f5Page],
+])
+  check(
+    `T15b ${name}: profit or loss is the claim plus what was taken out less what was put in, wei-exact`,
+    p.tower.earned != null &&
+      BigInt(p.tower.earned) === BigInt(p.tower.claim) + BigInt(p.tower.takenOut) - BigInt(p.tower.putIn),
+    `page ${p.tower.earned}`,
+  );
 
 // ═══ 10 — the fixtures still are what they were ═══════════════════════════
 check(

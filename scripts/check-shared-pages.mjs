@@ -77,6 +77,13 @@ const MOVED = {
       "/ethereum/asymmetry/tBTC/50000000000000000000000000000000000000000000000000000000000000000000000000003?fixture=sample",
     tabs: ["Overview", "Risk and limits"],
   },
+  "ethereum/aave-v3/vaults/[vault]/[holder]": {
+    file: "components/vaults/vault-holder-position-page.tsx",
+    component: "VaultHolderPositionPage",
+    fixture:
+      "/ethereum/aave-v3/vaults/0xe1753f2e00940cc31213dd92013cf019dfe4ca1d/0x926bf90196781cf2161535d48af542889cac4d2e?fixture=sample",
+    tabs: ["Overview"],
+  },
   "ethereum/yearn/vaults/[vault]/[holder]": {
     file: "components/vaults/vault-holder-position-page.tsx",
     component: "VaultHolderPositionPage",
@@ -194,7 +201,6 @@ const MOVED = {
 };
 
 const NOT_YET = [
-  "ethereum/aave-v3/vaults/[vault]/[holder]",
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",

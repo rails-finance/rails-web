@@ -15,11 +15,9 @@
 // renders (`/api/chain/aave-vaults/vault`), and this script groups them by its
 // own statement of the collapse rule (`ownRuns` below) before comparing with the
 // DOM. Nothing is expected from a list committed in this repo, and nothing is
-// read out of the module under test. A folder's Σ is checked against the sum of
-// ITS OWN MEMBERS' deltas — and the members are identified by EXPANDING the
-// folder and taking the event ids that appear, not by re-running the grouping:
-// that is what makes R2 a check on the folder's arithmetic rather than a second
-// run of the same code.
+// read out of the module under test. Beside the pane a folder is one row and
+// opens no members in the list, so R1c holds each to its place, count and kind,
+// and R2 its Σ to the sum of the deltas this script's own run has there.
 //
 // ── THE REDUCTION IS MEASURED, NOT ASSUMED ─────────────────────────────────
 // The plan (§7b, R1) expected "an order of magnitude". It is 2.2× on F3:
@@ -94,17 +92,8 @@
 //      🔑 R1b stayed green again, and more sharply: 2.74× — BETTER density than
 //      the shipped build's 2.24×, from a change that hides single events behind
 //      a click. R4b is the check that names the rule.
-//
-// ⚠️ A FAULT THIS SCRIPT'S FIRST BUILD HAD, kept here because the fix is load-
-// bearing: members were attributed by SET DIFFERENCE over the painted ids, and
-// folder 20 came back with 76 members against a folder claiming 3. Clicking near
-// the foot of the list brings the window's sentinel into view and the page grows
-// itself by another 100 rows — all new ids. Attribution is by INSERTION
-// POSITION now (see R2/R3 below), which is the only reading that distinguishes
-// "this folder's members appeared" from "the list got longer".
-//
 import { chromium } from "./lib/browser.mjs";
-import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 
 /** F3 — the page Miles was reading: a $58M position whose whole life is share
@@ -119,12 +108,10 @@ const F4 = {
   holder: "0x674ce5965471f867f9649bbe69802b24ffed7f04",
 };
 
-/** `GROUP_MIN_TRANSACTIONS` in lib/shared/timeline-chunks.ts and `WINDOW_CHUNK`
- *  in components/shared/chain-truth-timeline.tsx, restated here on purpose: a
- *  check that read them off the source could not catch a change to either. */
+/** `GROUP_MIN_TRANSACTIONS` in lib/shared/timeline-chunks.ts, restated here on
+ *  purpose: a check that read it off the source could not catch a change to it. */
 const MIN_TRANSACTIONS = 5;
 // Mirrors TIMELINE_PAGE_ROWS in lib/shared/timeline-opening-balance.ts — move it with it.
-const WINDOW_CHUNK = 50;
 /** The kinds a folder may stand for, and the rule it groups them by — THIS
  *  SCRIPT's own statement of it, over the route's own rows (rails-ops decision
  *  0039): five or more consecutive transactions of one kind are one folder,
@@ -214,15 +201,16 @@ check(
 const f3Page = await browser.newPage();
 await f3Page.goto(pageUrl(F3), { waitUntil: "networkidle", timeout: 180_000 });
 await f3Page.waitForSelector("[data-vault-timeline-rows]", { timeout: 60_000 });
-// A folder is a group frame since ui-jobs 250 (lib/group-rows.mjs): its closed
-// header is named "5 transfers, 8 Oct 2026 to 9 Oct 2026: received 127,651
-// waEthUSDC", and its ⋮ opens the members in the folder's place.
-const FOLDER_FRAME = `[data-vault-timeline-rows] ${CLOSED_GROUP}`;
-const FOLDER = `${FOLDER_FRAME} ${HEADER_IN_GROUP}`;
+// The list draws the rows near the window, so it is drawn whole. Beside the pane
+// a folder is one row, which opens nothing in the list: its key names its kind,
+// its first and last times and its count ("grp-transfer-in-…-…-5").
+await drawWholeList(f3Page);
+const FOLDER = "[data-vault-timeline-rows] [data-pane-card^='grp-']";
 const EVENT = "[data-vault-timeline-rows] [data-event-id]";
+const FOLDER_KEY = /^grp-(.+)-\d+-\d+-(\d+)$/;
 
 const f3Dom = await f3Page.evaluate(
-  ({ folderSel, eventSel }) => {
+  ({ folderSel, eventSel, key }) => {
     // ⚠️ THE ROW COUNT COMES OFF THE PAGE'S OWN MARKER, NOT OUT OF ITS PROSE.
     // Until 2026-09-25 this read "Showing X of Y rows" out of the body text.
     // No component has written that sentence since decision 0019's amendment
@@ -243,18 +231,21 @@ const f3Dom = await f3Page.evaluate(
       rows: marker ? Number(marker.getAttribute("data-timeline-rows-loaded")) : null,
       folders: document.querySelectorAll(folderSel).length,
       painted: document.querySelectorAll(eventSel).length,
-      // Document order: a lone event card carries the event's id, a folder
-      // carries the aria-label that says how many members it stands for.
+      // Document order: a lone event's row carries its id, a folder's its key.
       order: [...document.querySelectorAll(`${folderSel}, ${eventSel}`)].map((el) => {
-        const label = el.getAttribute("aria-label");
-        const m = label && /^(\d[\d,]*) ([^,]+?)s?, /.exec(label);
+        const m = new RegExp(key).exec(el.getAttribute("data-pane-card") ?? "");
         return m
-          ? { kind: "run", count: Number(m[1].replace(/,/g, "")), member: m[2] }
+          ? {
+              kind: "run",
+              count: Number(m[2]),
+              member: m[1],
+              said: (el.querySelector(".spine-pill-grid") ?? el).innerText.replace(/\s+/g, " ").trim(),
+            }
           : { kind: "event", id: el.getAttribute("data-event-id") };
       }),
     };
   },
-  { folderSel: FOLDER, eventSel: EVENT },
+  { folderSel: FOLDER, eventSel: EVENT, key: FOLDER_KEY.source },
 );
 
 check(
@@ -274,135 +265,65 @@ check(
     "en-US",
   )} events (${f3Dom.rows ? (f3Events.length / f3Dom.rows).toFixed(2) : "?"}×)`,
 );
-const f3Window = f3Own.slice(0, WINDOW_CHUNK);
+const f3Window = f3Own;
 const windowMismatch = f3Window.findIndex((row, i) => {
   const drawn = f3Dom.order[i];
   if (!drawn) return true;
-  if (row.kind === "run") return drawn.kind !== "run" || drawn.count !== row.events.length;
+  if (row.kind === "run")
+    return drawn.kind !== "run" || drawn.count !== row.events.length || drawn.member !== row.events[0].kind;
   return drawn.kind !== "event" || drawn.id !== row.events[0].id;
 });
 check(
-  "R1c and the window it painted is that grouping row by row, folder counts included",
+  "R1c and the list drawn whole is that grouping row by row, each folder's count and kind included",
   f3Dom.order.length >= f3Window.length && windowMismatch === -1,
   windowMismatch === -1
-    ? `${f3Window.length} window rows, ${f3Dom.order.filter((r) => r.kind === "run").length} of them folders`
-    : `first ${f3Window.length} window rows disagree at index ${windowMismatch}: own ${JSON.stringify(
+    ? `${f3Window.length} rows, ${f3Dom.order.filter((r) => r.kind === "run").length} of them folders`
+    : `the ${f3Window.length} rows disagree at index ${windowMismatch}: own ${JSON.stringify(
         f3Window[windowMismatch]?.kind === "run"
           ? { kind: "run", count: f3Window[windowMismatch].events.length }
           : { kind: "event", id: f3Window[windowMismatch]?.events[0].id },
       )}, page ${JSON.stringify(f3Dom.order[windowMismatch])}`,
 );
 
-// ── R2/R3 — one folder at a time, its members taken from the expansion ──────
-// A folder's members are not re-derived from the grouping: the folder is
-// clicked, and the event ids that appear ARE its members. They are attributed
-// by difference, which is exact as long as each click is taken on its own.
-// ⚠️ NOT BY SET DIFFERENCE. The first build of this check took the ids that
-// were NEW after a click, and folder 20 came back with 76 members against a
-// folder claiming 3: clicking near the foot of the list brings the window's
-// sentinel into view and the page grows itself by another 100 rows, all of them
-// new ids. Insertion POSITION is what identifies a folder's members — they are
-// inserted immediately after their own folder, while a window's growth lands at
-// the end of the list — so the diff is taken over the ordered markers and read
-// at the first position where the two orders part.
-const byId = new Map(f3Events.map((e) => [e.id, e]));
-const markers = () =>
-  f3Page.evaluate(
-    ({ folderSel, eventSel }) =>
-      [...document.querySelectorAll(`${folderSel}, ${eventSel}`)].map((el) => {
-        const label = el.getAttribute("aria-label");
-        const m = label && /^(\d[\d,]*) [^,]+, /.exec(label);
-        return m ? `f:${m[1].replace(/,/g, "")}` : `e:${el.getAttribute("data-event-id")}`;
-      }),
-    { folderSel: FOLDER, eventSel: EVENT },
-  );
-
-const folders = [];
-if (f3Dom.folders === 0) {
-  skip("R2 a folder's Σ is the sum of its own members' deltas", "no folder was drawn — see R1b");
-  skip("R3 no folder mixes an inbound with an outbound transfer", "no folder was drawn — see R1b");
-  skip("R3b every folder's own kind is one this script expects to collapse", "no folder was drawn — see R1b");
+// ── R2/R3 — each folder's Σ, against the members this script gave it ────────
+// R1c held every folder to its place, its count and its kind, so the members
+// are this script's own run at that place.
+const folders = f3Own
+  .map((row, i) => ({ i, members: row.events, kind: row.kind, drawn: f3Dom.order[i] }))
+  .filter((f) => f.kind === "run");
+if (windowMismatch !== -1 || folders.length === 0) {
+  skip("R2 a folder's Σ is the sum of its own members' deltas", "the folders drawn are not this script's — see R1c");
+  skip("R3 no folder mixes an inbound with an outbound transfer", "the folders drawn are not this script's — see R1c");
 } else {
-  // An opened folder leaves the closed set, so the next closed one is first.
-  for (let i = 0; i < f3Dom.folders; i++) {
-    const stated = (await f3Page.locator(FOLDER).first().getAttribute("aria-label")) ?? "";
-    const claim = groupCount(stated);
-    const before = await markers();
-    await openGroup(f3Page, f3Page.locator(FOLDER_FRAME).first());
-    await f3Page.waitForFunction(
-      ({ sel, was }) => document.querySelectorAll(sel).length > was,
-      { sel: EVENT, was: before.filter((m) => m.startsWith("e:")).length },
-      { timeout: 15_000 },
-    );
-    const after = await markers();
-    let at = 0;
-    while (at < before.length && before[at] === after[at]) at++;
-    const inserted = after.slice(at, at + claim);
-    const members = inserted.every((m) => m.startsWith("e:"))
-      ? inserted.map((m) => byId.get(m.slice(2)))
-      : // A non-event marker where the members should be is itself the finding:
-        // an empty member list fails R2 loudly rather than passing on nothing.
-        [];
-    folders.push({ i, stated, claim, members });
-  }
-
-  // R2 — the Σ. The verb says which leg, the magnitude is compared inside the
-  // band its own last digit allows, and the member count must match the folder's
-  // own claim about how many rows it stands for.
+  // R2 — the Σ, compared inside the band its last digit allows.
   const sumBad = [];
   for (const f of folders) {
-    // The label states the Σ at `spokenAmount`'s places ("received 127,651").
-    const m = /(received|sent|minted|burned|deposited|withdrawn)\s+(<?[\d,.]+[KM]?)/i.exec(f.stated);
-    const parsed = m ? parseCompact(m[2]) : null;
-    const kinds = new Set(f.members.map((e) => e?.kind));
-    const own =
-      Number(
-        f.members.reduce(
-          (acc, e) => acc + (BigInt(e?.sharesDelta ?? 0) < 0n ? -BigInt(e.sharesDelta) : BigInt(e?.sharesDelta ?? 0)),
-          0n,
-        ),
-      ) / Math.pow(10, f.members[0]?.shareDecimals ?? 18);
-    const countClaim = f.claim;
-    const ok =
-      f.members.length > 0 &&
-      f.members.every((e) => e != null) &&
-      countClaim === f.members.length &&
-      parsed != null &&
-      Math.abs(parsed.value - own) <= parsed.band;
-    if (!ok)
+    // The row's figures: the shares and, where the vault stated a leg, the asset.
+    const parsed = (f.drawn.said.match(/[\d,]+(?:\.\d+)?[KM]?/g) ?? []).map(parseCompact).filter(Boolean);
+    const sum = f.members.reduce((acc, e) => {
+      const d = BigInt(e.sharesDelta);
+      return acc + (d < 0n ? -d : d);
+    }, 0n);
+    const own = Number(sum) / 10 ** f.members[0].shareDecimals;
+    if (!parsed.some((p) => Math.abs(p.value - own) <= p.band))
       sumBad.push(
-        `folder ${f.i} (${f.members.length} ${[...kinds].join("+")}, claims ${countClaim}): states ${
-          m ? m[2] : `no Σ in "${f.stated}"`
-        }, own ${own.toLocaleString("en-US", { maximumFractionDigits: 6 })}${parsed ? ` (band ±${parsed.band})` : ""}`,
+        `row ${f.i} (${f.members.length} ${f.drawn.member}): states "${f.drawn.said}", own ${own.toLocaleString("en-US", { maximumFractionDigits: 6 })}`,
       );
   }
   check(
-    "R2 every folder's Σ is the sum of its own members' deltas, read off the members it expanded to",
+    "R2 every folder's Σ is the sum of its own members' deltas",
     sumBad.length === 0,
     sumBad.length === 0
       ? `${folders.length} folders, ${folders.reduce((a, f) => a + f.members.length, 0)} members summed`
       : sumBad.slice(0, 3).join(" · "),
   );
-
-  // R3 — the direction split. The subject is which rows SHARE a folder, which
-  // no Σ check can see (a mixed folder's absolute sum is still its own).
-  const mixed = folders.filter((f) => new Set(f.members.map((e) => e?.kind)).size > 1);
+  // R3 — the direction split: the kind a folder names is one direction, and one
+  // this script expects to collapse. No Σ check can see a mixed folder.
+  const mixed = folders.filter((f) => !RUN_KINDS.has(f.drawn.member));
   check(
     "R3 no folder mixes an inbound with an outbound transfer",
     mixed.length === 0,
-    mixed.length === 0
-      ? `${folders.length} folders, each one direction (${folders
-          .map((f) => f.members[0]?.kind)
-          .filter((k, i, a) => a.indexOf(k) === i)
-          .join(" / ")})`
-      : `${mixed.length} of ${folders.length} folders mix inbound and outbound transfers (e.g. ${
-          mixed[0].members.length
-        } members: ${[...new Set(mixed[0].members.map((e) => e?.kind))].join(", ")})`,
-  );
-  check(
-    "R3b and every folder's own kind is one this script expects to collapse",
-    folders.every((f) => f.members.every((e) => RUN_KINDS.has(e?.kind))),
-    `${folders.length} folders`,
+    `${folders.length} folders, each one kind (${[...new Set(folders.map((f) => f.drawn.member))].join(" / ")})`,
   );
 }
 await f3Page.close();

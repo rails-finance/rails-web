@@ -92,6 +92,7 @@ const fraction = (part: RawAmount | null, total: RawAmount | null): number | nul
 
 export function AaveEthereumVaultPage({
   protects,
+  health,
   data,
   census,
   yieldFigure: storeYield,
@@ -102,6 +103,8 @@ export function AaveEthereumVaultPage({
 }: {
   /** "What protects it" and "The protocol underneath" (V9, V10), streamed by the route. */
   protects?: React.ReactNode;
+  /** "How the vault is doing" (V7), streamed by the route. */
+  health?: React.ReactNode;
   data: AaveEthereumVaultResponse;
   census: VaultCensusRow | null;
   yieldFigure?: VaultYield;
@@ -812,6 +815,12 @@ export function AaveEthereumVaultPage({
             listingHref={holdersHref}
           />
         </Tile>
+
+        {health && (
+          <Tile id="health" wide>
+            {health}
+          </Tile>
+        )}
 
         {/* What protects it and The protocol underneath stream in as two
             sections: one wide tile, split in two from lg by a hairline. */}

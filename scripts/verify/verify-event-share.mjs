@@ -136,12 +136,16 @@ const FAKE_ID = "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
  *  The images, the sheets and the raw Markdown route read live, and are left
  *  out by name. */
 const SAMPLES = process.env.SAMPLES === "1";
+/** A route's family by its path under the chain: a vault holding's is its
+ *  protocol's with "-vaults" after it, "aave-vaults" on Aave V3. */
+const familyOf = (route) =>
+  /^[^/]+\/vaults\//.test(route) ? `${route.split("/")[0].replace(/-v3$/, "")}-vaults` : route.split("/")[0];
 const SAMPLE_OF = new Map(
   [
     ...(await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
       .split("const NOT_YET")[0]
-      .matchAll(/^  "(?:ethereum|sepolia)\/([^/"]+)[^"]*": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
-  ].map(([, name, fixture]) => [name, fixture]),
+      .matchAll(/^  "(?:ethereum|sepolia)\/([^"]+)": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
+  ].map(([, route, fixture]) => [familyOf(route), fixture]),
 );
 const SAMPLE_FAMILIES = [...SAMPLE_OF.keys()].join(",");
 /** The families this file names in no block below. */
@@ -404,7 +408,7 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
  *  chosen (lib/shared/event-landing.ts, ui-jobs 1204), a second subject of one
  *  (`dolomite-closed`) with it. */
 const { LANDING_ROUTES } = await tsImport("../../lib/shared/event-landing.ts", import.meta.url);
-const LANDING_FAMILIES = new Set(LANDING_ROUTES.map((route) => route.split("/")[1]));
+const LANDING_FAMILIES = new Set(LANDING_ROUTES.map((route) => familyOf(route.split("/").slice(1).join("/"))));
 const familyLands = (name) => LANDING_FAMILIES.has(name.replace(/-closed$/, ""));
 
 /** That page: the event chosen beside the timeline, or over a phone's screen;
@@ -878,27 +882,6 @@ const SHEET_SUBJECTS = {
       // 29 Jul 2026, a Repay.
       event: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
       second: "borrow:73d5f7a54ab2338d01859dbf7f175d64ffebe95f1896c37bc962da3a85f5abec:384:self",
-    },
-  ],
-  "aave-vaults": [
-    {
-      label: "0x7bc3…/0x6348…",
-      path: "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0",
-      // 20 Jun 2026, a Withdrawal (the Deposit after it starts from nothing,
-      // so it draws no carry rows). Yearn, the Aave vaults and MetaMorpho share
-      // vault-sheet.tsx.
-      event: "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:77",
-      second: "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:115",
-      oneSided: true,
-      panels: false,
-      swaps: false,
-      usd: false,
-      why: {
-        oneSided: "a vault holding is one side, named Vault shares",
-        panels: "a vault holding has no liquidation, so 330's table gives the vault rows no Risk or Limits",
-        swaps: "no panel, so no value swaps",
-        usd: "the page holds no price: the total states the asset",
-      },
     },
   ],
 };
@@ -2880,6 +2863,53 @@ async function idInsideACollapsedRun(positionPath) {
   return { hidden, flat: after, grouped: shown.size };
 }
 
+/** A vault holding beside its pane: the event's address opens the figures its
+ *  row does, and the sheet is one side, with no risk or limits. The groups are
+ *  verify-ethereum-vault-position-page.mjs's. */
+async function verifyVaultPane(name, { positionPath, decodedId, link }) {
+  const read = async (url, press) => {
+    const { ctx, page } = await open(1280, url);
+    if (press) await selectRow(page, decodedId);
+    await openPaneTab(page, "figures");
+    const body = paneBody(page, "figures", decodedId);
+    await body
+      .locator("[data-row-kind]")
+      .first()
+      .waitFor({ state: "attached", timeout: 15000 })
+      .catch(() => {});
+    const facts = await body
+      .evaluate((el) => ({
+        raw: Object.fromEntries(
+          [...(el.querySelector("[data-row-kind]")?.attributes ?? [])]
+            .filter((a) => a.name.startsWith("data-row-"))
+            .map((a) => [a.name, a.value]),
+        ),
+        sides: [...el.querySelectorAll("[data-sheet-side]")].map((x) => x.textContent.trim().slice(0, 12)),
+        panels: el.querySelectorAll("[data-sheet-panel]").length,
+      }))
+      .catch(() => null);
+    await ctx.close();
+    return facts;
+  };
+  const byRow = await read(`${BASE}${positionPath}${new URL(link).search}`, true);
+  const byAddress = await read(link, false);
+  check(
+    `${name} · own: the row's raw figures are readable in the pane`,
+    byRow != null && "data-row-shares-delta" in byRow.raw,
+    JSON.stringify(byRow),
+  );
+  check(
+    `${name} · own: the event's address opens the same figures, wei-exact`,
+    byRow != null && JSON.stringify(byRow) === JSON.stringify(byAddress),
+    JSON.stringify(byAddress),
+  );
+  check(
+    `${name} · own: its sheet is one side, named Vault shares, with no risk or limits`,
+    byRow?.sides.length === 1 && byRow.sides[0] === "Vault shares" && byRow.panels === 0,
+    JSON.stringify(byRow && { sides: byRow.sides, panels: byRow.panels }),
+  );
+}
+
 async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
   if (PAUSED_FAMILIES.has(name)) return;
@@ -2889,6 +2919,7 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   }
   console.log(`\n── ${name} · own ─────────────────────────`);
   const { positionPath, decodedId, link } = subject;
+  if (familyLands(name)) return verifyVaultPane(name, subject);
 
   // ── V1: the pinned card IS the timeline's card ───────────────────────
   const onPage = await factsOnPositionPage(positionPath, decodedId);
@@ -2956,14 +2987,9 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
 const aaveVaultSubject = await verifyFamily("aave-vaults", {
   listingPath: "/ethereum/aave-v3/vaults/positions",
   rowHrefRe: /^\/ethereum\/aave-v3\/vaults\/0x[0-9a-fA-F]{40}\/0x[0-9a-fA-F]{40}$/,
+  linkFrom: "pane",
 });
-// V2's stand-in: an sGHO holder (an EOA) whose 23 rows hold a closed group
-// of transfers (6 Nov 2026).
-await verifyVaultOwn("aave-vaults", aaveVaultSubject, {
-  runPath:
-    "/ethereum/aave-v3/vaults/0xe1753f2e00940cc31213dd92013cf019dfe4ca1d/0x756281ae56c3d51bcdb0f46518ba1d148282af18",
-});
-await verifySheet("aave-vaults");
+await verifyVaultOwn("aave-vaults", aaveVaultSubject);
 
 // MetaMorpho on Base, off the same shape of listing.
 const morphoVaultSubject = await verifyFamily("morpho-base-vaults", {
@@ -2985,6 +3011,7 @@ const yearnVaultSubject = await verifyFamily("yearn-vaults", {
   subjectHref:
     "/ethereum/yearn/vaults/0x310b7ea7475a0b449cfd73be81522f1b88efafaa/0xe15a66b7b8e385caa6f69fd0d55984b96d7263cf",
   eventImage: "explorer",
+  linkFrom: "pane",
 });
 await verifyVaultOwn("yearn-vaults", yearnVaultSubject);
 

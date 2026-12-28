@@ -28,7 +28,6 @@ test("every route on the list lands, by the event's address and the position's",
 
 test("a route beside or below one on the list keeps its event page", () => {
   for (const at of [
-    "/ethereum/aave-v3/vaults/0x11/0x22",
     "/ethereum/alchemix/transmuter/eth-alusd/7",
     "/ethereum/alchemix/v2/eth-alusd/0x11",
     "/ethereum/ebisu/stability-pool/weETH/0x11",

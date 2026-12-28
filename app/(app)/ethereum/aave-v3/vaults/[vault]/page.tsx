@@ -31,12 +31,15 @@ import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { AaveVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { AaveEthereumVaultPage } from "@/components/vaults/aave-ethereum-vault-page";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { aaveVaultAttestation } from "@/lib/aave-vaults/vault-catalog";
+import { aaveVaultPageFixture } from "@/lib/vaults/page-fixture";
 import { ethereumVaultHref } from "@/lib/vaults/routes";
 import { loadAaveEthereumVault } from "@/lib/sources/chain/aave-ethereum-vault";
 import { RailHeader } from "@/components/shared/rail-header";
@@ -67,10 +70,12 @@ const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { vault } = await params;
   const address = vault.toLowerCase();
   if (!ADDRESS.test(address)) return { title: "Vault · Ethereum" };
+  const fixture = await aaveVaultPageFixture(firstParam((await searchParams).fixture), address);
+  if (fixture) return { title: `${fixture.data.vault.name} · Vaults on Ethereum` };
   const data = await load(address);
   if (!data.served) return { title: "Vault · Ethereum" };
   const name = data.vault.name || shortAddr(address);
@@ -91,6 +96,29 @@ export default async function AaveEthereumVaultRoute({ params, searchParams }: P
   // they wrote. `redirect()` throws, so it sits before every read.
   const typed = firstParam((await searchParams).holder)?.trim();
   if (typed) redirect(ethereumVaultHref(address, typed));
+
+  // `?fixture=sample`: a made-up vault, on a preview or in local dev
+  // (lib/vaults/page-fixture.ts).
+  const fixture = await aaveVaultPageFixture(firstParam((await searchParams).fixture), address);
+  if (fixture)
+    return (
+      <PageFixtureProvider value={{ name: "sample" }}>
+        <div className="min-h-screen py-8">
+          <header className="mb-5" data-skel-section="page-header">
+            <RailHeader session="aave-v3" venue="subPage" />
+          </header>
+          <AaveEthereumVaultPage
+            data={fixture.data}
+            strip={null}
+            census={null}
+            holders={null}
+            attestation={aaveVaultAttestation(address, fixture.data.vault.family)}
+            health={<AaveVaultHealth data={fixture.data} series={fixture.series} />}
+          />
+          <ProvInspectorLayer />
+        </div>
+      </PageFixtureProvider>
+    );
 
   const data = await load(address);
   // `served: false` is a CHAIN answer — the enumerators ran and did not name
@@ -133,6 +161,11 @@ export default async function AaveEthereumVaultRoute({ params, searchParams }: P
               strip={series.strip}
               attestation={attestation}
               holders={holders}
+              health={
+                <Suspense fallback={null}>
+                  <AaveVaultHealth data={data} />
+                </Suspense>
+              }
               protects={
                 <Suspense fallback={null}>
                   <VaultProtectsSection

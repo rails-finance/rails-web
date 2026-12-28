@@ -9,6 +9,8 @@ import type { HealthKey } from "@/lib/vaults/health";
 import type { VaultHealthSeries } from "@/lib/vaults/health-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { serverReadOf } from "@/lib/shared/server-head-read";
+import { shortAddress } from "@/lib/shared/vault-amount-text";
+import type { AaveEthereumVaultResponse } from "@/lib/sources/chain/aave-ethereum-vault";
 import type { YearnVaultResponse } from "@/lib/sources/chain/yearn-ethereum-vault";
 
 /** The lines the vault's page has nowhere else. */
@@ -36,6 +38,44 @@ export function YearnVaultHealth({ data, series }: { data: YearnVaultResponse; s
       shutdown={vault.shutdown === true}
       steward={null}
       contracts={[{ name, address: vault.address, reads: "totalAssets(), totalIdle()" }]}
+    />
+  );
+}
+
+export function AaveVaultHealth({ data, series }: { data: AaveEthereumVaultResponse; series?: VaultHealthSeries }) {
+  const { vault } = data;
+  const name = vault.name || shortAddress(vault.address);
+  const u = vault.family === "umbrella-stake" ? data.umbrella : null;
+  return (
+    <VaultHealthSection
+      only={VAULT_PAGE}
+      series={series}
+      className=""
+      chainId={MAINNET_CHAIN_ID}
+      family={vault.family}
+      vault={{ address: vault.address, name, assetSymbol: vault.asset.symbol, decimals: vault.asset.decimals }}
+      totalAssetsRaw={data.totalAssets?.raw ?? null}
+      block={data.blockNumber}
+      readBy={serverReadOf(data)}
+      exit={
+        u && u.cooldownSeconds != null && u.unstakeWindowSeconds != null
+          ? {
+              kind: "cooldown",
+              block: data.blockNumber,
+              cooldownSeconds: u.cooldownSeconds,
+              windowSeconds: u.unstakeWindowSeconds,
+            }
+          : null
+      }
+      paused={data.sgho?.paused === true}
+      steward={null}
+      contracts={[
+        {
+          name,
+          address: vault.address,
+          reads: u ? "totalAssets(), getCooldown(), getUnstakeWindow()" : "totalAssets()",
+        },
+      ]}
     />
   );
 }

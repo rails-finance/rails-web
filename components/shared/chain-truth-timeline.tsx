@@ -3345,7 +3345,6 @@ function ChainTruthTimelineBody({
                   <p className="px-10 pt-3 text-center text-sm text-rb-500" data-anatomy="L8.1" data-list-starts="">
                     {cutFootWords({
                       from: formatDate(oldestLoadedAt),
-                      listed: tl.servedEventCount,
                       earlier: effectiveBoundary?.omitted ?? null,
                       atLeast: effectiveBoundary?.lowerBound === true,
                       filtered: tl.isFiltered,

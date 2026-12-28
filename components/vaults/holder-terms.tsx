@@ -43,6 +43,8 @@ export interface VaultHolderTerms {
   holdersHref?: string;
   /** Namespaces what a reader's browser remembers about the cards and the list. */
   persistPrefix: string;
+  /** Why no dollar price is stated, where the explorer prices in dollars. */
+  priceReason?: string;
   /** The family's "?" on an event. */
   learnMore: LearnMoreContent;
   /** The rewards paid outside the share, in the family's words. */

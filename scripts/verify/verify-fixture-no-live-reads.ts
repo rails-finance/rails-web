@@ -151,6 +151,7 @@ function positionPages(
 
 /** Where each vault holder route's fixtures open. */
 const VAULT_HOLDER_PATHS: Record<string, string> = {
+  aave: "/ethereum/aave-v3/vaults",
   yearn: "/ethereum/yearn/vaults",
 };
 
@@ -225,6 +226,11 @@ const listed: FixturePage[] = [
     positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
   ),
   // A made-up vault's page.
+  {
+    family: "vault-page",
+    url: "/ethereum/aave-v3/vaults/0x9630000000000000000000000000000000000021?fixture=sample",
+    noted: false,
+  },
   {
     family: "vault-page",
     url: "/ethereum/yearn/vaults/0x9630000000000000000000000000000000000002?fixture=sample",
