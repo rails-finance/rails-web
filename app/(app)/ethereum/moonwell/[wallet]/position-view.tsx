@@ -57,6 +57,7 @@ import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
 import type { MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import { moonwellExports } from "@/components/protocol/moonwell/moonwell-export-menu";
+import { moonwellExportPage } from "@/lib/moonwell/export-events";
 import { computeMoonwellCardCaptions, moonwellLifetimeWithOpening } from "@/lib/moonwell/economics";
 import { useMoonwellFlows, type MoonwellFixturePrices } from "@/hooks/useMoonwellFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -294,6 +295,7 @@ export default function MoonwellPositionView({
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         history: markdownHistoryScope(historyWindow, moonwellEvents),
         scopeNote: exportScopeNote(historyWindow, moonwellEvents, "this wallet's whole history"),
+        page: () => moonwellExportPage(tl),
       })
     : null;
 
