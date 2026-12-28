@@ -111,6 +111,36 @@ test("a closed holding says so with its last day, and states nothing held", () =
   assert.ok(!/Worth now Worth/.test(said.closed.overview));
 });
 
+test("a closed holding counts its events where the vault was not asked what 0 shares are worth", () => {
+  const { overview } = said.closedUnasked;
+  assert.match(overview, /Taken out Taken out\..*? 1\.1M [\d,.]+ GHO short by 1 transfer with no share price/);
+  assert.match(overview, /Put in Put in\..*? 1\.1M [\d,.]+ GHO/);
+  assert.ok(!/did not answer/.test(overview), overview);
+  // With a transfer's worth missing the profit has no figure, and its reason names the read.
+  assert.match(overview, /Profit or loss\. No share price was read within 7 days of 1 transfer.*? not read/);
+  assert.ok(!/It has made/.test(overview));
+});
+
+test("with every price read, a closed holding whose worth was not asked states its profit", () => {
+  const { overview } = said.closedPriced;
+  assert.match(overview, /Profit or loss\. What was taken out, minus what was put in, in GHO\..*? \+4\.2K 4,161\.73/);
+  assert.match(overview, /It has made a profit of/);
+  assert.ok(!/not read|did not answer|short by/.test(overview), overview);
+});
+
+test("a balance of 0 that the history does not confirm is not taken as worth 0", () => {
+  assert.match(said.balanceUnread.overview, /Profit or loss\..*? not read/);
+  assert.ok(!/made a loss/.test(said.balanceUnread.overview));
+});
+
+test("an open holding whose worth was not read still says what went in and out", () => {
+  const { overview } = said.openUnasked;
+  assert.match(overview, /Worth now Worth now\..*? not read/);
+  assert.match(overview, /Profit or loss\. The vault did not answer how much this balance converts to.*? not read/);
+  assert.match(overview, /Put in Put in\. Every amount.*? 2\.2M [\d,.]+ GHO/);
+  assert.match(overview, /Taken out Taken out\. Every amount.*? 1\.1M [\d,.]+ GHO/);
+});
+
 test("an address that never held says so and charts nothing", () => {
   assert.match(said.never.overview, /This address has never held this vault's shares/);
   assert.equal(said.never.charted, false);

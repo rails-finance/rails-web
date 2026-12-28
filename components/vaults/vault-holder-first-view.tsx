@@ -24,6 +24,7 @@ import type { VaultHolderTerms } from "@/components/vaults/holder-terms";
 import { VaultVenueMark } from "@/components/vaults/vault-venue-mark";
 import { formatDate } from "@/lib/date";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -58,7 +59,7 @@ const capital = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
 const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, string> = {
   carried: "The vault's share price on the day of one of this address's transfers could not be read.",
   unreplayed: "This address's history does not add up to its balance at this read.",
-  unread: "The vault did not answer what this balance is worth.",
+  unread: "The vault did not answer how much this balance converts to, so there is no worth to count from.",
 };
 
 /** One decimal from 1%, two figures under it, a true minus. */
@@ -155,7 +156,19 @@ export function VaultHolderFirstView({
         }
       : {}),
   };
-  const ok = earned.status === "ok" && !withheld ? earned : null;
+  // What went in and out needs no worth of the balance.
+  const sums = (earned.status === "ok" || earned.status === "unread") && !withheld ? earned : null;
+  const leftOut = sums ? sums.unpriced.in + sums.unpriced.out : 0;
+  /** A side whose every amount was left out has no figure. */
+  const unpricedSide = (dir: "in" | "out"): boolean =>
+    sums != null && sums.unpriced[dir] > 0 && BigInt(sums[`${dir}Raw`]) === ZERO;
+  // With a transfer left out the profit can have the wrong sign, so it has none.
+  const ok = earned.status === "ok" && !withheld && leftOut === 0 ? earned : null;
+  const unpricedWords = (count: number) => `${count.toLocaleString("en-US")} transfer${count === 1 ? "" : "s"}`;
+  const unpricedTip = (count: number) =>
+    count > 0
+      ? ` It leaves out ${unpricedWords(count)}: no share price was read within ${NEAR_DAYS} days of ${count === 1 ? "it" : "them"}.`
+      : "";
   // Money that went in and out many times makes a percentage of all of it read
   // as a return it is not: none past ten times the most ever held.
   const put =
@@ -187,7 +200,7 @@ export function VaultHolderFirstView({
           unavailable: true as const,
         }),
   });
-  const profitTip = `Worth now plus what was taken out, minus what was put in, in ${asset.symbol}. ${put != null ? "The percentage is of everything put in. " : ""}${capital(terms.rewards)} are left out.`;
+  const profitTip = `${open ? "Worth now plus what was taken out, minus what was put in" : "What was taken out, minus what was put in"}, in ${asset.symbol}. ${put != null ? "The percentage is of everything put in. " : ""}${capital(terms.rewards)} are left out.`;
   const profit: FirstViewHeadline = {
     hook: "profit",
     ...(ok
@@ -205,7 +218,13 @@ export function VaultHolderFirstView({
               }
             : {}),
         }
-      : noSum("Profit or loss", profitTip)),
+      : sums?.status === "ok"
+        ? {
+            label: "Profit or loss",
+            tip: `No share price was read within ${NEAR_DAYS} days of ${unpricedWords(leftOut)}, so what ${leftOut === 1 ? "it was" : "they were"} worth is not known and the profit cannot be worked out.`,
+            ...none(NOT_READ),
+          }
+        : noSum("Profit or loss", profitTip)),
   };
   const side = (dir: "in" | "out"): FirstViewFigure => {
     const label = dir === "in" ? "Put in" : "Taken out";
@@ -213,9 +232,21 @@ export function VaultHolderFirstView({
       dir === "in"
         ? `Every amount of ${asset.symbol} this address put into the vault. Shares received from another address count at their worth when they arrived.`
         : `Every amount of ${asset.symbol} this address took out of the vault. Shares sent to another address count at their worth when they left.`;
-    return ok
-      ? { label, tip, value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)) }
-      : noSum(label, tip);
+    if (!sums) return noSum(label, tip);
+    const count = sums.unpriced[dir];
+    const said = `${tip}${unpricedTip(count)}`;
+    if (unpricedSide(dir)) return { label, tip: said, ...none(NOT_READ) };
+    return {
+      label,
+      tip: said,
+      value: amount(amountOf(sums[`${dir}Raw`]), holdingFlowSideProv(c, sums, dir)),
+      ...(count > 0 ? { under: `short by ${unpricedWords(count)} with no share price` } : {}),
+    };
+  };
+  /** A side as a closed holding's headline. */
+  const sideHead = (hook: string, dir: "in" | "out"): FirstViewHeadline => {
+    const { under, ...f } = side(dir);
+    return { hook, ...f, ...(under ? { below: under } : {}) };
   };
   const since: FirstViewFigure = {
     label: W.since,
@@ -359,7 +390,7 @@ export function VaultHolderFirstView({
           date: never || d.lastAt == null ? null : formatDate(d.lastAt),
           tone: "muted",
         },
-    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out") }, profit],
+    headlines: never ? [worth] : open ? [worth, profit] : [sideHead("taken-out", "out"), profit],
     summary,
     figures: never
       ? [price]

@@ -145,6 +145,7 @@ const others = () => {
     outRaw: "1000000",
     legs: [leg("deposit", "in", "stated"), leg("transfer-out", "out", "read")],
     legsOmitted: 3,
+    unpriced: { in: 0, out: 0 },
   };
   return [
     ...["curator", "owner", "roleManager", "poolDelegate"].map((role) => [

@@ -41,7 +41,8 @@ export interface VaultHolderFacts {
   asset: { address: string; symbol: string; decimals: number };
   shareDecimals: number;
   shares: RawAmount;
-  /** The vault's own conversion of `shares`; null where it did not answer. */
+  /** The vault's own conversion of `shares`; null where it did not answer, or
+   *  where the reader does not ask it of 0 shares. */
   claim: RawAmount | null;
   /** `maxWithdraw` of this holder; null where it did not answer. */
   maxWithdraw: RawAmount | null;
@@ -195,7 +196,12 @@ export function vaultHolderData(
   changes: FlowChange[] = [],
 ): VaultHolderData {
   const { vault, asset, shareDecimals, claim, shares, holder, block } = facts;
-  const claimRaw = claim?.raw ?? null;
+  // No shares are worth 0 with no read: Aave's reader does not ask the vault for
+  // it. Its balance is 0 too where that read failed, so the history's reading of
+  // the balance has to say 0 as well.
+  const empty =
+    BigInt(shares.raw) === BigInt(0) && timeline.reconcile?.reconciled && timeline.reconcile.onChain === "0";
+  const claimRaw = claim?.raw ?? (empty ? "0" : null);
   const economics = computeVaultPositionEconomics({
     timeline: { ...timeline, events: all },
     coords: {
@@ -234,6 +240,18 @@ export function vaultHolderData(
         daily,
       })
     : null;
+  const near = flows
+    ? nearSharePrices(all, {
+        sharesRaw: shares.raw,
+        claimRaw,
+        shareDecimals,
+        assetDecimals: asset.decimals,
+        blockNumber: timeline.blockNumber,
+        blockTimestamp: timeline.blockTimestamp,
+        sharePriceNow,
+        daily,
+      })
+    : {};
   const { events: _, ...rest } = timeline;
   const { events, drawn } = vaultDrawWindow(all);
   return {
@@ -247,21 +265,14 @@ export function vaultHolderData(
       claimRaw,
       blockNumber: block,
       replayed: economics != null && flows != null,
+      near: (e) => {
+        const p = near[e.id];
+        return p ? { raw: BigInt(Math.round(p.price * 10 ** asset.decimals)), day: p.day, block: p.block } : null;
+      },
     }),
     economics,
     flows: withChanges(flows, changes),
-    near: flows
-      ? nearSharePrices(all, {
-          sharesRaw: shares.raw,
-          claimRaw,
-          shareDecimals,
-          assetDecimals: asset.decimals,
-          blockNumber: timeline.blockNumber,
-          blockTimestamp: timeline.blockTimestamp,
-          sharePriceNow,
-          daily,
-        })
-      : {},
+    near,
     peakRaw: peakWorth(all, shareDecimals, claimRaw),
   };
 }

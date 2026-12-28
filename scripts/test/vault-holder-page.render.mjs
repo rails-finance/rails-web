@@ -93,6 +93,15 @@ console.log(
     long: page("yearn-long"),
     sgho: page("sgho"),
     closed: page("morpho"),
+    closedUnasked: page("sgho-closed"),
+    // The transfer sent has a share price, of next to nothing: both sums are whole.
+    closedPriced: page("sgho-closed", (f) => {
+      const rows = f.events.rows.map((r) => (r[0] === 3 ? [...r.slice(0, 7), "1000000", ...r.slice(8)] : r));
+      return { ...f, events: { ...f.events, rows } };
+    }),
+    // The balance read failed, so the reader left 0; the history read 1.1M shares.
+    balanceUnread: page("sgho", edit({ facts: { claim: null, shares: { raw: "0", value: 0 } } })),
+    openUnasked: page("sgho", edit({ facts: { claim: null } })),
     open: page("morpho-open"),
     unreadPrice: page("morpho-unread-price"),
     never: page("yearn", (f) => ({

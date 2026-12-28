@@ -4,7 +4,7 @@
 
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import type { VaultEarned } from "@/lib/vaults/earned";
+import type { VaultEarned, VaultSums } from "@/lib/vaults/earned";
 import { formatDate } from "@/lib/date";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -114,7 +114,7 @@ function unitsText(c: HoldingCoords, raw: string): string {
 type EarnedOk = Extract<VaultEarned, { status: "ok" }>;
 
 /** Each leg of Earned as a receipt input, with its kind and how it was valued. */
-function earnedLegs(c: HoldingCoords, legs: EarnedOk["legs"]): ProvInput[] {
+function earnedLegs(c: HoldingCoords, legs: VaultSums["legs"]): ProvInput[] {
   const units = (raw: string) => unitsText(c, raw);
   return legs.map((l) => ({
     label: `${KIND_WORD[l.kind] ?? l.kind} · block ${n(l.block)}`,
@@ -124,9 +124,23 @@ function earnedLegs(c: HoldingCoords, legs: EarnedOk["legs"]): ProvInput[] {
     note:
       l.basis === "stated"
         ? "stated: the assets word of the ERC-4626 event"
-        : `read at block ${n(l.block)}: the shares × convertToAssets(1 share) there, valued at ${l.dir === "in" ? "receipt" : "transfer"}`,
+        : l.near
+          ? `the share price at block ${n(l.block)} was not read, so the shares are valued at the nearest one read within 7 days: ${formatDate(new Date(l.near.day * 86_400_000))}, block ${n(l.near.block)}`
+          : `read at block ${n(l.block)}: the shares × convertToAssets(1 share) there, valued at ${l.dir === "in" ? "receipt" : "transfer"}`,
   }));
 }
+
+/** What a sum's receipt says of the transfers it leaves out; "" of none. */
+const leftOutWords = (count: number): string =>
+  count === 0
+    ? ""
+    : ` It leaves out ${n(count)} transfer${count === 1 ? "" : "s"} with no share price read within 7 days.`;
+
+/** How the legs were priced. */
+const legPriceWords = (e: VaultSums): string =>
+  e.legs.some((l) => l.near)
+    ? "A transfer whose block's share price was not read takes the nearest one read within 7 days."
+    : "Every leg's share price was read at that leg's block.";
 
 function holdingEarnedProv_(c: HoldingCoords, e: EarnedOk, label = "Earned"): Provenance {
   const units = (raw: string) => unitsText(c, raw);
@@ -139,7 +153,7 @@ function holdingEarnedProv_(c: HoldingCoords, e: EarnedOk, label = "Earned"): Pr
       kind: "recompute",
       text: `To check: ask any ${chainWord(c)} archive node for the vault's convertToAssets(balanceOf(the holder)) at block ${n(c.blockNumber)}, add the legs below that left, and take away those that came in.`,
     },
-    summary: `${label}. The claim at block ${n(c.blockNumber)} (${units(e.claimRaw)} ${c.assetSymbol}) plus every asset amount that left (${units(e.outRaw)}) minus every amount that came in (${units(e.inRaw)}), in ${c.assetSymbol}. Shown because the replay of this address's transfers equals the shares it holds to the wei, and every leg's share price was read at that leg's block.`,
+    summary: `${label}. The claim at block ${n(c.blockNumber)} (${units(e.claimRaw)} ${c.assetSymbol}) plus every asset amount that left (${units(e.outRaw)}) minus every amount that came in (${units(e.inRaw)}), in ${c.assetSymbol}. Shown because the replay of this address's transfers equals the shares it holds to the wei. ${legPriceWords(e)}`,
     contract: vaultContract(c),
     via: `${lane(c)} · the Lifetime flows replay + convertToAssets(balanceOf(holder)) @ the pinned block`,
     formula: "claim now + Σ out − Σ in",
@@ -153,7 +167,7 @@ function holdingEarnedProv_(c: HoldingCoords, e: EarnedOk, label = "Earned"): Pr
 }
 
 /** One side of Earned: Put in (`in`) or Taken out (`out`), its legs listed. */
-function holdingFlowSideProv_(c: HoldingCoords, e: EarnedOk, dir: "in" | "out"): Provenance {
+function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out"): Provenance {
   const side = e.legs.filter((l) => l.dir === dir);
   const total = dir === "in" ? e.inRaw : e.outRaw;
   const label = dir === "in" ? "Put in" : "Taken out";
@@ -165,7 +179,7 @@ function holdingFlowSideProv_(c: HoldingCoords, e: EarnedOk, dir: "in" | "out"):
       kind: "recompute",
       text: `To check: ask any ${chainWord(c)} archive node for this address's ${dir === "in" ? "Deposit logs and incoming Transfer logs" : "Withdraw logs and outgoing Transfer logs"} on the vault up to block ${n(c.blockNumber)}, and add them up, valuing each transfer at convertToAssets at its block.`,
     },
-    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block.`,
+    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block${e.legs.some((l) => l.near) ? ", or the nearest one read within 7 days" : ""}.${leftOutWords(e.unpriced[dir])}`,
     contract: vaultContract(c),
     via: `${lane(c)} · the Lifetime flows replay to the pinned block`,
     formula:
