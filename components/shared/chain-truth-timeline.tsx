@@ -1019,6 +1019,7 @@ function ServedFolderRow({
       summedByIndex
       eventRange={[folder.ordinalFirst, folder.ordinalFirst + folder.count - 1]}
       readingLine={entry.readingLine}
+      namesTokens={entry.namesTokens}
       effectivePrice={entry.effectivePrice}
       forceOpen={forceOpen || loose}
       onOpen={() => !given && !loose && folders.open(folder)}

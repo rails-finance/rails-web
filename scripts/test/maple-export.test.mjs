@@ -53,6 +53,8 @@ test(
     assert.match(section(md, "syrupUSDC pool"), /^- \*\*NAV vs exit rate:\*\* 1\.2001 \/ 1\.2001 — equal/m);
     assert.match(section(md, "Pool access"), /^\| syrupUSDC \| /m);
     assert.match(section(md, "Lifetime"), /17,568\.264184 USDC paid out$/m);
+    // To the token's six places.
+    assert.match(md, /^- \*\*Earned so far:\*\* [\d,.]+ USDC, 29\.369845 USDT/m);
     // The overview states these.
     assert.doesNotMatch(md, /Redeemable now|Shares held:|Interest earned:|gross flows/);
     assert.equal(md.match(/Withdrawal requests:/g).length, 1);

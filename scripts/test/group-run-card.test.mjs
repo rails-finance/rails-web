@@ -39,6 +39,13 @@ test("a summed redemption run leads T1 with the spine's word and states none in 
   assert.equal(closedPills(html), 1);
 });
 
+test("a family that names its tokens has them named on a group's row", () => {
+  const words = RAW()
+    .runs.namesTokens.replace(/<title>.*?<\/title>/g, "")
+    .replace(/<[^>]*>/g, " ");
+  assert.match(words, /25(\.0)?K\s+USDC/);
+});
+
 test("a custody run, a run with nothing summed and a served shape keep the header's word", () => {
   const { custody, nothingSummed, served } = RAW().runs;
   for (const [html, word] of [

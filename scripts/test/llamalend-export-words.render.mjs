@@ -129,6 +129,13 @@ report(
     by: rows.filter((r) => / · by 0x\w{4}…\w{4}$/.test(r.title)).length,
     unread: rows.filter((r) => !r.read && r.notLoaded !== r.reads).map((r) => r.id),
     inHand: rows.filter((r) => r.read && !r.notLoaded).length,
+    // Read 2 has converted token in the AMM before the event.
+    softSelf: rows
+      .filter(
+        ({ event: { context }, id }) =>
+          context.data.role === "self" && (Number(context.data.convertedTaken) > 0 || id.endsWith("read 2")),
+      )
+      .map((r) => r.words.join(" ")),
     waits: rows.filter((r) => r.read && r.notLoaded).length,
   },
 );

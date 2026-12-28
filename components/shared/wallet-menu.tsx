@@ -6,7 +6,17 @@
 // heading's panel (heading-panel.tsx), below that a sheet. In a heading with no
 // panel it is a dropdown, and a sheet on a phone.
 
-import { createContext, Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  createContext,
+  Suspense,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, Check, Copy, Search, Share, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -42,7 +52,7 @@ export function WalletToolRows({ wallet, bookmark = true }: { wallet: string; bo
   const [copied, setCopied] = useState(false);
   const [fav, setFav] = useState(false);
   const name = useEnsName(wallet);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!bookmark) return;
     const sync = () => setFav(isBookmarked(wallet));
     sync();
