@@ -13,7 +13,7 @@ import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
 import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
-import { movedByFlows, type MovedAmount } from "@/lib/shared/moved-amount";
+import { movedByEvent, type MovedAmount } from "@/lib/shared/moved-amount";
 import { moreMarkdown, NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { actionCell, fmtUtc, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
@@ -137,7 +137,7 @@ function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput
 
 function markdown(p: PositionExportsInput): string {
   const { tl, adds } = p;
-  const moved = p.listed ?? p.moved ?? ((e: BaseActivityEvent) => movedByFlows(e.flows));
+  const moved = p.listed ?? p.moved ?? movedByEvent;
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
@@ -205,7 +205,7 @@ function markdown(p: PositionExportsInput): string {
 }
 
 function csv(p: PositionExportsInput): string {
-  const { tl, moved = (e) => movedByFlows(e.flows) } = p;
+  const { tl, moved = movedByEvent } = p;
   const said = [cutSentence(p), p.listNote].filter(Boolean).join(" ");
   // What is missing stands where the older rows would.
   const lead = said ? [["", "", "", said, "", "", "", ""]] : [];

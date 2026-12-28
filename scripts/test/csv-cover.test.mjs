@@ -44,17 +44,18 @@ test("the note stands alone under the header, and a whole list has none", () => 
   assert.equal(eventsToCsv([row(0)]).split("\r\n").length, 2);
 });
 
-test("Token Flows names the side its signs are counted from, and stays plain where no side covers every row", () => {
+test("Token Flows names the side its signs are counted from, and stays plain where the protocol has none", () => {
   const head = (protocol) =>
     eventsToCsv([{ ...row(0), context: { protocol, data: {} } }])
       .split("\r\n")[0]
       .split(",")[4];
   assert.equal(head("fluid"), "Token Flows (+ to the wallet)");
   assert.equal(head("morpho"), "Token Flows (+ into the position)");
-  assert.equal(head("compound"), "Token Flows");
-  for (const family of ["aave-v3", "spark", "maple", "compound-v2"])
+  for (const family of ["compound", "liquity-v2-troves", "ebisu", "asymmetry", "basedollar"])
+    assert.equal(head(family), "Token Flows (+ to the wallet)", family);
+  assert.equal(head("other"), "Token Flows");
+  for (const family of ["aave-v3", "spark", "maple", "compound-v2", "compound-v3"])
     assert.ok(timelineCsvHeader(family).includes(",Token Flows (+ to the wallet),"), family);
-  assert.ok(timelineCsvHeader("compound-v3").includes(",Token Flows,"));
 });
 
 test("a family's file carries the note too, in its Action column", () => {
