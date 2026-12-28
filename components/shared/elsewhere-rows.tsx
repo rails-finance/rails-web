@@ -66,7 +66,10 @@ export function ElsewhereRows({
     [address, sample],
   );
   useEffect(() => ask(false), [ask]);
-  const unread = [...missing, ...(answer === null ? ["Liquidity positions", "CoW trades"] : (answer?.unread ?? []))];
+  const unread = [
+    ...missing,
+    ...(answer === null ? ["Liquidity positions", "CoW Protocol trades on Ethereum"] : (answer?.unread ?? [])),
+  ];
   return (
     <div
       className={large ? "[&>*]:my-0!" : undefined}
@@ -97,7 +100,7 @@ export function ElsewhereRows({
       ))}
       {answer === undefined ? (
         <div className={HEADING_PROTOCOL.menuLine} role="status">
-          Reading liquidity positions and CoW trades…
+          Reading liquidity positions and CoW Protocol trades…
         </div>
       ) : unread.length > 0 ? (
         <div className={HEADING_PROTOCOL.menuLine} data-wallet-elsewhere-unread="">

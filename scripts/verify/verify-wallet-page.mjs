@@ -124,9 +124,19 @@ for (const [name, found, says] of [
   const by = await over(page);
   check(by <= 0, `it fits 390px (${by}px over)`);
   if (found === "unread") {
+    // The refresh is the page's request to the router, answered in full.
+    const again = page
+      .waitForResponse((r) => r.request().headers().rsc === "1" && r.url().includes("/wallet/"), { timeout: 30_000 })
+      .then((r) => r.finished().then(() => r.ok()))
+      .catch(() => false);
     await line.getByRole("button").click();
-    await page.waitForTimeout(1500);
-    check((await line.innerText()).includes("could not be read"), "Try again reads again and the line returns");
+    check(await again, "Try again reads the page again");
+    const back = line.filter({ hasText: "could not be read" }).getByRole("button", { name: "Try again" });
+    const returned = await back.waitFor({ timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+    check(returned, "the line returns with its button");
   }
   check(errors.length === 0, `no error is thrown${errors.length ? `: ${errors[0]}` : ""}`);
   await page.close();

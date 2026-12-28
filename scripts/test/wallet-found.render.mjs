@@ -18,15 +18,17 @@ const { WalletView } = await import("@/components/wallet/wallet-view");
 const h = React.createElement;
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 
-async function page(name, change = (s) => s) {
+/** `reads`: the liquidity and the trades, in place of the sample's. */
+async function page(name, change = (s) => s, reads = {}, shell = false) {
   const file = new URL(`../fixtures/wallet-page/${name}.json`, import.meta.url);
   const sample = change(JSON.parse(readFileSync(file, "utf8")));
   const props = {
     ...sample,
     cow: Promise.resolve({ entry: sample.cow, failed: sample.cowFailed ?? false }),
-    liquidity: Promise.resolve(sample.liquidity),
+    liquidity: sample.liquidity && Promise.resolve(sample.liquidity),
     notRead: [{ id: "pendle", name: "Pendle", href: `/ethereum/pendle/${sample.address}` }],
     back: null,
+    ...reads,
   };
   const stream = await renderToReadableStream(
     h(
@@ -39,9 +41,25 @@ async function page(name, change = (s) => s) {
       ),
     ),
   );
-  await stream.allReady;
-  return new Response(stream).text();
+  if (!shell) {
+    await stream.allReady;
+    return new Response(stream).text();
+  }
+  // What the page draws before the reads land: every piece until none comes.
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let html = "";
+  for (;;) {
+    const piece = await Promise.race([reader.read(), new Promise((r) => setTimeout(r, 500, null))]);
+    if (!piece || piece.done) break;
+    html += decoder.decode(piece.value, { stream: true });
+  }
+  void reader.cancel().catch(() => {});
+  return html;
 }
+
+/** A listing that did not answer. */
+const listingFailed = (s) => ({ ...s, read: { ...s.read, trailPartial: ["Fluid on Ethereum"] } });
 
 process.stdout.write(
   JSON.stringify({
@@ -49,6 +67,8 @@ process.stdout.write(
     trades: await page("trades"),
     both: await page("liquidity-and-trades"),
     failed: await page("read-failed"),
+    listingWaits: await page("trades", listingFailed, { liquidity: new Promise(() => {}) }, true),
+    listingAlone: await page("trades", (s) => ({ ...listingFailed(s), liquidity: null })),
     nothing: await page("trades", (s) => ({ ...s, cow: null })),
   }),
 );

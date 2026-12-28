@@ -21,7 +21,7 @@ export interface ElsewhereRow {
 
 export interface WalletElsewhere {
   rows: ElsewhereRow[];
-  /** What did not answer ("Balancer V3 on Ethereum", "CoW trades"). */
+  /** What did not answer ("Balancer V3 on Ethereum", "CoW Protocol trades on Ethereum"). */
   unread: string[];
   /** The explorers no read covers, each linked at the wallet. */
   notRead: { id: string; name: string; href: string }[];
@@ -79,7 +79,7 @@ export function walletElsewhere(
       words: count(cow.entry.summary.trades, "trade"),
       open: false,
     });
-  if (cow.failed) unread.push("CoW trades");
+  if (cow.failed) unread.push("CoW Protocol trades on Ethereum");
   return { rows, unread, notRead };
 }
 
@@ -108,7 +108,7 @@ export function walletFound(
       ...partial,
       ...failedLiquidity(sources),
       ...sources.filter((s) => s.state === "ok" && s.v4Unread).map((s) => `Uniswap V4 on ${s.chainName}`),
-      ...(cow.failed ? ["CoW trades"] : []),
+      ...(cow.failed ? ["CoW Protocol trades on Ethereum"] : []),
     ]),
   ];
   if (unread.length > 0 || sources.some((s) => s.state === "ceiling")) return { found: null, unread };

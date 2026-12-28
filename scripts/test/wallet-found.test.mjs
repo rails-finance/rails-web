@@ -41,7 +41,10 @@ test("a read that failed takes the line's place, by name", () => {
     found: null,
     unread: ["Uniswap V3 and V4 on Ethereum"],
   });
-  assert.deepEqual(of([src({ held: 1 })], { entry: null, failed: true }, []), { found: null, unread: ["CoW trades"] });
+  assert.deepEqual(of([src({ held: 1 })], { entry: null, failed: true }, []), {
+    found: null,
+    unread: ["CoW Protocol trades on Ethereum"],
+  });
   assert.deepEqual(of([src({ held: 1 })], none, ["Liquity V1 stakes"]), { found: null, unread: ["Liquity V1 stakes"] });
   assert.deepEqual(of([src({ held: 1, v4Unread: true })], none, []).unread, ["Uniswap V4 on Ethereum"]);
 });
@@ -93,7 +96,16 @@ test("the page's line for each sample, with Pendle named as not read", () => {
 test("a failed read is named once, with Try again, and no line says what was found", () => {
   const [kind, says] = line(got.failed);
   assert.equal(kind, "unread");
-  assert.match(says, /Balancer V3 on Ethereum and CoW trades could not be read\..*Try again/);
+  assert.match(says, /Balancer V3 on Ethereum and CoW Protocol trades on Ethereum could not be read\..*Try again/);
   assert.doesNotMatch(words(got.failed), /Rails found/);
   assert.equal(words(got.failed).match(/could not be read/g).length, 1);
+});
+
+test("a listing that failed is named before the other reads land, and where they are not made", () => {
+  for (const html of [got.listingWaits, got.listingAlone]) {
+    const [kind, says] = line(html);
+    assert.equal(kind, "unread");
+    assert.match(says, /^Fluid on Ethereum could not be read\..*Try again/);
+    assert.doesNotMatch(words(html), /Rails found/);
+  }
 });
