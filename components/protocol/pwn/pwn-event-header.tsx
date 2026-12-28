@@ -15,8 +15,7 @@ import { extendedDeadlineProv, type PwnCoords } from "@/lib/pwn/event-provenance
 import { Prov } from "@/components/shared/provenance";
 import { utcMinuteText } from "@/components/protocol/pwn/pwn-loan-clock";
 import { formatNumber } from "@/lib/utils/format";
-import { formatDate } from "@/lib/date";
-import { PWN_HEAD_WORDS, pwnT1Words } from "@/lib/pwn/head-words";
+import { PWN_HEAD_WORDS, pwnExtendedTo, pwnT1Words } from "@/lib/pwn/head-words";
 
 export interface PwnEventHeaderProps {
   ctx: PwnContext;
@@ -26,13 +25,6 @@ export interface PwnEventHeaderProps {
 
 /** A loan-sized figure in full: "1,380", "1,490.4", "0.1". */
 export const fullAmount = (v: number): string => formatNumber(Math.abs(v));
-
-/** "22 Feb 2024" from a unix-seconds integer string. */
-const dateOfTs = (v?: string): string | null => (v == null ? null : formatDate(Number(v)));
-
-/** An extension's new deadline, "22 Feb 2024"; null on any other row. */
-export const pwnExtendedTo = (ctx: PwnContext): string | null =>
-  ctx.eventType === "extended" ? dateOfTs(ctx.extendedDefaultTimestamp) : null;
 
 /** T1's head row spec (the card's `head` slot). */
 export function usePwnHeadSpec({ ctx, txHash, blockNumber }: PwnEventHeaderProps): ChainTruthRowSpec {

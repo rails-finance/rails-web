@@ -92,11 +92,19 @@ export const longer = (events, n) =>
   }));
 
 /** The rows a family's *.render.mjs prints: each event's sentences as its card draws them and as the copy has them. */
-export const wordRows = (render) =>
+export const wordRows = (render, ...flags) =>
   JSON.parse(
     execFileSync(
       process.execPath,
-      ["--require", "./scripts/test/yaml-require.cjs", "--import", "tsx", "--no-warnings", `scripts/test/${render}`],
+      [
+        ...flags,
+        "--require",
+        "./scripts/test/yaml-require.cjs",
+        "--import",
+        "tsx",
+        "--no-warnings",
+        `scripts/test/${render}`,
+      ],
       { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     ),
   );
