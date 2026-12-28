@@ -173,9 +173,8 @@ type Title =
   | { kind: "map"; text: string }
   | { kind: "wallet"; text: string; menu: ReactNode }
   /** A protocol's page: its name, and the read time after it. */
-  /** A protocol's page: `over` where the page's title stands below the heading
-   *  and this line names the section it is in. */
-  | { kind: "page"; text: string; menu: ReactNode; over?: boolean }
+  /** A protocol's page: the section it is in. The page draws its h1. */
+  | { kind: "page"; text: string; menu: ReactNode }
   | null;
 
 /** The position an event page belongs to, from what the page has read: its

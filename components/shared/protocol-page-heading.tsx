@@ -2,21 +2,20 @@
 
 // The heading of a protocol's page (ui-jobs 1285): the position page's
 // (`NewPositionHeading`) with no wallet row. The protocol's mark, name and
-// chain lead, and under them stand the open page's name, the page's h1, and
-// the read time. A press on the name opens the heading's panel
-// (heading-panel.tsx) at every width, holding the protocol's pages, those of
-// the sections menu (rail-header.tsx), and its other chains.
+// chain lead, and under them stand the open section's name and the read time.
+// A press on the name opens the heading's panel (heading-panel.tsx) at every
+// width, holding the protocol's pages (rail-sections.ts) and its other chains. With one page there is no panel:
+// the name links to it.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { SessionProtocol } from "@/lib/shared/sessions";
-import { protocolForSession } from "@/lib/shared/protocols";
+import type { ExplorerChain, ProtocolEntry } from "@/lib/shared/protocols";
+import type { Section } from "@/lib/shared/rail-sections";
 import { CHAINS } from "@/lib/shared/chains";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
-import { railSections, type RailVenue, type Section } from "@/components/shared/rail-header";
-import { RecencyStamp } from "@/components/shared/recency-stamp";
+import { PositionTag } from "@/components/shared/position-tag";
 import { LifecycleLine } from "@/components/shared/lifecycle-line";
 import { NewPositionHeading } from "@/components/shared/wallet-heading";
 import { PANEL_ROW_LINK, rowSize } from "@/components/shared/wallet-positions-menu";
@@ -29,21 +28,14 @@ import {
   useHeadingPanels,
 } from "@/components/shared/heading-panel";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { CTRL_GHOST, NEW_HEADING } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST } from "@/lib/shared/ui-grammar";
 
 const PANEL = "pages";
 const ROW = `${PANEL_ROW_LINK} ${rowSize(true)} focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500`;
-const STAMP = `${CTRL_GHOST} ml-2 h-6 gap-1.5 rounded-sm tabular-nums text-ink-secondary hover:text-foreground focus-ring`;
+/** The read time's look on the section's line. */
+export const HEADING_STAMP = `${CTRL_GHOST} ml-2 h-6 gap-1.5 rounded-sm tabular-nums text-ink-secondary hover:text-foreground focus-ring`;
 
-function PagesMenu({
-  label,
-  sections,
-  chains,
-}: {
-  label: string;
-  sections: Section[];
-  chains: ReturnType<typeof railSections>["chains"];
-}) {
+function PagesMenu({ label, sections, chains }: { label: string; sections: Section[]; chains: ExplorerChain[] }) {
   const panels = useHeadingPanels();
   const open = panels?.open === PANEL;
   const phone = useMediaQuery(HEADING_SHEET_QUERY);
@@ -55,7 +47,7 @@ function PagesMenu({
     leaving.current = phone;
     panels?.close();
   };
-  const row = (r: { key: string; href: string; name: string; current: boolean; icon?: ReactNode }) => (
+  const row = (r: { key: string; href: string; name: string; current: boolean; icon?: ReactNode; chain?: string }) => (
     <Link
       key={r.key}
       href={r.href}
@@ -64,6 +56,7 @@ function PagesMenu({
       aria-current={r.current ? "page" : undefined}
       onClick={go}
       className={ROW}
+      data-sections-chain={r.chain}
     >
       {r.icon}
       <span className="min-w-0">{r.name}</span>
@@ -71,8 +64,18 @@ function PagesMenu({
     </Link>
   );
   const pages = sections.map((s) => row({ key: s.href, href: s.href, name: s.name, current: s.current }));
+  const elsewhere = chains.map((c) =>
+    row({
+      key: `${c.chainId}`,
+      href: c.href,
+      name: CHAINS[c.chainId].name,
+      current: c.current,
+      icon: <ChainGlyph chainId={c.chainId} className="size-5 shrink-0" />,
+      chain: CHAINS[c.chainId].slug,
+    }),
+  );
   return (
-    <>
+    <nav aria-label="Explorer sections" className="flex min-w-0">
       <button
         type="button"
         {...HEADING_OPENER}
@@ -81,7 +84,8 @@ function PagesMenu({
         onClick={(e) => panels?.toggle(PANEL, e.currentTarget, e.detail === 0)}
         // Its press area takes in the mark before it.
         className="relative flex min-w-0 cursor-pointer items-center gap-x-2.5 rounded-md text-left focus-ring after:absolute after:-inset-y-1 after:-left-[42px] after:right-0 after:content-['']"
-        data-protocol-pages-trigger=""
+        data-sections-trigger=""
+        data-anatomy="H5"
       >
         {label}
         <ChevronDown
@@ -91,57 +95,46 @@ function PagesMenu({
         <span className="sr-only">: its pages</span>
       </button>
       {/* The links are in the page while the panel is shut. */}
-      {!open && <span hidden>{pages}</span>}
+      {!open && (
+        <span hidden data-sections-menu="">
+          {pages}
+          {elsewhere}
+        </span>
+      )}
       {open && (
         <HeadingPanelMenu
           label={`${label}'s pages`}
           columns="max-md:grid-cols-1 font-normal tracking-normal"
-          data-protocol-pages=""
+          data-sections-menu=""
         >
           <PanelGroup title="Pages" alone={chains.length < 2}>
             {pages}
           </PanelGroup>
-          {chains.length > 1 && (
-            <PanelGroup title="Chains">
-              {chains.map((c) =>
-                row({
-                  key: `${c.chainId}`,
-                  href: c.href,
-                  name: CHAINS[c.chainId].name,
-                  current: c.current,
-                  icon: <ChainGlyph chainId={c.chainId} className="size-5 shrink-0" />,
-                }),
-              )}
-            </PanelGroup>
-          )}
+          {chains.length > 1 && <PanelGroup title="Chains">{elsewhere}</PanelGroup>}
         </HeadingPanelMenu>
       )}
-    </>
+    </nav>
   );
 }
 
 export function ProtocolPageHeading({
   session,
-  venue,
-  title,
-  item = false,
-  stamp = !item,
+  entry,
+  sections,
+  chains,
+  stamp,
+  aside,
 }: {
   session: SessionProtocol;
-  venue: RailVenue;
-  /** The page's name where no section of the protocol is open. */
-  title: string;
-  /** The page is one vault, market or asset of the section and draws its
-   *  title, the h1, below. */
-  item?: boolean;
-  /** The read time, as `RailHeader`'s. */
-  stamp?: boolean | ReactNode;
+  entry: ProtocolEntry;
+  sections: Section[];
+  chains: ExplorerChain[];
+  /** The read time, and the "?" before it. */
+  stamp: ReactNode;
+  aside?: ReactNode;
 }) {
-  const pathname = usePathname();
-  const entry = protocolForSession(session);
-  if (!entry) return null;
-  const { sections, chains } = railSections(entry, venue, pathname);
   const chain = CHAINS[entry.chainId];
+  const current = sections.find((s) => s.current)?.name;
   return (
     <div data-anatomy="H3" data-protocol-heading="">
       <NewPositionHeading
@@ -155,22 +148,51 @@ export function ProtocolPageHeading({
           crumbKey: "",
           reserve: false,
           name: (
-            <span className="flex min-w-0 items-center gap-x-2.5">
-              <PagesMenu label={entry.label} sections={sections} chains={chains} />
-              <span role="img" aria-label={chain.name} title={chain.name} className="flex shrink-0 text-ink-secondary">
+            <span className="flex min-w-0 items-center gap-x-2.5" data-rail-identity={entry.id}>
+              {sections.length > 1 ? (
+                <PagesMenu label={entry.label} sections={sections} chains={chains} />
+              ) : (
+                <Link href={entry.href} className="min-w-0 rounded-md focus-ring">
+                  {entry.label}
+                </Link>
+              )}
+              <span
+                role="img"
+                aria-label={chain.name}
+                title={chain.name}
+                className="flex shrink-0 text-ink-secondary"
+                data-chain-label={chain.slug}
+                data-anatomy="H3.2"
+              >
                 <ChainGlyph chainId={chain.id} className="size-5" />
               </span>
             </span>
           ),
-          title: {
-            kind: "page",
-            over: item,
-            text: sections.find((s) => s.current)?.name ?? title,
-            menu: stamp === true ? <RecencyStamp className={STAMP} /> : stamp || null,
-          },
+          title: current
+            ? {
+                kind: "page",
+                text: current,
+                menu: (
+                  <>
+                    {chain.testnet && (
+                      <PositionTag
+                        size="text-[length:calc(13px-2px*var(--stack-met,0))] leading-4"
+                        className="ml-2"
+                        data-testnet-pill=""
+                        data-anatomy="H3.1"
+                      >
+                        Testnet
+                      </PositionTag>
+                    )}
+                    {aside}
+                    {stamp}
+                  </>
+                ),
+              }
+            : null,
         }}
       />
-      <LifecycleLine id={entry.id} />
+      <LifecycleLine id={entry.id} className="mt-2" />
     </div>
   );
 }

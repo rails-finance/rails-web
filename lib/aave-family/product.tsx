@@ -647,6 +647,7 @@ export function AaveMarketPage({ market: m }: { market: AaveMarketConfig }) {
     <MarketPage
       header={{
         protocol: protocolOf(m),
+        item: m.reservesHref.includes("?market="),
         title: m.reservesHref.includes("?market=")
           ? `${m.marketLabel.replace(/^Aave V3 /, "")} market`
           : "Market overview",

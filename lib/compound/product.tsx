@@ -969,7 +969,7 @@ export function CompoundCometPage({
   const label = rosterOf(chain).markets.find((m) => m.key === comet)?.label ?? comet;
   return (
     <MarketPage
-      header={{ protocol: protocolOf(chain), title: label, learnMore: LEARN_MORE }}
+      header={{ protocol: protocolOf(chain), item: true, title: label, learnMore: LEARN_MORE }}
       market={cometModel(data, chain, comet, false)}
       what={`Compound V3's ${label} market`}
     />

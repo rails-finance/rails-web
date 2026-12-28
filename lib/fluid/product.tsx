@@ -1007,7 +1007,7 @@ export function FluidVaultPage({ data, vaultId }: { data: FluidVaultDetail | nul
     : { state: "error", message: "The vault could not be read from chain. Reload to try again." };
   return (
     <MarketPage
-      header={{ protocol: protocolForHref(ROOT)!, title: x?.pair ?? `Vault ${vaultId}` }}
+      header={{ protocol: protocolForHref(ROOT)!, item: true, title: x?.pair ?? `Vault ${vaultId}` }}
       market={market}
       what={`vault ${vaultId}`}
       hooks={{ "data-fluid-vault-page": String(vaultId) }}

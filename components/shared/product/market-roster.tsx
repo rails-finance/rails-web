@@ -59,7 +59,12 @@ export function MarketRoster<K extends string>({
   return (
     <div className="min-h-screen" data-anatomy={`${anatomy} R1`}>
       <div className="py-8">
-        <SubPageHeader protocol={header.protocol} title={header.title} learnMore={header.learnMore} />
+        <SubPageHeader
+          protocol={header.protocol}
+          title={header.title}
+          item={header.item}
+          learnMore={header.learnMore}
+        />
         {keysOf && !keysPending && <ScopeNote scoped={scoped} noun={["market", "markets"]} className="mb-3" />}
         <div className="space-y-2" {...(keysPending && scoped.on ? { "data-scope-list": "" } : scoped.listProps)}>
           {shown.map((m) => (

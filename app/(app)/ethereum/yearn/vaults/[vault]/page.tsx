@@ -21,7 +21,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
-import { ProtocolPageHeading } from "@/components/shared/protocol-page-heading";
+import { RailHeader } from "@/components/shared/rail-header";
 import { YearnVaultPage } from "@/components/vaults/yearn-vault-page";
 import { YearnVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
@@ -83,7 +83,7 @@ export default async function YearnVaultRoute({ params, searchParams }: Props) {
       <PageFixtureProvider value={{ name: "sample" }}>
         <div className="min-h-screen py-8">
           <header className="mb-5" data-skel-section="page-header">
-            <ProtocolPageHeading session="yearn" venue="subPage" title="Vaults" item />
+            <RailHeader session="yearn" venue="subPage" />
           </header>
           <YearnVaultPage
             data={fixture.data}
@@ -133,7 +133,7 @@ export default async function YearnVaultRoute({ params, searchParams }: Props) {
       <div className="min-h-screen">
         <div className="py-8">
           <header className="mb-5" data-skel-section="page-header">
-            <ProtocolPageHeading session="yearn" venue="subPage" title="Vaults" item />
+            <RailHeader session="yearn" venue="subPage" />
           </header>
 
           {data.chainStale ? (

@@ -2,60 +2,77 @@
 
 // SubPageHeader — the one header for every explorer's protocol-level
 // sub-page (branch roster, market roster, system state, hub comparison, loan
-// book). Before this, each of the sub-pages hand-rolled its own crumb + h1
-// (and, on three of them, "/ Base /" spelled into the crumb text) — this
-// component is the single place that markup lives, driven by the roster
-// entry (`lib/shared/protocols.ts`) rather than restated per page.
+// book), driven by the roster entry (`lib/shared/protocols.ts`) rather than
+// restated per page.
 //
-// The context row is the shared `RailHeader` — identity, the chain's glyph,
-// then the sections menu. The chain is never a crumb word, and the menu's
-// trigger names the sub-page.
+// On a section's page the shared `RailHeader` is the whole visible heading: its
+// second line names the section, with the page's "?" and the block it was read
+// at beside the name, and `title` is the h1 for a screen reader. On the page of
+// one market, vault or pool of the section (`item`) the title stands below.
 //
 // The header carries NO explanatory prose: protocol explanation lives on the
-// rail's /info page (About in the sections menu), how-to-read-a-figure lives in
-// the view's own receipts and tooltips, and deep mechanics in the "?"
-// LearnMore modal where a page has one. The header is title + stamp only.
+// rail's /info page (About), how-to-read-a-figure lives in the view's own
+// receipts and tooltips, and deep mechanics in the "?" LearnMore modal where a
+// page has one.
 
 import type { ReactNode } from "react";
 import { RailHeader } from "@/components/shared/rail-header";
+import { BlockRef } from "@/components/shared/block-ref";
 import { LearnMore, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { ProtocolEntry } from "@/lib/shared/protocols";
 
 export interface SubPageHeaderProps {
-  /** The roster entry this sub-page belongs to — supplies the identity line
-   *  and the sections menu. Look it up with `protocolForHref`/
-   *  `protocolForSession` against the page's own basePath rather than
-   *  hand-writing it. */
+  /** The roster entry this sub-page belongs to — supplies the heading. Look it
+   *  up with `protocolForHref`/`protocolForSession` against the page's own
+   *  basePath rather than hand-writing it. */
   protocol: ProtocolEntry;
-  /** The h1. The identity line above it already names the protocol and its
-   *  chain, so the title should say neither ("Markets", not "Compound V3
-   *  Markets on Base"). */
+  /** The h1. The heading above it already names the protocol and its chain, so
+   *  the title should say neither ("Markets", not "Compound V3 Markets on
+   *  Base"). */
   title: string;
-  /** Renders the "?" LearnMore button inline beside the h1, where a page has
-   *  one — matches the placement the pages that already carry it use today. */
+  /** The page is about one market, vault or pool: its title is in sight. */
+  item?: boolean;
+  /** The "?" LearnMore button, beside the section's name or the title. */
   learnMore?: LearnMoreContent;
-  /** The "as of block …" chain-snapshot line — the page's one line under the
-   *  h1. */
-  stamp?: ReactNode;
+  /** The block the page was read at; null or 0 where the read did not answer. */
+  block?: number | null;
+  /** One line under the heading. */
+  note?: ReactNode;
 }
 
-export function SubPageHeader({ protocol, title, learnMore, stamp }: SubPageHeaderProps) {
+export function SubPageHeader({ protocol, title, item = false, learnMore, block, note }: SubPageHeaderProps) {
+  const more = learnMore && <LearnMore content={learnMore} inline />;
   return (
     <header className="mb-6">
-      {/* The identity line owns the chain mark — none beside the h1, or a
-          Base sub-page would say the chain twice. The rail header sits
-          OUTSIDE the measured page-header section: the loading boundary
-          draws the real header above its blocks, so the reserved height
-          must not count it twice. */}
-      <div className="mb-2.5">
-        <RailHeader session={protocol.session} venue="subPage" />
-      </div>
+      <RailHeader
+        session={protocol.session}
+        venue="subPage"
+        aside={!item && more ? <span className="ml-1 flex">{more}</span> : null}
+        stamp={
+          block ? (
+            <BlockRef
+              block={block}
+              chainId={protocol.chainId}
+              size={12}
+              className="ml-2 text-ink-secondary"
+              linkClassName="hover:text-foreground"
+            />
+          ) : null
+        }
+      />
+      {/* The rail header sits OUTSIDE the measured page-header section: the
+          loading boundary draws the real header above its blocks, so the
+          reserved height must not count it twice. */}
       <div data-skel-section="page-header">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
-          {learnMore && <LearnMore content={learnMore} inline />}
-        </div>
-        {stamp}
+        {item ? (
+          <div className="mt-6 flex items-center gap-2">
+            <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
+            {more}
+          </div>
+        ) : (
+          <h1 className="sr-only">{title}</h1>
+        )}
+        {note}
       </div>
     </header>
   );

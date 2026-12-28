@@ -16,7 +16,7 @@
 import { LIQUITY_FAMILY_TERMS } from "@/lib/liquity/ltv";
 import {
   LiquityForkBranchesView,
-  LiquityForkBranchesStamp,
+  LiquityForkBranchesNote,
 } from "@/components/protocol/liquity-fork/liquity-fork-branches-view";
 import { ProvSource } from "@/components/shared/provenance";
 import { SpDepthStrip } from "@/components/protocol/liquity/sp-depth-strip";
@@ -72,7 +72,8 @@ export default async function LiquityV2BranchesPage() {
         <SubPageHeader
           protocol={PROTOCOL}
           title={branchesPageTitle(data.branches)}
-          stamp={<LiquityForkBranchesStamp data={data} />}
+          block={data.chainStale ? null : data.blockNumber}
+          note={<LiquityForkBranchesNote data={data} />}
         />
 
         {/* Every value inside registers its receipt against this one head block —

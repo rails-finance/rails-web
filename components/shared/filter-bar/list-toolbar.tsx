@@ -178,6 +178,8 @@ export function ListToolbar<F extends BaseListFilters>({
   const rowRef = useRef<HTMLDivElement>(null);
   useFlip(rowRef, ordered.map((p) => p.name).join("|"));
 
+  // A count the page writes stands under the controls on a phone's one line.
+  const countUnder = oneLine && countNode != null;
   const more = useMoreToTheRight(rowRef, oneLine);
 
   const editorCount = count ?? sheetCount;
@@ -186,7 +188,7 @@ export function ListToolbar<F extends BaseListFilters>({
   // readers and its hook. A count line the page writes (chain data, with its
   // receipt) stays: below sm it takes a line to itself over the open search
   // field.
-  const searchLine = search && searchOpen && countNode != null;
+  const searchLine = search && searchOpen && countNode != null && !oneLine;
   const countLine =
     countNode != null ? (
       <span
@@ -223,7 +225,7 @@ export function ListToolbar<F extends BaseListFilters>({
       data-filters-open={panelOpen ? "" : undefined}
       {...ctrlWaking(hydrated)}
     >
-      <div className={`flex flex-wrap items-center gap-2 ${oneLine ? "max-sm:flex-nowrap" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2">
         {/* Below sm one sideways-scrolling row with a fade at its right edge
             (on one line with the search and the sort, while pills run past
             it); from sm its pills join the wrapping row (display: contents). */}
@@ -233,7 +235,7 @@ export function ListToolbar<F extends BaseListFilters>({
               ? "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
               : search && searchOpen
                 ? "max-sm:hidden"
-                : "max-sm:-ml-4 max-sm:flex-1"
+                : "max-sm:-ml-4 max-sm:flex-[1_1_0%]"
           }`}
         >
           <div
@@ -303,16 +305,21 @@ export function ListToolbar<F extends BaseListFilters>({
             )}
           </div>
         )}
+        {countUnder && (
+          <div className={`order-1 max-sm:order-2 max-sm:basis-full sm:ml-auto ${PANEL_OPEN_DIM}`} inert={panelOpen}>
+            {countLine}
+          </div>
+        )}
         {/* The count, the sort and the ⋮: one group at the right that wraps
             together (Miles, 18 Nov 2026, ui-jobs 735). */}
         {/* Below sm the count gives way first: it wraps under its figure
             beside the sort, where a 343px row cannot hold all three on one
             line. */}
         <div
-          className={`order-1 ml-auto flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${oneLine ? `max-sm:gap-2 max-sm:[&_[data-sort-pill=named]]:w-11 max-sm:[&_[data-sort-pill=named]]:justify-center max-sm:[&_[data-sort-pill=named]]:px-0 max-sm:[&_[data-sort-pill=named]>:not(:first-child)]:hidden ${search && searchOpen ? "" : "max-sm:shrink-0"}` : ""} ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
+          className={`order-1 ml-auto ${countUnder ? "sm:ml-1" : ""} flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${oneLine ? `max-sm:gap-2 max-sm:[&_[data-sort-pill=named]]:w-11 max-sm:[&_[data-sort-pill=named]]:justify-center max-sm:[&_[data-sort-pill=named]]:px-0 max-sm:[&_[data-sort-pill=named]>:not(:first-child)]:hidden ${search && searchOpen ? "" : "max-sm:shrink-0"}` : ""} ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
           inert={panelOpen}
         >
-          {countLine}
+          {!countUnder && countLine}
           {/* The search, at the right before the sort (Miles, 21 Nov 2026):
               an icon until pressed, then the shared search's field (H15),
               which opens leftward; the listing's own behaviour: the query

@@ -391,9 +391,9 @@ export function NewPositionHeading({
   const hasProtocol = !!h.icon && !!h.label;
   // The h1 is the position line, naming the protocol for a screen reader;
   // the protocol line where the page has no position name.
-  const protocolIsH1 = page !== "event" && !title && hasProtocol;
+  const protocolIsH1 = page !== "event" && page !== "listing" && !title && hasProtocol;
   const ProtocolTag = protocolIsH1 ? "h1" : "div";
-  const PositionTag = title && title.kind !== "event" && !(title.kind === "page" && title.over) ? "h1" : "div";
+  const PositionTag = title && title.kind !== "event" && title.kind !== "page" ? "h1" : "div";
   return (
     <StackedHeading stays={stays}>
       {address && (

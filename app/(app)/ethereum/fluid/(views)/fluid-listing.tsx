@@ -33,7 +33,6 @@ export function FluidListing({ initialItems, initialTotal, initialKey, initialSe
         standard: "S11",
       }}
       title="Fluid Positions"
-      pageHeading
       noun="positions"
       countLine={fluidCountLine}
       basePath="/ethereum/fluid"

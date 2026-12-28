@@ -22,7 +22,6 @@ import type { FilterDimension } from "@/components/shared/filter-bar/types";
 import type { BaseListFilters } from "@/lib/shared/list-filter";
 import type { ProtocolEntry } from "@/lib/shared/protocols";
 import { RailHeader } from "@/components/shared/rail-header";
-import { ProtocolPageHeading } from "@/components/shared/protocol-page-heading";
 import { IndexNotice } from "@/components/shared/index-notice";
 
 // Row entrance: the rows enter as one 120 ms opacity fade (`.ct-row` in
@@ -154,9 +153,6 @@ interface ChainTruthListingBase<T, F extends BaseListFilters = BaseListFilters> 
   /** Opt-in line under the empty state, for a listing whose search can name
    *  nothing it reads (Alchemix: "Search takes a full address…"). */
   emptyNote?: ReactNode;
-  /** The position page's heading in place of the rail header, and the controls
-   *  on one line of a phone (ui-jobs 1285); with `protocol` only. */
-  pageHeading?: boolean;
   /** Roster entry for the listing's protocol — renders the shared
    *  `RailHeader` (identity + sections menu, naming this listing) in place
    *  of a visible heading; `title` then lives in an sr-only h1. Omit and the
@@ -200,7 +196,6 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   below,
   emptyNote,
   protocol,
-  pageHeading = false,
   identity,
   titleHidden = false,
   titleAs: Title = "h1",
@@ -232,9 +227,8 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   return (
     <div className="py-8">
       {/* The rail header carries the whole visible heading duty: identity,
-          the sections menu naming this listing, and the recency stamp under
-          them (decision 0006 — the chain head the page reads against). The
-          intro prose lives on the rail's /info page (About in the sections
+          this listing's name, and the recency stamp beside it (decision 0006
+          — the chain head the page reads against). The intro prose lives on the rail's /info page (About in the sections
           menu), so nothing stacks underneath. The page keeps a real
           h1 for readers that need one — the full title, sr-only.
           Without a roster entry there is no protocol rail to draw, and what
@@ -243,9 +237,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           h1 goes sr-only), while a bare identity line keeps the full title as
           the visible h1 beneath it. */}
       <div className="mb-6">
-        {protocol && pageHeading ? (
-          <ProtocolPageHeading session={protocol.session} venue="listing" title={title} stamp={stamp ?? true} />
-        ) : protocol ? (
+        {protocol ? (
           <>
             <RailHeader session={protocol.session} venue="listing" stamp={stamp ?? true} />
             <h1 className="sr-only">{title}</h1>
@@ -278,7 +270,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           countNode={filter.countNode}
           chipsLead={filter.chipsLead}
           viewMenu={filter.viewMenu}
-          oneLine={pageHeading}
+          oneLine
           countPending={loading || refreshing}
           countFor={filter.countFor}
           nounFor={filter.nounFor}

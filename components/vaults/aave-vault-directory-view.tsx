@@ -64,7 +64,6 @@ export function AaveVaultDirectoryView({
       <ProvSection scope={ROSTER_SCOPE} as="div">
         <VaultRoster
           initialSearch={initialSearch}
-          readTime={readBy?.blockTime}
           vaults={vaults}
           yieldOf={(v) => yields[v.address]}
           kindOf={(v) => v.releaseLabel}
@@ -78,7 +77,6 @@ export function AaveVaultDirectoryView({
           receiptsOf={(v) => aaveRowReceipts(coords, v)}
           hooksOf={(v) => ({ "data-family": v.family })}
           emptyCountProv={(count) => aaveVaultEmptyCountProv(coords, count, catalogSize)}
-          head={{ drawer: null }}
         />
       </ProvSection>
     </>
