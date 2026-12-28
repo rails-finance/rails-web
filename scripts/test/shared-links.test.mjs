@@ -71,7 +71,8 @@ const external = (a, href) => {
   assert.match(a, /rel="noopener"/);
 };
 /** The text a reader sees: the markup without its tags. */
-const text = (html) => html.replace(/<[^>]*>/g, "");
+/** The outbound arrow's icon reads as the "↗" it replaced (out-arrow.tsx). */
+const text = (html) => html.replace(/<svg[^>]*data-out-arrow=""/g, "↗$&").replace(/<[^>]*>/g, "");
 
 for (const name of ["plainBlockRef", "plainBlockRefString", "plainProse", "plainBoundary", "plainReceipt"]) {
   test(`an unlinked form renders as before LinkedValue: ${name}`, () => {
@@ -156,6 +157,8 @@ for (const [name, chainId] of [
     assert.match(a, /class="[^"]*link-muted font-mono text-xs"/);
     external(linked(html, `Block 12,345,678, View on ${explorer}`), `${host}/block/12345678`);
     assert.equal(text(html), "0x5c50…2060 ↗Block 12,345,678");
+    // The arrow is an icon: an iPhone draws the character as an emoji tile.
+    assert.doesNotMatch(html, /↗/);
   });
 }
 

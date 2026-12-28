@@ -11,6 +11,7 @@ import { LinkedValue } from "@/components/shared/linked-value";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { EventStatCellSpec } from "@/components/shared/event-cells";
 import type { ChainId } from "@/lib/shared/chains";
+import { OutArrow } from "@/components/shared/out-arrow";
 
 const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 
@@ -48,7 +49,7 @@ export function txCell({
           label={`Transaction ${short(txHash)}`}
           className="link-muted font-mono text-xs"
         >
-          {short(txHash)} ↗
+          {short(txHash)} <OutArrow />
         </LinkedValue>,
         <span key="block" className="text-xs text-rb-500">
           Block{" "}

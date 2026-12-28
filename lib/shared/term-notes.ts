@@ -1,0 +1,32 @@
+// The short notes behind a marked term in a position's text (ui-jobs 1245),
+// each written once: the page (term.tsx), the Markdown, Copy for LLM and the
+// checks read this list. Plain data, so a server or a test can read it.
+//
+// The text says what happened to this position; the note says how the term
+// works, one idea in about three short sentences; the "?" explains the whole
+// mechanism. A note is true of every position that marks its term, so it holds
+// no figure of one position. A note opens no other note.
+
+export interface TermNote {
+  title: string;
+  /** One string to a paragraph. */
+  text: readonly string[];
+  link?: { label: string; url: string };
+}
+
+export const TERM_NOTES = {
+  "lifetime-flows": {
+    title: "Lifetime flows",
+    text: [
+      "Everything that came into the position and everything that left it, since its first event. In dollars, each amount is valued at the oracle price when it moved, and what is held now at the latest price.",
+    ],
+  },
+  "price-moves": {
+    title: "Price moves",
+    text: [
+      "What the tokens gained or lost in value while they were in the position. It is the gap between their value when they moved in or out and the value of what is held now. The bars show it together with interest, as Market move and interest.",
+    ],
+  },
+} as const satisfies Record<string, TermNote>;
+
+export type TermKey = keyof typeof TERM_NOTES;

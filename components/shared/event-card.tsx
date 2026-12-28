@@ -22,6 +22,7 @@ import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
+import { CopyProse } from "@/components/shared/copy-prose";
 import { EventExplanation } from "@/components/shared/event-explanation";
 import { InSentence } from "@/components/shared/in-sentence";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
@@ -62,7 +63,7 @@ import {
   useHeldFigures,
 } from "@/components/shared/event-pane";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
-import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, momentWords, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
   SpineColumn,
@@ -906,6 +907,10 @@ function EventCardView(props: EventCardProps) {
   const footerNode = txHash && !pageMode ? <EventCardFooter learnMore={learnMore} /> : undefined;
   const hasFigures = hasPanel || hasPriceRow(price);
   const tabbed = !pageMode && hasExplainer && hasFigures;
+  const prose = useRef<HTMLDivElement>(null);
+  const run = useEventPaneState((s) => (selected && groupWord && s.at && s.at.ts == null ? s.at : null));
+  const ts = captionCtx?.ts ?? props.slots.event?.timestamp;
+  const when = run ? momentWords(run.from, run.to) : ts != null ? momentWords(ts) : null;
   // The explanation, with the Learn more "?" at its end on a timeline card. The strip and the
   // explanation start on the head's text (its `pl-5`).
   // On the event page an explanation whose one sentence became the h1 leaves
@@ -917,11 +922,16 @@ function EventCardView(props: EventCardProps) {
       data-prov-exempt=""
     >
       {pageMode && <h2 className={`pt-4 ${PAGE_SECTION_HEADING}`}>{EVENT_PAGE_WORDS.explanation}</h2>}
-      <div className={`pb-3 text-sm text-ink-body ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
+      <div ref={prose} className={`pb-3 text-sm text-ink-body ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
         <ExplainerLeadOnTitleContext.Provider value={!!pageSentence && leadGrouped}>
           <InSentence>{explanationNode}</InSentence>
         </ExplainerLeadOnTitleContext.Provider>
       </div>
+      <CopyProse
+        prose={prose}
+        head={() => [pageSentenceText || groupWord || pillWord || captionCtx?.kind, when]}
+        className="mb-3 mt-0.5"
+      />
       {footerNode}
     </div>
   ) : null;
@@ -1378,7 +1388,7 @@ function EventCardView(props: EventCardProps) {
       {hasExplainer &&
         inPane(
           paneSlots.explanation,
-          <EventExplanation key={cardId} aside={txHash ? learnMore : undefined}>
+          <EventExplanation key={cardId} when={when} aside={txHash ? learnMore : undefined}>
             {explanationNode}
           </EventExplanation>,
           "",
