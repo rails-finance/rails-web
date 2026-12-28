@@ -32,7 +32,8 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   notRecordedTip: "An event before 11 May 2022 does not say how much debt it cleared, so there is no total.",
   notReadTip: "The account has more events than this page holds, so there is no total.",
   v3: "Now on V3",
-  v3Tip: "The positions this wallet holds in the same market of Alchemix V3.",
+  v3Tip:
+    "The positions this wallet holds in the same market of Alchemix V3. They carry on from the snapshot, so their figures and these are the same position at two times.",
   v3None: "None",
   held: "When Alchemix V2 was migrated to V3 on {closed}, this account held {collateral} and owed {debt}.",
   heldFree: "When Alchemix V2 was migrated to V3 on {closed}, this account held {collateral} and owed nothing.",
@@ -42,11 +43,13 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   borrowed: " It had borrowed {minted} since {since}.",
   /** The note's lines. */
   heldAs: "The collateral was {shares}.",
+  worth: ", worth ",
   yieldPaid:
-    "Yield on the collateral paid down the debt with no event of its own, so these figures do not add up to the debt in the snapshot.",
+    "{docs} say yield on the collateral paid down the debt. No event records it, so these figures do not add up to the debt in the snapshot.",
   swept:
     "That day the market's collateral moved to Alchemix's {safe}{how}, and the positions were recreated in V3 from the snapshot, according to {docs}.",
   sweptHow: " in {tx}",
   docs: "Alchemix's docs",
+  v2Docs: "Alchemix's V2 docs",
   tx: "one transaction",
 } as const;
