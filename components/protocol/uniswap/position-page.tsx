@@ -27,13 +27,23 @@ import { uniExplorer } from "@/lib/uniswap/deployments";
 import { uniActivity, uniMoved, uniswapExplorer } from "@/lib/uniswap/explorer";
 import { uniFlows } from "@/lib/uniswap/flow-timeline";
 import { poolPosition } from "@/lib/uniswap/position";
-import { exportCut, uniHistory } from "@/lib/uniswap/position-events";
+import { exportCut, uniHistory, type UniEvent } from "@/lib/uniswap/position-events";
 import type { UniPositionRead } from "@/lib/uniswap/types";
-import { CARD_WORDS, isClosed, positionNumber, versionLabel } from "@/lib/uniswap/words";
+import { CARD_WORDS, V4_HISTORY, isClosed, positionNumber, versionLabel } from "@/lib/uniswap/words";
 
 // check:prov reads this.
 const PROV_EXEMPT =
   "composition only: the overview, the timeline's cards and the flows panel each hold the receipts scope their figures draw in";
+
+/** What the list of a V4 position's events leaves out, for the exports. */
+function v4Said(events: readonly UniEvent[]): string | null {
+  const unknown = events.filter((e) => e.fees == null).length;
+  const said = [
+    ...(unknown > 0 ? [V4_HISTORY.feesUnknown(unknown)] : []),
+    ...(events.some((e) => e.v4?.v4.hookDelta) ? [V4_HISTORY.hook] : []),
+  ];
+  return said.length ? said.join(" ") : null;
+}
 
 export function UniswapPosition({ r }: { r: UniPositionRead }) {
   const p = useMemo(() => poolPosition(r), [r]);
@@ -90,6 +100,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
           csvFilename: `${session}-position-${p.id}.csv`,
           moved: (e) => uniMoved(byId.get(e.id)!, p),
           uncounted: cut == null ? null : { said: cut },
+          listNote: v4Said(events),
           tables: () => thenNowMarkdown(uniswapTable(c), "no figure"),
         }),
       }}

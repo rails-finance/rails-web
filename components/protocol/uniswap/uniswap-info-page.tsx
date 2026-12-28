@@ -19,13 +19,7 @@ import {
 } from "@/components/shared/protocol-info-page";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import {
-  historyFor,
-  uniExplorer,
-  type UniChainId,
-  type UniDeployment,
-  type UniProtocol,
-} from "@/lib/uniswap/deployments";
+import { uniExplorer, type UniChainId, type UniDeployment, type UniProtocol } from "@/lib/uniswap/deployments";
 import type { UniswapVersion } from "@/lib/uniswap/types";
 import { versionLabel } from "@/lib/uniswap/words";
 
@@ -208,8 +202,15 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
     "Rails's server reads these contracts at the block current when you open a page, and at a block 30 days back. A past block's answers are stored once that block is final, so a later visit reads only the newest block again.";
   // Where history is indexed, a position's events come from Rails's index of the chain, and the chain's
   // logs fill the tail or answer alone when the index lags, as `indexTailFromLogs` says.
+  const unlisted = (
+    <>
+      Rails does not list every {versionLabel(version, d.protocol)} position on {d.chainName} or count their holders
+      yet; a wallet&apos;s positions are read from the chain when its page opens. So the explorer has no listing page,
+      and Rails&apos;s position count and value held leave it out.
+    </>
+  );
   const notes =
-    historyFor(d, version) === "index"
+    d.history === "index"
       ? ([
           d.indexTailFromLogs ? (
             <>
@@ -228,11 +229,7 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
               chain, or slow to answer, the page shows the position without them.
             </>
           ),
-          <>
-            Rails does not list every {d.protocolName} V3 position on {d.chainName} or count their holders yet; a
-            wallet&apos;s positions are read from the chain when its page opens. So the explorer has no listing page,
-            and Rails&apos;s position count and value held leave it out.
-          </>,
+          unlisted,
         ] as const)
       : undefined;
   if (version === "v3")
@@ -242,7 +239,7 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
           name: "NonfungiblePositionManager",
           address: d.v3Npm,
           reads:
-            historyFor(d, version) === "index"
+            d.history === "index"
               ? `each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index. A position's deposits, withdrawals and fee collections are read from Rails's index of ${d.chainName}.`
               : "each position's owner, pool, range, liquidity and fees owed; a wallet's positions, by its balance and their index; and a position's deposits, withdrawals and fee collections, from its events.",
         },
@@ -296,7 +293,23 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
             <>A position&apos;s opening day comes from the same index.</>,
           ] as const,
         }
-      : {}),
+      : d.indexTailFromLogs
+        ? {
+            notes: [
+              <>
+                On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened,
+                come from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V4 position event
+                since the protocol launched there. Events newer than the index are read from the chain&apos;s logs and
+                added.
+              </>,
+              <>
+                A {d.protocolName} V4 event records the change in liquidity and no token amounts. Rails works the
+                amounts out from that change, the position&apos;s range and the pool&apos;s price just before the event.
+              </>,
+              unlisted,
+            ] as const,
+          }
+        : {}),
   };
 }
 

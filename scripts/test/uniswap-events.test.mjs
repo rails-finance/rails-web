@@ -232,3 +232,32 @@ test("the exports take a fee's every digit", async () => {
     ["0.0241", "88.3"],
   );
 });
+
+test("the exports say which fees are not known, and which stand on a block's last event", async () => {
+  const { uniMoved } = await import("../../lib/uniswap/explorer.ts");
+  const r = load("hook");
+  const each = (order, change) => {
+    for (const x of Object.values(r.history).flat()) if (x.order === order) Object.assign(x.v4, change);
+  };
+  const p = poolPosition(r);
+  const said = (e) => uniMoved(e, p).filter((a) => a.exact == null);
+  assert.deepEqual(said(uniHistory(r).events.at(-1)), []);
+  each(3, { feesSplit: "unknown", fees0: null, fees1: null });
+  assert.deepEqual(said(uniHistory(r).events.at(-1)), [{ symbol: "Fees", exact: null, missing: "not known" }]);
+
+  const b = load("hook");
+  const block = b.history.decrease[0].block;
+  for (const x of Object.values(b.history).flat())
+    if (x.order >= 2) {
+      x.block = block;
+      Object.assign(x.v4, { feesSplit: "block" }, x.order === 2 ? { fees0: "0", fees1: "0" } : {});
+    }
+  const [first, last] = uniHistory(b).events.slice(-2);
+  assert.deepEqual(said(first), [{ symbol: "Fees", exact: null, missing: "counted in event 4" }]);
+  assert.match(uniMoved(last, p).at(-1).as, /^of fees, for 2 events in this block, to within 1 raw unit$/);
+});
+
+test("Uniswap V4 on Ethereum wears no history tag, as V3 does not", async () => {
+  const { historyOf } = await import("../../lib/shared/protocols.ts");
+  assert.deepEqual([historyOf("uniswap-v3"), historyOf("uniswap-v4")], [null, null]);
+});

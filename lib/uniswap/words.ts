@@ -673,6 +673,8 @@ export function readoutTable(p: PoolPosition): PoolTable {
 
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
 
+const rawUnits = (n: number) => `${n.toLocaleString("en-US")} raw ${n === 1 ? "unit" : "units"}`;
+
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
@@ -683,6 +685,8 @@ export const V4_HISTORY = {
   hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
   feesUnknown: (n: number) =>
     `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
+  hookTotals:
+    "The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from the amounts of its events.",
   /** The readout's Against deposits row, under its figure. */
   rowShort: (n: number) => `short by the fees of ${events(n)}`,
   rowPending: (n: number) => `${events(n)} still being read`,
@@ -696,7 +700,9 @@ export const V4_HISTORY = {
   noFees: "No fees",
   feesNotKnown: "Fees not known",
   /** The block's total, on the position's last event in the block. */
-  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} raw units`,
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${rawUnits(n - 1)}`,
+  /** The same, under the fee figures' label. */
+  blockShort: (n: number) => `for ${events(n)} in this block, to within ${rawUnits(n - 1)}`,
   /** An earlier event of that block, linking to the total. */
   inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
   explainer: [

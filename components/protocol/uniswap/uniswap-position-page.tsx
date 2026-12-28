@@ -173,7 +173,7 @@ interface PageProps {
   search?: Search;
 }
 
-export function UniswapPositionPage(props: PageProps) {
+export async function UniswapPositionPage(props: PageProps) {
   const { version, id, protocol = "uniswap", chainId = 1, search } = props;
   if (!isPositionId(id)) notFound();
   const x = uniExplorer(protocol, chainId, version);
