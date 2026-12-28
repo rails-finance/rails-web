@@ -52,7 +52,7 @@ import {
   standsPane,
 } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
 
@@ -279,7 +279,7 @@ async function findRow(page, fx) {
   // fixture's row is drawn once the whole list is. The pane draws once the page
   // is live, and only then can the list be told to draw whole.
   await standsPane(page);
-  await drawWholeList(page);
+  const { synced } = await drawWholeList(page);
   // USD shows beside every priced amount, a pegged stablecoin's included
   // (the rule is verify-usd-display.ts).
   let found = null;
@@ -313,7 +313,7 @@ async function findRow(page, fx) {
     await more.click();
     await page.waitForTimeout(300);
   }
-  return found;
+  return { id: found, synced };
 }
 
 // The row's own control (the header from 640px): a token chip or the e-mode
@@ -437,7 +437,7 @@ for (const fx of FIXTURES) {
     if (r.url().includes(ROUTE)) retried.add(r.url());
   });
   try {
-    const id = await findRow(page, fx);
+    const { id, synced } = await findRow(page, fx);
     check(`${fx.label}: the event's row is on the page`, !!id);
     if (!id) continue;
     const shown = (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
@@ -637,6 +637,8 @@ for (const fx of FIXTURES) {
     // the inspector is armed from the profile menu's switch (ui-jobs 625),
     // which does not arm event pages.
     if (fx.deep) {
+      // Arming scrolls to the top, and with Sync on the scroll chooses the event.
+      await restoreNearRows(page, synced);
       const sheet = body.locator("[data-sheet]").first();
       await sheet.waitFor({ timeout: 120000 }).catch(() => {});
       check(`${fx.label}: the event reopened draws the sheet`, (await sheet.count()) === 1);
