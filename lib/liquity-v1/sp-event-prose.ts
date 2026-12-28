@@ -2,8 +2,8 @@
 // of one touch and the sentences its Explanation states, from the row's
 // fields as rails-ops reference/liquity-v1-stability-pool.md reads them. Every
 // touch pays out the ETH and LQTY the deposit has gained: to the depositor, or
-// the ETH to its Trove on withdrawETHGainToTrove. Pure, so
-// scripts/test/liquity-v1-sp.test.mjs loads it directly.
+// the ETH to its Trove on withdrawETHGainToTrove. Tested in
+// scripts/test/liquity-v1-sp.test.mjs.
 
 import { proseAmount } from "../shared/prose-amount";
 

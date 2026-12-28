@@ -3,10 +3,9 @@
 // row's fields as rails-ops reference/liquity-v2-stability-pool-deposits.md
 // reads them. One doClaim flag claims both gains or neither: unclaimed yield
 // joins the deposit, unclaimed collateral is stashed, and a claim sends the
-// stash with the new collateral. Pure, so
-// scripts/test/liquity-v2-sp.test.mjs loads it directly.
+// stash with the new collateral. Tested in scripts/test/liquity-v2-sp.test.mjs.
 
-import { proseAmount } from "../shared/prose-amount";
+import { proseAmount, proseAmountPair } from "../shared/prose-amount";
 
 const ZERO = BigInt(0);
 
@@ -63,12 +62,13 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
     );
   const gain = big(r.yield_gain_since);
   const claimed = big(r.yield_gain_claimed);
+  const [paid, taken] = proseAmountPair(gain, claimed);
   if (gain > ZERO)
     out.push(
       claimed === gain
         ? `The branch's interest paid ${amt(gain, stable)} of yield, all claimed.`
         : claimed > ZERO
-          ? `The branch's interest paid ${amt(gain, stable)} of yield and ${amt(claimed, stable)} was claimed; the rest stays in the deposit.`
+          ? `The branch's interest paid ${paid} ${stable} of yield and ${taken} ${stable} was claimed; the rest stays in the deposit.`
           : `The branch's interest paid ${amt(gain, stable)} of yield, kept in the deposit.`,
     );
   const collIn = big(r.coll_gain_since);
@@ -88,10 +88,11 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
         ? `Liquidations paid ${amt(collIn, coll)} in.`
         : `Liquidations paid ${amt(collIn, coll)} in, stashed for a later claim.`,
     );
+  const [sent, stashed] = proseAmountPair(collOut, stashBefore);
   if (collOut > ZERO)
     out.push(
       stashBefore > ZERO
-        ? `The event sent ${amt(collOut, coll)} to the depositor, the ${amt(stashBefore, coll)} stashed at earlier events included.`
+        ? `The event sent ${sent} ${coll} to the depositor, the ${stashed} ${coll} stashed at earlier events included.`
         : `The event sent ${amt(collOut, coll)} to the depositor.`,
     );
   if (change === ZERO && loss === ZERO && gain === ZERO && collIn === ZERO && collOut === ZERO)

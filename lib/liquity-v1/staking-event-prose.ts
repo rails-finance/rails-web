@@ -1,7 +1,7 @@
 // The words of a Liquity V1 LQTY stake's timeline row: the label of one touch
 // and the sentences its Explanation states, from the row's fields. Every touch
 // pays out the LUSD and ETH fees the stake has been paid since the last one.
-// Pure, so scripts/test/liquity-v1-staking.test.mjs loads it.
+// Tested in scripts/test/liquity-v1-staking.test.mjs.
 
 import { proseAmount } from "../shared/prose-amount";
 
