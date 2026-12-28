@@ -42,6 +42,7 @@ import {
   holdingFlowSideProv,
   holdingFractionProv,
   holdingNoSumProv,
+  holdingUnpricedProv,
   holdingProfitPctProv,
   holdingSharesProv,
   holdingWithdrawProv,
@@ -158,10 +159,16 @@ export function VaultHolderFirstView({
   };
   // What went in and out needs no worth of the balance.
   const sums = (earned.status === "ok" || earned.status === "unread") && !withheld ? earned : null;
-  const leftOut = sums ? sums.unpriced.in + sums.unpriced.out : 0;
+  const unpriced = sums?.unpriced ?? [];
+  const leftOut = unpriced.length;
   /** A side whose every amount was left out has no figure. */
   const unpricedSide = (dir: "in" | "out"): boolean =>
-    sums != null && sums.unpriced[dir] > 0 && BigInt(sums[`${dir}Raw`]) === ZERO;
+    sums != null && unpriced.some((l) => l.dir === dir) && BigInt(sums[`${dir}Raw`]) === ZERO;
+  /** "not read" for a figure these transfers leave without one. */
+  const noneUnpriced = (legs: typeof unpriced) => ({
+    value: <Prov info={holdingUnpricedProv(c, legs)}>{unavailableWords(NOT_READ)}</Prov>,
+    unavailable: true as const,
+  });
   // With a transfer left out the profit can have the wrong sign, so it has none.
   const ok = earned.status === "ok" && !withheld && leftOut === 0 ? earned : null;
   const unpricedWords = (count: number) => `${count.toLocaleString("en-US")} transfer${count === 1 ? "" : "s"}`;
@@ -222,7 +229,7 @@ export function VaultHolderFirstView({
         ? {
             label: "Profit or loss",
             tip: `No share price was read within ${NEAR_DAYS} days of ${unpricedWords(leftOut)}, so what ${leftOut === 1 ? "it was" : "they were"} worth is not known and the profit cannot be worked out.`,
-            ...none(NOT_READ),
+            ...noneUnpriced(unpriced),
           }
         : noSum("Profit or loss", profitTip)),
   };
@@ -233,9 +240,10 @@ export function VaultHolderFirstView({
         ? `Every amount of ${asset.symbol} this address put into the vault. Shares received from another address count at their worth when they arrived.`
         : `Every amount of ${asset.symbol} this address took out of the vault. Shares sent to another address count at their worth when they left.`;
     if (!sums) return noSum(label, tip);
-    const count = sums.unpriced[dir];
+    const legs = unpriced.filter((l) => l.dir === dir);
+    const count = legs.length;
     const said = `${tip}${unpricedTip(count)}`;
-    if (unpricedSide(dir)) return { label, tip: said, ...none(NOT_READ) };
+    if (unpricedSide(dir)) return { label, tip: said, ...noneUnpriced(legs) };
     return {
       label,
       tip: said,

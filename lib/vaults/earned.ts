@@ -46,8 +46,8 @@ export interface VaultSums {
   /** The legs in block order; `legsOmitted` more where the life is long. */
   legs: VaultEarnedLeg[];
   legsOmitted: number;
-  /** Legs left out of each side: no share price within 7 days. */
-  unpriced: { in: number; out: number };
+  /** The legs left out, in block order: no share price within 7 days. */
+  unpriced: Pick<VaultEarnedLeg, "kind" | "dir" | "block">[];
 }
 
 /** Earned, or the reason there is no figure and the block that did not answer. */
@@ -96,7 +96,7 @@ export function vaultHoldingHistory(events: VaultHolderEvent[], o: EarnedOptions
 }
 
 /** How many legs a receipt lists; a longer life names the count of the rest. */
-const EARNED_RECEIPT_LEGS = 40;
+export const EARNED_RECEIPT_LEGS = 40;
 
 export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): VaultEarned {
   if (!o.replayed || events.length === 0) return { status: "unreplayed", block: o.blockNumber };
@@ -105,7 +105,7 @@ export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): Vault
   const legs: VaultEarnedLeg[] = [];
   let into = BigInt(0);
   let out = BigInt(0);
-  const unpriced = { in: 0, out: 0 };
+  const unpriced: VaultSums["unpriced"] = [];
   for (const e of rows) {
     const dir = DIR[e.kind];
     if (!dir) continue;
@@ -120,7 +120,7 @@ export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): Vault
         if (shares === BigInt(0)) continue;
         near = o.near(e);
         if (!near) {
-          unpriced[dir]++;
+          unpriced.push({ kind: e.kind as VaultEarnedLeg["kind"], dir, block: e.blockNumber });
           continue;
         }
       }

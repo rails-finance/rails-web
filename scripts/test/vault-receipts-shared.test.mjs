@@ -145,7 +145,7 @@ const others = () => {
     outRaw: "1000000",
     legs: [leg("deposit", "in", "stated"), leg("transfer-out", "out", "read")],
     legsOmitted: 3,
-    unpriced: { in: 0, out: 0 },
+    unpriced: [{ kind: "transfer-in", dir: "in", block: 23_000_000 }],
   };
   return [
     ...["curator", "owner", "roleManager", "poolDelegate"].map((role) => [
@@ -171,6 +171,7 @@ const others = () => {
       `no sum ${status}`,
       D.holdingNoSumProv(hc, { status, block: 23_000_000 }),
     ]),
+    ["no share price", D.holdingUnpricedProv(hc, earned.unpriced)],
     [
       "worth line",
       D.holdingWorthLineProv(hc, {

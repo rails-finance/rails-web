@@ -251,7 +251,7 @@ export interface MorphoBaseVaultHolder {
   dust: boolean;
   /** `convertToAssets(shares)` — the VAULT's own answer for what these shares
    *  claim, not ours. It extrapolates like `totalAssets()` does. */
-  claim: RawAmount;
+  claim: RawAmount | null;
   /** `maxWithdraw(holder)` — the vault's OWN answer for what this address can
    *  take out at this block, in the ASSET's units. It is not the claim: ERC-4626
    *  clamps it to what the markets in the withdraw queue actually hold at that
@@ -311,7 +311,7 @@ export interface MorphoBaseVaultResponse {
   /** `totalSupply()` — every share in existence, in share decimals. */
   totalSupply: RawAmount;
   /** `convertToAssets(10^decimals)` — one whole share, in asset units. */
-  sharePrice: RawAmount;
+  sharePrice: RawAmount | null;
   /** Σ over the legs of each leg's stored assets. */
   allocated: RawAmount;
   /** "Unaccrued interest": totalAssets − Σ legs, less the stored `lostAssets`
@@ -617,7 +617,7 @@ export async function loadMorphoBaseVault(
     // same block again, and `convertToAssets` only when there is a balance to ask
     // about (a zero-share holder needs no second call to be told it claims zero).
     let holderShares: bigint | null = null;
-    let holderClaim = ZERO;
+    let holderClaim: bigint | null = null;
     let holderMaxWithdrawRaw: bigint | null = null;
     let holderShape: MorphoBaseVaultHolderShape | null = null;
     const holderAddress = holder?.toLowerCase();
@@ -657,13 +657,14 @@ export async function loadMorphoBaseVault(
       })) as Call[];
       holderShares = (ok(bal[0]) as bigint | undefined) ?? null;
       holderMaxWithdrawRaw = (ok(bal[1]) as bigint | undefined) ?? null;
+      if (holderShares === ZERO) holderClaim = ZERO;
       if (holderShares != null && holderShares > ZERO) {
         const conv = (await client.multicall({
           contracts: [{ address: vaultAddress, abi: VAULT_ABI, functionName: "convertToAssets", args: [holderShares] }],
           allowFailure: true,
           blockNumber,
         })) as Call[];
-        holderClaim = (ok(conv[0]) as bigint | undefined) ?? ZERO;
+        holderClaim = (ok(conv[0]) as bigint | undefined) ?? null;
       }
     }
 
@@ -681,7 +682,7 @@ export async function loadMorphoBaseVault(
       allowFailure: true,
       blockNumber,
     })) as Call[];
-    const sharePriceRaw = (ok(priceRead[0]) as bigint | undefined) ?? ZERO;
+    const sharePriceRaw = (ok(priceRead[0]) as bigint | undefined) ?? null;
 
     // Name the asset and every collateral leg through the house resolver.
     const collateralTokens = ids
@@ -845,7 +846,7 @@ export async function loadMorphoBaseVault(
       lastTotalAssets: amount((at("lastTotalAssets") as bigint | undefined) ?? ZERO, assetDecimals),
       lostAssets: lostAssetsRaw == null ? null : amount(lostAssetsRaw, assetDecimals),
       totalSupply: amount(totalSupplyRaw, shareDecimals),
-      sharePrice: amount(sharePriceRaw, assetDecimals),
+      sharePrice: sharePriceRaw == null ? null : amount(sharePriceRaw, assetDecimals),
       allocated: amount(allocatedRaw, assetDecimals),
       gap: amount(gap.raw, assetDecimals),
       gapLost: gap.lost,
@@ -862,7 +863,7 @@ export async function loadMorphoBaseVault(
               // four significant figures, which reads as "nothing" for a balance
               // that is not nothing. The page states the exact share count instead.
               dust: holderShares > ZERO && fraction < 1e-6,
-              claim: amount(holderClaim, assetDecimals),
+              claim: holderClaim == null ? null : amount(holderClaim, assetDecimals),
               maxWithdraw: holderMaxWithdrawRaw == null ? null : amount(holderMaxWithdrawRaw, assetDecimals),
               attributedTotal: amount(attributedTotalRaw, assetDecimals),
               shape,

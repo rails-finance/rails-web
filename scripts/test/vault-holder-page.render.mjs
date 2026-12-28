@@ -22,7 +22,7 @@ const { VaultHolderUnread } = await import("@/components/vaults/vault-holder-unr
 const { yearnHolderTerms } = await import("@/components/vaults/yearn-holder-terms");
 const { aaveHolderTerms } = await import("@/components/vaults/aave-holder-terms");
 const { morphoHolderTerms } = await import("@/components/vaults/morpho-holder-terms");
-const { unpackEvents, vaultHolderData, vaultHolderUnread } = await import("@/lib/vaults/holder-data");
+const { sharesHeld, unpackEvents, vaultHolderData, vaultHolderUnread } = await import("@/lib/vaults/holder-data");
 
 const TERMS = { yearn: yearnHolderTerms, sgho: aaveHolderTerms, morpho: morphoHolderTerms };
 const h = React.createElement;
@@ -99,8 +99,27 @@ console.log(
       const rows = f.events.rows.map((r) => (r[0] === 3 ? [...r.slice(0, 7), "1000000", ...r.slice(8)] : r));
       return { ...f, events: { ...f.events, rows } };
     }),
-    // The balance read failed, so the reader left 0; the history read 1.1M shares.
-    balanceUnread: page("sgho", edit({ facts: { claim: null, shares: { raw: "0", value: 0 } } })),
+    // Two sent with no share price near, and all that left is one of them.
+    closedTwoUnpriced: page("sgho-closed", (f) => {
+      const [last, sent, ...rest] = f.events.rows;
+      const half = [...sent];
+      half[1] = sent[1].replace(/.$/, "9");
+      half[2] = sent[2] + 1;
+      const also = [...last];
+      also[5] = (BigInt(last[5]) - BigInt(sent[5])).toString();
+      return { ...f, events: { ...f.events, rows: [also, half, sent, ...rest] } };
+    }),
+    closedNoneOutPriced: page("sgho-closed", (f) => {
+      const [last, sent, ...rest] = f.events.rows;
+      const all = [...sent];
+      all[5] = (BigInt(last[5]) + BigInt(sent[5])).toString();
+      return { ...f, events: { ...f.events, rows: [all, ...rest] } };
+    }),
+    // The vault read's balance failed: the history's check read it.
+    balanceFromHistory: page("sgho", (f) =>
+      edit({ facts: { claim: null, shares: sharesHeld(null, f.timeline, f.facts.shareDecimals) } })(f),
+    ),
+    unreadBalance: unreadPage("balance"),
     openUnasked: page("sgho", edit({ facts: { claim: null } })),
     open: page("morpho-open"),
     unreadPrice: page("morpho-unread-price"),

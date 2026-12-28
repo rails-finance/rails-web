@@ -184,6 +184,17 @@ function peakWorth(all: readonly VaultHolderEvent[], shareDecimals: number, clai
   return peak.toString();
 }
 
+/** The shares held: the vault read's balance, or where that call did not answer
+ *  the one the history's check read at the same block. Null where neither did. */
+export function sharesHeld(
+  read: RawAmount | null,
+  timeline: Pick<VaultHolderTimeline, "reconcile"> | null,
+  shareDecimals: number,
+): RawAmount | null {
+  const raw = timeline?.reconcile?.onChain;
+  return read ?? (raw != null ? { raw, value: Number(raw) / 10 ** shareDecimals } : null);
+}
+
 /** The page's data from the family's facts and the reader's answer. `all` is
  *  the whole history: every sum is over it, and the page draws its newest
  *  `VAULT_TIMELINE_DRAW_ROWS` rows. `daily` is the store's share price a day,
@@ -196,12 +207,8 @@ export function vaultHolderData(
   changes: FlowChange[] = [],
 ): VaultHolderData {
   const { vault, asset, shareDecimals, claim, shares, holder, block } = facts;
-  // No shares are worth 0 with no read: Aave's reader does not ask the vault for
-  // it. Its balance is 0 too where that read failed, so the history's reading of
-  // the balance has to say 0 as well.
-  const empty =
-    BigInt(shares.raw) === BigInt(0) && timeline.reconcile?.reconciled && timeline.reconcile.onChain === "0";
-  const claimRaw = claim?.raw ?? (empty ? "0" : null);
+  // No shares are worth 0 with no read: Aave's reader does not ask the vault for it.
+  const claimRaw = claim?.raw ?? (BigInt(shares.raw) === BigInt(0) ? "0" : null);
   const economics = computeVaultPositionEconomics({
     timeline: { ...timeline, events: all },
     coords: {

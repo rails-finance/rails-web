@@ -74,7 +74,7 @@ test("a transfer takes a price read within 7 days, and one with none is left out
   const e = vaultEarned(rows, { ...opts, near });
   assert.equal(e.status, "ok");
   assert.deepEqual([e.inRaw, e.outRaw], ["4050000", "0"]);
-  assert.deepEqual(e.unpriced, { in: 0, out: 1 });
+  assert.deepEqual(e.unpriced, [{ kind: "transfer-out", dir: "out", block: 103 }]);
   assert.deepEqual(
     e.legs.map((l) => l.basis),
     ["stated", "near"],

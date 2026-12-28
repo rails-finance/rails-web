@@ -18,12 +18,14 @@ export interface HolderLookup {
 }
 
 /** What a holding cannot be stated without: the vault's answer, its share
- *  token's decimals, or its place in Rails's list of vaults. */
-export type HoldingUnread = "vault" | "decimals" | "roster";
+ *  token's decimals, the address's balance, or its place in Rails's list of vaults. */
+export type HoldingUnread = "vault" | "decimals" | "balance" | "roster";
 
 const UNREAD_WHY: Record<HoldingUnread, string> = {
   vault: "Ethereum did not answer for this vault just now, so no figure is stated for this address.",
   decimals: "The decimals of this vault's shares were not read just now, so no figure is stated for this address.",
+  balance:
+    "The vault did not answer how many shares this address holds just now, so whether the holding is open or closed is not known and no figure is stated.",
   roster: "Rails could not read its list of vaults just now, so no figure is stated for this address.",
 };
 

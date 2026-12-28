@@ -4,7 +4,7 @@
 
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import type { VaultEarned, VaultSums } from "@/lib/vaults/earned";
+import { EARNED_RECEIPT_LEGS, type VaultEarned, type VaultSums } from "@/lib/vaults/earned";
 import { formatDate } from "@/lib/date";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -179,7 +179,7 @@ function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out")
       kind: "recompute",
       text: `To check: ask any ${chainWord(c)} archive node for this address's ${dir === "in" ? "Deposit logs and incoming Transfer logs" : "Withdraw logs and outgoing Transfer logs"} on the vault up to block ${n(c.blockNumber)}, and add them up, valuing each transfer at convertToAssets at its block.`,
     },
-    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block${e.legs.some((l) => l.near) ? ", or the nearest one read within 7 days" : ""}.${leftOutWords(e.unpriced[dir])}`,
+    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block${e.legs.some((l) => l.near) ? ", or the nearest one read within 7 days" : ""}.${leftOutWords(e.unpriced.filter((l) => l.dir === dir).length)}`,
     contract: vaultContract(c),
     via: `${lane(c)} · the Lifetime flows replay to the pinned block`,
     formula:
@@ -231,6 +231,26 @@ const holdingNoSumProv_ = (c: HoldingCoords, e: Exclude<VaultEarned, EarnedOk>):
   via: `${lane(c)} · the Lifetime flows replay to the pinned block`,
 });
 
+/** Why a figure that leaves a transfer out has none, with each one's block. */
+const holdingUnpricedProv_ = (c: HoldingCoords, legs: VaultSums["unpriced"]): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  source: { block: c.blockNumber },
+  summary: `No figure. A transfer is worth its shares × the vault's share price at its block. For the ${n(legs.length)} transfer${legs.length === 1 ? "" : "s"} below that price was not read, nor any within 7 days.`,
+  contract: vaultContract(c),
+  via: `${lane(c)} · the Lifetime flows replay to the pinned block`,
+  inputs: [
+    ...legs.slice(0, EARNED_RECEIPT_LEGS).map((l) => ({
+      label: `${KIND_WORD[l.kind] ?? l.kind} · block ${n(l.block)}`,
+      kind: "chain-derived" as const,
+      note: "its share price was not read",
+    })),
+    ...(legs.length > EARNED_RECEIPT_LEGS
+      ? [{ label: `${n(legs.length - EARNED_RECEIPT_LEGS)} more`, kind: "chain-derived" as const, note: "not listed" }]
+      : []),
+  ],
+});
+
 /** The worth line: the replayed balance at each stored day's block × that
  *  day's stored share price; the last point the claim at the page's block. */
 const holdingWorthLineProv_ = (
@@ -267,6 +287,7 @@ export const holdingFirstSeenProv = withServerRead(holdingFirstSeenProv_);
 export const holdingEarnedProv = withServerRead(holdingEarnedProv_);
 export const holdingFlowSideProv = withServerRead(holdingFlowSideProv_);
 export const holdingProfitPctProv = withServerRead(holdingProfitPctProv_);
+export const holdingUnpricedProv = withServerRead(holdingUnpricedProv_);
 export const holdingNoSumProv = withServerRead(holdingNoSumProv_);
 export const holdingWorthLineProv = withServerRead(holdingWorthLineProv_);
 export const holdingWithdrawProv = withServerRead(holdingWithdrawProv_);

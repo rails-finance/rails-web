@@ -445,10 +445,11 @@ export interface AaveVaultBackedBy {
 
 export interface AaveVaultHolderReading {
   address: string;
-  /** `balanceOf(holder)` in the share token's own decimals. */
-  shares: RawAmount;
+  /** `balanceOf(holder)` in the share token's own decimals; null where it did
+   *  not answer. */
+  shares: RawAmount | null;
   /** shares ÷ totalSupply, for printing. The exact ratio is the two raws. */
-  fraction: number;
+  fraction: number | null;
   /** True when the fraction rounds to nothing at four significant figures and
    *  the balance is not zero — a holder whose exact share count is the only
    *  truthful thing to print. */
@@ -670,7 +671,7 @@ export async function loadAaveEthereumVault(vault: string, holder?: string): Pro
     const assetAddress = lower(b.get("asset"));
     const totalAssetsRaw = b.get("totalAssets") as bigint | undefined;
     const totalSupplyRaw = b.get("totalSupply") as bigint | undefined;
-    const holderShares = holderAddress ? ((b.get("balanceOf") as bigint | undefined) ?? ZERO) : ZERO;
+    const holderShares = (b.get("balanceOf") as bigint | undefined) ?? null;
 
     // The asset is itself a catalogue member on three of the four stake tokens.
     // Tested against the roster this read answered, never against the family.
@@ -686,7 +687,7 @@ export async function loadAaveEthereumVault(vault: string, holder?: string): Pro
         functionName: "convertToAssets",
         args: [BigInt(10) ** BigInt(shareDecimals)],
       });
-    if (holderAddress && holderShares > ZERO)
+    if (holderShares != null && holderShares > ZERO)
       pushC("holderClaim", { address: self, abi: VAULT_ABI, functionName: "convertToAssets", args: [holderShares] });
     if (assetAddress && assetAddress !== ZERO_ADDR)
       pushC("assetHeld", {
@@ -960,10 +961,15 @@ export async function loadAaveEthereumVault(vault: string, holder?: string): Pro
       ? null
       : {
           address: holderAddress,
-          shares: amount(holderShares, shareDecimals ?? 18),
+          shares: maybeAmount(holderShares ?? undefined, shareDecimals ?? 18),
           fraction:
-            totalSupplyRaw == null || totalSupplyRaw === ZERO ? 0 : Number(holderShares) / Number(totalSupplyRaw),
+            holderShares == null || totalSupplyRaw == null
+              ? null
+              : totalSupplyRaw === ZERO
+                ? 0
+                : Number(holderShares) / Number(totalSupplyRaw),
           dust:
+            holderShares != null &&
             holderShares > ZERO &&
             totalSupplyRaw != null &&
             totalSupplyRaw > ZERO &&
