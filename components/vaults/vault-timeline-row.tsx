@@ -58,6 +58,7 @@ import { assetText, shareText, shortAddress } from "@/components/protocol/morpho
 import { sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { ChainId } from "@/lib/shared/chains";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
+import { TINY_AMOUNT_FLOOR_TEXT } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
@@ -503,6 +504,9 @@ export function NearPriceLine({
     );
   const day = formatDate(near.day * 86_400);
   const value = (Number(moved) / 10 ** event.shareDecimals) * near.price;
+  // In the asset's whole units; under one of them there is no exact figure to print.
+  const units = BigInt(Math.round(value * 10 ** event.assetDecimals)).toString();
+  const text = units === "0" ? TINY_AMOUNT_FLOOR_TEXT : assetText({ raw: units, value }, event.assetDecimals);
   const info: Provenance = {
     kind: "chain-derived",
     pclass: "state",
@@ -519,7 +523,7 @@ export function NearPriceLine({
     <p className={className} data-figure="row-near-price">
       The chart counts these shares as{" "}
       <Prov info={info}>
-        {assetText({ raw: String(value), value }, event.assetDecimals)} {assetSymbol}
+        {text} {assetSymbol}
       </Prov>
       , at the share price read on {day}.
     </p>

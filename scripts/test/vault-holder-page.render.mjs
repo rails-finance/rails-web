@@ -17,6 +17,7 @@ const { vaultFlowsExplanation } = await import("@/components/vaults/vault-flows-
 const { vaultAfter } = await import("@/components/vaults/vault-read-after");
 const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
 const { NearPriceLine } = await import("@/components/vaults/vault-timeline-row");
+const { unreadPriceWords } = await import("@/lib/vaults/vault-flows");
 const { VaultHolderUnread } = await import("@/components/vaults/vault-holder-unread");
 const { yearnHolderTerms } = await import("@/components/vaults/yearn-holder-terms");
 const { aaveHolderTerms } = await import("@/components/vaults/aave-holder-terms");
@@ -69,6 +70,7 @@ function page(name, change = (f) => f) {
             d.economics,
             { assetSymbol: d.asset.symbol, shareSymbol: d.vault.symbol, blockNumber: d.block },
             terms.accrual(coords),
+            unreadPriceWords(d.near),
           ),
         )
       : null,
@@ -82,7 +84,7 @@ function page(name, change = (f) => f) {
 }
 
 const sent = { sharesDelta: "-40", shareDecimals: 0, assetDecimals: 6 };
-const nearLine = (near) => h(NearPriceLine, { event: sent, assetSymbol: "USDC", near });
+const nearLine = (near, event = sent) => h(NearPriceLine, { event, assetSymbol: "USDC", near });
 
 const edit = (part) => (f) => ({ ...f, facts: { ...f.facts, ...part.facts }, ...part.rest?.(f) });
 console.log(
@@ -92,6 +94,7 @@ console.log(
     sgho: page("sgho"),
     closed: page("morpho"),
     open: page("morpho-open"),
+    unreadPrice: page("morpho-unread-price"),
     never: page("yearn", (f) => ({
       ...f,
       noEvents: true,
@@ -116,6 +119,16 @@ console.log(
     nearPrice: words(nearLine({ price: 1.1, day: 20_000, block: 1001 })),
     nearReceipt: nearLine(null).type({ ...nearLine({ price: 1.1, day: 20_000, block: 1001 }).props }).props.children[2]
       .props.info.summary,
+    // One wei of an 18-decimal share, and a value under a cent.
+    nearDust: words(
+      nearLine({ price: 1.1, day: 20_000, block: 1001 }, { sharesDelta: "1", shareDecimals: 18, assetDecimals: 6 }),
+    ),
+    nearSmall: words(
+      nearLine(
+        { price: 1, day: 20_000, block: 1001 },
+        { sharesDelta: "-100000000000", shareDecimals: 18, assetDecimals: 18 },
+      ),
+    ),
     noNearPrice: words(nearLine(null)),
     unreadVault: unreadPage("vault"),
     unreadRoster: unreadPage("roster"),
