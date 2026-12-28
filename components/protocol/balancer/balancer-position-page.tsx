@@ -22,6 +22,7 @@ import { BalancerPositionCard } from "@/components/protocol/balancer/balancer-po
 import { BalancerReadout } from "@/components/protocol/balancer/balancer-readout";
 import { BalancerPosition } from "@/components/protocol/balancer/position-page";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { fetchBalancerPosition, type BalAnswer } from "@/lib/api/fetch-balancer";
 import { balEventDescription, balEventTitle } from "@/lib/balancer/explorer";
 import { balHistory, historyPlaced } from "@/lib/balancer/position-events";
@@ -169,7 +170,12 @@ export async function BalancerPositionPage({
             fallbackHref={`${home}/${wallet}`}
             showStamp={false}
             priceReason={ORACLE_USD_REASON[session]}
-            owner={{ wallet, filterProtocol: null, href: `${home}/${wallet}` }}
+            owner={{
+              wallet,
+              filterProtocol: null,
+              href: `${home}/${wallet}`,
+              position: { market: p.symbol, noun: POSITION_NOUN[session] },
+            }}
             tools={false}
           />
           <HistoryTitleRow id={session}>

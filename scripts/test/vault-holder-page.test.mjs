@@ -115,8 +115,8 @@ test("a closed holding says so with its last day, and states nothing held", () =
 
 test("a closed holding counts its events where the vault was not asked what 0 shares are worth", () => {
   const { overview } = said.closedUnasked;
-  assert.match(overview, /Taken out Taken out\..*? 1\.1M(?: [\d,.]+)? GHO short by 1 transfer with no share price/);
-  assert.match(overview, /Put in Put in\..*? 1\.1M(?: [\d,.]+)? GHO/);
+  assert.match(overview, /Taken out Taken out\..*? 1\.1M [\d,.]+ GHO short by 1 transfer with no share price/);
+  assert.match(overview, /Put in Put in\..*? 1\.1M GHO/);
   assert.ok(!/did not answer/.test(overview), overview);
   // With a transfer's worth missing the profit has no figure, and its reason names the read.
   assert.match(overview, /Profit or loss\. No share price was read within 7 days of 1 transfer.*? not read/);
@@ -130,7 +130,7 @@ test("two transfers left out are counted in words, and a side of nothing else ha
   assert.match(two, /within 7 days of 2 transfers, so what they were worth is not known/);
   const none = said.closedNoneOutPriced.overview;
   assert.match(none, /Taken out Taken out\..*? It leaves out 1 transfer: .*? of it\. not read/);
-  assert.match(none, /Put in Put in\..*? 1\.1M(?: [\d,.]+)? GHO/);
+  assert.match(none, /Put in Put in\..*? 1\.1M GHO/);
   assert.ok(!/Taken out\.[^.]*0 GHO/.test(none));
 });
 
@@ -144,7 +144,7 @@ test("with every price read, a closed holding whose worth was not asked states i
 test("where the vault read's balance failed, the one the history read stands", () => {
   const { overview } = said.balanceFromHistory;
   assert.match(overview, /This address holds shares of sGho/);
-  assert.match(overview, /Shares held Shares held\..*? 1\.1M(?: [\d,.]+)? sGho/);
+  assert.match(overview, /Shares held Shares held\..*? 1\.1M sGho/);
   assert.match(overview, /Worth now Worth now\..*? not read/);
   assert.ok(!/Closed|no longer holds/.test(overview));
 });
@@ -160,8 +160,8 @@ test("an open holding whose worth was not read still says what went in and out",
   const { overview } = said.openUnasked;
   assert.match(overview, /Worth now Worth now\..*? not read/);
   assert.match(overview, /Profit or loss\. The vault did not answer how much this balance converts to.*? not read/);
-  assert.match(overview, /Put in Put in\. Every amount.*? 2\.2M(?: [\d,.]+)? GHO/);
-  assert.match(overview, /Taken out Taken out\. Every amount.*? 1\.1M(?: [\d,.]+)? GHO/);
+  assert.match(overview, /Put in Put in\. Every amount.*? 2\.2M GHO/);
+  assert.match(overview, /Taken out Taken out\. Every amount.*? 1\.1M GHO/);
 });
 
 test("an address that never held says so and charts nothing", () => {
