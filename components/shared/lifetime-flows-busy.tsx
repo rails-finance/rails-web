@@ -390,7 +390,9 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
  *  "Turned over about 4 times", "over the days with a price" where some have none. */
-export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
+export function FlowsTotalsBullets({ t, inflowsSaid = false }: { t: FlowsTotalsData; inflowsSaid?: boolean }) {
+  // An inflow that leaves events out says so here.
+  const sums = !inflowsSaid || t.depositedLeft || t.borrowedLeft;
   const fig = (v: string, what: string, span: SumSpan | undefined) => (
     <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
       <span className="font-medium tabular-nums">{v}</span>
@@ -400,15 +402,19 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
     <>
       <ExplainBullet data-flow-throughput="" data-anatomy="F11">
         <>
-          {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan)}
-          {t.depositedLeft && ` (${t.depositedLeft})`}
-          {t.borrowed && (
+          {sums && (
             <>
-              , {t.secondHeld ? "paid" : "borrowed"}{" "}
-              {fig(t.borrowed, t.secondHeld ? "Paid in" : "Borrowed", t.borrowedSpan)}
+              {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan)}
+              {t.depositedLeft && ` (${t.depositedLeft})`}
+              {t.borrowed && (
+                <>
+                  , {t.secondHeld ? "paid" : "borrowed"}{" "}
+                  {fig(t.borrowed, t.secondHeld ? "Paid in" : "Borrowed", t.borrowedSpan)}
+                </>
+              )}
+              {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
             </>
           )}
-          {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
           <span className="whitespace-nowrap">
             <span className="font-medium tabular-nums" data-prov-exempt="">
               {count(t.txs)}

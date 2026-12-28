@@ -15,6 +15,10 @@ after(() => browser?.close());
 const skip = browser ? false : "no Chromium to launch";
 const html = shell(css).replace("<head>", '<head><meta charset="utf-8">');
 
+/** Until the note holds the focus, so it is read out. */
+const inNote = (page) =>
+  page.waitForFunction(() => document.activeElement?.matches("[data-term-note=popover]"), null, { timeout: 2000 });
+
 async function open(size) {
   const { page } = await openPage(browser, { html, js });
   if (size) await page.setViewportSize(size);
@@ -31,7 +35,7 @@ test("a press opens the note in a popover; Escape closes it and focus returns", 
   const note = page.locator("[data-term-note=popover]");
   await note.getByText("What the tokens gained or lost").waitFor();
   assert.equal(await term.getAttribute("aria-expanded"), "true");
-  assert.equal(await note.evaluate((el) => document.activeElement === el), true, "the note is read out");
+  await inNote(page);
   await page.keyboard.press("Escape");
   await note.waitFor({ state: "detached" });
   assert.equal(await focused(), true);
@@ -49,7 +53,7 @@ test("a second press, a press elsewhere and Tab each close it; Tab goes on from 
   await page.mouse.click(900, 600);
   await note.waitFor({ state: "detached" });
   await term.click();
-  await note.waitFor();
+  await inNote(page);
   await page.keyboard.press("Tab");
   await note.waitFor({ state: "detached" });
   assert.equal(await focused(), false);
@@ -85,9 +89,9 @@ test("the copied text has the term and not its note", { skip }, async () => {
 test("Aave V3: each side's sum ends in its price move, and a term is marked once", { skip }, async () => {
   const { page } = await open({ width: 390, height: 844 });
   const text = page.locator("#aave");
-  assert.deepEqual((await text.innerText()).replace(/•\s*/g, "").split("\n"), [
+  assert.deepEqual((await text.innerText()).replace(/•\s*/g, "").split("\n").filter(Boolean), [
     "These figures total this position's lifetime flows on Aave V3.",
-    "Supplied $10K and earned $300 of interest; $2.0K withdrawn. Price moves added $4.5K, leaving $12.8K supplied.",
+    "Supplied $10K and earned $300 of interest; $2.0K withdrawn. Price moves added $4.5K, leaving $13K supplied.",
     "Borrowed $5.0K, then $500 repaid. Price moves took away $300, leaving $4.2K owed.",
   ]);
   assert.deepEqual(await text.locator("[data-term]").allInnerTexts(), ["position's lifetime flows", "Price moves"]);

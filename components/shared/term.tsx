@@ -21,7 +21,10 @@ export function Term({ note: key, children }: { note: TermKey; children: string 
   // The note takes focus, so it is read out; closing gives the term its focus
   // back unless the reader has moved on.
   useEffect(() => {
-    if (open) document.getElementById(id)?.focus();
+    if (!open) return;
+    // The popover is hidden until it is placed, and takes no focus before that.
+    const frame = requestAnimationFrame(() => document.getElementById(id)?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [open, id]);
   const close = () => {
     const at = document.activeElement;
