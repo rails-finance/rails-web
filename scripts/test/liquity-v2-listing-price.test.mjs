@@ -29,10 +29,7 @@ test("the collateral's dollars are the amount at the branch's price, and the tit
   for (const d of got.priced) {
     assert.equal(d.usd, "40005");
     assert.equal(d.text, "≈ $40K");
-    assert.equal(
-      d.title,
-      "At $4,000.50 per wstETH, the branch's price in Liquity V2's price feed, read 28 Dec 2026 04:18 UTC.",
-    );
+    assert.equal(d.title, "At $4,000.50 per wstETH, worked out from Chainlink's feeds, read 28 Dec 2026 04:18 UTC.");
   }
 });
 
@@ -46,6 +43,19 @@ test("an answer without the field, and a closed Trove, draw no dollars", () => {
   assert.deepEqual(got.closed, []);
 });
 
-test("the listing asks for the price, no other caller does, and the proxy passes on only livePrice=1", () => {
-  assert.deepEqual(got.asked, ["1", null, "1", null, null]);
+test("the listing asks for the price, its draft count and other callers do not, and the proxy passes on only livePrice=1", () => {
+  assert.deepEqual(got.asked, ["1", null, null, "1", null, null]);
+});
+
+test("a price read up to 10 minutes before the page carries no mark", () => {
+  assert.deepEqual(got.recent.marks, []);
+});
+
+test("an older price carries the Old price mark, with the time it was read", () => {
+  const d = new Date(got.old.at * 1000).toISOString();
+  assert.ok(got.old.marks.length > 0);
+  for (const m of got.old.marks) {
+    assert.match(m, /^Old price: The wstETH price was read \d{1,2} \w{3} \d{4} \d\d:\d\d UTC\.$/);
+    assert.ok(m.includes(d.slice(11, 16)));
+  }
 });

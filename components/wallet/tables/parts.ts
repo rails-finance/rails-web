@@ -73,6 +73,8 @@ export function overWallet<T>(
           title: worded(s.value.title),
           missing: worded(s.value.missing),
           carried: s.value.carried && over(s.value.carried),
+          keptPrice: s.value.keptPrice,
+          old: s.value.old && over(s.value.old),
         },
     peak: isOff(s.peak) ? s.peak : { ...s.peak, held: (p) => (moved(p) || isOff(s.peak) ? [] : s.peak.held(rowOf(p))) },
   });

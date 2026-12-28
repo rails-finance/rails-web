@@ -21,8 +21,8 @@ const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ s
 /** The price the collateral's dollars take, and when the server read it. */
 const priceTitle = ({ collateral: c }: TroveSummary): string =>
   c.livePriceUsd == null || c.livePriceAt == null
-    ? "At the branch's price."
-    : `At ${formatUsdValue(c.livePriceUsd)} per ${c.symbol}, the branch's price in Liquity V2's price feed, read ${readTimeText(c.livePriceAt)}.`;
+    ? "At a price worked out from Chainlink's feeds."
+    : `At ${formatUsdValue(c.livePriceUsd)} per ${c.symbol}, worked out from Chainlink's feeds, read ${readTimeText(c.livePriceAt)}.`;
 
 export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   caption: "Liquity V2 Troves",
@@ -38,6 +38,11 @@ export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
         of: ({ collateral: c }) => (c.livePriceUsd == null ? null : c.amount * c.livePriceUsd),
         title: priceTitle,
         missing: "The branch's price did not load.",
+        keptPrice: true,
+        old: ({ collateral: c }) =>
+          c.livePriceOld && c.livePriceUsd != null && c.livePriceAt != null
+            ? `The ${c.symbol} price was read ${readTimeText(c.livePriceAt)}.`
+            : null,
         // A server that does not know ?livePrice=1 answers without the field.
         carried: (t) => t.collateral.livePriceUsd !== undefined,
       },

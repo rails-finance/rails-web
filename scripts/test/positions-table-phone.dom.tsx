@@ -220,6 +220,23 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     metrics: { interestRate: 12.55 },
     activity: { lastActivityAt: at, transactionCount: "13579", redemptionCount: 1_234 },
   })),
+  "liquity-v2, old price": table(LIQUITY_V2_POSITIONS_TABLE, (movedTo, status) => ({
+    id: ID,
+    status,
+    collateralType: "wstETH",
+    formerHold: { ...moved, movedTo },
+    collateral: {
+      symbol: "wstETH",
+      amount: AMOUNT,
+      peakAmount: AMOUNT,
+      livePriceUsd: 4_000,
+      livePriceAt: at,
+      livePriceOld: true,
+    },
+    debt: { current: AMOUNT, peak: AMOUNT },
+    metrics: { interestRate: 12.55 },
+    activity: { lastActivityAt: at, transactionCount: "13579", redemptionCount: 1_234 },
+  })),
   llamalend: table(LLAMALEND_POSITIONS_TABLE, (user, status) => ({
     ...lending,
     user,
