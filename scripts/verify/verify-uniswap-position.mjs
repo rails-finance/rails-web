@@ -91,6 +91,13 @@ for (const f of FIXTURES) {
   const tag = f.key;
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${BASE}${f.path}`, NAV);
+  // Once the api states each event's time and place, the shared position page
+  // answers and has no card to read (scripts/test/uniswap-first-view.test.mjs).
+  if (await page.locator("[data-uniswap-first-view]").count()) {
+    check(`${tag} 1 the shared position page answers`, true);
+    await page.close();
+    continue;
+  }
   const ready = await page
     .locator("[data-pool-readout] [data-pool-line]")
     .first()

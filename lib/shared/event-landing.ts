@@ -37,6 +37,8 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/pendle/[wallet]/[market]",
   "ethereum/sky-savings/[holder]",
   "ethereum/spark/[wallet]",
+  "ethereum/uniswap-v3/position/[id]",
+  "ethereum/uniswap-v4/position/[id]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
 ];

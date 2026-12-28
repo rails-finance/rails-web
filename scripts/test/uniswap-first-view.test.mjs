@@ -1,0 +1,51 @@
+// A Uniswap position's overview: what leads on an open and on a closed one,
+// and a figure with no price or no reading named as that. The states are drawn
+// in scripts/test/uniswap-first-view.render.mjs.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/uniswap-first-view.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  ),
+);
+const has = (state, words) => assert.ok(got[state].includes(words), `${state} lacks "${words}": ${got[state]}`);
+const lacks = (state, words) => assert.ok(!got[state].includes(words), `${state} has "${words}"`);
+
+test("an open position leads with its worth and the fees to collect", () => {
+  assert.match(got.open, /Worth now.*Uncollected fees.*Range.*In range/);
+  has("open", "2,899 to 4,201 USDC per WETH");
+  has("open", "The pool's price is inside its range");
+  lacks("open", "Closed");
+});
+
+test("out of range, it holds one token and says it earns nothing", () => {
+  has("out", "Out of range");
+  has("out", "so it holds only USDC and earns no fees until the price comes back");
+});
+
+test("a figure that could not be worked out carries its reason beside it", () => {
+  assert.match(got.hook, /Swap fees, 30 days.*— liquidity changed inside the 30 days/);
+});
+
+test("a closed position with an unpriced event totals its tokens and no value", () => {
+  assert.match(
+    got.closed,
+    /Taken out.*in tokens\. .*and 2\.287 WETH\. Not valued in USDC: an event has no price within 7 days\./,
+  );
+  assert.match(got.closed, /Put in.*each event at the pool's price then\. .*8\.557 WETH and 12,324 USDC/);
+  has("closed", "Status");
+  lacks("closed", "Worth now");
+  lacks("closed", "In range");
+});

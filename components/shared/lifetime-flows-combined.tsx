@@ -2765,8 +2765,10 @@ function PriceFigures({
   const lv = s.level ? levelAt(s, day) : null;
   const wv = s.warn ? levelAt(s, day, "warn") : null;
   const bv = s.band ? bandAt(s.band, day) : null;
-  // Where the day's price stands against the band: inside it, or under it.
-  const bandPlace = bv && r ? (r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : null) : null;
+  // Where the day's price stands against the band: inside it, under it, or
+  // over it where the family says something there.
+  const bandPlace =
+    !bv || !r ? null : r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : s.band?.above ? "above" : null;
   const bandProv = bv && s.band ? bandProvOf(s.band, bv, dayWord) : null;
   const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
   const warnProv: Provenance | null =
@@ -2839,7 +2841,7 @@ function PriceFigures({
           className={`col-span-2 text-xs font-semibold ${isLive ? "text-amber-600 dark:text-amber-400" : "text-rb-500"}`}
           data-band-place={bandPlace}
         >
-          {bandPlace === "inside" ? s.band.inside : (s.band.below ?? s.band.inside)}
+          {(bandPlace !== "inside" && s.band[bandPlace]) || s.band.inside}
         </span>
       )}
       {showLevel && bv && bandProv && s.band && (

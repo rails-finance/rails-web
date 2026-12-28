@@ -238,6 +238,8 @@ const nextConfig: NextConfig = {
           "/ethereum/yearn/vaults/[vault]/[holder]": ["./scripts/fixtures/vault-holder/yearn*"],
           "/ethereum/morpho/vaults/[vault]/[holder]": ["./scripts/fixtures/vault-holder/morpho*"],
           "/ethereum/pendle/[wallet]/[market]": ["./scripts/fixtures/pendle-position-page/**"],
+          "/ethereum/uniswap-v3/position/[id]": ["./scripts/fixtures/uniswap-position-page/**"],
+          "/ethereum/uniswap-v4/position/[id]": ["./scripts/fixtures/uniswap-position-page/**"],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
           "/ethereum/ebisu/stability-pool/[collateralType]/[wallet]": ["./scripts/fixtures/liquity-v2-sp-page/**"],
           "/ethereum/asymmetry/stability-pool/[collateralType]/[wallet]": ["./scripts/fixtures/liquity-v2-sp-page/**"],

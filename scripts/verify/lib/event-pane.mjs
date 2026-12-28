@@ -83,13 +83,13 @@ export async function closeEventView(page) {
  *  Moonwell or Dolomite account, an Aave V4 account on one spoke, a Compound V3
  *  account in one market, a LlamaLend, Alchemix V3 or Frankencoin position, a
  *  Sky Savings holder, a Lido Lend or Morpho market position, a Maker vault, or
- *  a Fluid or f(x) position, a Pendle wallet in one market, or an Aave, Yearn
+ *  a Fluid or f(x) position, a Pendle wallet in one market, a Uniswap position, or an Aave, Yearn
  *  or Morpho vault holding, on Ethereum.
  *  An event's address under one of these draws the same page with that event
  *  chosen (lib/shared/event-landing.ts). */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^(\/sepolia\/polaris\/(usdp|goldp)\/\d+|\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|compound-v2|moonwell|sky-savings|frankencoin)\/0x[0-9a-f]{40}|pendle\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|aave-v4\/spoke\/[^/]+\/0x[0-9a-f]{40}|dolomite\/0x[0-9a-f]{40}\/\d+|alchemix\/eth-[a-z]+\/\d+|llamalend\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|(morpho|lido-lend)\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40})|fluid\/\d+|fx\/(wsteth|wbtc)-\d+|(aave-v3|yearn|morpho)\/vaults\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}))(\/event\/[^/]+)?$/i.test(
+  return /^(\/sepolia\/polaris\/(usdp|goldp)\/\d+|\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|compound-v2|moonwell|sky-savings|frankencoin)\/0x[0-9a-f]{40}|pendle\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|aave-v4\/spoke\/[^/]+\/0x[0-9a-f]{40}|dolomite\/0x[0-9a-f]{40}\/\d+|alchemix\/eth-[a-z]+\/\d+|llamalend\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|(morpho|lido-lend)\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40})|fluid\/\d+|fx\/(wsteth|wbtc)-\d+|uniswap-v[34]\/position\/\d+|(aave-v3|yearn|morpho)\/vaults\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}))(\/event\/[^/]+)?$/i.test(
     at,
   );
 };

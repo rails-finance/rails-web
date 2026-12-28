@@ -1,0 +1,162 @@
+// lib/uniswap/position-events.ts and flow-timeline.ts: a Uniswap position's
+// history as one list, its fees apart from its principal, and no event valued
+// at a price that is not its own or within 7 days of it.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const ROOT = new URL("../../", import.meta.url).href;
+const hook = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(spec, ctx, next) {
+  let url = null;
+  if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
+  if (!url) return next(spec, ctx);
+  if (!/\\.[a-z]+$/.test(url))
+    for (const ext of [".ts", ".tsx", "/index.ts"])
+      if (existsSync(fileURLToPath(url + ext))) { url += ext; break; }
+  return next(url, ctx);
+}`;
+register("data:text/javascript," + encodeURIComponent(hook));
+
+const { eventsPlaced, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
+const { uniFlows } = await import("../../lib/uniswap/flow-timeline.ts");
+const { uniEventLabel } = await import("../../lib/uniswap/event-label.ts");
+const { poolPosition } = await import("../../lib/uniswap/position.ts");
+const { rangeTrack, shown } = await import("../../lib/uniswap/words.ts");
+
+const load = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/uniswap-position-page/${name}.json`, import.meta.url), "utf8"));
+const near = (a, b, rel = 1e-6) => assert.ok(Math.abs(a / b - 1) < rel, `${a} is not ${b}`);
+const DAY = 86400;
+
+test("an answer without its events' times, places or history keeps the page it had", () => {
+  for (const n of ["sample", "out", "closed", "hook"]) assert.equal(eventsPlaced(load(n)), true, n);
+  assert.equal(eventsPlaced(load("untimed")), false);
+  const r = load("sample");
+  assert.equal(eventsPlaced({ ...r, history: null }), false);
+  assert.equal(eventsPlaced({ ...r, historyPending: 2 }), false);
+  delete r.history.collect[0].orderInTx;
+  assert.equal(eventsPlaced(r), false);
+});
+
+test("V3: a collection's fees are what it paid less what was withdrawn before it", () => {
+  const { events } = uniHistory(load("sample"));
+  assert.deepEqual(events.map(uniEventLabel), [
+    "Add liquidity",
+    "Collect fees",
+    "Add liquidity",
+    "Remove liquidity",
+    "Collect",
+    "Collect fees",
+  ]);
+  const [out, collect] = events.slice(3, 5);
+  assert.equal(out.txHash, collect.txHash);
+  assert.notEqual(out.id, collect.id);
+  near(collect.fees.quote, 88.3);
+  near(collect.fees.base, 0.0241);
+  near(collect.paid.quote, out.moved.quote + 88.3);
+});
+
+test("a V3 collection in two parts pays the withdrawn tokens first, per token", () => {
+  const r = load("closed");
+  const last = r.history.collect.at(-1);
+  const w = r.history.decrease[0];
+  const half = BigInt(w.amount0) / 2n;
+  last.amount0 = half.toString();
+  r.history.collect.push({
+    ...last,
+    amount0: (BigInt(w.amount0) - half + 5000000n).toString(),
+    amount1: "0",
+    order: last.order + 1,
+    orderInTx: 2,
+  });
+  const { events } = uniHistory(r);
+  assert.equal(events.at(-2).fees.quote, 0);
+  near(events.at(-1).fees.quote, 5);
+  assert.equal(events.at(-1).fees.base, 0);
+});
+
+test("V4: a withdrawal and the collection in it are one event", () => {
+  const r = load("hook");
+  const { events } = uniHistory(r);
+  assert.equal(events.length, 4);
+  const out = events.at(-1);
+  assert.equal(out.kind, "decrease");
+  near(out.fees.quote, 33.1);
+  near(out.paid.base, out.moved.base + 0.0093);
+  // A block whose fees cannot be split says nothing of them.
+  for (const k of ["decrease", "collect"]) r.history[k].at(-1).v4.fees0 = null;
+  assert.equal(uniHistory(r).events.at(-1).fees, null);
+});
+
+test("the price a V3 event's amounts give is the pool's, and the last liquidity is the one read", () => {
+  for (const n of ["sample", "out", "closed", "hook"]) {
+    const r = load(n);
+    const { events } = uniHistory(r);
+    assert.equal(events.at(-1).after.liquidity, r.liquidity, n);
+  }
+  const { events } = uniHistory(load("sample"));
+  near(events[0].price.value, 3080, 2e-4);
+  near(events[2].price.value, 3390, 2e-4);
+  assert.equal(events[0].price.at, "event");
+});
+
+test("an event with no price within 7 days has its amounts and no worth", () => {
+  const { events } = uniHistory(load("sample"));
+  assert.equal(events[1].price, null);
+  assert.equal(events[1].after.worth, null);
+  near(events[1].fees.quote, 41.2);
+  // The one 27 days ago has a daily read near it.
+  assert.equal(events.at(-1).price.at, "near");
+  assert.ok(Math.abs(events.at(-1).price.time - events.at(-1).time) < DAY);
+  const t = uniTotals(events);
+  assert.equal(t.fees.value, null);
+  near(t.fees.amounts.quote, 41.2 + 88.3 + 36.9);
+  assert.ok(t.added.value > 0);
+});
+
+test("the chart leaves an unpriced event's token out of the day's dollars and names it", () => {
+  const r = load("sample");
+  const p = poolPosition(r);
+  const h = uniHistory(r);
+  const { timeline: t, focus } = uniFlows(r, p, h);
+  const day = t.days.find((d) => d.day === Math.floor(h.events[1].time / DAY));
+  assert.deepEqual(day.leftOut, [{ bucket: "fees", symbol: "WETH", events: 1 }]);
+  assert.equal(focus[1].legs.find((l) => l.symbol === "WETH").usd, null);
+  near(focus[1].legs.find((l) => l.symbol === "USDC").usd / 10 ** t.unit.scale, 41.2);
+  // Every price drawn was read: none stands on a day without one but today.
+  const days = new Set(h.reads.map((x) => x.day));
+  for (const [d] of t.dailyPrices.base) assert.ok(days.has(d), `day ${d}`);
+  near(t.live.collateralUsd / 10 ** t.unit.scale, p.valueNow);
+});
+
+test("a day long after the last price does not state how the liquidity was split", () => {
+  const r = load("out");
+  const { timeline: t } = uniFlows(r, poolPosition(r), uniHistory(r));
+  const unread = t.days.filter((d) => d.balances.some((b) => b.unread));
+  assert.ok(unread.length > 0);
+  for (const d of unread) for (const b of d.balances) assert.match(b.unread, /was not read within 7 days before/);
+});
+
+test("a closed position has no row after its last event", () => {
+  const r = load("closed");
+  const h = uniHistory(r);
+  const { timeline: t } = uniFlows(r, poolPosition(r), h);
+  assert.equal(t.days.at(-1).day, Math.floor(h.events.at(-1).time / DAY));
+  assert.equal(t.live.collateralUsd, 0);
+  assert.deepEqual(t.live.assets, []);
+});
+
+test("the range on its track: the price between the ends in range, past one out of it", () => {
+  const at = (n) => rangeTrack(shown(poolPosition(load(n))));
+  const a = at("sample");
+  assert.ok(0 < a.from && a.from < a.price && a.price < a.to && a.to < 1);
+  const b = at("out");
+  assert.ok(b.price > b.to && b.price < 1);
+});

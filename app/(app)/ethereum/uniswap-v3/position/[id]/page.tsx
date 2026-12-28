@@ -6,22 +6,25 @@ import { UniswapPositionPage, uniswapTabMarket } from "@/components/protocol/uni
 
 interface Props {
   params: Promise<{ id: string }>;
+  /** `?fixture=<name>`: on a preview or in local dev, a made-up answer
+   *  (lib/uniswap/position-page-fixture.ts). */
+  searchParams?: Promise<{ fixture?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { id } = await params;
   return positionMetadata({
     session: "uniswap-v3",
     subject: id,
     // The pair off the read the page makes (the same `cache()` entry).
-    market: await uniswapTabMarket("v3", id, "uniswap", 1),
+    market: await uniswapTabMarket("v3", id, "uniswap", 1, searchParams),
     canonicalPath: `/ethereum/uniswap-v3/position/${id}`,
   });
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { id } = await params;
-  return <UniswapPositionPage version="v3" id={id} />;
+  return <UniswapPositionPage version="v3" id={id} search={searchParams} />;
 }

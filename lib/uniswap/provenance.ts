@@ -8,6 +8,7 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { uniDeployment, type UniDeployment } from "@/lib/uniswap/deployments";
 import type { PoolPosition } from "@/lib/uniswap/position";
 import { dayGridPhrase, type UniPositionRead, type UniToken } from "@/lib/uniswap/types";
+import type { UniEvent, uniTotals } from "@/lib/uniswap/position-events";
 import type { V4EventRow } from "@/lib/uniswap/v4-history";
 import { TERMS, V4_HISTORY, type RowKey } from "@/lib/uniswap/words";
 import { numberText } from "@/lib/utils/format";
@@ -546,6 +547,114 @@ export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: Uni
       ...(v.callerDelta0 !== null
         ? [derived("callerDelta0, callerDelta1, raw", `${v.callerDelta0}, ${v.callerDelta1}`)]
         : []),
+    ],
+  };
+}
+
+const V3_LOG = { increase: "IncreaseLiquidity", decrease: "DecreaseLiquidity", collect: "Collect" } as const;
+
+/** A figure of one event on the position page: the tokens it moved, what it
+ *  paid out, the fees in that, the pool's price there, or the position after. */
+export function uniEventProv(
+  part: "moved" | "paid" | "fees" | "price" | "after",
+  e: UniEvent,
+  events: readonly UniEvent[],
+  c: UniReceiptContext,
+): Provenance {
+  const { p, r } = c;
+  const [B, Q] = [p.base.symbol, p.quote.symbol];
+  const source = { block: e.block, txHash: e.txHash };
+  const pair = (label: string, a: { base: number; quote: number } | null): ProvInput[] =>
+    a ? [derived(`${label}, ${B} and ${Q}`, `${fig(a.base)}, ${fig(a.quote)}`)] : [];
+  const where = `at block ${n(e.block)} (tx ${e.txHash})`;
+  if (part === "price") {
+    const pr = e.price;
+    const how =
+      pr?.at === "near"
+        ? `the nearest price the page read, at ${at(pr)}`
+        : e.v4
+          ? "the price before the event, on its receipt"
+          : e.kind === "collect"
+            ? "the price read in the event's block"
+            : "worked out from the two amounts the event moved for its liquidity change";
+    return {
+      kind: "derived",
+      pclass: "state",
+      source: { block: pr?.block ?? e.block },
+      summary: `Pool price — ${Q} per ${B} for this event: ${how}.`,
+      contract: poolContract(c),
+      via: historyVia(c),
+      formula: "(√P)² × 10^(decimals0 − decimals1), in the quote token",
+      inputs: pr ? [derived("√P, raw", fig(pr.sqrt)), ...priceDecimalsInputs(r.token0, r.token1)] : [],
+    };
+  }
+  if (part === "after")
+    return {
+      kind: "derived",
+      pclass: "emitted",
+      source,
+      summary: `After this event — the liquidity left once the position's events up to this one are added up, ${e.after.liquidity}, split between the two tokens at the event's price${e.after.worth == null ? "" : ` and valued in ${Q} at it`}.`,
+      contract: positionContract(c),
+      via: historyVia(c),
+      formula: "Uniswap's amounts for liquidity L over [√Pa, √Pb] at √P; base amount × price + quote amount",
+      inputs: [
+        derived("liquidity after", e.after.liquidity),
+        chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+        ...(e.price ? [derived(`price, ${Q} per ${B}`, fig(e.price.value))] : []),
+        ...pair("held after", e.after.holds),
+      ],
+    };
+  if (e.v4)
+    return v4EventProv(
+      e.v4,
+      events.flatMap((x) => (x.v4 ? [x.v4] : [])),
+      c,
+    );
+  const log = V3_LOG[e.kind];
+  if (part === "fees")
+    return {
+      kind: "derived",
+      pclass: "emitted",
+      source,
+      summary: `Fees collected — a Collect log pays out withdrawn tokens and fees together. What the position's DecreaseLiquidity logs had withdrawn and no Collect had paid yet is taken off this one ${where} first, and the rest is fees.`,
+      contract: positionContract(c),
+      via: historyVia(c),
+      formula: "collected − withdrawn and not yet collected, per token, never under 0",
+      inputs: [...pair("collected", e.paid), ...pair("fees", e.fees)],
+    };
+  return {
+    kind: "chain",
+    pclass: "emitted",
+    source,
+    summary: `${log} — the two amounts on the position's ${log} log for token id ${p.id} ${where}.`,
+    contract: positionContract(c),
+    via: historyVia(c),
+    inputs: [
+      ...(e.liquidity ? [chain("liquidity", e.liquidity)] : []),
+      ...pair("amounts", part === "paid" ? e.paid : e.moved),
+    ],
+  };
+}
+
+/** A total over the position's events, each at its price. */
+export function uniTotalProv(
+  label: string,
+  t: ReturnType<typeof uniTotals>["added"],
+  events: number,
+  c: UniReceiptContext,
+): Provenance {
+  const [B, Q] = [c.p.base.symbol, c.p.quote.symbol];
+  return {
+    kind: "derived",
+    pclass: "emitted",
+    source: { block: c.r.head.block },
+    summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.`,
+    contract: positionContract(c),
+    via: historyVia(c),
+    formula: "Σ (base amount × price at the event + quote amount)",
+    inputs: [
+      derived(`${B} and ${Q}`, `${fig(t.amounts.base)}, ${fig(t.amounts.quote)}`),
+      ...(t.value == null ? [] : [derived(label, `${fig(t.value)} ${Q}`)]),
     ],
   };
 }
