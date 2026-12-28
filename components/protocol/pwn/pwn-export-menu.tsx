@@ -5,14 +5,18 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { pwnPositionToMarkdown, type PwnPositionMarkdownArgs } from "@/lib/pwn/position-to-markdown";
 
 export function pwnExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page: readPage,
   ...markdownArgs
-}: Omit<PwnPositionMarkdownArgs, "generatedAt"> & {
+}: Omit<PwnPositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -24,7 +28,8 @@ export function pwnExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => pwnPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () =>
+      fitExportPage(readPage(), (page) => pwnPositionToMarkdown({ ...markdownArgs, page, generatedAt: new Date() })),
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

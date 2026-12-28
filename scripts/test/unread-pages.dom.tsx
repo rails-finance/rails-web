@@ -67,7 +67,19 @@ const seed = (x: Any) => ({
 interface Long {
   tooLong?: boolean;
   eventId?: string;
+  /** SparkLend's row stands at the event before its last, a borrow of 12,000
+   *  USDS, which its balances then leave out. */
+  behind?: boolean;
 }
+const beforeLastBorrow = (row: Any, events: Any[]) => {
+  const [before, last] = events.slice(-2);
+  const owed = last.context.data.debtBefore;
+  return {
+    ...row,
+    lastBlockNumber: before.blockNumber,
+    borrows: row.borrows.map((r: Any) => ({ ...r, amount: Number(owed), amountRaw: last.context.data.raw.debtBefore })),
+  };
+};
 const lendingSeed = (events: Any[], { tooLong }: Long) => ({
   events,
   cutoffBlock: null,
@@ -114,7 +126,9 @@ const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any, lo
       h(SparkPositionDetail, {
         seed: lendingSeed(spark.timeline.events, long),
         wallet: spark.wallet,
-        initialPosition: spark.positions.data[0],
+        initialPosition: long.behind
+          ? beforeLastBorrow(spark.positions.data[0], spark.timeline.events)
+          : spark.positions.data[0],
         fixtureChain: chain,
         fixtureFlows: spark.flows,
       } as Any),

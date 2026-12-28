@@ -31,12 +31,14 @@ const opts = { skip: browser ? false : "Chromium did not start" };
 test.after(() => browser?.close());
 
 /** The page's tags, and all it says: each tab's text, the receipts, the Markdown. */
-async function read(family, how) {
+async function read(family, how, more = {}) {
   const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width: 1440, height: 950 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.evaluate(([f, r]) => window.t.mount(f, r), [family, how]);
+  await page.evaluate(([f, r, m]) => window.t.mount(f, r, m), [family, how, more]);
   const said = [];
+  const top = await page.locator("[data-first-view-stack]").first().textContent();
+  const notice = await page.locator("[data-spark-account-notice]").allTextContents();
   const tab = async (name) => {
     await page.getByRole("tab", { name, exact: true }).first().click();
     said.push(await page.evaluate(() => window.t.text()));
@@ -79,7 +81,7 @@ async function read(family, how) {
   assert.deepEqual(errors, []);
   assert.ok(receipts.length > 10, `${receipts.length} receipts`);
   assert.ok(markdown.length > 500, `${markdown.length} characters of Markdown`);
-  return { tags: shown, heights, dots, receipts, markdown, all: [...said, ...receipts, markdown] };
+  return { top, notice, tags: shown, heights, dots, receipts, markdown, all: [...said, ...receipts, markdown] };
 }
 const HUE = { collateral: "#3b82f6", debt: "#4ade80" };
 /** A side with no figure draws no dot, and its tag stands at its last one:
@@ -169,3 +171,29 @@ for (const [family, how] of [
       );
     },
   );
+
+test(
+  "SparkLend, a borrow after the index row and the Pool refused: the page says its balances leave it out",
+  opts,
+  async () => {
+    const p = await read("spark", "refused", { behind: true });
+    noNaN(p.all);
+    const said =
+      /account's events up to block [\d,]+\. It has a later one, at block 26,542,510, and the Pool was not read, so what it holds and owes may differ/;
+    assert.equal(p.notice.length, 1);
+    assert.match(p.notice[0], said);
+    assert.match(p.markdown, said);
+    // With no later event the plain words stand.
+    const level = await read("spark", "refused");
+    assert.deepEqual(level.notice, ["The account was not read from the Pool. Reload to try again."]);
+    assert.doesNotMatch(level.markdown, /a later one/);
+  },
+);
+
+test("SparkLend, the same borrow and the Pool read: the debt is the Pool's, the borrow in it", opts, async () => {
+  const p = await read("spark", "read", { behind: true });
+  assert.match(p.top, /84\.9K|84,860|85K/, p.top);
+  assert.match(p.markdown, /USDS: 84,860/);
+  assert.doesNotMatch(p.markdown, /a later one/);
+  assert.ok(p.receipts.some((r) => /What this wallet owes, as the reserve's variable debt token gives it/.test(r)));
+});

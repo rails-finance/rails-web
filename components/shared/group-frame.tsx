@@ -209,6 +209,7 @@ function WindowedMembers({
       const key = m?.key ?? (isValidElement(n) && n.key != null ? String(n.key) : `row ${i}`);
       return {
         key,
+        holds: isValidElement<{ "data-holds"?: number }>(n) ? n.props["data-holds"] : undefined,
         // A row that is no event keeps its order.
         at: m?.at ?? -i,
         kind: m ? "event" : "other",
@@ -436,7 +437,9 @@ export function GroupFrame({
   }, []);
   const whole = useContext(WholeRunContext);
   const discOf = useEndDiscOf();
-  const disc = isLast && discOf && <SpineEndDisc of={discOf} className="group-end" />;
+  // Held open, its members stand as the list's own rows and the last one ends
+  // the line.
+  const disc = isLast && discOf && (canClose || !open) && <SpineEndDisc of={discOf} className="group-end" />;
   const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
   const words = groupMenuWords(rows, groupRangeText(ends));
   const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);

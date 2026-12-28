@@ -10,12 +10,21 @@
 
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isPwnEvent } from "@/lib/shared/types/event-shape";
+import { isPwnEvent, type PwnContext } from "@/lib/shared/types/event-shape";
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
 import { simpleLoanFor } from "@/lib/pwn/asset-catalog";
 import { aprText, interestRateText, loanCost, minutesText, pwnLoanState } from "@/lib/pwn/economics";
 import { amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import { markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 
 export interface PwnPositionMarkdownArgs {
@@ -27,6 +36,10 @@ export interface PwnPositionMarkdownArgs {
   events: BaseActivityEvent[];
   /** The viewed wallet — names which side of the loan the snapshot is read from. */
   wallet?: string;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
+  /** Unix seconds the page stands at, where that is not now (a fixture). */
+  now?: number;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -60,16 +73,19 @@ function notLoaded(a: PwnAsset): string {
 }
 
 export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
-  const { view, events, wallet, generatedAt } = args;
+  const { view, wallet, page, generatedAt } = args;
+  const events = page?.rows ?? args.events;
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const creditSym = view.credit?.symbol ?? "credit token";
   const contract = simpleLoanFor(view.version);
   const lines: string[] = [];
 
-  const state = pwnLoanState(view);
+  const state = pwnLoanState(view, args.now);
   lines.push(`# PWN loan #${view.loanId} (${state === "unclaimed" ? "defaulted, not yet claimed" : view.status})`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `PWN is a peer-to-peer fixed-term loan protocol: the two parties set every term at origination and the ` +
       `${contract.name} contract records them on-chain (the LOANTerms struct this snapshot is read from). There is ` +
       `NO protocol oracle, NO health factor and NO liquidation — those surfaces don't exist in the protocol; a loan ` +
@@ -77,6 +93,8 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
       `the loan's own tokens; no USD is stated anywhere. Not financial advice.`,
   );
   lines.push("");
+
+  if (drawn) lines.push(...exportPageOverview(drawn));
 
   // ── The loan ──
   lines.push(`## Loan terms (fixed at origination)`);
@@ -103,28 +121,35 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
       );
     }
   }
-  if (view.credit) lines.push(`- **Credit advanced (principal):** ${assetText(view.credit)}`);
+  // A drawn overview states the principal, the total and its interest, rounded where they are long.
+  const said = (amount: number | null | undefined) =>
+    drawn != null && amount != null && statesAmount(drawn, { symbol: creditSym, amount });
+  if (view.credit && (view.credit.decimalsUnread || !said(view.credit.amount)))
+    lines.push(`- **Credit advanced (principal):** ${assetText(view.credit)}`);
   const cost = loanCost(view);
   const rate = cost?.rate ?? null;
   if (view.repayAmount != null) {
-    lines.push(
-      `- **${state === "unclaimed" ? "Owed at the deadline (fixed; no longer repayable, the deadline passed)" : "Repayment owed (fixed)"}:** ${view.credit?.decimalsUnread ? notLoaded(view.credit) : `${amt(view.repayAmount)} ${creditSym}`}`,
-    );
-    if (view.fixedInterest != null && view.fixedInterest > 0)
+    if (view.credit?.decimalsUnread || !said(view.repayAmount))
+      lines.push(
+        `- **${state === "unclaimed" ? "Owed at the deadline (fixed; no longer repayable, the deadline passed)" : "Repayment owed (fixed)"}:** ${view.credit?.decimalsUnread ? notLoaded(view.credit) : `${amt(view.repayAmount)} ${creditSym}`}`,
+      );
+    if (view.fixedInterest != null && view.fixedInterest > 0 && !said(view.fixedInterest))
       lines.push(
         `- **Fixed interest (repayment − principal):** ${amt(view.fixedInterest)} ${creditSym}${rate ? ` (${interestRateText(rate)})` : ""} — set when the loan was struck, it does not accrue`,
       );
   }
   if (view.accruingInterestApr != null && view.accruingInterestApr > 0) {
-    lines.push(
-      `- **Interest:** accrues ${aprText(view.accruingInterestApr)} on the principal, counted in whole minutes from origination (terms.accruingInterestAPR ${view.accruingInterestApr}, two decimals)`,
-    );
+    // The overview states the rate and what it runs on.
+    if (!drawn)
+      lines.push(
+        `- **Interest:** accrues ${aprText(view.accruingInterestApr)} on the principal, counted in whole minutes from origination (terms.accruingInterestAPR ${view.accruingInterestApr}, two decimals)`,
+      );
     if (cost?.accrual && !view.credit?.decimalsUnread) {
       const a = cost.accrual;
       lines.push(
-        cost.basis === "paid"
-          ? `- **Repaid:** ${amt(a.total)} ${creditSym} — principal + ${amt(a.interest)} ${creditSym} interest over ${minutesText(a.minutes)} (principal × APR × minutes ÷ 5,256,000,000, as the contract sums it)`
-          : `- **Owed at the deadline:** ${amt(a.total)} ${creditSym} — principal + ${amt(a.interest)} ${creditSym} interest over ${minutesText(a.minutes)} (principal × APR × minutes ÷ 5,256,000,000, as the contract sums it)`,
+        drawn
+          ? `- **Interest as the contract sums it:** ${amt(a.interest)} ${creditSym} over ${minutesText(a.minutes)} (principal × APR × minutes ÷ 5,256,000,000)`
+          : `- **${cost.basis === "paid" ? "Repaid" : "Owed at the deadline"}:** ${amt(a.total)} ${creditSym} — principal + ${amt(a.interest)} ${creditSym} interest over ${minutesText(a.minutes)} (principal × APR × minutes ÷ 5,256,000,000, as the contract sums it)`,
       );
     }
   }
@@ -145,11 +170,29 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
     lines.push(
       `- **Duration:** ${Number(view.dueValue).toLocaleString("en-US")} seconds from origination${view.createdAt != null ? `, to ${fmtUtc(view.createdAt + Number(view.dueValue))}` : ""}`,
     );
-  lines.push(`- **Status:** ${STATUS_LINE[state]}`);
+  // The overview states how the loan stands.
+  if (!drawn) lines.push(`- **Status:** ${STATUS_LINE[state]}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, creditSym, cost?.shape !== "accruing", args.history));
+  lines.push(
+    ...exportPageEvents(page),
+    ...timelineTable(events, creditSym, cost?.shape !== "accruing", args.history, page),
+  );
   return lines.join("\n");
+}
+
+/** Both sides of a default: the collateral the lender took, and what was owed for it. */
+function defaultSides(e: BaseActivityEvent, d: PwnContext, creditSym: string): string {
+  const nft = d.collateralCategory === "ERC721" || d.collateralCategory === "ERC1155";
+  const amount = Number(d.collateralAmount ?? 0);
+  const taken = !d.collateralSymbol
+    ? "collateral"
+    : nft && d.collateralId != null
+      ? `${amount > 1 ? `${amount}× ` : ""}${d.collateralSymbol} #${d.collateralId}`
+      : `${unreadToken(e, d.collateralAsset ?? d.collateralSymbol) ? NOT_LOADED_CELL : amt(amount)} ${d.collateralSymbol}`;
+  const owed = d.loanRepayAmount ?? d.accrued?.total;
+  const unread = unreadToken(e, d.creditAsset ?? d.creditSymbol);
+  return `${taken} taken by the lender${owed != null ? `, ${unread ? NOT_LOADED_CELL : amt(Number(owed))} ${d.creditSymbol ?? creditSym} left unpaid` : ""} — the loan expired unpaid`;
 }
 
 /** One human line per lifecycle event — what moved, in the loan's own tokens. */
@@ -178,7 +221,7 @@ function eventValue(e: BaseActivityEvent, creditSym: string): string {
           : "repaid";
     case "claimed":
       return d.defaulted
-        ? `collateral seized by the lender — the loan expired unpaid`
+        ? defaultSides(e, d, creditSym)
         : d.loanRepayAmount != null
           ? `${credit(d.loanRepayAmount)} ${d.creditSymbol ?? creditSym} collected by the lender`
           : d.accrued
@@ -200,9 +243,13 @@ function timelineTable(
   creditSym: string,
   fixedTotal: boolean,
   history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { title: "Lifecycle timeline" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, {
+    title: "Lifecycle timeline",
+    most: page?.most,
+  });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -213,7 +260,7 @@ function timelineTable(
   out.push(`|---|------|-------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${eventValue(e, creditSym)} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${eventValue(e, creditSym)} |${txTail(e)}`,
     );
   });
   out.push("");

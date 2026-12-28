@@ -35,7 +35,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
+import { CLOSED_GROUP, GROUP_FRAME, openGroup, readWaitingGroups } from "./lib/group-rows.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
@@ -123,8 +123,8 @@ for (const fx of FIXTURES) {
     // parent is the chip. A served timeline may hold the transfer rows in a
     // folder ("Sent ×4" on 0xfe28, two CoW swaps ten blocks apart), and a
     // folder header carries no chip. So wait for either, then open every
-    // closed folder the way a reader does, from its ⋮ or, beside a pane, its
-    // pill, one folder read each.
+    // closed folder the way a reader does, from its ⋮, one folder read each.
+    // Beside a pane the folders' events stand in the list, and are read there.
     await page.waitForFunction(
       (folderHeader) =>
         document.querySelector(folderHeader) ||
@@ -141,6 +141,7 @@ for (const fx of FIXTURES) {
       if (!(await openGroup(page, closed, { allMembers: "held" }))) break;
       await answered;
     }
+    if (drawsPane(fx.path)) await readWaitingGroups(page);
     await page.waitForFunction(
       () =>
         [...document.querySelectorAll("span.text-rb-500")].some((s) =>

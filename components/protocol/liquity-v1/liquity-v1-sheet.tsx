@@ -73,7 +73,7 @@ import {
 } from "@/lib/liquity-v1/event-figures";
 import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
-import { liquityV1EventPrice, liquityV1EventPriceExact } from "./liquity-v1-event-detail";
+import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { exactAbs, numberText } from "@/lib/utils/format";
 

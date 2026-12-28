@@ -202,9 +202,7 @@ const eventsOf = (name) => {
   }
 }
 {
-  const { liquityV1EventPriceExact: exactOf } = await import(
-    "@/components/protocol/liquity-v1/liquity-v1-event-detail"
-  );
+  const { liquityV1EventPriceExact: exactOf } = await import("@/lib/liquity-v1/event-price");
   const read = { priceUsd: 2641.6518652864827, priceExact: "2641.6518652864827144" };
   out.v1Read = {
     read: exactOf({}, read),

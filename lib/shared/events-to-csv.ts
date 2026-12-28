@@ -14,7 +14,6 @@
 
 import type {
   AaveV3Context,
-  AssetFlow,
   BaseActivityEvent,
   CompoundContext,
   CompoundV2Context,
@@ -31,6 +30,7 @@ import {
   isMapleEvent,
   isSparkEvent,
 } from "./types/event-shape";
+import { eventMoves } from "./event-moves";
 import type { QueuedExportProtocol } from "./queued-export";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
 import { toPlainDecimal } from "@/lib/utils/format";
@@ -62,33 +62,35 @@ export function isoDate(ts: number): string {
 /** Flatten an event's token movements into one cell. Leading the entry with the
  *  symbol (a letter) rather than the +/- sign keeps spreadsheets from parsing
  *  the cell as a formula. */
-function summarizeFlows(flows: AssetFlow[] | undefined): string {
-  if (!flows || flows.length === 0) return "";
-  return flows
-    .map((f) => {
-      if (f.decimalsUnread) return `${f.tokenSymbol} ${NOT_LOADED_CELL}`;
-      const sign = f.direction === "in" ? "+" : "-";
-      const usd = f.valueUsd != null ? ` ($${f.valueUsd.toFixed(2)})` : "";
-      return `${f.tokenSymbol} ${sign}${f.amountFormatted}${usd}`;
+function movesCell(e: BaseActivityEvent): string {
+  return eventMoves(e)
+    .map((m) => {
+      if (m.unread) return `${m.symbol} ${NOT_LOADED_CELL}`;
+      const usd = m.valueUsd != null ? ` ($${m.valueUsd.toFixed(2)})` : "";
+      return `${m.symbol} ${m.sign ?? ""}${m.amount}${m.as ? ` ${m.as}` : ""}${usd}`;
     })
     .join("; ");
 }
 
-// The side a "+" in Token Flows is counted from, by the protocol of the rows.
-// Compound V3, Liquity V2 and its forks have none: there a "+" is also
-// collateral an absorb, a liquidation or a redemption took.
+// The side a "+" in Token Flows is counted from, by the protocol of the rows. An
+// amount a liquidation or a redemption took has no sign (event-moves.ts).
 const WALLET_SIDE = "Token Flows (+ to the wallet)";
 const POSITION_SIDE = "Token Flows (+ into the position)";
 const FLOWS_HEAD: Record<string, string | undefined> = {
   "aave-v3": WALLET_SIDE,
   "aave-v4": WALLET_SIDE,
   spark: WALLET_SIDE,
+  compound: WALLET_SIDE,
   "compound-v2": WALLET_SIDE,
   moonwell: WALLET_SIDE,
   maple: WALLET_SIDE,
   fluid: WALLET_SIDE,
   llamalend: WALLET_SIDE,
   "liquity-v1": WALLET_SIDE,
+  "liquity-v2-troves": WALLET_SIDE,
+  ebisu: WALLET_SIDE,
+  asymmetry: WALLET_SIDE,
+  basedollar: WALLET_SIDE,
   pwn: WALLET_SIDE,
   morpho: POSITION_SIDE,
   makerdao: POSITION_SIDE,
@@ -105,7 +107,7 @@ const CORE_COLUMNS: Column[] = [
   { header: "Block", get: (e) => e.blockNumber },
   { header: "Action", get: (e) => exportActionLabel(e) },
   { header: "Wallet", get: (e) => e.wallet },
-  { header: FLOWS_PLAIN, get: (e) => summarizeFlows(e.flows) },
+  { header: FLOWS_PLAIN, get: movesCell },
   { header: "Gas (ETH)", get: (e) => e.gas?.gasCostEth ?? "" },
   { header: "Gas (USD)", get: (e) => e.gas?.gasCostUsd ?? "" },
   { header: "Tx Hash", get: (e) => e.txHash },
@@ -221,25 +223,9 @@ function col<D>(
   };
 }
 
-/** Aave V3's liquidation row carries no flows (the page reads the two legs from
- *  its context), so its Token Flows cell is written from them here: the
- *  collateral seized and the debt covered, both leaving the position. */
-function aaveV3Flows(e: BaseActivityEvent): string {
-  if (!isAaveV3Event(e) || e.context.data.eventType !== "liquidation") return summarizeFlows(e.flows);
-  const d = e.context.data;
-  const legs: string[] = [];
-  const leg = (symbol: string, token: string | undefined, amount: string) =>
-    unreadToken(e, token ?? symbol) ? `${symbol} ${NOT_LOADED_CELL}` : `${symbol} -${amount}`;
-  if (d.collateralSymbol && d.liquidatedCollateralAmount)
-    legs.push(leg(d.collateralSymbol, d.collateralAsset, d.liquidatedCollateralAmount));
-  if (d.reserveSymbol && d.debtToCover) legs.push(leg(d.reserveSymbol, d.reserve, d.debtToCover));
-  return legs.join("; ");
-}
-
 const HEAD: Column[] = CORE_COLUMNS.filter((c) => ["Date (UTC)", "Block", "Action", "Wallet"].includes(c.header));
 const TAIL: Column[] = CORE_COLUMNS.filter((c) => ["Tx Hash", "Etherscan"].includes(c.header));
-const FLOWS: Column = { header: FLOWS_PLAIN, get: (e) => summarizeFlows(e.flows) };
-const WALLET_FLOWS: Column = { ...FLOWS, header: WALLET_SIDE };
+const WALLET_FLOWS: Column = { header: WALLET_SIDE, get: movesCell };
 
 // Aave V3 and SparkLend balance cells hold what the aToken / variable debt
 // token held (`balanceBasis: "chain"`, decision 0033). A row the server sent
@@ -255,7 +241,7 @@ const v3Collateral = (d: AaveV3Context) => d.collateralAsset ?? d.collateralSymb
 const v3Supply = (d: AaveV3Context) => (d.eventType === "liquidation" ? v3Collateral(d) : v3Reserve(d));
 
 const AAVE_V3_FAMILY: Column[] = [
-  { header: WALLET_SIDE, get: aaveV3Flows },
+  { header: WALLET_SIDE, get: movesCell },
   col<AaveV3Context>(isAaveV3Event, "Reserve", (d) => d.reserveSymbol),
   col<AaveV3Context>(isAaveV3Event, "Amount", (d) => d.amount, v3Reserve),
   col<AaveV3Context>(isAaveV3Event, "Price (USD)", (d) => d.price?.usd),
@@ -317,8 +303,8 @@ const MAPLE_FAMILY: Column[] = [
   WALLET_FLOWS,
   col<MapleContext>(isMapleEvent, "Pool", (d) => d.poolSymbol),
   col<MapleContext>(isMapleEvent, "Asset", (d) => d.assetSymbol),
-  col<MapleContext>(isMapleEvent, "Assets", (d) => d.assetsDelta),
-  col<MapleContext>(isMapleEvent, "Shares", (d) => d.sharesDelta),
+  col<MapleContext>(isMapleEvent, "Assets (+ deposited, - withdrawn)", (d) => d.assetsDelta),
+  col<MapleContext>(isMapleEvent, "Shares (change to the wallet's balance)", (d) => d.sharesDelta),
   col<MapleContext>(isMapleEvent, "Shares Before", (d) => d.sharesBefore),
   col<MapleContext>(isMapleEvent, "Shares After", (d) => d.sharesAfter),
   col<MapleContext>(isMapleEvent, "Escrowed Shares Before", (d) => d.escrowBefore),
@@ -330,12 +316,12 @@ const MAPLE_FAMILY: Column[] = [
 // Comet's rows carry a USD figure on the absorb legs only (the event's own
 // usdValue); the balances they carry are the ones after the event.
 const COMPOUND_V3_FAMILY: Column[] = [
-  FLOWS,
+  WALLET_FLOWS,
   col<CompoundContext>(isCompoundEvent, "Market", (d) => d.marketLabel),
   col<CompoundContext>(isCompoundEvent, "Asset", (d) => d.assetSymbol),
   col<CompoundContext>(
     isCompoundEvent,
-    "Amount",
+    "Amount (change to the base or collateral balance)",
     (d) => d.assetsDelta,
     (d) => d.assetSymbol,
   ),
@@ -350,6 +336,10 @@ const COMPOUND_V3_FAMILY: Column[] = [
   ),
 ];
 
+// A signed amount's heading says what its sign means (ui-jobs 1280). The two
+// Compounds differ on debt: V3's base balance goes below zero, so a borrow is a
+// "-"; V2 keeps the debt apart, so a borrow is a "+".
+
 // Compound V2's rows carry prices on liquidations only, in USD after the
 // oracle migration (block 10,678,764) and in ETH before it; the USD columns
 // are filled only where the numeraire is USD.
@@ -361,8 +351,8 @@ const v2UsdLiq = (e: BaseActivityEvent, leg: "seizedValue" | "clearedValue"): st
 const COMPOUND_V2_FAMILY: Column[] = [
   WALLET_FLOWS,
   col<CompoundV2Context>(isCompoundV2Event, "Market", (d) => d.marketSymbol),
-  col<CompoundV2Context>(isCompoundV2Event, "Amount", (d) => d.assetsDelta),
-  col<CompoundV2Context>(isCompoundV2Event, "cTokens", (d) => d.cTokensDelta),
+  col<CompoundV2Context>(isCompoundV2Event, "Amount (change to the supply or the debt)", (d) => d.assetsDelta),
+  col<CompoundV2Context>(isCompoundV2Event, "cTokens (change to the balance)", (d) => d.cTokensDelta),
   col<CompoundV2Context>(isCompoundV2Event, "Supply Before", (d) => d.supplyBefore),
   col<CompoundV2Context>(isCompoundV2Event, "Supply After", (d) => d.supplyAfter),
   col<CompoundV2Context>(isCompoundV2Event, "Interest Since Previous", (d) => d.interestSincePrevious),

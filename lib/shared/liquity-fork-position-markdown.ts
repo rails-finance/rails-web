@@ -12,9 +12,18 @@ import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
-import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
+import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -51,6 +60,7 @@ interface LiquityForkEventContextLike {
   collBefore: string;
   debtBefore: string;
   interestRate?: string;
+  liquidation?: { collSurplus: string };
 }
 
 export interface LiquityForkTroveMarkdownArgs {
@@ -72,15 +82,86 @@ export interface LiquityForkTroveMarkdownArgs {
   /** The branch's shutdown (ui-jobs 612): stated under Status, and the lines on
    *  liquidation, the queue and the branch ratio go. */
   shutdown?: BranchShutdownState | null;
+  /** What the page says and holds at the press of the copy; absent on Basedollar's. */
+  page?: ExportPage;
 }
 
 const pct = (f: number, d = 1) => `${num(f * 100, d)}%`;
+
+type Live = LiquityForkTroveChainResponse;
+
+/** What of the live debt is interest, and what came from liquidated neighbours; empty where there is none. */
+const interestPart = (live: Live, view: LiquityForkTroveViewLike, debtSymbol: string): string[] =>
+  live.accruedInterest > 0.01
+    ? [
+        `**${amt(live.accruedInterest)} ${debtSymbol}** is interest accrued at ${view.isBatched ? "its batch's" : "the trove's"} ${num(live.annualInterestRatePct, 2)}% annual rate`,
+      ]
+    : [];
+const redistPart = (live: Live, coll: string, debtSymbol: string): string[] =>
+  live.redistDebtGain > 0.01 || live.redistCollGain > 0
+    ? [
+        `${amt(live.redistCollGain)} ${coll} / ${amt(live.redistDebtGain)} ${debtSymbol}, pending until the Trove's next event`,
+      ]
+    : [];
+
+const priceLine = (live: Live, coll: string): string[] =>
+  live.priceUsd == null
+    ? []
+    : [
+        `- **${coll} price:** ${usd(live.priceUsd)}, the branch's PriceFeed${live.priceStale ? " (lastGoodPrice; the live fetch failed on this read; it lags between user operations)" : " (fetchPrice simulated at head)"}`,
+      ];
+
+/** The branch's figures; on a shut-down branch, its pool alone. */
+function branchLine(live: Live, shut: boolean, coll: string, debtSymbol: string, ltv: boolean): string[] {
+  if (shut) return live.branchColl != null ? [`- **Pool now:** holds ${amt(live.branchColl)} ${coll}`] : [];
+  if (live.branchTcr != null)
+    return [
+      ltv
+        ? `- **Branch:** Total Collateral Ratio (TCR) ${pct(live.branchTcr, 0)} (${amt(live.branchDebt ?? 0)} ${debtSymbol} total debt); new borrowing gates below the ${pct(live.ccr, 0)} Critical Collateral Ratio (CCR), shutdown possible below ${pct(live.scr, 0)}`
+        : `- **Branch:** ${pct(live.branchTcr, 0)} collateralised overall (${amt(live.branchDebt ?? 0)} ${debtSymbol} total debt); new borrowing gates below ${pct(live.ccr, 0)} (CCR), shutdown possible below ${pct(live.scr, 0)} (SCR)`,
+    ];
+  return live.branchDebt != null && live.branchDebt < 1
+    ? [
+        `- **Branch:** carries no ${debtSymbol} debt at present, so it has no ${ltv ? "TCR" : "branch-level collateral ratio"} to state`,
+      ]
+    : [];
+}
+
+/** What an open Trove's overview does not state of the live read. */
+function besideOverview(
+  live: Live,
+  view: LiquityForkTroveViewLike,
+  shut: BranchShutdownState | null,
+  debtSymbol: string,
+  t: ReturnType<typeof liquityFamilyTerms>,
+): string[] {
+  const coll = view.collateralType;
+  return [
+    `## Live read (at block ${live.blockNumber})`,
+    "",
+    `- **Collateral, to more places:** ${amt(live.entireColl)} ${coll}`,
+    ...interestPart(live, view, debtSymbol).map((said) => `- **Within the debt:** ${said}`),
+    ...redistPart(live, coll, debtSymbol).map((said) => `- **Included from liquidated neighbours:** ${said}`),
+    ...priceLine(live, coll),
+    ...(!shut || liquidatesAfterShutdown(shut)
+      ? [
+          t.ltv
+            ? `- **The branch's Max LTV:** ${fmtLtv(100 / live.mcr, 2)} (1 ÷ its ${pct(live.mcr, 0)} MCR)`
+            : `- **The branch's ${t.limitText}:** ${pct(live.mcr, 0)}`,
+        ]
+      : []),
+    ...branchLine(live, shut != null, coll, debtSymbol, t.ltv),
+    "",
+  ];
+}
 
 export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): string {
   const { protocolLabel, debtSymbol, view, chain, events, generatedAt } = args;
   const live = chain && !chain.chainStale ? chain : null;
   const coll = view.collateralType;
   const shut = view.status === "open" ? (args.shutdown ?? null) : null;
+  const drawn = drawsOverview(args.page) ? args.page : null;
+  const head = exportPageHead(args.page, args.history);
   const lines: string[] = [];
   // The deployment's documented terms (decision 0065).
   const t = liquityFamilyTerms(protocolLabel);
@@ -88,7 +169,7 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
   lines.push(`# ${protocolLabel} Trove (${coll} branch)`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `Balances are the replayed TroveUpdated events upgraded to the branch contracts' live reads where taken ` +
       `(getLatestTroveData: entire debt/coll incl. accrued interest and pending redistribution; redemptions can ` +
       `shrink these between events), USD is the branch's PriceFeed (the price it liquidates and redeems with), ` +
@@ -118,7 +199,10 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
   if (view.isBatched) lines.push(`- **Interest batch:** managed by a ${t.delegate} (debt derived from batch shares)`);
   lines.push("");
 
-  if (view.status !== "open") {
+  if (drawn) {
+    lines.push(...exportPageOverview(drawn));
+    if (view.status === "open" && live) lines.push(...besideOverview(live, view, shut, debtSymbol, t));
+  } else if (view.status !== "open") {
     // Terminal: the life ended at 0/0, so the snapshot states the OUTCOME
     // (the ending mechanism is exact on these forks: closed = the owner's
     // closeTrove, liquidated = the seizure — redemption cannot close a
@@ -157,14 +241,12 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
       lines.push(
         `- **Debt:** ${amt(live.entireDebt)} ${debtSymbol} (${usd(live.entireDebt)} at the $1 redemption face; live entire debt)`,
       );
-      if (live.accruedInterest > 0.01)
-        lines.push(
-          `  - of which **${amt(live.accruedInterest)} ${debtSymbol}** is interest accrued at ${view.isBatched ? "its batch's" : "the trove's"} ${num(live.annualInterestRatePct, 2)}% annual rate`,
-        );
-      if (live.redistDebtGain > 0.01 || live.redistCollGain > 0)
-        lines.push(
-          `  - includes redistribution from liquidated neighbours: ${amt(live.redistCollGain)} ${coll} / ${amt(live.redistDebtGain)} ${debtSymbol}, pending until the Trove's next event`,
-        );
+      lines.push(
+        ...interestPart(live, view, debtSymbol).map((said) => `  - of which ${said}`),
+        ...redistPart(live, coll, debtSymbol).map(
+          (said) => `  - includes redistribution from liquidated neighbours: ${said}`,
+        ),
+      );
       // A batch member accrues at the manager's rate and cannot adjust it
       // per-trove (the entrypoint reverts on batch members) — "user-set,
       // adjustable any time" is only true of an unbatched trove.
@@ -180,10 +262,7 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
       lines.push("");
       lines.push(shut ? `## Live read (at block ${live.blockNumber})` : `## Live risk (at block ${live.blockNumber})`);
       lines.push("");
-      if (live.priceUsd != null)
-        lines.push(
-          `- **${coll} price:** ${usd(live.priceUsd)}, the branch's PriceFeed${live.priceStale ? " (lastGoodPrice; the live fetch failed on this read; it lags between user operations)" : " (fetchPrice simulated at head)"}`,
-        );
+      lines.push(...priceLine(live, coll));
       const canLiquidate = !shut || liquidatesAfterShutdown(shut);
       if (live.icr != null && canLiquidate)
         lines.push(
@@ -217,19 +296,7 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
       } else if (live.status === "active" && live.entireDebt > 0) {
         lines.push("- **Redemption queue (this branch):** not read");
       }
-      if (shut) {
-        // The branch's figures: the pool beside the Trove's own.
-        if (live.branchColl != null) lines.push(`- **Pool now:** holds ${amt(live.branchColl)} ${coll}`);
-      } else if (live.branchTcr != null)
-        lines.push(
-          t.ltv
-            ? `- **Branch:** Total Collateral Ratio (TCR) ${pct(live.branchTcr, 0)} (${amt(live.branchDebt ?? 0)} ${debtSymbol} total debt); new borrowing gates below the ${pct(live.ccr, 0)} Critical Collateral Ratio (CCR), shutdown possible below ${pct(live.scr, 0)}`
-            : `- **Branch:** ${pct(live.branchTcr, 0)} collateralised overall (${amt(live.branchDebt ?? 0)} ${debtSymbol} total debt); new borrowing gates below ${pct(live.ccr, 0)} (CCR), shutdown possible below ${pct(live.scr, 0)} (SCR)`,
-        );
-      else if (live.branchDebt != null && live.branchDebt < 1)
-        lines.push(
-          `- **Branch:** carries no ${debtSymbol} debt at present, so it has no ${t.ltv ? "TCR" : "branch-level collateral ratio"} to state`,
-        );
+      lines.push(...branchLine(live, shut != null, coll, debtSymbol, t.ltv));
       lines.push("");
     } else {
       // Index-only fallback: the replayed figures, basis stated.
@@ -250,15 +317,16 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
 
   // ── Lifetime ──
   const opened = markdownFirstTimestamp(events, args.history);
-  const last = events[events.length - 1]?.timestamp;
+  const last = (args.page?.rows ?? events).at(-1)?.timestamp;
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  const eventTotal = markdownTotalEvents(events, args.history);
+  const eventTotal = markdownTotalEvents(args.page?.rows ?? events, args.history);
   if (eventTotal != null) lines.push(`- **Events:** ${eventTotal.toLocaleString("en-US")}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, debtSymbol, args.history));
+  lines.push(...exportPageEvents(args.page));
+  lines.push(...timelineTable(events, debtSymbol, args.history, args.page));
   return lines.join("\n");
 }
 
@@ -266,9 +334,12 @@ function timelineTable(
   events: (BaseActivityEvent & { context: { data: LiquityForkEventContextLike } })[],
   debtSymbol: string,
   history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice<BaseActivityEvent>(page?.rows ?? events, history, {
+    most: page?.most,
+  });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -278,15 +349,27 @@ function timelineTable(
   out.push(`| # | Date | Action | Collateral Δ | ${debtSymbol} Δ | Debt after |${txHead()}`);
   out.push(`|---|------|--------|--------------|-----------------|------------|${txRule()}`);
   rows.forEach((e, i) => {
-    const d = e.context.data;
+    const at = eventNumber(page, e, firstIndex + i);
+    // The claim of a liquidation's surplus moves nothing in the Trove.
+    if (isCollSurplusClaimEvent(e)) {
+      out.push(
+        `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, claimMarkdownLabel(e.context.data))} | — | — | — |${txTail(e)}`,
+      );
+      return;
+    }
+    const d = (e as (typeof events)[number]).context.data;
     // The fork verbs, prettified: adjustTroveInterestRate → "Adjust trove interest rate".
     const label = (d.eventType[0].toUpperCase() + d.eventType.slice(1)).replace(/([A-Z])/g, " $1").trim();
     const sign = (v: string) => {
       const n = Number(v) || 0;
       return n === 0 ? "—" : `${n > 0 ? "+" : "−"}${amt(Math.abs(n))}`;
     };
+    // A liquidation names both sides, and what of the collateral stayed the owner's.
+    const struck = page != null && d.eventType === "liquidate";
+    const left = struck ? Number(d.liquidation?.collSurplus) || 0 : 0;
+    const taken = !struck ? "" : left > 0 ? ` left the Trove, ${amt(left)} of it the owner's to claim` : " taken";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${sign(d.collDelta)} ${d.collateralSymbol} | ${sign(d.debtDelta)} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
+      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${sign(d.collDelta)} ${d.collateralSymbol}${taken} | ${sign(d.debtDelta)}${struck ? " cleared" : ""} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
     );
   });
   out.push("");

@@ -14,8 +14,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // COMPOSED label — getEventActionKey keys a frob by "Open Vault" / "Deposit &
 // Generate" / …, derived per event from the dink/dart signs. rails-server
 // sub-keys frob rows by the same index facts in Maker's own verbs (`frob:lock`
-// = collateral in, `frob:draw` = debt up — the DssProxyActions names), and the
-// table below maps them 1:1 onto the client's labels, the vault's ilk deciding
+// = collateral in, `frob:draw` = debt up — the DssProxyActions names), and
+// lib/makerdao/action-names.ts maps them 1:1 onto the client's labels, the vault's ilk deciding
 // DAI vs USDS for the two single-sided debt labels. Non-frob actions arrive as
 // the raw action and map onto the label the transform gives them; `grab` alone
 // keys as itself (the client keys a grab "grab", not its label).

@@ -27,6 +27,8 @@ const old = sample.timeline.events as unknown as BaseActivityEvent[];
 const like = old.find((e) => e.actionType === "transfer_out")!;
 const hex = (n: number, len: number) => n.toString(16).padStart(len, "0");
 
+/** Set, the group's newest member is a borrow. */
+let oddTop = 0;
 /** Set, the group's members stand before every other event. */
 let atFoot = 0;
 /** Member `k` (1 the oldest), twelve an hour after the sample's last event. */
@@ -36,7 +38,7 @@ function member(k: number): BaseActivityEvent {
     : old[old.length - 1];
   const txHash = `0x${hex(k, 64)}`;
   return {
-    ...like,
+    ...(k === oddTop ? old.find((e) => e.actionType === "borrow")! : like),
     id: `transfer_out:0xb3973d459df38ae57797811f2a1fd061da1bc123:${txHash}:1`,
     txHash,
     blockNumber: last.blockNumber + k * 25,
@@ -73,7 +75,12 @@ function folderOf(members: BaseActivityEvent[]): ServedFolder {
         decimals: like.flows[0].tokenDecimals,
       },
     ],
-    counts: [{ key: "transfer_out", count: members.length }],
+    counts: oddTop
+      ? [
+          { key: "transfer_out", count: members.length - 1 },
+          { key: "borrow", count: 1 },
+        ]
+      : [{ key: "transfer_out", count: members.length }],
     other: 0,
     stateBefore: { [`supply:${like.flows[0].token.toLowerCase()}`]: ENDS.before },
     stateAfter: { [`supply:${like.flows[0].token.toLowerCase()}`]: ENDS.after },
@@ -156,6 +163,40 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     }
     return asked;
   },
+  /** Three groups asked for at once, the second left before its turn and asked
+   *  for again: the order they were read in, and the most read at one time. */
+  async turns() {
+    const asked: string[] = [];
+    let out = 0;
+    let most = 0;
+    const answers: (() => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const folders = ["a", "b", "c"].map((id) => ({ ...folderOf([member(1), member(2)]), responseId: id as never }));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = async ({ folder }: { folder?: string }) => {
+      asked.push(folder!);
+      most = Math.max(most, ++out);
+      await new Promise<void>((go) => answers.push(go));
+      out--;
+      return { events: [], folder: folders[0] } as never;
+    };
+    flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip: "t", children: h(Row) } as never)));
+    const wait = () => new Promise((r) => setTimeout(r, 50));
+    let near = true;
+    folders.forEach((f, i) => api!.open(f, i === 1 ? () => near : () => true));
+    near = false;
+    await wait();
+    answers.shift()?.();
+    await wait();
+    near = true;
+    api!.open(folders[1], () => near);
+    answers.shift()?.();
+    await wait();
+    answers.shift()?.();
+    root.unmount();
+    return { asked, most };
+  },
   /** The page's pane, whose steps and jumps its strip and buttons take. */
   pane: () => above((p) => typeof p.value?.seek === "function", "[data-pane-list]").value,
   sync: (on: boolean) =>
@@ -163,16 +204,25 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       "syncTimeline",
       on,
     ),
+  /** Display's "Group like events". */
+  group: (on: boolean) =>
+    flushSync(() =>
+      (above((p) => typeof p.value?.setRowStamp === "function").value!.set as (k: string, v: boolean) => void)(
+        "groupEvents",
+        on,
+      ),
+    ),
   /** Hides or shows one kind of event, as the toolbar's filter does. */
   filter: (action: string) =>
     above((p) => typeof p.tl?.toggleHiddenAction === "function").tl!.toggleHiddenAction(action),
-  mount(count: number, paged: boolean, query = "", foot = false, loose = false) {
+  mount(count: number, paged: boolean, query = "", foot = false, loose = false, odd = false) {
     const t = (
       window as unknown as {
         t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean; held: (() => void)[] };
       }
     ).t;
     atFoot = foot ? count : 0;
+    oddTop = odd ? count : 0;
     const members = Array.from({ length: count }, (_, i) => member(i + 1));
     const folder = folderOf(members);
     const first = folder.ordinalFirst;

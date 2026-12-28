@@ -21,7 +21,7 @@
 //   LIQ_FIXTURE=/ethereum/morpho/<position> …           (another liquidated one)
 
 import { chromium } from "./lib/browser.mjs";
-import { standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { standsPane } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
 
 const FIXTURE =
@@ -40,8 +40,7 @@ const check = (name, ok, detail = "") => {
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
-// Beside a pane a grouped run is one row: each event is read as its own.
-await ungroupBesidePane(context);
+// The page as it opens: a group is one row beside the pane, and is read as a row.
 const page = await context.newPage();
 async function open(fixture) {
   await page.goto(`${BASE}${fixture}`, { waitUntil: "domcontentloaded", timeout: 180_000 });

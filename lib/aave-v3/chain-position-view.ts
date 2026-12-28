@@ -27,6 +27,7 @@
 // never guessed.
 
 import type { AaveV3PositionView, AaveV3ReserveAmount } from "@/components/protocol/aave-v3/aave-v3-position-card";
+import { indexLag, viewWithoutRead, type IndexLag } from "@/lib/aave-family/index-lag";
 import { scaleV3ChainBalance, type AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import type { ChainTimelineResponse } from "@/lib/api/fetch-chain-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -159,7 +160,7 @@ export function v3ViewFromChain(
 export function v3ViewWithLiveRead(
   view: AaveV3PositionView,
   chain: AaveV3PositionChainResponse,
-  lag: V3IndexLag | null = null,
+  lag: IndexLag | null = null,
 ): AaveV3PositionView {
   const indexBehind = lag != null;
   const live: AaveV3PositionView = {
@@ -187,37 +188,12 @@ export function v3ViewWithLiveRead(
   };
 }
 
-/** Where the event tail runs past the index row (ui-jobs 806). */
-export interface V3IndexLag {
-  /** The row's block: the newest event the index's balances stand at. */
-  indexBlock: number;
-  /** The newest event the tail holds, folders included. */
-  tailBlock: number;
-  /** A liquidation in the tail after `indexBlock`. */
-  liquidatedSince: boolean;
-}
-
 /** The tail's lead over the index row; null where the tail holds nothing after it. */
-export function v3IndexLag(
+export const v3IndexLag = (
   view: AaveV3PositionView | null,
   events: BaseActivityEvent[],
-  folders: readonly { lastBlock: number; kind: string }[] | null | undefined,
-): V3IndexLag | null {
-  const indexBlock = view?.indexBlock;
-  if (indexBlock == null) return null;
-  let tailBlock = 0;
-  let liquidatedSince = false;
-  for (const e of events) {
-    if (!isAaveV3Event(e)) continue;
-    tailBlock = Math.max(tailBlock, e.blockNumber);
-    if (e.blockNumber > indexBlock && e.context.data.eventType === "liquidation") liquidatedSince = true;
-  }
-  for (const f of folders ?? []) {
-    tailBlock = Math.max(tailBlock, f.lastBlock);
-    if (f.lastBlock > indexBlock && f.kind === "liquidation") liquidatedSince = true;
-  }
-  return tailBlock > indexBlock ? { indexBlock, tailBlock, liquidatedSince } : null;
-}
+  folders: Parameters<typeof indexLag>[2],
+): IndexLag | null => indexLag(view?.indexBlock, events.filter(isAaveV3Event), folders);
 
 /** The position page's view (Ethereum): the live read merged over the index
  *  row; with the tail ahead of the row, the balances held back until the read
@@ -227,11 +203,8 @@ export function v3PageView(
   view: AaveV3PositionView | null,
   chain: AaveV3PositionChainResponse | null,
   chainSettled: boolean,
-  lag: V3IndexLag | null,
+  lag: IndexLag | null,
 ): AaveV3PositionView | null {
   if (!view) return null;
-  if (chain) return v3ViewWithLiveRead(view, chain, lag);
-  if (!lag) return view;
-  if (!chainSettled) return { ...view, status: "open", supplies: [], borrows: [], figuresHeld: true };
-  return { ...view, indexTrails: { indexBlock: lag.indexBlock, tailBlock: lag.tailBlock } };
+  return chain ? v3ViewWithLiveRead(view, chain, lag) : viewWithoutRead(view, chainSettled, lag);
 }

@@ -389,9 +389,12 @@ export function mapleSinceLastWaits(
 }
 
 /** "the group of 1,561 events", "the 2 groups of over 500 events": what a
- *  waiting figure asks the reader to open. */
+ *  waiting figure asks the reader to load. */
 export function waitedGroups(folders: readonly ServedFolder[]): string {
   return folders.length === 1
     ? `the group of ${folders[0].count.toLocaleString("en-US")} events`
     : `the ${folders.length} groups of over ${MAPLE_READ_MOST} events`;
 }
+/** How a waiting figure's group is loaded, beside a pane. */
+export const LOAD_GROUP_WAY =
+  'To load it, turn off "Group like events" in the timeline settings and press Load under the group.';

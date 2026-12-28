@@ -21,7 +21,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 import { reachRow } from "./lib/reach-row.mjs";
 
@@ -188,7 +188,7 @@ async function showAll(page) {
 }
 
 /** The event's figures: its body in the pane's Figures tab once its row is
- *  brought into the list (its group opened, the older rows read) and selected, the pane stating its number. Null
+ *  brought into the list (its group and the older rows read) and selected, the pane stating its number. Null
  *  where the pane never drew it. */
 async function openEvent(proto, page, { num, id }) {
   const drawn =
@@ -299,6 +299,8 @@ const pageErrors = [];
 async function openTimeline(proto, wallet) {
   const page = await browser.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${proto}/${wallet}: ${e}`));
+  // An event in a group has a row to select only with grouping off.
+  await ungroupBesidePane(page);
   await page.goto(`${BASE}/ethereum/${proto}/${wallet}`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await page
     .getByText(/^\d+ events?$/)

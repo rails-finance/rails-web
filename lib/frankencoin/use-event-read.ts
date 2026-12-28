@@ -194,6 +194,19 @@ export function useFrankencoinEventRead(
   return { read: v && !v.shared ? v : null, pending: false };
 }
 
+/** One event's receipt read where it is in, as the hook answers it; `pending`
+ *  where it is not, and nothing asks for it. */
+export function heldFrankencoinEventRead(
+  ctx: FrankencoinContext,
+  txHash?: string,
+  eventId?: string,
+): FrankencoinEventReadState {
+  const url = frankencoinEventReadUrl(ctx, txHash, eventId);
+  if (!url) return { read: null, pending: false };
+  const v = fixtureRead(url)?.read ?? held.get(url) ?? null;
+  return { read: v && !v.shared ? v : null, pending: v == null };
+}
+
 /** Start every read the timeline's cards will ask for, so
  *  the figures are in place when a card opens. At most `cap` of them, newest
  *  first. */
@@ -287,6 +300,16 @@ export function frankencoinZchfSplit(
     reserveReturned: back + (n(read.burnedFromReserve) ?? 0),
   };
 }
+
+/** The split of an event's debt change. */
+export const frankencoinEventSplit = (
+  ctx: FrankencoinContext,
+  read: FrankencoinEventRead | null,
+): FrankencoinZchfSplit | null => {
+  const n = (s: string) => (Number.isFinite(Number(s)) ? Number(s) : 0);
+  const moved = ctx.minted != null && ctx.mintedBefore != null ? n(ctx.minted) - n(ctx.mintedBefore) : 0;
+  return frankencoinZchfSplit(read, moved, ctx.hub);
+};
 
 type FrankEvent = BaseActivityEvent & { context: { protocol: "frankencoin"; data: FrankencoinContext } };
 

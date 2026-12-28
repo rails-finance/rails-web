@@ -13,6 +13,16 @@
 
 import { lifBonusText, lifText, morphoApy } from "@/lib/morpho/terms";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import type { MorphoPositionView } from "@/components/protocol/morpho/morpho-position-card";
@@ -34,6 +44,8 @@ export interface MorphoPositionMarkdownArgs {
   /** The card view the page renders — the live-upgraded one when the chain
    *  lane agreed with the index on borrow shares. */
   view: MorphoPositionView;
+  /** The same view with its peaks over the whole history, where the page's are the last life's. */
+  whole?: MorphoPositionView | null;
   /** The live chain lane (slots at head, oracle, IRM); null while it streams
    *  in or when the read failed. */
   chain: MorphoChainPositionResponse | null;
@@ -45,15 +57,15 @@ export interface MorphoPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy; Base's and Arbitrum's pages give none. */
+  page?: ExportPage;
 }
 
-export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): string {
-  const { view, chain, events, generatedAt } = args;
-  const lines: string[] = [];
+/** A figure in each token; a token whose decimals did not load has no known
+ *  scale, so its figures name the token and its address and state no amount. */
+function figuresOf(view: MorphoPositionView, chain: MorphoChainPositionResponse | null) {
   const loan = view.loanSymbol;
   const coll = view.collateralSymbol ?? chain?.collateralSymbol ?? "collateral";
-  // A token whose decimals did not load has no known scale: its figures name
-  // the token and its address and state no amount, as the card does.
   const notLoaded = (symbol: string, address: string | undefined) =>
     `not loaded ${symbol} (the chain didn't answer for this token's decimals${address ? `, ${address}` : ""})`;
   const collFigure = (value: number) =>
@@ -61,34 +73,32 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
   const loanFigure = (value: number) =>
     view.loanDecimalsUnread ? notLoaded(loan, view.loanToken) : `${amt(value)} ${loan}`;
   const scaled = !view.loanDecimalsUnread && !view.collateralDecimalsUnread;
+  return { loan, coll, notLoaded, collFigure, loanFigure, scaled };
+}
 
-  lines.push(`# Morpho Blue position — ${view.marketLabel}`);
-  lines.push("");
-  lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
-      `All values are in the market's loan asset (${loan}), because a Morpho oracle ` +
-      `quotes collateral in loan-asset terms; no dollar figure is stated. ` +
-      `Balances are the position's contract slots; the health arithmetic replicates Morpho's ` +
-      `internal _isHealthy (the contract exposes no public verdict getter). ` +
-      `Everything drifts as the market and position change. Not financial advice.`,
+function oracleLine(chain: MorphoChainPositionResponse, coll: string, loan: string): string {
+  const age = oracleAge(chain);
+  const feeds = chain.oracleFeeds?.map((f) => f.description ?? f.address).join(", ");
+  return (
+    `- **Oracle price:** 1 ${coll} = ${amt(chain.oraclePrice)} ${loan} (the market's own oracle)` +
+    (age
+      ? ` — ${age.feedCount > 1 ? `oldest of ${age.feedCount} feeds (${feeds})` : `feed ${feeds}`} published ` +
+        `${age.published}, ${age.age} before block ${chain.blockNumber}`
+      : "")
   );
-  lines.push("");
-  const supplied = args.suppliesOnly ? chain : null;
-  const status = view.status[0].toUpperCase() + view.status.slice(1);
-  lines.push(`- **Status:** ${supplied ? "Open" : status}`);
-  // An index a few blocks behind can still file the borrowing open.
-  if (supplied) lines.push(`- **Borrowing:** ${view.status === "open" ? "Ended" : status}`);
-  lines.push(`- **Market:** ${view.marketLabel} (id ${view.marketId})`);
-  lines.push(`- **Borrower:** ${view.owner}`);
-  lines.push(`- **LLTV (Liquidation Loan-To-Value):** ${num(view.lltv * 100, 1)}%`);
-  if (view.everLiquidated) lines.push(`- **Liquidated at least once over its life.**`);
-  if (view.badDebt > 0)
-    lines.push(
-      `- **Bad debt realized:** ${view.loanDecimalsUnread ? notLoaded(loan, view.loanToken) : `${num(view.badDebt)} ${loan}`} — the share of the cleared debt the seized collateral could not cover, socialized to this market's lenders.`,
-    );
-  lines.push("");
+}
 
-  // ── Headlines (agree with the on-page card number-for-number) ──
+const lifLine = (chain: MorphoChainPositionResponse): string =>
+  `- **Liquidation Incentive Factor:** ${lifText(chain.lif)} (${lifBonusText(chain.lif)} to a liquidator in collateral over the debt it repays, past the LLTV)`;
+
+/** The position as the card states it, where the page draws no overview. */
+function headlines(
+  view: MorphoPositionView,
+  chain: MorphoChainPositionResponse | null,
+  supplied: MorphoChainPositionResponse | null,
+): string[] {
+  const lines: string[] = [];
+  const { loan, coll, notLoaded, collFigure, loanFigure, scaled } = figuresOf(view, chain);
   lines.push("## Headlines");
   if (supplied)
     lines.push(
@@ -133,15 +143,7 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
         );
       }
       if (chain.oraclePrice > 0 && scaled) {
-        const age = oracleAge(chain);
-        const feeds = chain.oracleFeeds?.map((f) => f.description ?? f.address).join(", ");
-        lines.push(
-          `- **Oracle price:** 1 ${coll} = ${amt(chain.oraclePrice)} ${loan} (the market's own oracle)` +
-            (age
-              ? ` — ${age.feedCount > 1 ? `oldest of ${age.feedCount} feeds (${feeds})` : `feed ${feeds}`} published ` +
-                `${age.published}, ${age.age} before block ${chain.blockNumber}`
-              : ""),
-        );
+        lines.push(oracleLine(chain, coll, loan));
       }
       lines.push(
         `- **Market rates (at block ${chain.blockNumber}):** Borrow APY ${num(morphoApy(chain.borrowApr) * 100, 2)}%, ` +
@@ -149,13 +151,132 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
           `fee ${num(chain.fee * 100, 0)}%`,
       );
       if (chain.lif > 1) {
-        lines.push(
-          `- **Liquidation Incentive Factor:** ${lifText(chain.lif)} (${lifBonusText(chain.lif)} to a liquidator in collateral over the debt it repays, past the LLTV)`,
-        );
+        lines.push(lifLine(chain));
       }
     }
   }
   lines.push("");
+  return lines;
+}
+
+/** The position's largest balances over its whole history that the overview does not state. */
+function peaks(view: MorphoPositionView, page: ExportPage): string[] {
+  const { loan, coll, loanFigure } = figuresOf(view, null);
+  const peak = (symbol: string, amount: number, decimalsUnread?: boolean) =>
+    amount > 0 ? [{ symbol, amount, decimalsUnread }] : [];
+  const owed = view.peakDebtOwed ?? 0;
+  const lines = peaksNotDrawn(
+    page,
+    peak(coll, view.peakCollateral, view.collateralDecimalsUnread),
+    peak(loan, owed, view.loanDecimalsUnread),
+  );
+  // Without every event in hand the peak is the principal's.
+  const principal = peak(loan, owed > 0 ? 0 : view.peakBorrowed, view.loanDecimalsUnread);
+  if (!principal.some((p) => p.decimalsUnread || !statesAmount(page, p))) return lines;
+  const above = lines.length ? lines.slice(0, -1) : ["## Largest balances over the whole history", ""];
+  return [...above, `- **Peak borrowed principal:** ${loanFigure(view.peakBorrowed)}`, ""];
+}
+
+/** An open position's figures that the overview does not state. */
+function besideOverview(
+  view: MorphoPositionView,
+  chain: MorphoChainPositionResponse | null,
+  page: ExportPage,
+): string[] {
+  const { loan, coll, collFigure, notLoaded, scaled } = figuresOf(view, chain);
+  const lines: string[] = [];
+  const states = (symbol: string, amount: number) => statesAmount(page, { symbol, amount });
+  if (view.collateralDecimalsUnread || (view.collateral > 0 && !states(coll, view.collateral)))
+    lines.push(`- **Collateral:** ${collFigure(view.collateral)}`);
+  const debt = view.currentDebt;
+  if (view.loanDecimalsUnread && (debt || view.borrowed > 0))
+    lines.push(`- **Debt:** ${notLoaded(loan, view.loanToken)}`);
+  else if (debt) {
+    if (!states(loan, debt.amount)) lines.push(`- **Debt:** ${amt(debt.amount)} ${loan} incl. accrued interest`);
+    lines.push(
+      `- **Debt, by part:** borrowed principal ${amt(view.borrowed)} ${loan}, accrued ${amt(debt.accruedAmount)} ${loan}` +
+        (debt.index?.stale
+          ? `; interest to ${fmtUtc(Date.parse(debt.index.readAt) / 1000)}, block ${num(debt.index.block)}`
+          : ""),
+    );
+  } else if (view.borrowed > 0)
+    lines.push(`- **Borrowed principal:** ${amt(view.borrowed)} ${loan} (ex-interest — no live market index)`);
+  if (chain && !chain.chainStale) {
+    if (chain.healthy != null)
+      lines.push(
+        `- **_isHealthy replica:** ${chain.healthy ? "healthy" : "not healthy"} at block ${chain.blockNumber}`,
+      );
+    if (chain.oraclePrice > 0 && scaled) lines.push(oracleLine(chain, coll, loan));
+    const drawnRate = (label: string) =>
+      page.overview.some((l) => new RegExp(`^- \\*\\*${label}:\\*\\* \\d|at a ${label} of \\d`).test(l));
+    const rates = [
+      ["Borrow APY", chain.borrowApr],
+      ["Supply APY", chain.supplyApr],
+    ] as const;
+    lines.push(
+      `- **Market rates (at block ${chain.blockNumber}):** ${[
+        ...rates
+          .filter(([label]) => !drawnRate(label))
+          .map(([label, apr]) => `${label} ${num(morphoApy(apr) * 100, 2)}%`),
+        `utilization ${num(chain.utilization * 100, 1)}%`,
+        `fee ${num(chain.fee * 100, 0)}%`,
+      ].join(", ")}`,
+    );
+    if (
+      chain.lif > 1 &&
+      !page.overview.some((l) => l.includes(`Liquidation Incentive Factor is ${lifText(chain.lif)}`))
+    )
+      lines.push(lifLine(chain));
+  }
+  return lines.length ? ["## Balances and market", "", ...lines, ""] : [];
+}
+
+export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): string {
+  const { view, chain, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
+  const lines: string[] = [];
+  const { loan, loanFigure } = figuresOf(view, chain);
+
+  lines.push(`# Morpho Blue position — ${view.marketLabel}`);
+  lines.push("");
+  lines.push(
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
+      `All values are in the market's loan asset (${loan}), because a Morpho oracle ` +
+      `quotes collateral in loan-asset terms; no dollar figure is stated. ` +
+      `Balances are the position's contract slots; the health arithmetic replicates Morpho's ` +
+      `internal _isHealthy (the contract exposes no public verdict getter). ` +
+      `Everything drifts as the market and position change. Not financial advice.`,
+  );
+  lines.push("");
+  const supplied = args.suppliesOnly ? chain : null;
+  // A drawn overview states the outcome, which is the last life's.
+  const said = drawn && view.status !== "open" ? "closed" : view.status;
+  const status = said[0].toUpperCase() + said.slice(1);
+  lines.push(`- **Status:** ${supplied ? "Open" : status}`);
+  // An index a few blocks behind can still file the borrowing open.
+  if (supplied) lines.push(`- **Borrowing:** ${view.status === "open" ? "Ended" : status}`);
+  lines.push(`- **Market:** ${view.marketLabel} (id ${view.marketId})`);
+  lines.push(`- **Borrower:** ${view.owner}`);
+  lines.push(`- **LLTV (Liquidation Loan-To-Value):** ${num(view.lltv * 100, 1)}%`);
+  if (view.everLiquidated) lines.push(`- **Liquidated at least once over its life.**`);
+  if (
+    view.badDebt > 0 &&
+    (!drawn || view.loanDecimalsUnread || !statesAmount(drawn, { symbol: loan, amount: view.badDebt }))
+  )
+    lines.push(
+      `- **Bad debt realized:** ${view.loanDecimalsUnread ? loanFigure(view.badDebt) : `${num(view.badDebt)} ${loan}`} — the share of the cleared debt the seized collateral could not cover, socialized to this market's lenders.`,
+    );
+  lines.push("");
+
+  if (drawn) {
+    lines.push(...exportPageOverview(drawn));
+    lines.push(
+      ...(supplied || view.status !== "open" ? peaks(args.whole ?? view, drawn) : besideOverview(view, chain, drawn)),
+    );
+  } else lines.push(...headlines(view, chain, supplied));
 
   // ── Lifetime ──
   const opened = markdownFirstTimestamp(events, args.history);
@@ -167,13 +288,17 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
   lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -198,17 +323,21 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     if (!isMorphoEvent(e)) return;
     const d = withHeldDebt(e.id, e.context.data, previousOf).ctx;
     const label = (d.eventType[0].toUpperCase() + d.eventType.slice(1)).replace(/_/g, " ");
-    const token = d.side === "collateral" ? d.collateralSymbol : d.loanSymbol;
+    // On a page's copy a liquidation's row names both sides, the debt cleared and the collateral taken.
+    const cleared = page && d.eventType === "liquidation" ? d.loanRepaid : undefined;
+    const side = d.side === "collateral" ? d.collateralSymbol : d.loanSymbol;
+    const token = cleared != null ? `${d.loanSymbol} / ${side}` : side;
     // A figure in a token whose decimals did not load, or a running balance the
     // answer did not carry, reads "not loaded".
     const fig = (v: string | undefined, sym: string) =>
       v == null || unreadToken(e, sym) ? NOT_LOADED_CELL : amt(parseFloat(v));
-    const amount = unreadToken(e, token) ? NOT_LOADED_CELL : amt(Math.abs(parseFloat(d.assetsDelta)));
+    const moved = unreadToken(e, side) ? NOT_LOADED_CELL : amt(Math.abs(parseFloat(d.assetsDelta)));
+    const amount = cleared != null ? `${fig(cleared, d.loanSymbol)} cleared / ${moved} taken` : moved;
     const debtCells = chainDebt
       ? `${fig(d.debtAfter, d.loanSymbol)} | ${d.interestSincePrevious != null ? fig(d.interestSincePrevious, d.loanSymbol) : ""}`
       : fig(d.borrowedAfter, d.loanSymbol);
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${token} | ${amount} | ${fig(d.collateralAfter, d.collateralSymbol)} | ${debtCells} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${token} | ${amount} | ${fig(d.collateralAfter, d.collateralSymbol)} | ${debtCells} |${txTail(e)}`,
     );
   });
   out.push("");

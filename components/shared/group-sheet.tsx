@@ -698,17 +698,30 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
 export function mergeLaneSheet(cards: CollectedCard[], label: string): EventSheet | null {
   if (cards.length === 0 || cards.some((c) => !c.lanes)) return null;
   const lanes = new Map<string, LaneAcc>();
+  // A row that did not move an asset can state its balance with no address: it
+  // is the one asset of that symbol its side has, where only one is known.
+  const bySymbol = new Map<string, Set<string>>();
+  for (const l of cards.flatMap((c) => c.lanes!)) {
+    if (!l.address) continue;
+    const k = `${l.side}:${l.symbol.toLowerCase()}`;
+    bySymbol.set(k, (bySymbol.get(k) ?? new Set()).add(l.address.toLowerCase()));
+  }
+  const addressOf = (l: GroupLane) => {
+    const known = bySymbol.get(`${l.side}:${l.symbol.toLowerCase()}`);
+    return l.address ?? (known?.size === 1 ? [...known][0] : undefined);
+  };
   for (const [at, card] of cards.entries())
     for (const l of card.lanes!) {
       const c = Number(l.change);
       if (!Number.isFinite(c)) return null;
-      const key = `${l.side}:${(l.address ?? l.symbol).toLowerCase()}`;
+      const address = addressOf(l);
+      const key = `${l.side}:${(address ?? l.symbol).toLowerCase()}`;
       let acc = lanes.get(key);
       if (!acc) {
         acc = {
           side: l.side,
           symbol: l.symbol,
-          address: l.address,
+          address,
           fmt: l.fmt,
           first: l,
           last: l,

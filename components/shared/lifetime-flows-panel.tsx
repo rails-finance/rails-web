@@ -66,6 +66,7 @@ import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/ag
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { createPortal } from "react-dom";
+import { PART_FAULT, PartFault, PartFaultLine, type PartFaultState } from "@/components/shared/part-fault";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 
@@ -180,6 +181,12 @@ const DAYS_PARTS = Object.fromEntries(
   Object.entries(READ_PARTS).map(([read, parts]) => [read, { ...parts, flows: "drawn" }]),
 ) as Record<FlowsRead, PaneParts>;
 
+/** The charts could not be drawn: the pane says it under each tab they fill. */
+export const faultParts = ({ again }: PartFaultState): PaneParts => ({
+  chart: { why: PART_FAULT, again },
+  flows: { why: PART_FAULT },
+});
+
 const BARS_HELP = lifetimeFlowsBarsContent();
 
 /** The bars' how-to-read at the header's right end, for a panel whose body
@@ -261,6 +268,8 @@ export function LifetimeFlowsPanel({
   const [flowsKey, setFlowsKey] = useState<FlowsKeyItems | null>(null);
   // What the life draws under the one-day rule, as the scrubber reports it.
   const [life, setLife] = useState<FlowsLife>("full");
+  const [fault, setFault] = useState<PartFaultState | null>(null);
+  const card = useEventPaneState((s) => s.card);
   // Whether the body draws its sections, each with its "?".
   const [sections, setSections] = useState(false);
   // Collapsed, per protocol (components/shared/section-collapse.tsx).
@@ -288,6 +297,7 @@ export function LifetimeFlowsPanel({
   // Explanation stands under the overview's summary (first-view.tsx), and how
   // the chart is drawn in the charts' "?".
   const pane = useEventPane();
+  const beside = useEventPaneState((s) => s.place === "side") && pane != null;
   const standing = useEventPaneState((s) => s.slots.standing);
   // The end of the overview's summary, where the Explanation's "More" stands.
   const moreAt = useEventPaneState((s) => s.slots.more);
@@ -310,8 +320,8 @@ export function LifetimeFlowsPanel({
         : LIFE_PARTS[life];
   const retry = read === "failed" ? again : undefined;
   const parts = useMemo<PaneParts>(
-    () => (retry ? withRetry(stands, retry, unreadWhat) : stands),
-    [stands, retry, unreadWhat],
+    () => (fault ? faultParts(fault) : retry ? withRetry(stands, retry, unreadWhat) : stands),
+    [fault, stands, retry, unreadWhat],
   );
   useLayoutEffect(() => {
     pane?.set({ parts });
@@ -343,44 +353,58 @@ export function LifetimeFlowsPanel({
   // Words of the text still to come, or not read.
   const flowsOut = (scrubber == null || daysOnly) && (read === "reading" || read === "failed") ? read : undefined;
   const textOut = flowsOut ?? (inText && liveOut ? "reading" : undefined);
+  const charts = scrubber != null && (
+    <PartFault
+      part="charts"
+      on={[scrubber, card]}
+      retry
+      onFault={setFault}
+      // The Chart tab beside the strip has the button.
+      fallback={(f) => <PartFaultLine again={beside ? undefined : f.again} className="py-3" />}
+    >
+      {scrubber}
+    </PartFault>
+  );
   const infoTabs = (
-    <ProvenanceInfoTabs
-      className={moreAt ? undefined : inText ? "mt-3 leading-relaxed text-ink-body" : "mt-3"}
-      explanation={
-        unread ? (
-          <StandingWait {...unread} />
-        ) : explanation == null && !outcome && !totals && (pane || !chartWords) ? undefined : (
-          <InSentence>
-            {explanation}
-            {inText ? (
-              <ul className="mt-2 space-y-2 empty:hidden" data-flow-totals="">
-                {totals && <FlowsTotalsBullets t={totals} said={inText} />}
-                {outcome}
-                {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
-              </ul>
-            ) : (
-              (totals || outcome || (scrubber != null && againstHolding)) && (
-                <ExplainGroup title="Lifetime totals" data-flow-totals="">
-                  {totals && <FlowsTotalsBullets t={totals} />}
+    <PartFault part="text under the overview" on={[explanation, standingAsk, outcome]}>
+      <ProvenanceInfoTabs
+        className={moreAt ? undefined : inText ? "mt-3 leading-relaxed text-ink-body" : "mt-3"}
+        explanation={
+          unread ? (
+            <StandingWait {...unread} />
+          ) : explanation == null && !outcome && !totals && (pane || !chartWords) ? undefined : (
+            <InSentence>
+              {explanation}
+              {inText ? (
+                <ul className="mt-2 space-y-2 empty:hidden" data-flow-totals="">
+                  {totals && <FlowsTotalsBullets t={totals} said={inText} />}
                   {outcome}
                   {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
-                </ExplainGroup>
-              )
-            )}
-            {!pane && chartWords}
-          </InSentence>
-        )
-      }
-      learnMore={learnAt ? undefined : learnMore}
-      standsShort={inText != null && !standingAsk && (textOut === "reading" ? "wait" : true)}
-      anatomy={FLOWS_ANATOMY}
-      label={pane ? "about this position" : `${title} explanation`}
-      moreAt={moreAt}
-      onExplanationToggle={(open) => {
-        setInfoOpen(open);
-        if (open && unread?.read === "idle") unread.ask();
-      }}
-    />
+                </ul>
+              ) : (
+                (totals || outcome || (scrubber != null && againstHolding)) && (
+                  <ExplainGroup title="Lifetime totals" data-flow-totals="">
+                    {totals && <FlowsTotalsBullets t={totals} />}
+                    {outcome}
+                    {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
+                  </ExplainGroup>
+                )
+              )}
+              {!pane && chartWords}
+            </InSentence>
+          )
+        }
+        learnMore={learnAt ? undefined : learnMore}
+        standsShort={inText != null && !standingAsk && (textOut === "reading" ? "wait" : true)}
+        anatomy={FLOWS_ANATOMY}
+        label={pane ? "about this position" : `${title} explanation`}
+        moreAt={moreAt}
+        onExplanationToggle={(open) => {
+          setInfoOpen(open);
+          if (open && unread?.read === "idle") unread.ask();
+        }}
+      />
+    </PartFault>
   );
   const keyNode = flowsKey && (
     <>
@@ -394,7 +418,7 @@ export function LifetimeFlowsPanel({
         <FlowsKeyNodeContext.Provider value={keyNode}>
           <FlowsSectionsContext.Provider value={setSections}>
             <FlowsCompactContext.Provider value={{ compact, toggle: viewButton }}>
-              {scrubber}
+              {charts}
             </FlowsCompactContext.Provider>
           </FlowsSectionsContext.Provider>
         </FlowsKeyNodeContext.Provider>
@@ -437,7 +461,12 @@ export function LifetimeFlowsPanel({
           )}
         {learnAt &&
           learnMore &&
-          createPortal(<LearnMoreWords content={learnMore} anatomy={FLOWS_ANATOMY.learnMore} />, learnAt)}
+          createPortal(
+            <PartFault part="Learn more" on={[learnMore]}>
+              <LearnMoreWords content={learnMore} anatomy={FLOWS_ANATOMY.learnMore} />
+            </PartFault>,
+            learnAt,
+          )}
       </ProvReceiptsScope>
     );
 
@@ -496,7 +525,7 @@ export function LifetimeFlowsPanel({
                   <FlowsKeyNodeContext.Provider value={flowsKey ? <FlowsKey {...flowsKey} /> : null}>
                     <FlowsSectionsContext.Provider value={setSections}>
                       <FlowsCompactContext.Provider value={{ compact, toggle: viewButton }}>
-                        <div className="mt-2">{scrubber}</div>
+                        <div className="mt-2">{charts}</div>
                       </FlowsCompactContext.Provider>
                     </FlowsSectionsContext.Provider>
                   </FlowsKeyNodeContext.Provider>
