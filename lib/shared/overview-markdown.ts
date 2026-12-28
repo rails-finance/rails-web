@@ -75,7 +75,7 @@ const EXACT: Reading = {
 };
 
 /** The same words, their figures as drawn. */
-const SHOWN: Reading = {
+export const SHOWN: Reading = {
   ...EXACT,
   said(el, out) {
     const figure = drawnFigure(el);
