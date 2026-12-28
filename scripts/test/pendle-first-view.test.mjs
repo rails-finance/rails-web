@@ -47,7 +47,10 @@ test("a position with an unread balance is not closed", () => {
   // Yield stays claimable once the YT is sold, so an unread one keeps it open.
   has("closedInterestUnread", "This wallet holds no PT, YT or LP in");
   has("closedInterestUnread", "Its unclaimed yield was not read.");
-  assert.match(got.closedInterestUnread, /or its rate\. not read Maturity.*fee on YT yield\. not read Unclaimed rewards/);
+  assert.match(
+    got.closedInterestUnread,
+    /or its rate\. not read Maturity.*fee on YT yield\. not read Unclaimed rewards/,
+  );
   lacks("closedInterestUnread", "Closed");
   lacks("closedInterestUnread", "no yield");
 });
