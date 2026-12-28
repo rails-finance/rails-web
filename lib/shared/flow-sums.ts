@@ -2,6 +2,7 @@
 // that states them (components/shared/flows-text.tsx), and the words of each
 // line in a sentence.
 
+import type { Provenance } from "@/components/shared/provenance";
 import type { CTokenReplayed } from "./ctoken-flows";
 import { legEvents, type FlowSide, type FlowTimeline } from "./flows-timeline";
 import { shownPrice, shownUsd } from "./shown-usd";
@@ -113,6 +114,8 @@ export interface TokenSide {
   /** What takes from the balance between events, where one thing does: "a fall
    *  in the pool's rate". */
   falls?: string;
+  /** A line's amount with something of its own to trace: its receipt. */
+  receipts?: Readonly<Record<string, Provenance>>;
 }
 
 /** Under this share of a side's largest amount, a gap is rounding. */

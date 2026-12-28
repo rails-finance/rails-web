@@ -796,6 +796,9 @@ export interface AlchemixFlowFacts {
   sums: FlowSums;
   /** Line redemptions whose figures the readings could not state. */
   redemptionsUnstated: number;
+  /** Repays, and the shares their callers paid in. */
+  repays: number;
+  repaySharesIn: number;
   /** Repays whose cleared debt was not resolved. */
   unresolved: number;
   /** Closes (self-liquidations). */
@@ -807,8 +810,11 @@ export interface AlchemixFlowFacts {
 
 export function alchemixFlowFacts(rp: AlchemixFlowReplay): AlchemixFlowFacts {
   const r = rp.replayed;
+  const repays = rp.rows.filter((x) => x.kind === "repay");
   return {
     sums: tokenSums(r),
+    repays: repays.length,
+    repaySharesIn: repays.reduce((s, x) => s + x.outsideShares, 0),
     redemptionsUnstated: r.filter((x) => x.ev.kind === "redemption" && x.ev.unstated.length > 0).length,
     unresolved: rp.rows.filter((x) => x.unstated.some((u) => u.why.includes("not resolved"))).length,
     closes: rp.rows.filter((x) => x.kind === "self_liquidated").length,

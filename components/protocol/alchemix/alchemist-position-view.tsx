@@ -89,7 +89,7 @@ import {
 } from "@/components/protocol/alchemix/alchemix-position-explanation";
 import { selfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { formatDate } from "@/lib/date";
-import { ALCHEMIX_LIFETIME_FLOWS } from "@/lib/alchemix/learn-more";
+import { alchemixLifetimeFlows } from "@/lib/alchemix/learn-more";
 import { eventsAloneDebtProv, lineLiquidationsProv, redemptionNetTotalProv } from "@/lib/alchemix/event-provenance";
 import { alchemixMarketWord, alchemixV2PositionName } from "@/lib/alchemix/naming";
 import { alchemixExplorer } from "@/lib/alchemix/explorer";
@@ -407,7 +407,7 @@ export function AlchemistPositionView(props: AlchemistPositionProps) {
                   />
                 </div>
               }
-              learnMore={ALCHEMIX_LIFETIME_FLOWS}
+              learnMore={alchemixLifetimeFlows(coords.chainId, coords.lineKey)}
             />
           )}
 

@@ -746,3 +746,11 @@ test("Pendle: what the routers moved, in the market's asset and token by token",
   const zero = (p) => (p.marks.syToAsset = "0");
   assert.match(pendleText("sample", zero), /exchange rate reads 0 at block/);
 });
+
+test("Alchemix V3's Learn more states the market's redemption fee and the block it was read at", async () => {
+  const { alchemixLifetimeFlows } = await get("lib/alchemix/learn-more.ts");
+  const fee = (chain, line) => alchemixLifetimeFlows(chain, line).details.find((d) => d.bold === "Redemptions").text;
+  assert.match(fee(1, "eth-alusd"), /fee is 0\.25% of the shares a redemption takes, .* at block 26,405,306 on 13 Nov/);
+  assert.match(fee(8453, "base-alusdb"), /charges no redemption fee now, .* at block 56,868,319/);
+  assert.match(fee(1, "unknown"), /redemption fee was not read\.$/);
+});

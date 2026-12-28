@@ -8,11 +8,15 @@
 import type { ReactNode } from "react";
 import type { MaplePositionView } from "@/components/protocol/maple/maple-position-card";
 import { ExplainBullet } from "@/components/shared/explain-groups";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { shortAddress } from "@/lib/maple/asset-catalog";
 import { waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
+
+// check:prov reads this.
+const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the text draws in";
 
 /** The days held a yield figure needs. */
 const YIELD_LEAST_DAYS = 7;
@@ -45,8 +49,34 @@ function yieldWindow(h: MaplePoolHolding | undefined, st: MaplePoolState) {
     heldDays: heldWhole,
     rise: growth - 1,
     yearly: Math.pow(growth, 365 / days) - 1,
+    legs,
   };
 }
+
+/** The rate at each end of the holding, which the rise is worked out from. */
+const riseProv = (legs: { from: number; to: number; today: boolean }[], asset: string, block: number): Provenance => ({
+  kind: "derived",
+  via: "from the pool's rate at each end of the holding",
+  summary: `Rise in the pool's rate. How much the pool's rate, the ${asset} one share is worth, rose while the wallet held shares.${
+    legs.length > 1 ? " Each time it held them is one rise, and the rises are multiplied." : ""
+  }`,
+  formula:
+    legs.length > 1
+      ? "(rate at the end ÷ rate at the start) of each holding, multiplied, − 1"
+      : "rate now ÷ rate at the start − 1",
+  inputs: legs.flatMap((l, i) => {
+    const of = legs.length > 1 ? ` of holding ${i + 1}` : "";
+    return [
+      { label: `rate at the start${of}`, value: `${l.from.toFixed(6)} ${asset}`, kind: "chain" as const },
+      {
+        label: l.today ? "rate now" : `rate at the end${of}`,
+        value: `${l.to.toFixed(6)} ${asset}`,
+        kind: "chain" as const,
+        ...(l.today ? { note: `read at block ${block.toLocaleString("en-US")}` } : {}),
+      },
+    ];
+  }),
+});
 
 export function MaplePositionLines({
   v,
@@ -77,7 +107,10 @@ export function MaplePositionLines({
           return (
             <ExplainBullet key={p.pool} data-maple-yield="">
               While it held shares, over {y.heldDays.toLocaleString("en-US")} days, {pool}&rsquo;s rate rose{" "}
-              {(y.rise * 100).toFixed(2)}%: about {(y.yearly * 100).toFixed(1)}% a year, compounded.
+              <Prov info={riseProv(y.legs, p.assetSymbol, st.blockNumber)} value={(y.rise * 100).toFixed(4)}>
+                {(y.rise * 100).toFixed(2)}%
+              </Prov>
+              : about {(y.yearly * 100).toFixed(1)}% a year, compounded.
             </ExplainBullet>
           );
         // A window under a week states no yield, so one that short waits for none.

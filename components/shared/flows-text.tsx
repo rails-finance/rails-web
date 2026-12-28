@@ -4,6 +4,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
+import { Prov } from "@/components/shared/provenance";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
 import {
@@ -19,6 +20,9 @@ import { listWords } from "@/lib/shared/flows-sum";
 import { formatFlowToken, formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { TermKey } from "@/lib/shared/term-notes";
+
+// check:prov reads this.
+const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the text draws in";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
@@ -183,7 +187,19 @@ export function TokenFlowsBullets({
   return drawn.map((s, i) => {
     const amount = (v: number) => <Fig>{formatFlowToken(v, { symbol: s.symbol, scale: 0 })}</Fig>;
     const parts = (lines: readonly FlowPhrase[]) =>
-      lines.flatMap(([b, words]) => (sums[b] == null ? [] : [said(words, amount(sums[b]), marked)]));
+      lines.flatMap(([b, words]) => {
+        const v = sums[b];
+        if (v == null) return [];
+        const info = s.receipts?.[b];
+        const drawn = info ? (
+          <Prov info={info} value={String(v)} symbol={s.symbol}>
+            {amount(v)}
+          </Prov>
+        ) : (
+          amount(v)
+        );
+        return [said(words, drawn, marked)];
+      });
     const into = parts(s.into);
     const out = parts(s.out);
     const rest = tokenRest(sums, s);

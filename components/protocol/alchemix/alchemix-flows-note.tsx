@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { TokenFlowsBullets } from "@/components/shared/flows-text";
+import type { Provenance } from "@/components/shared/provenance";
+import { numberText } from "@/lib/utils/format";
 import { AX, type AlchemixFlowFacts } from "@/lib/alchemix/flows";
 import type { TokensNow, TokenSide } from "@/lib/shared/flow-sums";
 
@@ -55,6 +57,22 @@ export const ALCHEMIX_SIDES = {
   },
 } as const satisfies Record<string, Pick<TokenSide, "into" | "out" | "word" | "grows">>;
 
+/** The debt repays cleared, with the vault shares that paid for it. */
+const repaidProv = (f: AlchemixFlowFacts, sym: string, sh: string): Provenance => ({
+  kind: "derived",
+  via: "from the position's Repay events",
+  summary: `Repaid in vault shares. The ${sym} that repays cleared. The shares that paid for it came from the caller's wallet, so the deposit does not count them.`,
+  formula: "the debt each repay cleared, added up",
+  inputs: [
+    { label: "repays", value: f.repays.toLocaleString("en-US"), kind: "chain" },
+    {
+      label: "shares paid in",
+      value: `${numberText(f.repaySharesIn, { maximumFractionDigits: 6 })} ${sh}`,
+      kind: "chain",
+    },
+  ],
+});
+
 export function AlchemixFlowsNote({
   facts,
   now,
@@ -74,7 +92,12 @@ export function AlchemixFlowsNote({
             sums={facts.sums}
             sides={[
               { ...ALCHEMIX_SIDES.collateral, symbol: sh, now: now?.collateral },
-              { ...ALCHEMIX_SIDES.debt, symbol: sym, now: now?.debt },
+              {
+                ...ALCHEMIX_SIDES.debt,
+                symbol: sym,
+                now: now?.debt,
+                receipts: { [AX.repaid]: repaidProv(facts, sym, sh) },
+              },
             ]}
             lifetimeMarked={false}
           />

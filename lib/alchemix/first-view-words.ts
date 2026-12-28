@@ -84,12 +84,18 @@ export const ALCHEMIX_FIRST_VIEW = {
   ltvIs: " Its LTV is {ltv}.",
   cleared: " Redemptions have cleared {amount} of its debt in {span}.",
   /** The note's lines. */
-  net: "Those redemptions took {taken} of its collateral: {net} for its owner, counting the debt they cleared.",
-  took: "Those redemptions took {taken} of its collateral.",
-  netEnded: "Redemptions cleared {amount} of its debt and took {taken} of its collateral: {net} for its owner.",
-  tookEnded: "Redemptions cleared {amount} of its debt and took {taken} of its collateral.",
-  closedWith: "The owner paid the debt with {paid} of the collateral.",
-  closedReturned: "The owner paid the debt with {paid} of the collateral and got {returned} back.",
+  net: "Redemptions came to {net} for its owner: the debt they cleared less the collateral they took.",
+  /** The same and the close, of the latest life alone: the text under the
+   *  summary names every life's amounts together. */
+  latest: {
+    net: "Since it opened again, redemptions took {taken} of its collateral: {net} for its owner, counting the debt they cleared.",
+    took: "Since it opened again, redemptions took {taken} of its collateral.",
+    netEnded:
+      "After it opened again, redemptions cleared {amount} of its debt and took {taken} of its collateral: {net} for its owner.",
+    tookEnded: "After it opened again, redemptions cleared {amount} of its debt and took {taken} of its collateral.",
+    closedWith: "At the last close, the owner paid the debt with {paid} of the collateral.",
+    closedReturned: "At the last close, the owner paid the debt with {paid} of the collateral and got {returned} back.",
+  },
   liquidatedOnce: (on: string) => `It was liquidated in part on ${on}.`,
   liquidatedOften: (n: number, on: string) => `It has been liquidated in part ${n} times, last on ${on}.`,
   earlier: (closed: string, from: string) =>

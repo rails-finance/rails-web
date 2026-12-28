@@ -40,7 +40,7 @@ const RULES = [
     rule: "Alchemix: what a liquidation costs, and when it clears all the debt",
     words: said.alchemix.help.Liquidation,
     says: /costs 1\.5% of the collateral above the debt.*all the debt is cleared/,
-    wired: [PAGE + "alchemix/position-page.tsx", "learnMore: ALCHEMIX_LIFETIME_FLOWS"],
+    wired: [PAGE + "alchemix/position-page.tsx", "learnMore: alchemixLifetimeFlows("],
   },
   {
     rule: "Alchemix: the liquidation figure's tip says the cost",
@@ -51,7 +51,7 @@ const RULES = [
   {
     rule: "Liquity V1: another Trove's debt can be passed to this one",
     words: said.liquityV1.help.Redistribution,
-    says: /debt and ETH pass to the other Troves/,
+    says: /debt and ETH pass to other Troves/,
     wired: [PAGE + "liquity-v1/position-page.tsx", 'learnMore: liquityV1Modal("flows")'],
   },
   {

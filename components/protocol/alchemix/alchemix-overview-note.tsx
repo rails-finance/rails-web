@@ -1,8 +1,8 @@
 "use client";
 
 // The lines under an Alchemist overview's summary: what redemptions came to
-// for the owner, how a close with the collateral was paid, the liquidations
-// the figures do not tell, an earlier life and the owner's V2 account.
+// for the owner, how the latest close with the collateral was paid where it had
+// more than one life, the liquidations the figures do not tell, an earlier life and the owner's V2 account.
 
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -85,10 +85,11 @@ export function alchemixNote({
   const { sym, mytSymbol } = state;
   const lines: { id: string; node: ReactNode }[] = [];
   if (life) {
+    const again = life.reopenedAfter != null;
     const events = state.alchemistEvents.filter(
       (e) => e.timestamp >= life.from && (life.to == null || e.timestamp <= life.to),
     );
-    const close = ended ? events.find((e) => e.context.data.eventType === "self_liquidated") : undefined;
+    const close = ended && again ? events.find((e) => e.context.data.eventType === "self_liquidated") : undefined;
     const split = close
       ? selfLiquidationSplit(
           close,
@@ -101,7 +102,7 @@ export function alchemixNote({
       lines.push({
         id: "close",
         node: fillNodes(
-          returned > 0 ? W.closedReturned : W.closedWith,
+          returned > 0 ? W.latest.closedReturned : W.latest.closedWith,
           {
             paid: receipted(Number(split.totalRaw + split.feeRaw) / WAD, mytSymbol, P.closePaid(split, mytSymbol)),
             returned: receipted(returned, mytSymbol, P.closeReturned(split, mytSymbol)),
@@ -112,18 +113,20 @@ export function alchemixNote({
     }
     if (life.redeemed && life.redeemedShares != null) {
       const net = netOf(events, state, deployment);
-      lines.push({
-        id: "redemptions",
-        node: fillNodes(
-          ended ? (net ? W.netEnded : W.tookEnded) : net ? W.net : W.took,
-          {
-            amount: receipted(life.redeemed, sym, P.redeemed(life.times.redeemed)),
-            taken: receipted(life.redeemedShares, mytSymbol, P.redeemedShares(life.times.redeemedShares)),
-            net,
-          },
-          NAME,
-        ),
-      });
+      const L = W.latest;
+      if (again || net)
+        lines.push({
+          id: "redemptions",
+          node: fillNodes(
+            !again ? W.net : ended ? (net ? L.netEnded : L.tookEnded) : net ? L.net : L.took,
+            {
+              amount: receipted(life.redeemed, sym, P.redeemed(life.times.redeemed)),
+              taken: receipted(life.redeemedShares, mytSymbol, P.redeemedShares(life.times.redeemedShares)),
+              net,
+            },
+            NAME,
+          ),
+        });
     }
     const last = life.liquidations.at(-1);
     if (!ended && last != null)
