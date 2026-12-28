@@ -162,7 +162,10 @@ export interface PethTokenNames {
   others?: Record<string, { symbol: string; address: string }>;
 }
 
-const NATIVE = ["0x0000000000000000000000000000000000000000", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"];
+/** Native ETH by the address the shared icon draws its mark for
+ *  (asset-roster.ts `NATIVE`); WETH's own address draws WETH's. */
+export const NATIVE_ETH = { symbol: "ETH", address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" };
+const NATIVE = ["0x0000000000000000000000000000000000000000", NATIVE_ETH.address];
 
 /** A line's token as a symbol and address; an LP token names its venue's
  *  pool, and an address the deployment does not name stays an address. */
@@ -186,7 +189,7 @@ export function pethLineToken(
   if (t === names.weth.address) return names.weth;
   for (const n of [names.peth, names.fpeth, names.vpeth, names.svpeth])
     if (n && t === n.address.toLowerCase()) return n;
-  if (NATIVE.includes(t)) return { symbol: "ETH", address: names.weth.address };
+  if (NATIVE.includes(t)) return NATIVE_ETH;
   const other = names.others?.[t];
   if (other) return other;
   return { symbol: `${t.slice(0, 6)}…${t.slice(-4)}`, address: t };
