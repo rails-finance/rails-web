@@ -58,6 +58,15 @@ test("a fixture holds the oracle's price at every event's block and the one afte
   }
 });
 
+test("the timeline names the end the row cap left out, and an answer that names none holds the oldest", () => {
+  const j = load("vault");
+  const cutOf = (more) => parts({ ...j, timeline: { ...j.timeline, ...more } }).timeline.cut;
+  assert.equal(cutOf({ truncated: false }), null);
+  assert.equal(cutOf({ truncated: true }), "newer");
+  assert.equal(cutOf({ truncated: true, cut: "older" }), "older");
+  assert.equal(cutOf({ truncated: false, cut: null }), null);
+});
+
 test("both counts hold a transfer to oneself once, whether or not the api already does", () => {
   const j = load("vault");
   const owner = j.positionId.split("-")[1];

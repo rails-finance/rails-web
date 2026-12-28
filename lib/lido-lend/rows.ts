@@ -119,6 +119,8 @@ export interface LidoLendTimeline {
    *  steps attached here, which on a truncated window still counts the steps
    *  below it. A transfer to oneself counts once. */
   totalEvents: number;
+  /** The end of the history the served rows leave out; null where they hold it. */
+  cut: "older" | "newer" | null;
   /** The transfers to oneself the served rows held as two legs each. */
   selfTransfers: number;
   /** Each attached step's id → its core action's id, for links to the step. */
@@ -165,6 +167,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
         ? resp.totalActions - (resp.selfTransfersOnce === true ? 0 : pairs)
         : resp.totalEvents - Object.keys(attached).length - pairs,
     ),
+    cut: resp.cut !== undefined ? resp.cut : resp.truncated ? "newer" : null,
     selfTransfers: pairs,
     attached,
   };
