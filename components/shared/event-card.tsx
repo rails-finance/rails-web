@@ -48,6 +48,7 @@ import { useTimelineDisplay } from "@/components/shared/timeline-display-context
 import { isCardOpen, setCardOpen } from "@/lib/shared/card-open-store";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
+import { explanationNotLoaded } from "@/lib/shared/decimals-unread";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
@@ -103,15 +104,13 @@ import { TryAgain } from "@/components/shared/try-again";
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
 function ExplanationNotLoaded({ tokens }: { tokens: UnreadToken[] }) {
-  const names = tokens.map((t) => t.label).join(", ");
   return (
     <p
       className="text-sm leading-relaxed text-rb-500"
       data-not-loaded=""
       title={tokens.map((t) => t.address).join(", ")}
     >
-      Not loaded: the chain didn&rsquo;t answer for the decimals of {names}, so this event&rsquo;s amounts can&rsquo;t
-      be stated yet. The explanation shows once it does.
+      {explanationNotLoaded(tokens)}
     </p>
   );
 }

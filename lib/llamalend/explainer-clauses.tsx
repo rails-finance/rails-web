@@ -66,10 +66,12 @@ import {
   fmtColl,
   fmtHealth,
   fmtPrice,
+  llamalendEventFigures,
   type LlamalendEventFigures,
   type LlamalendLoanMark,
   type LlamalendNextRow,
 } from "@/lib/llamalend/event-figures";
+import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { formatDate } from "@/lib/date";
 import { LinkedAddress } from "@/components/shared/linked-address";
 
@@ -749,4 +751,41 @@ export function llamalendExplainerTeaser(
   mark?: LlamalendLoanMark | null,
 ): ReactNode | null {
   return splitLead(eventClauses(llamalendEventSlots(ctx, coords, null, mark, null))).lead;
+}
+
+/** What an event's explanation is worded from beside its own amounts. */
+export interface LlamalendExplained {
+  ctx: LlamalendContext;
+  coords: LlamalendCoords;
+  /** The read at block − 1 and at its block; null where it is not in. */
+  state: LlamalendEventState | null;
+  loanMark?: LlamalendLoanMark | null;
+  /** The market's liquidation discount now, from the page's live read. */
+  marketDiscount?: number | null;
+  next?: LlamalendNextRow | null;
+  /** The next row's read (`nextRowToRead`). */
+  nextState: LlamalendEventState | null;
+}
+
+/** The next row, where a partial liquidation states the health its remainder had fallen to by then. */
+export const nextRowToRead = ({
+  ctx,
+  state,
+  next,
+}: Pick<LlamalendExplained, "ctx" | "state" | "next">): LlamalendNextRow | null =>
+  ctx.eventType === "liquidation" && next && state && llamalendEventFigures(ctx, state).hasLoan ? next : null;
+
+/** The explanation's clauses, as the card draws them and the page's copy words them. */
+export function llamalendClauses(p: LlamalendExplained): ClauseInput[] {
+  const { ctx, state, next, nextState } = p;
+  const f = state ? llamalendEventFigures(ctx, state) : null;
+  const nextF = nextState && next ? llamalendEventFigures(next.ctx, nextState) : null;
+  const liq =
+    ctx.eventType === "liquidation"
+      ? {
+          marketDiscount: p.marketDiscount ?? null,
+          next: next ? { ...next, healthBefore: nextF?.healthBefore ?? null } : null,
+        }
+      : null;
+  return eventClauses(llamalendEventSlots(ctx, p.coords, f, p.loanMark, liq));
 }

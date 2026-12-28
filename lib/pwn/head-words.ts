@@ -4,6 +4,7 @@
 // of the loan as a label beside it. The figures are on the spine's flank, the
 // Figures sheet and the Explanation.
 
+import { formatDate } from "@/lib/date";
 import type { PwnContext } from "@/lib/shared/types/event-shape";
 
 export const PWN_HEAD_WORDS = {
@@ -52,6 +53,12 @@ export function pwnT1Words(ctx: PwnContext): PwnT1Words {
       return { kind: W.burned, side };
   }
 }
+
+/** An extension's new deadline, "22 Feb 2024"; null on any other row. */
+export const pwnExtendedTo = (ctx: PwnContext): string | null =>
+  ctx.eventType === "extended" && ctx.extendedDefaultTimestamp != null
+    ? formatDate(Number(ctx.extendedDefaultTimestamp))
+    : null;
 
 /** The words as one line: the phone caption, the accessible name, and the
  *  page's title where the card has no teaser. `deadline`: an extension's new

@@ -20,10 +20,10 @@ import {
   llamalendLiquidationContent,
   llamalendEventFallbackContent,
 } from "@/lib/shared/learn-more-content";
-import { composeBullets, eventClauses, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
-import { llamalendEventSlots } from "@/lib/llamalend/explainer-clauses";
+import { composeBullets, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
+import { llamalendClauses, nextRowToRead } from "@/lib/llamalend/explainer-clauses";
 import { useLlamalendEventState } from "@/lib/llamalend/use-event-state";
-import { llamalendEventFigures, type LlamalendLoanMark, type LlamalendNextRow } from "@/lib/llamalend/event-figures";
+import type { LlamalendLoanMark, LlamalendNextRow } from "@/lib/llamalend/event-figures";
 
 export interface LlamalendEventExplainerProps {
   ctx: LlamalendContext;
@@ -71,23 +71,11 @@ export function LlamalendEventExplainer({
   const coords: LlamalendCoords = { txHash, blockNumber, controller: ctx.controller, user: wallet };
   // The same before/after read the grid uses (one request, shared).
   const state = useLlamalendEventState(ctx, blockNumber, wallet);
-  const f = state ? llamalendEventFigures(ctx, state) : null;
   // After a partial liquidation, the next row's read gives the health the
   // remainder had fallen to (the same request that row's card makes).
-  const isLiq = ctx.eventType === "liquidation";
-  const nextState = useLlamalendEventState(
-    next?.ctx ?? ctx,
-    isLiq && f?.hasLoan && next ? next.blockNumber : undefined,
-    wallet,
-  );
-  const nextF = nextState && next ? llamalendEventFigures(next.ctx, nextState) : null;
-  const liq = isLiq
-    ? {
-        marketDiscount: marketDiscount ?? null,
-        next: next ? { ...next, healthBefore: nextF?.healthBefore ?? null } : null,
-      }
-    : null;
-  const clauses = eventClauses(llamalendEventSlots(ctx, coords, f, loanMark, liq));
+  const read = nextRowToRead({ ctx, state, next });
+  const nextState = useLlamalendEventState(read?.ctx ?? ctx, read?.blockNumber, wallet);
+  const clauses = llamalendClauses({ ctx, coords, state, loanMark, marketDiscount, next, nextState });
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 
   return <ProseExplainer items={items} />;

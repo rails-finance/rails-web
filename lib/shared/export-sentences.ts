@@ -9,6 +9,8 @@ export const EXPORT_SENTENCE_EVENTS = 20;
 export interface ExportedEvent {
   /** The timeline's number; null for a row it draws without one. */
   n: number | null;
+  /** The last of its numbers, where one row holds several events. */
+  last?: number;
   timestamp: number;
   /** The event's word ("Rebalanced"). */
   title: string;
@@ -62,7 +64,7 @@ export function sentencesMarkdown(events: readonly ExportedEvent[]): string[] {
     );
   for (const e of events) {
     out.push(
-      `### ${e.n == null ? "" : `${n(e.n)} · `}${fmtUtc(e.timestamp)} · ${e.title}${e.notLoaded ? ` (${MARK})` : ""}`,
+      `### ${e.n == null ? "" : `${n(e.n)}${e.last ? `–${n(e.last)}` : ""} · `}${fmtUtc(e.timestamp)} · ${e.title}${e.notLoaded ? ` (${MARK})` : ""}`,
       "",
     );
     if (e.sentences) out.push(...e.sentences.map((s) => `- ${s}`));
