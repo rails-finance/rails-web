@@ -49,6 +49,7 @@ export interface SparkPositionPageProps extends LendingPageServed, CardWaits {
   flowSeries: FlowSeriesSource;
   flowFocus: FlowFocusValue;
   flowsRead: FlowsRead;
+  readFlowsAgain: () => void;
   levels: FlowsLevelsAsk;
 }
 
@@ -69,6 +70,7 @@ export function SparkPositionPage({
   flowSeries,
   flowFocus,
   flowsRead,
+  readFlowsAgain,
   levels,
   ...page
 }: SparkPositionPageProps) {
@@ -96,6 +98,7 @@ export function SparkPositionPage({
         tower
           ? {
               read: flowsRead,
+              again: readFlowsAgain,
               timeline: flowTimeline,
               over,
               after,
@@ -107,8 +110,14 @@ export function SparkPositionPage({
                 wholeHistory ? events : null,
                 heldDebts,
               ),
-              // The Explanation names what only the events state.
-              standing: history ? { read: history.read, ask: history.retry } : undefined,
+              // The Explanation names what only the events state, at the prices
+              // the flows read gives them.
+              standing:
+                history && history.read !== "done"
+                  ? { read: history.read, ask: history.retry }
+                  : flowsRead === "reading"
+                    ? { read: "reading", ask: readFlowsAgain }
+                    : undefined,
               learnMore: sparkEconomicsContent(tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

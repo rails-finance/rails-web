@@ -165,8 +165,10 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   // In tokens because an event has no price near it, a side of several assets
   // has no one figure: their amounts do not add.
   const noNear = !valued && data.noNearPrice?.length ? data.noNearPrice : null;
+  const notRead = !valued && !noNear && data.priceNotRead?.length ? data.priceNotRead : null;
   const adds = (side: TowerSideData) =>
-    noNear == null || (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
+    (noNear == null && notRead == null) ||
+    (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
   const [collAdds, debtAdds] = [adds(data.collateral), adds(data.debt)];
 
   // The price change closes a side's sum in its own sentence, the term marked
@@ -372,10 +374,16 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (valued && !data.flowsPricedAtEvents && (Math.abs(collPrice) >= 0.5 || Math.abs(debtPrice) >= 0.5)) {
+  for (const why of ["no-near", "not-read"] as const) {
+    const of = (data.interestUnpriced ?? []).filter((i) => i.why === why);
+    if (of.length === 0) continue;
+    const amounts = listWords(of.map((i) => `${formatNumber(i.amount)} ${i.symbol}`));
     items.push(
-      <span key="price-missing">
-        Some events here have no price at their block, so their amounts are valued at the latest price.
+      <span key={`interest-${why}`}>
+        The dollar figures leave out {amounts} of interest:{" "}
+        {why === "no-near"
+          ? `no price is stored within ${NEAR_DAYS} days of it.`
+          : "the price it built up at was not read."}
       </span>,
     );
   }
@@ -402,7 +410,9 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       <span key="token-units">
         {noNear
           ? `Bars are shown in token units rather than USD because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
-          : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
+          : notRead
+            ? `These amounts are in tokens because the price at an event of ${listWords(notRead)} was not read.`
+            : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
       </span>,
     );
   }
