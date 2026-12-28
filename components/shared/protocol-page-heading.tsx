@@ -98,7 +98,9 @@ function PagesMenu({
           columns="max-md:grid-cols-1 font-normal tracking-normal"
           data-protocol-pages=""
         >
-          <PanelGroup title="Pages">{pages}</PanelGroup>
+          <PanelGroup title="Pages" alone={chains.length < 2}>
+            {pages}
+          </PanelGroup>
           {chains.length > 1 && (
             <PanelGroup title="Chains">
               {chains.map((c) =>

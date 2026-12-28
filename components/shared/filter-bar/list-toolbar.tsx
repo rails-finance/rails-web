@@ -178,6 +178,8 @@ export function ListToolbar<F extends BaseListFilters>({
   const rowRef = useRef<HTMLDivElement>(null);
   useFlip(rowRef, ordered.map((p) => p.name).join("|"));
 
+  const more = useMoreToTheRight(rowRef, oneLine);
+
   const editorCount = count ?? sheetCount;
   // The row draws no plain count: the line under the results states it with
   // its noun (N3; Miles, 22 Nov 2026), and the figure stays here for screen
@@ -222,8 +224,9 @@ export function ListToolbar<F extends BaseListFilters>({
       {...ctrlWaking(hydrated)}
     >
       <div className={`flex flex-wrap items-center gap-2 ${oneLine ? "max-sm:flex-nowrap" : ""}`}>
-        {/* Below sm one sideways-scrolling row with a fade at its right edge;
-            from sm its pills join the wrapping row (display: contents). */}
+        {/* Below sm one sideways-scrolling row with a fade at its right edge
+            (on one line with the search and the sort, while pills run past
+            it); from sm its pills join the wrapping row (display: contents). */}
         <div
           className={`relative max-sm:min-w-0 sm:contents ${
             !oneLine
@@ -235,7 +238,7 @@ export function ListToolbar<F extends BaseListFilters>({
         >
           <div
             ref={rowRef}
-            className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
+            className={`flex items-center gap-2 overflow-x-auto ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
             data-pill-row=""
             data-anatomy="N1.2"
           >
@@ -275,12 +278,15 @@ export function ListToolbar<F extends BaseListFilters>({
               </div>
             )}
             {/* Room past the last pill, so the fade never covers it. */}
-            <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
+            {!oneLine && <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />}
           </div>
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
-            aria-hidden="true"
-          />
+          {(!oneLine || more) && (
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
+              data-pill-fade=""
+              aria-hidden="true"
+            />
+          )}
         </div>
         {/* Clear all (two or more set) after the pills; below sm, Reset at the
             left of the count's line. */}
@@ -452,6 +458,34 @@ function PillSlot<F>({
       </FilterPill>
     </div>
   );
+}
+
+/** Whether a sideways-scrolling row holds more past its right edge. */
+function useMoreToTheRight(rowRef: React.RefObject<HTMLElement | null>, on: boolean): boolean {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!on || !row) return;
+    const read = () => setMore(row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+    const seen = new ResizeObserver(read);
+    const watch = () => {
+      seen.disconnect();
+      seen.observe(row);
+      for (const el of row.children) seen.observe(el);
+      read();
+    };
+    watch();
+    // Pills come and go as filters are set.
+    const pills = new MutationObserver(watch);
+    pills.observe(row, { childList: true });
+    row.addEventListener("scroll", read, { passive: true });
+    return () => {
+      seen.disconnect();
+      pills.disconnect();
+      row.removeEventListener("scroll", read);
+    };
+  }, [rowRef, on]);
+  return more;
 }
 
 /** When the pills' order changes, each slides from where it stood to where it
