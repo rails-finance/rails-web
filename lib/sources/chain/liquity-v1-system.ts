@@ -90,8 +90,9 @@ export interface LiquityV1QueueEntry {
   /** Σ recorded debt of everything ahead of this Trove in the queue. */
   debtInFront: number;
   /** True while this Trove sits below the 110% minimum at the current price —
-   *  the contract's own comparison, not a judgement: it is liquidatable now. */
-  liquidatable: boolean;
+   *  the contract's own comparison, not a judgement: it is liquidatable now.
+   *  Null where getCurrentICR did not answer. */
+  liquidatable: boolean | null;
 }
 
 export interface LiquityV1SystemChainResponse {
@@ -132,8 +133,8 @@ export interface LiquityV1SystemChainResponse {
   /** The queue, front (redeemed first — lowest collateral ratio) → back. */
   queue: LiquityV1QueueEntry[];
   /** Σ recorded debt across the whole listed queue — what the in-front
-   *  figures are a share of. */
-  queueDebtTotal: number;
+   *  figures are a share of. Null where the list did not answer. */
+  queueDebtTotal: number | null;
   /** True when the read failed and the page must say so rather than show an
    *  empty protocol. */
   chainStale: boolean;
@@ -159,7 +160,7 @@ function stub(): LiquityV1SystemChainResponse {
     spDeposits: 0,
     spCoverage: null,
     queue: [],
-    queueDebtTotal: 0,
+    queueDebtTotal: null,
     chainStale: true,
   };
 }
@@ -252,7 +253,7 @@ export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemCha
         debt: Number(t.debt) / E18,
         coll: Number(t.coll) / E18,
         debtInFront: Number(running) / E18,
-        liquidatable: icr != null && icr < mcr,
+        liquidatable: raw == null ? null : icr != null && icr < mcr,
       };
       running += t.debt;
       return entry;
@@ -272,7 +273,7 @@ export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemCha
         redemptionRate: [redemptionRate, 18],
         borrowingRate: [borrowingRate, 18],
         spDeposits: [spDeposits, 18],
-        queueDebtTotal: [running, 18],
+        queueDebtTotal: [sweep ? running : null, 18],
       }),
       blockNumber,
       head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
@@ -293,7 +294,7 @@ export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemCha
       spDeposits: spDepositsNum,
       spCoverage: systemDebtNum > 0 ? spDepositsNum / systemDebtNum : null,
       queue,
-      queueDebtTotal: Number(running) / E18,
+      queueDebtTotal: sweep ? Number(running) / E18 : null,
       chainStale: false,
     };
   } catch (err) {

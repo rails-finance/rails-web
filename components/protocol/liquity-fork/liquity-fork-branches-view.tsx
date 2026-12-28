@@ -615,10 +615,16 @@ export function LiquityForkBranchesStamp({ data }: { data: LiquityForkBranchesRe
     <p className="mt-2 text-[11px] text-rb-500">
       Chain snapshot · <BlockRef block={data.blockNumber} chainId={chainId} />
       {" · "}
-      <AmountText value={data.totalDebt} format="compact" /> {data.debtSymbol} outstanding
-      {data.totalCollUsd != null && ` against ${formatUsdValue(data.totalCollUsd)} of collateral`}
-      {focused && ` across all ${data.branches.length} branches`}
-      {!data.totalCollUsdComplete && data.branches.some((b) => !b.stale) && (
+      {data.totalDebt == null ? (
+        <span className="text-rb-400">the totals are withheld: not every branch answered on this read</span>
+      ) : (
+        <>
+          <AmountText value={data.totalDebt} format="compact" /> {data.debtSymbol} outstanding
+          {data.totalCollUsd != null && ` against ${formatUsdValue(data.totalCollUsd)} of collateral`}
+          {focused && ` across all ${data.branches.length} branches`}
+        </>
+      )}
+      {data.totalDebt != null && !data.totalCollUsdComplete && data.branches.some((b) => !b.stale) && (
         <span className="text-rb-400"> · a collateral total is withheld: not every branch priced on this read</span>
       )}
     </p>

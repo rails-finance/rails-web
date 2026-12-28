@@ -354,7 +354,8 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
   const queue = [...zombies, ...active];
   // One Trove of the queue unread, or the pointer, leaves its place, and every figure over the
   // whole queue, unstated: the Trove page's rule (settleTrove).
-  const listUnread = listed.some((id) => r.dataOf(id) == null);
+  // A list with a size, or none read, and no Trove walked is unread too.
+  const listUnread = listed.some((id) => r.dataOf(id) == null) || (listed.length === 0 && r.listSize !== ZERO);
   const pointerUnread = r.lastZombieId == null || (r.lastZombieId !== ZERO && r.dataOf(r.lastZombieId) == null);
   const queueUnread = listUnread || pointerUnread;
   let running = 0;
@@ -419,11 +420,12 @@ export function settleBranches(
   branches: LiquityForkBranchState[],
 ): LiquityForkBranchesResponse {
   const answered = branches.filter((b) => !b.stale);
-  const totalDebt = answered.reduce((sum, b) => sum + (b.branchDebt ?? 0), 0);
-  // A USD total is only stated when EVERY branch priced — summing the priced
-  // subset would understate the protocol without saying so.
+  // A total is only stated when EVERY branch answered, and in USD priced —
+  // summing the rest would understate the protocol without saying so.
+  const whole = answered.length > 0 && answered.length === branches.length;
+  const totalDebt = whole ? answered.reduce((sum, b) => sum + (b.branchDebt ?? 0), 0) : null;
   const priced = answered.filter((b) => b.branchCollUsd != null);
-  const totalCollUsdComplete = answered.length > 0 && priced.length === answered.length;
+  const totalCollUsdComplete = whole && priced.length === answered.length;
   return {
     protocol: cfg.protocol,
     debtSymbol: cfg.debtSymbol,

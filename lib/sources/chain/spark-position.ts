@@ -96,7 +96,8 @@ function stub(wallet: string): SparkPositionChainResponse {
 }
 
 /** The Pool's reserves (getReservesList), kept an hour: a reserve the curated
- *  catalog does not list (RLUSD) is still read. Null where the read failed. */
+ *  catalog does not list (RLUSD) is still read. Where the read failed, the last
+ *  list read, else null. */
 let reservesList: { at: number; list: string[] } | null = null;
 async function poolReserves(): Promise<string[] | null> {
   if (reservesList && Date.now() - reservesList.at < 3_600_000) return reservesList.list;
@@ -109,7 +110,7 @@ async function poolReserves(): Promise<string[] | null> {
     reservesList = { at: Date.now(), list: list.map((a) => a.toLowerCase()) };
     return reservesList.list;
   } catch {
-    return null;
+    return reservesList?.list ?? null;
   }
 }
 
@@ -139,9 +140,11 @@ export async function readSparkPositionFromChain(
 ): Promise<SparkPositionChainResponse> {
   const pin = atBlock === undefined ? {} : { blockNumber: BigInt(atBlock) };
   const wallet = getAddress(walletRaw);
-  const reserves = [
-    ...new Set([...reserveAddrs, ...((await poolReserves()) ?? [])].map((a) => a.toLowerCase()).filter(Boolean)),
-  ];
+  const listed = await poolReserves();
+  // Without the Pool's list a reserve the catalog lacks would go unread, and an
+  // account holding only that one would come back empty.
+  if (!listed) return stub(wallet.toLowerCase());
+  const reserves = [...new Set([...reserveAddrs, ...listed].map((a) => a.toLowerCase()).filter(Boolean))];
 
   try {
     const client = alchemyClient();

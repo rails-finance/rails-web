@@ -145,11 +145,11 @@ export interface LiquityForkBranchesResponse {
   debtSymbol: string;
   blockNumber: number;
   branches: LiquityForkBranchState[];
-  /** Σ branch debt across every branch that answered. */
-  totalDebt: number;
-  /** Σ branch collateral USD across every branch that answered AND priced. */
+  /** Σ branch debt; null where a branch did not answer. */
+  totalDebt: number | null;
+  /** Σ branch collateral USD; null where a branch did not answer or price. */
   totalCollUsd: number | null;
-  /** True when every branch priced — so totalCollUsd covers the whole
+  /** True when every branch answered and priced — so totalCollUsd covers the whole
    *  protocol rather than a subset (a partial total is not stated). */
   totalCollUsdComplete: boolean;
   /** True when the whole read failed and the page must say so. */
@@ -203,7 +203,7 @@ async function loadRoster(cfg: LiquityForkConfig, atBlock?: number): Promise<Liq
       debtSymbol: cfg.debtSymbol,
       blockNumber: 0,
       branches: configs.map(emptyBranch),
-      totalDebt: 0,
+      totalDebt: null,
       totalCollUsd: null,
       totalCollUsdComplete: false,
       chainStale: true,
