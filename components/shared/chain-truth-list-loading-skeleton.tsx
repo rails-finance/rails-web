@@ -13,7 +13,8 @@
 // 2026, at 1440 and 390. No filter row: the shell above draws that.
 // `table`: the rows of a listing drawn as one table (`table`), a hairline
 // under each. Heights measured on the settled Aave V3 table, 22 Dec 2026: 48px
-// from xl, 61px from lg, 88px as a card below it.
+// from xl, 61px from lg, 88px as a card below it. `table="scroll"`: under
+// sm the 36px heading row and 56px rows of the table that scrolls sideways there.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -89,15 +90,43 @@ const TABLE_ROW = (
   </div>
 );
 
-export function ChainTruthListLoadingSkeleton({ table = false }: { table?: boolean }) {
+/** The table that scrolls sideways, under sm (`phoneScroll`, positions-table.tsx). */
+const PHONE_COLUMNS = "-mx-4 grid grid-cols-[132px_140px_1fr] items-center overflow-hidden border-b";
+const PHONE_CELL = (width: number) => (
+  <span className="flex items-center gap-2">
+    <SkeletonBar width={20} height={20} wait={false} />
+    <SkeletonBar width={width} wait={false} />
+  </span>
+);
+const PHONE_TABLE = (
+  <div className="sm:hidden">
+    <div className={`${PHONE_COLUMNS} h-9 border-[var(--edge-row-line)] pl-4`}>
+      {[52, 50, 32].map((w) => (
+        <SkeletonBar key={w} width={w} wait={false} />
+      ))}
+    </div>
+    {Array.from({ length: TABLE_ROWS }, (_, i) => (
+      <div key={i} className={`${PHONE_COLUMNS} h-14 border-[var(--edge-row-line)] pl-4`}>
+        {PHONE_CELL(76)}
+        {PHONE_CELL(84)}
+        {PHONE_CELL(76)}
+      </div>
+    ))}
+  </div>
+);
+
+export function ChainTruthListLoadingSkeleton({ table = false }: { table?: boolean | "scroll" }) {
   const { sizes } = useSkeletonSizes();
   if (table)
     return (
       <div aria-busy="true" data-skel-placeholder="">
-        {TABLE_HEAD}
-        {Array.from({ length: TABLE_ROWS }, (_, i) => (
-          <div key={i}>{TABLE_ROW}</div>
-        ))}
+        {table === "scroll" && PHONE_TABLE}
+        <div className={table === "scroll" ? "max-sm:hidden" : undefined}>
+          {TABLE_HEAD}
+          {Array.from({ length: TABLE_ROWS }, (_, i) => (
+            <div key={i}>{TABLE_ROW}</div>
+          ))}
+        </div>
       </div>
     );
   return (

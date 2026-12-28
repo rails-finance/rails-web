@@ -6,13 +6,14 @@
 // the frame, takes the columns' widths and moves with them. A screen reader
 // has the table's header row. From sm it draws its children alone.
 
+import { RevealTip } from "@/components/shared/reveal-tip";
 import { useEffect, useRef, type ReactNode } from "react";
 
 export function PhoneScroll({
   columns,
   children,
 }: {
-  columns: { label: string; right?: boolean }[];
+  columns: { label: string; tip?: string; right?: boolean }[];
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -57,9 +58,15 @@ export function PhoneScroll({
           {first.label}
         </div>
         <div ref={moving} className="flex">
-          {rest.map(({ label, right }) => (
+          {rest.map(({ label, tip, right }) => (
             <div key={label} className={`${LABEL} ${right ? "justify-end" : ""}`} data-dt-phone-label="">
-              {label}
+              {tip ? (
+                <RevealTip tip={tip} wrap side="below" align={right ? "end" : "start"}>
+                  <span className="tip-underline">{label}</span>
+                </RevealTip>
+              ) : (
+                label
+              )}
             </div>
           ))}
         </div>

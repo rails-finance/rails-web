@@ -21,7 +21,7 @@
 // amount wraps whole; from lg it gives way. Below xl a value sits under its
 // amount. The frame never scrolls, so a tip on the first row shows whole, save
 // under sm in a table on trial there as one that scrolls sideways
-// (`phoneScroll`, ui-jobs 1290): one line a cell, the first column pinned
+// (`phoneScroll`, ui-jobs 1290): rows of one height, the first column pinned
 // (scripts/test/positions-table-phone.test.mjs measures it on a phone).
 
 import { Clock } from "lucide-react";
@@ -179,6 +179,11 @@ const usdText = (n: number | null | undefined): string => {
   return n < 1 ? "<$1" : `≈\u00a0${usdCompact.format(n)}`;
 };
 
+/** A side's cell where a phone scrolls the table: the icons, then the amount
+ *  over its dollars. The count beside them says how many, so no "+N". */
+const PHONE_SIDE =
+  "max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-1.5 max-sm:[&_[data-asset-cluster]>[data-prov-exempt]]:hidden";
+
 /** A phone's words for dollars that are not there, which open to why. */
 function NoValue({ word, why }: { word: string; why: string }) {
   return (
@@ -301,27 +306,27 @@ function SideCells<T>({
         valign="middle"
         data-col={col}
         data-dt-stack-hidden={alone && !lone ? "" : undefined}
-        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0! ${scroll ? "max-sm:min-w-44" : ""}`}
+        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0! ${scroll ? "max-sm:min-w-32" : ""}`}
       >
         {held.length === 0 ? (
           <span className="text-rb-500" title={noFigure}>
-            <span aria-hidden className={unstated ? undefined : scroll ? "sm:max-lg:hidden" : "max-lg:hidden"}>
+            <span aria-hidden className={unstated ? undefined : "max-lg:hidden"}>
               —
             </span>
-            <span
-              aria-hidden
-              className={`${unstated ? "block text-xs xl:hidden" : "lg:hidden"} ${scroll ? "max-sm:hidden" : ""}`}
-            >
+            <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
               {unstated ? label : side.empty}
             </span>
             <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "None"}</span>
           </span>
         ) : (
           <span
-            className={`block whitespace-nowrap tabular-nums ${scroll ? "max-sm:flex max-sm:items-center max-sm:gap-2" : ""}`}
+            className={`block whitespace-nowrap tabular-nums ${scroll ? PHONE_SIDE : ""}`}
             data-peak-side={ended ? held.length : undefined}
           >
-            <span className="flex items-center gap-2" title={ended ? undefined : held.map((a) => a.symbol).join(", ")}>
+            <span
+              className={`flex items-center gap-2 ${scroll ? "max-sm:contents max-sm:[&>:first-child]:row-span-2" : ""}`}
+              title={ended ? undefined : held.map((a) => a.symbol).join(", ")}
+            >
               <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
               {held.length === 1 ? (
                 <span
@@ -509,7 +514,7 @@ function Name({
   return (
     // A phone's line takes what fits of these whole, and the rest wrap under it.
     <span
-      className={`flex min-w-0 items-center gap-x-2 gap-y-1 ${scroll ? "sm:max-lg:flex-wrap" : "max-lg:flex-wrap"} lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
+      className={`flex min-w-0 items-center gap-x-2 gap-y-1 ${scroll ? "max-sm:gap-x-1.5 sm:max-lg:flex-wrap" : "max-lg:flex-wrap"} lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
     >
       {owner && <Facehash address={owner} size={20} />}
       {scroll ? (
@@ -678,7 +683,7 @@ export function PositionsTable<T>({
                     data-col="transactions"
                     data-dt-stack-hidden=""
                     data-prov-exempt=""
-                    className={`whitespace-nowrap tabular-nums ${countFrom} ${scroll ? "max-sm:min-w-28" : ""}`}
+                    className={`whitespace-nowrap tabular-nums ${countFrom} ${scroll ? "max-sm:min-w-26" : ""}`}
                   >
                     {countText(transactions.of(row))}
                   </DataTableCell>
@@ -742,7 +747,7 @@ export function PositionsTable<T>({
     ...parts.sides.map((s) => ({ label: s.label })),
     risk && { label: risk.label },
     measure && { label: measure.label },
-    transactions && { label: transactions.label, right: true },
+    transactions && { label: transactions.label, tip: transactions.tip, right: true },
     redemptionsOf && { label: REDEMPTIONS, right: true },
     { label: "Status" },
     activityOf && { label: "Last activity" },

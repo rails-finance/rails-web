@@ -3185,7 +3185,7 @@ table.dt-stacked.dt-compact {
     position: absolute;
     inset: 0 0 0 auto;
     z-index: 25;
-    width: 2.5rem;
+    width: 1rem;
     pointer-events: none;
     opacity: 0;
     transition: opacity 150ms;
@@ -3196,6 +3196,9 @@ table.dt-stacked.dt-compact {
   }
   /* An open tip stands over the pinned column and the fade. */
   .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
+    z-index: 30;
+  }
+  .dt-phone-head:has([data-reveal-tip-bubble]) {
     z-index: 30;
   }
   .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
