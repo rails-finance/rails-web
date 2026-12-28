@@ -27,11 +27,17 @@ export interface ExportedNote {
 
 const n = (v: number) => v.toLocaleString("en-US");
 
-/** What the head of the export says of the two lists. */
-export function sentencesNote(carried: number, listed: number): string | null {
+/** What the head of the export says of the two lists, and of the events in
+ *  neither. `total` is the whole history's count, null where the page has not read it. */
+export function sentencesNote(carried: number, listed: number, total: number | null): string | null {
   if (carried === 0) return null;
-  if (carried >= listed) return `Every event listed carries its sentences from the page.`;
-  return `The newest ${n(carried)} events carry their sentences from the page; the table lists ${n(listed)}.`;
+  const of = total != null && total > listed ? ` of ${n(total)}` : "";
+  const said =
+    carried >= listed
+      ? `Every event listed carries its sentences from the page${of && `; the table lists ${n(listed)}${of}`}.`
+      : `The newest ${n(carried)} events carry their sentences from the page; the table lists ${n(listed)}${of}.`;
+  if (total != null && !of) return said;
+  return `${said} ${total == null ? "Earlier events" : "The others"} are left out here; the page's CSV download holds every event.`;
 }
 
 const MARK = "some details not loaded";

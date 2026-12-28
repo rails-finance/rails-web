@@ -84,6 +84,7 @@ import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
+import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { troveExportEvents } from "@/lib/liquity/trove-export-events";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
@@ -542,6 +543,14 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
+  // The CSV takes that read too. One that failed is read again for the next press.
+  const wholeHistory = async (): Promise<WholeHistoryFetch> => {
+    const { events: whole, capped, read } = flowHistory;
+    if (whole) return { events: [...whole].sort(compareEventsInOrder), missing: 0 };
+    if (capped) return { events: capped, missing: Math.max(1, (totalEvents ?? 0) - capped.length) };
+    if (read === "failed") setFlowRetry((n) => n + 1);
+    throw new Error("The Trove's whole history has not been read");
+  };
   // The "Against holding" line's inputs (components/trove/use-trove-against-holding.ts):
   // ownership over the whole history, and BOLD's head price where the page
   // reads one; a fixture page reads none, so BOLD stands at its face. Kept
@@ -884,6 +893,7 @@ export default function TroveView({
           debtInFront: troveData.isZombie ? null : queue.debtInFront,
           trovesAhead: queue.trovesAhead,
           events: tl.sortedEvents,
+          fetchAllEvents: totalEvents == null ? undefined : wholeHistory,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
           reading: queue.loading,
           page: () => {

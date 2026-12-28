@@ -42,7 +42,12 @@ import type { FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fxBlockChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
-import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
+import {
+  MARKDOWN_EVENT_ROWS,
+  markdownTimelineSlice,
+  markdownTotalEvents,
+  type MarkdownHistoryScope,
+} from "@/lib/shared/markdown-history";
 import { fxEventClauses } from "@/lib/fx/event-sentences";
 import { fxEventTitle } from "@/lib/fx/explorer";
 import type { FxHeldRead } from "@/lib/fx/use-event-state";
@@ -142,9 +147,14 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   lines.push("");
   // A note that repeats a sentence of the page is left out where the page draws it.
   const drawn = args.page?.overview.length ? args.page.overview : null;
-  const listed = events.filter(isFxEvent).slice(-MARKDOWN_EVENT_ROWS);
   const told = args.page ? eventSentences(events.filter(isFxEvent), args.history, args.page) : null;
-  const said = told && sentencesNote(told.events.length, listed.length);
+  const said =
+    told &&
+    sentencesNote(
+      told.events.length,
+      Math.min(events.length, MARKDOWN_EVENT_ROWS),
+      markdownTotalEvents(events, args.history),
+    );
   lines.push(
     `> Snapshot ${args.page ? `of [this Rails page](${args.page.url}) ` : ""}taken ${fmtUtc(generatedAt.getTime() / 1000)}.` +
       `${said ? ` ${said}` : ""} Not financial advice.`,

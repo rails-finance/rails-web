@@ -37,7 +37,8 @@ test("a marked word with no note in the list fails the export", () => {
 
 test("the head says how many events carry sentences and what the table lists", () => {
   assert.deepEqual(got.head, [
-    "The newest 20 events carry their sentences from the page; the table lists 50.",
+    "The newest 20 events carry their sentences from the page; the table lists 50 of 2,204. The others are left out here; the page's CSV download holds every event.",
+    "The newest 20 events carry their sentences from the page; the table lists 50. Earlier events are left out here; the page's CSV download holds every event.",
     "Every event listed carries its sentences from the page.",
     null,
   ]);

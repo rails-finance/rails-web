@@ -39,5 +39,5 @@ test("an event whose sentences cannot be read says so, and one not loaded is mar
   assert.deepEqual(sentencesMarkdown([]), []);
   assert.equal(sentencesNote(0, 5), null);
   assert.match(sentencesNote(5, 5), /^Every event listed/);
-  assert.match(sentencesNote(20, 50), /newest 20 .* table lists 50/);
+  assert.match(sentencesNote(20, 50, 50), /newest 20 .* table lists 50/);
 });

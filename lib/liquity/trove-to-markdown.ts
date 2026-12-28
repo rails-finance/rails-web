@@ -129,7 +129,7 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   lines.push(`# Liquity V2 trove — ${ct} #${shortId(trove.id)}`);
   lines.push("");
   const { page } = args;
-  const said = page && sentencesNote(page.told.length, Math.min(events.length, MARKDOWN_EVENT_ROWS));
+  const said = page && sentencesNote(page.told.length, Math.min(events.length, MARKDOWN_EVENT_ROWS), page.totalEvents);
   lines.push(
     `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
       `${said ? `${said} ` : ""}Balances and prices are live reads at generation time and drift as the market and position change. ` +
@@ -158,10 +158,13 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   }
   if (trove.activity?.createdAt) lines.push(`- **Opened:** ${fmtUtc(trove.activity.createdAt)}`);
   if (trove.activity?.lastActivityAt) lines.push(`- **Last activity:** ${fmtUtc(trove.activity.lastActivityAt)}`);
-  lines.push(
-    `- **Transactions:** ${trove.activity?.transactionCount ?? events.length}` +
-      (trove.activity?.redemptionCount ? ` · **Redemptions:** ${trove.activity.redemptionCount}` : ""),
-  );
+  // The overview counts the transactions and redemptions.
+  if (drawn) lines.push(`- **Events:** ${page.totalEvents.toLocaleString("en-US")}`);
+  else
+    lines.push(
+      `- **Transactions:** ${trove.activity?.transactionCount ?? events.length}` +
+        (trove.activity?.redemptionCount ? ` · **Redemptions:** ${trove.activity.redemptionCount}` : ""),
+    );
   lines.push("");
   return lines;
 }

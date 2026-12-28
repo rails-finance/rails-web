@@ -21,14 +21,19 @@ const js = browser ? await bundle("liquity-v2-export.dom.tsx") : null;
 const opts = { skip: browser ? false : "Chromium did not start" };
 test.after(() => browser?.close());
 
-async function copyOf(name, cut = {}) {
+async function open(name, cut, history) {
   const file = path.join(DIR, `${name}.json`);
   const { collateralType, troveId } = JSON.parse(readFileSync(file, "utf8"));
   const tail = { ...(await readTroveFixture(file, collateralType, troveId)), ...cut };
   const { ctx, page } = await openPage(browser, { html: shell('<meta charset="utf-8">'), js });
-  await page.evaluate((x) => window.probe.mount(x), { collateralType, troveId, tail });
+  await page.evaluate((x) => window.probe.mount(x), { collateralType, troveId, tail, history });
   await page.locator("[data-event-id]").first().waitFor();
   await page.waitForTimeout(1500);
+  return { ctx, page, tail };
+}
+
+async function copyOf(name, cut = {}) {
+  const { ctx, page, tail } = await open(name, cut);
   const summary = await page
     .locator("[data-first-view-summary]")
     .evaluate((el) => el.firstChild.textContent)
@@ -54,7 +59,10 @@ test(
   async () => {
     const { md, asked, summary } = await copyOf("redemptions");
     assert.deepEqual(asked, []);
-    assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50\./);
+    assert.match(
+      md,
+      /The newest 20 events carry their sentences from the page; the table lists 50 of [\d,]+\. The others are left out here; the page's CSV download holds every event\./,
+    );
     assert.equal(told(md).length, 20);
     assert.ok(told(md).every((e) => /^- \S/m.test(e)));
     assert.match(md, /^## Recent activity \(last 50 of 149 events, oldest first\)$/m);
@@ -77,6 +85,29 @@ test("a history the page holds the newest part of keeps the timeline's numbers",
   assert.match(told(md).at(-1), /^### 1,000 · /);
   assert.match(md, /^\| 1,000 \| /m);
   assert.match(md, /of 1,000 events, oldest first\)$/m);
+  assert.match(
+    md,
+    /the table lists \d+ of 1,000\. The others are left out here; the page's CSV download holds every event\./,
+  );
+  assert.match(md, /^- \*\*Events:\*\* 1,000$/m);
+});
+
+test("the CSV holds every event where the page holds the newest part, and none is written unread", opts, async () => {
+  const all = (await copyOf("redemptions")).events;
+  const cut = { events: all.slice(-30), hasMore: true, totalEvents: all.length };
+  const press = async (history) => {
+    const { ctx, page } = await open("redemptions", cut, history);
+    await page.getByRole("button", { name: /share/i }).first().click();
+    const saved = page.waitForEvent("download", { timeout: 3000 }).catch(() => null);
+    await page.getByText("Download CSV").first().click();
+    const file = await saved;
+    const csv = file && readFileSync(await file.path(), "utf8");
+    const said = await page.getByText("The whole history could not be loaded").count();
+    await ctx.close();
+    return { rows: csv && csv.trim().split("\n").length - 1, said };
+  };
+  assert.deepEqual(await press(all), { rows: all.length, said: 0 });
+  assert.deepEqual(await press(undefined), { rows: null, said: 1 });
 });
 
 for (const name of ["sample", "closed", "liquidated", "redeemed", "shutdown"])

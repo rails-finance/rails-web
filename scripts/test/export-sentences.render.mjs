@@ -48,7 +48,7 @@ process.stdout.write(
     notes: notesMarkdown(met, NOTES),
     none: notesMarkdown([], NOTES),
     missing,
-    head: [sentencesNote(20, 50), sentencesNote(7, 7), sentencesNote(0, 0)],
+    head: [sentencesNote(20, 50, 2204), sentencesNote(20, 50, null), sentencesNote(7, 7, 7), sentencesNote(0, 0, 0)],
     events: sentencesMarkdown([
       { n: 1200, timestamp: 1_769_884_680, title: "Rebalanced", sentences: ["One.", "Two."] },
       { n: 1201, timestamp: 1_769_884_680, title: "Deposit", sentences: ["Three."], notLoaded: true },
