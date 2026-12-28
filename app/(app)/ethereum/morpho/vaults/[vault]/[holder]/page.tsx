@@ -31,6 +31,7 @@ import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { VaultHolderPositionPage } from "@/components/vaults/vault-holder-position-page";
 import { holdingFound, VaultHolderRoute } from "@/components/vaults/vault-holder-route";
+import type { HoldingUnread } from "@/components/vaults/vault-holder-unread";
 import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
 import { fetchVaultTail, putVaultTail } from "@/lib/api/fetch-vault-tail";
 import { loadMetaMorphoVaultRoster, metaMorphoRosterEntry } from "@/lib/metamorpho/vault-roster";
@@ -48,7 +49,12 @@ import { loadMorphoBaseVault, type MorphoBaseVaultResponse } from "@/lib/sources
 import { loadMorphoBaseVaultTimelineWithTail } from "@/lib/sources/chain/morpho-base-vault-timeline";
 import { loadAssetScales } from "@/lib/vaults/asset-scale";
 import { assetScaleAbsentTip, assetScaleReceiptNote } from "@/lib/vaults/asset-scale-words";
-import { vaultHolderData, type VaultHolderData } from "@/lib/vaults/holder-data";
+import {
+  vaultHolderData,
+  vaultHolderUnread,
+  type VaultHolderData,
+  type VaultHolderFacts,
+} from "@/lib/vaults/holder-data";
 import { vaultHolderFixture } from "@/lib/vaults/holder-fixture";
 import { loadHolderDailyPrices } from "@/lib/vaults/holding-worth-read";
 import { metaMorphoVaultHref, metaMorphoVaultRosterHref } from "@/lib/vaults/routes";
@@ -102,65 +108,74 @@ async function historyOf({ vault, blockNumber }: MorphoBaseVaultResponse, holder
   return { timeline, allEvents };
 }
 
-/** The holding as the page draws it, or null where the vault did not answer. */
-async function holdingOf(data: MorphoBaseVaultResponse): Promise<VaultHolderData | null> {
+/** The holding as the page draws it, or what was not read. A history that
+ *  throws is one that was not read: what the vault answered still stands. */
+async function holdingOf(data: MorphoBaseVaultResponse): Promise<VaultHolderData | HoldingUnread> {
   const { vault, holder, blockNumber } = data;
-  if (data.chainStale || !holder) return null;
-  const [{ timeline, allEvents }, scales] = await Promise.all([
-    historyOf(data, holder.address),
-    loadAssetScales(CHAIN, [vault.asset.address]),
-  ]);
-  // An asset whose decimals disagree: no amount in it is printed (ui-jobs 664).
-  const scale = scales[vault.asset.address.toLowerCase()];
+  if (data.chainStale || !holder) return "vault";
+  // Asked for beside the scale; awaited, and caught, below.
+  const history = historyOf(data, holder.address);
+  history.catch(() => {});
+  const scale = (await loadAssetScales(CHAIN, [vault.asset.address]))[vault.asset.address.toLowerCase()];
+  const facts: VaultHolderFacts = {
+    family: "morpho",
+    holder: holder.address,
+    block: blockNumber,
+    readBy: serverReadOf(data),
+    vault: {
+      address: vault.address,
+      name: vault.name || shortAddress(vault.address),
+      symbol: vault.symbol || shortAddress(vault.address),
+      release: null,
+      endorsed: null,
+    },
+    asset: { address: vault.asset.address, symbol: vault.asset.symbol, decimals: vault.asset.decimals },
+    shareDecimals: vault.decimals,
+    shares: holder.shares,
+    claim: holder.claim,
+    maxWithdraw: holder.maxWithdraw,
+    totalSupply: data.totalSupply,
+    totalAssets: data.totalAssets,
+    sharePrice: data.sharePrice,
+    decimalsOffset: vault.decimalsOffset,
+    // An asset whose decimals disagree: no amount in it is printed (ui-jobs 664).
+    ...(scale
+      ? {
+          withheld: assetScaleAbsentTip(vault.asset.symbol, scale),
+          scaleNote: assetScaleReceiptNote(vault.asset.symbol, scale),
+        }
+      : {}),
+  };
   const coords = {
     chainId: CHAIN,
     blockNumber,
     vault: vault.address,
-    vaultName: vault.name || undefined,
+    vaultName: facts.vault.name,
     assetSymbol: vault.asset.symbol,
-    shareSymbol: vault.symbol || undefined,
+    shareSymbol: facts.vault.symbol,
     holder: holder.address,
   };
-  const [daily, changes] = await Promise.all([
-    loadHolderDailyPrices(allEvents, { chainId: CHAIN, vault: vault.address }),
-    vaultLifeChanges(CHAIN, timeline.notes, allEvents, (n) =>
-      morphoVaultTimelineNoteProv(coords, n as MorphoVaultNote),
-    ),
-  ]);
-  return vaultHolderData(
-    {
-      family: "morpho",
-      holder: holder.address,
-      block: blockNumber,
-      readBy: serverReadOf(data),
-      vault: {
-        address: vault.address,
-        name: vault.name || shortAddress(vault.address),
-        symbol: vault.symbol || shortAddress(vault.address),
-        release: null,
-        endorsed: null,
-      },
-      asset: { address: vault.asset.address, symbol: vault.asset.symbol, decimals: vault.asset.decimals },
-      shareDecimals: vault.decimals,
-      shares: holder.shares,
-      claim: holder.claim,
-      maxWithdraw: holder.maxWithdraw,
-      totalSupply: data.totalSupply,
-      totalAssets: data.totalAssets,
-      sharePrice: data.sharePrice,
-      decimalsOffset: vault.decimalsOffset,
-      ...(scale
-        ? {
-            withheld: assetScaleAbsentTip(vault.asset.symbol, scale),
-            scaleNote: assetScaleReceiptNote(vault.asset.symbol, scale),
-          }
-        : {}),
-    },
-    timeline,
-    allEvents,
-    daily,
-    changes,
-  );
+  try {
+    const { timeline, allEvents } = await history;
+    // Neither is the history: without the daily share price the chart keeps the
+    // price read at each event, without the changes it marks none.
+    const [daily, changes] = await Promise.all([
+      loadHolderDailyPrices(allEvents, { chainId: CHAIN, vault: vault.address }).catch((error) => {
+        console.error("Morpho vault holding: its daily share prices did not come back —", error);
+        return [];
+      }),
+      vaultLifeChanges(CHAIN, timeline.notes, allEvents, (n) =>
+        morphoVaultTimelineNoteProv(coords, n as MorphoVaultNote),
+      ).catch((error) => {
+        console.error("Morpho vault holding: the times of the vault's changes did not come back —", error);
+        return [];
+      }),
+    ]);
+    return vaultHolderData(facts, timeline, allEvents, daily, changes);
+  } catch (error) {
+    console.error("Morpho vault holding: its history did not come back —", error);
+    return vaultHolderUnread(facts);
+  }
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {

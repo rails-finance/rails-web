@@ -225,20 +225,31 @@ const listed: FixturePage[] = [
   ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
   ),
-  // A made-up vault's page.
+  // The made-up vaults' pages.
   {
     family: "vault-page",
     url: "/ethereum/yearn/vaults/0x9630000000000000000000000000000000000002?fixture=sample",
     noted: false,
   },
-  // A vault holding's page: the file names its vault and its holder.
+  {
+    family: "vault-page",
+    url: "/ethereum/morpho/vaults/0x9631000000000000000000000000000000000002?fixture=sample",
+    noted: false,
+  },
+  // A vault holding's page and its newest event's: the file names its vault and its holder.
   ...Object.entries(VAULT_HOLDER_FIXTURES).flatMap(([route, names]) =>
     Object.entries(names).flatMap(([n, name]) => {
       if (!VAULT_HOLDER_PATHS[route]) return [];
       const file = path.join(ROOT, "scripts/fixtures/vault-holder", `${name}.json`);
-      const { facts } = JSON.parse(readFileSync(file, "utf8"));
-      const url = `${VAULT_HOLDER_PATHS[route]}/${facts.vault.address}/${facts.holder}?fixture=${n}`;
-      return [{ family: "vault-holder", url, noted: false }];
+      const { facts, events } = JSON.parse(readFileSync(file, "utf8"));
+      const at = `${VAULT_HOLDER_PATHS[route]}/${facts.vault.address}/${facts.holder}`;
+      // A packed row opens with its kind, its transaction and its place in it.
+      const [, tx, log] = events.rows[0];
+      return ["", `/event/${encodeURIComponent(`${tx}:${log}`)}`].map((p) => ({
+        family: "vault-holder",
+        url: `${at}${p}?fixture=${n}`,
+        noted: false,
+      }));
     }),
   ),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>

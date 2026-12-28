@@ -14,6 +14,7 @@
 import { useMemo } from "react";
 import { DetailMenu } from "@/components/shared/position-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
@@ -42,6 +43,7 @@ import {
   type VaultHolderFacts,
   type VaultHolderFamily,
 } from "@/lib/vaults/holder-data";
+import { vaultFocusEvents } from "@/lib/vaults/vault-flows";
 import { HOLDER_FAMILY, HOLDER_WORDS } from "@/lib/vaults/holder-words";
 import { Users, Vault } from "lucide-react";
 
@@ -113,6 +115,18 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
     () => vaultReadAfter(byId, { shareSymbol: vault.symbol, assetSymbol: asset.symbol, scale }),
     [byId, vault.symbol, asset.symbol, scale],
   );
+
+  const focusEvents = useMemo(
+    () =>
+      vaultFocusEvents(events, {
+        assetSymbol: asset.symbol,
+        shareDecimals: d.shareDecimals,
+        assetDecimals: asset.decimals,
+        scale,
+      }),
+    [events, asset, d.shareDecimals, scale],
+  );
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), d.flows, "done");
 
   const open = BigInt(d.shares.raw) > BigInt(0);
   const noun = POSITION_NOUN[terms.session];
@@ -282,7 +296,7 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
             </div>
           ) : null
         }
-        focus={null}
+        focus={d.flows ? focus : null}
         map={{ none: "Not a lending or CDP explorer, so no rail map.", standard: "S280" }}
         activity={{ off: "The vault's changes have no tab yet.", standard: "S87" }}
         flows={

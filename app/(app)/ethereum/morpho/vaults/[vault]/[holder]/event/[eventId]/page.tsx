@@ -11,6 +11,7 @@
 // either. The title and the share image read the stored rows, no chain call.
 
 import { metaMorphoEventMetadata, type MetaMorphoEventParams } from "@/components/vaults/metamorpho-event-metadata";
+import { vaultHolderFixture } from "@/lib/vaults/holder-fixture";
 import EthereumMorphoVaultPositionPage from "../../page";
 
 interface Props extends MetaMorphoEventParams {
@@ -21,7 +22,11 @@ interface Props extends MetaMorphoEventParams {
 // analysis of THIS file): the route renders per request, same as the parent.
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(props: MetaMorphoEventParams) {
+export async function generateMetadata(props: Props) {
+  // A fixture page reads nothing live, for its title either.
+  const { vault, holder } = await props.params;
+  if (await vaultHolderFixture("morpho", props.searchParams, vault.toLowerCase(), decodeURIComponent(holder)))
+    return { title: "Vault event · Ethereum" };
   return metaMorphoEventMetadata(1, props);
 }
 

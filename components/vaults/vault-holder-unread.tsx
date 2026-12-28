@@ -56,7 +56,10 @@ export function VaultHolderUnread({
             ending <code>.eth</code>.
           </>
         ) : lookup.error ? (
-          <>No address is recorded for {lookup.typed} on Ethereum at the time of this read.</>
+          <>
+            No address is recorded for {lookup.typed} on {lookup.error === "unresolved-basename" ? "Base" : "Ethereum"}{" "}
+            at the time of this read.
+          </>
         ) : (
           <>{UNREAD_WHY[why]}</>
         )}
