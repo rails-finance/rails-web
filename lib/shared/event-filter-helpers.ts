@@ -11,7 +11,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { dolomiteBalanceAction, DOLOMITE_BALANCE_ACTION_LABELS } from "@/lib/dolomite/balance-action";
 import { KIND_LABEL } from "@/lib/pendle/format";
 import { BAL_KIND_LABEL } from "@/lib/balancer/event-label";
-import { UNI_KIND_LABEL } from "@/lib/uniswap/event-label";
+import { UNI_KIND_LABEL } from "@/lib/uniswap/event-kinds";
 import { isNoChangeAdjust, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
 import { polarisFilterKey } from "@/lib/polaris/row-kinds";
 import { PETH_ACTION_LEGS, PETH_EFFECT_LABELS, pethActionLegs } from "@/lib/polaris/peth-ledger";

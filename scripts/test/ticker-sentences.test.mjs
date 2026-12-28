@@ -60,8 +60,13 @@ test("every family's position page is drawn from a fixture", () => {
   );
 });
 
-/** The wallet holds nothing on the spoke, so its page has no overview. */
-const NO_OVERVIEW = "ethereum/aave-v4/spoke/[spoke]/[wallet] acting";
+/** Pages with no overview: a wallet that holds nothing on the spoke, and the
+ *  answers of an api that does not place each event, which draw the older page. */
+const NO_OVERVIEW = new Set([
+  "ethereum/aave-v4/spoke/[spoke]/[wallet] acting",
+  "ethereum/balancer-v3/position/[pool]/[wallet] before",
+  "ethereum/uniswap-v3/position/[id] untimed",
+]);
 
 test("every family's page says its summary on the server", () => {
   // A closed account's can wait for its history, which the browser reads.
@@ -74,7 +79,7 @@ test("every family's page says its summary on the server", () => {
 
 for (const [name, summaries] of got.pages)
   test(`${name}: the summary holds no icon`, () => {
-    assert.equal(summaries.length, name === NO_OVERVIEW ? 0 : 1);
+    assert.equal(summaries.length, NO_OVERVIEW.has(name) ? 0 : 1);
     for (const summary of summaries) assert.doesNotMatch(summary, /\[icon\]/);
   });
 
