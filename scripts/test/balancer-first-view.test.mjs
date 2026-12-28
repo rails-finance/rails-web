@@ -67,3 +67,7 @@ test("a history cut to its newest moves states no first event, and its sums as t
   has("cut", "Its last event was on 7 Sep 2026.");
   assert.match(got.closed.view, /Its first event was on 25 Mar 2026, and its last on 7 Sep 2026\./);
 });
+
+test("a wallet with all its BPT staked holds none beside it", () => {
+  assert.match(got.allStaked.view, /BPT in the wallet BPT in the wallet\..*? None BPT staked/);
+});
