@@ -131,6 +131,27 @@ const compoundRows = JSON.parse(
 ).timeline.events.filter((e) => e.context.data.marketSymbol === "ETH");
 const cEthCards = compoundRows.map((event) => markup(h(CompoundV2EventCard, { event, siblings: compoundRows })));
 
+// Fluid's event cards and rows, whose saved flows name no address, and the Lifetime flows' book.
+const { FluidEventCard } = await import("@/components/protocol/fluid/fluid-event-card");
+const { fluidFlowEvents, fluidFlowTimeline } = await import("@/lib/fluid/flows");
+const { legAddresses } = await import("@/components/protocol/fluid/fluid-sheet");
+const { buildCompoundV2LiqForensics } = await import("@/lib/compound-v2/liquidation-forensics");
+const fluidRows = JSON.parse(
+  readFileSync(new URL("../fixtures/fluid-position-page/reopened.json", import.meta.url), "utf8"),
+).events;
+const fluidEventCards = (symbol) =>
+  marks(
+    fluidRows
+      .slice(0, 12)
+      .map((e) => ({
+        ...e,
+        flows: e.flows.map((f) => (f.tokenSymbol === "ETH" ? { ...f, tokenSymbol: symbol } : f)),
+        context: { ...e.context, data: { ...e.context.data, supplySymbol: symbol } },
+      }))
+      .map((event) => markup(h(FluidEventCard, { event })))
+      .join(""),
+  );
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -169,6 +190,37 @@ process.stdout.write(
     groupV1: drawn(
       LIQUITY_V1_REDEMPTION_RUNS,
       run("liquity-v1", { eventType: "redemption", collDelta: "-2", debtDelta: "-3" }),
+    ),
+    fluidEventCards: fluidEventCards("ETH"),
+    fluidWethEventCards: fluidEventCards("WETH"),
+    fluidSheetBook: chip(legAddresses(fluidRows).ETH),
+    fluidFlowBook: chip(
+      fluidFlowTimeline(fluidFlowEvents(fluidRows), {
+        collSymbol: "ETH",
+        debtSymbol: "USDC",
+        now: 1_790_000_000,
+        open: false,
+        live: null,
+        daily: null,
+      }).addresses?.ETH,
+    ),
+    cEthPill: chip(
+      buildCompoundV2LiqForensics(
+        {
+          eventType: "liquidation",
+          market: "usdc",
+          marketSymbol: "USDC",
+          collateralMarket: "eth",
+          collateralSymbol: "ETH",
+          priceNumeraire: "USD",
+          raw: { seizeTokens: "100000000", amount: "1000000" },
+          collateralPriceNative: "2000000000000000000000",
+          debtPriceNative: "1000000000000000000000000000000",
+          collateralExchangeRate: "200000000000000000000000000",
+          incentive: "1080000000000000000",
+        },
+        { txHash: "0x1", blockNumber: 20_000_000 },
+      ).pricePills.find((p) => p.symbol === "ETH").address,
     ),
     cEthCards: marks(cEthCards.join("")),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),

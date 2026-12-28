@@ -51,7 +51,7 @@ import {
   interestSincePreviousProv,
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
-import { pairLabel, shortAddress } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, pairLabel, shortAddress } from "@/lib/fluid/asset-catalog";
 import { formatNumber, formatExactDecimal, formatExactFromString } from "@/lib/utils/format";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
 import { fmtHeaderMagnitude } from "@/lib/shared/header-values";
@@ -325,6 +325,7 @@ export function useFluidCells({
             ? [
                 {
                   symbol: ctx.supplySymbol,
+                  address: fluidLegAddress(ctx.supplySymbol),
                   usd: oracle.debtPerCol,
                   unit: { format: (n: number) => `${formatNumber(n)} ${ctx.borrowSymbol}` },
                   named: { note: "vault oracle at block" },
