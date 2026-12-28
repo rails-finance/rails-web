@@ -23,6 +23,29 @@ const css = browser ? await stylesheet(["../components", "../lib"]) : "";
 const opts = { skip: browser ? false : "Chromium did not start" };
 test.after(() => browser?.close());
 
+/** Each run of words the page holds under "More", figures aside, is in the copy. */
+const missing = (md, pane) => {
+  const plain = (s) =>
+    s
+      .replace(/[^a-zA-Z’' ]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const under = plain(md);
+  return pane.map(plain).filter((s) => s.split(" ").length > 3 && !under.includes(s));
+};
+/** The text nodes under "More", its buttons and marks aside; none where the page has no "More". */
+const underMore = (page) =>
+  page.locator("body").evaluate((body) => {
+    const pane = body.querySelector("[data-more-pane]");
+    if (!pane) return [];
+    const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+    const out = [];
+    while (walk.nextNode())
+      if (!walk.currentNode.parentElement.closest("button,svg,.sr-only,[role=tooltip],[data-prov-hidden]"))
+        out.push(walk.currentNode.textContent);
+    return out;
+  });
+
 /** The copy of a fixture's page. `cut` changes what the page was served. */
 async function copyOf(name, { cut, base } = {}) {
   const file = path.join(DIR, `${name}.json`);
@@ -38,6 +61,7 @@ async function copyOf(name, { cut, base } = {}) {
     .locator("[data-first-view-summary]")
     .evaluate((el) => el.textContent)
     .catch(() => null);
+  const pane = await underMore(page);
   const before = await page.evaluate(() => window.probe.asked.length);
   await page.getByRole("button", { name: "Share and export" }).first().click();
   await page.getByText("Copy as Markdown for LLMs").first().click();
@@ -46,7 +70,8 @@ async function copyOf(name, { cut, base } = {}) {
   await ctx.close();
   if (process.env.OUT) writeFileSync(`${process.env.OUT}/v4-${name}${base ? "-base" : ""}.md`, md);
   assert.deepEqual(asked, [], "nothing is asked for at the press");
-  assert.ok(!/undefined|NaN|\[object|•/.test(md));
+  assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));
+  assert.deepEqual(missing(md, pane), []);
   assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);
   return { md, summary, tail };
 }

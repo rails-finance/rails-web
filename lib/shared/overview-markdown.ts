@@ -132,13 +132,17 @@ export function moreMarkdown(root: Element | null): string[] {
   const about: string[] = [];
   const chart: string[] = [];
   const pane = root.querySelector("[data-more-pane]");
-  for (const el of pane?.querySelectorAll("p,li,h4") ?? []) {
-    if (el.parentElement?.closest("p,li") || el.closest("[data-standing-read]")) continue;
-    const said = saidBy(el).replace(/^[•◦›] ?/, "");
+  // A bullet is a list's item, or a row that begins with its mark (explainer-prose.tsx).
+  const mark = /^[•◦›]$/;
+  const bullet = (el: Element) => el.matches("li") || mark.test(el.firstElementChild?.textContent?.trim() ?? "");
+  const parts = [...(pane?.querySelectorAll("p,li,h4,div") ?? [])].filter((el) => !el.matches("div") || bullet(el));
+  for (const el of parts) {
+    if (parts.some((p) => p !== el && p.contains(el)) || el.closest("[data-standing-read]")) continue;
+    const said = saidBy(el).replace(/^[•◦›]?[,\s]*/, "");
     if (!said) continue;
     const at = el.closest("[data-about-chart]") ? chart : about;
     if (el.matches("h4")) at.push(...(at.length && at.at(-1) !== "" ? [""] : []), `### ${said}`, "");
-    else if (el.matches("li")) at.push(`- ${said}`);
+    else if (bullet(el)) at.push(`- ${said}`);
     else at.push(...(at.at(-1)?.startsWith("- ") ? [""] : []), said, "");
   }
   const shown = pane?.getAttribute("data-more-pane") === "shown";
