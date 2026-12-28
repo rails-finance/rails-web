@@ -5,7 +5,7 @@
 // says the same, and costs a phone a restyle check at every change to the page
 // (ui-jobs 1249; scripts/check-page-has.mjs refuses one).
 //
-// Each holder has its own entry, so with two up at once the later one's value
+// Each holder has an entry, so with two up at once the later one's value
 // shows, and the mark goes when the last leaves.
 
 import { useLayoutEffect } from "react";

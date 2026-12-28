@@ -10,6 +10,10 @@
 // left alone where nothing scrolled and no Tab or arrow key moved the focus: a
 // press, or a focus given with `preventScroll`. While the page is scrolling
 // already, it waits for the end of that.
+//
+// In Chrome, code that scrolls the page at once and then moves the focus into
+// one of these places in the same task has its scroll taken back too: focus
+// first with `preventScroll`, then scroll.
 
 import { useEffect } from "react";
 import { markPage } from "@/lib/shared/page-marks";
@@ -26,7 +30,7 @@ const HEADER = "[data-site-header], [data-profile-frame], [data-stack-row]";
 
 const placeOf = (el: Element) => (el.closest(HEADER) ? "header" : el.closest("[data-swipe-card]") ? "card" : null);
 
-/** The browser's own rule: a part out of view goes to the middle, one partly in
+/** The browser's rule: a part out of view goes to the middle, one partly in
  *  view to the nearer edge. */
 function bringIntoView(el: Element) {
   const root = document.documentElement;
@@ -88,15 +92,15 @@ export function PageFocus() {
       frame = requestAnimationFrame(() => bringIntoView(target));
     };
     const onOut = (e: FocusEvent) => {
-      // It keeps the focus while the window itself is left. Where the focus goes
-      // on to another part, that part's own event sets the mark.
+      // It keeps the focus while the window is left. Where the focus goes on to
+      // another part, that part's event sets the mark.
       if (!e.relatedTarget && document.activeElement !== e.target) mark(null, null);
     };
     const onScroll = () => {
       stood = window.scrollY;
       scrolledAt = performance.now();
     };
-    // Only while the key's own work runs, which is when it moves the focus.
+    // Only while the key's work runs, which is when it moves the focus.
     const onKey = (e: KeyboardEvent) => {
       byKey = e.key === "Tab" || e.key.startsWith("Arrow");
       if (byKey) window.setTimeout(() => (byKey = false));
