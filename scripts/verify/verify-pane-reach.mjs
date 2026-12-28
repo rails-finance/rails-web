@@ -103,6 +103,7 @@ async function readPage(url, [width, height]) {
       await top();
       await page.waitForTimeout(150);
       const keyed = await page.evaluate(readCard, true);
+      check(`a. ${at}, ${tab}: something in the card takes focus`, keyed.read > 0);
       check(`a. ${at}, ${tab}: focus clear of the tabs and the foot`, !keyed.over.length, keyed.over.join("; "));
       // Until the panel's foot is in view, and still is once the page has settled.
       for (let n = 0; n < 6; n++) {
@@ -118,10 +119,13 @@ async function readPage(url, [width, height]) {
         if (!moved) break;
       }
       const pressed = await page.evaluate(readCard, false);
+      check(`b. ${at}, ${tab}: something in the card takes a press`, pressed.read > 0);
       check(`b. ${at}, ${tab}: the card ends over the tabs`, pressed.gap >= 0, `${pressed.gap}px`);
       check(`b. ${at}, ${tab}: each part takes its press`, !pressed.over.length, pressed.over.join("; "));
     };
-    for (const tab of await page.locator("[data-pane-base] [role=tab]").all()) {
+    const tabs = await page.locator("[data-pane-base] [role=tab]").all();
+    check(`${at}: the panel has tabs`, tabs.length > 0);
+    for (const tab of tabs) {
       await tab.evaluate((el) => el.click());
       await page.waitForTimeout(700);
       const word = (await tab.textContent())?.trim();
