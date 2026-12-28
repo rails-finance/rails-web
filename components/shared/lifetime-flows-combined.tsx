@@ -1452,11 +1452,12 @@ export function CombinedFlows({
       {/* On one bar: over two it would cover the other. */}
       {heldAlone && !noClose && !outside && (
         <p
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm dark:border-rb-700"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-w-full truncate rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm dark:border-rb-700"
           data-flow-held-alone=""
           data-anatomy="F3.5"
         >
-          {heldAlone}
+          {heldAlone.short}
+          {heldAlone.rest && <span className="max-sm:hidden">{heldAlone.rest}</span>}
         </p>
       )}
     </div>

@@ -190,6 +190,7 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
     : null;
 
   // The panel's day rows over the same whole life, where the gate passed.
+  const sharePriceNow = !data.chainStale && data.sharePrice.value > 0 ? data.sharePrice.value : null;
   const flowTimeline =
     economics && data.holder
       ? vaultFlowTimeline(allEvents, {
@@ -204,8 +205,7 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
           vaultAddress: data.vault.address,
           assetAddress: data.vault.asset.address,
           chainId: data.chainId,
-          // The card's share price, the top row's: today's point.
-          sharePriceNow: !data.chainStale && data.sharePrice.value > 0 ? data.sharePrice.value : null,
+          sharePriceNow,
         })
       : null;
 
@@ -218,6 +218,7 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
           assetDecimals: data.vault.asset.decimals,
           blockNumber: timeline.blockNumber,
           blockTimestamp: timeline.blockTimestamp,
+          sharePriceNow,
         })
       : {};
 

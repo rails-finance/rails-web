@@ -100,6 +100,10 @@ function livePrice(o: Pick<VaultFlowOptions, "sharesRaw" | "claimRaw" | "shareDe
   return o.claimRaw != null && shares > DUST ? toUnits(o.claimRaw, o.assetDecimals) / shares : null;
 }
 
+/** The share price at the page's block: the claim's, else the page's own read. */
+const pagePrice = (o: Parameters<typeof livePrice>[0] & Pick<VaultFlowOptions, "sharePriceNow">) =>
+  livePrice(o) ?? (o.sharePriceNow != null && o.sharePriceNow > 0 ? o.sharePriceNow : null);
+
 /** An event the panel values at its shares' price, which was not read at its block. */
 const isUnpriced = (e: VaultHolderEvent, assetDecimals: number): boolean => {
   const b = BUCKET_OF[e.kind];
@@ -118,13 +122,20 @@ export interface NearSharePrice {
 
 type PriceOptions = Pick<
   VaultFlowOptions,
-  "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals" | "blockNumber" | "blockTimestamp" | "daily"
+  | "sharesRaw"
+  | "claimRaw"
+  | "shareDecimals"
+  | "assetDecimals"
+  | "blockNumber"
+  | "blockTimestamp"
+  | "daily"
+  | "sharePriceNow"
 >;
 
 /** Every share price the page read, oldest first: the events', the store's (at
  *  its day's close) and the page's block's. */
 function sharePriceReads(rows: readonly VaultHolderEvent[], o: PriceOptions): (DatedRead & NearSharePrice)[] {
-  const now = livePrice(o);
+  const now = pagePrice(o);
   const at = (ts: number, price: number, block: number) => ({ at: ts, day: Math.floor(ts / DAY_S), price, block });
   return [
     ...rows.flatMap((e) => {
@@ -183,7 +194,7 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   if (rows.length === 0) return null;
   const sharesNow = toUnits(o.sharesRaw, o.shareDecimals);
   const claimNow = o.claimRaw == null ? null : toUnits(o.claimRaw, o.assetDecimals);
-  const priceNow = livePrice(o) ?? (o.sharePriceNow != null && o.sharePriceNow > 0 ? o.sharePriceNow : null);
+  const priceNow = pagePrice(o);
   const read = rows.map((e) => readPrice(e, o.assetDecimals));
   const reads = sharePriceReads(rows, o);
   if (reads.length === 0) return null;

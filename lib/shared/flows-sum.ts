@@ -399,14 +399,16 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
   };
 }
 
-/** What a side holds on a past day its token's units have no figure for:
- *  "138.1K held, no price within 7 days", the bar's icon naming the token, and
- *  each token named where there are several; null where it has one. */
-export function heldAloneWords(held: FlowSegment | undefined): string | null {
-  const alone = held?.notRead ? [] : (held?.unitRows ?? []).filter((r) => r.unpriced && (r.amount ?? 0) > 0);
-  return alone.length > 0
-    ? `${listWords(alone.map((r) => `${formatCompact(r.amount!)}${alone.length > 1 ? ` ${r.symbol}` : ""}`))} held, no price within ${NEAR_DAYS} days`
-    : null;
+/** What a side holds where its token's units have no figure for it: "138.1K
+ *  sUSDe held, no price" with " within 7 days" after it on a past day, "price
+ *  not read" today; null where it has a figure. A phone draws `short` alone. */
+export function heldAloneWords(held: FlowSegment | undefined): { short: string; rest: string } | null {
+  const alone = (held?.unitRows ?? []).filter((r) => r.unpriced && (r.amount ?? 0) > 0);
+  if (alone.length === 0) return null;
+  const what = `${listWords(alone.map((r) => `${formatCompact(r.amount!)} ${r.symbol}`))} held`;
+  return held!.notRead
+    ? { short: `${what}, price not read`, rest: "" }
+    : { short: `${what}, no price`, rest: ` within ${NEAR_DAYS} days` };
 }
 
 /** Why a figure in a token's units is "—"; `notRead`, today's. */
