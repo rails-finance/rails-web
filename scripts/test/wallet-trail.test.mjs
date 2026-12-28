@@ -311,7 +311,10 @@ test("an event page's heading names its position from the page's own read, linke
     // The market is kept, the list's order is not.
     assert.deepEqual((await heading("event-market")).out, ["Core", `/base/seamless/${W}?market=core`]);
     // An event's address that opens the position's page has the position's heading.
+    // PWN's is under its wallet's: the overview names the loan, whose `?loan=`
+    // the address keeps (position-copy-event-links.test.mjs).
     assert.equal((await heading("event-aave")).out, null);
+    assert.equal((await heading("event-loan")).out, null);
     assert.deepEqual((await heading("event-one-market")).out, ["Base", `/base/seamless/${W}`]);
     assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
     // While the page reads the market, the line is held for it.

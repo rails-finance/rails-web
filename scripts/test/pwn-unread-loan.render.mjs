@@ -72,6 +72,8 @@ console.log(
     noTerms: figures({ accruingInterestApr: null, fixedInterestRaw: null }),
     extended: figures({ ...fixed, extendedDueAt: MADE + 40 * DAY, extensionCount: 3 }),
     unclaimed: figures(open, null),
+    noDue: figures({ dueKind: null, dueValue: null }),
+    noDueClaimed: figures({ status: "defaulted", repaidAt: null, dueKind: null, dueValue: null }),
     noClaimTime: figures({ status: "defaulted", repaidAt: null }, null),
     bundle: figures({
       ...open,
