@@ -281,5 +281,40 @@ test("an event says the date its share price was read, or that none was read nea
     said.nearReceipt,
     /at the share price read on 4 Oct 2024, block 1,001\. .* the nearest one read within 7 days/,
   );
+  assert.match(said.nearDust, /these shares as (<|&lt;)0\.000001 USDC/);
+  assert.match(said.nearSmall, /these shares as 0\.0000001 USDC/);
   assert.match(said.noNearPrice, /In USDC ?: —\. No share price was read within 7 days .* leaves its 40 shares out/);
+});
+
+test("of two share prices as near, the transfer takes the earlier", () => {
+  const D = 86_400;
+  const row = (i, ts, price) => ({
+    id: `0x${i}:0`,
+    timestamp: ts,
+    blockNumber: 1000 + i,
+    logIndex: 0,
+    kind: "transfer-in",
+    sharesDelta: "10",
+    balanceAfter: String(10 * i),
+    assets: null,
+    sharePriceAtBlock: price,
+  });
+  const at = 200 * D + 500;
+  const near = nearSharePrices([row(3, at + 3 * D, "1300000"), row(2, at, null), row(1, at - 3 * D, "1100000")], {
+    sharesRaw: "30",
+    claimRaw: null,
+    shareDecimals: 0,
+    assetDecimals: 6,
+    blockNumber: 9000,
+    blockTimestamp: 300 * D,
+  });
+  assert.deepEqual(near, { "0x2:0": { price: 1.1, day: 197, block: 1001 } });
+});
+
+test("the page's Explanation counts the transfers whose share price was not read", () => {
+  assert.match(
+    said.unreadPrice.explanation,
+    /The share price was not read for 1 transfer, which takes the nearest one read within 7 days\. 1 transfer has no share price read within 7 days and is left out\./,
+  );
+  assert.ok(!/was not read for/.test(said.open.explanation));
 });

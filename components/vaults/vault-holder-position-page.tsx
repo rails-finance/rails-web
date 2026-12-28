@@ -43,7 +43,7 @@ import {
   type VaultHolderFacts,
   type VaultHolderFamily,
 } from "@/lib/vaults/holder-data";
-import { vaultFocusEvents } from "@/lib/vaults/vault-flows";
+import { unreadPriceWords, vaultFocusEvents } from "@/lib/vaults/vault-flows";
 import { HOLDER_FAMILY, HOLDER_WORDS } from "@/lib/vaults/holder-words";
 import { Users, Vault } from "lucide-react";
 import { searchedNameOf } from "@/lib/wallet/searched-name";
@@ -341,6 +341,7 @@ export function VaultHolderPositionPage({
                       d.economics,
                       { assetSymbol: asset.symbol, shareSymbol: vault.symbol, blockNumber: block },
                       terms.accrual(coords),
+                      unreadPriceWords(d.near),
                     )
                   : null,
                 learnMore: vaultFlowsContent(asset.symbol, vault.symbol),

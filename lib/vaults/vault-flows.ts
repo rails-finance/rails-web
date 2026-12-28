@@ -157,19 +157,21 @@ export function nearSharePrices(
 }
 
 /** What the Explanation says of the events `nearSharePrices` names; "" of none. */
-function unreadWords(near: Readonly<Record<string, NearSharePrice | null>>): string {
+export function unreadPriceWords(near: Readonly<Record<string, NearSharePrice | null>>): string {
   const all = Object.values(near);
   const out = all.filter((p) => p == null).length;
   const took = all.length - out;
   const transfers = (n: number) => `${n.toLocaleString("en-US")} transfer${n === 1 ? "" : "s"}`;
   return [
     took > 0
-      ? ` That price was not read for ${transfers(took)}, which take${took === 1 ? "s" : ""} the nearest one read within ${NEAR_DAYS} days.`
+      ? `The share price was not read for ${transfers(took)}, which take${took === 1 ? "s" : ""} the nearest one read within ${NEAR_DAYS} days.`
       : "",
     out > 0
-      ? ` ${transfers(out)} ${out === 1 ? "has" : "have"} no share price read within ${NEAR_DAYS} days and ${out === 1 ? "is" : "are"} left out.`
+      ? `${transfers(out)} ${out === 1 ? "has" : "have"} no share price read within ${NEAR_DAYS} days and ${out === 1 ? "is" : "are"} left out.`
       : "",
-  ].join("");
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The holder's whole history as the panel's timeline, in the vault's asset.
@@ -346,7 +348,8 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
         collateral: `the change in the vault's share price since each flow, in ${o.assetSymbol}, on the ${o.shareSymbol} held`,
       },
       basis: {
-        collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.${unreadWords(near)}`,
+        collateral:
+          `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block. ${unreadPriceWords(near)}`.trimEnd(),
       },
       heldBasis: {
         collateral: `the ${o.shareSymbol} held after the last event by then, at ${stored ? "the day's" : "that event's"} share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
