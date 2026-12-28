@@ -41,12 +41,12 @@ function Seat() {
   return h("div", { id: "pane", style: { width: 320 } }, h("h2", { id: "title" }), h("div", { id: "body" }));
 }
 
-function Summary({ children, more }: { children?: ReactNode; more?: ReactNode }) {
+function Summary({ children, note, more }: { children?: ReactNode; note?: ReactNode; more?: ReactNode }) {
   const prose = useRef<HTMLDivElement>(null);
   return h(
     "div",
     { style: { width: 320 } },
-    h("div", { ref: prose }, h("p", null, h(InSentence, null, children)), more),
+    h("div", { ref: prose }, h("p", null, h(InSentence, null, children)), note, more),
     h(CopyProse, { prose }),
   );
 }
@@ -126,11 +126,12 @@ const root = createRoot(document.getElementById("root")!);
   },
   /** The part under More, by where its read stands: `standing` where More is
    *  read when it is opened, or the flows' read with some of its words drawn. */
-  more(read: string, standing: boolean) {
+  more(read: string, standing: boolean, note = false) {
     root.render(
       h(
         Summary,
         {
+          note: note && h(StandingWait, { read: "failed", ask: () => {} }),
           more: h(
             "div",
             { "data-more-pane": "", ...(standing || read === "done" ? {} : { "data-flows-out": read }) },
