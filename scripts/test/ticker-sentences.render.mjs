@@ -141,6 +141,16 @@ const heading = words(
 const { EventRowLines } = await import("@/components/protocol/aave-v3/aave-v3-ct-event-detail");
 const row = (symbol, address) => ({ label: "Sold", value: "2.46", symbol, address, prov: { kind: "chain" } });
 const rows = words(await draw(h(EventRowLines, { rows: [row("WETH"), row("—", USDC)] })));
+const { PositionCard } = await import("@/components/shared/position-card");
+const cardNotice = {};
+for (const surface of ["listing", "detail"])
+  cardNotice[surface] = (
+    await draw(
+      h(PositionCard, {
+        slots: { surface, heads: [], sidebar: false, explainer: {}, notice: h("p", null, parts.amount) },
+      }),
+    )
+  ).replace(/&nbsp;/g, "\u00a0");
 const shared = {};
 for (const [k, el] of Object.entries(parts))
   shared[k] = {
@@ -148,4 +158,6 @@ for (const [k, el] of Object.entries(parts))
     explanation: words(await draw(h(EventExplanation, null, el))),
     figure: words(await draw(el)),
   };
-process.stdout.write(JSON.stringify({ pages, shared, byAddress, unknown, kept, heading, rows }), () => process.exit(0));
+process.stdout.write(JSON.stringify({ pages, shared, byAddress, unknown, kept, heading, rows, cardNotice }), () =>
+  process.exit(0),
+);

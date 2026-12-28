@@ -1297,7 +1297,9 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
         </>
       )}
       <div className={barred ? `relative min-w-0 flex-1 ${POSITION_CARD_FRAME_BOX} ${POSITION_CARD_PAD}` : "contents"}>
-        <InSentence>{slots.notice}</InSentence>
+        <QuietTipsContext.Provider value={!detail}>
+          <InSentence>{slots.notice}</InSentence>
+        </QuietTipsContext.Provider>
         {body}
         {detail && (
           <>

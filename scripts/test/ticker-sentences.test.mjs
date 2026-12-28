@@ -140,15 +140,18 @@ for (const [size, viewport, kind] of [
   test(`${size}: a ticker in a sentence opens its asset's panel, by a press and by the keyboard`, opts, async () => {
     const { ctx, page } = await openPage(browser, { html: shell(""), js, viewport });
     const panel = page.locator(`[data-asset-popover-panel="${kind}"]`);
-    for (const name of ["About WETH", "About USDC"]) {
+    for (const name of ["WETH", "USDC"]) {
       const ticker = page.getByRole("button", { name, exact: true });
+      // Its name is the ticker, so the sentence reads as written.
+      assert.equal(await ticker.getAttribute("aria-description"), `About ${name}`);
+      assert.equal(await ticker.getAttribute("aria-haspopup"), "dialog");
       assert.equal(await ticker.locator("img, svg, [role='img']").count(), 0);
       await ticker.click();
       await panel.waitFor();
       assert.equal(await ticker.getAttribute("aria-expanded"), "true");
       assert.equal(
         await panel.locator('[data-asset-popover-line="figure"]').innerText(),
-        name === "About WETH" ? "2.456789 WETH" : "1,900.123456 USDC",
+        name === "WETH" ? "2.456789 WETH" : "1,900.123456 USDC",
       );
       // The panel's own icon stays an icon.
       assert.equal(await panel.locator('[data-asset-popover-line="asset"] :is(img, svg, [role="img"])').count(), 1);
@@ -167,3 +170,9 @@ for (const [size, viewport, kind] of [
     assert.equal(await page.locator("#quiet [role=button]").count(), 0);
     await ctx.close();
   });
+
+test("a listing card's notice puts no control in the card's link", () => {
+  assert.match(got.cardNotice.listing, /\u00a0(<!-- -->)?WETH/);
+  assert.ok(!/role="button"|<button/.test(got.cardNotice.listing));
+  assert.match(got.cardNotice.detail, /role="button"[^>]*>WETH/);
+});

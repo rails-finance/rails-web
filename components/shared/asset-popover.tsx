@@ -133,7 +133,7 @@ export function AssetPopover({
     setOpen((o) => !o);
   };
   const trigger = {
-    "aria-label": label,
+    "aria-haspopup": "dialog" as const,
     "aria-expanded": open,
     "aria-controls": open ? panelId : undefined,
     "data-asset-popover": symbol,
@@ -171,6 +171,8 @@ export function AssetPopover({
               ref={triggerRef}
               role="button"
               tabIndex={0}
+              // The ticker is its name, so the sentence reads as written.
+              aria-description={label}
               className={`rounded-sm focus-ring ${PRESSABLE_WORDS}`}
               {...trigger}
               onKeyDown={(e) => {
@@ -193,6 +195,7 @@ export function AssetPopover({
           triggerRef.current = el;
         }}
         type="button"
+        aria-label={label}
         {...trigger}
         className={`inline-flex cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${className ?? ""}`}
       >
