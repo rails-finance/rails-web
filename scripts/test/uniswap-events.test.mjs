@@ -43,6 +43,12 @@ test("an answer without its events' times, places or history keeps the page it h
   assert.equal(eventsPlaced({ ...r, historyPending: 2 }), false);
   delete r.history.collect[0].orderInTx;
   assert.equal(eventsPlaced(r), false);
+  // A V4 entry with its place and no receipt has no fees or price to read.
+  const v4 = load("hook");
+  const e = v4.history.increase[0];
+  e.txHash = e.v4.txHash;
+  delete e.v4;
+  assert.equal(eventsPlaced(v4), false);
 });
 
 test("V3: a collection's fees are what it paid less what was withdrawn before it", () => {
@@ -159,4 +165,21 @@ test("the range on its track: the price between the ends in range, past one out 
   assert.ok(0 < a.from && a.from < a.price && a.price < a.to && a.to < 1);
   const b = at("out");
   assert.ok(b.price > b.to && b.price < 1);
+});
+
+test("V4: an event whose fees are not known leaves the totals short, and says so", () => {
+  const r = load("hook");
+  const e = r.history.increase.at(-1);
+  for (const x of Object.values(r.history).flat())
+    if (x.order === e.order) Object.assign(x.v4, { feesSplit: "unknown", fees0: null, fees1: null });
+  const h = uniHistory(r);
+  const t = uniTotals(h.events);
+  assert.deepEqual(
+    [t.added, t.removed, t.fees, t.out].map((x) => x.feesUnknown),
+    [0, 0, 1, 1],
+  );
+  const i = h.events.findIndex((x) => x.fees == null);
+  const { timeline } = uniFlows(r, poolPosition(r), h);
+  const day = timeline.days.find((d) => d.day === Math.floor(h.events[i].time / DAY));
+  assert.match(day.unsure.map((u) => u.why).join(" "), /fees are not known/);
 });

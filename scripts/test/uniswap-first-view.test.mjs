@@ -49,3 +49,7 @@ test("a closed position with an unpriced event totals its tokens and no value", 
   lacks("closed", "Worth now");
   lacks("closed", "In range");
 });
+
+test("a closed position's total says which fees it leaves out", () => {
+  assert.match(got.closedFeesUnknown, /Taken out.*USDC, short by the fees of 1 event/);
+});
