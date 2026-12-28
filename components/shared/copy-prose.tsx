@@ -85,6 +85,7 @@ export function CopyProse({
         title={WORDS.copy}
         className="focus-ring relative inline-flex cursor-pointer items-center rounded-sm text-rb-500 after:absolute after:-inset-3.5 after:content-[''] hover:text-foreground"
         data-copy-prose=""
+        data-anatomy="T3.1"
       >
         {said === "copied" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
       </button>
