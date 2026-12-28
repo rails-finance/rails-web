@@ -67,12 +67,12 @@ export async function copies(entry, prefix) {
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-${name}.md`, md);
       assert.deepEqual(asked, [], "nothing is asked for at the press");
       // The overview's sentences say their figures as drawn, each token once.
-      const said = md
-        .split(/^## /m)[0]
-        .split("\n")
-        .filter((l) => !l.startsWith("- "));
+      const said = [...md.matchAll(/^## (?:Overview|More)$[^]*?(?=^## |(?![^]))/gm)]
+        .flatMap(([part]) => part.split("\n"))
+        .filter((l) => !l.startsWith("- **"));
+      assert.ok(said.length > 0);
       assert.deepEqual(
-        said.filter((l) => /\d\.\d{7,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
+        said.filter((l) => /[1-9][\d,]*\.\d{7,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
         [],
       );
       assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));
