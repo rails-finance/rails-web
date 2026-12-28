@@ -358,6 +358,7 @@ try {
     /\| — \| — \|$/.test(lastMdRowNoPrice),
     lastMdRowNoPrice.slice(0, 300),
   );
+  await pageNoPrice.unrouteAll({ behavior: "ignoreErrors" });
   await pageNoPrice.close();
 
   // ── remove the planted key ────────────────────────────────────────────────
