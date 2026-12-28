@@ -202,7 +202,9 @@ export const POSITION_PAGE = {
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
   notFound: (v: UniswapVersion, id: string, protocol: UniProtocol = "uniswap") =>
     `${versionLabel(v, protocol)} has no position ${positionNumber(id)}.`,
-  unanswered: "The read of this position did not answer. Try again in a minute.",
+  /** The page's name where its read did not answer. */
+  unnamed: (id: string) => `Position ${positionNumber(id)}`,
+  unanswered: "This position's figures could not be read.",
 };
 
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */
