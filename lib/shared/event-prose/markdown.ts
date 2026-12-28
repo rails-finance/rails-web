@@ -30,7 +30,7 @@ export function learnMoreMarkdown(c: LearnMoreContent, linksWord: string): strin
     );
   if (c.video) paras.push(`${c.video.description} ${c.video.label}`);
   const out = paras.join("\n\n").split("\n");
-  if (c.links?.length) out.push(`${linksWord} ${c.links.map((l) => l.label).join(" · ")}`);
+  if (c.links?.length) out.push("", `${linksWord} ${c.links.map((l) => l.label).join(" · ")}`);
   return out;
 }
 

@@ -28,11 +28,13 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
 }
 
 /** Not part of what a value says: its icons, its tips, its buttons. */
-const SKIP = `${NOT_WORDS},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
+/** An asset with no mark draws its initial, which is its icon. */
+const ICON = "svg,img,[role=img]";
+const SKIP = `${NOT_WORDS},${ICON},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
 
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
 const ticker = (el: Element): string =>
-  el.matches("[data-prov-hidden]") && !el.matches(".sr-only") && !el.querySelector("svg,img")
+  el.matches("[data-prov-hidden]") && !el.matches(".sr-only") && !el.querySelector(ICON)
     ? ((el.matches("[data-asset-popover]") ? el : el.querySelector("[data-asset-popover]"))?.textContent?.trim() ?? "")
     : "";
 

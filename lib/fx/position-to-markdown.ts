@@ -178,7 +178,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   lines.push(
     "## What the figures cover",
     "",
-    "- What the position holds now is the pool's figure, read at the block named below. Funding is charged on collateral, " +
+    `- What the position holds now is the pool's figure, read at ${settled.block == null ? "the block the page names" : `block ${settled.block}`}. Funding is charged on collateral, ` +
       "and rebalances, redemptions, pool-wide liquidations and other positions' bad debt move the debt, all with no " +
       "transaction of the owner's. The timeline therefore does not add up to it.",
     `- Units: ${unitsNote}.`,
@@ -197,8 +197,10 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     );
     lines.push("");
   } else {
-    lines.push(`## Position (the pool's figure at block ${settled.block ?? "—"})`);
-    lines.push("");
+    // Where the page draws its overview, that states the position.
+    const stated: string[] = [];
+    stated.push(`## Position (the pool's figure at block ${settled.block ?? "—"})`);
+    stated.push("");
     // The page's sentence covers the last loan alone, which is the whole
     // history where there is one.
     const collDrift = drawn && !earlier ? null : collateralMovedLine(moved, colSym);
@@ -206,10 +208,10 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     if (empty) {
       // Nothing left to value: pricing a zero balance would be noise, and the
       // reconciliation below is the whole story of how it emptied.
-      lines.push(
+      stated.push(
         `- Both legs settle to **zero** — the position is ${fxEndedLiquidated(view) ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
       );
-      if (collDrift) lines.push(collDrift);
+      if (collDrift) stated.push(collDrift);
     } else {
       if (settled.colls != null) {
         // The card's figure: the shown product at the anchor leg (ui-jobs 743).
@@ -220,13 +222,13 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
             : collUsd
               ? ` (worth ${usd(collUsd.usd)} at ${usd(collUsd.price)} per ${colSym} — the pool oracle's anchor leg, the price the LTV divides by, read at block ${args.anchor!.block})`
               : ` (${FX_NO_ANCHOR})`;
-        lines.push(
+        stated.push(
           `- **Collateral:** ${amt(settled.colls)} ${colSym}${valued} — ${rateDiffers ? `normalized units, not the ${tokenSym} deposited` : `normalized to 18dp (the ${tokenSym} deposited is ${pool.tokenDecimals}dp)`}`,
         );
-        if (collDrift) lines.push(collDrift);
+        if (collDrift) stated.push(collDrift);
       }
       if (settled.debts != null) {
-        lines.push(
+        stated.push(
           settled.debts > 0
             ? `- **Debt:** ${amt(settled.debts)} fxUSD`
             : `- **Debt:** none — collateral-only; no LTV, no liquidation surface`,
@@ -234,12 +236,14 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       }
     }
     if (!drawn && !empty && settled.debtRatio != null && (settled.debts ?? 0) > 0) {
-      lines.push(
+      stated.push(
         `- **LTV:** ${num(settled.debtRatio * 100, 1)}% — the pool's OWN \`getPositionDebtRatio\`, the same math its ` +
           `liquidation path runs. It is judged at the oracle's ANCHOR price, the price the collateral's dollars above use.`,
       );
     }
-    lines.push("");
+    stated.push("");
+    if (!drawn) lines.push(...stated);
+    else if (collDrift) lines.push("## Position", "", collDrift, "");
 
     // ── Debt moved by the pool — f(x)'s unique lane ──
     if (settled.debts != null && view.activity.eventCount > 0) {
@@ -266,7 +270,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       derived > 0 ? `${derived} derived tick-rebalance row${derived === 1 ? "" : "s"}` : null,
       transfers > 0 ? `${transfers} NFT transfer${transfers === 1 ? "" : "s"}` : null,
     ].filter(Boolean);
-    lines.push("## Lifetime");
+    lines.push("## Lifetime", "");
     if (view.activity.firstTs) lines.push(`- **First captured activity:** ${fmtUtc(view.activity.firstTs)}`);
     if (view.activity.lastTs) lines.push(`- **Last activity:** ${fmtUtc(view.activity.lastTs)}`);
     lines.push(
@@ -280,7 +284,16 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
 
   if (told) lines.push(...sentencesMarkdown(told.events), ...notesMarkdown(told.notes, TERM_NOTES));
   lines.push(
-    ...timelineTable(events.filter(isFxEvent), colSym, tokenSym, rateDiffers, args.history, reads, args.before),
+    ...timelineTable(
+      events.filter(isFxEvent),
+      colSym,
+      tokenSym,
+      rateDiffers,
+      args.history,
+      reads,
+      args.before,
+      args.page != null,
+    ),
   );
   return lines.join("\n");
 }
@@ -306,7 +319,7 @@ function eventSentences(
         timestamp: e.timestamp,
         title: eventTitleWords(fxEventTitle(e)),
         sentences: clauseWords(fxEventClauses(row, read), notes),
-        notLoaded: !read.settled,
+        notLoaded: !read.settled || read.partial === true,
       };
     }),
   };
@@ -402,6 +415,8 @@ function timelineTable(
   history: MarkdownHistoryScope | undefined,
   reads: Record<string, FxStateAt> | null,
   before: FxPositionMarkdownArgs["before"],
+  /** The export has said why the timeline does not add up to the position. */
+  explained: boolean,
 ): string[] {
   const out: string[] = [];
   const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { unit: "row" });
@@ -539,8 +554,11 @@ function timelineTable(
   out.push(
     `_Collateral deltas on an **Operate** row are ${tokenSym} TOKEN units (as transferred), and so are the amounts named for ` +
       `the liquidator, the whole tick or the whole pool; "this position" amounts are RATE-NORMALIZED ${colSym} units${rateDiffers ? ` — a different quantity, via the pool's own token rate` : ` at 18dp rather than the token's own`}. ` +
-      `The two systems never mix or sum — and neither reconciles against the settled ` +
-      `collateral above, because funding moves collateral with no transaction at all. On a **rebalance**, **redemption** or ` +
+      (explained
+        ? ""
+        : `The two systems never mix or sum — and neither reconciles against the settled ` +
+          `collateral above, because funding moves collateral with no transaction at all. `) +
+      `On a **rebalance**, **redemption** or ` +
       `**pool-wide liquidation** row, "this position …" is the pool's own getPosition at the block before the row and at ` +
       `the row's block — the position's own change; a block holding several such rows is read once and its first row ` +
       `states it. The "whole tick" and "whole pool" amounts beside it are what the WHOLE TICK or pool gave up, not this position's ` +

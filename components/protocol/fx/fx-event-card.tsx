@@ -38,7 +38,7 @@ import { fxLiquidationMoved } from "@/lib/fx/row-figures";
 import { useFxHeadSpec, useFxRowChange } from "./fx-event-header";
 import { FX_HEADS, useFxOpened } from "./fx-cells";
 import type { FxBefore } from "@/lib/fx/event-before";
-import { useFxSheet } from "./fx-sheet";
+import { fxSheet, useFxSheet } from "./fx-sheet";
 import { FxEventExplainer, fxLearnMoreContent } from "./fx-event-explainer";
 import { useFxHeldReads, useFxPoolTerms } from "@/lib/fx/use-event-state";
 import { EventMarkdownContext } from "@/components/shared/event-page-aside";
@@ -244,15 +244,8 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
   // The position's read, and with it the sheet, starts when the card first opens.
   const [active, setActive] = useState(false);
   const onOpen = useCallback(() => setActive(true), []);
-  const sheet = useFxSheet({
-    ctx,
-    txHash: event.txHash,
-    blockNumber: event.blockNumber,
-    normalizedSymbol,
-    blockPeers,
-    active,
-    before,
-  });
+  const row = { ctx, txHash: event.txHash, blockNumber: event.blockNumber, blockPeers };
+  const sheet = useFxSheet({ ...row, normalizedSymbol, active, before });
 
   const slots: EventCardSlots = {
     event: {
@@ -318,7 +311,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
   const shareHref = useEventShareHref();
   const copyOnly = () => {
     const notes = new Set<string>();
-    const row = { ctx, txHash: event.txHash, blockNumber: event.blockNumber, blockPeers };
+    const read = held(ctx, event.blockNumber, event.txHash);
     return eventCopyMarkdown({
       title: eventTitleWords(fxEventTitle(event)),
       position: positionTitle("f(x)", { market: tokenSym, noun: POSITION_NOUN.fx, id: ctx.positionId }),
@@ -327,9 +320,10 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
       txHash: event.txHash,
       block: event.blockNumber,
       url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
-      sentences: clauseWords(fxEventClauses(row, held(ctx, event.blockNumber, event.txHash)), notes),
+      sentences: clauseWords(fxEventClauses(row, read), notes),
       notes,
-      sheet,
+      // The card's, or before it opens the same sheet over what the page holds.
+      sheet: sheet === null ? fxSheet({ ...row, normalizedSymbol, before }, read) : sheet,
       learnMore: fxLearnMoreContent(ctx, terms?.expenseRatio),
     });
   };

@@ -95,10 +95,20 @@ function useStateAtRead(url: string | null): { value: FxEventState | null; settl
 export interface FxHeldRead {
   value: Pick<FxEventState, "reads" | "fees" | "expenseRatio"> | null;
   settled: boolean;
+  /** The balances came with another read, without the row's own fees. */
+  partial?: boolean;
+}
+
+/** The position's balances at a block and the one before, from any read of it that is in. */
+function heldElsewhere(ctx: FxContext, blockNumber: number): Record<string, FxStateAt> | null {
+  const of = `/api/chain/fx/event-state?${new URLSearchParams({ pool: ctx.pool, id: ctx.positionId })}&`;
+  for (const [url, { reads }] of answered)
+    if (url.startsWith(of) && reads[blockNumber] && reads[blockNumber - 1]) return reads;
+  return null;
 }
 
 /** What the page holds of a row's read, asked at the press of an export: its card's answer, else the
- *  page's read of the pool's events (`pageReads`), else not settled. It asks for nothing. */
+ *  page's read of the pool's events (`pageReads`) or of the position over its events, else not settled. It asks for nothing. */
 export function useFxHeldReads(
   pageReads: Record<string, FxStateAt> | null,
 ): (ctx: FxContext, blockNumber: number, txHash: string) => FxHeldRead {
@@ -111,6 +121,8 @@ export function useFxHeldReads(
       const own = answered.get(url);
       if (own) return { value: own, settled: true };
       if (pageReads?.[blockNumber] && pageReads[blockNumber - 1]) return { value: { reads: pageReads }, settled: true };
+      const reads = heldElsewhere(ctx, blockNumber);
+      if (reads) return { value: { reads }, settled: true, partial: true };
       return { value: null, settled: missed.has(url) };
     },
     [fixture, pageReads],

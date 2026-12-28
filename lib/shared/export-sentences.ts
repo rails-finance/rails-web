@@ -34,7 +34,7 @@ export function sentencesNote(carried: number, listed: number): string | null {
   return `The newest ${n(carried)} events carry their sentences from the page; the table lists ${n(listed)}.`;
 }
 
-const MARK = "amounts not loaded";
+const MARK = "some details not loaded";
 
 /** The events' sentences, each under its number, date and word, in the order
  *  given. Empty with none. */
@@ -43,7 +43,7 @@ export function sentencesMarkdown(events: readonly ExportedEvent[]): string[] {
   const out = ["## What each event did", ""];
   if (events.some((e) => e.notLoaded))
     out.push(
-      `The page had not loaded some amounts of an event marked "${MARK}" when this was copied. Opening the event on the page loads them.`,
+      `The page had not loaded every detail of an event marked "${MARK}" when this was copied. Opening the event on the page loads them.`,
       "",
     );
   for (const e of events) {
