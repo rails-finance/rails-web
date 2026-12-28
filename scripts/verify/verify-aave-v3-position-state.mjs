@@ -42,7 +42,15 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
-import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow, showSheetColumn } from "./lib/event-pane.mjs";
+import {
+  isSelected,
+  openFigureTab,
+  openPaneTab,
+  paneBody,
+  selectRow,
+  showSheetColumn,
+  standsPane,
+} from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
 
@@ -268,7 +276,9 @@ async function findRow(page, fx) {
     // A wallet with thousands of events paints its count late on a cold route.
     .waitFor({ state: "visible", timeout: 240000 });
   // Beside a pane a long list draws only the rows near the window; an older
-  // fixture's row is drawn once the whole list is.
+  // fixture's row is drawn once the whole list is. The pane draws once the page
+  // is live, and only then can the list be told to draw whole.
+  await standsPane(page);
   await drawWholeList(page);
   // USD shows beside every priced amount, a pegged stablecoin's included
   // (the rule is verify-usd-display.ts).
