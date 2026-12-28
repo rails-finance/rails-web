@@ -193,7 +193,8 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
   try {
     const client = vaultHeadClient("morpho-vault-directory", chainId);
     // ONE block read; every call below is pinned to it.
-    const blockNumber = await client.getBlockNumber();
+    const block = await client.getBlock();
+    const blockNumber = block.number;
 
     const size = Math.ceil(roster.length / DIRECTORY_REQUESTS);
     const chunks = Array.from({ length: DIRECTORY_REQUESTS }, (_, i) => roster.slice(i * size, (i + 1) * size)).filter(
@@ -275,7 +276,7 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
       const liquidity = await readMetaMorphoIlliquid(
         client,
         chainId,
-        blockNumber,
+        block,
         funded.map((r) => r.address.toLowerCase()),
         queues,
       );
