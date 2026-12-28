@@ -53,7 +53,7 @@ test(
     ]) {
       const { page } = await openPage(browser, { html: shell(".hidden{display:none}"), js });
       await page.evaluate(() => window.t.text());
-      await page.waitForSelector("[data-more-wait]");
+      await page.waitForSelector("[data-more-wait]", { state: "attached" });
       const stands = () => page.evaluate(() => window.t.stands());
       assert.deepEqual(await stands(), { waits: 1, more: 0, open: false, out: "reading" });
       await page.evaluate((n) => window.t.live(n), added);

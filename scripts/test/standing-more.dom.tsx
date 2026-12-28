@@ -50,7 +50,7 @@ function Text() {
           .fill("word")
           .join(" "),
       ),
-      againstHolding: { off: true } as never,
+      againstHolding: { off: "Not stated here.", standard: "S86" },
       collapseKey: null,
     }),
   );
