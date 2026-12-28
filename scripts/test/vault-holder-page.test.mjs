@@ -16,7 +16,8 @@ const ROOT = pathToFileURL(REPO + "/").href;
 const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
 const { nearSharePrices, vaultFlowTimeline, vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
 const { buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
-const { sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
+const { priceAt } = await import(ROOT + "lib/shared/price-series.ts");
+const { heldAloneWords, sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
 const { VAULT_HOLDER_FIXTURES, vaultHolderFixturePath } = await import(ROOT + "lib/vaults/holder-fixture.ts");
 const load = (name) =>
   JSON.parse(fs.readFileSync(path.join(REPO, "scripts/fixtures/vault-holder", `${name}.json`), "utf8"));
@@ -317,4 +318,84 @@ test("the page's Explanation counts the transfers whose share price was not read
     /The share price was not read for 1 transfer, which takes the nearest one read within 7 days\. 1 transfer has no share price read within 7 days and is left out\./,
   );
   assert.ok(!/was not read for/.test(said.open.explanation));
+});
+
+const DAY = 86_400;
+/** Two deposits, on days 100 and 116, at 1 then 2 USDC a share; the page's block is on `today`. */
+const twoDeposits = (today, more) => {
+  const row = (i, day, delta, after) => ({
+    id: `0x${i}:0`,
+    txHash: `0x${i}`,
+    blockNumber: 1000 + i,
+    timestamp: day * DAY + 60,
+    logIndex: 0,
+    kind: "deposit",
+    counterparty: null,
+    sharesDelta: delta,
+    balanceAfter: after,
+    assets: String(Number(delta) * 1_000_000 * i),
+    sharePriceAtBlock: String(1_000_000 * i),
+  });
+  const t = vaultFlowTimeline([row(2, 116, "50", "150"), row(1, 100, "100", "100")], {
+    assetSymbol: "USDC",
+    shareSymbol: "vUSDC",
+    shareDecimals: 0,
+    assetDecimals: 6,
+    blockNumber: 9000,
+    blockTimestamp: today * DAY + 120,
+    sharesRaw: "150",
+    claimRaw: "300000000",
+    vaultAddress: "0xv",
+    chainId: 1,
+    sharePriceNow: 2,
+    ...more,
+  });
+  const m = buildFlowModel(t);
+  const held = (day) => {
+    const at = sideSumRows(stateAt(m, day - 100).collateral, t.unit).total;
+    return at.none ?? Math.round(at.dollars / 10 ** t.unit.scale);
+  };
+  return { t, m, held };
+};
+
+test("a day takes the nearest share price read within 7 days, and at 8 the holding has a gap", () => {
+  const { t, m, held } = twoDeposits(120);
+  // 107 is 7 days after the first price, 109 is 7 before the second, 108 is 8 from both.
+  assert.deepEqual([held(100), held(107), held(109), held(116)], [100, 100, 200, 300]);
+  assert.equal(held(108), "No USDC figure: vUSDC has no price within 7 days.");
+  assert.deepEqual(
+    m.heldAt[8].map((h) => [h.symbol, h.amount, h.unpriced]),
+    [["vUSDC", 100, true]],
+  );
+  assert.deepEqual(heldAloneWords(stateAt(m, 8).collateral.bar[0]), {
+    short: "100.00 vUSDC held, no price",
+    rest: " within 7 days",
+  });
+  assert.equal(heldAloneWords(stateAt(m, 7).collateral.bar[0]), null);
+  // The share price's line has the same gap.
+  const share = t.shareLine.series;
+  assert.equal(priceAt(share, 108), null);
+  assert.deepEqual([priceAt(share, 107).point[1], priceAt(share, 109).point[1]], [1, 2]);
+});
+
+test("today's share price unread: the nearest within 7 days, else no figure with the shares held", () => {
+  const unread = { claimRaw: null, sharePriceNow: null };
+  const today = (m) => stateAt(m, m.liveStop).collateral;
+  // Four days after the last price: valued at it, and said so.
+  const near = twoDeposits(120, unread);
+  assert.equal(sideSumRows(today(near.m), near.t.unit).total.none, undefined);
+  assert.equal(near.held(120), 300);
+  assert.match(near.t.live.unsure[0].why, /^vUSDC is valued at its share price of .*: the current one was not read\.$/);
+  // Fourteen days after it: "—", the reason, and the shares.
+  const far = twoDeposits(130, unread);
+  const total = sideSumRows(today(far.m), far.t.unit).total;
+  assert.deepEqual([total.amount, total.none], ["—", "No USDC figure: vUSDC's current price was not read."]);
+  assert.deepEqual(heldAloneWords(today(far.m).bar[0]), { short: "150.00 vUSDC held, price not read", rest: "" });
+  assert.equal(far.t.live.unsure, undefined);
+});
+
+test("with the claim unread, the page's share price reaches the days within 7 of today", () => {
+  const { held } = twoDeposits(130, { claimRaw: null, sharePriceNow: 2.5 });
+  // The close of day 123 is nearer to the page than to the deposit on day 116.
+  assert.deepEqual([held(122), held(123), held(124), held(127), held(130)], [300, 375, 375, 375, 375]);
 });

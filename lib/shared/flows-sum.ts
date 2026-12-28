@@ -15,6 +15,7 @@
 // Pure, tested offline (scripts/verify/verify-lifetime-flows-state.ts).
 
 import { NEAR_DAYS } from "@/lib/shared/near-price";
+import { formatCompact } from "@/lib/shared/format-compact";
 import { amountText, centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
@@ -396,6 +397,18 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
       ...(gone ? { none: held.unseen ?? noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
     },
   };
+}
+
+/** What a side holds where its token's units have no figure for it: "138.1K
+ *  sUSDe held, no price" with " within 7 days" after it on a past day, "price
+ *  not read" today; null where it has a figure. A phone draws `short` alone. */
+export function heldAloneWords(held: FlowSegment | undefined): { short: string; rest: string } | null {
+  const alone = (held?.unitRows ?? []).filter((r) => r.unpriced && (r.amount ?? 0) > 0);
+  if (alone.length === 0) return null;
+  const what = `${listWords(alone.map((r) => `${formatCompact(r.amount!)} ${r.symbol}`))} held`;
+  return held!.notRead
+    ? { short: `${what}, price not read`, rest: "" }
+    : { short: `${what}, no price`, rest: ` within ${NEAR_DAYS} days` };
 }
 
 /** Why a figure in a token's units is "—"; `notRead`, today's. */

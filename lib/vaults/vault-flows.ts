@@ -15,7 +15,8 @@
 // the row's share price, or, where that was not read, the nearest one read
 // within 7 days; with none that near it is left out, and the panel says so.
 // Held on a day is the shares after its last event at
-// that event's share price; the live stop is the page's `convertToAssets` of
+// the day's share price, or the nearest one read within 7 days; a day with none
+// that near has no figure and the line has a gap there. The live stop is the page's `convertToAssets` of
 // the balance at its block. The balancing item is the change in the share
 // price since each flow, on the shares held.
 //
@@ -27,15 +28,16 @@
 // `sharePriceAtBlock` on each day with an event (its last), and on the page's
 // block the card's share price. A caller with the store's daily share price
 // (`daily`) fills the days between, and the shares held on a day are valued at
-// that day's; without it a day between events keeps the last event's, drawn
-// dotted. A holding has
-// no liquidation, so the view has no level.
+// that day's. A day with none takes the nearest one read within 7 days, drawn
+// dotted, else it is a gap. A holding has no liquidation, so the view has no
+// level.
 
+import { formatDate } from "@/lib/date";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import { type DatedRead, NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
-import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
+import type { DayObs, PricePoint, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
 
 const DAY_S = 86_400;
@@ -78,7 +80,7 @@ export interface VaultFlowOptions {
    *  `convertToAssets`), in the asset; null where its read failed. */
   sharePriceNow: number | null;
   /** The store's share price a day, raw. A day with one values the shares held
-   *  at it; with none, a day between events keeps the last event's. */
+   *  at it; a day with none takes the nearest read within 7 days. */
   daily?: readonly { day: number; block: number; raw: string }[];
 }
 
@@ -98,6 +100,10 @@ function livePrice(o: Pick<VaultFlowOptions, "sharesRaw" | "claimRaw" | "shareDe
   return o.claimRaw != null && shares > DUST ? toUnits(o.claimRaw, o.assetDecimals) / shares : null;
 }
 
+/** The share price at the page's block: the claim's, else the page's own read. */
+const pagePrice = (o: Parameters<typeof livePrice>[0] & Pick<VaultFlowOptions, "sharePriceNow">) =>
+  livePrice(o) ?? (o.sharePriceNow != null && o.sharePriceNow > 0 ? o.sharePriceNow : null);
+
 /** An event the panel values at its shares' price, which was not read at its block. */
 const isUnpriced = (e: VaultHolderEvent, assetDecimals: number): boolean => {
   const b = BUCKET_OF[e.kind];
@@ -116,13 +122,20 @@ export interface NearSharePrice {
 
 type PriceOptions = Pick<
   VaultFlowOptions,
-  "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals" | "blockNumber" | "blockTimestamp" | "daily"
+  | "sharesRaw"
+  | "claimRaw"
+  | "shareDecimals"
+  | "assetDecimals"
+  | "blockNumber"
+  | "blockTimestamp"
+  | "daily"
+  | "sharePriceNow"
 >;
 
 /** Every share price the page read, oldest first: the events', the store's (at
  *  its day's close) and the page's block's. */
 function sharePriceReads(rows: readonly VaultHolderEvent[], o: PriceOptions): (DatedRead & NearSharePrice)[] {
-  const now = livePrice(o);
+  const now = pagePrice(o);
   const at = (ts: number, price: number, block: number) => ({ at: ts, day: Math.floor(ts / DAY_S), price, block });
   return [
     ...rows.flatMap((e) => {
@@ -181,7 +194,7 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   if (rows.length === 0) return null;
   const sharesNow = toUnits(o.sharesRaw, o.shareDecimals);
   const claimNow = o.claimRaw == null ? null : toUnits(o.claimRaw, o.assetDecimals);
-  const priceNow = livePrice(o);
+  const priceNow = pagePrice(o);
   const read = rows.map((e) => readPrice(e, o.assetDecimals));
   const reads = sharePriceReads(rows, o);
   if (reads.length === 0) return null;
@@ -252,7 +265,7 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
           amount: drawnShares(toUnits(e.balanceAfter, o.shareDecimals), sizeAt(i)),
         },
       ],
-      prices: priceOf[i] != null ? [{ asset: SHARE, usd: priceOf[i]! * G }] : [],
+      prices: read[i] != null ? [{ asset: SHARE, usd: read[i]! * G }] : [],
     };
   });
   // The events left out for want of a price, by the day and the line they are on.
@@ -285,7 +298,8 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   const open = sharesNow > DUST && drawnShares(sharesNow, priceNow ?? sizeAt(rows.length - 1)) > 0;
   const lastDay = Math.floor(lastRow.timestamp / DAY_S);
   // The share price on each day a row read one (its last that day), and today
-  // the page's read: a day between keeps the last (`seriesCarry`).
+  // the page's read. A day with none takes the nearest within 7 days, else it
+  // is a gap (`stands`).
   const obs = new Map<number, [number, number, number]>();
   const prices = dailyPrices(rows, o, open ? today : lastDay + 1);
   for (const [day, p, block] of prices) obs.set(day, [day, p * G, block]);
@@ -296,24 +310,57 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   });
   const stored = prices.length > 0;
   if (open && priceNow != null) obs.set(today, [today, priceNow * G, o.blockNumber]);
-  const shareObs = [...obs.values()].sort((a, b) => a[0] - b[0]);
+  const stands: PriceStands = [];
+  const beyond: PricePoint[] = [];
+  const lifeEnd = open ? today : lastDay;
+  for (let day = Math.floor(rows[0].timestamp / DAY_S); day <= lifeEnd; day++) {
+    if (obs.has(day)) continue;
+    const at = nearestRead(reads, Math.min((day + 1) * DAY_S - 1, Math.max(o.blockTimestamp, lastRow.timestamp))).read;
+    stands.push([day, at?.day ?? null]);
+    // The day it takes can lie outside the life, where the line has no point.
+    if (at && !obs.has(at.day!)) beyond.push([at.day!, at.price, at.block]);
+  }
+  const ofDay = new Map([...obs.values(), ...beyond.map(([d, p, b]) => [d, p * G, b] as const)].map((x) => [x[0], x]));
+  const shareObs: DayObs[] = [
+    ...obs.values(),
+    ...stands.map(([day, from]): DayObs => {
+      const p = from == null ? null : ofDay.get(from)!;
+      return p ? [day, p[1], p[2]!] : [day, Number.NaN];
+    }),
+  ].sort((a, b) => a[0] - b[0]);
+  // Today's price: the page's, else the nearest within 7 days, else none.
+  const nearNow = open && priceNow == null ? (nearestRead(reads, o.blockTimestamp).read ?? null) : null;
+  const pricedNow = priceNow ?? (open ? (nearNow?.price ?? null) : sizeAt(rows.length - 1));
 
-  const share = vaultShareLine(rows, read, o, open ? today : null, prices);
+  const share = vaultShareLine(rows, read, o, open ? today : null, [...prices, ...beyond], stored, stands);
 
   return {
     unit: { symbol: o.assetSymbol, scale },
     buckets,
     days,
     live: {
-      collateralUsd: open ? (claimNow ?? sharesNow * sizeAt(rows.length - 1)) * G : 0,
+      collateralUsd: open ? (claimNow ?? sharesNow * (pricedNow ?? 0)) * G : 0,
       debtUsd: 0,
       assets:
         open && claimNow != null
           ? [{ side: "collateral", symbol: o.shareSymbol, amount: sharesNow, usd: claimNow * G }]
-          : [],
+          : open && pricedNow == null
+            ? [{ side: "collateral", symbol: o.shareSymbol, amount: sharesNow, usd: 0, unpriced: true }]
+            : [],
+      ...(nearNow
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.shareSymbol} is valued at its share price of ${formatDate(nearNow.day! * DAY_S)}: the current one was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
-    todayPrices: { [SHARE]: (priceNow ?? sizeAt(rows.length - 1)) * G },
+    todayPrices: pricedNow != null ? { [SHARE]: pricedNow * G } : {},
     dailyPrices: { [SHARE]: shareObs },
+    ...(stands.length > 0 ? { priceStands: { [SHARE]: stands } } : {}),
     ...(share
       ? {
           shareLine: {
@@ -327,10 +374,11 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
       : {}),
     priceSource: `the vault's convertToAssets of one ${o.shareSymbol}, read ${stored ? "once a day, " : ""}at each event's block and at the page's`,
     seriesCarry: true,
+    oldAfter: NEAR_DAYS,
     carriedWhy: {
       [SHARE]: stored
-        ? "No share price was stored for this day, so it keeps the last one read."
-        : "No daily share price is recorded for this vault, so a day between events keeps the last event's.",
+        ? `No share price was stored for this day, so it takes the nearest one read within ${NEAR_DAYS} days.`
+        : `No daily share price is recorded for this vault, so a day with no event takes the nearest one read within ${NEAR_DAYS} days.`,
     },
     today: open ? today : lastDay + 1,
     totalEvents: rows.length,
@@ -352,11 +400,11 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
           `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block. ${unreadPriceWords(near)}`.trimEnd(),
       },
       heldBasis: {
-        collateral: `the ${o.shareSymbol} held after the last event by then, at ${stored ? "the day's" : "that event's"} share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
+        collateral: `the ${o.shareSymbol} held after the last event by then, at the day's share price (a day with none takes the nearest one read within ${NEAR_DAYS} days, or has no figure); at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
       },
       linePrices: stored
         ? `in ${o.assetSymbol}, with the shares at each day's share price`
-        : `in ${o.assetSymbol}, with the shares at the share price of their latest event`,
+        : `in ${o.assetSymbol}, with the shares at the nearest share price read within ${NEAR_DAYS} days`,
     },
   };
 }
@@ -425,6 +473,8 @@ export function vaultShareLine(
   o: VaultFlowOptions,
   todayDay: number | null,
   daily: readonly PricePoint[] = [],
+  stored = daily.length > 0,
+  stands: PriceStands = [],
 ): PriceSeries | null {
   const byDay = new Map<number, PricePoint>(daily.map((d) => [d[0], d]));
   rows.forEach((e, i) => {
@@ -439,7 +489,7 @@ export function vaultShareLine(
   if (points.length === 0) return null;
   const a = o.assetSymbol;
   const sh = o.shareSymbol;
-  const stored = daily.length > 0;
+  const none = `A day with none takes the nearest one read within ${NEAR_DAYS} days`;
   return {
     key: `vault:${o.vaultAddress.toLowerCase()}:share-price`,
     // The tip's mark is the share's letter, as the series it replaces drew.
@@ -448,15 +498,16 @@ export function vaultShareLine(
     grain: "daily",
     source: `the vault's convertToAssets of one ${sh}, read ${stored ? "once a day, " : ""}at each of this address's events and at the page's block`,
     points,
+    ...(stands.length > 0 ? { stands } : {}),
     here: {
       live: `Share price — the ${a} one ${sh} redeems for at the page's block {block}: the vault's convertToAssets, the card's share price.`,
       read: stored
-        ? `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets there. A day with no read keeps the last one.`
-        : `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets read at this address's event there. A day with no event keeps the last event's.`,
+        ? `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets there. ${none}.`
+        : `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets read at this address's event there. ${none}.`,
       formula: `convertToAssets(1 ${sh}) at the block`,
     },
     help: stored
-      ? `one read a day: the ${a} one ${sh} redeems for, by the vault's convertToAssets. A day with an event takes the read at that event's block, and today is the page's block. A day with no read keeps the last one, drawn dotted. A vault holding has no liquidation line.`
-      : `on the days of this address's events: the ${a} one ${sh} redeems for, the vault's convertToAssets read at each event's block, and today the card's share price. No daily share price is recorded for the vault, so a day between events keeps the last event's, drawn dotted. A vault holding has no liquidation line.`,
+      ? `one read a day: the ${a} one ${sh} redeems for, by the vault's convertToAssets. A day with an event takes the read at that event's block, and today is the page's block. ${none}, drawn dotted, or is a gap. A vault holding has no liquidation line.`
+      : `on the days of this address's events: the ${a} one ${sh} redeems for, the vault's convertToAssets read at each event's block, and today the card's share price. No daily share price is recorded for the vault, and the days between events have none. ${none}, drawn dotted, or is a gap. A vault holding has no liquidation line.`,
   };
 }

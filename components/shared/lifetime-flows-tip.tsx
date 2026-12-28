@@ -739,7 +739,9 @@ function SideSumTable({
                   {(h.amount != null || h.unread) && (
                     <TokenChipIcon symbol={h.symbol} address={markOf(h.symbol).address ?? undefined} size={14} />
                   )}
-                  {h.without ? `${smallAmountText(h.amount ?? 0)} ${h.symbol}` : h.symbol}
+                  {h.without || (unit && h.unpriced && h.amount)
+                    ? `${smallAmountText(h.amount ?? 0)} ${h.symbol}`
+                    : h.symbol}
                 </span>
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">

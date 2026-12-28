@@ -216,6 +216,7 @@ export function vaultHolderData(
     vaultAddress: vault.address,
     assetAddress: asset.address,
   });
+  const sharePriceNow = facts.sharePrice && facts.sharePrice.value > 0 ? facts.sharePrice.value : null;
   const flows = economics
     ? vaultFlowTimeline(all, {
         assetSymbol: asset.symbol,
@@ -229,7 +230,7 @@ export function vaultHolderData(
         vaultAddress: vault.address,
         assetAddress: asset.address,
         chainId: 1,
-        sharePriceNow: facts.sharePrice && facts.sharePrice.value > 0 ? facts.sharePrice.value : null,
+        sharePriceNow,
         daily,
       })
     : null;
@@ -257,6 +258,7 @@ export function vaultHolderData(
           assetDecimals: asset.decimals,
           blockNumber: timeline.blockNumber,
           blockTimestamp: timeline.blockTimestamp,
+          sharePriceNow,
           daily,
         })
       : {},
