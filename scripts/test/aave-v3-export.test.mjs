@@ -14,6 +14,7 @@ import { copies, grouped, longer, section, told } from "./export-page.mjs";
 registerAppResolver();
 const { readAaveV3PageFixture } = await import("../../lib/aave-v3/position-page-fixture.ts");
 const { exportPageHead, readExportPage } = await import("../../lib/shared/export-page.ts");
+const { emodeChangesMissing } = await import("../../lib/aave-v3/markdown-sections.ts");
 const { sentencesMarkdown } = await import("../../lib/shared/export-sentences.ts");
 const { aaveFamilySeed, NO_PLACE } = await import("../../lib/aave-v3/family-place.ts");
 
@@ -118,6 +119,19 @@ test("older events not counted: the copy gives no total and no first date", opts
   );
   assert.match(md, /Earlier events are left out here/);
   assert.doesNotMatch(md, /\*\*First captured activity/);
+});
+
+test("a liquidation's row names the debt repaid and the collateral taken", opts, async () => {
+  const { md } = await copyOf("reopened-open");
+  assert.match(md, /\[Liquidation\]\([^)]+\) \| DAI \/ WETH \| 18,000 repaid \/ 8\.67 taken \|/);
+});
+
+test("e-mode changes the page does not hold are said to be missing", () => {
+  const page = { rows: [], most: 50, url: "/", carried: { events: 0, last: null } };
+  const says = (read) => exportPageHead({ ...page, missing: emodeChangesMissing(read) }).events;
+  assert.equal(says("failed"), "E-mode changes were not read. ");
+  assert.equal(says("reading"), "E-mode changes had not loaded when this was copied. ");
+  assert.equal(says("done"), "");
 });
 
 /** The page's own rows among the events: e-mode changes, which no total counts. */

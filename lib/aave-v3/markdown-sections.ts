@@ -80,3 +80,11 @@ export function protocolChangesSection(
   out.push("");
   return out;
 }
+
+/** What the copy says of e-mode changes the page does not hold. */
+export const emodeChangesMissing = (read: "reading" | "failed" | "done"): string | null =>
+  read === "failed"
+    ? "E-mode changes were not read."
+    : read === "reading"
+      ? "E-mode changes had not loaded when this was copied."
+      : null;

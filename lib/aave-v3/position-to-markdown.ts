@@ -434,10 +434,13 @@ export function timelineTable(
               ? AAVE_V3_SWAP_LABELS[d.swap.kind]
               : d.eventType[0].toUpperCase() + d.eventType.slice(1);
     const isLiq = d.eventType === "liquidation";
-    // A swap row names both reserves, given → received.
+    // A swap row names both reserves, given → received; a liquidation's, the
+    // debt repaid and the collateral taken.
     const asset = d.swap
       ? `${d.reserveSymbol ?? "—"} → ${d.swap.receivedSymbol ?? "—"}`
-      : ((isLiq ? d.collateralSymbol : d.reserveSymbol) ?? d.reserveSymbol ?? "—");
+      : isLiq
+        ? `${d.reserveSymbol ?? "—"} / ${d.collateralSymbol ?? "—"}`
+        : (d.reserveSymbol ?? "—");
     const rawAmount = isLiq ? d.debtToCover : d.amount;
     // A figure in a token whose decimals did not load reads "not loaded".
     const fig = (v: string | undefined, token: string | undefined) =>
@@ -445,7 +448,9 @@ export function timelineTable(
     const given = d.reserve ?? d.reserveSymbol;
     const amount = d.swap
       ? `${fig(rawAmount, given)} → ${fig(d.swap.receivedAmount, d.swap.receivedAsset ?? d.swap.receivedSymbol)}`
-      : fig(rawAmount, given);
+      : isLiq
+        ? `${fig(rawAmount, given)} repaid / ${fig(d.liquidatedCollateralAmount, d.collateralAsset ?? d.collateralSymbol)} taken`
+        : fig(rawAmount, given);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
       `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} |${txTail(e, noted)}`,

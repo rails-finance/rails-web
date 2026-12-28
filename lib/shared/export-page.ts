@@ -25,6 +25,8 @@ export interface HeldTimeline {
   /** The events with the rows the page adds among them, which no count takes
    *  in (an account's e-mode changes), and those it draws without a number. */
   drawn?: { rows: BaseActivityEvent[]; unnumbered?: ReadonlySet<string> };
+  /** What the page says of rows it adds and does not hold. */
+  missing?: string | null;
 }
 
 export interface ExportPage {
@@ -43,6 +45,8 @@ export interface ExportPage {
   /** How many of its events `told` carries, and the newest one's number among
    *  them alone; null where they do not follow on from one another. */
   carried: { events: number; last: number | null };
+  /** A sentence for rows the page adds and does not hold. */
+  missing: string | null;
   /** The most rows its table lists. */
   most: number;
 }
@@ -88,6 +92,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     numberOf: tl.eventNumberOf,
     told,
     carried: { events: counted.length, last },
+    missing: tl.missing ?? null,
     most: MARKDOWN_EVENT_ROWS,
   };
 }
@@ -129,7 +134,10 @@ export function exportPageHead(
   const newest = last === total;
   const among = history?.folderMembers && !newest ? " outside collapsed groups" : "";
   const said = sentencesNote(carried, listed, total, true, among);
-  return { of: `of [this Rails page](${page.url}) `, events: said ? `${said} ` : "" };
+  return {
+    of: `of [this Rails page](${page.url}) `,
+    events: [said, page.missing].flatMap((s) => (s ? [`${s} `] : [])).join(""),
+  };
 }
 
 /** An event's number in the table: the timeline's, or its place in the list. */

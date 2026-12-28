@@ -98,6 +98,7 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { readExportPage } from "@/lib/shared/export-page";
 import { numbersOfRows } from "@/lib/shared/timeline-folder";
 import { tellAaveV3Event } from "@/lib/aave-v3/export-events";
+import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
 import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
@@ -611,6 +612,7 @@ export default function AaveV3PositionDetail({
         sortedEvents: aaveEvents,
         eventNumberOf: (e) => numbers.get(e.id) ?? 0,
         drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+        missing: emodeChangesMissing(read.switchesRead),
       },
       tellAaveV3Event({
         market,
