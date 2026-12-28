@@ -110,6 +110,7 @@ export function MapleFirstView({
   v,
   flows,
   flowsRead,
+  transfersUnread,
   since,
   lives,
   now,
@@ -122,6 +123,8 @@ export function MapleFirstView({
   flows: MaplePoolFlowSummary[];
   /** The page holds the whole history, in its rows or its opening balance. */
   flowsRead: boolean;
+  /** A share transfer in a pool it holds came without its value. */
+  transfersUnread: boolean;
   /** When the wallet first held shares, unix seconds, where known. */
   since: number | null;
   /** Each stretch it held some; null where the page does not hold the rows. */
@@ -145,9 +148,9 @@ export function MapleFirstView({
   const earned: PositionCardHead = {
     id: "earned",
     label: W.earned,
-    labelTip: missing && flowsRead ? W.earnedUnrecordedTip : W.earnedTip,
+    labelTip: !missing || !flowsRead ? W.earnedTip : transfersUnread ? W.earnedUnreadTip : W.earnedUnrecordedTip,
     ...(missing
-      ? { value: null, unavailable: flowsRead ? W.earnedUnrecorded : NOT_READ }
+      ? { value: null, unavailable: flowsRead && !transfersUnread ? W.earnedUnrecorded : NOT_READ }
       : { value: <EarnedLines rows={rows} unread={unread} /> }),
   };
   const pools = (live.length > 0 ? live.map((p) => p.pool) : v.peakPools.map((p) => p.pool)).flatMap(

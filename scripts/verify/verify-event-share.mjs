@@ -767,6 +767,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0xd2f8…aa97",
       path: "/ethereum/maple/0xd2f8d420b06328b50b3593da1a60f362053aaa97",
+      pane: true,
       // 13 Oct 2026, a withdrawal request (USDC pool).
       event: "request:83c49c5687101aed6a0a1494933bb2ba8e0c85bc8d5ecabc144491332b6ee471:5",
       second: "request_fill:64cf04ea90b65e50d04884ca5d20f2e89a6efe7489687f62700975bde22fab65:0",

@@ -492,7 +492,7 @@ export const FIRST_VIEW = {
   earnedLife: "It has earned {earned} ETH since {since}.",
   lostLife: "It is worth {earned} ETH less than what went in since {since}.",
   earnedMonth: "Its shares earned {earned} ETH over the last 30 days.",
-  indexBehind: " It has a transfer after {date} that is not in Earned so far yet.",
+  indexBehind: " Its transfers here run to {date}, and its stake was read later, so Earned so far stops at that date.",
   waiting: " Another {waiting} stETH waits in Lido's withdrawal queue.",
   claimable: " {claimable} ETH is ready to claim.",
   waitingShort: " At least {waiting} stETH more waits in Lido's withdrawal queue.",
@@ -538,7 +538,7 @@ export const FLOWS = {
   unread: "Its shares then are not recorded: stETH logged none before 28 May 2022.",
   /** Today's stake on the chart, where the transfers and the stake stand at different blocks. */
   todayUnread: {
-    behind: "it has a newer transfer that the page has not read yet",
+    behind: "the transfers here stop short of the stake as it was read now",
     ahead: "it was read before the newest transfer",
   },
   /** A transfer's, in the read after it. */

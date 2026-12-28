@@ -8,7 +8,7 @@ import type { ReadAfter } from "@/components/shared/chart-after";
 import type { AfterRead } from "@/lib/shared/after-event";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { eventRowId, weiNumber, type LidoHistoryRow } from "@/lib/lido/history";
-import type { LidoStakes } from "@/lib/lido/stake-after";
+import { shareMove, type LidoStakes } from "@/lib/lido/stake-after";
 import { stakeAtProv } from "@/lib/lido/stake-provenance";
 import { FLOWS } from "@/lib/lido/words";
 
@@ -21,6 +21,8 @@ export function useLidoReadAfter(
     const byId = new Map<string, AfterRead>();
     rows.forEach((row, i) => {
       const after = stakes?.rows[i]?.after;
+      if (stakes?.accounts && after == null && shareMove(row) == null)
+        byId.set(eventRowId(row), { status: "none", why: FLOWS.heldUnrecorded });
       if (!unit || after?.eth == null) return;
       const amount = weiNumber(after.eth.toString());
       const usd = amount * 10 ** unit.scale;
@@ -35,7 +37,7 @@ export function useLidoReadAfter(
         },
       });
     });
-    const none: AfterRead = { status: "none", why: stakes?.accounts ? FLOWS.heldUnrecorded : FLOWS.heldUnread };
+    const none: AfterRead = { status: "none", why: FLOWS.heldUnread };
     return {
       held: () => true,
       useRead: (event) => (event ? (byId.get(event.id) ?? none) : null),
