@@ -33,6 +33,8 @@ export interface SparkPositionPageProps extends LendingPageServed, CardWaits {
   wallet: string;
   /** What the account's state means for its holder now. */
   positionNotice: ReactNode;
+  /** Learn more's words on an account past its liquidation line. */
+  pastLine: string | null;
   events: BaseActivityEvent[];
   /** The rows the timeline holds. */
   listed: BaseActivityEvent[];
@@ -75,6 +77,7 @@ export function SparkPositionPage({
   readFlowsAgain,
   levels,
   liveOut,
+  pastLine,
   ...page
 }: SparkPositionPageProps) {
   const fixture = usePageFixture();
@@ -124,7 +127,7 @@ export function SparkPositionPage({
                     : undefined,
               inText: "flows",
               liveOut,
-              learnMore: sparkEconomicsContent(tower),
+              learnMore: sparkEconomicsContent(tower, pastLine),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

@@ -11,6 +11,8 @@
 // (sparkLiquidationRead, computeSparkCardCaptions' output), so the export
 // agrees with the card number-for-number.
 
+import { pastLineCopy } from "@/lib/aave-family/past-line";
+import { sparkPastText } from "@/lib/spark/past-line";
 import { laterEventLine } from "@/lib/aave-family/index-lag";
 import { formatDate } from "@/lib/date";
 import { aprToApy } from "@/lib/aave-family/apy";
@@ -137,6 +139,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   lines.push(`- **Wallet:** ${wallet}`);
   lines.push(...laterEventLine(view));
+  lines.push(...pastLineCopy(sparkPastText(chain)));
   lines.push(`- **Market:** SparkLend mainnet (one cross-collateralised account per wallet)`);
   if (view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
   // The notes as the PAGE places them: anchored against this same event list,

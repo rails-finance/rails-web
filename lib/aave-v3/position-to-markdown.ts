@@ -13,6 +13,7 @@
 // exact values than over rounded display strings.
 
 import type { CaptureSource } from "@/lib/shared/capture-source";
+import { pastLineCopy } from "@/lib/aave-family/past-line";
 import { laterEventLine } from "@/lib/aave-family/index-lag";
 import { formatDate } from "@/lib/date";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
@@ -74,6 +75,8 @@ export interface AaveV3PositionMarkdownArgs {
   chain: AaveV3PositionChainResponse | null;
   /** The card's stat captions (interest / borrow rate); null when ungated. */
   captions: AaveV3CardCaptions | null;
+  /** What an account past its liquidation line meets, as Learn more has it. */
+  pastLine?: string | null;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
   /** Market notes for this position — receipted facts about ONE reserve's own
@@ -185,6 +188,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
   );
   lines.push(`- **Wallet:** ${wallet}`);
   lines.push(...laterEventLine(view));
+  lines.push(...pastLineCopy(args.pastLine));
   lines.push(`- **Market:** ${marketName} (one cross-collateralised account per wallet × market)`);
   // The overview tells of one.
   if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);

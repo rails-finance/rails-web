@@ -4,6 +4,7 @@
 // and Seamless (a fork of the same machine) — only the label in the prose and
 // the doc links differ, threaded through `opts.label`.
 
+import { pastLineDetail } from "@/lib/aave-family/past-line";
 import type { ReactNode } from "react";
 import { Term } from "@/components/shared/term";
 import type { TowerLine, TowerSideData } from "@/lib/shared/chain-truth-economics";
@@ -26,6 +27,8 @@ const tokenList = (lines: TowerLine[]): string =>
 export interface AaveV3EconomicsOpts {
   /** How the market names itself in the prose — "Aave V3" when unstated. */
   label?: string;
+  /** What an account past its liquidation line meets (lib/aave-family/past-line.ts). */
+  pastLine?: string | null;
   /** Whose treasury takes a liquidation's fee — "Aave" (or "Seamless") when unstated. */
   treasury?: string;
   /** The modal's words where the market is not an Aave deployment: whose
@@ -480,6 +483,7 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
     ],
     detailsHeading: "Key concepts:",
     details: [
+      ...pastLineDetail(opts.pastLine),
       {
         bold: "Lifetime flows",
         text: "the bars show every supply, withdrawal, borrow and repayment over the position's life. In tokens, what came in plus interest less everything that left equals what is held now.",

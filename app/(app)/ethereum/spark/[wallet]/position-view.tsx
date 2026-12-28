@@ -52,6 +52,7 @@ import { TryAgain } from "@/components/shared/try-again";
 import { neverCollateral, notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { sparkLives } from "@/lib/spark/lives";
 import { sparkEndedByTransfer } from "@/lib/spark/ending";
+import { sparkPastText } from "@/lib/spark/past-line";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
 import {
   aaveFamilyLastLife,
@@ -643,6 +644,7 @@ export default function SparkPositionDetail({
           )
         }
         positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
+        pastLine={sparkPastText(chain)}
         events={read.lived}
         listed={read.known ?? sparkEvents}
         history={partial ? history : null}
