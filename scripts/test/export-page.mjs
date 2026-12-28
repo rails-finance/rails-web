@@ -55,11 +55,13 @@ export async function copies(entry, prefix) {
       const { ctx, page } = await openPage(browser, { html: shell(css), js });
       page.setDefaultTimeout(10_000);
       await page.evaluate((x) => window.probe.mount(x), saved);
-      await page.locator("[data-event-id]").first().waitFor();
+      await page.locator("[data-event-id]").first().waitFor({ state: "attached" });
       await page.waitForTimeout(1500);
       const pane = await underMore(page);
       const before = await page.evaluate(() => window.probe.asked.length);
       await page.getByRole("button", { name: "Share and export" }).first().click();
+      // The menu's rows move once after it opens: a press begun before that ends on another row.
+      await page.waitForTimeout(400);
       await page.getByText("Copy as Markdown for LLMs").first().click();
       await page.waitForFunction(() => window.probe.copied.length > 0);
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);

@@ -5,14 +5,18 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { fluidPositionToMarkdown, type FluidPositionMarkdownArgs } from "@/lib/fluid/position-to-markdown";
 
 export function fluidExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page,
   ...markdownArgs
-}: Omit<FluidPositionMarkdownArgs, "generatedAt"> & {
+}: Omit<FluidPositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -25,7 +29,10 @@ export function fluidExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => fluidPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () =>
+      fitExportPage(page(), (held) =>
+        fluidPositionToMarkdown({ ...markdownArgs, page: held, generatedAt: new Date() }),
+      ),
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

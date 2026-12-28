@@ -12,7 +12,7 @@ import {
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
-import { NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
+import { explanationNotLoaded, NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -72,7 +72,9 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     const n = tl.eventNumberOf(e);
     if (events.has(e.id)) counted.push(n);
     if (events.has(e.id) || added(e)) numbers.push(n);
-    return { n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said };
+    // Its card says this in place of sentences that state amounts.
+    const unread = e.decimalsUnread?.length ? { sentences: [explanationNotLoaded(e.decimalsUnread)] } : null;
+    return { n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said, ...unread };
   });
   const before = rows
     .slice(
