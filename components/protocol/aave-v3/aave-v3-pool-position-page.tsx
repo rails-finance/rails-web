@@ -788,11 +788,8 @@ export function AaveV3PoolPositionView({
                     read={timelineState === "failed" || timelineState === "unavailable" ? "failed" : flows.read}
                     unread={flows.unread}
                     building={flows.building}
-                    explanation={
-                      <div className="space-y-2 text-sm text-ink-body">
-                        <AaveV3BaseFlowsNote facts={flows.facts} brand="Aave" pool={d.sourceLabel} />
-                      </div>
-                    }
+                    explanation={<AaveV3BaseFlowsNote facts={flows.facts} timeline={flows.timeline} />}
+                    inText="all"
                     learnMore={aaveV3BaseFlowsContent("Aave")}
                   />
                 )}

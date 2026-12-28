@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { carriedBullet, CTokenFlowsBullets, CTokenPricingBullets } from "@/components/shared/ctoken-flows-text";
+import { carriedBullet, CTOKEN_PHRASES, FlowsBullets, PricingBullets } from "@/components/shared/flows-text";
 import type { MoonwellFlowsFacts } from "@/hooks/useMoonwellFlows";
 
 const DOCS = "https://docs.moonwell.fi/moonwell";
@@ -14,8 +14,8 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
   const carried = facts.between === "carried";
   return (
     <ul className="space-y-2" data-moonwell-flows-note="" data-anatomy="F14">
-      <CTokenFlowsBullets sums={facts.sums} lifetimeMarked={!carried} />
-      <CTokenPricingBullets
+      <FlowsBullets sums={facts.sums} phrases={CTOKEN_PHRASES} lifetimeMarked={!carried} />
+      <PricingBullets
         nearest={facts.nearest}
         noFigure={facts.noFigure}
         carried={carried && carriedBullet("The daily oracle prices did not load")}

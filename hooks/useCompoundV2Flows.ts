@@ -63,7 +63,7 @@ import {
   type CompoundV2Totals,
 } from "@/lib/compound-v2/flow-totals";
 import { ctokenEndedInLiquidation, ctokenLife, type CTokenLife } from "@/lib/shared/ctoken-life";
-import { ctokenSums, type CTokenSums } from "@/lib/shared/ctoken-sums";
+import { ctokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
@@ -141,7 +141,7 @@ export interface CompoundV2FlowsFacts {
   transfersIn: number;
   transfersOut: number;
   seizedAsLiquidator: number;
-  sums: CTokenSums;
+  sums: FlowSums;
   /** Whether the live read ended without some of the balances held, or without any. */
   unread: "some" | "all" | null;
   /** Symbols of markets on a fixed oracle price. */

@@ -70,21 +70,27 @@ test("over every event the strip's marks are the whole history's; over nothing t
 });
 
 test("the text's amounts are the bars' lines, line by line", async () => {
-  const { ctokenSums } = await import(ROOT + "lib/shared/ctoken-sums.ts");
+  const { ctokenSums, flowSums } = await import(ROOT + "lib/shared/flow-sums.ts");
   const { CT } = await import(ROOT + "lib/shared/ctoken-flows.ts");
   for (const name of ["sample", "closed", "unpriced"]) {
     const { replay, timeline } = flowsOf(name);
     const sums = ctokenSums(replay.replayed);
     const { cum } = buildFlowModel(timeline).rows.at(-1);
     assert.ok(Object.keys(sums).length > 0, name);
+    assert.deepEqual(
+      Object.keys(flowSums(timeline)).sort(),
+      Object.keys(sums)
+        .filter((k) => sums[k] !== 0)
+        .sort(),
+    );
     for (const [line, bucket] of Object.entries(CT))
       assert.ok(
-        Math.abs((sums[line] ?? 0) - (cum[bucket] ?? 0)) < 0.01,
-        `${name}: ${line} ${sums[line]} ${cum[bucket]}`,
+        Math.abs((sums[bucket] ?? 0) - (cum[bucket] ?? 0)) < 0.01,
+        `${name}: ${line} ${sums[bucket]} ${cum[bucket]}`,
       );
   }
   // A line with no priced event states no amount.
-  assert.deepEqual(ctokenSums([{ price: 0, legs: [{ bucket: CT.supplied, amount: 5 }] }]), { supplied: null });
+  assert.deepEqual(ctokenSums([{ price: 0, legs: [{ bucket: CT.supplied, amount: 5 }] }]), { [CT.supplied]: null });
 });
 
 test("a fixture answers for its own account alone, and never in production", async () => {

@@ -4,12 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import {
-  carriedBullet,
-  CTokenFlowsBullets,
-  CTokenPricingBullets,
-  nEvents,
-} from "@/components/shared/ctoken-flows-text";
+import { carriedBullet, CTOKEN_PHRASES, FlowsBullets, PricingBullets, nEvents } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import { COMPOUND_V2_PRICE_PAIRS } from "@/lib/compound-v2/flows";
@@ -34,14 +29,14 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
   const one = facts.fixed.length === 1;
   return (
     <ul className="space-y-2" data-compound-v2-flows-note="" data-anatomy="F14">
-      <CTokenFlowsBullets sums={facts.sums} lifetimeMarked={!carried} />
+      <FlowsBullets sums={facts.sums} phrases={CTOKEN_PHRASES} lifetimeMarked={!carried} />
       {facts.unread && (
         <ExplainBullet>
           {facts.unread === "all" ? "Today's balances were not read" : "Not all of today's balances were read"}, so what
           is held now shows “—” where one is missing.
         </ExplainBullet>
       )}
-      <CTokenPricingBullets
+      <PricingBullets
         nearest={facts.nearest}
         noFigure={noFigure}
         why={why(facts)}

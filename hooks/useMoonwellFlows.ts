@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
-import { ctokenSums, type CTokenSums } from "@/lib/shared/ctoken-sums";
+import { ctokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
@@ -88,7 +88,7 @@ export interface MoonwellFlowsFacts {
   liquidations: number;
   transfersIn: number;
   transfersOut: number;
-  sums: CTokenSums;
+  sums: FlowSums;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";

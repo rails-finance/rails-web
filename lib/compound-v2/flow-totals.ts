@@ -8,7 +8,8 @@
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import type { CTokenLife } from "@/lib/shared/ctoken-life";
-import type { CTokenSums } from "@/lib/shared/ctoken-sums";
+import { CT } from "@/lib/shared/ctoken-flows";
+import type { FlowSums } from "@/lib/shared/flow-sums";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
@@ -237,11 +238,11 @@ export function compoundV2TotalsBalances(
 
 /** The Explanation's facts. `borrower`: some event of the life moved debt. */
 /** Each line over every market, as the bars add it. */
-function compoundV2Sums(t: CompoundV2Totals): CTokenSums {
+function compoundV2Sums(t: CompoundV2Totals): FlowSums {
   const priced = new Map(t.pricedLines?.map(([line, market, usd]) => [`${line}|${market}`, usd]));
-  const sums: CTokenSums = {};
+  const sums: Record<string, number | null> = {};
   for (const [line, market, , usd, events, unpriced] of t.lines) {
-    const key = line === "seized-in" ? "seizedIn" : line;
+    const key = CT[line === "seized-in" ? "seizedIn" : line];
     const part = usd ?? (unpriced < events ? priced.get(`${line}|${market}`) : undefined);
     sums[key] = part == null ? (sums[key] ?? null) : (sums[key] ?? 0) + part;
   }

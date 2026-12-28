@@ -339,7 +339,7 @@ export function LifetimeFlowsPanel({
   const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
   const infoTabs = (
     <ProvenanceInfoTabs
-      className={moreAt ? undefined : "mt-3"}
+      className={moreAt ? undefined : inText ? "mt-3 leading-relaxed text-ink-body" : "mt-3"}
       explanation={
         unread ? (
           <StandingWait {...unread} />
@@ -347,7 +347,7 @@ export function LifetimeFlowsPanel({
           <InSentence>
             {explanation}
             {inText ? (
-              <ul className="mt-2 space-y-2 text-sm leading-relaxed text-rb-500 empty:hidden" data-flow-totals="">
+              <ul className="mt-2 space-y-2 empty:hidden" data-flow-totals="">
                 {totals && <FlowsTotalsBullets t={totals} said={inText} />}
                 {outcome}
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
