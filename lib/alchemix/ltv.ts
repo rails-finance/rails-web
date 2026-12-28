@@ -7,6 +7,8 @@
 //
 // Pure.
 
+import { numberText } from "../utils/format.ts";
+
 const WAD = 1e18;
 
 /** LTV as a fraction (0.9 is 90%) from a 1e18-scaled collateral-over-debt
@@ -22,7 +24,7 @@ export function ltvOfCollateralization(raw: string | null | undefined): number |
 export function ltvPrint(fraction: number): string {
   const pct = fraction * 100;
   if (pct > 0 && pct < 0.05) return "<0.1%";
-  return `${pct.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  return `${numberText(pct, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
 /** One over a 1e18-scaled collateral-over-debt value, printed as an LTV. */
@@ -33,5 +35,5 @@ export function ltvPct(raw: string): string {
 
 /** An LTV fraction with the places a receipt's formula shows. */
 export function ltvExact(fraction: number): string {
-  return `${(fraction * 100).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+  return `${numberText(fraction * 100, { maximumFractionDigits: 4 })}%`;
 }

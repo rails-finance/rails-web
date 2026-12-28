@@ -21,7 +21,7 @@
 // label and grouping colour, and the one caution tint marks a closed door.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
-import { decimalSub } from "@/lib/utils/format";
+import { decimalSub, numberText } from "@/lib/utils/format";
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -75,10 +75,10 @@ function usedText(f: number): string {
 // Oracle price — full figure above $1k (prices read as exact quotes, not
 // sizes), two decimals below so stables show "$1.00", not "$1".
 function fmtPrice(n: number): string {
-  if (n >= 1000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (n >= 1000) return `$${numberText(n, { maximumFractionDigits: 0 })}`;
+  return `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
-const tokens = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const tokens = (n: number) => numberText(n, { maximumFractionDigits: 2 });
 
 // Composition: one row per asset class — label · proportional bar · share.
 // Same row-chart treatment as the hub cards (small classes stay legible).

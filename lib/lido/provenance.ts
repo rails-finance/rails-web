@@ -8,6 +8,7 @@
 // The surface names no function or block (decision 0059 point 1); this module
 // is where they live.
 
+import { numberText } from "../utils/format.ts";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
@@ -17,7 +18,7 @@ import { GRID, STETH, WSTETH } from "./types";
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const at = (b: BlockRef) => `block ${n(b.block)} (${date(b.time)})`;
-const fig = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 10 });
+const fig = (x: number) => numberText(x, { maximumSignificantDigits: 10 });
 
 export interface LidoReceiptContext {
   s: LidoStake;

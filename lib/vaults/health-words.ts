@@ -5,6 +5,7 @@
 //
 // Pure, with type imports only: scripts/test/vault-health.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import type { VaultFamily } from "./families";
 import type {
   ExitInput,
@@ -102,7 +103,7 @@ const MINUS = "−";
 
 /** "4.2%", to one decimal, a real minus. */
 export const pctText = (x: number, digits = 1): string => {
-  const t = `${Math.abs(x * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+  const t = `${numberText(Math.abs(x * 100), { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
   return x < 0 && Number(t.replace("%", "")) !== 0 ? `${MINUS}${t}` : t;
 };
 
@@ -111,7 +112,7 @@ export const signedPct = (x: number, digits = 1): string => (x > 0 ? `+${pctText
 
 /** A share floored to one decimal, so a part under the whole never prints as 100%. */
 export const flooredPct = (x: number): string =>
-  `${(Math.floor(x * 1000) / 10).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1 })}%`;
+  `${numberText(Math.floor(x * 1000) / 10, { minimumFractionDigits: 0, maximumFractionDigits: 1 })}%`;
 
 const rawValue = (raw: string, decimals: number) => Number(BigInt(raw)) / 10 ** decimals;
 

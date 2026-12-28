@@ -34,6 +34,8 @@
 //
 // Pure, with no imports: scripts/test/vault-illiquid.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
+
 /** Morpho's AdaptiveCurveIRM on each chain, lowercased. */
 export const ADAPTIVE_CURVE_IRM: Readonly<Record<number, string>> = {
   1: "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
@@ -286,7 +288,7 @@ export const withdrawableShare = (l: Pick<VaultLiquidity, "queueAssets" | "withd
 // ── The words ───────────────────────────────────────────────────────────────
 
 const pct = (x: number, digits: number) =>
-  `${(Math.floor(x * 100 * 10 ** digits) / 10 ** digits).toLocaleString("en-US", {
+  `${numberText(Math.floor(x * 100 * 10 ** digits) / 10 ** digits, {
     minimumFractionDigits: 0,
     maximumFractionDigits: digits,
   })}%`;

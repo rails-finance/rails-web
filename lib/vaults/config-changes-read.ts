@@ -6,6 +6,7 @@
 //
 // SERVER-ONLY: the read uses RAILS_API_URL and the bearer token.
 
+import { numberText } from "@/lib/utils/format";
 import "server-only";
 import type { Provenance } from "@/components/shared/provenance";
 import { fetchMetaMorphoChanges, type MetaMorphoChangesChainId } from "@/lib/api/fetch-metamorpho-changes";
@@ -52,7 +53,7 @@ export type ConfigChangesView =
       rows: ConfigChangeRowView[];
     };
 
-const lltvWord = (x: number) => `${(x * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+const lltvWord = (x: number) => `${numberText(x * 100, { maximumFractionDigits: 1 })}%`;
 
 /** Each market's name: its collateral symbol, with the LLTV where two markets share one. */
 function marketNames(markets: ConfigChangesSubject["markets"]): Map<string, string> {

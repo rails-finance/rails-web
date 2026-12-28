@@ -10,7 +10,7 @@
 // stamped with its block.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
-import { shiftDecimal } from "@/lib/utils/format";
+import { shiftDecimal, numberText } from "@/lib/utils/format";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarketPage } from "@/components/shared/product/market-page";
@@ -55,8 +55,8 @@ const PROV_EXEMPT =
   "a page shell: its figures render inside MarketPage's head and sections, each a ProvSection that holds its receipts scope";
 
 const n = (v: number) => v.toLocaleString("en-US");
-const weth = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const pct = (f: number, places = 2) => `${(f * 100).toLocaleString("en-US", { maximumFractionDigits: places })}%`;
+const weth = (v: number) => numberText(v, { maximumFractionDigits: 2 });
+const pct = (f: number, places = 2) => `${numberText(f * 100, { maximumFractionDigits: places })}%`;
 const times = (k: number) => (k === 0 ? "never changed" : k === 1 ? "changed once" : `changed ${n(k)} times`);
 
 function AddressLink({ address }: { address: string }) {

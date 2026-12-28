@@ -87,17 +87,15 @@ import { RateDelegate } from "@/components/protocol/liquity-family/rate-delegate
 import { pct as sharePct } from "@/components/shared/ratio-bar";
 import type { TroveQueue } from "@/hooks/useDebtInFront";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
-import { type DecimalSum, formatExact } from "@/lib/utils/format";
+import { type DecimalSum, formatExact, numberText } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 
-const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
+const usd = (v: number) => `$${numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
-const usdCents = (v: number) => (
-  <>${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>
-);
+const usdCents = (v: number) => <>${numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
 const pct = (v: number, d = 1) => `${v.toFixed(d)}%`;
-const amount = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 });
+const amount = (v: number) => numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 });
 
 /** How long a Trove was open, on one scale: days to 90, months to two
  *  years, then years. */

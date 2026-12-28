@@ -11,6 +11,7 @@
 // idle ceiling, one asset on both sides, the market, credit delegation,
 // reopening) are the card's "?" (position_* in the same file).
 
+import { numberText } from "@/lib/utils/format";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import { priceFallText } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
@@ -330,8 +331,8 @@ function pastLineBullets(
 /** A rate under 0.1% at two significant figures, so it does not read 0.00%. */
 const ratePct = (p: number): string =>
   p > 0 && p < 0.1
-    ? `${p.toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`
-    : `${p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    ? `${numberText(p, { maximumSignificantDigits: 2 })}%`
+    : `${numberText(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 /** The rate the Pool logged at the newest borrow of the reserve owed now,
  *  where it is far from today's (more than half a point, and double or half). */

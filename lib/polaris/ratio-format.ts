@@ -10,11 +10,12 @@
 // would put a ratio on the minimum while it sits under or over it (114.95%
 // against 115%), one more decimal is kept until the two read apart.
 
+import { numberText } from "../utils/format.ts";
+
 /** The ceiling, as a percentage. */
 export const POLARIS_RATIO_CEILING_PCT = 10_000;
 
-const fixed = (n: number, d: number): string =>
-  n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fixed = (n: number, d: number): string => numberText(n, { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** A ratio given as a percentage (114.95 means 114.95%). `decimals` is the
  *  surface's own grain; `minPct`, where given, is the minimum it is read
