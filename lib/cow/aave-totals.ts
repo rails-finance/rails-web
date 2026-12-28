@@ -5,6 +5,8 @@
 // fees in the swaps' prices, each in USD at the trade's block. Imports nothing
 // through `@/`, so scripts/test reads it directly.
 
+import { numberText } from "../utils/format.ts";
+
 export type CowAaveFamily = "aave-v3" | "aave-v4";
 export const COW_AAVE_FAMILIES: readonly CowAaveFamily[] = ["aave-v3", "aave-v4"];
 
@@ -165,14 +167,13 @@ export function cowSwapEventHref(family: CowAaveFamily, s: Pick<CowAaveSwap, "wa
 export function usdText(v: number): string {
   const abs = Math.abs(v);
   const digits = abs >= 10_000 ? 0 : 2;
-  return `${v < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return `${v < 0 ? "−" : ""}$${numberText(abs, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 export const countText = (n: number) => n.toLocaleString("en-US");
 
 /** Basis points to two places. */
-export const bpText = (bp: number) =>
-  `${bp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bp`;
+export const bpText = (bp: number) => `${numberText(bp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bp`;
 
 /** A base-unit integer as a decimal string, exact. */
 export function shiftRaw(raw: string, decimals: number): string {
@@ -192,5 +193,5 @@ export function tokenAmountText(raw: string, decimals: number | null): string {
   const v = Number(shiftRaw(raw, decimals));
   const abs = Math.abs(v);
   const opts: Intl.NumberFormatOptions = abs >= 1 ? { maximumFractionDigits: 2 } : { maximumSignificantDigits: 4 };
-  return `${v < 0 ? "−" : ""}${abs.toLocaleString("en-US", opts)}`;
+  return `${v < 0 ? "−" : ""}${numberText(abs, opts)}`;
 }

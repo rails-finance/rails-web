@@ -12,7 +12,7 @@
 // SERVER-ONLY.
 
 import "server-only";
-import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";
+import { fetchAssetIndexCardsServer } from "@/lib/api/fetch-asset-explorer-server";
 import { canonicalExplorer, protocolAssetsHref } from "@/lib/shared/assets-by-protocol";
 import { ASSET_PAGE_EXPLORERS as WITH_ASSETS, ASSET_PAGE_ORDER as ORDER } from "@/lib/shared/asset-page-explorers";
 import { ASSET_CATEGORY_LABELS } from "@/lib/shared/asset-categories";
@@ -21,7 +21,7 @@ import { isStoredErc20Chain, storedErc20Names } from "@/lib/sources/chain/erc20-
 import type { SearchAsset, SearchAssetsWire } from "@/lib/search/suggest";
 
 export async function buildSearchAssets(): Promise<SearchAssetsWire> {
-  const { cards } = await fetchAssetExplorerServer(null);
+  const { cards } = await fetchAssetIndexCardsServer();
   const sized: {
     row: [symbol: string, short: string, category: string, chains: SearchAsset[4]];
     named: { chain: number; token: string } | null;

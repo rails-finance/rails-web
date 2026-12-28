@@ -2,6 +2,7 @@
 // row 10; standards/language-and-tone.md). Figures come from lib/euler/position.ts;
 // receipts from lib/euler/provenance.ts.
 
+import { numberText } from "../utils/format.ts";
 import type { EulerPosition, EulerWalletRow, UnitShow } from "./position";
 import { EULER_INDEXED, type EulerChainId } from "./types";
 import { liquidationNext, sayKey } from "../shared/liquidation-next";
@@ -14,13 +15,13 @@ export function num(x: number, sig = 4): string {
   if (!Number.isFinite(x)) return "–";
   if (x === 0) return "0";
   const a = Math.abs(x);
-  if (a >= 1e9) return `${(x / 1e9).toLocaleString("en-US", { maximumFractionDigits: 2 })} bn`;
-  if (a >= 1e6) return `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} M`;
-  if (a >= 1000) return x.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return x.toLocaleString("en-US", { maximumSignificantDigits: sig });
+  if (a >= 1e9) return `${numberText(x / 1e9, { maximumFractionDigits: 2 })} bn`;
+  if (a >= 1e6) return `${numberText(x / 1e6, { maximumFractionDigits: 2 })} M`;
+  if (a >= 1000) return numberText(x, { maximumFractionDigits: 0 });
+  return numberText(x, { maximumSignificantDigits: sig });
 }
 /** "4.1%". */
-export const rate = (x: number): string => `${(x * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+export const rate = (x: number): string => `${numberText(x * 100, { maximumFractionDigits: 2 })}%`;
 /** Health to two decimals, or within 0.01 of 1 to three, with a further digit while the rounded
  *  figure would read 1 for a value that is not 1, so a rounded "1.00" cannot hide the side of the line. */
 export function healthText(h: number): string {
@@ -40,7 +41,7 @@ export const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** A figure in the vault's unit of account: "$2,620", "1.31 WETH", or null where the unit is not a token. */
 export function inUnit(x: number | null, u: UnitShow): string | null {
   if (x === null) return null;
-  if (u.kind === "usd") return `$${x.toLocaleString("en-US", { maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`;
+  if (u.kind === "usd") return `$${numberText(x, { maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 })}`;
   if (u.kind === "token") return `${num(x)} ${u.symbol}`;
   return null;
 }

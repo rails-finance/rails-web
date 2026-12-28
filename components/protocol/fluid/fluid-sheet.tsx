@@ -51,6 +51,7 @@ import {
   liqSettledProv,
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
+import { fluidLegAddress } from "@/lib/fluid/asset-catalog";
 import { vaultConfigProv } from "@/lib/fluid/live-provenance";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
@@ -118,7 +119,8 @@ export function previousRows(events: (PlacedEvent & { context: { data: FluidCont
   return out;
 }
 
-/** Each leg's token contract by symbol, where a row's flows name it. */
+/** Each leg's token contract by symbol, where a row's flows name it, or the
+ *  vault's name does (native ETH). */
 export function legAddresses(
   events: { flows: AssetFlow[]; context: { data: FluidContext } }[],
 ): Record<string, string> {
@@ -126,7 +128,7 @@ export function legAddresses(
   for (const e of events)
     for (const sym of [e.context.data.supplySymbol, e.context.data.borrowSymbol]) {
       if (!sym || out[sym]) continue;
-      const a = soleFlowAddress(e.flows, sym);
+      const a = soleFlowAddress(e.flows, sym) ?? fluidLegAddress(sym);
       if (a) out[sym] = a;
     }
   return out;
@@ -396,6 +398,7 @@ function sheetSide(args: {
   return {
     side,
     icons: [sym],
+    ...(address ? { iconAddresses: { [sym]: address } } : {}),
     carry,
     before: beforeRow,
     rows,

@@ -54,6 +54,8 @@ export interface VaultIndexGaps {
   holders: boolean;
   /** The daily store did not answer. */
   yields: boolean;
+  /** The read is still running: `rosters` are not read yet, and `held` stand in until it ends. */
+  late?: true;
 }
 
 /** rails-server's part of the index did not answer: the index notice says so. */
@@ -167,8 +169,8 @@ export interface IndexKeeper {
 
 export const newIndexKeeper = (): IndexKeeper => ({ held: new Map(), last: null, triedAt: 0 });
 
-/** The index's two reads over one keeper: `refresh` for the data cache to
- *  store, `load` for a page. `read` is the plain read, shared among callers. */
+/** The index's reads over one keeper: `refresh` for the data cache to
+ *  store, `load` for a page, `unanswered` for one whose read took too long. `read` is the plain read, shared among callers. */
 export function keptIndex(
   keeper: IndexKeeper,
   read: () => Promise<VaultIndexRead>,
@@ -203,5 +205,19 @@ export function keptIndex(
       return withHeld(newest, keeper.held, now(), listed());
     }
   };
-  return { refresh, load };
+  /** Each listed roster from its last good read, or named as not read yet. */
+  const unanswered = (): VaultIndexRead =>
+    withHeld(
+      {
+        vaults: [],
+        yields: {},
+        takenAt: new Date(now()).toISOString(),
+        gaps: { rosters: [], held: [], holders: false, yields: false, late: true },
+        rosters: [],
+      },
+      keeper.held,
+      now(),
+      listed(),
+    );
+  return { refresh, load, unanswered };
 }

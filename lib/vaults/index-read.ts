@@ -12,7 +12,7 @@
 // block. Holders is each roster's census, which every roster but Maple's has;
 // Yield is the daily store's (decision 0047), which serves no Maple series.
 //
-// CACHED FOR FIVE MINUTES (ui-jobs 479). The index is the
+// CACHED FOR FIVE MINUTES, and never older than an hour (ui-jobs 479; kept-hourly.ts). The index is the
 // same read for every reader, so the whole of it goes through Next's data cache
 // like each roster's loader, and each roster still names the block its figures
 // were read at. A read with a part unanswered (`gaps`) stands for a minute and
@@ -23,6 +23,7 @@
 
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import {
   loadMetaMorphoVaultDirectory,
   type MorphoBaseVaultDirectoryResponse,
@@ -416,7 +417,8 @@ const keeper = ((globalThis as { [k: symbol]: unknown })[Symbol.for("rails.vault
 const kept = keptIndex(keeper, () => sharedFill("vault-index", readVaultIndex));
 
 // The key's version moves when the index's shape changes: the data cache outlives a deploy.
-const cachedVaultIndex = unstable_cache(() => kept.refresh(), ["vault-index", "2"], {
+const cachedVaultIndex = keptHourly("vault-index", () => kept.refresh(), {
+  version: "2",
   revalidate: INDEX_WINDOW_SECONDS,
 });
 
@@ -433,3 +435,9 @@ export const loadVaultIndex = cache(async (): Promise<VaultIndexRead> => {
   if (hasGaps(index)) await retrySoon();
   return index;
 });
+
+/** The index for a page a reader waits on: past 15 s, each roster's last good
+ *  read, or its gap. */
+export const vaultIndexForReader = cache(
+  (): Promise<VaultIndexRead> => forReader(loadVaultIndex(), () => kept.unanswered()),
+);

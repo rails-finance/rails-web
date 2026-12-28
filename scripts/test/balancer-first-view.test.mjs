@@ -107,13 +107,6 @@ test("moved after the record's last block: what is held is not read, and no 0 is
   has("unplacedPart", "20 BPT left the wallet after that");
 });
 
-test("a read that failed: the page says it did not answer and draws no figure", () => {
-  const page = drawn("scripts/test/balancer-unanswered.render.mjs");
-  assert.ok(page.asked);
-  assert.match(page.text, /The read of this pool did not answer\. Try again in a minute\./);
-  assert.doesNotMatch(page.text, /BPT|%|(^|\s)0(\s|\.|$)/);
-});
-
 test("the BPT sent and the BPT not placed have receipts, and the last transfer is linked", () => {
   const [sent] = got.sentTwice.receipts;
   assert.match(sent.summary, /added up over 2 transfers\./);

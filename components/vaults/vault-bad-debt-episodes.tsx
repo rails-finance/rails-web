@@ -12,6 +12,7 @@
 // lib/vaults/bad-debt-provenance.ts. Facts with receipts: no colour, no
 // totals across assets.
 
+import { numberText } from "@/lib/utils/format";
 import { useState } from "react";
 import { formatUnits } from "viem";
 import { Prov } from "@/components/shared/provenance";
@@ -176,11 +177,11 @@ const ofVaultText = (e: BadDebtEpisode, ppm: number) =>
     ? "0%"
     : ppm < ONE_BP_PPM
       ? "<0.01%"
-      : `${(Math.floor(ppm / 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      : `${numberText(Math.floor(ppm / 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 /** The share as a percentage; under 0.01% it says so. */
 const shareText = (p: number) =>
-  p >= 0.01 ? `${p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "<0.01%";
+  p >= 0.01 ? `${numberText(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "<0.01%";
 
 function EpisodeRow({ e }: { e: BadDebtEpisode }) {
   const unit = <AssetUnit symbol={e.market.loanSymbol} address={e.market.loanToken} named={e.market.loanNamed} />;

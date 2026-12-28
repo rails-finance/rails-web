@@ -5,6 +5,7 @@
 // explanation states is the event's or the index's running balance.
 // Relative imports only, so the unit tests read it.
 
+import { numberText } from "../utils/format.ts";
 import type { LidoLendEventType } from "../shared/types/event-shape";
 import type { LidoLendEventView as LidoLendContext } from "./view";
 
@@ -156,8 +157,8 @@ export function amountWords(value: string | number, symbol: string): string {
     n === 0
       ? "0"
       : n < 1
-        ? n.toLocaleString("en-US", { maximumSignificantDigits: 4 })
-        : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+        ? numberText(n, { maximumSignificantDigits: 4 })
+        : numberText(n, { maximumFractionDigits: 4 });
   return `${text} ${symbol}`;
 }
 

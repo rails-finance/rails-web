@@ -18,7 +18,7 @@ import {
   type ProtocolIndexRow,
 } from "@/lib/shared/protocol-index";
 import { ASSETS_SEGMENT } from "@/lib/shared/assets-by-protocol";
-import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";
+import { fetchAssetChipCardsServer } from "@/lib/api/fetch-asset-explorer-server";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { PROTOCOL_TYPE_LABELS, type ProtocolType } from "@/lib/shared/protocol-types";
 
@@ -41,7 +41,7 @@ export default async function ProtocolsPage({
     searchParams,
     // The assets each explorer's Assets page lists, from the cards those pages
     // read (cached); where the read fails no line states its assets.
-    fetchAssetExplorerServer(await readerIpFromHeaders()).catch(() => null),
+    fetchAssetChipCardsServer(await readerIpFromHeaders()).catch(() => null),
   ]);
   const byExplorer = new Map<string, ProtocolIndexAsset[]>();
   for (const card of read?.cards ?? [])
@@ -64,7 +64,7 @@ export default async function ProtocolsPage({
       href: p.href,
       sections: all.filter((x) => x !== assets && x.kind !== "info").map(({ href, name }) => ({ href, name })),
       assetsHref: assets?.href ?? null,
-      assets: read ? (byExplorer.get(p.id) ?? []) : null,
+      assets: read && !read.listsUnread.includes(p.id) ? (byExplorer.get(p.id) ?? []) : null,
       anyToken: ANY_TOKEN_TYPES.includes(p.type),
       aboutHref: p.infoHref,
     };

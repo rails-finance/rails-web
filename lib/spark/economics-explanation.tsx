@@ -4,6 +4,7 @@
 // the Spark treasury takes a liquidation's fee, spTokens are the position
 // token, and the links are Spark's docs.
 
+import { numberText } from "@/lib/utils/format";
 import type { ReactNode } from "react";
 import type { AaveV3TowerData } from "@/lib/aave-v3/chain-truth-tower";
 import {
@@ -80,7 +81,7 @@ function debtHistories(events: readonly BaseActivityEvent[]): DebtHistory[] {
   return [...by.values()];
 }
 
-const tokens = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+const tokens = (n: number): string => numberText(n, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 
 /** The (i)'s lines on the wallet's other debts and the debt side's price
  *  change, from the page's rows (the whole history only). */

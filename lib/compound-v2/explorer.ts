@@ -8,6 +8,7 @@ import { formatDateLong } from "@/lib/date";
 import { isCompoundV2Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import { externalActor } from "@/lib/shared/external-actor";
 import { compoundV2EventProse, type CompoundV2Event } from "@/lib/compound-v2/event-prose";
 
@@ -36,7 +37,11 @@ export function compoundV2EventTitle(event: BaseActivityEvent): EventTitle {
   if (ctx.eventType === "liquidation") {
     const collM = ctx.collateralMarket ? COMPOUND_V2_MARKET_BY_KEY[ctx.collateralMarket] : undefined;
     return makeEventTitle(event, kind, [
-      { value: Number(ctx.assetsDelta ?? "0") || 0, symbol: ctx.marketSymbol },
+      {
+        value: Number(ctx.assetsDelta ?? "0") || 0,
+        symbol: ctx.marketSymbol,
+        address: compoundV2Underlying(ctx.market),
+      },
       {
         value: Number(ctx.seizeTokens ?? "0") || 0,
         symbol: ctx.collateralSymbol ? (collM?.cSymbol ?? `c${ctx.collateralSymbol}`) : "",
@@ -51,6 +56,7 @@ export function compoundV2EventTitle(event: BaseActivityEvent): EventTitle {
     {
       value: Number((cTokenLane ? ctx.cTokensDelta : ctx.assetsDelta) ?? "0") || 0,
       symbol: cTokenLane ? cSym : ctx.marketSymbol,
+      address: cTokenLane ? undefined : compoundV2Underlying(ctx.market),
     },
   ]);
 }

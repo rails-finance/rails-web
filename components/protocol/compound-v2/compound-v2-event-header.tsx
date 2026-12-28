@@ -24,7 +24,7 @@ import {
 import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
 import { externalActor } from "@/lib/shared/external-actor";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
-import { soleFlowAddress } from "@/lib/shared/format-event";
+import { compoundV2FlowAddress } from "@/lib/compound-v2/flow-address";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { cTokenT1Caption, cTokenT1Kind } from "@/lib/compound-v2/head-words";
 import { COMPOUND_V2_HEAD_WORDS } from "@/lib/compound-v2/event-templates";
@@ -132,7 +132,7 @@ export function compoundV2HeadSpec({
         value: covered,
         raw: ctx.assetsDelta ?? undefined,
         symbol: ctx.marketSymbol,
-        address: soleFlowAddress(flows, ctx.marketSymbol),
+        address: compoundV2FlowAddress(flows, ctx.marketSymbol),
         prov: liqDebtRepaidProv(ctx.marketSymbol, coords, ctx.raw?.amount),
         debtSide: true,
       });
@@ -144,7 +144,7 @@ export function compoundV2HeadSpec({
         value: -seized,
         raw: ctx.seizeTokens,
         symbol: collCSym,
-        address: soleFlowAddress(flows, collCSym),
+        address: compoundV2FlowAddress(flows, collCSym),
         prov: seizeTokensProv(collCSym, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx)),
         // A cToken count, named so it does not read as the underlying.
         suffix: collCSym,
@@ -159,7 +159,7 @@ export function compoundV2HeadSpec({
         value: d,
         raw: ctx.cTokensDelta ?? undefined,
         symbol: cSym,
-        address: soleFlowAddress(flows, cSym),
+        address: compoundV2FlowAddress(flows, cSym),
         prov: seizeLegProv(cSym, ctx.eventType, coords, ctx.raw?.cTokens, compoundV2SeizeShareOf(ctx)),
         suffix: cSym,
       });
@@ -178,7 +178,7 @@ export function compoundV2HeadSpec({
         value: d,
         raw: (isCTokenLane ? ctx.cTokensDelta : ctx.assetsDelta) ?? undefined,
         symbol: shown,
-        address: soleFlowAddress(flows, shown),
+        address: compoundV2FlowAddress(flows, shown),
         prov,
         ...(isCTokenLane ? { suffix: cSym } : {}),
       });

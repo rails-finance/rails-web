@@ -12,7 +12,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { protocolForHref } from "@/lib/shared/protocols";
-import { readPendleRoster } from "@/lib/sources/api/pendle";
+import { pendleRosterForReader } from "@/lib/sources/api/pendle";
 import { toURLSearchParams, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { PendleRosterPage } from "@/lib/pendle/product";
 import { PendleReadNotice } from "@/components/protocol/pendle/pendle-read-notice";
@@ -31,7 +31,7 @@ export const metadata = listingMetadata({
 export default async function PendleMarketsPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const initialSearch = toURLSearchParams(await searchParams).toString();
   const ip = readerIpFromRequest({ headers: await headers() });
-  const read = await readPendleRoster(ip);
+  const read = await pendleRosterForReader(ip);
   const at = Math.floor(Date.now() / 1000);
   if (!read.ok)
     return (

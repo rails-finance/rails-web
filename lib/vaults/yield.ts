@@ -25,6 +25,8 @@
 // Pure, with no imports: the row, the card, the strip and
 // scripts/test/vault-yield.test.mjs read it.
 
+import { numberText } from "../utils/format.ts";
+
 /** The store's observation: [UTC day, price_raw, block], raw and block as strings. */
 export type VaultSeriesObs = readonly [day: number, raw: string | null, block: string | number | null, ...unknown[]];
 
@@ -241,13 +243,13 @@ export const YIELD_LABEL = "Yield (APR)";
 
 /** "5.1%", to one decimal, under YIELD_LABEL; a fall prints its minus. */
 export const yieldPct = (yearly: number): string =>
-  `${(yearly * 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  `${numberText(yearly * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** "5.1% a year": the figure in a sentence, away from its heading. */
 export const yieldText = (yearly: number): string => `${yieldPct(yearly)} a year`;
 
 /** "+0.42%": the window's change, signed, to two decimals. */
 export const changeText = (change: number): string => {
-  const pct = (change * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = numberText(change * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return change > 0 ? `+${pct}%` : `${pct}%`;
 };

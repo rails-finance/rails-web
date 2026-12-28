@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   compareHref,
   differs,
+  missingKeys,
   donutSlices,
   parseCompareParam,
   pickedKeys,
@@ -25,6 +26,12 @@ test("?v= parses to the first four keys of the key's shape, once each, lowercase
     malformed: ["junk"],
   });
   assert.equal(compareHref([A(1), A(2)]), `/vaults/compare?v=${A(1)},${A(2)}`);
+});
+
+test("a vault outside the index is unread while a roster of its chain is, and not found once all answered", () => {
+  assert.deepEqual(missingKeys([A(1), "junk"], [{ chainId: 1 }]), { unread: [A(1)], notFound: ["junk"] });
+  assert.deepEqual(missingKeys([A(1)], [{ chainId: 8453 }]), { unread: [], notFound: [A(1)] });
+  assert.deepEqual(missingKeys([A(1)], []), { unread: [], notFound: [A(1)] });
 });
 
 test("the picker's slots: filled ones in order, once each, at most four", () => {

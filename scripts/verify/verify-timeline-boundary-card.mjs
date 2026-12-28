@@ -1000,6 +1000,8 @@ async function readPageTab(page) {
       cutRows: root === document ? cutRows.length : root.querySelectorAll('[data-boundary-row="cut"]').length,
       /** Drawn rows, a closed group one. Zero is the shape where the card still stands. */
       rowCount: looseCards + closedGroups.length,
+      /** Rows standing beside a pane, which draw no number (lib/row-numbers.mjs). */
+      paneRows: root.querySelectorAll("[data-event-id] [data-pane-card]").length,
       /** Served folders (a grouped page): one group frame each since ui-jobs 250. */
       folderRows: root.querySelectorAll("[data-group-frame]").length,
       label,
@@ -1231,7 +1233,7 @@ for (const f of FIXTURES) {
     // Beside a pane no row draws its number: the pane states the one selected,
     // so the two ends of the list are selected and read. A grouped page's
     // folders keep their pills, which are read above.
-    if (drawsPane(f.path) && r.rowCount > 0) {
+    if ((r.paneRows > 0 || drawsPane(f.path)) && r.rowCount > 0) {
       const ends = await paneEndNumbers(page);
       check(
         `2  ${f.id}: the pane states the number of the list's first row and of its last`,
@@ -1357,6 +1359,9 @@ for (const f of FIXTURES) {
           newest === counts.total && oldest === (said ?? 0) + 1,
           `newest pill ${n(newest)} (total ${n(counts.total)}), oldest pill ${n(oldest)} (omitted + 1 = ${n((said ?? 0) + 1)})`,
         );
+      } else if (r.pills.length === 0 && r.rowCount > 0 && f.arm !== "grouped") {
+        // Rows drew and none gave a number: the numbering went unread.
+        check(`2  ${f.id}: the drawn rows give their numbers`, false, `${r.rowCount} row(s), no number read`);
       } else {
         info(`2  ${f.id}: no row pills on the page`, `${r.pills.length} pills`);
       }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
-import { readPendleRoster } from "@/lib/sources/api/pendle";
+import { pendleRosterForReader } from "@/lib/sources/api/pendle";
 import { pendleNotIndexed } from "@/lib/pendle/read-state";
 
 // Each Pendle PT's market, from the roster's tokens: what a PT chip's asset
@@ -10,7 +10,7 @@ import { pendleNotIndexed } from "@/lib/pendle/read-state";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const read = await readPendleRoster(readerIpFromRequest(request));
+  const read = await pendleRosterForReader(readerIpFromRequest(request));
   // An api with no Pendle routes, or tables still filling, is an empty map: the
   // asset panel then draws no market row, and the browser logs no failed request.
   if (!read.ok) {

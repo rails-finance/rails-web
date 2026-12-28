@@ -39,7 +39,9 @@ import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { VAULT_SHAPE_FACET_LABEL, isVaultPositionShape } from "@/lib/aave-vaults/vault-position";
 import type { MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
-import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { readerWait } from "@/lib/api/kept-hourly";
+import { secondWait } from "@/lib/api/within-wait";
+import { vaultIndexForReader } from "@/lib/vaults/index-read";
 import { chainName, vaultIndexHref, vaultIndexRosterKey, vaultIndexRosterKeyOf } from "@/lib/vaults/index-rosters";
 import { vaultIndexRowReceipts } from "@/lib/vaults/row-receipts";
 import type { VaultRowReceipts } from "@/components/vaults/vault-heads";
@@ -53,7 +55,7 @@ import { assetScaleAbsentTip, assetScaleReceiptNote } from "@/lib/vaults/asset-s
 import { loadVaultHealthSeries } from "@/lib/vaults/health-read";
 import { illiquidSentence } from "@/lib/vaults/illiquid";
 import { tooSmallToMeasure } from "@/lib/vaults/yield";
-import { compareKey, isCompareKey, DONUT_HOLDERS } from "@/lib/vaults/compare";
+import { compareKey, isCompareKey, missingKeys, DONUT_HOLDERS } from "@/lib/vaults/compare";
 import {
   EXPOSURE_SHOWN,
   EXPOSURE_WORDS as X,
@@ -105,6 +107,12 @@ export interface CompareRead {
   columns: CompareColumn[];
   /** Keys in `?v=` the index does not hold, as given. */
   notFound: string[];
+  /** Keys that may belong to a roster whose latest read did not answer. */
+  unread: string[];
+  /** The columns whose family read did not answer, by name: they stand on the index's figures. */
+  partly: string[];
+  /** The index's read is still running, so `unread` is not read yet. */
+  late?: true;
 }
 
 const WORDS = {
@@ -129,6 +137,8 @@ interface FamilyRead {
   fees: CompareCell;
   feeProv: Provenance | null;
   exposure: CompareExposure;
+  /** The family's loader did not answer; the health is the index row's. */
+  failed?: true;
 }
 
 const UNANSWERED: Omit<FamilyRead, "health"> = {
@@ -176,7 +186,7 @@ async function metaMorpho(v: VaultSummary): Promise<FamilyRead> {
   const d: MorphoBaseVaultResponse = await loadMorphoBaseVault(v.address, undefined, {
     chainId: v.chainId as MetaMorphoChainId,
   });
-  if (d.chainStale) return fromSummary(v);
+  if (d.chainStale) return failedRead(v);
   const fee = await vaultHeadClient("vault-compare", v.chainId as ChainId)
     .readContract({
       address: v.address as `0x${string}`,
@@ -219,7 +229,7 @@ const ACCOUNTANT_ABI = parseAbi([
 
 async function yearn(v: VaultSummary): Promise<FamilyRead> {
   const d: YearnVaultResponse = await loadYearnEthereumVault(v.address);
-  if (d.chainStale) return fromSummary(v);
+  if (d.chainStale) return failedRead(v);
   const { totalIdle, totalAssets, accountant } = d.vault;
   // The loader's `accountant()` is null for the zero address and for a call
   // that did not answer alike, so a vault without one says "Not read".
@@ -283,7 +293,8 @@ async function yearn(v: VaultSummary): Promise<FamilyRead> {
 
 async function aave(v: VaultSummary): Promise<FamilyRead> {
   const d: AaveEthereumVaultResponse = await loadAaveEthereumVault(v.address);
-  if (d.chainStale || !d.served) return fromSummary(v);
+  if (d.chainStale) return failedRead(v);
+  if (!d.served) return fromSummary(v);
   const block = d.blockNumber;
   if (v.family === "sgho")
     return {
@@ -336,7 +347,7 @@ async function aave(v: VaultSummary): Promise<FamilyRead> {
 async function maple(v: VaultSummary): Promise<FamilyRead> {
   const pool = MAPLE_POOLS.find((p) => p.pool === v.address);
   const s: MaplePoolState | undefined = pool ? (await resolveMaplePoolState()).get(pool.key) : undefined;
-  if (!s) return fromSummary(v);
+  if (!s) return failedRead(v);
   const w = X.maple;
   const parts = [
     { label: w.openTerm, sub: w.openTermSub, amount: s.openTermAum },
@@ -365,6 +376,9 @@ async function maple(v: VaultSummary): Promise<FamilyRead> {
   };
 }
 
+/** The index row's readings in place of a family read that did not answer. */
+const failedRead = (v: VaultSummary): FamilyRead => ({ ...fromSummary(v), failed: true });
+
 async function familyRead(v: VaultSummary): Promise<FamilyRead> {
   try {
     if (v.family === "metamorpho") return await metaMorpho(v);
@@ -377,7 +391,7 @@ async function familyRead(v: VaultSummary): Promise<FamilyRead> {
     return await aave(v);
   } catch (error) {
     console.error(`vault compare: ${v.family} ${v.address} did not answer`, error);
-    return fromSummary(v);
+    return failedRead(v);
   }
 }
 
@@ -385,10 +399,12 @@ async function familyRead(v: VaultSummary): Promise<FamilyRead> {
 
 const CENSUS_TIMEOUT_MS = 5000;
 
+const noCensus = (v: VaultSummary): CompareHolders => ({ kind: "none", why: HOLDER_WORDS.noCensus(v.family) });
+
 /** The census's largest live holders, read from rails-server direct with the
  *  bearer token, as the index reads the census header. */
 async function holdersOf(v: VaultSummary): Promise<CompareHolders> {
-  const none = { kind: "none" as const, why: HOLDER_WORDS.noCensus(v.family) };
+  const none = noCensus(v);
   const base = process.env.RAILS_API_URL;
   const family = VAULT_FAMILIES[v.family].census;
   if (!base || !v.census || family == null) return none;
@@ -427,23 +443,29 @@ async function holdersOf(v: VaultSummary): Promise<CompareHolders> {
 // ── The page's read ────────────────────────────────────────────────────────
 
 export async function readCompare(keys: readonly string[]): Promise<CompareRead> {
-  const { vaults, rosters } = await loadVaultIndex();
+  if (keys.length === 0) return { columns: [], notFound: [], unread: [], partly: [] };
+  const rest = secondWait();
+  const { vaults, rosters, gaps } = await vaultIndexForReader();
   const readOf = new Map(
     rosters.map((r) => [vaultIndexRosterKey(r), { blockNumber: r.blockNumber || undefined, readBy: r.readBy }]),
   );
   const byKey = new Map(vaults.map((v) => [compareKey(v.chainId, v.address), v]));
   const chosen: VaultSummary[] = [];
-  const notFound: string[] = [];
+  const missing: string[] = [];
   for (const k of keys) {
     const v = isCompareKey(k) ? byKey.get(k) : undefined;
     if (v) chosen.push(v);
-    else notFound.push(k);
+    else missing.push(k);
   }
-  if (chosen.length === 0) return { columns: [], notFound };
+  const { unread, notFound } = missingKeys(missing, [...gaps.rosters, ...gaps.held]);
+  const late = gaps.late ? { late: true as const } : {};
+  if (chosen.length === 0) return { columns: [], notFound, unread, partly: [], ...late };
+  // The columns' reads have what the index left of the page's 20 s.
+  const wait = readerWait(rest());
   const [series, reads, holders] = await Promise.all([
-    loadVaultHealthSeries(chosen),
-    Promise.all(chosen.map(familyRead)),
-    Promise.all(chosen.map(holdersOf)),
+    wait(loadVaultHealthSeries(chosen), () => new Map()),
+    Promise.all(chosen.map((v) => wait(familyRead(v), () => failedRead(v)))),
+    Promise.all(chosen.map((v) => wait(holdersOf(v), () => noCensus(v)))),
   ]);
   const columns = chosen.map((v, i): CompareColumn => {
     const key = compareKey(v.chainId, v.address);
@@ -502,5 +524,5 @@ export async function readCompare(keys: readonly string[]): Promise<CompareRead>
       lineProvs,
     };
   });
-  return { columns, notFound };
+  return { columns, notFound, unread, partly: columns.filter((_, i) => reads[i].failed).map((c) => c.name), ...late };
 }

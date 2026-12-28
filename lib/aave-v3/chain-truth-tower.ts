@@ -438,7 +438,7 @@ export const AAVE_V3_CLASSIFIER: AaveFamilyClassifier = {
 
 /** The collateral leg of a repay made with aTokens, added to the event's own
  *  legs: the repaid leg's asset, amount and price, on the collateral side. A
- *  repay-with-collateral swap is a swap event and keeps its own legs. */
+ *  repay-with-collateral swap is a swap event, whose legs stay as they are. */
 export function withATokenRepayLeg(ev: BaseActivityEvent, legs: AaveV3EventLeg[]): AaveV3EventLeg[] {
   const ctx = ev.context?.data as { eventType?: string; useATokens?: boolean } | undefined;
   if (ctx?.eventType !== "repay" || ctx.useATokens !== true) return legs;

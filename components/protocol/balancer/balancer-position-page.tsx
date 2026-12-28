@@ -14,7 +14,7 @@ import { notFound } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { HistoryTitleRow } from "@/components/shared/history-tag";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { UnansweredLine } from "@/components/shared/unanswered-line";
+import { PositionRead, PositionUnread } from "@/components/shared/position-on-visit";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { isWallet } from "@/components/protocol/uniswap/uniswap-wallet-positions";
@@ -100,19 +100,32 @@ export async function balancerEventMetadata(
   });
 }
 
-export async function BalancerPositionPage({
-  chainId,
-  pool,
-  wallet: raw,
-  search,
-}: {
+interface PageProps {
   chainId: BalChainId;
   pool: string;
   wallet: string;
   /** The page's query, for its samples. */
   search?: Search;
-}) {
-  if (!isWallet(pool) || !isWallet(raw)) notFound();
+}
+
+const named = (chainId: BalChainId, pool: string, wallet: string) => ({
+  session: BAL_CHAINS[chainId].session,
+  home: `${BAL_CHAINS[chainId].home}/${wallet}`,
+  title: POSITION_PAGE.unnamed(pool),
+  wallet,
+});
+
+export async function BalancerPositionPage(props: PageProps) {
+  const { chainId, pool, wallet, search } = props;
+  if (!isWallet(pool) || !isWallet(wallet)) notFound();
+  return (
+    <PositionRead read={positionAnswer(chainId, pool, wallet, search)} {...named(chainId, pool, wallet.toLowerCase())}>
+      <Answered {...props} />
+    </PositionRead>
+  );
+}
+
+async function Answered({ chainId, pool, wallet: raw, search }: PageProps) {
   const wallet = raw.toLowerCase();
   // The holder's name and kind, read beside the page's reads. A sample reads
   // nothing, the name included.
@@ -127,16 +140,12 @@ export async function BalancerPositionPage({
   const home = chain.home;
   if (answer.kind === "error" || answer.kind === "refused" || answer.kind === "ceiling")
     return (
-      <div className="py-8">
-        <DetailTopRow session={session} fallbackHref={`${home}/${wallet}`} showStamp={false} />
-        <UnansweredLine
-          ceiling={answer.kind === "ceiling"}
-          className="mt-6 text-sm text-rb-500"
-          data-position-unanswered={answer.kind === "refused" ? answer.code : ""}
-        >
-          {answer.kind === "refused" ? REFUSED[answer.code] : POSITION_PAGE.unanswered}
-        </UnansweredLine>
-      </div>
+      <PositionUnread
+        {...named(chainId, pool, wallet)}
+        ceiling={answer.kind === "ceiling"}
+        why={answer.kind === "refused" ? REFUSED[answer.code] : POSITION_PAGE.unanswered}
+        code={answer.kind === "refused" ? answer.code : ""}
+      />
     );
   const r = answer.data;
   const p = balPosition(r);

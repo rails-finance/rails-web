@@ -23,6 +23,7 @@
 //                          (debt repaid to the target health factor)
 //   rate curve             AssetInterestRateStrategy.sol 102–137
 
+import { numberText } from "../utils/format.ts";
 import type { V4Change, V4ChangeSide, V4ConfigRow } from "./config-words";
 import type { ChangeGlyph, ChangeMark } from "../shared/change-mark";
 
@@ -214,11 +215,11 @@ const WORDS = {
 
 // ── Reading a change ────────────────────────────────────────────────────────
 
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const pct = (bps: number) => `${numberText(bps / 100, { maximumFractionDigits: 2 })}%`;
 const bps = (v: unknown) => Number(v ?? 0);
 const lower = (v: unknown) => String(v ?? "").toLowerCase();
 const wad = (v: unknown) =>
-  (Number(BigInt(String(v ?? "0")) / BigInt(10 ** 12)) / 1e6).toLocaleString("en-US", {
+  numberText(Number(BigInt(String(v ?? "0")) / BigInt(10 ** 12)) / 1e6, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   });

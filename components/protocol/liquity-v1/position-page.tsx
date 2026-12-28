@@ -214,7 +214,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
                   read={closed || (t.live != null && priceNow != null)}
                   surplusClaimed={surplus?.claimed != null}
                   prices={flows.mapped.prices}
-                  daily={flows.hasDaily}
+                  daily={!flows.dailyFailed}
                   feesUnread={flows.mapped.feesUnread}
                   notAsked={flows.mapped.notAsked}
                   life={t.life}

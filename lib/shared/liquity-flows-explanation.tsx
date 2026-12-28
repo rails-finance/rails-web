@@ -145,7 +145,7 @@ export interface LiquityV1FlowsNoteProps {
   surplusClaimed: boolean;
   /** How the events' ETH prices were found (lib/liquity-v1/flows.ts). */
   prices: { block: number; dayClose: number; nearest: number };
-  /** ETH's daily closing price was read. */
+  /** False only where the read of ETH's daily closing prices failed: true while it runs, and on a fixture. */
   daily: boolean;
   /** Draws whose fee was not read. */
   feesUnread: number;
@@ -227,7 +227,7 @@ export function LiquityV1FlowsNote({
       {!read && stillOpen(timeline) && NOT_COMPARED}
       {life && life.of > 1 && (
         <ExplainBullet>
-          These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has its own page.
+          These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has a page.
         </ExplainBullet>
       )}
       {surplusOnBlockPrice && (
@@ -255,7 +255,7 @@ export function LiquityV1FlowsNote({
           {notAskedOf(notAsked.prices, prices.dayClose + prices.nearest, ["event", "events"]).trim()}
         </ExplainBullet>
       )}
-      {!daily && carriedBullet("ETH's daily prices are not in hand", "Trove", false)}
+      {!daily && carriedBullet("ETH's daily prices did not load", "Trove", false)}
       {gas && gas.txs > 0 && (
         <ExplainBullet data-liquity-v1-flows-gas="">
           {gas.unread === 0

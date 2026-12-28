@@ -7,6 +7,7 @@
 //
 // Pure, with type imports only: scripts/test/uniswap.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import { protocolName, uniDeployment, type UniProtocol } from "./deployments";
 import type { HookFlag, PoolPosition, ProtocolCut } from "./position";
 import type { AsideReason, PairOrder, PoolCard } from "./pairs";
@@ -20,15 +21,15 @@ export function num(x: number, sig = 4): string {
   if (!Number.isFinite(x)) return "–";
   if (x === 0) return "0";
   const a = Math.abs(x);
-  if (a >= 1e9) return `${(x / 1e9).toLocaleString("en-US", { maximumFractionDigits: 2 })} bn`;
-  if (a >= 1e6) return `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} M`;
-  if (a >= 1000) return x.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return x.toLocaleString("en-US", { maximumSignificantDigits: sig });
+  if (a >= 1e9) return `${numberText(x / 1e9, { maximumFractionDigits: 2 })} bn`;
+  if (a >= 1e6) return `${numberText(x / 1e6, { maximumFractionDigits: 2 })} M`;
+  if (a >= 1000) return numberText(x, { maximumFractionDigits: 0 });
+  return numberText(x, { maximumSignificantDigits: sig });
 }
 
 /** "+1.25%", "−3.10%", "0.00%". */
 export function pct(x: number, digits = 2): string {
-  const s = (x * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const s = numberText(x * 100, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const zero = Number(s.replace(/[^0-9.]/g, "")) === 0;
   return `${zero ? "" : x > 0 ? "+" : "−"}${s.replace("-", "")}%`;
 }
@@ -69,12 +70,12 @@ export const versionLabel = (v: UniswapVersion, protocol: UniProtocol = "uniswap
 /** The chain a position's or a card's pool is on: "Ethereum", "Base". */
 const chainName = (p: { protocol: UniProtocol; chainId: number }) => uniDeployment(p.protocol, p.chainId).chainName;
 
-const feeText = (fee: number) => `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const feeText = (fee: number) => `${numberText(fee / 1e4, { maximumFractionDigits: 4 })}%`;
 
 /** "0.3%", or "set by its hook, 3% now" for a dynamic fee. */
 export function feeLabel(p: Pick<PoolPosition, "fee" | "dynamicFee" | "lpFeePct">): string {
   return p.dynamicFee
-    ? `set by its hook, ${p.lpFeePct.toLocaleString("en-US", { maximumFractionDigits: 4 })}% now`
+    ? `set by its hook, ${numberText(p.lpFeePct, { maximumFractionDigits: 4 })}% now`
     : feeText(p.fee);
 }
 
@@ -133,9 +134,9 @@ export function rangeTrack(s: Pick<ReturnType<typeof shown>, "low" | "high" | "o
 
 // ── The protocol's cut ─────────────────────────────────────────────────────
 
-const pips = (x: number) => `${(x / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const pips = (x: number) => `${numberText(x / 1e4, { maximumFractionDigits: 4 })}%`;
 
-const bps = (x: number) => `${(x / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const bps = (x: number) => `${numberText(x / 100, { maximumFractionDigits: 2 })}%`;
 
 /** The Steward line's sentence on the protocol's cut. */
 export function cutSentence(c: ProtocolCut): string {
@@ -208,7 +209,9 @@ export const POSITION_PAGE = {
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
   notFound: (v: UniswapVersion, id: string, protocol: UniProtocol = "uniswap") =>
     `${versionLabel(v, protocol)} has no position ${positionNumber(id)}.`,
-  unanswered: "The read of this position did not answer. Try again in a minute.",
+  /** The page's name where its read did not answer. */
+  unnamed: (id: string) => `Position ${positionNumber(id)}`,
+  unanswered: "This position's figures could not be read.",
 };
 
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */
@@ -716,6 +719,8 @@ export const poolTerms = (p: PoolPosition): string[] => [
 
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
 
+const rawUnits = (n: number) => `${n.toLocaleString("en-US")} raw ${n === 1 ? "unit" : "units"}`;
+
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
@@ -726,6 +731,8 @@ export const V4_HISTORY = {
   hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
   feesUnknown: (n: number) =>
     `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
+  hookTotals:
+    "The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from the amounts of its events.",
   /** The readout's Against deposits row, under its figure. */
   rowShort: (n: number) => `short by the fees of ${events(n)}`,
   rowPending: (n: number) => `${events(n)} still being read`,
@@ -739,7 +746,9 @@ export const V4_HISTORY = {
   noFees: "No fees",
   feesNotKnown: "Fees not known",
   /** The block's total, on the position's last event in the block. */
-  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} raw units`,
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${rawUnits(n - 1)}`,
+  /** The same, under the fee figures' label. */
+  blockShort: (n: number) => `for ${events(n)} in this block, to within ${rawUnits(n - 1)}`,
   /** An earlier event of that block, linking to the total. */
   inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
   explainer: [

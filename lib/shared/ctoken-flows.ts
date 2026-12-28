@@ -186,8 +186,8 @@ export interface CTokenFlowRow {
   market: string;
   symbol: string;
   /** The underlying token's address, for the asset's icon (the timeline's
-   *  `addresses`); null where the market has none (cETH) or the page has
-   *  not read it. */
+   *  `addresses`); the native sentinel where the market holds ETH (cETH),
+   *  null where the page has not read it. */
   underlying: string | null;
   /** The market's supply and debt just before and after the row; null where
    *  the row states none of that side. */

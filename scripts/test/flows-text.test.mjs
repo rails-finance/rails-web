@@ -792,7 +792,7 @@ test("Polaris: each side in its token, with what has built up since the last eve
     open,
     /and 318 USDp cleared by the market&#x27;s trades, leaving 198 USDp owed\.\nNo daily prices are stored for these days, so/,
   );
-  assert.match(polarisText("sample", { dailyUnread: true }), /The daily prices did not come back, so/);
+  assert.match(polarisText("sample", { dailyUnread: true }), /The daily prices did not load, so/);
   assert.doesNotMatch(polarisText("sample", { daily: [[20000, 1]] }), /daily prices/i);
   assert.match(polarisText("settled"), /and minted 5\.9K USDp of gains to its holder;/);
   assert.match(

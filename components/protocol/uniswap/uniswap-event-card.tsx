@@ -25,6 +25,8 @@ import { V4_HISTORY, num } from "@/lib/uniswap/words";
 // check:prov reads this.
 const PROV_EXEMPT = "EventCard (components/shared/event-card.tsx) mounts the card's receipts scope";
 
+const FEES_NOT_KNOWN =
+  "Its fees are not known: one reading of the block cannot split them from the other events there.";
 const NO_PRICE = `The pool's price was not read within ${NEAR_DAYS} days of this event.`;
 
 function TokenIcon({ t }: { t: UniToken }) {
@@ -92,6 +94,9 @@ export function UniswapEventCard({
         },
         chip: <TokenIcon t={t} />,
       },
+      ...(key === "fees" && e.v4?.blockFees
+        ? { sub: [{ content: V4_HISTORY.blockShort(e.v4.blockFees.events) }] }
+        : {}),
     }));
   // A V3 collection of withdrawn tokens and fees: the two are told apart.
   const withdrawn =
@@ -104,6 +109,19 @@ export function UniswapEventCard({
     ...(e.moved ? amounts("moved", into ? "Added" : "Removed", e.moved) : []),
     ...(withdrawn && !isNothing(withdrawn) && e.paid ? amounts("paid", "Collected", e.paid) : []),
     ...(e.fees && !isNothing(e.fees) ? amounts("fees", "Fees in", e.fees) : []),
+    ...(e.fees == null
+      ? [
+          {
+            kind: "stat" as const,
+            key: "fees",
+            label: "Fees",
+            changed: false,
+            figure: "uniswap-fees",
+            value: { unread: FEES_NOT_KNOWN },
+            sub: [{ content: "not known" }],
+          },
+        ]
+      : []),
     {
       kind: "stat",
       key: "price",
@@ -214,9 +232,7 @@ export function UniswapEventCard({
               {e.kind === "increase" ? ", set against the tokens put in." : ", paid out with the tokens."}
             </li>
           )}
-          {e.fees == null && (
-            <li>Its fees are not known: one reading of the block cannot split them from the other events there.</li>
-          )}
+          {e.fees == null && <li>{FEES_NOT_KNOWN}</li>}
           {shared && (
             <li>
               {shared.carries

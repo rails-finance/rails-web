@@ -8,6 +8,7 @@
 // values only: the change is read against the previous row of its kind (and
 // category), and the first one states its values.
 
+import { numberText } from "../utils/format.ts";
 import type { ConfigRow, ReserveConfigLog } from "@/lib/api/fetch-aave-reserve-reads";
 
 export interface ReserveChange {
@@ -15,9 +16,9 @@ export interface ReserveChange {
   words: string;
 }
 
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
-const whole = (n: string | number) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
-const usd = (cents: string) => `$${(Number(cents) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const pct = (bps: number) => `${numberText(bps / 100, { maximumFractionDigits: 2 })}%`;
+const whole = (n: string | number) => numberText(Number(n), { maximumFractionDigits: 0 });
+const usd = (cents: string) => `$${numberText(Number(cents) / 100, { maximumFractionDigits: 2 })}`;
 
 function capWords(name: string, oldV: string, newV: string, symbol: string): string {
   const side = (v: string) => (v === "0" ? "no cap" : `${whole(v)}`);

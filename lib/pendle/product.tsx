@@ -17,6 +17,7 @@
 // Every read is rails-server's at the chain's finalized block; the addresses
 // sit in receipts and the ⋮s.
 
+import { numberText } from "@/lib/utils/format";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import type { ReactNode } from "react";
@@ -127,7 +128,7 @@ function InAsset({ symbol, address, children }: { symbol: string; address: strin
   );
 }
 
-const priceText = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 4 });
+const priceText = (v: number) => numberText(v, { maximumFractionDigits: 4 });
 
 // ── The roster (R1) ──────────────────────────────────────────────────────────
 

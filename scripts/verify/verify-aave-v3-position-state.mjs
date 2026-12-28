@@ -42,9 +42,17 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
-import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow, showSheetColumn } from "./lib/event-pane.mjs";
+import {
+  isSelected,
+  openFigureTab,
+  openPaneTab,
+  paneBody,
+  selectRow,
+  showSheetColumn,
+  standsPane,
+} from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
 
@@ -268,8 +276,10 @@ async function findRow(page, fx) {
     // A wallet with thousands of events paints its count late on a cold route.
     .waitFor({ state: "visible", timeout: 240000 });
   // Beside a pane a long list draws only the rows near the window; an older
-  // fixture's row is drawn once the whole list is.
-  await drawWholeList(page);
+  // fixture's row is drawn once the whole list is. The pane draws once the page
+  // is live, and only then can the list be told to draw whole.
+  await standsPane(page);
+  const { synced } = await drawWholeList(page);
   // USD shows beside every priced amount, a pegged stablecoin's included
   // (the rule is verify-usd-display.ts).
   let found = null;
@@ -303,7 +313,7 @@ async function findRow(page, fx) {
     await more.click();
     await page.waitForTimeout(300);
   }
-  return found;
+  return { id: found, synced };
 }
 
 // The row's own control (the header from 640px): a token chip or the e-mode
@@ -389,8 +399,8 @@ for (const fx of FIXTURES) {
   const borrowed = state.reserves.filter((r) => held(r.debt));
   // Owes nothing after the event, as the complete at-block read states it:
   // the account's total debt is zero and no reserve is borrowed. Figures then
-  // stands no Debt tab (lib/shared/figure-tabs.ts, a tab only where the row
-  // has figures for it). A read that failed or is incomplete is not this.
+  // stands a Debt tab only where the event moved a debt or one was owed before
+  // it (lib/shared/figure-tabs.ts). A read that failed or is incomplete is not this.
   // big() reads a missing figure as 0, so each figure must be there first.
   const read = (v) =>
     (typeof v === "string" || typeof v === "number" || typeof v === "bigint") && String(v).trim() !== "";
@@ -427,7 +437,7 @@ for (const fx of FIXTURES) {
     if (r.url().includes(ROUTE)) retried.add(r.url());
   });
   try {
-    const id = await findRow(page, fx);
+    const { id, synced } = await findRow(page, fx);
     check(`${fx.label}: the event's row is on the page`, !!id);
     if (!id) continue;
     const shown = (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
@@ -471,13 +481,14 @@ for (const fx of FIXTURES) {
     for (const side of ["supply", "debt"]) {
       const name = side === "supply" ? "Collateral" : "Debt";
       if (side === "debt" && owesNothing) {
+        const repaid = borrowed.length > 0 || fx.moved.some((m) => m.side === "debt");
         const lists = await page.locator('[data-event-pane] [role="tablist"][aria-label="Figures"]').count();
         const tabs = await page
           .locator('[data-event-pane] [role="tablist"][aria-label="Figures"] [data-card-tab="debt"]')
           .count();
         check(
-          `${fx.label}: the position owes nothing after the event (total debt read as 0), and Figures stands no Debt tab`,
-          lists > 0 && tabs === 0,
+          `${fx.label}: the position owes nothing after the event (total debt read as 0), and Figures stands ${repaid ? "the Debt tab of what it repaid" : "no Debt tab"}`,
+          lists > 0 && tabs === (repaid ? 1 : 0),
           `${lists} Figures tab list(s), ${tabs} Debt tab(s)`,
         );
         continue;
@@ -527,7 +538,7 @@ for (const fx of FIXTURES) {
       ]) {
         if (side === "supply" && offSupply) continue;
         if (side === "debt" && owesNothing) {
-          // No Debt tab to read a total on: Overview states the zero.
+          // Overview states the zero, with or without a Debt tab.
           await openFigureTab(page, "overview");
           const headline = await text(sheet.locator('[data-topline-headline="debt"]').first()).catch(() => "");
           check(
@@ -626,6 +637,8 @@ for (const fx of FIXTURES) {
     // the inspector is armed from the profile menu's switch (ui-jobs 625),
     // which does not arm event pages.
     if (fx.deep) {
+      // Arming scrolls to the top, and with Sync on the scroll chooses the event.
+      await restoreNearRows(page, synced);
       const sheet = body.locator("[data-sheet]").first();
       await sheet.waitFor({ timeout: 120000 }).catch(() => {});
       check(`${fx.label}: the event reopened draws the sheet`, (await sheet.count()) === 1);

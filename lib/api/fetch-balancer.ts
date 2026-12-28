@@ -13,6 +13,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { fetchIndexCoverage } from "@/lib/api/fetch-index";
 import type { UniAnswer } from "@/lib/api/fetch-uniswap";
@@ -26,7 +27,7 @@ async function readBalancer<T>(path: string): Promise<BalAnswer<T>> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { kind: "error" };
   try {
-    const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+    const res = await fetch(`${base}${path}`, createAuthFetchOptions(keptRead(60)));
     if (res.status === 404) return { kind: "not-found" };
     if (res.status === 503) {
       const body = (await res.json().catch(() => null)) as { error?: string } | null;

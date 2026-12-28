@@ -1,4 +1,4 @@
-// An Ethereum Aave V3 account's copy says each event in the page's own
+// An Ethereum Aave V3 account's copy says each event in the page's
 // sentences (ui-jobs 1244): over every fixture event and each answer of its
 // card's reads, the copied words equal the drawn ones. The rows are made in
 // aave-v3-export-words.render.mjs.

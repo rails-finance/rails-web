@@ -859,7 +859,7 @@ function ServedFolderRow({
                 renderMember(
                   m.event,
                   m.eventNumber,
-                  i === shown.length - 1,
+                  i === shown.length - 1 && (given != null || state?.pages?.older == null),
                   i === newest,
                   i > 0 ? shown[i - 1].event : null,
                 )
@@ -2599,7 +2599,6 @@ function ChainTruthTimelineBody({
     return () => obs.disconnect();
   }, [hasMore, events]);
 
-  const windowed = hasMore ? rows.slice(0, windowSize) : rows;
   const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
 
   // Each drawn row stamps its moment as `data-row-at`; the hairline between
@@ -2636,19 +2635,18 @@ function ChainTruthTimelineBody({
   const hiddenAbove = (rowIdx: number): boolean => {
     if (rowIdx === 0) return false;
     if (placed?.filterKey != null) {
-      const [above, below] = [windowed[rowIdx - 1], windowed[rowIdx]];
+      const [above, below] = [rows[rowIdx - 1], rows[rowIdx]];
       const lowest = (above.kind === "folder" && above.members?.[0]?.ordinal) || numbersOf(above).lo;
       const highest = (below.kind === "folder" && below.members?.at(-1)?.ordinal) || numbersOf(below).hi;
       return lowest > highest + 1;
     }
     if (!tl.isFiltered) return false;
-    const lo = rowSpan(windowed[rowIdx]).top;
-    const hi = rowSpan(windowed[rowIdx - 1]).bottom;
+    const lo = rowSpan(rows[rowIdx]).top;
+    const hi = rowSpan(rows[rowIdx - 1]).bottom;
     return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
   };
   const opensDay = (rowIdx: number): boolean =>
-    dayMarks &&
-    (rowIdx === 0 || utcDay(rowSpan(windowed[rowIdx - 1]).bottom) !== utcDay(rowSpan(windowed[rowIdx]).top));
+    dayMarks && (rowIdx === 0 || utcDay(rowSpan(rows[rowIdx - 1]).bottom) !== utcDay(rowSpan(rows[rowIdx]).top));
   const markFor = (ts: number, id: string): ReactNode => <FlowDayMark ts={ts} flash={flashId === id} />;
   /** The newest of a run's members (the first on a tie). */
   const newestOf = (list: BaseActivityEvent[]): number =>
@@ -2738,7 +2736,7 @@ function ChainTruthTimelineBody({
   const renderEventRow = (
     event: BaseActivityEvent,
     flatIdx: number,
-    opts?: {
+    opts: {
       inRun?: boolean;
       /** A member fetched out of a served folder is not in `displayedEvents`,
        *  so the hook has no number for it — the folder's own `ordinalFirst +
@@ -2748,22 +2746,23 @@ function ChainTruthTimelineBody({
       /** A folder member's own date prefix, since `datePrefixAt` indexes the
        *  flat displayed list and a member is not in it. */
       datePrefix?: string | null;
-      isLastMember?: boolean;
+      /** The line ends at this card (`endsLine`). */
+      isLast: boolean;
       /** The last event of its day: the card carries the day's mark. */
       mark?: boolean;
     },
   ) => (
     <EventDateContext.Provider
       key={event.id}
-      value={opts?.datePrefix !== undefined ? opts.datePrefix : datePrefixAt(flatIdx)}
+      value={opts.datePrefix !== undefined ? opts.datePrefix : datePrefixAt(flatIdx)}
     >
-      <EventDayMarkContext.Provider value={opts?.mark ? markFor(event.timestamp, event.id) : null}>
+      <EventDayMarkContext.Provider value={opts.mark ? markFor(event.timestamp, event.id) : null}>
         <EventShareProvider href={shareHrefFor(event.id)}>
           <EventCaptionContext.Provider
             value={{
               kind: event.actionLabel,
               ts: event.timestamp,
-              n: opts?.eventNumber ?? shownNumber(event),
+              n: opts.eventNumber ?? shownNumber(event),
             }}
           >
             {/* The scroll/highlight target for a `?at=` landing (and, in pinned
@@ -2776,7 +2775,7 @@ function ChainTruthTimelineBody({
             member of an expanded run re-provides null, so the run's folder
             node above it keeps the one dot. */}
             <SpineTipContext.Provider
-              value={!closed && !opts?.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
+              value={!closed && !opts.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
             >
               <div
                 id={`event-${event.id}`}
@@ -2788,14 +2787,9 @@ function ChainTruthTimelineBody({
               >
                 <UnreadTokensProvider tokens={event.decimalsUnread}>
                   {renderCard(event, {
-                    eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
+                    eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
                     // Line ends only — the dot is the tip's (see `tipEventId`).
-                    // Inside an expanded run the LAST member still owns the spine
-                    // terminus so the dotted segment ends where the timeline does.
-                    isLast:
-                      opts?.isLastMember !== undefined
-                        ? opts.isLastMember
-                        : flatIdx === events.length - 1 && !bottomTerminusTaken,
+                    isLast: opts.isLast,
                   })}
                 </UnreadTokensProvider>
               </div>
@@ -2811,9 +2805,13 @@ function ChainTruthTimelineBody({
       (n, r) => n + (r.kind === "event" ? 1 : r.kind === "run" ? r.events.length : (r.matched ?? r.folder.count)),
       0,
     );
-  /** A row for `NearRows`: what stands round it, its words, and how it draws. */
+  /** Whether the line ends at row `rowIdx`: the last of `rows`, with nothing
+   *  drawn under it. The place in `events` does not say: it holds no group. */
+  const endsLine = (rowIdx: number) => folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken;
+  /** A row for `NearRows`: what stands round it, its words, and how it draws.
+   *  It answers for every row of the list, drawn or not. */
   const nearRow = (rowIdx: number): NearRow => {
-    const row = windowed[rowIdx];
+    const row = rows[rowIdx];
     // Below is older, so a note FOLLOWS the event it is known to have happened
     // before.
     const rowNotes = notesFor(row);
@@ -2846,13 +2844,14 @@ function ChainTruthTimelineBody({
         const marked = opensDay(rowIdx);
         return row.kind === "event" ? (
           renderEventRow(row.event, row.flatIdx, {
+            isLast: endsLine(rowIdx),
             mark: marked,
             // Measured against the row drawn above. A folder or a
             // run above spans a range of days, so the row under
             // it carries the date.
             datePrefix: dateOnce(
               row.event.timestamp,
-              rowIdx > 0 && windowed[rowIdx - 1].kind === "event" ? rowSpan(windowed[rowIdx - 1]).bottom : null,
+              rowIdx > 0 && rows[rowIdx - 1].kind === "event" ? rowSpan(rows[rowIdx - 1]).bottom : null,
             ),
           })
         ) : row.kind === "folder" ? (
@@ -2892,13 +2891,9 @@ function ChainTruthTimelineBody({
                   tl.visibleVersionKeys.size === tl.versionOptions.length &&
                   tl.visiblePlaceKeys.size === tl.placeOptions.length
                 }
-                // A served folder has no run around it to scope its
-                // spine terminus to, so its place in the displayed list
-                // is the whole answer — suppressed where the boundary
-                // now sits below it.
                 matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
                 given={row.members}
-                isLast={folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken}
+                isLast={endsLine(rowIdx)}
                 renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
                   renderEventRow(event, row.flatIdx, {
                     inRun: true,
@@ -2908,7 +2903,7 @@ function ChainTruthTimelineBody({
                     // are not in it. The first member carries the date.
                     datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
                     mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
-                    isLastMember: isLastMember && folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken,
+                    isLast: isLastMember && endsLine(rowIdx),
                   })
                 }
               />
@@ -2925,7 +2920,7 @@ function ChainTruthTimelineBody({
               {wrapRunRow(
                 row,
                 row.spec.render(row.events, {
-                  isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
+                  isLast: endsLine(rowIdx),
                   children: row.events.map((e, k) => (
                     <MemberRow
                       key={e.id}
@@ -2935,6 +2930,8 @@ function ChainTruthTimelineBody({
                       draw={() =>
                         renderEventRow(e, row.flatIdx + k, {
                           inRun: true,
+                          // Open, the last member ends the line.
+                          isLast: k === row.events.length - 1 && endsLine(rowIdx),
                           mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
                         })
                       }

@@ -4,6 +4,7 @@
 // distance from it.
 // Rules: rails-ops standards/provenance-receipts-grammar.md §3–§5.
 
+import { numberText } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import { executedPriceNone, soldLessFee } from "@/lib/cow/price";
@@ -23,7 +24,7 @@ const SETTLEMENT = {
 };
 
 /** A price, sold per bought or bought per sold, to seven significant digits. */
-export const priceNumber = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 7 });
+export const priceNumber = (v: number) => numberText(v, { maximumSignificantDigits: 7 });
 
 /** A raw ratio sold-per-bought as display units both ways round, or null without decimals. */
 function scaled(

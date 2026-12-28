@@ -188,3 +188,9 @@ export function vaultIndexLaunched(): boolean {
     (r) => !isUnlaunchedPath(vaultIndexRosterHref(r.protocol, r.chainId)),
   );
 }
+
+/** When the oldest of the index's answered rosters was read, unix seconds; null where none answered. */
+export function indexReadAt(rosters: readonly Pick<VaultIndexRoster, "blockNumber" | "readAt">[]): number | null {
+  const ats = rosters.filter((r) => r.blockNumber > 0).map((r) => Date.parse(r.readAt) / 1000);
+  return ats.length > 0 && ats.every(Number.isFinite) ? Math.floor(Math.min(...ats)) : null;
+}

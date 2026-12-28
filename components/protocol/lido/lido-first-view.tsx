@@ -12,6 +12,7 @@ import { firstViewFromCard } from "@/components/shared/first-view/slots";
 import { lidoStakeSlots, type LidoEarned } from "@/components/protocol/lido/lido-stake-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { cardProv } from "@/lib/lido/provenance";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatDate } from "@/lib/date";
 import { lidoStake } from "@/lib/lido/stake";
@@ -66,7 +67,7 @@ export function LidoFirstView({
   const queued: string[] = [CARD_WORDS.waiting, CARD_WORDS.claimable];
   const headline = (eth: number, info: Provenance): ReactNode => (
     <Prov info={info}>
-      <AssetAmount value={eth} symbol="ETH" display={num(eth)} signed={eth < 0} />
+      <AssetAmount value={eth} symbol="ETH" address={NATIVE} display={num(eth)} signed={eth < 0} />
     </Prov>
   );
   const inEth: Record<string, ReactNode> = {

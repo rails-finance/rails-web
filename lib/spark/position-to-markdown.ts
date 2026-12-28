@@ -240,13 +240,13 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, counted from when the balance last started from zero`,
+      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, at today's price, counted from when the balance last started from zero`,
     );
   }
   lines.push(...sideLines(view, view.borrows, "Debt"));
   if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, counted from when the debt last started from zero`,
+      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, at today's price, counted from when the debt last started from zero`,
     );
   }
   if (captions?.borrowRate) {
@@ -320,8 +320,8 @@ function timelineTable(
           ? "Transfer out"
           : d.eventType[0].toUpperCase() + d.eventType.slice(1);
     const isLiq = d.eventType === "liquidation";
-    // A liquidation's row names the debt repaid and the collateral taken.
-    const asset = isLiq ? `${d.reserveSymbol} / ${d.collateralSymbol ?? "—"}` : d.reserveSymbol;
+    // A liquidation's row names the collateral seized and the debt repaid.
+    const asset = isLiq ? `${d.collateralSymbol ?? "—"} / ${d.reserveSymbol}` : d.reserveSymbol;
     const rawAmount = isLiq ? (d.debtToCover ?? d.debtDelta) : d.assetsDelta;
     // A figure in a token whose decimals did not load reads "not loaded". On a
     // liquidation the supply side is the seized collateral.
@@ -329,7 +329,7 @@ function timelineTable(
       v == null ? "—" : unreadToken(e, token) ? NOT_LOADED_CELL : amt(abs ? Math.abs(parseFloat(v)) : parseFloat(v));
     const supplyToken = isLiq ? (d.collateralAsset ?? d.collateralSymbol) : d.reserveSymbol;
     const amount = isLiq
-      ? `${fig(rawAmount, d.reserveSymbol, true)} repaid / ${fig(d.liquidatedCollateralAmount, supplyToken)} taken`
+      ? `${fig(d.liquidatedCollateralAmount ?? d.assetsDelta, supplyToken, true)} seized / ${fig(rawAmount, d.reserveSymbol, true)} repaid`
       : fig(rawAmount, d.reserveSymbol, true);
     const supplyAfter = fig(d.supplyAfter, supplyToken);
     const debtAfter = fig(d.debtAfter, d.reserveSymbol);

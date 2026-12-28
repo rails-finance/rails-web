@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadMorphoBaseVaultDirectory } from "@/lib/sources/chain/morpho-base-vault-directory";
+import { metaMorphoVaultDirectoryForReader } from "@/lib/sources/chain/morpho-base-vault-directory";
 
 // Every MetaMorpho vault the catalogue knows on Base, at one pinned block —
 // the roster, addressable.
@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = await loadMorphoBaseVaultDirectory();
+    const data = await metaMorphoVaultDirectoryForReader(8453);
     return NextResponse.json(data);
   } catch (error) {
     console.error("The MetaMorpho Base vault roster did not answer:", error);

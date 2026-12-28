@@ -17,6 +17,8 @@
  * silently destroy it past 2^53.
  */
 
+import { numberText } from "../utils/format.ts";
+
 /** DolomiteMargin — the core. Etherscan label "Dolomite: Margin 1", verified
  *  Solidity 0.5.16, a hard fork of dYdX Solo Margin (deployed 2025-06-21). */
 export const DOLOMITE_ADDRESSES = {
@@ -121,8 +123,8 @@ export function otherAccountName(accountNumber: string): string {
  *  that tell two prices apart ($0.05303, not $0.05). */
 export function formatDolomitePrice(n: number): string {
   if (Number.isFinite(n) && n > 0 && n < 1)
-    return n.toLocaleString("en-US", { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return numberText(n, { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+  return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** What an account label means, for the tip on its first appearance. */

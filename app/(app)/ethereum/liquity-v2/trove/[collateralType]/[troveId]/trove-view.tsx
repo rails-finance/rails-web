@@ -1055,7 +1055,7 @@ export default function TroveView({
       // One clock for the strip and the Explanation once mounted; the
       // server's until then.
       now={flowsNow ?? renderedAt}
-      daily={flowDaily.obs != null}
+      dailyFailed={flowDaily.failed}
     />
   );
 }

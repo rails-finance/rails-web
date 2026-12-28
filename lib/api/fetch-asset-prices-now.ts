@@ -8,7 +8,8 @@
 // grace) answers every line unread.
 //
 // The answer is cached by chain and token for 60 s (`unstable_cache`,
-// ui-jobs 829), so every reader shares it; the calls inside are `no-store`
+// ui-jobs 829), with the minute in its key so that none older is served
+// (kept-read.ts), and every reader shares it; the calls inside are `no-store`
 // and carry the reader's IP, so a miss is billed to the reader who caused it
 // (X-Rails-Reader-IP is part of Next's fetch cache key, which is why the
 // fetch cache is not the shared layer). An answer with no block (a 502, or
@@ -19,6 +20,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptInterval } from "@/lib/api/kept-read";
 import {
   cachedPricesNow,
   readPricesNow,
@@ -99,7 +101,7 @@ export async function fetchAssetPricesNow(
       if (!cachedPricesNow(answer)) throw new Uncached(answer);
       return answer;
     },
-    ["asset-prices-now", "1", String(chain), t],
+    ["asset-prices-now", "1", String(chain), t, keptInterval(NOW_REVALIDATE_S)],
     { revalidate: NOW_REVALIDATE_S },
   );
   try {

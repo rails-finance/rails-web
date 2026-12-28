@@ -33,6 +33,7 @@ const PHRASES: FlowPhrases = {
 
 export function AaveV4FlowsText({
   timeline,
+  failed,
   liveRead,
   interest,
   liqNet,
@@ -41,6 +42,8 @@ export function AaveV4FlowsText({
 }: {
   /** Null where the day rows were not read. */
   timeline: FlowTimeline | null;
+  /** The read of the day rows failed. */
+  failed: boolean;
   /** The live balances and the oracle's prices now are both in. */
   liveRead: boolean;
   /** Each side's over its life, at the prices it built up at; null where it
@@ -72,6 +75,11 @@ export function AaveV4FlowsText({
           held={held}
           lifetimeMarked
         />
+      )}
+      {failed && !timeline && (
+        <ExplainBullet>
+          What it supplied and borrowed over its life did not load. Reload the page to try again.
+        </ExplainBullet>
       )}
       {timeline && !liveRead && stillOpen(timeline) && TODAY_NOT_COMPARED}
       <PricingBullets nearest={0} noFigure={noPrice} carried={null} />

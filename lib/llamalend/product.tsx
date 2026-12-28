@@ -32,7 +32,7 @@ import { SubPageHeader } from "@/components/shared/sub-page-header";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { formatDate } from "@/lib/date";
-import { formatTinyNonZero } from "@/lib/utils/format";
+import { formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -111,7 +111,7 @@ function amount(value: number): string {
   if (a >= 1e6) return `${(value / 1e6).toFixed(2)}M`;
   if (a >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
   if (a < 0.001) return formatTinyNonZero(value);
-  return value.toLocaleString("en-US", { maximumFractionDigits: a < 1 ? 4 : 2 });
+  return numberText(value, { maximumFractionDigits: a < 1 ? 4 : 2 });
 }
 
 const KIND: Record<LlamalendMarketRow["factory"], string> = { oneway: "Lend", crvusd: "Mint", v2: "Lend" };

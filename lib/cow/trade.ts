@@ -6,7 +6,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
+import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR, numberText } from "@/lib/utils/format";
 import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
 import { executedRatio, soldLessFee } from "@/lib/cow/price";
 import { COW_TERMS, cowTradeCaption } from "@/lib/cow/terms";
@@ -68,7 +68,7 @@ export function amountText(raw: string, t: CowTokenLabel): string {
   const n = amountNumber(raw, t.decimals);
   if (n == null) return `${raw} (raw)`;
   return Math.abs(n) < 1 && n !== 0 && Math.abs(n) >= TINY_AMOUNT_FLOOR
-    ? n.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+    ? numberText(n, { maximumSignificantDigits: 4 })
     : formatNumber(n);
 }
 

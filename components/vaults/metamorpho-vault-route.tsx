@@ -60,6 +60,7 @@ import { morphoVaultPageFixture } from "@/lib/vaults/page-fixture";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
 import { readVaultConfig } from "@/lib/vaults/config-read";
 import { loadVaultHolders } from "@/lib/vaults/holders-read";
+import { forReader } from "@/lib/api/kept-hourly";
 import { loadStewardRecord } from "@/lib/vaults/steward-record";
 import { loadStewardRuns } from "@/lib/vaults/steward-runs-read";
 
@@ -162,7 +163,7 @@ export async function MetaMorphoVaultRoute({
 
   // The steward's runs stream: the record's Since cells and ran-before list wait on this
   // promise behind their own Suspense, so the page's first byte does not wait on the roles reads.
-  const stewardRecordRead = loadStewardRecord(chainId, address, null);
+  const stewardRecordRead = forReader(loadStewardRecord(chainId, address, null), () => null);
   const stewardRuns = stewardRecordRead.then(loadStewardRuns).catch(() => null);
   const [data, census, series, holders, stewardRecord] = await Promise.all([
     load(chainId, address, undefined),

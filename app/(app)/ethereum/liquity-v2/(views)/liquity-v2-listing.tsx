@@ -21,6 +21,7 @@ import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { fetchLiquityV2Page, countLiquityV2 } from "@/lib/liquity-v2/list-fetch";
 import type { TroveSummary } from "@/types/api/trove";
 import { liquityV2TroveHref, liquityV2TroveKey } from "@/lib/liquity-v2/listing-cards";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { LIQUITY_V2_POSITIONS_TABLE } from "@/components/protocol/liquity/positions-table";
 import { useLiquityV2BranchCcr } from "@/hooks/useLiquityV2BranchCcr";
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
@@ -61,36 +62,39 @@ export function LiquityV2Listing({ initialItems, initialTotal, initialKey, initi
   );
 
   return (
-    <ChainTruthListingPage<TroveSummary, LiquityV2ListFilters>
-      title={troveWords("listing_title")}
-      noun={troveWords("listing_noun")}
-      countLine={(f) => troveCountLine(f, troveWords("listing_noun"))}
-      basePath="/ethereum/liquity-v2"
-      defaults={LIQUITY_V2_LIST_DEFAULTS}
-      sortOptions={LIQUITY_V2_SORT_OPTIONS}
-      searchPlaceholder={troveWords("listing_search")}
-      table={LIQUITY_V2_POSITIONS_TABLE}
-      hrefFor={liquityV2TroveHref}
-      keyFor={liquityV2TroveKey}
-      strategy={serverStrategy<TroveSummary, LiquityV2ListFilters>({
-        dimensions: liquityV2ListDimensions(collateralOptions),
-        itemsPerPage: LIQUITY_V2_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchLiquityV2Page(filters, page),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: countLiquityV2,
-      })}
-      walletSearch="liquity-v2"
-      onFilters={(f) => setCollateralFacet((f.collateralTypes?.length ?? 0) > 0)}
-      renderAbove={({ filters }) =>
-        (filters.collateralTypes ?? []).map((t) => {
-          const b = normalizeCcrBranch(t);
-          return b ? <BranchCcrNotice key={b} state={branchCcr[b]} anatomy="N8·liquity" /> : null;
-        })
-      }
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<TroveSummary, LiquityV2ListFilters>
+        title={troveWords("listing_title")}
+        noun={troveWords("listing_noun")}
+        countLine={(f) => troveCountLine(f, troveWords("listing_noun"))}
+        basePath="/ethereum/liquity-v2"
+        defaults={LIQUITY_V2_LIST_DEFAULTS}
+        sortOptions={LIQUITY_V2_SORT_OPTIONS}
+        searchPlaceholder={troveWords("listing_search")}
+        table={LIQUITY_V2_POSITIONS_TABLE}
+        hrefFor={liquityV2TroveHref}
+        keyFor={liquityV2TroveKey}
+        strategy={serverStrategy<TroveSummary, LiquityV2ListFilters>({
+          dimensions: liquityV2ListDimensions(collateralOptions),
+          itemsPerPage: LIQUITY_V2_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchLiquityV2Page(filters, page),
+          // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
+          countDraft: countLiquityV2,
+        })}
+        walletSearch="liquity-v2"
+        onFilters={(f) => setCollateralFacet((f.collateralTypes?.length ?? 0) > 0)}
+        renderAbove={({ filters }) =>
+          (filters.collateralTypes ?? []).map((t) => {
+            const b = normalizeCcrBranch(t);
+            return b ? <BranchCcrNotice key={b} state={branchCcr[b]} anatomy="N8·liquity" /> : null;
+          })
+        }
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

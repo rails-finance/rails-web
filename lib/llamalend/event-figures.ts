@@ -2,6 +2,7 @@
 // (use-event-state.ts): the before/after pairs the card's grid and its
 // explanation both state, computed once here so the two never disagree.
 
+import { numberText } from "../utils/format.ts";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { llamalendConverted } from "./held-usd";
@@ -11,15 +12,15 @@ import { llamalendConverted } from "./held-usd";
 export function fmtColl(n: number): string {
   const a = Math.abs(n);
   if (a === 0) return "0";
-  if (a < 0.01) return n.toLocaleString("en-US", { maximumSignificantDigits: 2 });
-  if (a < 1) return n.toLocaleString("en-US", { maximumFractionDigits: 5 });
-  return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (a < 0.01) return numberText(n, { maximumSignificantDigits: 2 });
+  if (a < 1) return numberText(n, { maximumFractionDigits: 5 });
+  return numberText(n, { maximumFractionDigits: 4 });
 }
 
 /** A band price: one place from 100 up, four significant digits below. */
 export function fmtBandPrice(n: number): string {
-  if (Math.abs(n) >= 100) return n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  if (Math.abs(n) >= 100) return numberText(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return numberText(n, { maximumSignificantDigits: 4 });
 }
 
 /** A 1e18 health as a percentage with two places ("5.08%", "−54.50%"), and
@@ -30,8 +31,8 @@ export function fmtHealth(fraction: number): string {
   const a = Math.abs(pct);
   const s =
     a > 0 && a < 0.01
-      ? a.toLocaleString("en-US", { maximumSignificantDigits: 2 })
-      : a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      ? numberText(a, { maximumSignificantDigits: 2 })
+      : numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${pct < 0 ? "−" : ""}${s}%`;
 }
 
@@ -40,8 +41,8 @@ export function fmtHealth(fraction: number): string {
 export function fmtPrice(n: number): string {
   const a = Math.abs(n);
   if (a === 0) return "0";
-  if (a < 1) return n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
-  return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  if (a < 1) return numberText(n, { maximumSignificantDigits: 4 });
+  return numberText(n, { maximumFractionDigits: 3 });
 }
 
 const n = <T extends string | null>(raw: T, decimals: number) =>

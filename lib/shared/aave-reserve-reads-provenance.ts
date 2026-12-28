@@ -6,6 +6,7 @@
 // it: the history's `source`, `dayClose` and `identity` are the route's own
 // sentences, quoted.
 
+import { numberText } from "@/lib/utils/format";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
 import { powerOfTen, type Provenance } from "@/components/shared/provenance";
 import type {
@@ -27,7 +28,7 @@ const block = (n: number) => n.toLocaleString("en-US");
 function rfNote(p: HistoryPoint, h: ReserveHistory): string {
   const rf = p.rf;
   if (!rf || rf.bps == null) return "not held at this log";
-  const at = `${(rf.bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  const at = `${numberText(rf.bps / 100, { maximumFractionDigits: 2 })}%`;
   if ("before" in rf && rf.basis === "snapshots")
     return `${at}, the configuration words at blocks ${block(rf.before)} and ${block(rf.after)} agreeing`;
   return `${at}, from ${h.reserveFactor.source}`;
@@ -133,7 +134,7 @@ export function holderShareProv(o: {
   /** The head read's block, where the total was read. */
   block: number | null;
 }): Provenance {
-  const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const n = (v: number) => numberText(v, { maximumFractionDigits: 6 });
   return {
     kind: "derived",
     summary: `${o.wallet.slice(0, 6)}…${o.wallet.slice(-4)}'s ${o.symbol} ${o.side}, over every ${o.symbol} ${o.side} on the reserve (${o.totalWhat}). The amount is from the ranking's last refresh, the total from the page's read. The two reads differ in time, so the share is approximate.`,

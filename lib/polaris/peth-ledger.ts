@@ -17,6 +17,7 @@
 // its block: each is labelled a valuation and never added into ETH out (Miles,
 // 27 Nov 2026; the equity-at-the-feed ruling, TO-DO-polaris-scoping §10).
 
+import { numberText } from "../utils/format.ts";
 import type {
   PethEffect,
   PethLedgerLine,
@@ -463,9 +464,7 @@ export function pethAmountText(raw: bigint, decimals = 18): string {
   const a = raw < ZERO ? -raw : raw;
   const n = decimals === 18 ? units(a) : Number(a) / 10 ** decimals;
   if (n === 0) return "0";
-  return n >= 1
-    ? n.toLocaleString("en-US", { maximumFractionDigits: 4 })
-    : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return n >= 1 ? numberText(n, { maximumFractionDigits: 4 }) : numberText(n, { maximumSignificantDigits: 4 });
 }
 
 /** The row's Explanation bullets, one fact each. */

@@ -6,7 +6,7 @@ import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { QueuedExportRequest } from "@/lib/shared/queued-export";
 import { compoundPositionsToMarkdown, type CompoundPositionsMarkdownArgs } from "@/lib/compound/position-to-markdown";
-import type { ExportPage } from "@/lib/shared/export-page";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 
 export function compoundExports({
@@ -33,7 +33,12 @@ export function compoundExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => compoundPositionsToMarkdown({ ...markdownArgs, page: page?.(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, generatedAt: new Date() };
+      return page
+        ? fitExportPage(page(), (held) => compoundPositionsToMarkdown({ ...args, page: held }))
+        : compoundPositionsToMarkdown(args);
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

@@ -18,6 +18,7 @@ import { BetaProvider } from "@/lib/shared/beta-context";
 import { betaNotes } from "@/lib/shared/coverage";
 import { ThemeScript } from "@/components/ThemeScript";
 import { ASSET_SCOPE_SCRIPT } from "@/lib/shared/asset-preference";
+import { PageFocus } from "@/components/shared/page-focus";
 import { FeedbackButton } from "@/components/shared/feedback-button";
 import { WorkInProgressStrip } from "@/components/shared/work-in-progress-strip";
 import { SITE_URL, TWITTER_HANDLE } from "@/lib/shared/page-metadata";
@@ -213,6 +214,7 @@ export default function RootLayout({
               {children}
               {/* The floating feedback button, on every page (ui-jobs 769). */}
               <FeedbackButton />
+              <PageFocus />
             </BetaProvider>
           </WalletContextProvider>
         </Providers>

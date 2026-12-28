@@ -76,6 +76,7 @@ export function LiquityV1StakeSinceTouchRow({
         name: "Fees pending",
         tip: "What the next event pays out: the stake's share of the borrowing fees in LUSD and the redemption fees in ETH paid in since its last event.",
         icons: ["LUSD", "ETH"],
+        iconAddresses: { ETH: NATIVE },
         carry: [],
         rows: [
           ...(lusd > ZERO

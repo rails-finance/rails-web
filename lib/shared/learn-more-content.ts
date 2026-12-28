@@ -377,7 +377,7 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
       },
       {
         bold: "Redemption outcome",
-        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's own price; the second reprices the same collateral at the latest block's price. Above zero, the redemptions cleared more debt than the collateral was worth; a rise in the collateral since makes the second figure smaller. Neither counts the redemption fee, which stays with the trove as collateral.",
+        text: "a redemption clears debt at $1 face and takes collateral for it at the oracle price of that moment. The first figure sets the debt cleared against the collateral's value at each redemption's price; the second reprices the same collateral at the latest block's price. Above zero, the redemptions cleared more debt than the collateral was worth; a rise in the collateral since makes the second figure smaller. Neither counts the redemption fee, which stays with the trove as collateral.",
       },
       {
         bold: "Liquidation reserve",
@@ -1326,7 +1326,7 @@ export function liquityForkEventFallbackContent(p: LiquityForkLearnMoreParams): 
       },
       {
         bold: "Redemption queue",
-        text: `${p.stablecoin} holders can redeem at $1 face against the lowest-rate Troves: a peg mechanism, not a penalty.`,
+        text: `${p.stablecoin} holders can redeem at $1 face against the lowest-rate Troves: this helps hold the peg.`,
       },
     ],
     links: forkLinks(p, "trove"),

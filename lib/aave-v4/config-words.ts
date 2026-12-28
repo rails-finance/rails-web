@@ -10,6 +10,8 @@
 // "… restated". Units are the route's `units`. Pure: no `@/` imports, so the
 // unit test (scripts/test/aave-v4-config-words.test.mjs) runs it under node.
 
+import { numberText } from "../utils/format.ts";
+
 export interface V4ConfigRow {
   kind: string;
   block: number;
@@ -71,11 +73,11 @@ export const V4_NO_CAP = "1099511627775";
 const NO_THRESHOLD = 16_777_215;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
-const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
-const whole = (n: string | number) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const pct = (bps: number) => `${numberText(bps / 100, { maximumFractionDigits: 2 })}%`;
+const whole = (n: string | number) => numberText(Number(n), { maximumFractionDigits: 0 });
 /** A WAD health factor: 1.24, 0.90, 1.174. */
 const wad = (v: unknown) =>
-  (Number(BigInt(String(v ?? "0")) / BigInt(10 ** 12)) / 1e6).toLocaleString("en-US", {
+  numberText(Number(BigInt(String(v ?? "0")) / BigInt(10 ** 12)) / 1e6, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   });

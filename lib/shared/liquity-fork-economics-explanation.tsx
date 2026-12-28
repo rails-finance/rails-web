@@ -152,7 +152,7 @@ export function liquityForkEconomicsContent({
       },
       {
         bold: "Redemptions",
-        text: `${debtSymbol} holders can redeem at $1 face against the branch's lowest-rate Troves first. This is a peg mechanism, not a penalty. A Trove redeemed below the minimum debt is ${terms.dormantText}: it still holds its collateral and owes its debt.`,
+        text: `${debtSymbol} holders can redeem at $1 face against the branch's lowest-rate Troves first. This helps hold the peg. A Trove redeemed below the minimum debt is ${terms.dormantText}: it still holds its collateral and owes its debt.`,
       },
       {
         bold: "Prices",

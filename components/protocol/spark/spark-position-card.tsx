@@ -346,7 +346,7 @@ function hfLabel(hf: number): string {
   return hf >= 100 ? "∞" : hfLabelV4(hf);
 }
 
-/** "$12.34 since 12 Sep 2026": the interest inside a side's balance, added
+/** "$12.34 since 12 Sep 2026, at today's price": the interest inside a side's balance, added
  *  since the balance last started from zero (computeSparkCardCaptions). Null
  *  below a cent. */
 function interestRow(
@@ -358,12 +358,12 @@ function interestRow(
   return {
     id: side === "supply" ? "supply-interest" : "borrow-interest",
     label: side === "supply" ? "Interest earned" : "Interest charged",
-    sub: since != null ? `since ${formatDate(since)}` : undefined,
+    sub: since != null ? `since ${formatDate(since)}, at today's price` : "at today's price",
     value: <Prov info={sparkInterestCaptionProv(side)}>{formatCompactUsd(usd)}</Prov>,
     tip:
       side === "supply"
-        ? "The interest inside the supplied balance, in dollars: what the balance holds beyond its deposits and withdrawals since it last started from zero."
-        : "The interest inside the debt, in dollars: what the debt holds beyond its draws and repayments since it last started from zero.",
+        ? "The interest inside the supplied balance, at today's price: what the balance holds beyond its deposits and withdrawals since it last started from zero."
+        : "The interest inside the debt, at today's price: what the debt holds beyond its draws and repayments since it last started from zero.",
   };
 }
 

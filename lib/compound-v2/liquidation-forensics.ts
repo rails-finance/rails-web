@@ -12,6 +12,7 @@ import {
   liqIncentiveRefProv,
   type CompoundV2Coords,
 } from "@/lib/compound-v2/event-provenance";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
 import { formatNumber, formatUsdValue, formatPrice, numberText } from "@/lib/utils/format";
@@ -82,12 +83,14 @@ export function buildCompoundV2LiqForensics(
     pricePills: [
       {
         symbol: collSym,
+        address: compoundV2Underlying(ctx.collateralMarket!),
         priceUsd: collPrice,
         priceProv: liqAtBlockPriceProv(collSym, numeraire, coords),
         note: oracleNote(coords.blockNumber),
       },
       {
         symbol: debtSym,
+        address: compoundV2Underlying(ctx.market),
         priceUsd: debtPrice,
         priceProv: liqAtBlockPriceProv(debtSym, numeraire, coords),
         note: oracleNote(coords.blockNumber),

@@ -413,7 +413,9 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, not
     ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
     ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
   ];
-  const side = events.map((e) => FLOWS_HEAD[e.context?.protocol ?? ""]).find(Boolean);
+  // One side heads the column only where every row counts from it.
+  const sides = new Set(events.map((e) => FLOWS_HEAD[e.context?.protocol ?? ""]));
+  const side = sides.size === 1 ? [...sides][0] : undefined;
   const header = columns.map((c) => csvCell((c.header === FLOWS_PLAIN && side) || c.header)).join(",");
   const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
   return [header, ...under(columns), ...rows].join("\r\n");
