@@ -247,7 +247,7 @@ export function pendleFlows(
       ),
       heldBasis: sideWords((d) => `the ${d.symbol} this wallet's router events add up to by then.`),
       valueLine: `the ${LEG_NAME[one.leg]} held`,
-      linePrices: two ? "each token on its own scale" : `in ${one.symbol}`,
+      linePrices: two ? `with the ${one.symbol} and the ${two.symbol} each on its own scale` : `in ${one.symbol}`,
       moment: { tokensOnly: drawn.map((d) => d.side) },
     },
   };

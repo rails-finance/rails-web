@@ -307,7 +307,8 @@ export function LifetimeFlowsPanel({
   const figuresHidden = compact && sections && life === "full";
   // The timeline holds back its Date pill while this reads (ui-jobs 764).
   useFlowsWaiting((scrubber == null || daysOnly) && read === "reading");
-  if (scrubber == null && ((read === "done" && !undrawn) || read === "withheld")) return null;
+  // The pane alone has a place for why nothing is drawn.
+  if (scrubber == null && ((read === "done" && !(undrawn && pane)) || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
   const chartWords = scrubber != null &&

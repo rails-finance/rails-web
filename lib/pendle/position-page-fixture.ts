@@ -11,8 +11,9 @@ import type { PendleWalletPositions } from "./types";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): PT and LP on the chart with YT left out, a matured market, a
- *  position left, and one that nothing can be drawn for. */
-export const PENDLE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "matured", "closed", "sent"]);
+ *  position left, one that nothing can be drawn for, and one whose PT balance
+ *  was not read. */
+export const PENDLE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "matured", "closed", "sent", "unread"]);
 
 /** The fixture file `name` names, or null. */
 export function pendleFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

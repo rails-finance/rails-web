@@ -76,14 +76,14 @@ const FIXED_APY_MAX = 100;
 /** Whether an Effective Fixed APY is withheld: over the bound, or not a finite number. */
 export const fixedApyWithheld = (apy: number): boolean => !Number.isFinite(apy) || apy > FIXED_APY_MAX;
 
-/** Whether the wallet holds nothing in the market at the block. */
+/** Whether the wallet holds nothing in the market at the block. A balance that
+ *  was not read may be one it holds, so the position is not said to be closed. */
 export function positionClosed(p: Pick<PendlePosition, "balances" | "ytInterest" | "rewards">): boolean {
-  const zero = (v: string | null) => v == null || v === "0";
   return (
-    zero(p.balances.pt) &&
-    zero(p.balances.yt) &&
-    zero(p.balances.lp) &&
-    zero(p.ytInterest.sy) &&
+    p.balances.pt === "0" &&
+    p.balances.yt === "0" &&
+    p.balances.lp === "0" &&
+    (p.ytInterest.sy == null || p.ytInterest.sy === "0") &&
     p.rewards.yt.length === 0 &&
     p.rewards.lp.length === 0
   );

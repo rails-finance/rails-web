@@ -107,23 +107,35 @@ export function PendleFirstView({
   const vProv = (leg: "PT" | "YT" | "LP" | "interest" | "total") =>
     zero ? syZeroProv(leg, t, block) : valueProv(leg, t, block, p.maturity.expired);
 
-  const inAsset = (raw: string, info: Provenance): ReactNode => (
-    <Prov info={info}>
-      <AssetAmount
-        value={units(raw, dec) ?? 0}
-        symbol={asset}
-        address={t.asset.address}
-        exact={exact(raw, dec) ?? raw}
-        display={raw === "0" ? "0" : undefined}
-      />
-    </Prov>
-  );
-  /** An amount said in the summary, with no receipt of its own there. */
-  const plain = (raw: string, decimals: number | null, symbol: string): ReactNode => (
-    <span data-prov-exempt="">
-      {formatCompact(units(raw, decimals) ?? 0)} {symbol}
-    </span>
-  );
+  /** An amount in the asset; "not read" where it or the asset's decimals were not. */
+  const inAsset = (
+    raw: string | null | undefined,
+    info: Provenance,
+    as: { display?: string; iconSize?: number } = raw === "0" ? { display: "0" } : {},
+  ): Pick<FirstViewFigure, "value" | "unavailable"> => {
+    const v = units(raw, dec);
+    return v == null
+      ? none(NOT_READ)
+      : {
+          value: (
+            <Prov info={info}>
+              <AssetAmount value={v} symbol={asset} address={t.asset.address} exact={exact(raw, dec)!} {...as} />
+            </Prov>
+          ),
+        };
+  };
+  /** An amount said in the summary, with no receipt of its own there. The
+   *  symbol alone where its decimals were not read. */
+  const plain = (raw: string, decimals: number | null, symbol: string): ReactNode => {
+    const v = units(raw, decimals);
+    return v == null ? (
+      symbol
+    ) : (
+      <span data-prov-exempt="">
+        {formatCompact(v)} {symbol}
+      </span>
+    );
+  };
 
   const worth: FirstViewHeadline = {
     hook: "worth-now",
@@ -131,7 +143,7 @@ export function PendleFirstView({
     tip: values.total
       ? `The PT, YT and LP held and the unclaimed yield, in ${asset} at the market's rates now.`
       : "Pendle's contracts did not answer for one of the balances or its rate.",
-    ...(values.total ? { value: inAsset(values.total, vProv("total")) } : none(NOT_READ)),
+    ...inAsset(values.total, vProv("total")),
   };
 
   // ── the rates ──────────────────────────────────────────────────────────────
@@ -205,9 +217,12 @@ export function PendleFirstView({
     if (raw === "0") return [];
     const tok = legTokenOf(t, leg);
     const label = `${LEG_NAME[leg]} held`;
-    if (raw == null) return [{ label, tip: TIP[leg], ...none(NOT_READ) }];
+    if (raw == null || tok.decimals == null) return [{ label, tip: TIP[leg], ...none(NOT_READ) }];
     const value = values[leg];
-    const split = leg === "lp" && p.lpSplit.pt != null && p.lpSplit.sy != null ? p.lpSplit : null;
+    const split =
+      leg === "lp" && exact(p.lpSplit.pt, t.pt.decimals) != null && exact(p.lpSplit.sy, t.sy.decimals) != null
+        ? p.lpSplit
+        : null;
     return [
       {
         label,
@@ -228,7 +243,7 @@ export function PendleFirstView({
         ),
         under: (
           <>
-            {value != null && (
+            {value != null && dec != null && (
               <span className="block">
                 worth{" "}
                 <Prov info={vProv(KIND[leg])} value={exact(value, dec) ?? value} symbol={asset}>
@@ -261,22 +276,7 @@ export function PendleFirstView({
           {
             label: W.unclaimedYield,
             tip: "The yield this wallet's YT has earned and not yet claimed, after Pendle's 5% fee on YT yield.",
-            ...(interestRaw == null
-              ? none(NOT_READ)
-              : {
-                  value: (
-                    <Prov info={vProv("interest")}>
-                      <AssetAmount
-                        value={units(interestRaw, dec) ?? 0}
-                        symbol={asset}
-                        address={t.asset.address}
-                        exact={exact(interestRaw, dec) ?? interestRaw}
-                        display={amountText(interestRaw, dec)}
-                        iconSize={20}
-                      />
-                    </Prov>
-                  ),
-                }),
+            ...inAsset(interestRaw, vProv("interest"), { display: amountText(interestRaw, dec), iconSize: 20 }),
           },
         ];
   const rewards = [
@@ -336,21 +336,31 @@ export function PendleFirstView({
   const held = LEGS.filter((leg) => p.balances[leg] != null && p.balances[leg] !== "0");
   const unread = LEGS.filter((leg) => p.balances[leg] == null);
   const heldWords = listed(held.map((leg) => plain(p.balances[leg]!, legTokenOf(t, leg).decimals, LEG_NAME[leg])));
+  const names = (legs: PendleLeg[], last: "and" | "or"): string => {
+    const xs = legs.map((leg) => LEG_NAME[leg]);
+    return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${last} ${xs[xs.length - 1]}`;
+  };
+  const nothing = LEGS.filter((leg) => p.balances[leg] === "0");
+  const toClaim = rewards.length > 0 || BigInt(p.ytInterest.sy ?? "0") > BigInt(0);
   const summary = closed ? (
     <>
-      This wallet holds no PT, YT or LP in {inMarket}, and has no yield or rewards to claim there.{" "}
+      This wallet holds no PT, YT or LP in {inMarket}
+      {p.ytInterest.sy == null
+        ? ", and has no rewards to claim there. Its unclaimed yield was not read."
+        : ", and has no yield or rewards to claim there."}{" "}
       {expired ? "The market matured on" : "The market matures on"} {maturityDate(t.expiry)}.
     </>
   ) : (
     <>
-      This wallet holds {held.length > 0 ? heldWords : "no PT, YT or LP"} in {inMarket}, Pendle&rsquo;s market on{" "}
-      {symbolOf(t.yieldToken)}
-      {held.length === 0 && ", with yield or rewards left to claim"}.
+      This wallet {held.length + nothing.length > 0 ? "holds" : "has a position"}{" "}
+      {held.length > 0 ? heldWords : nothing.length > 0 && `no ${names(nothing, "or")}`} in {inMarket}, Pendle&rsquo;s
+      market on {symbolOf(t.yieldToken)}
+      {held.length === 0 && toClaim && ", with yield or rewards left to claim"}.
       {expired && (p.balances.pt ?? "0") !== "0" && <> Each PT now redeems for up to one {asset}.</>}
       {unread.length > 0 && (
         <>
           {" "}
-          {unread.map((leg) => LEG_NAME[leg]).join(" and ")} {unread.length === 1 ? "was" : "were"} not read.
+          Its {names(unread, "and")} {unread.length === 1 ? "balance was" : "balances were"} not read.
         </>
       )}
     </>
@@ -361,7 +371,7 @@ export function PendleFirstView({
     hook,
     label,
     tip,
-    ...(raw == null ? none(NOT_READ) : { value: inAsset(raw, flowProv(`${label}, in ${asset}`, p.flows.events)) }),
+    ...inAsset(raw, flowProv(`${label}, in ${asset}`, p.flows.events)),
   });
   const last = rows[rows.length - 1];
   const first = rows[0];
@@ -387,7 +397,7 @@ export function PendleFirstView({
     outcome: closed
       ? {
           label: "Status",
-          tip: "This wallet holds no PT, YT or LP in the market and has no yield or rewards to claim at this block.",
+          tip: `This wallet holds no PT, YT or LP in the market and has no ${p.ytInterest.sy == null ? "rewards" : "yield or rewards"} to claim at this block.`,
           word: "Closed",
           date: last ? <>Last router event {formatDate(last.timestamp)}</> : null,
           tone: "muted",

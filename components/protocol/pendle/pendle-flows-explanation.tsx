@@ -13,7 +13,7 @@ import { amountText, apyText, assetDecimals, assetSymbol, exact, maturityDate, s
 import { flowProv } from "@/lib/pendle/provenance";
 import { fixedApyWithheld, ptHolding, syRateZero } from "@/lib/pendle/rules";
 import type { PendlePosition, PendleTokenMeta, PendleTotals } from "@/lib/pendle/types";
-import { PENDLE_WORDS as W } from "@/lib/pendle/words";
+import { PENDLE_WORDS as W, fixedApyReason } from "@/lib/pendle/words";
 
 // check:prov reads this.
 const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the Explanation draws in";
@@ -105,7 +105,12 @@ export function pendleExplanation(
           <ExplainBullet>
             This wallet bought {amountText(entry.ptBought, t.pt.decimals)} PT through Pendle&rsquo;s routers for{" "}
             {amountText(entry.assetPaid, dec)} {asset}
-            {!fixedApyWithheld(entry.ptWeighted) && `, an Effective Fixed APY of ${apyText(entry.ptWeighted)}`}.
+            {!fixedApyWithheld(entry.ptWeighted)
+              ? `, an Effective Fixed APY of ${apyText(entry.ptWeighted)}`
+              : entry.ptWeighted > 0
+                ? `, an Effective Fixed APY ${fixedApyReason(entry.ptWeighted)}`
+                : ", amounts that give no Effective Fixed APY"}
+            .
           </ExplainBullet>
         )}
       </ExplainGroup>
