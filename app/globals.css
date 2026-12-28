@@ -4112,7 +4112,8 @@ html:has([data-swipe-card] :focus) {
 [data-event-view-scroll] {
   flex: 1 1 0;
   min-height: 0;
-  padding-inline: 0.875rem;
+  /* The card's end clears the fade over the steps. */
+  padding: 0 0.875rem 1rem;
   overflow: hidden auto;
   overscroll-behavior: none;
   scrollbar-width: thin;
@@ -4152,9 +4153,10 @@ html.dark [data-event-view-steps] [data-flow-step] {
 }
 [data-event-view] [data-pane-foot] {
   position: static;
-  column-gap: 0.5rem;
+  column-gap: 0.25rem;
+  font-size: 0.6875rem;
 }
-/* One line at 390px with a two-digit count: the menu's room is its gap. */
+/* One line at 390px with a three-digit count: the menu's room is its gap. */
 [data-event-view] [data-pane-foot] [data-pane-slot="copies"] {
   margin-inline: -0.375rem;
 }
