@@ -12,7 +12,7 @@
 // lib/vaults/asset-scale.ts caches its reads): one eth_call per claim, ever,
 // per deployment. A read that fails, runs late or is refused throws inside the
 // cached function, so nothing is kept, and answers null here: the pane then
-// states the share count alone (lib/alchemix/claim-payout.ts).
+// says the payout's worth was not read (lib/alchemix/claim-payout.ts).
 //
 // ALCHEMIX_CLAIM_VALUE_FAIL=1 forces that null path outside production, for
 // checking the fallback on a dev server; production ignores it.

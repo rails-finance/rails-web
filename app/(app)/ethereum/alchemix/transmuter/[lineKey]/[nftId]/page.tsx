@@ -13,15 +13,22 @@ import {
 
 interface Props {
   params: Promise<TransmuterPositionParams>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return transmuterPositionMetadata(ALCHEMIX_ETHEREUM, await params);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  return transmuterPositionMetadata(ALCHEMIX_ETHEREUM, await params, (await searchParams).fixture);
 }
 
-export default async function EthereumTransmuterPositionPage({ params }: Props) {
-  return <TransmuterPositionPage deployment={ALCHEMIX_ETHEREUM} params={await params} />;
+export default async function EthereumTransmuterPositionPage({ params, searchParams }: Props) {
+  return (
+    <TransmuterPositionPage
+      deployment={ALCHEMIX_ETHEREUM}
+      params={await params}
+      fixture={(await searchParams).fixture}
+    />
+  );
 }

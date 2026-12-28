@@ -63,6 +63,7 @@ import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { ALCHEMIX_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/position-page-fixture";
 import { ALCHEMIX_V2_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/v2-position-page-fixture";
+import { TRANSMUTER_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/transmuter-position-page-fixture";
 import { WALLET_PAGE_FIXTURE_NAMES } from "../../lib/wallet/wallet-page-fixture";
 import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
 import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
@@ -261,6 +262,9 @@ const listed: FixturePage[] = [
   ),
   ...[...ALCHEMIX_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("alchemix", "alchemix-position-page", n, "/ethereum/alchemix", ["lineKey", "tokenId"]),
+  ),
+  ...[...TRANSMUTER_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("alchemix", "transmuter-position-page", n, "/ethereum/alchemix/transmuter", ["lineKey", "nftId"]),
   ),
   ...[...ALCHEMIX_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("alchemix", "alchemix-v2-position-page", n, "/ethereum/alchemix/v2", ["lineKey", "account"]),

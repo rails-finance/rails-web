@@ -12,6 +12,7 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/aave-v3/[wallet]",
   "ethereum/aave-v4/spoke/[spoke]/[wallet]",
   "ethereum/alchemix/[lineKey]/[tokenId]",
+  "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/[collateralType]/[troveId]",
   "ethereum/compound-v2/[wallet]",
