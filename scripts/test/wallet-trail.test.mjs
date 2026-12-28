@@ -312,8 +312,8 @@ test("an event page's heading names its position from the page's own read, linke
     assert.deepEqual((await heading("event-loan")).out, ["Loan 20", `/ethereum/pwn/${W}?loan=20`]);
     // An event's address that opens the position's page has the position's heading.
     assert.equal((await heading("event-aave")).out, null);
+    assert.equal((await heading("event-vault")).out, null);
     assert.deepEqual((await heading("event-one-market")).out, ["Ethereum", `/ethereum/maple/${W}`]);
-    assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
     // While the page reads the market, the line is held for it.
     assert.deepEqual(await heading("event-reading"), { out: null, held: 1 });
   } finally {

@@ -72,12 +72,16 @@ const withoutPosition = (t) => t.replace(/Position0x[0-9a-f]{4}…[0-9a-f]{4}[a-
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const TROVE_SHORT = `${TROVE.slice(0, 6)}…${TROVE.slice(-4)}`;
 
+/** An asset's popover button names what it opens since the ticker round of
+ *  28 Dec 2026, after the capture. */
+const beforePopup = (html) => html.replaceAll(' aria-haspopup="dialog"', "");
+
 // The forms LinkedValue leaves alone, and the prose wallet, on LinkedAddress
 // since round 2.
 const pinned = (n) => /^(plain|exempt)/.test(n) || n === "walletWord";
 for (const name of Object.keys(before).filter(pinned)) {
   test(`a form with no link renders as before: ${name}`, () => {
-    assert.equal(after[name], before[name]);
+    assert.equal(beforePopup(after[name]), before[name]);
   });
 }
 
