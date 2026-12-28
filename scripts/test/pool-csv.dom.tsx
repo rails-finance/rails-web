@@ -11,6 +11,8 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import V1DepositView from "@/app/(app)/ethereum/liquity-v1/stability-pool/[wallet]/deposit-view";
 import V1StakeView from "@/app/(app)/ethereum/liquity-v1/staking/[wallet]/stake-view";
+import { SpDepositView } from "@/components/protocol/liquity/pages/sp-deposit-view";
+import { SP_DEPLOYMENTS } from "@/lib/liquity-v2/sp-deployment";
 import { PositionCardStripProvider } from "@/components/shared/position-card-strip";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
@@ -24,8 +26,18 @@ window.fetch = (input) => {
   return new Promise((answer) => waiting.push(answer));
 };
 
-type Saved = { wallet: string; capturedAt: number; timeline: { rows: unknown[] } };
+type Saved = { wallet: string; collateralType: string; capturedAt: number; timeline: { rows: unknown[] } };
+const v2Deposit = (id: keyof typeof SP_DEPLOYMENTS) => (f: Saved, initial: never) =>
+  h(SpDepositView, {
+    dep: SP_DEPLOYMENTS[id],
+    branch: f.collateralType,
+    depositor: f.wallet,
+    initial,
+    nowSec: f.capturedAt,
+  });
 const PAGES: Record<string, (f: Saved, initial: never) => ReactNode> = {
+  "liquity-v2": v2Deposit("liquity-v2"),
+  ebisu: v2Deposit("ebisu"),
   "liquity-v1-stability-pool": (f, initial) => h(V1DepositView, { depositor: f.wallet, initial, nowSec: f.capturedAt }),
   "liquity-v1-staking": (f, initial) => h(V1StakeView, { staker: f.wallet, initial, nowSec: f.capturedAt }),
 };

@@ -7,7 +7,7 @@
 // Liquity V2 and its forks: a page differs by its deployment
 // (lib/liquity-v2/sp-deployment.ts).
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { FlowHuesContext, PAID_IN_HUES } from "@/components/shared/lifetime-flows-tip";
@@ -183,6 +183,21 @@ export function SpDepositView({
   const [lifeRows, setLifeRows] = useState<LiquityV2DepositEventRow<string>[] | null>(null);
   const [lifeDays, setLifeDays] = useState<LiquityV2DepositDay[] | null>(null);
   const [lifeRead, setLifeRead] = useState<FlowsRead>("reading");
+  // One read under way at a time; one that failed can be made again.
+  const life = useRef<Promise<LiquityV2DepositEventRow<string>[]> | null>(null);
+  const readLife = useCallback(() => {
+    life.current ??= read<LiquityV2DepositTimelineResponse<string>>("stability-pool/timeline", {
+      order: "asc",
+      limit: String(SP_WHOLE_LIFE_READ),
+    }).then(
+      (d) => d.rows,
+      (e) => {
+        life.current = null;
+        throw e;
+      },
+    );
+    return life.current;
+  }, [read]);
   useEffect(() => {
     if (fixture || firstRows == null || firstWhole) return;
     let live = true;
@@ -196,18 +211,11 @@ export function SpDepositView({
         .catch(() => live && setLifeRead("failed"));
     if (total > SP_WHOLE_LIFE_READ)
       void settle(read<LiquityV2DepositDaysResponse<string>>("stability-pool/flows/daily"), (d) => setLifeDays(d.days));
-    else
-      void settle(
-        read<LiquityV2DepositTimelineResponse<string>>("stability-pool/timeline", {
-          order: "asc",
-          limit: String(SP_WHOLE_LIFE_READ),
-        }),
-        (d) => setLifeRows(d.rows),
-      );
+    else void settle(readLife(), setLifeRows);
     return () => {
       live = false;
     };
-  }, [fixture, firstRows, firstWhole, total, read]);
+  }, [fixture, firstRows, firstWhole, total, read, readLife]);
   const wholeAsc = useMemo(
     () => (firstWhole && firstRows ? [...firstRows].reverse() : lifeRows),
     [firstWhole, firstRows, lifeRows],
@@ -370,6 +378,20 @@ export function SpDepositView({
             tl,
             csvFilename: `${dep.id}-stability-pool-${branch}-${depositor}.csv`,
             moved: (e) => spMoved(rowById.get(e.id)!, S, coll.symbol),
+            whole:
+              fixture == null && wholeAsc == null && total <= SP_WHOLE_LIFE_READ
+                ? async () => {
+                    const rows = await readLife();
+                    setLifeRows(rows);
+                    setLifeRead("done");
+                    const byId = new Map(rows.map((r) => [r.event_key, r]));
+                    return {
+                      events: rows.map((r) => spTimelineEvent(r, dep.chainId)),
+                      missing: Math.max(0, total - rows.length),
+                      moved: (e) => spMoved(byId.get(e.id)!, S, coll.symbol),
+                    };
+                  }
+                : undefined,
           }),
           reading: lifePending || chainPending,
         },

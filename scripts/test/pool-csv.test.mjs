@@ -11,6 +11,8 @@ import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const PAGES = {
+  "liquity-v2": "liquity-v2-sp-page/open.json",
+  ebisu: "liquity-v2-sp-page/ebisu.json",
   "liquity-v1-stability-pool": "liquity-v1-pool-pages/deposit-open.json",
   "liquity-v1-staking": "liquity-v1-pool-pages/stake-open.json",
 };
