@@ -2,11 +2,14 @@
 // window, with the count the timeline's root is given.
 import { createElement as h, useCallback, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { NearRows, type NearRow } from "@/components/shared/near-rows";
+import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 
 function Page() {
   const root = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(true);
+  const [upTo, setUpTo] = useState(300);
+  const near = useRef<NearRowsHandle>(null);
+  (window as unknown as { first: () => number }).first = () => near.current!.first();
   const row = useCallback(
     (i: number): NearRow => ({
       key: `r${i}`,
@@ -25,7 +28,8 @@ function Page() {
     "div",
     { ref: root, id: "list", "data-timeline-rows-drawn": on ? undefined : 300 },
     h("button", { onClick: () => setOn(false) }, "all"),
-    h("div", { "data-spine-list": "" }, h(NearRows, { count: 300, row, on, upTo: 300, handle: null, onCount })),
+    h("button", { onClick: () => (setOn(false), setUpTo(50)) }, "fifty"),
+    h("div", { "data-spine-list": "" }, h(NearRows, { count: 300, row, on, upTo, handle: near, onCount })),
   );
 }
 

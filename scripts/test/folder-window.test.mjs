@@ -5,6 +5,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { drawAllMembers, openGroup, restMembers } from "../verify/lib/group-rows.mjs";
+import { drawnRows, exhaustPaging } from "../lib/timeline-draw.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js, css] = await Promise.all([
@@ -29,6 +30,7 @@ async function open({
   count = COUNT,
   sync = false,
   foot = false,
+  loose = false,
   uneven = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
@@ -39,8 +41,8 @@ async function open({
   if (sync)
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
   await page.evaluate(
-    ([n, p, k, f]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f),
-    [count, paged, at, foot],
+    ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
+    [count, paged, at, foot, loose],
   );
   const read = () =>
     page.evaluate(() => {
@@ -679,6 +681,27 @@ test("with the timeline synced, a step up from the history's foot is to the next
   await step(1);
   assert.equal((await until((r) => r.at === 2)).at, 2);
   await ctx.close();
+});
+
+test("a history the page opens on whole draws, however many rows it has", { skip }, async () => {
+  // Until the page is hydrated, and with the timeline synced, the list draws its first 50 rows.
+  for (const [width, sync] of [
+    [1440, false],
+    [1440, true],
+    [390, false],
+  ]) {
+    const { ctx, page } = await open({ count: 134, loose: true, width, sync });
+    try {
+      const { drawn, loaded } = await drawnRows(page);
+      const said = JSON.stringify({ width, sync, drawn, loaded });
+      assert.ok(drawn > 0, said);
+      assert.ok(loaded >= 134, said);
+      await exhaustPaging(page);
+      if (sync) assert.equal((await drawnRows(page)).drawn, loaded, said);
+    } finally {
+      await ctx.close();
+    }
+  }
 });
 
 test("a read given up on fails later: the group still offers it, and asks anew", { skip }, async () => {

@@ -166,7 +166,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   /** Hides or shows one kind of event, as the toolbar's filter does. */
   filter: (action: string) =>
     above((p) => typeof p.tl?.toggleHiddenAction === "function").tl!.toggleHiddenAction(action),
-  mount(count: number, paged: boolean, query = "", foot = false) {
+  mount(count: number, paged: boolean, query = "", foot = false, loose = false) {
     const t = (
       window as unknown as {
         t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean; held: (() => void)[] };
@@ -179,13 +179,15 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     const place = {
       tip: "t",
       totalEvents: old.length + count,
-      events: old,
-      plan: foot
-        ? [
-            { kind: "folder" as const, folder },
-            ...old.map((_, i) => ({ kind: "event" as const, ordinal: count + i + 1 })),
-          ]
-        : [...old.map((_, i) => ({ kind: "event" as const, ordinal: i + 1 })), { kind: "folder" as const, folder }],
+      events: loose ? [...members, ...old] : old,
+      plan: loose
+        ? [...members, ...old].map((_, i) => ({ kind: "event" as const, ordinal: i + 1 }))
+        : foot
+          ? [
+              { kind: "folder" as const, folder },
+              ...old.map((_, i) => ({ kind: "event" as const, ordinal: count + i + 1 })),
+            ]
+          : [...old.map((_, i) => ({ kind: "event" as const, ordinal: i + 1 })), { kind: "folder" as const, folder }],
       firstAt: Math.min(old[0].timestamp, folder.firstAt),
       lastAt: Math.max(old[old.length - 1].timestamp, folder.lastAt),
     };

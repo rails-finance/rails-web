@@ -265,9 +265,10 @@ export function NearRows({
     );
   }
 
-  const live = useRef({ count, rowAt, placeOf, real, span, kept, sizes, printing });
+  // What is measured is the rows drawn or stood in for: the rest have no place.
+  const live = useRef({ count: last, rowAt, placeOf, real, span, kept, sizes, printing });
   useLayoutEffect(() => {
-    live.current = { count, rowAt, placeOf, real, span, kept, sizes, printing };
+    live.current = { count: last, rowAt, placeOf, real, span, kept, sizes, printing };
   });
 
   const drawnNow = real.length;
@@ -379,12 +380,12 @@ export function NearRows({
       const top = a.el?.isConnected ? a.el.getBoundingClientRect().top : i == null ? undefined : tools.rectOf(i)?.top;
       const by = (top ?? a.top) - a.top;
       if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
-    } else if (f && f.i === count - 1) {
+    } else if (f && f.i === last - 1) {
       const by = (tools.rectOf(f.i)?.bottom ?? f.bottom) - f.bottom;
       if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
     }
     onDrawn.current?.();
-  }, [tools, count, span, aim, kept, sizes, printing]);
+  }, [tools, last, span, aim, kept, sizes, printing]);
 
   useEffect(() => {
     if (!on) return;
