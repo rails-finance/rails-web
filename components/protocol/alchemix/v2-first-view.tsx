@@ -79,7 +79,8 @@ export function AlchemixV2FirstView({
   const held = v2Held(p, { chainId: p.chainId as ChainId, lineKey: p.lineKey, account: p.account });
   const d = p.frozenDebt;
   const owes = d != null && d.sign === "debt" && d.raw !== "0";
-  const unread = held.length === 0 && (p.readStale || p.collateral.some((c) => c.readStale));
+  const short = v2VaultsUnread(p);
+  const unread = held.length === 0 && (short.length > 0 || p.readStale || p.collateral.some((c) => c.readStale));
   const minted = economics?.debt.lifetimeInflow ?? 0;
   const said = !d
     ? W.debtUnread
@@ -97,7 +98,7 @@ export function AlchemixV2FirstView({
       ? NOT_READ
       : held.length > 0
         ? plain(
-            (v2VaultsUnread(p).length > 0 ? W.atLeast : "{collateral}").replace(
+            (short.length > 0 ? W.atLeast : "{collateral}").replace(
               "{collateral}",
               listWords(held.map((l) => `${formatCompact(l.amount)} ${l.symbol}`)),
             ),
