@@ -85,6 +85,13 @@ check("a least total, and a cut nothing counts, say what the numbers count from"
   assert.match((await run("files", 3, 0, false, { uncounted: "newer" })).md, /holds the oldest 3 events/);
 });
 
+check("a cut at neither end states the page's own sentence", async () => {
+  const { md, csv, note } = await run("files", 2, 0, false, { uncounted: { said: "It holds some." } });
+  assert.match(md, /\(2 listed, the whole count not known, oldest first\)\n\nIt holds some\./);
+  assert.match(csv, /It holds some\./);
+  assert.equal(note, "It holds some.");
+});
+
 check("a history not read is not an empty one", async () => {
   const { md, note } = await run("files", 0, 0, false, { historyNotRead: "The history was not read." });
   assert.match(md, /## Events \(not read\)\n\nThe history was not read\./);

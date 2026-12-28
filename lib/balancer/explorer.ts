@@ -11,6 +11,9 @@ import { balChain } from "./chains";
 import { BAL_KIND_LABEL } from "./event-label";
 import { units, type BalPosition } from "./position";
 import type { BalEvent } from "./position-events";
+import type { BalPositionRead } from "./types";
+import { EVENT_WORDS } from "./words";
+import { movedAmount, type MovedAmount } from "@/lib/shared/moved-amount";
 import { short } from "../uniswap/words";
 
 /** The pool's ticker for its shares. */
@@ -46,6 +49,25 @@ export function balActivity(e: BalEvent, p: BalPosition): BaseActivityEvent {
           ],
     etherscanUrl: explorerUrl(p.chainId as ChainId, "tx", e.txHash),
   };
+}
+
+/** The BPT and the tokens an event moved, exact, for the page's exports. */
+export function balMoved(e: BalEvent, r: BalPositionRead): MovedAmount[] {
+  const into = bringsIn(e);
+  const sign = e.kind === "self" ? {} : { sign: into ? ("+" as const) : ("-" as const) };
+  const bpt = movedAmount(BPT, e.sharesRaw, 18, sign);
+  // The tokens go the other way: an add puts them in and a remove takes them out.
+  const flow = e.amounts && r.flows.find((f) => f.txHash === e.txHash && e.id === `${f.txHash}-l${f.orderInTx}`);
+  return [
+    e.sharesWhy ? { ...bpt, missing: EVENT_WORDS.noSharesShort[e.sharesWhy] } : bpt,
+    ...(flow
+      ? r.tokens.flatMap((t, i) =>
+          BigInt(flow.amountsRaw[i]) === BigInt(0)
+            ? []
+            : [movedAmount(t.symbol, flow.amountsRaw[i], t.decimals, { sign: into ? "-" : "+" })],
+        )
+      : []),
+  ];
 }
 
 /** The verb and the BPT it moved, or the first of its tokens where the BPT is

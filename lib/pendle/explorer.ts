@@ -39,7 +39,7 @@ export const pendleMoved = (
     const tok = legToken(l.leg, l.token, tokens, meta);
     return movedSigned(tok ? symbolOf(tok) : l.leg.toUpperCase(), l.amount, tok?.decimals);
   }),
-  ...(row.partial ? [{ symbol: "Another leg", exact: null, unrecorded: true as const }] : []),
+  ...(row.partial ? [{ symbol: "Another leg", exact: null, missing: "not recorded" }] : []),
 ];
 
 /** The rows as the timeline takes them, oldest first as the server sends them:

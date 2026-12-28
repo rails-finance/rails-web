@@ -36,7 +36,9 @@ export interface ThenNowWords {
 
 const figure = (text: string, info: Provenance | null) => (info ? <Prov info={info}>{text}</Prov> : text);
 
-export function thenNowMarkdown({ then, now, groups }: ThenNowWords): string[] {
+/** `missing` is a cell with no figure: "—" as the table draws it, or its word. */
+export function thenNowMarkdown({ then, now, groups }: ThenNowWords, missing = "—"): string[] {
+  const said = (cell: string | null) => (cell == null || cell === "—" ? missing : cell);
   return groups.flatMap((g) => [
     "",
     `### ${g.title}`,
@@ -45,8 +47,8 @@ export function thenNowMarkdown({ then, now, groups }: ThenNowWords): string[] {
     then ? "|---|---:|---:|" : "|---|---:|",
     ...g.rows.map((r) =>
       then
-        ? `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.single ? "" : (r.then ?? "—")} | ${r.now} |`
-        : `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.now} |`,
+        ? `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${r.single ? "" : said(r.then)} | ${said(r.now)} |`
+        : `| ${r.label}${r.note ? ` (${r.note})` : ""} | ${said(r.now)} |`,
     ),
   ]);
 }

@@ -8,8 +8,8 @@ export interface MovedAmount {
   symbol: string;
   /** Every digit, ungrouped and unsigned; null where the page did not read it. */
   exact: string | null;
-  /** `exact` is null because the event's log does not state it. */
-  unrecorded?: true;
+  /** What a null `exact` says where it is not "not read". */
+  missing?: string;
   /** Into or out of the wallet, where the event says which. */
   sign?: "+" | "-";
   /** What the amount is, where the action's name does not say ("sent to its Trove"). */

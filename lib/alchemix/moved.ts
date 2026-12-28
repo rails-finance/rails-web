@@ -21,7 +21,7 @@ function v2(d: AlchemixV2Context): MovedAmount[] {
     ...(cleared
       ? c
         ? [movedAmount(d.syntheticSymbol, c.raw, SYNTHETIC_DECIMALS, { as: "of debt cleared" })]
-        : [{ symbol: d.syntheticSymbol, exact: null, unrecorded: true as const, as: "of debt cleared" }]
+        : [{ symbol: d.syntheticSymbol, exact: null, missing: "not recorded", as: "of debt cleared" }]
       : []),
   ];
 }

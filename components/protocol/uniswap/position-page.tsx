@@ -88,7 +88,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
           tl,
           csvFilename: `${session}-position-${p.id}.csv`,
           moved: (e) => uniMoved(byId.get(e.id)!, p),
-          tables: () => thenNowMarkdown(uniswapTable(c)),
+          tables: () => thenNowMarkdown(uniswapTable(c), "no figure"),
         }),
       }}
       identityText={identityText}

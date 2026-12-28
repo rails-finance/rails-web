@@ -32,8 +32,9 @@ export interface PositionExportsInput {
   csvFilename: string;
   /** An event's amounts; empty where it moves none. Absent, its token flows. */
   moved?: (e: BaseActivityEvent) => MovedAmount[];
-  /** The end of the history the page does not hold and nothing counts. */
-  uncounted?: "older" | "newer" | null;
+  /** The end of the history the page does not hold and nothing counts, or the
+   *  sentence for a cut that is at neither end. */
+  uncounted?: "older" | "newer" | { said: string } | null;
   /** Why the page holds no event of a history it could not read. */
   historyNotRead?: string | null;
   /** What the list of events leaves out beside a cut. */
@@ -56,11 +57,9 @@ const events = (v: number) => `${n(v)} event${v === 1 ? "" : "s"}`;
 
 const cell = (s: string) => s.replace(/\|/g, "\\|");
 
-const missing = (a: MovedAmount) => (a.unrecorded ? "not recorded" : NOT_READ);
-
 function amountWords(a: MovedAmount): string {
   const what = `${a.symbol}${a.as ? ` ${a.as}` : ""}`;
-  if (a.exact == null) return `${what}: ${missing(a)}`;
+  if (a.exact == null) return `${what}: ${a.missing ?? NOT_READ}`;
   return `${a.sign === "-" ? "−" : (a.sign ?? "")}${formatExactDecimal(a.exact)} ${what}`;
 }
 
@@ -72,6 +71,7 @@ const amountCsv = (a: MovedAmount): string =>
  *  from; null where it holds all of it. */
 export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" | "uncounted">): string | null {
   const held = tl.sortedEvents.length;
+  if (uncounted && typeof uncounted === "object") return uncounted.said;
   if (uncounted === "newer")
     return (
       `This list is cut short: it holds the oldest ${events(held)}. The newer ones were not read, and nothing counts ` +
