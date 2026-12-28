@@ -4,6 +4,7 @@ import { createContext, useState, useCallback, useContext, useEffect, type React
 import { createPortal } from "react-dom";
 import { sentenceCase } from "@/lib/shared/sentence-case";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { OutArrow } from "@/components/shared/out-arrow";
 
 /** The rails.finance host, with or without www: a Quick link there is a Rails page. */
 const RAILS_HOST = /^https?:\/\/(www\.)?rails\.finance(?=[/?#]|$)/i;
@@ -251,7 +252,7 @@ export function LearnMoreModal({
                   <div className="text-xs ">
                     {content.video.description}{" "}
                     <a href={content.video.url} target="_blank" rel="noopener" className="link-external underline">
-                      {content.video.label} ↗
+                      {content.video.label} <OutArrow />
                     </a>
                   </div>
                 </div>
@@ -278,7 +279,7 @@ export function LearnMoreModal({
                         rel="noopener"
                         className="block text-xs link-external hover:underline"
                       >
-                        ↗ {link.label}
+                        <OutArrow /> {link.label}
                       </a>
                     ),
                   )}
