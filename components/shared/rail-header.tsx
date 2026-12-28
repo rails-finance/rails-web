@@ -152,7 +152,8 @@ export function SectionsMenu({
 
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => trigger.current?.focus());
+    // The page can have scrolled the trigger out of view while the menu stood open.
+    if (refocus) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }, []);
 
   useEffect(() => setOpen(false), [pathname]);

@@ -436,34 +436,40 @@ for (const c of CASES) {
   await ctx.close();
 }
 
-// --- H20: Escape leaves the page where the reader scrolled it --------------
+// --- H20, H5: Escape leaves the page where the reader scrolled it ----------
 
-{
+for (const [part, path, control, menu] of [
+  [
+    "H20",
+    "/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833?fixture=runs",
+    '[data-profile-corner] [data-anatomy="H20"]',
+    "[data-profile-menu]",
+  ],
+  ["H5", "/ethereum/liquity-v1/info", "[data-sections-trigger]", "[data-sections-menu]"],
+]) {
   const { ctx, page } = await fresh(SEED);
-  await page.goto(
-    `${BASE}/ethereum/liquity-v2/trove/WETH/57228966341512061908985274207211512111162420314779418851212324383508694715833?fixture=runs`,
-    { waitUntil: "load", timeout: 180000 },
-  );
+  await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 180000 });
   await page.waitForTimeout(2000);
-  await openMenu(page);
+  await page.locator(control).first().click();
+  await page.locator(menu).first().waitFor({ state: "visible" });
+  await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   await page.waitForTimeout(500);
   const read = () =>
-    page.evaluate(() => {
-      const at = document.activeElement;
-      const control = document.querySelector('[data-profile-corner] [data-anatomy="H20"]');
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel);
       return {
         y: Math.round(window.scrollY),
-        bottom: Math.round(control.getBoundingClientRect().bottom),
-        on: at === control,
+        bottom: Math.round(el.getBoundingClientRect().bottom),
+        on: document.activeElement === el,
       };
-    });
+    }, control);
   const before = await read();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   const after = await read();
   check(
-    "H20: with the control scrolled out of view, Escape gives it the focus and the page stays",
+    `${part}: with the control scrolled out of view, Escape gives it the focus and the page stays`,
     before.y > 0 && before.bottom <= 0 && after.on && after.y === before.y,
     JSON.stringify({ before, after }),
   );
