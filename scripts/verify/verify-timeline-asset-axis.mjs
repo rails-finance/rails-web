@@ -57,7 +57,15 @@ import { hostFetch } from "./lib/host.mjs";
 import { axisRows, keepOnly, openAxis, optionsOf } from "./lib/timeline-pills.mjs";
 import { openSheetView } from "./lib/listing-toolbar.mjs";
 import { chromium } from "./lib/browser.mjs";
-import { COUNT_LINE_SEL, countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
+import { OPEN_GROUP, readWaitingGroups, restMembers } from "./lib/group-rows.mjs";
+import {
+  COUNT_LINE_SEL,
+  countLineText,
+  drawWholeList,
+  parseCountLine,
+  NAMES_THE_CAP,
+  restoreNearRows,
+} from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const NAV = { waitUntil: "networkidle", timeout: 300000 };
@@ -369,8 +377,7 @@ await page.goto(BASE + ALL_FOLDERS, NAV);
 const whole = await settled();
 const WHOLE = whole?.total ?? 0;
 check("all-folders: a whole history, stated as events", whole?.windowed === false && WHOLE > 0, `"${whole?.text}"`);
-// A member of an open folder is no loose event: the page opens on its newest
-// event, which can sit inside a folder and open it.
+// A folder is one row here, with no event in it.
 const loose = await page.evaluate(
   () => [...document.querySelectorAll("[data-event-id]")].filter((el) => !el.closest("[data-group-frame]")).length,
 );
@@ -404,28 +411,30 @@ async function exactArm(heading, id) {
     after?.shown === expected && after?.total === WHOLE,
     `"${after?.text}" — shown ${after?.shown}, expected ${expected} (${WHOLE} − ${biggest.count})`,
   );
-  // The folders the filter SPLIT open, and their members answer it. No event
-  // on this page is loose, so every card drawn is a member of an opened folder
-  // (checked above), and none is drawn while every folder stays shut.
-  // A folder of over 500 events, or one held in part, mounts no member and
-  // states the index's sums between its ends (`data-group-ends`,
-  // group-ends.tsx): that is how it opens onto its members.
-  const opened = await page
-    .waitForSelector('[data-group-frame="open"] [data-event-id], [data-group-frame="open"] [data-group-ends]', {
-      timeout: 120000,
-    })
-    .then(() =>
-      page.evaluate(() => ({
-        members: document.querySelectorAll('[data-group-frame="open"] [data-event-id]').length,
-        sums: document.querySelectorAll('[data-group-frame="open"] [data-group-ends]').length,
-      })),
-    )
-    .catch(() => ({ members: 0, sums: 0 }));
-  check(
-    `all-folders ${id} [${heading}]: the folders it splits open onto their members`,
-    opened.members > 0 || opened.sums > 0,
-    `${opened.members} member card(s) drawn, ${opened.sums} folder(s) stating their sums`,
+  // The folders the filter SPLITS stand as their events, which are read as their
+  // place nears the window. No event on this page is loose, so every card drawn
+  // is a member of one of them, and none is drawn while every folder is one row.
+  // Where none of the rows drawn near the window is split, the whole list is.
+  const drawn = await page
+    .locator(OPEN_GROUP)
+    .first()
+    .waitFor({ state: "attached", timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  const synced = drawn ? false : (await drawWholeList(page)).synced;
+  const split = await page.locator(OPEN_GROUP).count();
+  const why = await readWaitingGroups(page, { max: 1 }).then(
+    () => "",
+    (e) => `; ${e.message}`,
   );
+  const members = await page.locator(`${OPEN_GROUP} [data-event-id]`).count();
+  check(
+    `all-folders ${id} [${heading}]: the folders it splits stand as their events`,
+    split > 0 && members > 0,
+    `${split} folder(s) split among the rows drawn, ${members} member card(s) drawn${why}`,
+  );
+  await restMembers(page);
+  await restoreNearRows(page, synced);
   const back = await toggle(heading, biggest.key);
   check(
     `all-folders ${id} [${heading}]: showing ${biggest.key} again restores the line`,

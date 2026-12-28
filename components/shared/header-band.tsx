@@ -50,7 +50,7 @@ const PARAM = "header";
 const WIDE = "(min-width: 768px)";
 
 /** The heading's root, which carries the compact flag. */
-const ROOT = "[data-position-wallet-row], [data-wallet-heading]";
+const ROOT = "[data-position-wallet-row], [data-wallet-heading], [data-protocol-heading]";
 
 /** The wallet group's row in the band. */
 const GROUP = "[data-header-stage]";
@@ -287,7 +287,7 @@ const MEETING = 24;
  *  strip that docks. On a page with no such strip the stack stays from 768px;
  *  on a phone nothing would take it away again, so there the rows, and the
  *  profile control with them (`data-heading-free` on the root), scroll with
- *  the page. While the page's placeholder stands a strip can still come, and
+ *  the page, unless the heading `stays` (a listing's, ui-jobs 1285). While the page's placeholder stands a strip can still come, and
  *  the rows stick.
  *
  *  Every row is sticky in one run that ends where the strip begins, so the
@@ -299,7 +299,7 @@ const MEETING = 24;
  *  last row (`data-header-compact` on the heading's root). The first row's
  *  facehash goes from 24px to 16px as the row meets the top, tied to the scroll
  *  (Miles, 27 Dec 2026), within a row that keeps its height. */
-export function HeadingStack({ children }: { children: ReactNode }) {
+export function HeadingStack({ stays = false, children }: { stays?: boolean; children: ReactNode }) {
   const panePage = usePanePage();
   const run = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
@@ -325,10 +325,13 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       // the flow, and sticks half the loss higher.
       const lost = rows.map((row) => (wide.matches ? Number(row.dataset.stackLose ?? 0) : 0));
       const heights = rows.map((row, i) => row.getBoundingClientRect().height - lost[i]);
-      firstTop = HEADING_STACK.top - (lost[0] ?? 0) / 2;
+      // A heading that stays leads with its larger line, centred on the profile
+      // control as the wallet row's 24px is.
+      const start = stays ? HEADING_STACK.top + 12 - (heights[0] ?? 24) / 2 : HEADING_STACK.top;
+      firstTop = start - (lost[0] ?? 0) / 2;
       meeting = lost[0] ? MEETING * 2 : MEETING;
-      stack = HEADING_STACK.top + heights.reduce((a, b) => a + b, 0) + HEADING_STACK.bottom;
-      let top: number = HEADING_STACK.top;
+      stack = start + heights.reduce((a, b) => a + b, 0) + HEADING_STACK.bottom;
+      let top: number = start;
       // What the row before it (first the ground) left under itself.
       let lift = stack;
       rows.forEach((row, i) => {
@@ -353,7 +356,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const place = () => {
       frame = 0;
-      const free = !panePage && !wide.matches && !document.querySelector("[data-page-cover]");
+      const free = !stays && !panePage && !wide.matches && !document.querySelector("[data-page-cover]");
       root.toggleAttribute("data-heading-free", free);
       if (free) {
         writeRoot("--header-stuck-h", "0px");
@@ -414,7 +417,7 @@ export function HeadingStack({ children }: { children: ReactNode }) {
       head?.removeAttribute("data-header-compact");
       head?.removeAttribute("data-stack-leaving");
     };
-  }, [panePage]);
+  }, [panePage, stays]);
 
   return (
     <div ref={run} data-heading-stack="">

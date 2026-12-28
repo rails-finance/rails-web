@@ -1231,8 +1231,8 @@ for (const f of FIXTURES) {
     }
     const r = await readPage(page);
     // Beside a pane no row draws its number: the pane states the one selected,
-    // so the two ends of the list are selected and read. A grouped page's
-    // folders keep their pills, which are read above.
+    // so the two ends of the list are selected and read. Its folders draw no
+    // pill there either.
     if ((r.paneRows > 0 || drawsPane(f.path)) && r.rowCount > 0) {
       const ends = await paneEndNumbers(page);
       check(

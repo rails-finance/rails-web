@@ -19,7 +19,7 @@
 // The static `book` segment sits beside `[wallet]`; Next resolves static
 // before dynamic, and no wallet address is the literal string "book".
 
-import { PwnBookView, PwnBookStamp } from "@/components/protocol/pwn/pwn-book-view";
+import { PwnBookView, PwnBookNote } from "@/components/protocol/pwn/pwn-book-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { loadPwnLoanBook } from "@/lib/pwn/loan-book";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -43,7 +43,7 @@ export default async function PwnBookPage() {
   return (
     <div className="min-h-screen">
       <div className="py-8">
-        <SubPageHeader protocol={PROTOCOL} title="The loan book" stamp={<PwnBookStamp book={book} />} />
+        <SubPageHeader protocol={PROTOCOL} title="The loan book" note={<PwnBookNote book={book} />} />
 
         <div data-skel-section="page-table">
           <PwnBookView book={book} />

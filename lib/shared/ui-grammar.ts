@@ -420,6 +420,9 @@ export const NEW_HEADING = {
   /** The protocol line and the position line; each keeps its gap from the row
    *  above (`--stack-gap`) until it sticks under it. */
   what: "contents [&>*:first-child]:[--stack-gap:1.25rem] md:[&>*:first-child]:[--stack-gap:1.5rem]",
+  /** The two lines with no wallet row over them: the first is level with the
+   *  profile control. */
+  alone: "contents [&>*:first-child]:pr-14",
   protocol:
     "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
   icon: "size-7 shrink-0 md:size-8",

@@ -172,6 +172,9 @@ type Title =
   | { kind: "event"; text: ReactNode; href: string }
   | { kind: "map"; text: string }
   | { kind: "wallet"; text: string; menu: ReactNode }
+  /** A protocol's page: its name, and the read time after it. */
+  /** A protocol's page: the section it is in. The page draws its h1. */
+  | { kind: "page"; text: string; menu: ReactNode }
   | null;
 
 /** The position an event page belongs to, from what the page has read: its
@@ -380,8 +383,15 @@ export function usePositionHeading({
 
 export type PositionHeadingModel = ReturnType<typeof usePositionHeading>;
 
+/** What the heading's rows draw. */
+export type HeadingLines = Pick<PositionHeadingModel, "icon" | "label" | "name" | "tip" | "reserve"> & {
+  title: Title;
+  /** The protocol's row in the wallet's summary. */
+  crumbKey: string;
+};
+
 /** The protocol's mark, its tip where the first view gives one. */
-export function ProtocolMark({ h, className }: { h: PositionHeadingModel; className: string }) {
+export function ProtocolMark({ h, className }: { h: Pick<HeadingLines, "icon" | "label" | "tip">; className: string }) {
   if (!h.icon || !h.label) return null;
   const mark = (
     <span role="img" aria-label={h.label} className="flex shrink-0" data-wallet-trail-mark="">

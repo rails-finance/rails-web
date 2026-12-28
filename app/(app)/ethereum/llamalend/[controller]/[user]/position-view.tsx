@@ -38,6 +38,8 @@ import { LlamalendFirstView, LlamalendHeadingMenuRows } from "@/components/proto
 import { LlamalendPositionNotice } from "@/components/protocol/llamalend/llamalend-position-notice";
 import { LlamalendPositionPage } from "@/components/protocol/llamalend/position-page";
 import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, readExportPage } from "@/lib/shared/export-page";
+import { tellLlamalendEvent } from "@/lib/llamalend/export-events";
 import { llamalendPositionToMarkdown } from "@/lib/llamalend/position-to-markdown";
 import { llamalendSoftLiq } from "@/lib/llamalend/economics";
 import { useLlamalendFlows, type LlamalendFixtureReads } from "@/hooks/useLlamalendFlows";
@@ -231,16 +233,28 @@ export default function LlamalendPositionView({
   const exports: PositionCardExports | null = liveView
     ? {
         buildMarkdown: () =>
-          llamalendPositionToMarkdown({
-            controller,
-            user,
-            view: liveView,
-            chain,
-            events: llamalendEvents,
-            lastLoan,
-            history: markdownHistoryScope(historyWindow, llamalendEvents),
-            generatedAt: new Date(),
-          }),
+          fitExportPage(
+            readExportPage(
+              tl,
+              tellLlamalendEvent({
+                loanMarks,
+                next: nextRows,
+                marketDiscount: chain?.marketLiquidationDiscount ?? null,
+              }),
+            ),
+            (page) =>
+              llamalendPositionToMarkdown({
+                controller,
+                user,
+                view: liveView,
+                chain,
+                events: llamalendEvents,
+                lastLoan,
+                history: markdownHistoryScope(historyWindow, llamalendEvents),
+                page,
+                generatedAt: new Date(),
+              }),
+          ),
         events: llamalendEvents,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         csvFilename: `llamalend-${controller.slice(0, 10)}-${user.slice(0, 10)}-activity.csv`,

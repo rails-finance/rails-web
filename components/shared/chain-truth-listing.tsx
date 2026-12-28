@@ -227,9 +227,8 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   return (
     <div className="py-8">
       {/* The rail header carries the whole visible heading duty: identity,
-          the sections menu naming this listing, and the recency stamp under
-          them (decision 0006 — the chain head the page reads against). The
-          intro prose lives on the rail's /info page (About in the sections
+          this listing's name, and the recency stamp beside it (decision 0006
+          — the chain head the page reads against). The intro prose lives on the rail's /info page (About in the sections
           menu), so nothing stacks underneath. The page keeps a real
           h1 for readers that need one — the full title, sr-only.
           Without a roster entry there is no protocol rail to draw, and what
@@ -271,6 +270,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           countNode={filter.countNode}
           chipsLead={filter.chipsLead}
           viewMenu={filter.viewMenu}
+          oneLine
           countPending={loading || refreshing}
           countFor={filter.countFor}
           nounFor={filter.nounFor}

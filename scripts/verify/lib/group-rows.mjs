@@ -23,6 +23,9 @@ export const GROUP_FRAME = "[data-group-frame]";
 export const CLOSED_GROUP = '[data-group-frame="closed"]';
 /** An open group's frame. */
 export const OPEN_GROUP = '[data-group-frame="open"]';
+/** A group beside a pane with "Group like events" on: one row, which nothing
+ *  opens and which holds no event. */
+export const WHOLE_GROUP = '[data-group-frame="whole"]';
 /** A closed group's pill: the button that opens it, carrying
  *  `data-group-count`, `data-group-lo` and `data-group-hi`. */
 export const GROUP_PILL = `${CLOSED_GROUP} [data-group-pill="closed"]`;
@@ -38,6 +41,14 @@ export const GROUP_HEADER = `${CLOSED_GROUP} ${HEADER_IN_GROUP}`;
 /** The member count a group's label states: "72 redemptions, …" → 72. */
 export function groupCount(label) {
   return Number((/^([\d,]+) /.exec(label ?? "")?.[1] ?? "0").replace(/,/g, ""));
+}
+
+/** The events a group holds, from its label. A row that nothing opens says them
+ *  after its name where the name counts something else: "9 × Withdrawal +
+ *  repayment, 18 events, #1–18, …" → 18. */
+export function groupSize(label) {
+  const said = /, ([\d,]+) events(?:,|$)/.exec(label ?? "")?.[1];
+  return said ? Number(said.replace(/,/g, "")) : groupCount(label);
 }
 
 /** The member noun a group's label states: "72 redemptions, …" → "redemptions". */
@@ -79,6 +90,8 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
         of: Number(list?.dataset.groupMembers ?? 0),
         reading: parts.some((p) => p.dataset.groupPage === "reading"),
         failed: parts.some((p) => p.dataset.groupPage === "failed"),
+        // A group that is no row of its own reads its events near the window.
+        first: parts.some((p) => p.dataset.groupPage === "idle" && p.dataset.groupPageLeft == null),
         // Each part names all the members not held.
         left: Math.max(0, ...parts.map((p) => Number(p.dataset.groupPageLeft ?? 0))),
       };
@@ -89,12 +102,16 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
   };
   const end = Date.now() + wait;
   let held = await count();
-  while ((!held.list || held.reading) && Date.now() < end) {
+  while ((!held.list || held.reading || held.first) && Date.now() < end) {
+    if (held.first)
+      await frameHandle.evaluate((el) =>
+        el.querySelector('[data-group-page="idle"]:not([data-group-page-left]) button')?.click(),
+      );
     await page.waitForTimeout(100);
     held = await count();
   }
   if (!held.list) await no("draws no list of members");
-  if (held.reading) await no("is still reading its members");
+  if (held.reading || held.first) await no("is still reading its members");
   if (held.failed) await no("did not load its members");
   if (held.left > 0 && !enough) await no(`has ${held.left} members not read`);
   const whole = ({ drawn, of }) => drawn >= of;
@@ -127,6 +144,9 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
 export async function openGroup(page, frame, { tries = 6, allMembers = true } = {}) {
   const handle = await frame.elementHandle();
   if (!handle) return false;
+  // Beside a pane a group is one row that nothing opens (`chooseGroup`,
+  // `readWaitingGroups`).
+  if ((await handle.getAttribute("data-group-frame")) === "whole") return false;
   if (!allMembers) await restMembers(page);
   const opened = () =>
     page
@@ -161,4 +181,74 @@ export async function openGroup(page, frame, { tries = 6, allMembers = true } = 
     await page.waitForTimeout(700);
   }
   return false;
+}
+
+/** Choose a group that is one row (`WHOLE_GROUP`) by its name, until the row is
+ *  the pane's place. Its key, which names its figures in the pane
+ *  (`data-pane-body`), or null where the press never chose it. */
+export async function chooseGroup(page, frame, { tries = 6 } = {}) {
+  const card = frame.locator("[data-pane-card]").first();
+  if ((await card.count()) === 0) return null;
+  const chosen = () => card.evaluate((el) => el.hasAttribute("data-pane-selected")).catch(() => false);
+  for (let i = 0; i < tries; i++) {
+    await card.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
+    await page.waitForTimeout(150);
+    await card
+      .locator("[data-pane-title]")
+      .first()
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    for (let k = 0; k < 20; k++) {
+      if (await chosen()) return card.getAttribute("data-pane-card");
+      await page.waitForTimeout(100);
+    }
+  }
+  return null;
+}
+
+/** Beside a pane with grouping off (event-pane.mjs, `ungroupBesidePane`), or
+ *  under a filter that takes part of a group, a served group's events stand in
+ *  the list and are read as their place nears the window. */
+export const WAITING_GROUP = `${OPEN_GROUP}:has([data-group-wait]:not([data-group-page-left]))`;
+
+/** Read and draw the events of the groups still to be read, down the list as it
+ *  is drawn, at most `max` of them; a large group is asked for by its button
+ *  (`data-group-load`). How many were read: 0 where the list draws none that
+ *  waits. Throws as `drawAllMembers` does where one did not load. */
+export async function readWaitingGroups(page, { max = 12 } = {}) {
+  // The stored choice is applied once the page is live: until then a group is
+  // still one row.
+  await page
+    .waitForFunction(
+      (whole) => {
+        const kept = JSON.parse(localStorage.getItem("timeline-display-v3") || "{}");
+        return (
+          kept.groupEvents !== false ||
+          [...document.querySelectorAll(`[data-flow-folder]:has(> ${whole})`)].every((f) =>
+            f.querySelector("[data-group-load]"),
+          )
+        );
+      },
+      WHOLE_GROUP,
+      { timeout: 60_000 },
+    )
+    .catch(() => {
+      throw new Error("a group is still one row with grouping off: its events cannot be read");
+    });
+  let read = 0;
+  for (; read < max; read++) {
+    let frame = await page.$(WAITING_GROUP);
+    if (!frame) {
+      const load = page.locator("[data-group-load] button").first();
+      if ((await load.count()) === 0) break;
+      const group = page.locator("[data-flow-folder]").filter({ has: page.locator("[data-group-load]") });
+      const id = await group.first().getAttribute("data-flow-folder");
+      await load.evaluate((el) => el.click());
+      frame = await page
+        .locator(`[data-flow-folder="${id.replace(/"/g, '\\"')}"] ${OPEN_GROUP}`)
+        .elementHandle({ timeout: 10_000 });
+    }
+    await drawAllMembers(page, frame, { held: true });
+  }
+  return read;
 }

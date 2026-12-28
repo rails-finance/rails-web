@@ -890,7 +890,7 @@ export function MorphoMarketPage({
     : null;
   return (
     <MarketPage
-      header={{ protocol: protocolForHref(root)!, title: x?.pair ?? pair }}
+      header={{ protocol: protocolForHref(root)!, item: true, title: x?.pair ?? pair }}
       market={market}
       what={`the ${pair} market`}
       hooks={{ "data-morpho-market-page": data?.market.id }}

@@ -495,7 +495,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
       {data.fixtures && <LidoLendFixtureNote />}
       {data.loading && <LidoLendHistoryLoadingNote />}
       <MarketPage
-        header={{ protocol, title: `${m.label} market on Ethereum` }}
+        header={{ protocol, item: true, title: `${m.label} market on Ethereum` }}
         market={{ state: "ok", data: model }}
         what={`the ${m.label} market`}
       />

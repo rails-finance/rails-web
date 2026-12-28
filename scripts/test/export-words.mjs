@@ -9,8 +9,15 @@ const { InSentence } = await import("@/components/shared/in-sentence");
 const { tidyLine } = await import("@/lib/shared/sentence-words");
 
 const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', "#x27": "'" };
+/** The exact figure a small one keeps for a screen reader ("<0.000001") is not drawn. */
+const SPOKEN = /<span class="sr-only" data-prov-hidden="">[^<]*<\/span>/g;
 export const text = (html) =>
-  tidyLine(html.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt|quot|#x27);/g, (_, k) => ENTITY[k]));
+  tidyLine(
+    html
+      .replace(SPOKEN, "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&(amp|lt|gt|quot|#x27);/g, (_, k) => ENTITY[k]),
+  );
 
 /** What a drawn node says, on one line. */
 export const drawnText = (el) => text(renderToStaticMarkup(h(InSentence, null, el)));

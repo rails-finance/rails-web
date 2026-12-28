@@ -436,13 +436,3 @@ export function PolarisMarketsView({
     </ProvReceiptsScope>
   );
 }
-
-/** The page header's live-read stamp — the block every chain figure was read at. */
-export function PolarisMarketsStamp({ chain }: { chain: PolarisMarketsChainResponse }) {
-  if (chain.chainStale || chain.blockNumber === 0) return null;
-  return (
-    <p className="mt-2 text-[11px] text-rb-500">
-      Chain snapshot · <BlockRef block={chain.blockNumber} chainId={POLARIS_CHAIN_ID} />
-    </p>
-  );
-}

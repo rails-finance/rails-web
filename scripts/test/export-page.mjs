@@ -55,11 +55,13 @@ export async function copies(entry, prefix) {
       const { ctx, page } = await openPage(browser, { html: shell(css), js });
       page.setDefaultTimeout(10_000);
       await page.evaluate((x) => window.probe.mount(x), saved);
-      await page.locator("[data-event-id]").first().waitFor();
+      await page.locator("[data-event-id]").first().waitFor({ state: "attached" });
       await page.waitForTimeout(1500);
       const pane = await underMore(page);
       const before = await page.evaluate(() => window.probe.asked.length);
       await page.getByRole("button", { name: "Share and export" }).first().click();
+      // The menu's rows move once after it opens: a press begun before that ends on another row.
+      await page.waitForTimeout(400);
       await page.getByText("Copy as Markdown for LLMs").first().click();
       await page.waitForFunction(() => window.probe.copied.length > 0);
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
@@ -90,11 +92,19 @@ export const longer = (events, n) =>
   }));
 
 /** The rows a family's *.render.mjs prints: each event's sentences as its card draws them and as the copy has them. */
-export const wordRows = (render) =>
+export const wordRows = (render, ...flags) =>
   JSON.parse(
     execFileSync(
       process.execPath,
-      ["--require", "./scripts/test/yaml-require.cjs", "--import", "tsx", "--no-warnings", `scripts/test/${render}`],
+      [
+        ...flags,
+        "--require",
+        "./scripts/test/yaml-require.cjs",
+        "--import",
+        "tsx",
+        "--no-warnings",
+        `scripts/test/${render}`,
+      ],
       { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     ),
   );

@@ -46,16 +46,16 @@ const ROUND = `${CONTROL} size-11 sm:size-10`;
 
 /** The toolbar (list-toolbar.tsx) as filled shapes where its controls stand: the
  *  Filters button and the resting Status pill at the left, the search, sort
- *  and ⋮ at the right. Its height is the row's, set in CSS: 40px from sm, and
- *  below sm two 44px lines, the right-hand group wrapping under the pills. */
+ *  and ⋮ at the right. Its height is the row's, set in CSS: 40px from sm,
+ *  44px below. */
 function ToolbarPlaceholder() {
   return (
-    <div aria-hidden data-skel-placeholder="" className="mb-6 flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 max-sm:basis-full">
+    <div aria-hidden data-skel-placeholder="" className="mb-6 flex items-center gap-2 sm:flex-wrap">
+      <div className="flex items-center gap-2">
         <span className={ROUND} />
         <span className={`${CONTROL} h-11 w-[130px] sm:h-10`} />
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-3 max-sm:gap-2">
         <span className={ROUND} />
         <span className={ROUND} />
         <span className={ROUND} />

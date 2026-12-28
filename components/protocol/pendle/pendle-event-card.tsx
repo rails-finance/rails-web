@@ -25,12 +25,12 @@ import {
   assetDecimals,
   assetSymbol,
   exact,
-  legToken,
   shortAddress,
   symbolOf,
   units,
 } from "@/lib/pendle/format";
 import { eventId, eventLabel } from "@/lib/pendle/event-label";
+import { pendleEventSentences, pendleLegs } from "@/lib/pendle/event-sentences";
 import { eventAssetProv, legProv, tradeApyProv } from "@/lib/pendle/provenance";
 import { fixedApyWithheld } from "@/lib/pendle/rules";
 import { PENDLE_WORDS, fixedApyReason } from "@/lib/pendle/words";
@@ -66,6 +66,27 @@ function TokenIcon({ tok, kind, tokens }: { tok: PendleToken; kind: string; toke
 
 const KIND_UNIT: Record<string, string> = { pt: "PT", yt: "YT", lp: "LP", sy: "SY" };
 
+/** The event in words, under the opened card's cells. */
+export function PendleEventExplainer({
+  row,
+  tokens,
+  meta,
+  side,
+}: {
+  row: PendleTimelineRow;
+  tokens: PendleMarketTokens | null;
+  meta: Record<string, PendleTokenMeta>;
+  side: "wallet" | "market";
+}) {
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+      {pendleEventSentences(row, tokens, meta, side).map((said, i) => (
+        <li key={i}>{said}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function PendleEventCard({
   row,
   tokens,
@@ -87,10 +108,7 @@ export function PendleEventCard({
   const id = eventId(row);
   // The wallet a market row names: the receiver, which on a limit fill is the maker.
   const wallet = side === "market" ? (parties?.receiver ?? null) : null;
-  const legs = row.legs
-    .filter((l) => l.amount !== "0")
-    .map((l) => ({ l, tok: legToken(l.leg, l.token, tokens, meta) }))
-    .filter((x): x is { l: (typeof row.legs)[number]; tok: PendleToken } => x.tok != null);
+  const legs = pendleLegs(row, tokens, meta);
 
   const spineRows: SpineTokenRow[] = legs.slice(0, 3).map(({ l, tok }) => {
     const n = units(l.amount.replace(/^-/, ""), tok.decimals);
@@ -187,15 +205,6 @@ export function PendleEventCard({
     sub: [{ content: side === "wallet" ? ROLE_WORDS[row.role] : partyWords(parties) }],
   });
 
-  const words = legs.map(({ l, tok }) => {
-    const out = l.amount.startsWith("-");
-    return { out, text: `${amountText(out ? l.amount.slice(1) : l.amount, tok.decimals)} ${symbolOf(tok)}` };
-  });
-  const paid = words.filter((w) => w.out).map((w) => w.text);
-  const got = words.filter((w) => !w.out).map((w) => w.text);
-  const list = (xs: string[]) =>
-    xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
-
   const slots: EventCardSlots = {
     event: {
       id,
@@ -247,50 +256,7 @@ export function PendleEventCard({
     cells,
     ledgers: { off: "A router event moves tokens; the position's balances are on the card above.", standard: "S129" },
     explainer: {
-      body: (
-        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
-          {side === "wallet" ? (
-            <li>
-              {paid.length > 0 && `This wallet paid ${list(paid)}`}
-              {paid.length > 0 && got.length > 0 && " and "}
-              {got.length > 0 && `${paid.length > 0 ? "received" : "This wallet received"} ${list(got)}`} through{" "}
-              {router.name}&rsquo;s {row.event}.
-            </li>
-          ) : (
-            <li>
-              {got.length > 0 && `The receiver got ${list(got)}`}
-              {paid.length > 0 && got.length > 0 && "; "}
-              {paid.length > 0 && `the caller paid ${list(paid)}`}, through {router.name}&rsquo;s {row.event}.
-            </li>
-          )}
-          {row.asset != null && asset && (
-            <li>
-              Its SY side was worth {amountText(row.asset.replace(/^-/, ""), tokens ? assetDecimals(tokens) : null)}{" "}
-              {asset} at the SY&rsquo;s exchange rate in this block.
-            </li>
-          )}
-          {row.impliedApy != null && (
-            <li>
-              {fixedApyWithheld(row.impliedApy) ? (
-                row.impliedApy > 0 ? (
-                  <>
-                    The PT in this trade cost almost nothing, so its Effective Fixed APY,{" "}
-                    {fixedApyReason(row.impliedApy)}, is not stated.
-                  </>
-                ) : (
-                  <>The trade&rsquo;s amounts give no rate, so its Effective Fixed APY is not stated.</>
-                )
-              ) : (
-                <>The PT in this trade was priced at an Effective Fixed APY of {apyText(row.impliedApy)}.</>
-              )}{" "}
-              {PENDLE_WORDS.tradeApyTip}
-            </li>
-          )}
-          {row.partial && (
-            <li>The log does not give every leg of this wallet&rsquo;s side, so some legs are missing.</li>
-          )}
-        </ul>
-      ),
+      body: <PendleEventExplainer row={row} tokens={tokens} meta={meta} side={side} />,
     },
     learnMore: { off: "No learn-more modal is written for Pendle's events yet.", standard: "S132" },
   };

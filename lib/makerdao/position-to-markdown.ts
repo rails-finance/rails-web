@@ -21,6 +21,16 @@ import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vau
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
+import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
   type MarkdownHistoryScope,
@@ -41,6 +51,8 @@ export interface MakerVaultMarkdownArgs {
   /** The card view the page renders — live Vat slots when the eth_call landed,
    *  else the event replay. */
   view: MakerVaultView;
+  /** The vault over its whole history, where `view` is its last life's. */
+  whole?: MakerVaultView | null;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
   /** Market notes for this vault — receipted facts about the ilk's own
@@ -58,42 +70,15 @@ export interface MakerVaultMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
 
-export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
-  const { view, events, generatedAt } = args;
+/** The vault's figures, for a copy with no overview. */
+function headlines(view: MakerVaultView): string[] {
   const lines: string[] = [];
   const sym = view.collateralSymbol;
-  // DAI on CdpManager vaults, USDS on LockStake urns (asset-catalog).
   const dsym = ilkDebtSymbol(view.ilk);
-
-  lines.push(`# MakerDAO vault — ${view.ilk}${view.cdpId ? ` #${view.cdpId}` : ` urn ${view.urn}`}`);
-  lines.push("");
-  lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
-      `Collateral (ink) and normalized debt (art) are ${view.source === "chain" ? "the live Vat slots read on-chain" : "the replayed Vat frob/grab/fork events"}; ` +
-      `${dsym} debt is art × the ilk's rate accumulator and the collateral USD is Maker's own OSM price — ` +
-      `both one-step chain-derived. The liquidation price is the Vat's own safety line ` +
-      `(ink·spot ≥ art·rate) rearranged for price = debt × mat ÷ ink. ` +
-      `Everything drifts as the vault and rates change. Not financial advice.`,
-  );
-  lines.push("");
-  // The notes as the PAGE places them: anchored against this same event list,
-  // so a note the timeline drops is absent here too, and the annotation below
-  // lands on the row the note renders beside on screen.
-  const anchoredNotes = anchorMarketNotes(args.notes ?? [], events, "asc");
-  const allNotes = [...[...anchoredNotes.values()].flat(), ...(args.liveNotes ?? [])];
-
-  lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  lines.push(`- **Ilk:** ${view.ilk} (collateral ${sym}, debt ${dsym})`);
-  const notesLine = marketNotesLine(allNotes);
-  if (notesLine) lines.push(notesLine);
-  if (view.cdpId) lines.push(`- **Vault (CDP id):** ${view.cdpId}`);
-  lines.push(`- **Urn:** ${view.urn}`);
-  if (view.owner) lines.push(`- **Owner:** ${view.owner}`);
-  if (view.everLiquidated) lines.push(`- **Liquidated (grabbed) at least once over its life.**`);
-  lines.push("");
-
   // ── Headlines (agree with the on-page card number-for-number) ──
   lines.push("## Headlines");
   if (view.status !== "open") {
@@ -163,6 +148,85 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
     if (view.atBlock) lines.push(`- **Read at block:** ${view.atBlock}`);
   }
   lines.push("");
+  return lines;
+}
+
+/** What the vault's reads state and its page's overview does not. */
+function besideOverview(page: ExportPage, view: MakerVaultView, whole: MakerVaultView): string[] {
+  const sym = view.collateralSymbol;
+  const dsym = ilkDebtSymbol(view.ilk);
+  if (view.status !== "open") {
+    const peak = (symbol: string, amount: number | null) => (amount != null && amount > 0 ? [{ symbol, amount }] : []);
+    return peaksNotDrawn(page, peak(sym, whole.peakInk), peak(dsym, whole.peakDebtDai));
+  }
+  const states = (symbol: string, amount: number) => statesAmount(page, { symbol, amount });
+  const out: string[] = [];
+  if (view.ink > 0 && !states(sym, view.ink)) out.push(`- **Collateral:** ${amt(view.ink)} ${sym}`);
+  if (view.debtDai != null && view.debtDai > 0) {
+    if (!states(dsym, view.debtDai)) out.push(`- **Debt:** ${num(view.debtDai, 2)} ${dsym}`);
+    out.push(
+      `- **Normalized debt (art):** ${amt(view.art)}, which the ilk's rate multiplies into the debt${view.drip ? ", carried to the read block as Jug.drip would set it" : ""}`,
+    );
+    if (view.drawnDai != null)
+      out.push(`- **Principal in the debt:** ${num(view.drawnDai, 2)} ${dsym}, what was drawn less what was repaid`);
+  }
+  // The overview states a capped price beside the oracle's.
+  if (view.priceUsd != null && view.priceUsd > 0 && view.priceCap == null)
+    out.push(
+      `- **OSM price:** ${usd(view.priceUsd)} / ${sym} (Maker's oracle security module, one to two hours behind the market)`,
+    );
+  const mat = view.matRatio != null ? `${(view.matRatio * 100).toFixed(0)}%` : null;
+  if (mat && !page.overview.some((line) => line.includes(`${mat} minimum`)))
+    out.push(`- **Minimum collateral ratio (mat):** ${mat}`);
+  if (view.dustDai != null && view.dustDai > 0)
+    out.push(`- **Minimum vault debt (dust):** ${num(view.dustDai, 0)} ${dsym}`);
+  if (out.length === 0) return [];
+  return [`## Vault and collateral type${view.atBlock ? ` (at block ${view.atBlock})` : ""}`, "", ...out, ""];
+}
+
+export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
+  const { view, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the vault.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
+  const lines: string[] = [];
+  const sym = view.collateralSymbol;
+  // DAI on CdpManager vaults, USDS on LockStake urns (asset-catalog).
+  const dsym = ilkDebtSymbol(view.ilk);
+
+  lines.push(`# MakerDAO vault — ${view.ilk}${view.cdpId ? ` #${view.cdpId}` : ` urn ${view.urn}`}`);
+  lines.push("");
+  lines.push(
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
+      `Collateral (ink) and normalized debt (art) are ${view.source === "chain" ? "the live Vat slots read on-chain" : "the replayed Vat frob/grab/fork events"}; ` +
+      `${dsym} debt is art × the ilk's rate accumulator and the collateral USD is Maker's own OSM price — ` +
+      `both one-step chain-derived. The liquidation price is the Vat's own safety line ` +
+      `(ink·spot ≥ art·rate) rearranged for price = debt × mat ÷ ink. ` +
+      `Everything drifts as the vault and rates change. Not financial advice.`,
+  );
+  lines.push("");
+  // The notes as the PAGE places them: anchored against this same event list,
+  // so a note the timeline drops is absent here too, and the annotation below
+  // lands on the row the note renders beside on screen.
+  const anchoredNotes = anchorMarketNotes(args.notes ?? [], events, "asc");
+  const allNotes = [...[...anchoredNotes.values()].flat(), ...(args.liveNotes ?? [])];
+
+  // A drawn overview states the outcome.
+  const status = drawn && view.status !== "open" ? "closed" : view.status;
+  lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
+  lines.push(`- **Ilk:** ${view.ilk} (collateral ${sym}, debt ${dsym})`);
+  const notesLine = marketNotesLine(allNotes);
+  if (notesLine) lines.push(notesLine);
+  if (view.cdpId) lines.push(`- **Vault (CDP id):** ${view.cdpId}`);
+  lines.push(`- **Urn:** ${view.urn}`);
+  if (view.owner) lines.push(`- **Owner:** ${view.owner}`);
+  if (view.everLiquidated && !drawn?.overview.some((l) => /liquidated (before|on)/i.test(l)))
+    lines.push(`- **Liquidated (grabbed) at least once over its life.**`);
+  lines.push("");
+
+  if (drawn) lines.push(...exportPageOverview(drawn), ...besideOverview(drawn, view, args.whole ?? view));
+  else lines.push(...headlines(view));
 
   // ── Lifetime ──
   const opened = markdownFirstTimestamp(events, args.history);
@@ -175,7 +239,10 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
   lines.push("");
 
   lines.push(...marketNotesSection(allNotes));
-  lines.push(...timelineTable(events, sym, ilkDebtSymbol(view.ilk), args.history, anchoredNotes));
+  lines.push(
+    ...exportPageEvents(page),
+    ...timelineTable(events, sym, ilkDebtSymbol(view.ilk), args.history, anchoredNotes, page),
+  );
   return lines.join("\n");
 }
 
@@ -224,9 +291,10 @@ function timelineTable(
    *  annotate the row's last cell and change nothing else: the numbering, the
    *  row count and every figure read as they would with no notes at all. */
   anchoredNotes: ReadonlyMap<string, MarketNote[]>,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -258,10 +326,11 @@ function timelineTable(
                 ? "Open (frob)"
                 : "Adjust (frob)";
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
+    const [seized, cleared] = d.eventType === "grab" ? [" seized", " cleared"] : ["", ""];
     // A running balance the answer did not carry reads "not loaded".
     const after = (v: string | undefined) => (v == null ? NOT_LOADED_CELL : amt(parseFloat(v)));
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${amt(parseFloat(d.dink))} | ${d.debtChange != null ? amt(parseFloat(d.debtChange)) : NOT_LOADED_CELL} | ${after(d.inkAfter)} | ${after(d.debtAfter)} | ${d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : ""} |${txTail(e, noted)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${amt(parseFloat(d.dink))}${seized} | ${d.debtChange != null ? `${amt(parseFloat(d.debtChange))}${cleared}` : NOT_LOADED_CELL} | ${after(d.inkAfter)} | ${after(d.debtAfter)} | ${d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : ""} |${txTail(e, noted)}`,
     );
   });
   out.push("");

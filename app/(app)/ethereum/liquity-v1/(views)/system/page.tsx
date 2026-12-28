@@ -13,7 +13,7 @@
 
 import Link from "next/link";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
-import { LiquityV1SystemView, LiquityV1SystemStamp } from "@/components/protocol/liquity-v1/liquity-v1-system-view";
+import { LiquityV1SystemView, LiquityV1SystemNote } from "@/components/protocol/liquity-v1/liquity-v1-system-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { loadLiquityV1SystemFromChain } from "@/lib/sources/chain/liquity-v1-system";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -52,9 +52,10 @@ export default async function LiquityV1SystemPage() {
         <SubPageHeader
           protocol={PROTOCOL}
           title="System & redemption queue"
-          stamp={
+          block={data.chainStale ? null : data.blockNumber}
+          note={
             <>
-              <LiquityV1SystemStamp data={data} />
+              <LiquityV1SystemNote data={data} />
               <p className="mt-1 text-sm text-rb-500">
                 <Link href="/ethereum/liquity-v1/info#glossary" className={FOOT_LINK}>
                   Terms and sources

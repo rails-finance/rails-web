@@ -21,13 +21,8 @@ import { formatNumber } from "@/lib/utils/format";
 import { makerEventProse, makerExplanationRuns, type MakerEchoKey } from "@/lib/makerdao/event-prose";
 import type { MakerRowExtras } from "@/lib/makerdao/event-figures";
 import { resultingState } from "@/lib/makerdao/event-figures";
-import {
-  makerOwnerAt,
-  openedForSigner,
-  ownContextTx,
-  useMakerVaultHistory,
-  type MakerEvent,
-} from "@/lib/makerdao/vault-history";
+import { makerRowExtras, makerRowTx } from "@/lib/makerdao/row-extras";
+import { ownContextTx, useMakerVaultHistory } from "@/lib/makerdao/vault-history";
 import { useMakerTxContexts } from "@/lib/makerdao/use-chain-history";
 import { useIlkAtRow } from "./makerdao-cells";
 
@@ -55,37 +50,11 @@ export function useMakerRowExtras(
 ): MakerRowExtras {
   const history = useMakerVaultHistory();
   const ilkAt = useIlkAtRow(ctx, blockNumber, readOwn);
-  // The hash sits in the row id's middle segment when the row carries none.
-  const idTx = eventId?.split(":")[1];
-  const tx = (txHash || (idTx && /^0x[0-9a-fA-F]{64}$/.test(idTx) ? idTx : undefined))?.toLowerCase();
-  const auction = ctx.eventType === "grab" && tx ? history.auctions.get(tx) : undefined;
-  let leftoverTakenAt: number | undefined;
-  if (auction?.kind === "clipper") {
-    for (const link of history.leftover.values()) {
-      if (link.role === "out" && link.auction.txHash.toLowerCase() === tx) leftoverTakenAt = link.at;
-    }
-  }
-  const txRows = tx ? history.txRows.get(tx) : undefined;
-  const ownTx = readOwn ? ownContextTx(tx, txRows) : null;
+  const tx = makerRowTx(eventId, txHash);
+  const ownTx = readOwn ? ownContextTx(tx, tx ? history.txRows.get(tx) : undefined) : null;
   const ownRequest = useMemo(() => (ownTx ? [{ txHash: ownTx, addresses: [] }] : []), [ownTx]);
   const ownContext = useMakerTxContexts(ownRequest);
-  const self = eventId ? txRows?.find((r) => r.id === eventId) : undefined;
-  return {
-    ilkAt,
-    txRows,
-    txContext: tx ? (history.txContext.get(tx) ?? ownContext.get(tx)) : undefined,
-    ownership: eventId ? history.ownership.get(eventId) : undefined,
-    ownershipAll: history.ownership,
-    matStep: eventId ? history.matSteps.get(eventId) : undefined,
-    createdForSigner: self ? openedForSigner(self as MakerEvent, history.txRows) : false,
-    ownerAt: self ? makerOwnerAt(history, self.timestamp) : history.owner,
-    eventId,
-    split: eventId ? history.debtSplit.get(eventId) : undefined,
-    previousAt: eventId ? history.previousAt.get(eventId) : undefined,
-    leftover: eventId ? history.leftover.get(eventId) : undefined,
-    auction,
-    leftoverTakenAt,
-  };
+  return makerRowExtras(ctx, eventId, tx, history, { ilkAt, txContext: tx ? ownContext.get(tx) : undefined });
 }
 
 /** The header's and the detail grid's receipt each echoed figure registers

@@ -302,7 +302,7 @@ export function ProtocolInfoShell({ session, children }: { session: SessionProto
       <div className="mb-6">
         <RailHeader session={session} venue="info" />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground" data-anatomy="I1">
+      <h1 className="sr-only" data-anatomy="I1">
         About this explorer
       </h1>
       {/* A div, not a <p>: the blurbs are multi-paragraph and carry their own
@@ -502,7 +502,8 @@ export function ProtocolInfoPage({
         {/* A layer with its own menu is one section of the explorer: its tab stays lit. */}
         <RailHeader session={session} venue={layer?.menu ? "subPage" : "info"} />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground" data-anatomy="I1">
+      {/* The heading names the section; a layer's title says more than it. */}
+      <h1 className={layer?.title ? "text-2xl font-semibold text-foreground" : "sr-only"} data-anatomy="I1">
         {layer?.title ?? "About this explorer"}
       </h1>
       {entry?.history && <InfoHistoryLine id={entry.id} />}

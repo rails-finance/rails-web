@@ -21,6 +21,7 @@
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
+import { RosterHeadingStamp } from "@/components/vaults/roster-read-stamp";
 import { VaultDirectoryView } from "@/components/vaults/vault-directory-view";
 import { forReader, readerWait } from "@/lib/api/kept-hourly";
 import { secondWait } from "@/lib/api/within-wait";
@@ -82,12 +83,26 @@ export async function MetaMorphoRosterPage({
     wait(loadAssetScales(chainId, [...new Set(data.rows.map((r) => r.asset.address))]), () => ({})),
   ]);
 
+  const vaults = morphoBaseVaultSummaries(data, census).map((v) => withAssetScale(v, scales));
+
   return (
     <div className="min-h-screen">
       <div className="py-8">
         {/* The rail alone, as on IPOR Fusion's roster (ui-jobs 771); the h1 is for screen readers. */}
         <header className="mb-5" data-skel-section="page-header">
-          <RailHeader session={protocol.session} venue="subPage" />
+          <RailHeader
+            session={protocol.session}
+            venue="subPage"
+            stamp={
+              data.chainStale ? null : (
+                <RosterHeadingStamp
+                  block={data.blockNumber}
+                  at={serverReadOf(data)?.blockTime}
+                  timestamp={vaults.find((v) => v.readAt.block === data.blockNumber)?.readAt.timestamp}
+                />
+              )
+            }
+          />
           <h1 className="sr-only">MetaMorpho vaults{chainId === 1 ? "" : ` on ${chainMeta(chainId).name}`}</h1>
         </header>
 
@@ -98,7 +113,7 @@ export async function MetaMorphoRosterPage({
           <VaultDirectoryView
             chainId={chainId}
             initialSearch={initialSearch}
-            vaults={morphoBaseVaultSummaries(data, census).map((v) => withAssetScale(v, scales))}
+            vaults={vaults}
             yields={yields}
             blockNumber={data.blockNumber}
             readBy={serverReadOf(data)}

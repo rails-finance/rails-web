@@ -1,5 +1,12 @@
 import { chromium } from "./lib/browser.mjs";
-import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
+import {
+  HEADER_IN_GROUP,
+  OPEN_GROUP,
+  WHOLE_GROUP,
+  chooseGroup,
+  groupCount,
+  readWaitingGroups,
+} from "./lib/group-rows.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
@@ -102,12 +109,13 @@ async function pills(page) {
 }
 
 let failures = 0;
-async function run(name, fn) {
+/** `grouped` keeps "Group like events" on: a group is then one row. */
+async function run(name, fn, { grouped = false } = {}) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 1600 },
     colorScheme: "light",
   });
-  await ungroupBesidePane(page);
+  if (!grouped) await ungroupBesidePane(page);
   try {
     await fn(page);
   } catch (e) {
@@ -200,17 +208,13 @@ await run("ebisu individual pill + detail", async (page) => {
 //
 // A redemption run is a FOLDER row: a Σ glyph, the summed Cleared (debt) / Reduced (collateral)
 // pairs, the folder's date range, and an aria-label naming the members and the
-// toggle ("100 consecutive redemptions — expand the run"), which flips to
-// "collapse the run" once open. The words this check used to look for — a
-// "Redeemed ×N" label and a "Show all N" / "Collapse" hint — the timeline
-// stopped drawing on 2026-09-02 (b87e8087, 207d8ee7): the verbs beside each
-// summed pair already name what happened, and the folder's disclosure mark is
-// the Finder-style chevron beside its glyph.
+// sums. Beside a pane it is one row: a press shows its sums in the pane, and its
+// events stand as rows with "Group like events" off.
 //
 // NOTHING BELOW IS PINNED. The trove is live and collects redemptions, so the
 // expectation is the newest redemption folder of the grouped answer the page
 // reads. A drift between the two is the finding.
-await run("asymmetry run folder", async (page) => {
+const asymmetryFolder = async (page) => {
   console.log("\n[asymmetry redemption run folder — header Σ against the grouped answer]");
   const ok = await load(page, SPECIMENS.asymRun.url);
   assert(ok, "page rendered cards, every row drawn");
@@ -228,11 +232,10 @@ await run("asymmetry run folder", async (page) => {
   );
   assert(expected.length > 0, `the grouped answer holds at least one redemption folder (${expected.length})`);
 
-  // Since ui-jobs 250 (`9301aba`) a folder is a group frame (lib/group-rows.mjs):
-  // its header is named "72 redemptions, 1 Sep 2026 to 27 Sep 2026: cleared
-  // 2,010 USDaf, reduced 1,798 sUSDS" (the sums at `spokenAmount`'s places),
-  // and its pill under the node opens the members.
-  const frames = page.locator(CLOSED_GROUP, { has: page.locator(`${HEADER_IN_GROUP}[aria-label*=" redemptions, "]`) });
+  // A folder is a group frame (lib/group-rows.mjs): its header is named "72
+  // redemptions, #97–168, 1 Sep 2026 to 27 Sep 2026: cleared 2,010 USDaf,
+  // reduced 1,798 sUSDS" (the sums at `spokenAmount`'s places).
+  const frames = page.locator(WHOLE_GROUP, { has: page.locator(`${HEADER_IN_GROUP}[aria-label*=" redemptions, "]`) });
   assert((await frames.count()) > 0, `run folder rows rendered, named by their members (${await frames.count()})`);
   const frame = frames.first();
   const row = frame.locator(HEADER_IN_GROUP).first();
@@ -260,7 +263,26 @@ await run("asymmetry run folder", async (page) => {
     "the row names the debt first (cleared before reduced)",
   );
 
-  assert(await openGroup(page, frame, { allMembers: false }), "the folder's pill opens the members");
+  const events = await page.locator(`${WHOLE_GROUP} [data-event-id], ${WHOLE_GROUP} [data-group-pill]`).count();
+  assert(events === 0, `the folder is one row, with no event and no pill in it (${events})`);
+  const key = await chooseGroup(page, frame);
+  assert(key != null, "a press on the folder's row chooses it");
+  assert(await openPaneTab(page, "figures"), "the pane's Figures tab shows");
+  const figures = page.locator(`[data-event-pane] [data-pane-slot="figures"] [data-pane-body="${key}"]`).first();
+  await figures.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+  const said = await figures.innerText({ timeout: 5000 }).catch(() => "");
+  assert(/\d/.test(said), `the pane draws the folder's figures (${said.replace(/\s+/g, " ").slice(0, 80)})`);
+};
+await run("asymmetry run folder", asymmetryFolder, { grouped: true });
+
+await run("asymmetry run folder's events", async (page) => {
+  console.log("\n[asymmetry redemption run folder — its events, grouping off]");
+  assert(await load(page, SPECIMENS.asymRun.url), "page rendered cards, every row drawn");
+  const frames = await page.locator(`${OPEN_GROUP}, [data-group-load]`).count();
+  assert(frames > 0, `the list holds a folder (${frames})`);
+  await readWaitingGroups(page, { max: 1 });
+  const members = await page.locator(`${OPEN_GROUP} [data-event-id]`).count();
+  assert(members > 0, `the folder's events stand as rows (${members})`);
 });
 
 // ── 4. V2 regression — the shared-module pills still render on V2 ──

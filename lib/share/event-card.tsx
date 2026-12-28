@@ -37,8 +37,9 @@ export interface EventCardModel {
   /** Up to three flows, the largest by |valueUsd| when any flow carries one,
    *  else the first three in the event's own order. */
   /** `sign` is empty where the amount is "Not loaded" (the token's decimals
-   *  did not load). */
-  flows: { sign: "+" | "−" | ""; amount: string; symbol: string }[];
+   *  did not load), or one a liquidation or a redemption took, which says so
+   *  in `as`. */
+  flows: { sign: "+" | "−" | ""; amount: string; symbol: string; as?: string }[];
   /** The summed |valueUsd| of the shown flows, formatted like the position
    *  card's stats — omitted when none of the shown flows carry a price. */
   usd?: string;
@@ -134,7 +135,7 @@ export async function renderEventCard(model: EventCardModel): Promise<ImageRespo
             >
               {/* A dust amount reads "<0.01"; a space keeps its sign from
                   running into the "<" ("+ <0.01", not "+<0.01"). */}
-              {f.amount.startsWith("<") ? `${f.sign} ${f.amount}` : `${f.sign}${f.amount}`} {f.symbol}
+              {`${f.sign}${f.sign && f.amount.startsWith("<") ? " " : ""}${f.amount} ${f.symbol}${f.as ? ` ${f.as}` : ""}`}
             </span>
           ))}
         </div>

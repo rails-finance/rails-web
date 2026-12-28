@@ -2827,9 +2827,8 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
   table.dt > tbody > tr:last-child > *,
   table.dt > tbody > tr:has(+ tr.hidden:last-child) > :is(td, th),
   table.dt > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)) > :is(td, th),
-  table.dt > tbody > tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within) > *,
-  table.dt > tbody > tr:has(+ tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within)) > :is(td, th),
-  table.dt > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) > :is(td, th) {
+  table.dt > tbody > tr[data-anatomy~="D4"]:has(:focus-visible) > *,
+  table.dt > tbody > tr:has(+ tr[data-anatomy~="D4"] :focus-visible) > :is(td, th) {
     border-bottom-color: transparent;
   }
   table.dt > tbody > tr > *::before,
@@ -2866,12 +2865,27 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
   table.dt > tbody > tr > :last-child::after {
     border-right: 1px solid transparent;
   }
-  table.dt > tbody > tr:not([data-dt-parent]):hover > *::before,
-  table.dt > tbody > tr[data-anatomy~="D4"]:focus-within > *::before {
+  /* The hover block and the linked row's border, for a mouse and for a key's
+     focus: a press on a touch screen leaves both the hover and the focus on
+     the row, and draws neither (ui-jobs 1285). */
+  table.dt > tbody > tr[data-anatomy~="D4"]:has(:focus-visible) > *::before {
     background-color: var(--surface-row-hover);
   }
-  table.dt > tbody > tr[data-anatomy~="D4"]:is(:not([data-dt-parent]):hover, :focus-within) > *::after {
+  table.dt > tbody > tr[data-anatomy~="D4"]:has(:focus-visible) > *::after {
     border-color: var(--color-blue-500);
+  }
+  @media (hover: hover) {
+    table.dt > tbody > tr:not([data-dt-parent]):hover > *,
+    table.dt > tbody > tr:has(+ tr:not([data-dt-parent]):hover) > :is(td, th),
+    table.dt > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) > :is(td, th) {
+      border-bottom-color: transparent;
+    }
+    table.dt > tbody > tr:not([data-dt-parent]):hover > *::before {
+      background-color: var(--surface-row-hover);
+    }
+    table.dt > tbody > tr[data-anatomy~="D4"]:not([data-dt-parent]):hover > *::after {
+      border-color: var(--color-blue-500);
+    }
   }
 }
 /* A group's rows (D8): under their parent row on the page's ground, the first
@@ -2952,10 +2966,8 @@ table.dt-stacked {
     & > tbody > tr:last-child,
     & > tbody > tr:has(+ tr.hidden:last-child),
     & > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)),
-    & > tbody > tr:not([data-dt-parent]):hover,
-    & > tbody > tr[data-anatomy~="D4"]:focus-within,
-    & > tbody > tr:has(+ tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within)),
-    & > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) {
+    & > tbody > tr[data-anatomy~="D4"]:has(:focus-visible),
+    & > tbody > tr:has(+ tr[data-anatomy~="D4"] :focus-visible) {
       border-bottom-color: transparent;
     }
     /* The hover block and the linked row's border: top and bottom on the
@@ -2977,13 +2989,24 @@ table.dt-stacked {
       border: 1px solid transparent;
       transition: border-color 150ms;
     }
-    & > tbody > tr:not([data-dt-parent]):hover::before,
-    & > tbody > tr[data-anatomy~="D4"]:focus-within::before {
+    & > tbody > tr[data-anatomy~="D4"]:has(:focus-visible)::before {
       background-color: var(--surface-row-hover);
     }
-    & > tbody > tr[data-anatomy~="D4"]:hover::after,
-    & > tbody > tr[data-anatomy~="D4"]:focus-within::after {
+    & > tbody > tr[data-anatomy~="D4"]:has(:focus-visible)::after {
       border-color: var(--color-blue-500);
+    }
+    @media (hover: hover) {
+      & > tbody > tr:not([data-dt-parent]):hover,
+      & > tbody > tr:has(+ tr:not([data-dt-parent]):hover),
+      & > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) {
+        border-bottom-color: transparent;
+      }
+      & > tbody > tr:not([data-dt-parent]):hover::before {
+        background-color: var(--surface-row-hover);
+      }
+      & > tbody > tr[data-anatomy~="D4"]:hover::after {
+        border-color: var(--color-blue-500);
+      }
     }
     /* A group's rows (D8): indented cards on the page's ground. */
     & > tbody > tr[data-dt-child] {

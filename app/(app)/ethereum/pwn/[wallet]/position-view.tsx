@@ -46,6 +46,9 @@ import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { positionCollateralProv } from "@/lib/pwn/event-provenance";
 import { fetchPwnCollateralTransfers } from "@/lib/api/fetch-pwn-collateral-transfer";
 import type { PwnCollateralReturn, PwnContext } from "@/lib/shared/types/event-shape";
+import { tellPwnEvent } from "@/lib/pwn/export-events";
+import { groupEventsByTx } from "@/lib/shared/explainer-prose";
+import { readExportPage } from "@/lib/shared/export-page";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
@@ -476,6 +479,11 @@ export default function PwnLoanView({
         csvFilename: `pwn-loan-${view.loanId}-activity.csv`,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         history: markdownHistoryScope(historyWindow, pwnEvents),
+        now: readAt,
+        page: () => ({
+          ...readExportPage(tl, tellPwnEvent(groupEventsByTx(pwnEvents))),
+          url: `${window.location.origin}${loanPath(wallet, view.loanId)}`,
+        }),
         scopeNote: exportScopeNote(historyWindow, pwnEvents, "this loan's whole history"),
       })
     : null;
@@ -548,7 +556,7 @@ export default function PwnLoanView({
                       status={{ key: loanState, word: PWN_FIRST_VIEW.status[loanState], tone: STATUS_TONE[loanState] }}
                       wallet={wallet}
                       id={{ full: view.loanId, short: `#${view.loanId}` }}
-                      pagePath={`/ethereum/pwn/${wallet}?loan=${encodeURIComponent(view.loanId)}`}
+                      pagePath={loanPath(wallet, view.loanId)}
                       identityText={identityText}
                       name={name}
                     />
@@ -607,6 +615,8 @@ export default function PwnLoanView({
     />
   );
 }
+
+const loanPath = (wallet: string, loanId: string) => `/ethereum/pwn/${wallet}?loan=${encodeURIComponent(loanId)}`;
 
 const STATUS_TONE = { running: "live", unclaimed: "danger", repaid: "muted", defaulted: "danger" } as const;
 

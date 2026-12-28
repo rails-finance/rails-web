@@ -1219,4 +1219,39 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
   };
 }
 
+// ── A row that did not move an asset states its balance with no address ──
+{
+  const lane = (side, symbol, address, change, before, after) => ({
+    side,
+    symbol,
+    address,
+    label: "Moved",
+    change,
+    changeProv: prov,
+    before: { value: before, prov },
+    after: { value: after, prov },
+    fmt: (v) => String(v),
+  });
+  const [c, d] = [`0x${"c".repeat(40)}`, `0x${"d".repeat(40)}`];
+  const sheet = mergeLaneSheet(
+    [
+      {
+        id: "1",
+        lanes: [lane("collateral", "wstETH", c, "1", "7", "8"), lane("debt", "USDC", undefined, "0", "100", "100")],
+      },
+      {
+        id: "2",
+        lanes: [lane("collateral", "wstETH", undefined, "0", "8", "8"), lane("debt", "USDC", d, "50", "100", "150")],
+      },
+    ],
+    "Group",
+  );
+  made.lanesNoAddress = sheet.sides.map((s) => ({
+    before: s.before?.amount?.text ?? null,
+    after: s.totalAmount?.text ?? null,
+    icons: s.icons,
+    keys: [...s.rows, ...(s.assets ?? [])].map((r) => r.key),
+  }));
+}
+
 process.stdout.write(JSON.stringify({ families: out, made, fxCards, fxBetween, fxExport }));

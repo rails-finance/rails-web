@@ -33,14 +33,9 @@ export default function Loading() {
     <div className="min-h-screen">
       <div className="py-8" aria-busy="true">
         <header className="mb-6">
-          <div className="mb-2.5">
-            <RailHeader session="liquity-v2" venue="subPage" />
-          </div>
-          {/* The title, then the stamp, which wraps onto three lines below sm. */}
-          <Line height="h-8">
-            <SkeletonBar width={220} figure wait={false} />
-          </Line>
-          <Line height="h-[73px] sm:h-[25px]">
+          <RailHeader session="liquity-v2" venue="subPage" />
+          {/* The totals, which wrap onto two lines below sm. */}
+          <Line height="h-[41px] sm:h-[25px]">
             <SkeletonBar width={140} wait={false} />
           </Line>
         </header>
