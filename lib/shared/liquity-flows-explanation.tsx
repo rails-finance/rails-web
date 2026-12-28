@@ -33,6 +33,10 @@ export interface LiquityFlowsNoteProps {
   lives: number;
   /** The branch shut down (ui-jobs 612): interest stopped then. */
   shutDown: boolean;
+  /** Set where the branch's daily prices were asked for and not read. */
+  dailyFailed?: boolean;
+  /** ETH the owner's own transactions paid, where the page adds it up. */
+  gasEth?: number;
 }
 
 /** A Liquity V2 or fork Trove's lines. */
@@ -72,6 +76,8 @@ export function LiquityFlowsNote({
   unpriced,
   lives,
   shutDown,
+  dailyFailed = false,
+  gasEth = 0,
 }: LiquityFlowsNoteProps): ReactNode {
   if (!timeline) return null;
   return (
@@ -91,6 +97,8 @@ export function LiquityFlowsNote({
             : `${unpriced.toLocaleString("en-US")} events record no price, so they take the price of the priced event nearest before them.`}
         </ExplainBullet>
       )}
+      {dailyFailed && carriedBullet("The branch's daily prices did not load", "Trove", false)}
+      {gasEth > 0 && <ExplainBullet>The owner&apos;s transactions paid {fmtGasEth(gasEth)} ETH in gas.</ExplainBullet>}
     </ul>
   );
 }

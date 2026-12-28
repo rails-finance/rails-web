@@ -19,9 +19,9 @@ import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import type { PaneActivity } from "@/components/shared/event-pane";
 import { PositionPage } from "@/components/shared/position-page/position-page";
 import { liquityFlowTimeline, unpricedEvents, type LiquityFlowEvent } from "@/lib/shared/liquity-flows";
-import { troveLives } from "@/lib/shared/liquity-flows-explanation";
-import { calculateEconomicsFromEvents, liquityAccrualNow } from "@/lib/liquity/economics";
-import { LiquityFlowsExplanation } from "@/lib/liquity/economics-explanation";
+import { LiquityFlowsNote, troveLives } from "@/lib/shared/liquity-flows-explanation";
+import { calculateEconomicsFromEvents } from "@/lib/liquity/economics";
+import { liquityRedemptionOutcome } from "@/lib/liquity/economics-explanation";
 import { liquityLifetimeFlowsContent } from "@/lib/shared/learn-more-content";
 import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/delegate-rate-glyph";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
@@ -39,6 +39,12 @@ export interface LiquityV2PositionPageProps {
   trove: TroveSummary;
   /** The collateral's price at the page's read. */
   currentPrice: number | undefined;
+  /** The price the Trove is weighed at: `currentPrice`, or on a shut-down
+   *  branch the one its contracts take. */
+  heldPrice: number | undefined;
+  /** What the Trove holds and owes now: "known" where it is closed or the live
+   *  read answered with a price, "out" while that read is. */
+  nowRead: "known" | "out" | "unread";
   /** The branch's shutdown, on an open Trove. */
   shutdown: BranchShutdownState | null;
   surplusClaimed: boolean;
@@ -81,6 +87,8 @@ export interface LiquityV2PositionPageProps {
 export function LiquityV2PositionPage({
   trove,
   currentPrice,
+  heldPrice,
+  nowRead,
   shutdown,
   surplusClaimed,
   surplusState,
@@ -130,9 +138,6 @@ export function LiquityV2PositionPage({
     positionPath: `/ethereum/liquity-v2/trove/${trove.collateralType}/${trove.id}`,
   });
 
-  // One clock for the debt, interest and cost figures: a shut-down branch's
-  // accrual stops at the shutdown.
-  const accrualNow = liquityAccrualNow(now, shutdown?.at);
   const economics = calculateEconomicsFromEvents([...chrono]);
 
   const over = useCallback(
@@ -159,18 +164,21 @@ export function LiquityV2PositionPage({
               over,
               after: TROVE_READ_AFTER,
               explanation: (
-                <LiquityFlowsExplanation
-                  economics={economics}
-                  meta={economics._meta}
-                  now={accrualNow}
-                  shutDown={shutdown != null}
-                  currentPrice={currentPrice}
+                <LiquityFlowsNote
+                  timeline={flowTimeline}
+                  now={nowRead}
+                  debtSymbol={debtSymbol}
                   surplusClaimed={surplusClaimed}
                   unpriced={unpricedEvents(flowEvents)}
                   lives={troveLives(flowEvents)}
-                  daily={daily}
+                  shutDown={shutdown != null}
+                  dailyFailed={!daily}
+                  gasEth={economics.gas.totalGasCostEth}
                 />
               ),
+              inText: "all",
+              liveOut: nowRead === "out",
+              outcome: liquityRedemptionOutcome(economics, heldPrice, shutdown != null),
               learnMore: liquityLifetimeFlowsContent({ isBatched: economics._meta.isInBatch }),
               againstHolding: againstHolding ?? undefined,
             }

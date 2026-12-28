@@ -444,7 +444,6 @@ export const TEXT_STILL_TO_MOVE = {
   "components/protocol/aave-v4/aave-v4-flows-note.tsx": "Aave V4's totals on Base, left while Base is paused",
   "components/protocol/liquity-fork/liquity-fork-position-explanation.tsx":
     "Base Dollar's older card, left while Base is paused",
-  "lib/liquity/economics-explanation.tsx": "Liquity V2's text",
   "components/protocol/polaris/polaris-sp-loan-flows-note.tsx": "the reserve loan page, after Polaris's next testnet",
 };
 

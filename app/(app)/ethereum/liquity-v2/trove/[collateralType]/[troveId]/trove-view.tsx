@@ -202,6 +202,8 @@ export default function TroveView({
   const [liveState, setLiveState] = useState<TroveStateData | undefined>(undefined);
   // The live state's answer names no block: the card states the chain head and when it arrived (ui-jobs 512).
   const [liveRead, setLiveRead] = useState<PositionRead | null>(null);
+  // That read ended without the Trove's state.
+  const [liveFailed, setLiveFailed] = useState(false);
   useReportPositionRead(liveRead);
   const [prices, setPrices] = useState<OraclePricesData | undefined>(initialPrices ?? undefined);
 
@@ -247,6 +249,7 @@ export default function TroveView({
       // Reset second-wave chain state when switching source so a stale
       // rails-server reading never lingers under chain-sourced summary data.
       setLiveState(undefined);
+      setLiveFailed(false);
 
       // The rails-server index is the sole serving path. Oracle price is shared
       // (already chain-rooted) and best-effort.
@@ -325,12 +328,14 @@ export default function TroveView({
         if (stateResponse.success && stateResponse.data) {
           setLiveState(stateResponse.data);
           setLiveRead({ kind: "latest", block: null, at: Math.floor(Date.now() / 1000) });
-        }
+        } else setLiveFailed(true);
       } else {
+        setLiveFailed(true);
         console.error("Failed to fetch blockchain state");
       }
     } catch (err) {
       console.error("Error parsing blockchain state:", err);
+      setLiveFailed(true);
     }
   };
 
@@ -973,10 +978,20 @@ export default function TroveView({
     );
   }
 
+  // A fixture's state after its last event stands in for the live read.
+  const nowRead =
+    !flowOpen || ((liveState ?? fixtureState) && flowPrice)
+      ? "known"
+      : liveState || fixture || liveFailed
+        ? "unread"
+        : "out";
+
   return (
     <LiquityV2PositionPage
       trove={troveData}
       currentPrice={collateralPrice}
+      heldPrice={flowPrice}
+      nowRead={nowRead}
       shutdown={shutdown}
       surplusClaimed={flowSurplusClaimed}
       surplusState={surplusState}
