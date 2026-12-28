@@ -124,6 +124,9 @@ export const drawsOverview = (page: ExportPage | undefined): page is ExportPage 
 export function exportPageHead(
   page: ExportPage | undefined,
   history: MarkdownHistoryScope | undefined,
+  /** `whole` false where the CSV holds the same part of the history; `among`
+   *  names the events the page holds where newer ones are left out. */
+  held: { whole?: boolean; among?: string } = {},
 ): { of: string; events: string } {
   if (!page) return { of: "", events: "" };
   const listed = Math.min(page.rows.length, page.most);
@@ -132,7 +135,7 @@ export function exportPageHead(
   const { events: carried, last } = page.carried;
   const newest = last === total;
   const among = history?.folderMembers && !newest ? " outside collapsed groups" : "";
-  const said = sentencesNote(carried, listed, total, true, among);
+  const said = sentencesNote(carried, listed, total, held.whole, held.among ?? among);
   return {
     of: `of [this Rails page](${page.url}) `,
     events: [said, page.missing].flatMap((s) => (s ? [`${s} `] : [])).join(""),

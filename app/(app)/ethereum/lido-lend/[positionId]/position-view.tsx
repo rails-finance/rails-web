@@ -29,6 +29,8 @@ import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
+import { tellLidoLendEvent } from "@/lib/lido-lend/export-events";
+import { readExportPage } from "@/lib/shared/export-page";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
@@ -171,6 +173,8 @@ export default function LidoLendPositionView({
         position,
         live,
         events,
+        cut,
+        page: () => readExportPage(tl, tellLidoLendEvent),
         csvFilename: `lido-lend-${account.slice(0, 10)}-activity.csv`,
         ...(cut
           ? {
