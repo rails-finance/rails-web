@@ -11,7 +11,12 @@ import { HeadingTip } from "@/components/shared/tip-label";
 
 export function NotedHeading({ text, note }: { text: string; note?: ReceiptNote }) {
   const armed = useProvArmed();
-  return <HeadingTip text={text} tip={armed && note ? <ReceiptNoteWords note={note} /> : undefined} />;
+  if (!armed || !note) return <HeadingTip text={text} />;
+  return (
+    <span data-anatomy="D11">
+      <HeadingTip text={text} tip={<ReceiptNoteWords note={note} />} />
+    </span>
+  );
 }
 
 export function HeadingNotes({
@@ -25,7 +30,7 @@ export function HeadingNotes({
   useProvTraced(armed);
   if (!armed) return null;
   return (
-    <p className={`mb-3 text-xs text-rb-500 ${className ?? ""}`} data-heading-notes="">
+    <p className={`mb-3 text-xs text-rb-500 ${className ?? ""}`} data-anatomy="D11" data-heading-notes="">
       <HeadingTip
         text="How these are worked out"
         tip={notes.map((n) => (
