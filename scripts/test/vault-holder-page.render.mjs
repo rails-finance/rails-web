@@ -16,6 +16,7 @@ const { vaultHolderNotice } = await import("@/components/vaults/vault-holder-not
 const { vaultFlowsExplanation } = await import("@/components/vaults/vault-flows-explanation");
 const { vaultAfter } = await import("@/components/vaults/vault-read-after");
 const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+const { NearPriceLine } = await import("@/components/vaults/vault-timeline-row");
 const { VaultHolderUnread } = await import("@/components/vaults/vault-holder-unread");
 const { yearnHolderTerms } = await import("@/components/vaults/yearn-holder-terms");
 const { aaveHolderTerms } = await import("@/components/vaults/aave-holder-terms");
@@ -80,6 +81,9 @@ function page(name, change = (f) => f) {
   };
 }
 
+const sent = { sharesDelta: "-40", shareDecimals: 0, assetDecimals: 6 };
+const nearLine = (near) => h(NearPriceLine, { event: sent, assetSymbol: "USDC", near });
+
 const edit = (part) => (f) => ({ ...f, facts: { ...f.facts, ...part.facts }, ...part.rest?.(f) });
 console.log(
   JSON.stringify({
@@ -109,6 +113,10 @@ console.log(
       timeline: { ...f.timeline, reconcile: null, unread: "the read failed" },
     })),
     threw: page("yearn", (f) => ({ ...f, threw: true })),
+    nearPrice: words(nearLine({ price: 1.1, day: 20_000, block: 1001 })),
+    nearReceipt: nearLine(null).type({ ...nearLine({ price: 1.1, day: 20_000, block: 1001 }).props }).props.children[2]
+      .props.info.summary,
+    noNearPrice: words(nearLine(null)),
     unreadVault: unreadPage("vault"),
     unreadRoster: unreadPage("roster"),
     unreadDecimals: unreadPage("decimals"),

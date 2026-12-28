@@ -16,7 +16,7 @@ import { vaultDrawWindow, type VaultHolderEvent, type VaultHolderTimeline } from
 import type { AaveVaultRef } from "@/lib/sources/chain/aave-ethereum-vault";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
 import { vaultHoldingHistory, type VaultHoldingHistory } from "@/lib/vaults/earned";
-import { carriedSharePrices, vaultFlowTimeline } from "@/lib/vaults/vault-flows";
+import { type NearSharePrice, nearSharePrices, vaultFlowTimeline } from "@/lib/vaults/vault-flows";
 import type { VaultYieldRead } from "@/lib/vaults/yield";
 
 /** The holders' families that have this page. */
@@ -163,8 +163,8 @@ export interface VaultHolderData extends VaultHolderFacts {
   economics: VaultPositionEconomics | null;
   flows: FlowTimeline | null;
   /** The share price the flows value an event at where its block's was not
-   *  read, by event (`carriedSharePrices`). */
-  carried: Record<string, number>;
+   *  read, by event; null where they leave it out (`nearSharePrices`). */
+  near: Record<string, NearSharePrice | null>;
   /** The most the shares held were worth after an event, or now, raw. */
   peakRaw: string;
 }
@@ -249,7 +249,17 @@ export function vaultHolderData(
     }),
     economics,
     flows: withChanges(flows, changes),
-    carried: carriedSharePrices(all, { sharesRaw: shares.raw, claimRaw, shareDecimals, assetDecimals: asset.decimals }),
+    near: flows
+      ? nearSharePrices(all, {
+          sharesRaw: shares.raw,
+          claimRaw,
+          shareDecimals,
+          assetDecimals: asset.decimals,
+          blockNumber: timeline.blockNumber,
+          blockTimestamp: timeline.blockTimestamp,
+          daily,
+        })
+      : {},
     peakRaw: peakWorth(all, shareDecimals, claimRaw),
   };
 }
