@@ -12,6 +12,7 @@ import { RedemptionRunCard } from "@/components/shared/redemption-run-card";
 import { addToSum, NO_SUM } from "@/lib/shared/run-aggregates";
 import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
+import { NATIVE } from "@/lib/shared/asset-roster";
 
 /** A redemption run's header sums, memoised per member list (`runMemo`). */
 function redemptionSums(events: readonly BaseActivityEvent[]) {
@@ -63,6 +64,7 @@ export const LIQUITY_V1_REDEMPTION_RUNS: TimelineRunSpec[] = [
             totalColl={totalColl}
             totalDebt={totalDebt}
             collateralSymbol={COLLATERAL_SYMBOL}
+            collateralAddress={NATIVE}
             debtSymbol={DEBT_SYMBOL}
             firstTimestamp={events[0].timestamp}
             lastTimestamp={events[events.length - 1].timestamp}
