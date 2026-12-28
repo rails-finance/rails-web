@@ -76,11 +76,25 @@ export interface UniPriceRead extends DatedRead {
   block: number;
 }
 
+/** The events the page draws: the whole history, or where the newest blocks were not read, those
+ *  through the index's checkpoint. */
+export const drawnHistory = (r: UniPositionRead): UniPositionRead["history"] =>
+  r.history ?? (r.tail ? (r.archivedHistory ?? null) : null);
+
+export const tailUnreadWords = (throughBlock: number): string =>
+  `Rails could not read this position's events after block ${throughBlock.toLocaleString("en-US")}. Try again in a minute.`;
+
+/** What the exports' list of events leaves out, as a sentence; null where it holds them all. */
+export const exportCut = (r: UniPositionRead): string | null =>
+  r.tail
+    ? `This list ends at block ${(r.tail.from - 1).toLocaleString("en-US")}. The position's events after it were not read.`
+    : null;
+
 /** Whether every event names its transaction, its time and its place, and on V4
  *  carries its receipt, which the position page needs: an answer from before the server gave them, or
  *  with no history, keeps the page it had. */
 export function eventsPlaced(r: UniPositionRead): boolean {
-  const h = r.history;
+  const h = drawnHistory(r);
   if (!h || h.increase.length === 0 || (r.historyPending ?? 0) > 0 || r.historyFailed) return false;
   return [...h.increase, ...h.decrease, ...h.collect].every(
     (e) =>
@@ -125,7 +139,7 @@ interface Raw {
 }
 
 function rawEvents(r: UniPositionRead): Raw[] {
-  const h = r.history!;
+  const h = drawnHistory(r)!;
   const place = (e: (typeof h.collect)[number]) => ({
     block: e.block,
     time: e.time!,
@@ -212,6 +226,11 @@ export interface UniHistory {
   events: UniEvent[];
   /** Every price the page read, oldest first. */
   reads: UniPriceRead[];
+  /** Said where the newest blocks were not read: the events may stop short of the page's block. */
+  tail: string | null;
+  /** Said where the events do stop short: they do not add up to the liquidity at the page's block, so
+   *  no total or past worth is stated. */
+  undrawn: string | null;
 }
 
 /** The position's events, oldest first; call it where `eventsPlaced`. */
@@ -286,7 +305,8 @@ export function uniHistory(r: UniPositionRead, natives?: readonly string[]): Uni
       v4: e.v4,
     };
   });
-  return { events, reads };
+  const tail = r.tail ? tailUnreadWords(r.tail.from - 1) : null;
+  return { events, reads, tail, undrawn: held === BigInt(r.liquidity) ? null : tail };
 }
 
 export const NO_AMOUNTS: Amounts = { base: 0, quote: 0 };

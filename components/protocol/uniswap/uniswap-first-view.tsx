@@ -23,7 +23,7 @@ import { formatDate } from "@/lib/date";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { marketPair, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import type { UniEvent } from "@/lib/uniswap/position-events";
+import type { UniHistory } from "@/lib/uniswap/position-events";
 import { uniTotals } from "@/lib/uniswap/position-events";
 import { cardProv, lineProv, uniTotalProv, type UniReceiptContext } from "@/lib/uniswap/provenance";
 import {
@@ -51,12 +51,11 @@ const ABOVE: readonly RowKey[] = ["earned", "against", "withEarned", "deposits",
 
 export function UniswapFirstView({
   c,
-  events,
+  history: { events, tail, undrawn },
   menu,
 }: {
   c: UniReceiptContext;
-  /** Oldest first. */
-  events: readonly UniEvent[];
+  history: UniHistory;
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }) {
@@ -102,6 +101,7 @@ export function UniswapFirstView({
   const totals = uniTotals(events);
   // With an event that has no price, the tokens lead and nothing is valued.
   const total = (hook: string, label: string, t: (typeof totals)["added"], tip: string): FirstViewHeadline => {
+    if (undrawn) return { hook, label, tip: `${tip}.`, value: "—", unavailable: true, below: NOT_READ };
     const info = uniTotalProv(label, t, events.length, c);
     const short = t.feesUnknown > 0 && V4_HISTORY.rowShort(t.feesUnknown);
     if (t.value != null)
@@ -131,10 +131,13 @@ export function UniswapFirstView({
   const last = events[events.length - 1];
   const where = `${versionLabel(p.version, p.protocol)}'s ${market} pool`;
   const fee = p.dynamicFee ? "whose fee is set by its hook" : `with the ${feeLabel(p)} fee`;
+  const tailSaid = tail && <span data-uniswap-tail-unread=""> {tail}</span>;
   const summary = closed ? (
     <>
-      This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}, and its last
-      event was on {formatDate(last.time)}.{p.uncollected > 0 && <> Some fees are still to collect.</>}
+      This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}
+      {!tail && <>, and its last event was on {formatDate(last.time)}</>}.
+      {p.uncollected > 0 && <> Some fees are still to collect.</>}
+      {tailSaid}
     </>
   ) : (
     <>
@@ -144,6 +147,7 @@ export function UniswapFirstView({
         : p.inRange
           ? "The pool's price is inside its range, so it earns a share of the swap fees."
           : `The pool's price is ${s.side} its range, so it holds only ${p.holds.base === 0 ? Q : B} and earns no fees until the price comes back.`}
+      {tailSaid}
     </>
   );
   const held = (t: "base" | "quote"): FirstViewFigure => ({
@@ -191,7 +195,7 @@ export function UniswapFirstView({
           label: "Status",
           tip: CARD_WORDS.closedTip,
           word: CARD_WORDS.closed,
-          date: <>Last event {formatDate(last.time)}</>,
+          date: tail ? null : <>Last event {formatDate(last.time)}</>,
           tone: "muted",
         }
       : null,

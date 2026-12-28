@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 globalThis.React = React;
 const { UniswapFirstView } = await import("@/components/protocol/uniswap/uniswap-first-view");
+const { uniswapExplanation } = await import("@/components/protocol/uniswap/uniswap-flows-explanation");
 const { poolPosition } = await import("@/lib/uniswap/position");
 const { uniHistory } = await import("@/lib/uniswap/position-events");
 
@@ -14,12 +15,39 @@ const draw = (name, change = () => {}) => {
   const r = JSON.parse(readFileSync(`scripts/fixtures/uniswap-position-page/${name}.json`, "utf8"));
   change(r);
   const p = poolPosition(r);
-  const events = uniHistory(r).events;
-  return renderToStaticMarkup(React.createElement(UniswapFirstView, { c: { p, r }, events, menu: null }))
+  const history = uniHistory(r);
+  return words(React.createElement(UniswapFirstView, { c: { p, r }, history, menu: null }));
+};
+const words = (node) =>
+  renderToStaticMarkup(node)
     .replace(/<[^>]+>/g, " ")
     .replace(/&rsquo;|&#x27;/g, "'")
     .replace(/\s+/g, " ")
     .replace(/ ([.,])/g, "$1");
+
+/** The newest blocks not read: the history, less what `cut` takes off it, is the index's. */
+const unreadTail =
+  (cut = () => {}) =>
+  (r) => {
+    cut(r);
+    const through = r.head.block - 10;
+    Object.assign(r, {
+      source: "sieve",
+      checkpoint: { block: through, updatedAt: "2026-12-28T00:00:00Z", ageSeconds: 60 },
+      tail: { from: through + 1, to: r.head.block, unread: "failed" },
+      archivedHistory: r.history,
+      history: null,
+    });
+  };
+/** The last withdrawal and its collection happened in the blocks not read. */
+const lastOutUnread = (r) => {
+  r.history.decrease.pop();
+  r.history.collect.pop();
+};
+const explained = (name, change) => {
+  const r = JSON.parse(readFileSync(`scripts/fixtures/uniswap-position-page/${name}.json`, "utf8"));
+  change(r);
+  return words(uniswapExplanation({ p: poolPosition(r), r }, uniHistory(r)));
 };
 
 process.stdout.write(
@@ -28,6 +56,11 @@ process.stdout.write(
     out: draw("out"),
     hook: draw("hook"),
     closed: draw("closed"),
+    tailOpen: draw("sample", unreadTail()),
+    tailHook: draw("hook", unreadTail()),
+    tailClosed: draw("closed", unreadTail()),
+    tailClosedShort: draw("closed", unreadTail(lastOutUnread)),
+    tailExplained: explained("sample", unreadTail()),
     closedFeesUnknown: draw("hook", (r) => {
       r.liquidity = "0";
       const last = r.history.decrease.at(-1);

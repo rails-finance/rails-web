@@ -545,9 +545,11 @@ export function readoutTable(p: PoolPosition): PoolTable {
                 ? V4_HISTORY.rowFailed(p.v4History.attempts)
                 : p.v4History?.kind === "pending"
                   ? V4_HISTORY.rowPending(p.v4History.events)
-                  : p.version === "v4"
-                    ? "deposits not read for V4"
-                    : "deposits not read on this visit",
+                  : p.tailUnread
+                    ? "not read"
+                    : p.version === "v4"
+                      ? "deposits not read for V4"
+                      : "deposits not read on this visit",
           },
         ]
       : [];

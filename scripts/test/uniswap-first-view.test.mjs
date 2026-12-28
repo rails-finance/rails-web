@@ -53,3 +53,26 @@ test("a closed position with an unpriced event totals its tokens and no value", 
 test("a closed position's total says which fees it leaves out", () => {
   assert.match(got.closedFeesUnknown, /Taken out.*USDC, short by the fees of 1 event/);
 });
+
+const TAIL = /Rails could not read this position's events after block [\d,]+\. Try again in a minute\./;
+
+test("with the newest events not read, the page says from which block, and against deposits is not read", () => {
+  for (const s of ["tailOpen", "tailHook"]) {
+    assert.match(got[s], TAIL, s);
+    assert.match(got[s], /Against deposits.*?— not read/, s);
+    assert.match(got[s], /Worth now.*[\d,.]+ USDC Uncollected fees/, s);
+  }
+  assert.match(got.tailExplained, TAIL);
+  for (const s of ["open", "closed", "hook"]) assert.doesNotMatch(got[s], TAIL, s);
+});
+
+test("a closed position whose read events do not end at none states no total and no last event", () => {
+  assert.match(got.tailClosedShort, TAIL);
+  assert.match(got.tailClosedShort, /Taken out.*?— not read.*Put in.*?— not read/);
+  lacks("tailClosedShort", "last event was");
+  lacks("tailClosedShort", "Last event");
+  // Where they do end at none, the totals stand, and the page still says what was not read.
+  assert.match(got.tailClosed, TAIL);
+  assert.match(got.tailClosed, /Put in.*8\.557 WETH and 12,324 USDC/);
+  lacks("tailClosed", "last event was");
+});
