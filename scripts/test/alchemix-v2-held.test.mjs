@@ -43,5 +43,8 @@ test("a vault whose worth was not read is named, one that held nothing is not", 
   const stale = { ...vault("aDAI", 3, `7${E18}`), readStale: true };
   const noRate = { ...vault("yvDAI", 2, `5${E18}`), underlying: null };
   const empty = { ...vault("wstETH", 4, "0"), underlying: null };
-  assert.deepEqual(v2VaultsUnread({ collateral: [stale, noRate, empty] }), ["aDAI", "yvDAI"]);
+  assert.deepEqual(v2VaultsUnread({ collateral: [stale, noRate, empty, { ...empty, readStale: true }] }), [
+    "aDAI",
+    "yvDAI",
+  ]);
 });

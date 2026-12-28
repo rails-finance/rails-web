@@ -225,7 +225,7 @@ export function v2PositionSlots({
   const held = v2Held(p, coords);
   const short = v2VaultsUnread(p);
   const d = p.frozenDebt;
-  const stale = p.readStale || p.collateral.some((c) => c.readStale);
+  const stale = short.length > 0 || p.readStale || p.collateral.some((c) => c.readStale);
   const sign = d?.sign ?? "debt";
   const heads: PositionCardHead[] = [
     {

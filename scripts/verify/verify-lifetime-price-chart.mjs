@@ -3318,13 +3318,15 @@ async function checkFamilyLine(page, tag, pg) {
     const card = await page
       .$$eval(
         pane ? `[data-first-view-figure]${OVERVIEW_ONLY}` : "[data-panel-row]",
-        (rows, [pool, v]) => {
-          const rate = (r) => r?.textContent?.match(/@\s*(\d+\.\d{4})/)?.[1];
-          const own = rows.find((e) => (e.getAttribute("data-panel-row") ?? "").toLowerCase() === `shares-${pool}`);
-          const all = (own ? [own] : rows).map(rate).filter(Boolean);
-          return all.find((r) => r === v) ?? all[0] ?? "";
+        (rows, pool) => {
+          // A pool's key is its share token's name in lower case.
+          const r = rows.find((e) => {
+            const name = e.getAttribute("data-first-view-figure") ?? e.getAttribute("data-panel-row") ?? "";
+            return [`${pool} held`, `shares-${pool}`].includes(name.toLowerCase());
+          });
+          return r?.textContent?.match(/@\s*(\d+\.\d{4})/)?.[1] ?? "";
         },
-        [pool, v.toFixed(4)],
+        pool,
       )
       .catch(() => "");
     if (open)
