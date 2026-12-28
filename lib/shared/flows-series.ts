@@ -211,6 +211,34 @@ export function flowLinePoints(model: FlowModel, series: FlowBinSeries | null): 
   return points;
 }
 
+/** The dots [UTC day number, figure] for balances no line reaches. A point of
+ *  the line with a break on both sides, or the first with one after it, takes
+ *  its dot on the point. Where a bin's point is a break, a day in it known
+ *  between two that are not takes one on that day. */
+export function loneDays(
+  model: Pick<FlowModel, "start" | "valued" | "heldUnpriced">,
+  points: LinePoint[],
+  side: FlowSide,
+): [day: number, figure: number][] {
+  const startDay = model.start / DAY_MS;
+  const known = (day: number) =>
+    model.valued[day - startDay] != null && !model.heldUnpriced.get(day - startDay)?.[side].length;
+  const out: [number, number][] = [];
+  points.forEach((p, i) => {
+    const v = p[side];
+    if (v != null) {
+      const alone = i + 1 < points.length && points[i + 1][side] == null && (i === 0 || points[i - 1][side] == null);
+      if (v > 0 && alone) out.push([p.to, v]);
+      return;
+    }
+    for (let day = i === 0 ? startDay : points[i - 1].to + 1; day < p.to; day++) {
+      const figure = model.valued[day - startDay]?.[side] ?? 0;
+      if (figure > 0 && known(day) && !known(day + 1) && !(day > startDay && known(day - 1))) out.push([day, figure]);
+    }
+  });
+  return out;
+}
+
 /** The daily route's answer as binning input. */
 export function binInputFromWire(s: FlowSeries): BinInput {
   return {

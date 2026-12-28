@@ -101,24 +101,24 @@ export function LiquityV1DepositEventCard({
       big(row.deposit_after),
       "LUSD",
       TOKEN_ADDRESSES.LUSD,
-      coord("Deposit after — the touch's UserDepositChanged _newDeposit."),
+      coord("Deposit after — the event's UserDepositChanged _newDeposit."),
     ),
     ...(big(row.deposit_loss) > ZERO
       ? [
           amountCell(
             "burned",
-            "Burned since last touch",
+            "Burned since last event",
             big(row.deposit_loss),
             "LUSD",
             TOKEN_ADDRESSES.LUSD,
-            coord("Burned since last touch — the touch's ETHGainWithdrawn _LUSDLoss."),
+            coord("Burned since last event — the event's ETHGainWithdrawn _LUSDLoss."),
           ),
         ]
       : []),
     txCell({
       txHash: row.tx_hash,
       block: row.block_number,
-      info: coord("Block — the block this touch's logs were emitted in."),
+      info: coord("Block — the block this event's logs were emitted in."),
       chainId: MAINNET_CHAIN_ID,
     }),
   ];
@@ -139,7 +139,7 @@ export function LiquityV1DepositEventCard({
         standard: "S104",
       },
       label,
-      labelTip: label === "Touched" ? DEPOSIT_TOUCH_TIP : undefined,
+      labelTip: label === "No change" ? DEPOSIT_TOUCH_TIP : undefined,
       deltas: [],
     },
     caption: label,

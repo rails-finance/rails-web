@@ -146,7 +146,11 @@ export function Glance({ glance, topline }: { glance: FirstViewGlance; topline?:
         <div className={`relative ${track}`} data-glance-track="">
           {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
-            <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
+            // A share too small for the track still shows.
+            <div
+              className="h-full rounded-sm bg-green-500 dark:bg-green-400"
+              style={{ width: `${share * 100}%`, minWidth: share > 0 ? 3 : undefined }}
+            />
           )}
           {mark != null && (
             <div
