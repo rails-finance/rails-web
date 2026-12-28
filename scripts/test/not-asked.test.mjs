@@ -117,7 +117,7 @@ test("a Compound V3 event past them says so on its row, its card and the Explana
   );
   const facts = compoundFlowFacts(rp);
   assert.deepEqual([facts.nearest, facts.noFigure, facts.notAsked], [1, 2, 2]);
-  const props = { baseSymbol: "USDC", ethQuoted: false, asksFor: cometAsksFor("ethereum", 250) };
+  const props = { baseSymbol: "USDC", timeline: compoundFlowTimeline(rows, o), asksFor: cometAsksFor("ethereum", 250) };
   assert.match(
     text(CompoundFlowsNote({ ...props, facts })),
     /did not ask for the prices at the block of 2 of those 3 events: /,

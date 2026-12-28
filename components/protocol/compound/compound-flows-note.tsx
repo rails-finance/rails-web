@@ -4,7 +4,11 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import type { CompoundFlowFacts } from "@/lib/compound/flows";
+import { carriedBullet, FlowsBullets, nEvents, PricingBullets } from "@/components/shared/flows-text";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { CV3, type CompoundFlowFacts } from "@/lib/compound/flows";
+import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = {
@@ -15,96 +19,80 @@ const DOCS = {
 
 export interface CompoundFlowsNoteProps {
   facts: CompoundFlowFacts | null;
+  timeline: FlowTimeline | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
   baseSymbol: string;
-  /** The market's prices are quoted in ETH (cWETHv3). */
-  ethQuoted: boolean;
 }
 
-export function CompoundFlowsNote({ facts, asksFor, baseSymbol, ethQuoted }: CompoundFlowsNoteProps): ReactNode {
-  const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
-  const roles = facts?.roles;
-  const two = roles ? roles.collateral || roles.debt : true;
-  const lent = roles?.supply ?? !two;
+export const compoundPhrases = (base: string): FlowPhrases => ({
+  collIn: [
+    [CV3.collIn, "supplied {} of collateral"],
+    [CV3.supplied, `supplied {} of ${base} to lend`],
+    [CV3.received, "received {} by transfer"],
+    [CV3.credit, "kept {} after a liquidation"],
+    [CV3.earned, "earned {} of [interest]"],
+  ],
+  collOut: [
+    [CV3.collOut, "{} of collateral withdrawn"],
+    [CV3.withdrawn, `{} of ${base} withdrawn`],
+    [CV3.sent, "{} sent by transfer"],
+    [CV3.seized, "{} seized in liquidations"],
+  ],
+  debtIn: [
+    [CV3.borrowed, "borrowed {}"],
+    [CV3.borrowedSent, "borrowed {} to send by transfer"],
+    [CV3.accrued, "accrued {} of interest"],
+  ],
+  debtOut: [
+    [CV3.repaid, "{} repaid"],
+    [CV3.repaidReceived, "{} repaid by a transfer in"],
+    [CV3.cleared, "{} cleared in liquidations"],
+  ],
+});
+
+export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: CompoundFlowsNoteProps): ReactNode {
+  if (!facts || !timeline) return null;
+  const carried = facts.between === "carried";
   return (
-    <div className="space-y-2" data-compound-flows-note="" data-anatomy="F14">
-      <p>
-        Each flow is valued in USD at Comet&apos;s price feed at its block, the price its liquidation engine reads
-        {ethQuoted
-          ? `; this market prices in ETH, so each price is converted at Comet's WETH/USD at the same block`
-          : ""}
-        .{two && " On the collateral side the last line, Market move, is the change in those prices since each flow."}
-      </p>
-      {two && roles?.debt !== false && (
-        <p>
-          The debt side adds up to the account&apos;s borrow balance in {baseSymbol}: borrowed, plus the interest
-          accrued, less what was repaid and what an absorb cleared. Each event states the {baseSymbol} balance the chain
-          held at its block (the account&apos;s principal at the market&apos;s borrow index) and the interest since the
-          previous event (the previous principal at this block&apos;s index, less the previous balance), so the interest
-          between two events is exact to the base unit. Comet has no borrow or repay call: a supply into a debt repays
-          it and lends the rest, and a withdrawal past the balance borrows. Between events the debt grows at the rate
-          the market charged until the next one; after the last, at its Borrow APR now.
-        </p>
+    <ul className="space-y-2" data-compound-flows-note="" data-anatomy="F14">
+      <FlowsBullets sums={flowSums(timeline)} phrases={compoundPhrases(baseSymbol)} lifetimeMarked={!carried} />
+      {facts.unlogged > 0 && (
+        <ExplainBullet>
+          {nEvents(facts.unlogged)} moved its {baseSymbol} debt with no amount logged, so the amount is the change in
+          the balance.
+        </ExplainBullet>
       )}
-      {lent && (
-        <p>
-          The {two ? "supplied " + baseSymbol : "bar"} adds up to what the account has supplied: supplied, plus the
-          interest earned, less what was withdrawn. The interest between two events is exact to the base unit, from the
-          principal at the market&apos;s supply index. Between events the supply grows at the rate the market paid until
-          the next one; after the last, at its Supply APR now.
-        </p>
+      {facts.unsettled > 0 && (
+        <ExplainBullet>
+          {nEvents(facts.unsettled)} {facts.unsettled === 1 ? "was" : "were"} read from Comet&apos;s logs before the
+          index had {facts.unsettled === 1 ? "it" : "them"}, so the interest up to{" "}
+          {facts.unsettled === 1 ? "it" : "them"} is not counted here yet.
+        </ExplainBullet>
       )}
-      {facts && facts.absorbs > 0 && (
-        <p>
-          {n(facts.absorbs, "An absorb", "absorbs")} liquidated the account: Comet takes every collateral asset (Seized
-          at liquidation) and clears the debt (Cleared at liquidation).
-          {facts.credits > 0
-            ? ` Where the seized collateral was paid out at more than the debt, the rest was supplied to the account in ${baseSymbol} (Left over after the liquidation).`
-            : ""}{" "}
-          Comet later sells the seized collateral to buyers for its reserves (buyCollateral), which moves nothing in
-          this account.
-        </p>
+      <PricingBullets
+        nearest={facts.nearest}
+        noFigure={facts.noFigure}
+        why={facts.notAsked > 0 ? "not priced at" : undefined}
+        of="asset"
+        carried={carried && carriedBullet("No daily price is in hand", "asset")}
+      />
+      {facts.notAsked > 0 && (
+        <ExplainBullet>
+          {notAskedWords(
+            facts.notAsked,
+            facts.nearest + facts.noFigure,
+            ["event", "events"],
+            "the prices at the block",
+            asksFor,
+          )}
+        </ExplainBullet>
       )}
-      {facts && facts.transfers > 0 && (
-        <p>
-          Received by transfer and Sent by transfer are collateral or supplied {baseSymbol} moved between accounts
-          inside Comet, with nothing leaving the protocol.
-          {facts.unlogged > 0
-            ? ` Comet logs no event for the borrowing side of a ${baseSymbol} transfer: where the balance moved by more than the events and the interest state (${n(facts.unlogged, "one event", "events")}), the move is Borrowed to send by transfer, or Repaid by a transfer in where it rose.`
-            : ""}
-        </p>
-      )}
-      {facts && facts.unsettled > 0 && (
-        <p>
-          {n(facts.unsettled, "One event's", "events'")} {baseSymbol} balance is the sum of the logged amounts, read
-          from the Comet&apos;s logs before the index answered: no interest is counted before{" "}
-          {facts.unsettled === 1 ? "it" : "them"}, so it lands on the last line.
-        </p>
-      )}
-      {facts && (
-        <p>
-          {facts.nearest > 0
-            ? `${n(facts.priced, "One event is", "events are")} valued at the prices read at its block; ${n(facts.nearest, "one takes", "take")} another price near it. `
-            : facts.noFigure
-              ? ""
-              : "Every event is valued at the prices at its block. "}
-          {facts.noFigure > 0
-            ? `${n(facts.noFigure, "One event has", "events have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals leave ${facts.noFigure === 1 ? "it" : "them"} out. `
-            : ""}
-          {facts.notAsked > 0
-            ? `${notAskedWords(facts.notAsked, facts.nearest + facts.noFigure, ["event", "events"], "the prices at the block", asksFor)} `
-            : ""}
-          {facts.between === "store"
-            ? "Between events each asset is valued at Comet's price feed at the end of each day; the last stop takes the price feed at the latest block."
-            : "No daily price is recorded for Compound V3, so between events each asset keeps the price of its latest event, and a price more than 30 days old is stated as such."}
-        </p>
-      )}
-    </div>
+    </ul>
   );
 }
 
-export function compoundFlowsContent(): LearnMoreContent {
+export function compoundFlowsContent({ ethQuoted = false }: { ethQuoted?: boolean } = {}): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
@@ -124,6 +112,22 @@ export function compoundFlowsContent(): LearnMoreContent {
       {
         bold: "Indexes",
         text: "the market's supply and borrow indexes grow with its interest, and a balance is its principal times the index, so it grows between events with no event.",
+      },
+      {
+        bold: "Interest",
+        text: "each event's balance is the principal at the market's index, so the interest between two events is the balance just before the later one less the balance after the earlier one. After the last event it runs at the market's rate now.",
+      },
+      {
+        bold: "Prices",
+        text: `an event is valued at Comet's price feed at its block, the price its liquidations use, and a day between events at the price feed at the end of that day.${ethQuoted ? " This market prices in ETH, so each price is turned into dollars at Comet's WETH/USD price at the same block." : ""}`,
+      },
+      {
+        bold: "Borrowing",
+        text: "Comet has no borrow or repay call. A supply into a debt repays it and lends the rest, and a withdrawal past the balance borrows.",
+      },
+      {
+        bold: "Transfers",
+        text: "a transfer moves a balance between accounts inside Comet, and nothing leaves the protocol.",
       },
       {
         bold: "Absorb",
