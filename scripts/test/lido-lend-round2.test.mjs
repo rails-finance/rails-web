@@ -54,6 +54,35 @@ test("vault shares convert as LidoLendERC4626 does, rounded down", () => {
   assert.equal(vaultAssetsOf(BigInt(1), { ...rate, vaultSupply: null }), null);
 });
 
+test("an account that lends directly and through the vault has one supply", () => {
+  const vault = flowRows(A.holder);
+  const alone = lidoLendFlowEvents(vault, M);
+  const first = vault.find((f) => f.row.side === "vault");
+  const supply = {
+    ...first,
+    id: "direct",
+    block: first.block - 1,
+    tx: "0xdirect",
+    row: {
+      ...first.row,
+      side: "lend",
+      src: "supply",
+      tx: "0xdirect",
+      supply: (E18 * BigInt(3)).toString(),
+      supply_value_before: "0",
+      supply_value_after: (E18 * BigInt(3)).toString(),
+      ssh_after: "3",
+    },
+  };
+  const both = lidoLendFlowEvents([supply, ...vault], M);
+  assert.equal(both.length, alone.length + 1);
+  assert.deepEqual([both[0].supplyBefore, both[0].supplyAfter], [0, 3]);
+  alone.forEach((e, i) => {
+    assert.ok(Math.abs(both[i + 1].supplyBefore - e.supplyBefore - 3) < 1e-9);
+    assert.ok(Math.abs(both[i + 1].supplyAfter - e.supplyAfter - 3) < 1e-9);
+  });
+});
+
 test("the vault position's value is its shares at the vault's rate", () => {
   const s = lidoLendSummary(fixturePositions({ user: A.holder }).rows);
   assert.ok(s?.vault?.value);

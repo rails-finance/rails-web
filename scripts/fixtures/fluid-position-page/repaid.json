@@ -275,7 +275,8 @@
             "debtAfter": "0"
           },
           "colDelta": "0",
-          "debtDelta": "-101.2"
+          "debtDelta": "-101.2",
+          "debtInterestSincePrevious": "1.2"
         }
       }
     },

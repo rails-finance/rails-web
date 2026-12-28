@@ -224,6 +224,10 @@ test("in tokens: one token to a sentence, closed on what is held of it", () => {
   // Closed: nothing is left, and a gap is not later interest.
   assert.doesNotMatch(say({ [MO.collIn]: 10, [MO.collOut]: 10 }, { collateral: 0 }), /leaving|unexplained/);
   assert.match(say({ [MO.collIn]: 10, [MO.collOut]: 9 }, { collateral: 0 }), /leave 1\.00 wstETH unexplained/);
+  assert.match(
+    say({ [MO.borrowed]: 100 }, { debt: 110 }),
+    /borrowed 100 USDC\. Later interest added 10\.0 USDC, leaving 110 USDC owed\.$/,
+  );
   // One amount, still held: the summary states it.
   assert.equal(
     say({ [MO.collIn]: 10 }, { collateral: 10 }),

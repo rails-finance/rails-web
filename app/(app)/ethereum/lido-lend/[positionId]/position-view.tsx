@@ -120,6 +120,7 @@ export default function LidoLendPositionView({
     market,
     open,
     live: live?.user === account ? live : null,
+    ...(position?.vault ? { vaultValue: position.vault.value?.n ?? null } : {}),
     liveFailed,
     fixture: fixturePrices,
   });

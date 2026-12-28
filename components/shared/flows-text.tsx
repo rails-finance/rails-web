@@ -164,7 +164,7 @@ export function TokenFlowsBullets({
     const into = parts(s.into);
     const out = parts(s.out);
     const rest = tokenRest(sums, s);
-    const left = rest?.open && into.length + out.length > 1 && (
+    const left = rest?.open && (rest.kind === "interest" || into.length + out.length > 1) && (
       <>
         , leaving {amount(s.now!)} {s.word}
       </>
