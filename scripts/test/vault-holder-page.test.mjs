@@ -55,9 +55,45 @@ for (const name of files)
 test("a holding states its worth and what it made in the vault's asset", () => {
   assert.match(said.long.overview, /worth 1\.3M crvUSD \. It has made a profit of 108\.6K crvUSD since 10 Nov 2024/);
   assert.match(said.long.overview, /Its events add up to the vault’s balance at block 26,724,900/);
-  assert.equal(said.long.rows, 1509);
+  // The list draws the newest 1,000; the totals are the whole life's.
+  assert.equal(said.long.rows, 1000);
   assert.equal(said.long.notice, "");
   assert.match(said.sgho.overview, /worth 1\.1M GHO/);
+});
+
+test("the profit is a share of what was put in, and none is stated on a sum turned over many times", () => {
+  assert.match(said.yearn.overview, /0\.0046% of the 7\.4K USDT put in/);
+  assert.ok(!/% of the .* put in/.test(said.long.overview));
+});
+
+test("the share price line has a point only on a day that was read", () => {
+  for (const k of ["yearn", "long", "sgho", "closed"]) {
+    const read = new Set([...said[k].read, said[k].today]);
+    assert.ok(said[k].line.length > 0, k);
+    assert.deepEqual(
+      said[k].line.filter((day) => !read.has(day)),
+      [],
+      k,
+    );
+  }
+});
+
+test("a Yearn holding says whether Yearn endorses the vault", () => {
+  assert.match(said.yearn.overview, /Yearn's registry .*?Endorsed/);
+  assert.match(said.long.overview, /Yearn's registry .*?Not endorsed/);
+});
+
+test("a history whose read threw leaves the holding's worth standing", () => {
+  assert.match(said.threw.overview, /Worth now .*?3\.8\d* ?(USDT)?/);
+  assert.match(said.threw.notice, /Ethereum did not answer for this address’s history in the vault just now/);
+  assert.equal(said.threw.charted, false);
+  assert.ok(!/never held/.test(said.threw.overview));
+});
+
+test("a page with no holding says which read is missing", () => {
+  assert.match(said.unreadVault, /Ethereum did not answer for this vault/);
+  assert.match(said.unreadRoster, /could not read its list of vaults/);
+  assert.match(said.unreadDecimals, /did not say how many decimals/);
 });
 
 test("the claim after the newest event is its shares at that block's share price", () => {
@@ -87,9 +123,9 @@ test("a replay that differs states both figures and draws no event", () => {
 });
 
 test("a history not read is said as that, never as one that differs", () => {
-  assert.match(said.unread.notice, /could not be read just now/);
+  assert.match(said.unread.notice, /Ethereum did not answer for this address’s history in the vault just now/);
   assert.ok(!/does not add up/.test(said.unread.overview));
-  assert.match(said.unread.overview, /could not be read just now\. not stated/);
+  assert.match(said.unread.overview, /did not come back from Ethereum just now\. not stated/);
 });
 
 test("a vault that did not answer leaves its figures unread, and none reads 0", () => {

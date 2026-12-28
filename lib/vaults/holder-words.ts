@@ -68,6 +68,9 @@ export const HOLDER_WORDS = {
   withdraw: "Can withdraw now",
   withdrawTip: (asset: string) =>
     `The most ${asset} the vault would let this address withdraw at the page's block, by its maxWithdraw.`,
+  endorsement: "Yearn's registry",
+  endorsementTip:
+    "Whether Yearn's registry of V3 vaults endorses this one at the page's block. Anyone can make a vault from Yearn's code, and Yearn can take an endorsement back.",
   since: "First event",
   sinceTip: "The day of this address's first deposit or transfer in this vault.",
   last: "Last event",

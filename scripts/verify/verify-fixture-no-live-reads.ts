@@ -225,6 +225,12 @@ const listed: FixturePage[] = [
   ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
   ),
+  // A made-up vault's page.
+  {
+    family: "vault-page",
+    url: "/ethereum/yearn/vaults/0x9630000000000000000000000000000000000002?fixture=sample",
+    noted: false,
+  },
   // A vault holding's page: the file names its vault and its holder.
   ...Object.entries(VAULT_HOLDER_FIXTURES).flatMap(([route, names]) =>
     Object.entries(names).flatMap(([n, name]) => {

@@ -222,66 +222,94 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
     },
   };
   const why = vaultHolderNotice(d, coords, terms);
+  const flows = d.economics?.flows;
+  // The hooks the vault verifiers read, wei-exact. `contents`: no box of its own.
+  const hooks = {
+    "data-vault-block": block,
+    "data-vault-timeline": holder,
+    "data-vault-timeline-rows": events.length,
+    ...(cut ? { "data-vault-timeline-of": cut.of } : {}),
+    ...(flows
+      ? {
+          "data-vault-flows-tower": holder,
+          "data-minted-raw": flows.mintedShares.toString(),
+          "data-burned-raw": flows.burnedShares.toString(),
+          "data-transferred-in-raw": flows.transferredInShares.toString(),
+          "data-transferred-out-raw": flows.transferredOutShares.toString(),
+          "data-shares-now-raw": d.shares.raw,
+          "data-claim-now-raw": d.claim?.raw ?? "",
+        }
+      : {}),
+    ...(d.history.earned.status === "ok"
+      ? {
+          "data-put-in-raw": d.history.earned.inRaw,
+          "data-taken-out-raw": d.history.earned.outRaw,
+          "data-earned-raw": d.history.earned.earnedRaw,
+        }
+      : {}),
+  };
   return (
-    <PositionPage
-      heading={
-        <DetailTopRow
-          session={terms.session}
-          fallbackHref={terms.vaultHref}
-          wallet={holder}
-          owner={{ wallet: holder, filterProtocol: null, position: { market: vault.symbol, noun } }}
-          assets={priceAssets}
-          priceReason={priceReason}
-          tools={false}
-          showPrices={false}
-          showStamp={false}
-        />
-      }
-      overview={
-        <VaultHolderFirstView
-          data={d}
-          terms={terms}
-          coords={coords}
-          priceAssets={priceAssets}
-          priceReason={priceReason}
-          menu={menu}
-        />
-      }
-      notice={
-        why || terms.notice ? (
-          <div className="space-y-2">
-            {terms.notice}
-            {why}
-          </div>
-        ) : null
-      }
-      focus={null}
-      map={{ none: "Not a lending or CDP explorer, so no rail map.", standard: "S280" }}
-      activity={{ off: "The vault's own changes have no tab yet.", standard: "S87" }}
-      flows={
-        d.withheld
-          ? { none: "The vault's decimals and its asset's disagree, so no amount is charted.", standard: "S86" }
-          : {
-              read: "done",
-              timeline: d.flows,
-              over: () => undefined,
-              after,
-              explanation: d.economics
-                ? vaultFlowsExplanation(
-                    d.economics,
-                    { assetSymbol: asset.symbol, shareSymbol: vault.symbol, blockNumber: block },
-                    terms.accrual(coords),
-                  )
-                : null,
-              learnMore: vaultFlowsContent(asset.symbol, vault.symbol),
-              againstHolding: {
-                off: "No against-holding line is stated for this position yet.",
-                standard: "S86",
-              },
-            }
-      }
-      around={null}
-      timeline={timeline}
-    />
+    <div className="contents" {...hooks}>
+      <PositionPage
+        heading={
+          <DetailTopRow
+            session={terms.session}
+            fallbackHref={terms.vaultHref}
+            wallet={holder}
+            owner={{ wallet: holder, filterProtocol: null, position: { market: vault.symbol, noun } }}
+            assets={priceAssets}
+            priceReason={priceReason}
+            tools={false}
+            showPrices={false}
+            showStamp={false}
+          />
+        }
+        overview={
+          <VaultHolderFirstView
+            data={d}
+            terms={terms}
+            coords={coords}
+            priceAssets={priceAssets}
+            priceReason={priceReason}
+            menu={menu}
+          />
+        }
+        notice={
+          why || terms.notice ? (
+            <div className="space-y-2">
+              {terms.notice}
+              {why}
+            </div>
+          ) : null
+        }
+        focus={null}
+        map={{ none: "Not a lending or CDP explorer, so no rail map.", standard: "S280" }}
+        activity={{ off: "The vault's changes have no tab yet.", standard: "S87" }}
+        flows={
+          d.withheld
+            ? { none: "The vault's decimals and its asset's disagree, so no amount is charted.", standard: "S86" }
+            : {
+                read: "done",
+                timeline: d.flows,
+                over: () => undefined,
+                after,
+                explanation: d.economics
+                  ? vaultFlowsExplanation(
+                      d.economics,
+                      { assetSymbol: asset.symbol, shareSymbol: vault.symbol, blockNumber: block },
+                      terms.accrual(coords),
+                    )
+                  : null,
+                learnMore: vaultFlowsContent(asset.symbol, vault.symbol),
+                againstHolding: {
+                  off: "No against-holding line is stated for this position yet.",
+                  standard: "S86",
+                },
+              }
+        }
+        around={null}
+        timeline={timeline}
+      />
+    </div>
   );
 }

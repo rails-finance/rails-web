@@ -17,7 +17,7 @@ import type { VaultFamily } from "@/lib/vaults/families";
 import { vaultHealth, type HealthInput, type HealthKey } from "@/lib/vaults/health";
 import { healthLines } from "@/lib/vaults/health-words";
 import { tooSmallToMeasure } from "@/lib/vaults/yield";
-import { loadVaultHealthSeries } from "@/lib/vaults/health-read";
+import { loadVaultHealthSeries, type VaultHealthSeries } from "@/lib/vaults/health-read";
 
 export interface VaultHealthSectionProps {
   chainId: ChainId;
@@ -44,6 +44,8 @@ export interface VaultHealthSectionProps {
   contracts: ReadContract[];
   /** The lines drawn, where the page says the others elsewhere. */
   only?: readonly HealthKey[];
+  /** A page fixture's series, in place of the store's. */
+  series?: VaultHealthSeries;
   className?: string;
   links?: SectionMenuLink[];
 }
@@ -55,7 +57,8 @@ const WORDS = {
 
 export async function VaultHealthSection(p: VaultHealthSectionProps) {
   const address = p.vault.address.toLowerCase();
-  const series = (await loadVaultHealthSeries([{ chainId: p.chainId, address }])).get(`${p.chainId}:${address}`);
+  const series =
+    p.series ?? (await loadVaultHealthSeries([{ chainId: p.chainId, address }])).get(`${p.chainId}:${address}`);
   const health = vaultHealth({
     family: p.family,
     price: series?.price ?? null,

@@ -49,7 +49,7 @@ import { metaMorphoVaultHref, metaMorphoVaultsListingHref } from "@/lib/vaults/r
 const isMorphoNote = (note: VaultNote): note is MorphoVaultNote =>
   note.kind === "fee" || note.kind === "vault-name" || note.kind === "vault-symbol";
 
-/** The supply this address's balance was a share of at a row's own block. */
+/** The supply this address's balance was a share of at a row's block. */
 const supplyAt = (event: VaultHolderEvent): string | null =>
   event.extra?.kind === "metamorpho" ? event.extra.totalSupplyAtBlock : null;
 
@@ -123,7 +123,7 @@ export const morphoHolderTerms = (f: VaultHolderFacts): VaultHolderTerms => ({
 });
 
 /** What proportion of the vault this address held after the row — the page's
- *  own central question, asked at a block the address chose by transacting. */
+ *  central question, asked at a block the address chose by transacting. */
 export function shareOfVaultCell(
   event: VaultHolderEvent,
   coords: VaultTimelineCoords,
@@ -197,7 +197,7 @@ export function morphoVaultTermsNotes(
       const prov = morphoVaultTimelineNoteProv(coords, note);
       switch (note.kind) {
         case "fee": {
-          // The WAD is the contract's own unit; the percentage is the same
+          // The WAD is the contract's unit; the percentage is the same
           // number read in the units the fee is quoted in everywhere else.
           const pct = numberText(Number(note.fields.newFee) / 1e16, { maximumFractionDigits: 4 });
           return {
