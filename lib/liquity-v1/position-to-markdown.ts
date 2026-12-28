@@ -10,10 +10,19 @@
 // debt × MCR ÷ coll, every input a chain read at the same block.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isLiquityV1Event, type LiquityV1EventType } from "@/lib/shared/types/event-shape";
+import { isCollSurplusClaimEvent, isLiquityV1Event, type LiquityV1EventType } from "@/lib/shared/types/event-shape";
+import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
 import type { LiquityV1PositionView } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -32,6 +41,10 @@ export interface LiquityV1PositionMarkdownArgs {
   chain: LiquityV1PositionChainResponse | null;
   /** Chronologically sorted (oldest → newest) events of the shown life. */
   events: BaseActivityEvent[];
+  /** The collateral the life's last event left its owner, where it was read. */
+  surplus?: { tx: string; surplus: number } | null;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -45,81 +58,40 @@ const ACTION_LABEL: Record<LiquityV1EventType, string> = {
   redemption: "Redemption",
 };
 
-export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs): string {
-  const { wallet, view, chain, events, generatedAt } = args;
+/** How the life ended and its peaks, for a copy with no overview. The life's
+ *  final event witnesses which of V1's three closure mechanisms ended it. */
+function outcome(view: LiquityV1PositionView, events: BaseActivityEvent[]): string[] {
   const lines: string[] = [];
-  const live = chain && !chain.chainStale && chain.troveStatus === "active" ? chain : null;
-  const terminal = view.status !== "open";
-
-  lines.push(`# Liquity V1 Trove`);
-  lines.push("");
-  lines.push(
-    terminal
-      ? `> Snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
-          `This Trove life is ${view.status} — no balances remain. The figures below are the life's peak ` +
-          `balances (each the largest absolute value TroveUpdated emitted for it) and its replayed event record. Liquity V1 charges no ongoing interest, so every ` +
-          `recorded debt figure was an exact obligation. Not financial advice.`
-      : `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
-          `Trove state is emitted ABSOLUTE by the protocol (TroveUpdated debt/coll); the risk figures are the ` +
-          `protocol's own contract reads — getEntireDebtAndColl (pending redistribution rewards included), ` +
-          `getCurrentICR, the PriceFeed ETH:USD, and a sweep of the sorted redemption list. Liquity V1 charges ` +
-          `no ongoing interest (a one-time borrowing fee only), so debt moves only when the owner or the ` +
-          `protocol acts. Everything drifts as the price moves. Not financial advice.`,
-  );
-  lines.push("");
-  lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  lines.push(`- **Wallet:** ${wallet} (one ETH-collateralised Trove per address)`);
-  // Epochs are 1-based (mig 075: a running count of openTrove events), so
-  // epoch 1 is a wallet's FIRST life — only a later epoch witnesses a reopen.
-  if (view.epoch != null && view.epoch > 1) {
+  const v1 = events.filter(isLiquityV1Event);
+  const lastType = v1.length > 0 ? v1[v1.length - 1].context.data.eventType : null;
+  lines.push("## Outcome");
+  if (view.status === "liquidated") {
     lines.push(
-      `- **Trove life (epoch):** ${view.epoch} — this life began after an earlier Trove on this address closed`,
+      `- **Liquidated** — the collateral ratio fell below the protocol's liquidation threshold; the ETH ` +
+        `collateral was seized and the LUSD debt cleared, absorbed by the Stability Pool or redistributed ` +
+        `to other Troves.`,
     );
+  } else if (lastType === "redemption") {
+    lines.push(
+      `- **Fully redeemed** — a redemption cancelled the last of the LUSD debt at $1 face value, taking ETH ` +
+        `collateral of equal value; the collateral that remained moved to the CollSurplusPool, claimable by ` +
+        `the owner.`,
+    );
+  } else {
+    lines.push(`- **Closed by its owner** — the LUSD debt repaid and the ETH collateral withdrawn.`);
   }
-  if (view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
-  if (view.redemptionCount > 0) lines.push(`- **Redemptions against it:** ${view.redemptionCount}`);
   lines.push("");
+  lines.push("## Peak balances");
+  if (view.peakCollateral > 0) lines.push(`- **Collateral (peak):** ${amt(view.peakCollateral)} ETH`);
+  if (view.peakDebt > 0) lines.push(`- **Debt (peak):** ${num(view.peakDebt, 2)} LUSD`);
+  lines.push(`- Each peak is its own lifetime maximum — the two can come from different moments of the life.`);
+  lines.push("");
+  return lines;
+}
 
-  // ── Terminal life: outcome + peaks, mirroring the on-page terminal card —
-  // no live sections (ratio / runway / queue / fees describe an active Trove).
-  // The life's final event witnesses which of V1's three closure mechanisms
-  // ended it: owner close, full redemption, or liquidation. ──
-  if (terminal) {
-    const v1 = events.filter(isLiquityV1Event);
-    const lastType = v1.length > 0 ? v1[v1.length - 1].context.data.eventType : null;
-    lines.push("## Outcome");
-    if (view.status === "liquidated") {
-      lines.push(
-        `- **Liquidated** — the collateral ratio fell below the protocol's liquidation threshold; the ETH ` +
-          `collateral was seized and the LUSD debt cleared, absorbed by the Stability Pool or redistributed ` +
-          `to other Troves.`,
-      );
-    } else if (lastType === "redemption") {
-      lines.push(
-        `- **Fully redeemed** — a redemption cancelled the last of the LUSD debt at $1 face value, taking ETH ` +
-          `collateral of equal value; the collateral that remained moved to the CollSurplusPool, claimable by ` +
-          `the owner.`,
-      );
-    } else {
-      lines.push(`- **Closed by its owner** — the LUSD debt repaid and the ETH collateral withdrawn.`);
-    }
-    lines.push("");
-    lines.push("## Peak balances");
-    if (view.peakCollateral > 0) lines.push(`- **Collateral (peak):** ${amt(view.peakCollateral)} ETH`);
-    if (view.peakDebt > 0) lines.push(`- **Debt (peak):** ${num(view.peakDebt, 2)} LUSD`);
-    lines.push(`- Each peak is its own lifetime maximum — the two can come from different moments of the life.`);
-    lines.push("");
-    const openedT = markdownFirstTimestamp(events, args.history);
-    const lastT = events[events.length - 1]?.timestamp;
-    lines.push("## Lifetime");
-    if (openedT) lines.push(`- **Opened:** ${fmtUtc(openedT)}`);
-    if (lastT) lines.push(`- **Record closed:** ${fmtUtc(lastT)}`);
-    lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${view.txCount}`);
-    lines.push("");
-    lines.push(...timelineTable(events, args.history));
-    return lines.join("\n");
-  }
-
+/** An open Trove's figures, for a copy with no overview. */
+function headlines(view: LiquityV1PositionView, live: LiquityV1PositionChainResponse | null): string[] {
+  const lines: string[] = [];
   // ── Headlines (agree with the on-page card and runway number-for-number) ──
   lines.push("## Headlines");
   if (live) {
@@ -144,26 +116,110 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
           `a ${num(((live.price - liqPrice) / live.price) * 100, 1)}% drop reaches the ${num(live.mcr * 100, 0)}% minimum)`,
       );
     }
-    lines.push(
-      `- **System (at block ${live.blockNumber}):** TCR ${num(live.tcr * 100, 1)}%, ` +
-        `${live.recoveryMode ? "RECOVERY MODE" : "normal mode"}, ${live.trovesCount.toLocaleString("en-US")} open Troves`,
-    );
+    lines.push(systemLine(live, `System (at block ${live.blockNumber})`));
     if (live.debtInFront != null && live.trovesAhead != null) {
       lines.push(
         `- **Redemption queue:** ${num(live.debtInFront, 0)} LUSD of debt across ${live.trovesAhead.toLocaleString("en-US")} ` +
           `riskier Troves would be redeemed before this one`,
       );
     }
-    lines.push(
-      `- **Current protocol fees:** borrowing ${num(live.borrowingRate * 100, 2)}% (one-time), ` +
-        `redemption ${num(live.redemptionRate * 100, 2)}%`,
-    );
+    lines.push(feesLine(live));
   } else {
     // Open but the live read hasn't landed — the replayed absolutes still hold.
     lines.push(`- **Collateral:** ${amt(view.collateral)} ETH (latest emitted TroveUpdated absolute)`);
     lines.push(`- **Debt:** ${num(view.debt, 2)} LUSD (latest emitted TroveUpdated absolute)`);
   }
   lines.push("");
+  return lines;
+}
+
+/** What an open Trove's overview does not state of the live read. */
+function besideOverview(live: LiquityV1PositionChainResponse | null): string[] {
+  if (!live) return [];
+  const pending = live.pendingEthReward > 0 || live.pendingLusdReward > 0;
+  return [
+    `## Live read (at block ${live.blockNumber})`,
+    "",
+    `- **ETH price:** ${usd(live.price)}, the protocol's own PriceFeed`,
+    ...(pending
+      ? [
+          `- **Within the balances:** ${amt(live.pendingEthReward)} ETH and ${num(live.pendingLusdReward, 2)} LUSD from liquidated Troves, pending until this Trove's next event`,
+        ]
+      : []),
+    systemLine(live, "System"),
+    feesLine(live),
+    "",
+  ];
+}
+
+const systemLine = (live: LiquityV1PositionChainResponse, label: string): string =>
+  `- **${label}:** TCR ${num(live.tcr * 100, 1)}%, ` +
+  `${live.recoveryMode ? "RECOVERY MODE" : "normal mode"}, ${live.trovesCount.toLocaleString("en-US")} open Troves`;
+const feesLine = (live: LiquityV1PositionChainResponse): string =>
+  `- **Current protocol fees:** borrowing ${num(live.borrowingRate * 100, 2)}% (one-time), ` +
+  `redemption ${num(live.redemptionRate * 100, 2)}%`;
+
+export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs): string {
+  const { wallet, view, chain, events, generatedAt } = args;
+  const lines: string[] = [];
+  const drawn = drawsOverview(args.page) ? args.page : null;
+  const head = exportPageHead(args.page, args.history);
+  const live = chain && !chain.chainStale && chain.troveStatus === "active" ? chain : null;
+  const terminal = view.status !== "open";
+
+  lines.push(`# Liquity V1 Trove`);
+  lines.push("");
+  lines.push(
+    terminal
+      ? `> Snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
+          `This Trove life is ${view.status} — no balances remain. ` +
+          (drawn
+            ? ""
+            : `The figures below are the life's peak balances (each the largest absolute value TroveUpdated ` +
+              `emitted for it) and its replayed event record. `) +
+          `Liquity V1 charges no ongoing interest, so every ` +
+          `recorded debt figure was an exact obligation. Not financial advice.`
+      : `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
+          `Trove state is emitted ABSOLUTE by the protocol (TroveUpdated debt/coll); the risk figures are the ` +
+          `protocol's own contract reads — getEntireDebtAndColl (pending redistribution rewards included), ` +
+          `getCurrentICR, the PriceFeed ETH:USD, and a sweep of the sorted redemption list. Liquity V1 charges ` +
+          `no ongoing interest (a one-time borrowing fee only), so debt moves only when the owner or the ` +
+          `protocol acts. Everything drifts as the price moves. Not financial advice.`,
+  );
+  lines.push("");
+  // A drawn overview states the outcome.
+  const status = drawn && terminal ? "closed" : view.status;
+  lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
+  lines.push(`- **Wallet:** ${wallet} (one ETH-collateralised Trove per address)`);
+  // Epochs are 1-based (mig 075: a running count of openTrove events), so
+  // epoch 1 is a wallet's FIRST life — only a later epoch witnesses a reopen.
+  if (view.epoch != null && view.epoch > 1) {
+    lines.push(
+      `- **Trove life (epoch):** ${view.epoch} — this life began after an earlier Trove on this address closed`,
+    );
+  }
+  if (!drawn && view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  if (!drawn && view.redemptionCount > 0) lines.push(`- **Redemptions against it:** ${view.redemptionCount}`);
+  lines.push("");
+
+  // ── Terminal life: outcome + peaks, mirroring the on-page terminal card —
+  // no live sections (ratio / runway / queue / fees describe an active Trove).
+  // The life's final event witnesses which of V1's three closure mechanisms
+  // ended it: owner close, full redemption, or liquidation. ──
+  if (terminal) {
+    lines.push(...(drawn ? exportPageOverview(drawn) : outcome(view, events)));
+    const openedT = markdownFirstTimestamp(events, args.history);
+    const lastT = events[events.length - 1]?.timestamp;
+    lines.push("## Lifetime");
+    if (openedT) lines.push(`- **Opened:** ${fmtUtc(openedT)}`);
+    if (lastT) lines.push(`- **Record closed:** ${fmtUtc(lastT)}`);
+    lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${view.txCount}`);
+    lines.push("");
+    lines.push(...exportPageEvents(args.page), ...timelineTable(args));
+    return lines.join("\n");
+  }
+
+  lines.push(...(drawn ? [...exportPageOverview(drawn), ...besideOverview(live)] : headlines(view, live)));
 
   // ── Lifetime ──
   const opened = markdownFirstTimestamp(events, args.history);
@@ -174,13 +230,13 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
   lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${view.txCount}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, args.history));
+  lines.push(...exportPageEvents(args.page), ...timelineTable(args));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable({ events, history, page, surplus }: LiquityV1PositionMarkdownArgs): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(page?.rows ?? events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -190,11 +246,23 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
   out.push(`| # | Date | Action | ETH Δ | LUSD Δ | ETH after | LUSD after |${txHead()}`);
   out.push(`|---|------|--------|-------|--------|-----------|------------|${txRule()}`);
   rows.forEach((e, i) => {
+    const at = eventNumber(page, e, firstIndex + i);
+    // The claim of the surplus moves nothing in the Trove.
+    if (isCollSurplusClaimEvent(e)) {
+      out.push(
+        `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, claimMarkdownLabel(e.context.data))} | — | — | — | — |${txTail(e)}`,
+      );
+      return;
+    }
     if (!isLiquityV1Event(e)) return;
     const d = e.context.data;
+    // A liquidation names both sides, and what of the collateral stayed the owner's.
+    const struck = d.eventType === "liquidation";
+    const left = struck && surplus?.tx.toLowerCase() === e.txHash.toLowerCase() ? surplus.surplus : 0;
+    const taken = !struck ? "" : left > 0 ? ` left the Trove, ${amt(left)} of it the owner's to claim` : " taken";
     const label = ACTION_LABEL[d.eventType] ?? d.eventType;
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${amt(parseFloat(d.collDelta))} | ${num(parseFloat(d.debtDelta), 2)} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} |${txTail(e)}`,
+      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${amt(parseFloat(d.collDelta))}${taken} | ${num(parseFloat(d.debtDelta), 2)}${struck ? " cleared" : ""} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} |${txTail(e)}`,
     );
   });
   out.push("");
