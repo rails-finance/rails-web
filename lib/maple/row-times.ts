@@ -219,22 +219,6 @@ export function mapleHoldings(
   return out;
 }
 
-/** The wallet's stretches across its pools: a stretch runs while any pool
- *  holds shares. For the activity header's lives. */
-export function mapleLives(holdings: ReadonlyMap<string, MaplePoolHolding>): { from: number; to: number | null }[] {
-  const all = [...holdings.values()]
-    .flatMap((h) => h.stretches.map((s) => ({ from: s.fromAt, to: s.toAt })))
-    .sort((a, b) => a.from - b.from);
-  const out: { from: number; to: number | null }[] = [];
-  for (const s of all) {
-    const last = out[out.length - 1];
-    if (last && (last.to == null || s.from <= last.to)) {
-      if (last.to != null) last.to = s.to == null ? null : Math.max(last.to, s.to);
-    } else out.push({ ...s });
-  }
-  return out;
-}
-
 /** Unread folders the page reads by itself for the held stretches: those that
  *  could hold an emptying row. At most `cap`; past it the stretches stay
  *  unstated. */

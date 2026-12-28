@@ -34,6 +34,8 @@ export interface MapleFlowsInput {
   live: Record<string, MapleLive>;
   /** The pool the page puts first: the one it holds most of now. */
   preferred: string | null;
+  /** Unix seconds the page stands at, where that is not now (a fixture). */
+  now?: number;
 }
 
 /** One pool the panel can show. */
@@ -115,7 +117,8 @@ export function useMapleFlows(p: MapleFlowsInput): {
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
-  useEffect(() => setNow(Date.now() / 1000), []);
+  const { now: at } = p;
+  useEffect(() => setNow(at ?? Date.now() / 1000), [at]);
   const live = pool ? (p.live[pool] ?? null) : null;
   const timeline = useMemo(
     () =>

@@ -81,7 +81,11 @@ export function MapleSinceLastEventRow({
   if (lines.length === 0) return waits.length > 0 ? <WaitingRow waits={waits} /> : null;
   const multi = lines.length + waits.length > 1;
   const newest = Math.max(...lines.map((l) => l.lastAt));
-  const period = `since ${formatDayMonth(newest)}${now == null ? "" : `, ${formatDuration(newest, now)}`}`;
+  // Two pools whose last events are days apart have no one period to name.
+  const apart = new Set(lines.map((l) => formatDayMonth(l.lastAt))).size > 1;
+  const period = apart
+    ? "since each pool's last event"
+    : `since ${formatDayMonth(newest)}${now == null ? "" : `, ${formatDuration(newest, now)}`}`;
   // The figure is live: the claim is read at the head block, and the pool's
   // rate rises on it every block.
   const blockNow = Math.max(...lines.map((l) => l.blockNow));
@@ -139,7 +143,7 @@ export function MapleSinceLastEventRow({
         <p className="text-[11px] leading-snug text-rb-400">
           No event has moved the shares since, so this is the pool&rsquo;s rate rising on them; nothing is paid out.
           Each row below states the interest since the pool&rsquo;s previous row, and with this line they add up to the
-          interest on the card.
+          interest in Earned so far.
         </p>
       </div>
     </NoteRowShell>

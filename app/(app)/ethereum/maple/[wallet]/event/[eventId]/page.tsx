@@ -33,8 +33,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The same test the page decides on, so both reach one `cache()` entry. A
   // grouped answer names only the ungrouped events, so an event inside a
   // folder falls back to the generic metadata.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = getCcipEscrow(wallet) ? null : await loadMaplePositionTail(wallet, grouped);
+  const query = await searchParams;
+  const grouped = servedFoldersFromParam(query.folders);
+  // A fixture page reads nothing live, for its title either.
+  const tail = getCcipEscrow(wallet) || query.fixture ? null : await loadMaplePositionTail(wallet, grouped);
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "maple",
@@ -45,10 +47,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent position page's
-// server half, same params; its client half (`MaplePositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`).
+// The position page's server half with the event chosen (lib/shared/event-landing.ts).
 export default async function MapleEventPage({ params, searchParams }: Props) {
   return MaplePositionPage({ params, searchParams });
 }

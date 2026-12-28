@@ -110,7 +110,13 @@ function headerOf(rows, first) {
     stateBefore: lanes(rows[0], "before"),
     stateAfter: lanes(last, "after"),
     outlier: null,
-    flows: [],
+    flows: [
+      {
+        key: POOL,
+        decimals: 6,
+        legs: { deposited: sum("deposit", "assets"), withdrawn: sum("request_fill", "assets") },
+      },
+    ],
     actors: { external: 0, actors: [] },
     byDay: [...byDay].map(([k, n]) => ({ key: String(k), count: n })),
     cells: null,

@@ -104,6 +104,28 @@ export async function readMaplePositions(
   );
 }
 
+export type MapleGroupedUpstream = UpstreamGroupedTimeline<MvRow>;
+
+/** The grouped timeline as the page reads it, on the wire. */
+export function groupedMapleAnswer(upstream: MapleGroupedUpstream, wallet: string) {
+  const eventRows = upstream.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
+  const data = buildMapleTimeline(eventRows, wallet);
+  const rowPlan: TimelineRowPlanEntry[] = upstream.rows.map((r) =>
+    r.kind === "event" ? { kind: "event" } : { kind: "folder", folder: mapleServedFolder(r.folder) },
+  );
+  const body = {
+    ...data,
+    totalEvents: upstream.totalEvents,
+    cutoffBlock: upstream.cutoffBlock ?? null,
+    grouped: true as const,
+    rowPlan,
+    eventsServed: upstream.eventsServed,
+    boundBy: upstream.boundBy,
+    span: upstream.span ?? null,
+  };
+  return toTimelineWire(body, MAINNET_CHAIN_ID);
+}
+
 /** Answers `/api/maple/timeline`. */
 export async function readMapleTimeline(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
   const wallet = sp.get("wallet");
@@ -124,7 +146,7 @@ export async function readMapleTimeline(sp: URLSearchParams, hop: SsrHop): Promi
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return proxyFail(response.status, { error: `Backend error: ${response.statusText}` });
     }
-    const upstream = (await response.json()) as UpstreamGroupedTimeline<MvRow>;
+    const upstream = (await response.json()) as MapleGroupedUpstream;
     // A backend that predates the grouping answers the flat shape; reading it
     // as rows would draw a page of folders that are not folders.
     if (upstream.grouped !== true || !Array.isArray(upstream.rows)) {
@@ -134,22 +156,7 @@ export async function readMapleTimeline(sp: URLSearchParams, hop: SsrHop): Promi
         message: "This backend does not serve grouped timelines yet, so there are no folders to read.",
       });
     }
-    const eventRows = upstream.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
-    const data = buildMapleTimeline(eventRows, wallet);
-    const rowPlan: TimelineRowPlanEntry[] = upstream.rows.map((r) =>
-      r.kind === "event" ? { kind: "event" } : { kind: "folder", folder: mapleServedFolder(r.folder) },
-    );
-    const body = {
-      ...data,
-      totalEvents: upstream.totalEvents,
-      cutoffBlock: upstream.cutoffBlock ?? null,
-      grouped: true as const,
-      rowPlan,
-      eventsServed: upstream.eventsServed,
-      boundBy: upstream.boundBy,
-      span: upstream.span ?? null,
-    };
-    return proxyOk(toTimelineWire(body, MAINNET_CHAIN_ID), proxyCacheControl(response, LISTING_CACHE_CONTROL));
+    return proxyOk(groupedMapleAnswer(upstream, wallet), proxyCacheControl(response, LISTING_CACHE_CONTROL));
   }
 
   const qs = new URLSearchParams({ wallet });

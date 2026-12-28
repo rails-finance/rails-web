@@ -232,6 +232,8 @@ const nextConfig: NextConfig = {
           "/wallet/[address]": ["./scripts/fixtures/wallet-page/**"],
           "/ethereum/aave-v3/assets/[token]": ["./scripts/fixtures/asset-page/**"],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
+          "/ethereum/maple/[wallet]": ["./scripts/fixtures/maple-position-page/**"],
+          "/ethereum/maple/[wallet]/event/[eventId]": ["./scripts/fixtures/maple-position-page/**"],
           "/ethereum/liquity-v1/[wallet]": ["./scripts/fixtures/liquity-v1-trove-page/**"],
           "/ethereum/ebisu/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
           "/ethereum/asymmetry/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],

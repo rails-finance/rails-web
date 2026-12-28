@@ -156,6 +156,12 @@ const MOVED = {
     fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
     tabs: ["Overview", "Debt", "Risk and limits"],
   },
+  "ethereum/maple/[wallet]": {
+    file: "components/protocol/maple/position-page.tsx",
+    component: "MaplePositionPage",
+    fixture: "/ethereum/maple/0xf3047ca30c50406d0ee3aaebc2d0ccc949369148?fixture=position",
+    tabs: [],
+  },
   "ethereum/lido/[wallet]": {
     file: "components/protocol/lido/position-page.tsx",
     component: "LidoPositionPage",
@@ -201,7 +207,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
-  "ethereum/maple/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",

@@ -246,7 +246,7 @@ function interestRows(captions?: MapleCardCaptions, readBy?: ServerRead): Positi
             <PanelFigure>All withdrawn</PanelFigure>, total in Lifetime flows
           </>
         ),
-        tip: "The claim holds none of the interest the position earned; the total is in the Lifetime flows panel.",
+        tip: "The claim holds none of the interest the position earned; the total is in Earned so far.",
       },
     ];
   const it = captions?.interestEarned;

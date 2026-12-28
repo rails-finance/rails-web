@@ -193,7 +193,8 @@ const sig3 = (x: number) => numberText(x, { maximumSignificantDigits: 3, useGrou
 
 /** The price axis's labels, in the heading's unit with no sign: thousands
  *  and up compact ("2.45K", "1.2M"), below at the fewest places that keep
- *  every label distinct ("1.5", "1", "0.95"), trailing zeros dropped. */
+ *  every label distinct and within 0.5% of its tick ("1.5", "1", "0.95"),
+ *  trailing zeros dropped. */
 export function priceAxisLabels(ticks: number[]): string[] {
   const compact = (a: number) =>
     a >= 1e9 ? `${sig3(a / 1e9)}B` : a >= 1e6 ? `${sig3(a / 1e6)}M` : a >= 1e4 ? `${sig3(a / 1e3)}K` : null;
@@ -205,7 +206,8 @@ export function priceAxisLabels(ticks: number[]): string[] {
     });
   for (let d = 0; d <= 8; d++) {
     const labels = at(d);
-    if (new Set(labels).size === labels.length) return labels;
+    const near = ticks.every((v) => compact(Math.abs(v)) || Math.abs(Number(v.toFixed(d)) - v) <= Math.abs(v) * 0.005);
+    if (near && new Set(labels).size === labels.length) return labels;
   }
   return at(8);
 }

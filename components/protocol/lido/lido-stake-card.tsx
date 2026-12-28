@@ -23,7 +23,7 @@ export function LidoReadStamp({ c, what }: { c: LidoReceiptContext; what: string
   return <PoolReadStamp chainId={1} head={c.r.head} then={c.r.then} contracts={readContracts(c.r)} what={what} />;
 }
 
-/** The card's headline figures: the stake, its stETH and wstETH legs, and the share rate. */
+/** The card's headline figures: the stake, and its stETH and wstETH legs. */
 export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
   const { s } = c;
   return [
@@ -57,17 +57,6 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
       sub: (
         <span data-figure="wsteth-eth">
           <Prov info={cardProv("wsteth", c)}>{CARD_WORDS.wstethSub(s.now.wstethEth)}</Prov>
-        </span>
-      ),
-    },
-    {
-      id: "rate",
-      label: CARD_WORDS.rate,
-      labelTip: CARD_WORDS.rateTip,
-      value: <Prov info={cardProv("rate", c)}>{rateText(s.now.rate)}</Prov>,
-      sub: (
-        <span data-figure="rate-growth">
-          <Prov info={cardProv("rate", c)}>{CARD_WORDS.rateSub(s)}</Prov>
         </span>
       ),
     },
@@ -140,6 +129,12 @@ export function lidoStakeSlots(
     learnMore: LIDO_LEARN_MORE,
     panel: [
       [
+        {
+          id: "rate",
+          label: CARD_WORDS.rate,
+          tip: CARD_WORDS.rateTip,
+          value: <Prov info={cardProv("rate", c)}>{rateText(s.now.rate)}</Prov>,
+        },
         ...(waits.length > 0
           ? [
               {

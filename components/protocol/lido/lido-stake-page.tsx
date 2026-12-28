@@ -103,7 +103,12 @@ export async function LidoStakePage({
   if (answer.kind !== "ok")
     return (
       <div className="py-8">
-        <DetailTopRow session={session} fallbackHref={explorerHref(1, session)} showStamp={false} />
+        <DetailTopRow
+          session={session}
+          fallbackHref={explorerHref(1, session)}
+          owner={{ wallet, position: {} }}
+          showStamp={false}
+        />
         <UnansweredLine
           ceiling={answer.kind === "ceiling"}
           className="mt-6 text-sm text-rb-500"

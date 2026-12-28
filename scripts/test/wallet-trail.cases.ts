@@ -202,10 +202,10 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: TRAIL_WALLET, position: { market: "Loan 20" } },
   },
   "event-one-market": {
-    session: "maple",
-    pathname: `/ethereum/maple/${TRAIL_WALLET}/event/a`,
+    session: "seamless",
+    pathname: `/base/seamless/${TRAIL_WALLET}/event/a`,
     eventId: "a",
-    owner: { wallet: TRAIL_WALLET, position: {} },
+    owner: { wallet: TRAIL_WALLET, chain: 8453, position: {} },
   },
   "event-vault": {
     session: "yearn",

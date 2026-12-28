@@ -28,7 +28,7 @@ const eth = (wei: bigint) => weiNumber(wei.toString());
 
 const side = "collateral" as const;
 const BUCKETS: Record<"opening" | "staked" | "received" | "queued" | "sent", FlowBucket> = {
-  opening: { key: "opening", label: FLOWS.opening, event: "", side, dir: "in", hatch: "rings" },
+  opening: { key: "opening", label: FLOWS.opening, event: "", flow: "movement", side, dir: "in", hatch: "rings" },
   staked: { key: "staked", label: FLOWS.staked, event: "Staked", side, dir: "in" },
   received: { key: "received", label: FLOWS.received, event: "Received", side, dir: "in", hatch: "grid" },
   queued: { key: "queued", label: FLOWS.queued, event: "Withdrawal request", side, dir: "out", hatch: "reverse" },
