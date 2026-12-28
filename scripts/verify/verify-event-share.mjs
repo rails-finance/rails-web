@@ -1857,12 +1857,20 @@ async function verifyFamilyOnce(
 
   // ── Check 5: a fabricated id renders the notice, no card, no error ───
   // Lido's page reads the event an address names, so an id with no event is
-  // an address with no page.
+  // an address with no page. The id is in Lido's form, so the history is read.
   if (name === "lido") {
-    const gone = await hostFetch(`${BASE}${fakeEventPath}`);
-    check(`${name}: a fabricated id's address answers 404`, gone.status === 404, String(gone.status));
-    const words = await gone.text();
-    check(`${name}: and says there is no page at it`, words.includes("There is no page at this address"));
+    const noEvent = `${BASE}${positionPath}/event/steth-1-0-0${query}`;
+    const gone = await hostFetch(noEvent);
+    check(`${name}: an id with no event answers 404`, gone.status === 404, String(gone.status));
+    const { ctx: goneCtx, page: gonePage, errors: goneErrors } = await open(1280, noEvent);
+    const said = await gonePage
+      .getByRole("heading", { name: "No such Lido transfer" })
+      .waitFor({ state: "visible", timeout: 60000 })
+      .then(() => true)
+      .catch(() => false);
+    check(`${name}: and its page says there is no such transfer`, said);
+    check(`${name}: an id with no event raised no page error`, goneErrors.length === 0, goneErrors.join("; "));
+    await goneCtx.close();
     return { positionPath, decodedId, link };
   }
   const { ctx: nfCtx, page: nfPage, errors: nfErrors } = await open(1280, `${BASE}${fakeEventPath}`);
