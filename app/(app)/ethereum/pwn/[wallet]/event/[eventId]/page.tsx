@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
+import { pwnFixturePath } from "@/lib/pwn/position-page-fixture";
 import { loadPwnPositionTail } from "@/lib/pwn/position-page-data";
 import { isPwnEvent } from "@/lib/shared/types/event-shape";
 import { pwnEventHeading, pwnEventPageDescription } from "@/lib/pwn/explorer";
@@ -30,8 +31,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { wallet: raw, eventId } = await params;
   const decoded = decodeEventId(eventId);
   // A fixture page reads nothing live, for its title either.
-  const fixture = (await searchParams).fixture != null;
-  const tail = ADDRESS.test(raw) && !fixture ? await loadPwnPositionTail(raw.toLowerCase()) : null;
+  const { fixture } = await searchParams;
+  const file = pwnFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const tail = ADDRESS.test(raw) && !file ? await loadPwnPositionTail(raw.toLowerCase()) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "pwn",

@@ -84,6 +84,7 @@ export function PwnFirstView({
           },
         }),
     headlines: ["collateral", "debt"],
+    besides: { collateral: ["bundle"] },
     figures: ["principal", "interest", "rate", ...(state === "repaid" ? [] : ["due"]), "time", "extended-from"],
     // The other party, and the loan read from its side.
     note: card.identity,
