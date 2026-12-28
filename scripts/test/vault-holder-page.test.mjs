@@ -14,7 +14,7 @@ registerAppResolver();
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
 const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
-const { vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
+const { carriedSharePrices, vaultFlowTimeline, vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
 const { VAULT_HOLDER_FIXTURES, vaultHolderFixturePath } = await import(ROOT + "lib/vaults/holder-fixture.ts");
 const load = (name) =>
   JSON.parse(fs.readFileSync(path.join(REPO, "scripts/fixtures/vault-holder", `${name}.json`), "utf8"));
@@ -176,5 +176,34 @@ test("the events the page shares are each act's amount in the vault's asset, old
       ["sent", 10542],
       ["deposited", 40000],
     ],
+  );
+});
+
+test("a transfer whose share price was not read adds the same to its event and to the chart, and the chart says so", () => {
+  const f = load("morpho-open");
+  const all = unpackEvents(f.events).map((e) => (e.kind === "transfer-out" ? { ...e, sharePriceAtBlock: null } : e));
+  const held = { sharesRaw: f.facts.shares.raw, claimRaw: f.facts.claim.raw, shareDecimals: 18, assetDecimals: 6 };
+  const t = vaultFlowTimeline(all, {
+    ...held,
+    assetSymbol: "USDC",
+    shareSymbol: "mmMADE-UP",
+    blockNumber: f.facts.block,
+    blockTimestamp: f.timeline.blockTimestamp,
+    vaultAddress: f.facts.vault.address,
+    chainId: 1,
+    sharePriceNow: null,
+  });
+  const carried = carriedSharePrices(all, held);
+  assert.equal(Object.keys(carried).length, 1);
+  const scale = t.unit.scale;
+  const sent = vaultFocusEvents(all, { ...held, assetSymbol: "USDC", scale, carried })
+    .flatMap((e) => e.legs)
+    .filter((l) => l.bucket === "sent");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].priceNote, /was not read/);
+  assert.ok(Math.abs(t.days.at(-1).cum.sent - sent[0].usd) < 1e-6);
+  assert.match(
+    t.words.basis.collateral,
+    /That price was not read for 1 transfer, which takes the last one read before/,
   );
 });

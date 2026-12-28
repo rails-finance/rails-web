@@ -223,7 +223,7 @@ export function VaultHolderFirstView({
     tip: firstSeen?.at ? W.sinceTip : whole || !noSumTip ? W.sinceUnread : noSumTip,
     ...(firstSeen?.at
       ? { value: <Prov info={holdingFirstSeenProv(c, firstSeen.block)}>{formatDate(firstSeen.at)}</Prov> }
-      : none(whole || life.unread ? NOT_READ : "not stated")),
+      : none(NOT_READ)),
   };
   const sharesHeld: FirstViewFigure = {
     label: W.shares,

@@ -81,28 +81,65 @@ export interface VaultFlowOptions {
 
 const toUnits = (raw: string, decimals: number): number => Number(raw) / 10 ** decimals;
 
+const oldestFirst = (events: readonly VaultHolderEvent[]): VaultHolderEvent[] =>
+  [...events].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+
+const readPrice = (e: VaultHolderEvent, assetDecimals: number): number | null => {
+  const p = e.sharePriceAtBlock == null ? 0 : toUnits(e.sharePriceAtBlock, assetDecimals);
+  return p > 0 ? p : null;
+};
+
+/** Each row's share price in the asset, oldest first: its own block's, else the
+ *  last one read before it, else the first read after it (a row the archive did
+ *  not answer), else the live read. Null where nothing prices a share. */
+function rowPrices(rows: readonly VaultHolderEvent[], assetDecimals: number, priceNow: number | null): number[] | null {
+  const read = rows.map((e) => readPrice(e, assetDecimals));
+  let last = read.find((p) => p != null) ?? priceNow;
+  if (last == null) return null;
+  return read.map((p) => (last = p ?? last!));
+}
+
+/** The claim over the shares at the page's block, in the asset. */
+function livePrice(o: Pick<VaultFlowOptions, "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals">) {
+  const shares = toUnits(o.sharesRaw, o.shareDecimals);
+  return o.claimRaw != null && shares > DUST ? toUnits(o.claimRaw, o.assetDecimals) / shares : null;
+}
+
+/** An event valued at its shares' price, which was not read at its block. */
+const isCarried = (e: VaultHolderEvent, assetDecimals: number): boolean => {
+  const b = BUCKET_OF[e.kind];
+  const stated = e.assets != null && (b === "deposited" || b === "withdrawn");
+  return b != null && !stated && readPrice(e, assetDecimals) == null;
+};
+
+/** The price each such event of the whole history takes in the panel, by event,
+ *  so that the page's list, which can be cut short, values it the same. */
+export function carriedSharePrices(
+  all: readonly VaultHolderEvent[],
+  o: Pick<VaultFlowOptions, "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals">,
+): Record<string, number> {
+  const rows = oldestFirst(all);
+  const prices = rowPrices(rows, o.assetDecimals, livePrice(o));
+  return prices
+    ? Object.fromEntries(rows.flatMap((e, i) => (isCarried(e, o.assetDecimals) ? [[e.id, prices[i]]] : [])))
+    : {};
+}
+
+const CARRIED_NOTE =
+  "The share price at this event's block was not read, so its shares are valued at the last one read before it, or the first after it.";
+
 /** The holder's whole history as the panel's timeline, in the vault's asset.
  *  Null with no rows, or where no row and no live read prices a share. */
 export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOptions): FlowTimeline | null {
-  const rows = [...events].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+  const rows = oldestFirst(events);
   if (rows.length === 0) return null;
   const sharesNow = toUnits(o.sharesRaw, o.shareDecimals);
   const claimNow = o.claimRaw == null ? null : toUnits(o.claimRaw, o.assetDecimals);
-  const priceNow = claimNow != null && sharesNow > DUST ? claimNow / sharesNow : null;
-
-  // Each row's share price in the asset: its own block's, else the last one
-  // read before it, else the first read after it (a row the archive did not
-  // answer), else the live read.
-  const read = rows.map((e) => (e.sharePriceAtBlock == null ? null : toUnits(e.sharePriceAtBlock, o.assetDecimals)));
-  const priceOf: number[] = [];
-  let last: number | null = null;
-  for (let i = 0; i < rows.length; i++) {
-    if (read[i] != null && read[i]! > 0) last = read[i]!;
-    priceOf.push(last ?? NaN);
-  }
-  const firstRead = read.find((p) => p != null && p > 0) ?? priceNow;
-  if (firstRead == null) return null;
-  for (let i = 0; i < priceOf.length; i++) if (Number.isNaN(priceOf[i])) priceOf[i] = firstRead;
+  const priceNow = livePrice(o);
+  const read = rows.map((e) => readPrice(e, o.assetDecimals));
+  const priceOf = rowPrices(rows, o.assetDecimals, priceNow);
+  if (priceOf == null) return null;
+  const carried = rows.filter((e) => isCarried(e, o.assetDecimals)).length;
 
   // The token axis: about five significant digits of the largest figure.
   let peak = claimNow ?? 0;
@@ -139,7 +176,17 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
       ts: e.timestamp,
       block: e.blockNumber,
       tick: "collateral",
-      legs: b && amount > DUST ? [{ bucket: b, usd: amount * G, symbol: o.assetSymbol }] : [],
+      legs:
+        b && amount > DUST
+          ? [
+              {
+                bucket: b,
+                usd: amount * G,
+                symbol: o.assetSymbol,
+                ...(isCarried(e, o.assetDecimals) ? { priceNote: CARRIED_NOTE } : {}),
+              },
+            ]
+          : [],
       tx: e.txHash,
       // Shares another account sent in.
       ...(e.kind === "transfer-in" ? { byOther: true } : {}),
@@ -230,7 +277,11 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
         collateral: `the change in the vault's share price since each flow, in ${o.assetSymbol}, on the ${o.shareSymbol} held`,
       },
       basis: {
-        collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.`,
+        collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.${
+          carried > 0
+            ? ` That price was not read for ${carried} transfer${carried === 1 ? "" : "s"}, which take${carried === 1 ? "s" : ""} the last one read before, or the first after.`
+            : ""
+        }`,
       },
       heldBasis: {
         collateral: `the ${o.shareSymbol} held after the last event by then, at ${stored ? "the day's" : "that event's"} share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
@@ -244,31 +295,44 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
 
 /** The holder's events as the page shares them beside the panel's day rows
  *  (lib/shared/flow-focus.ts), oldest first: what each moved, in the asset, at
- *  its share price. One whose share price was not read, and that states no
- *  amount in the asset, carries no leg. */
+ *  its share price. One whose share price was not read takes the panel's
+ *  (`carriedSharePrices`) and says so. */
 export function vaultFocusEvents(
   events: readonly VaultHolderEvent[],
-  o: { assetSymbol: string; shareDecimals: number; assetDecimals: number; scale: number },
+  o: {
+    assetSymbol: string;
+    shareDecimals: number;
+    assetDecimals: number;
+    scale: number;
+    carried?: Readonly<Record<string, number>>;
+  },
 ): FocusEvent[] {
-  return [...events]
-    .sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex)
-    .map((e) => {
-      const bucket = BUCKET_OF[e.kind];
-      const stated = e.assets != null && (bucket === "deposited" || bucket === "withdrawn");
-      const price = e.sharePriceAtBlock == null ? null : toUnits(e.sharePriceAtBlock, o.assetDecimals);
-      const amount = stated
-        ? toUnits(e.assets!, o.assetDecimals)
-        : price && Math.abs(toUnits(e.sharesDelta, o.shareDecimals)) * price;
-      return {
-        id: e.id,
-        ts: e.timestamp,
-        tx: e.txHash,
-        legs:
-          bucket && amount && amount > DUST
-            ? [{ bucket, usd: amount * 10 ** o.scale, symbol: o.assetSymbol, amount }]
-            : [],
-      };
-    });
+  return oldestFirst(events).map((e) => {
+    const bucket = BUCKET_OF[e.kind];
+    const stated = e.assets != null && (bucket === "deposited" || bucket === "withdrawn");
+    const carried = isCarried(e, o.assetDecimals);
+    const price = carried ? o.carried?.[e.id] : readPrice(e, o.assetDecimals);
+    const amount = stated
+      ? toUnits(e.assets!, o.assetDecimals)
+      : price && Math.abs(toUnits(e.sharesDelta, o.shareDecimals)) * price;
+    return {
+      id: e.id,
+      ts: e.timestamp,
+      tx: e.txHash,
+      legs:
+        bucket && amount && amount > DUST
+          ? [
+              {
+                bucket,
+                usd: amount * 10 ** o.scale,
+                symbol: o.assetSymbol,
+                amount,
+                ...(carried ? { priceNote: CARRIED_NOTE } : {}),
+              },
+            ]
+          : [],
+    };
+  });
 }
 
 /** The stored share price on each day the holding has a chart, in the asset. */

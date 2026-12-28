@@ -132,8 +132,9 @@ export function VaultHolderPositionPage({
         shareDecimals: d.shareDecimals,
         assetDecimals: asset.decimals,
         scale,
+        carried: d.carried,
       }),
-    [events, asset, d.shareDecimals, scale],
+    [events, asset, d.shareDecimals, scale, d.carried],
   );
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), d.flows, "done");
 

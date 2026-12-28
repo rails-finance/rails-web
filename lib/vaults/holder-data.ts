@@ -16,7 +16,7 @@ import { vaultDrawWindow, type VaultHolderEvent, type VaultHolderTimeline } from
 import type { AaveVaultRef } from "@/lib/sources/chain/aave-ethereum-vault";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
 import { vaultHoldingHistory, type VaultHoldingHistory } from "@/lib/vaults/earned";
-import { vaultFlowTimeline } from "@/lib/vaults/vault-flows";
+import { carriedSharePrices, vaultFlowTimeline } from "@/lib/vaults/vault-flows";
 import type { VaultYieldRead } from "@/lib/vaults/yield";
 
 /** The holders' families that have this page. */
@@ -162,6 +162,9 @@ export interface VaultHolderData extends VaultHolderFacts {
   /** Null where the replay did not give the balance, or was not read. */
   economics: VaultPositionEconomics | null;
   flows: FlowTimeline | null;
+  /** The share price the flows value an event at where its block's was not
+   *  read, by event (`carriedSharePrices`). */
+  carried: Record<string, number>;
   /** The most the shares held were worth after an event, or now, raw. */
   peakRaw: string;
 }
@@ -246,6 +249,7 @@ export function vaultHolderData(
     }),
     economics,
     flows: withChanges(flows, changes),
+    carried: carriedSharePrices(all, { sharesRaw: shares.raw, claimRaw, shareDecimals, assetDecimals: asset.decimals }),
     peakRaw: peakWorth(all, shareDecimals, claimRaw),
   };
 }
