@@ -108,6 +108,7 @@ import {
   type AaveV3PositionState,
 } from "@/lib/aave-v3/position-state";
 import { AmountText, ExactTip } from "@/components/shared/amount-text";
+import { AfterFigure, tickerWord } from "@/components/shared/in-sentence";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
@@ -1032,25 +1033,32 @@ function cowSwapLines(s: AaveV3SwapDetail, coords: CowCoords): CowLinesProps | n
 
 /** The amounts behind an event that are not a balance (a swap's bought token,
  *  the rows a swap merged): one line each, the figure with its receipt. */
-function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: string }) {
+export function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: string }) {
   return (
     <div className="space-y-1 px-5 pb-2 text-sm" data-event-row-lines="" data-anatomy={anatomy}>
-      {rows.map((r, i) => (
-        <div key={i} className="text-rb-500" data-event-row-line="" {...r.rowData}>
-          {r.label}{" "}
-          <Prov info={r.prov} value={r.value}>
-            <span className="font-semibold tabular-nums text-foreground">
-              <ExactTip
-                always
-                text={r.display ?? formatCompact(exactNumber(r.value))}
-                exact={r.value}
-                symbol={r.symbol}
-              />
-            </span>
-          </Prov>
-          {r.symbol && r.symbol !== "—" && <span aria-hidden="true"> {r.symbol}</span>}
-        </div>
-      ))}
+      {rows.map((r, i) => {
+        const ticker = tickerWord(r.symbol, r.address);
+        return (
+          <div key={i} className="text-rb-500" data-event-row-line="" {...r.rowData}>
+            {r.label}{" "}
+            <Prov info={r.prov} value={r.value}>
+              <span className="font-semibold tabular-nums text-foreground">
+                <ExactTip
+                  always
+                  text={r.display ?? formatCompact(exactNumber(r.value))}
+                  exact={r.value}
+                  symbol={ticker ?? undefined}
+                />
+              </span>
+            </Prov>
+            {ticker && (
+              <span aria-hidden="true">
+                <AfterFigure>{ticker}</AfterFigure>
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

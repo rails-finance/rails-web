@@ -44,6 +44,8 @@ const h = React.createElement;
 const words = (html) =>
   html
     .replace(/<(img|svg)\b[^>]*>/g, "[icon]")
+    // A token with no mark: its letter.
+    .replace(/<span\b[^>]*role="img"[^>]*>/g, "[icon]")
     .replace(/<[^>]+>/g, "")
     .replace(/&#x27;/g, "'")
     .replace(/&amp;/g, "&")
@@ -88,6 +90,7 @@ const { AssetAmount } = await import("@/components/shared/asset-amount");
 const { TokenFigure } = await import("@/components/shared/token-figure");
 const { AssetUnit } = await import("@/components/shared/asset-unit");
 const { InlineAssetCluster } = await import("@/components/shared/inline-asset-cluster");
+const { AssetPopover } = await import("@/components/shared/asset-popover");
 const { TokenChipIcon } = await import("@/components/shared/token-chip-icon");
 const { Prov } = await import("@/components/shared/provenance");
 const { EventExplanation } = await import("@/components/shared/event-explanation");
@@ -99,7 +102,45 @@ const parts = {
   cluster: h(InlineAssetCluster, { assets: ["WETH", "USDC", "DAI", "WBTC"].map((symbol) => ({ symbol })) }),
   icon: h(TokenChipIcon, { symbol: "WETH" }),
   towed: h(Prov, { info: { kind: "chain" }, unscoped: true, icon: h(TokenChipIcon, { symbol: "WETH" }) }, "2.46"),
+  // An icon after a figure, a flex gap between them.
+  gap: h("span", { className: "inline-flex gap-1" }, h("span", null, "2.46"), h(TokenChipIcon, { symbol: "WETH" })),
+  gapCluster: h(
+    "span",
+    { className: "inline-flex gap-1" },
+    h("span", null, "$2.46"),
+    h(InlineAssetCluster, { assets: [{ symbol: "WETH" }, { symbol: "", address: USDC }] }),
+  ),
+  popover: h("span", null, "2.46", h(AssetPopover, { symbol: "WETH" }, h(TokenChipIcon, { symbol: "WETH" }))),
 };
+// Each part for a token with no symbol, by its address and with neither.
+const nameless = (address) => ({
+  amount: h(AssetAmount, { value: 2.46, symbol: "", address }),
+  figure: h(TokenFigure, { symbol: "", address }, "2.46"),
+  icon: h("span", null, "2.46", h(TokenChipIcon, { symbol: "", address })),
+  cluster: h("span", null, "2.46", h(InlineAssetCluster, { assets: [{ symbol: "", address: address ?? null }] })),
+  towed: h(Prov, { info: { kind: "chain" }, unscoped: true, icon: h(TokenChipIcon, { symbol: "—", address }) }, "2.46"),
+});
+const drawEach = async (els) => {
+  const out = {};
+  for (const [k, el] of Object.entries(els)) out[k] = words(await draw(h(InSentence, null, el)));
+  return out;
+};
+const byAddress = await drawEach({
+  ...nameless(USDC),
+  unit: h("span", null, "2.46", h(AssetUnit, { symbol: "", address: USDC })),
+});
+const unknown = await drawEach(nameless(undefined));
+// The figure and ticker as drawn, the space between them kept.
+const kept = {};
+for (const k of ["amount", "figure", "unit", "towed"])
+  kept[k] = (await draw(h(InSentence, null, parts[k]))).replace(/<[^>]+>/g, "").replace(/&nbsp;/g, "\u00a0");
+const { EventPageSentence } = await import("@/components/shared/event-page-aside");
+const heading = words(
+  await draw(h(EventPageSentence, { sentence: h("span", null, "Supplied ", parts.amount), beside: parts.icon })),
+);
+const { EventRowLines } = await import("@/components/protocol/aave-v3/aave-v3-ct-event-detail");
+const row = (symbol, address) => ({ label: "Sold", value: "2.46", symbol, address, prov: { kind: "chain" } });
+const rows = words(await draw(h(EventRowLines, { rows: [row("WETH"), row("—", USDC)] })));
 const shared = {};
 for (const [k, el] of Object.entries(parts))
   shared[k] = {
@@ -107,4 +148,4 @@ for (const [k, el] of Object.entries(parts))
     explanation: words(await draw(h(EventExplanation, null, el))),
     figure: words(await draw(el)),
   };
-process.stdout.write(JSON.stringify({ pages, shared }), () => process.exit(0));
+process.stdout.write(JSON.stringify({ pages, shared, byAddress, unknown, kept, heading, rows }), () => process.exit(0));

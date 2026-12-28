@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const run = (args, env) =>
@@ -94,6 +95,9 @@ test("the shared components draw the ticker in a sentence, and the icon beside a
     cluster: "WETH, USDC, DAI and WBTC",
     icon: "WETH",
     towed: "2.46 WETH",
+    gap: "2.46 WETH",
+    gapCluster: "$2.46 WETH and 0xa0b8…eb48",
+    popover: "2.46 WETH",
   };
   for (const [part, said] of Object.entries(words)) {
     assert.equal(got.shared[part].sentence, said, part);
@@ -101,3 +105,65 @@ test("the shared components draw the ticker in a sentence, and the icon beside a
     assert.match(got.shared[part].figure, /\[icon\]/, part);
   }
 });
+
+test("a no-break space holds a figure and its ticker together", () => {
+  assert.deepEqual(got.kept, {
+    amount: "2.46\u00a0WETH",
+    figure: "1.9K\u00a0USDC",
+    unit: "1.9K\u00a0USDC",
+    towed: "2.46\u00a0WETH",
+  });
+});
+
+test("a token with no symbol is named by its short address, and keeps its icon where it has neither", () => {
+  for (const [part, said] of Object.entries(got.byAddress)) assert.equal(said, "2.46 0xa0b8…eb48", part);
+  for (const [part, said] of Object.entries(got.unknown)) assert.match(said, /^2\.46 ?\[icon\]/, part);
+});
+
+test("a swap's row whose token has no symbol states the token's short address", () => {
+  assert.match(got.rows, /Sold 2\.46.* WETHSold 2\.46.* 0xa0b8…eb48$/);
+});
+
+test("the event page's heading names the ticker, and the chip under it keeps its icon", () => {
+  assert.equal(got.heading, "Supplied 2.46 WETH[icon]");
+});
+
+const browser = await launch();
+const js = browser ? await bundle("ticker-sentences.dom.tsx") : null;
+const opts = { skip: browser ? false : "Chromium did not start" };
+test.after(() => browser?.close());
+
+for (const [size, viewport, kind] of [
+  ["desktop", { width: 1280, height: 900 }, "popover"],
+  ["phone", { width: 390, height: 844 }, "sheet"],
+])
+  test(`${size}: a ticker in a sentence opens its asset's panel, by a press and by the keyboard`, opts, async () => {
+    const { ctx, page } = await openPage(browser, { html: shell(""), js, viewport });
+    const panel = page.locator(`[data-asset-popover-panel="${kind}"]`);
+    for (const name of ["About WETH", "About USDC"]) {
+      const ticker = page.getByRole("button", { name, exact: true });
+      assert.equal(await ticker.locator("img, svg, [role='img']").count(), 0);
+      await ticker.click();
+      await panel.waitFor();
+      assert.equal(await ticker.getAttribute("aria-expanded"), "true");
+      assert.equal(
+        await panel.locator('[data-asset-popover-line="figure"]').innerText(),
+        name === "About WETH" ? "2.456789 WETH" : "1,900.123456 USDC",
+      );
+      // The panel's own icon stays an icon.
+      assert.equal(await panel.locator('[data-asset-popover-line="asset"] :is(img, svg, [role="img"])').count(), 1);
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      for (const key of ["Enter", "Space"]) {
+        await ticker.focus();
+        await page.keyboard.press(key);
+        await panel.waitFor();
+        await page.keyboard.press("Escape");
+        await panel.waitFor({ state: "detached" });
+      }
+    }
+    // Inside another control it opens nothing and is no button of its own.
+    assert.equal(await page.locator("#quiet").innerText(), "2.46\u00a0WETH");
+    assert.equal(await page.locator("#quiet [role=button]").count(), 0);
+    await ctx.close();
+  });

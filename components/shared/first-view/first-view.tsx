@@ -11,7 +11,7 @@
 
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
-import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, PRESSABLE_WORDS, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { useReadBlockTime } from "@/components/shared/position-read";
 import { ReadStamp } from "@/components/wallet/read-stamp";
@@ -117,9 +117,7 @@ export function Tipped({
       interactive={listed != null || words == null}
       className={`rounded-sm focus-ring ${className ?? ""}`}
     >
-      <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
-        {children}
-      </span>
+      <span className={PRESSABLE_WORDS}>{children}</span>
     </RevealTip>
   );
 }

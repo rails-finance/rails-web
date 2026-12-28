@@ -7,7 +7,7 @@
 
 import type { ReactNode } from "react";
 import { AssetPopover } from "@/components/shared/asset-popover";
-import { useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, useInSentence } from "@/components/shared/in-sentence";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 
 export function TokenFigure({
@@ -22,18 +22,24 @@ export function TokenFigure({
   /** The exact amount with its ticker, the asset panel's first line. */
   figure?: string;
 }) {
+  const asset = (
+    <AssetPopover symbol={symbol} address={address} figure={figure}>
+      <TokenChipIcon symbol={symbol} address={address} size={16} filterable={false} untitled />
+    </AssetPopover>
+  );
   if (useInSentence())
     return (
       <>
-        {children} {symbol}
+        {children}
+        <span data-prov-hidden="">
+          <AfterFigure>{asset}</AfterFigure>
+        </span>
       </>
     );
   return (
     <span className="inline-flex items-center gap-1.5" data-panel-figure="">
       {children}
-      <AssetPopover symbol={symbol} address={address} figure={figure}>
-        <TokenChipIcon symbol={symbol} address={address} size={16} filterable={false} untitled />
-      </AssetPopover>
+      {asset}
     </span>
   );
 }

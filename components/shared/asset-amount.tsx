@@ -10,7 +10,7 @@
 
 import { TokenChipIcon } from "./token-chip-icon";
 import { AssetPopover } from "./asset-popover";
-import { useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, tickerWord, useInSentence } from "@/components/shared/in-sentence";
 import { formatExact, groupDigits, withRealMinus } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -66,16 +66,23 @@ export function AssetAmount({
   const full = signed ? withRealMinus(exact ?? formatExact(value)) : (exact ?? formatExact(value));
   const shown = display ?? formatCompact(value);
   const compact = signed ? withRealMinus(shown) : shown;
+  const exactLine = groupDigits(`${full} ${exactUnit ?? tickerWord(symbol, address) ?? symbol}`);
+  const asset = (
+    <AssetPopover symbol={symbol} address={address} figure={exactLine}>
+      <TokenChipIcon symbol={symbol} address={address} size={iconSize} filterable={false} untitled />
+    </AssetPopover>
+  );
   if (inSentence)
     return (
       <>
         <span data-prov-exact={full} data-prov-symbol={exactUnit ?? symbol}>
           {compact}
         </span>
-        <span data-prov-hidden=""> {symbol}</span>
+        <span data-prov-hidden="">
+          <AfterFigure>{asset}</AfterFigure>
+        </span>
       </>
     );
-  const exactLine = groupDigits(`${full} ${exactUnit ?? symbol}`);
   return (
     <span className="relative inline-flex items-center gap-2" data-asset-amount="">
       {/* data-prov-exact: the provenance inspector reads the exact figure from
@@ -97,9 +104,7 @@ export function AssetAmount({
         </span>
       )}
       <span data-prov-hidden="" className="inline-flex items-center justify-center rounded-full bg-raised p-0.5">
-        <AssetPopover symbol={symbol} address={address} figure={exactLine}>
-          <TokenChipIcon symbol={symbol} address={address} size={iconSize} filterable={false} untitled />
-        </AssetPopover>
+        {asset}
       </span>
     </span>
   );

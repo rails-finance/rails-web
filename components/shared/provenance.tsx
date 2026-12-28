@@ -38,7 +38,7 @@ import { Box, Check, CircleHelp, Copy, ExternalLink, TriangleAlert, X } from "lu
 import { ProvCoverageBounds } from "./prov-coverage-tripwire";
 import { formatExact } from "@/lib/utils/format";
 import { BlockRef } from "@/components/shared/block-ref";
-import { useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, useInSentence } from "@/components/shared/in-sentence";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
 import { DustToggle } from "@/components/shared/dust-reserves";
@@ -1203,7 +1203,9 @@ export function Prov({
     </span>
   ) : towed ? (
     // In a sentence the icon draws its ticker.
-    <span data-prov-hidden=""> {towed}</span>
+    <span data-prov-hidden="">
+      <AfterFigure>{towed}</AfterFigure>
+    </span>
   ) : null;
   // Inside a receipts scope the value is pure content — no click, no underline,
   // no affordance — EXCEPT while the inspector is armed: then the span is a
