@@ -64,7 +64,7 @@ test("a holding states its worth and what it made in the vault's asset", () => {
 
 test("the profit is a share of what was put in, and none is stated on a sum turned over many times", () => {
   assert.match(said.yearn.overview, /0\.0046% of the 7\.4K USDT put in/);
-  assert.ok(!/% of the .* put in/.test(said.long.overview));
+  assert.ok(!/% of the [\d.]+[KMB]? \w+ put in/.test(said.long.overview));
 });
 
 test("the share price line has a point only on a day that was read", () => {
@@ -123,10 +123,15 @@ test("a replay that differs states both figures and draws no event", () => {
   assert.match(said.unreconciled.overview, /Put in Put in\. .*? not stated/);
 });
 
+test("an open holding states its share of the vault in figures", () => {
+  assert.match(said.open.overview, /0\.75% of the vault/);
+  assert.ok(!/of the vault Profit/.test(said.closed.overview));
+});
+
 test("a history not read is said as that, never as one that differs", () => {
   assert.match(said.unread.notice, /Ethereum did not answer for this address’s history in the vault just now/);
   assert.ok(!/does not add up/.test(said.unread.overview));
-  assert.match(said.unread.overview, /did not come back from Ethereum just now\. not stated/);
+  assert.match(said.unread.overview, /did not come back from Ethereum just now\. not read/);
 });
 
 test("a vault that did not answer leaves its figures unread, and none reads 0", () => {
