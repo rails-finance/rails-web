@@ -32,10 +32,10 @@ import { positionLink } from "@/lib/shared/position-link";
 const worthHead = (p: SkyPosition, asOf: SkyAsOf | null): PositionCardHead => {
   const v = p.value ? units(p.value.raw) : 0;
   // An open holder with no worth read (the wallet view's stored card) draws a dash.
-  if (!asOf && p.status === "open") return { id: "worth", label: "Worth", tier: "amount", value: null };
+  if (!asOf && p.status === "open") return { id: "worth", label: "Worth now", tier: "amount", value: null };
   return {
     id: "worth",
-    label: "Worth",
+    label: "Worth now",
     tier: "amount",
     labelTip:
       "What the sUSDS held redeems for in USDS at the page's block: the share count times the share price, rounded down as the contract rounds it.",
