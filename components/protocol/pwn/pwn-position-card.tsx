@@ -70,6 +70,8 @@ import { formatDate } from "@/lib/date";
 import { shortAddress, shortTokenId } from "@/lib/pwn/asset-catalog";
 import { pwnPositionContent } from "@/lib/pwn/position-content";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
+import type { PanelRowBreakdown } from "@/components/shared/stat-breakdown";
+import { NOT_READ } from "@/components/shared/first-view/slots";
 import type { PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -173,6 +175,54 @@ export function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: 
       <FungibleAmount asset={asset} value={asset.amount} iconSize={iconSize} />
     );
   return prov ? <Prov info={prov}>{inner}</Prov> : inner;
+}
+
+/** The bundle's contents grouped by contract, one line each: an ERC20 reads
+ *  "1,000 USDT", a single NFT "#3599", several of one contract "4×". They open
+ *  from the Collateral headline (C19), each figure with the Token Bundler
+ *  read's receipt. */
+function bundleBreakdown(assets: PwnBundleAsset[], bundleId: string, atBlock?: number | null): PanelRowBreakdown {
+  const byContract = new Map<string, PwnBundleAsset[]>();
+  for (const a of assets) {
+    const list = byContract.get(a.address) ?? [];
+    list.push(a);
+    byContract.set(a.address, list);
+  }
+  const prov = positionBundleContentsProv(bundleId, atBlock);
+  const lines: { key: string; symbol: string; address: string; value: string; erc20: boolean }[] = [];
+  for (const list of byContract.values()) {
+    const first = list[0];
+    const line = (key: string, value: string, erc20 = false) =>
+      lines.push({ key: `${first.address}-${key}`, symbol: first.symbol, address: first.address, value, erc20 });
+    if (first.category === "ERC20") list.forEach((a, i) => line(String(i), formatCompact(a.amount), true));
+    else if (list.length === 1 && first.amount <= 1)
+      line("0", first.tokenId != null ? `#${shortTokenId(first.tokenId)}` : "1");
+    else line("0", `${list.reduce((n, a) => n + Math.max(1, a.amount), 0)}×`);
+  }
+  return {
+    assets: [...byContract.values()].map((l) => ({ symbol: l[0].symbol, address: l[0].address })),
+    panel: (
+      <span className="flex flex-col gap-1 text-sm font-semibold tabular-nums text-foreground" data-pwn-bundle="">
+        {lines.map((l) => (
+          <span key={l.key} data-bundle-row={l.key}>
+            <Prov info={prov}>
+              <RevealTip tip={l.address}>
+                {l.erc20 ? (
+                  <TokenFigure symbol={l.symbol} address={l.address}>
+                    {l.value}
+                  </TokenFigure>
+                ) : (
+                  <>
+                    {l.symbol} {l.value}
+                  </>
+                )}
+              </RevealTip>
+            </Prov>
+          </span>
+        ))}
+      </span>
+    ),
+  };
 }
 
 /** The closed card's collateral note, under its figure: what the bundle
@@ -389,13 +439,45 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
     {
       id: "rate",
       label: "Rate",
-      tip: "The yearly rate in the loan's terms, read from the PWN contract at creation.",
+      tip: W.rateTip,
       value: (
         <Prov info={positionAprProv(v.version)}>
           <RateText text={aprText(a.apr)} />
         </Prov>
       ),
     },
+  ];
+}
+
+/** The interest and its rate where the loan's cost cannot be worked out: what
+ *  is missing, and the rate its terms state. */
+function unreadCostRows(v: PwnPositionView): PositionPanelRow[] {
+  const accruing = isAccruing(v);
+  const missing = !v.credit
+    ? W.unread.credit
+    : v.credit.decimalsUnread
+      ? W.unread.decimals
+      : v.createdAt == null
+        ? W.unread.createdAt
+        : accruing && v.status === "repaid"
+          ? W.unread.repaidAt
+          : accruing
+            ? W.unread.due
+            : W.unread.terms;
+  return [
+    { id: "interest", label: W.interest, tip: missing, value: null, unavailable: NOT_READ },
+    accruing
+      ? {
+          id: "rate",
+          label: W.rate,
+          tip: W.rateTip,
+          value: (
+            <Prov info={positionAprProv(v.version)}>
+              <RateText text={aprText(v.accruingInterestApr!)} />
+            </Prov>
+          ),
+        }
+      : { id: "rate", label: W.rate, tip: missing, value: null, unavailable: NOT_READ },
   ];
 }
 
@@ -497,13 +579,24 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
     tip,
     value: <span data-prov-exempt="">{text ?? <FigureSlot ch={8} />}</span>,
   });
-  if (from == null) return null;
-  if (state === "repaid")
-    return closedAt != null && due != null
-      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`)
-      : null;
-  if (state === "defaulted")
-    return closedAt != null && due != null ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due)) : null;
+  // A time the row needs and the page did not read: the row says so, and why.
+  const unread = (label: string, missing: string) => ({
+    id: "time",
+    label,
+    tip: missing,
+    value: null,
+    unavailable: NOT_READ,
+  });
+  if (state === "repaid") {
+    if (closedAt == null) return unread(W.ran, W.unread.repaidAt);
+    if (from == null) return unread(W.ran, W.unread.createdAt);
+    return due != null ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`) : null;
+  }
+  if (state === "defaulted") {
+    if (closedAt == null) return unread(W.claimedAfter, W.unread.claimedAt);
+    return due != null ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due)) : null;
+  }
+  if (from == null) return unread(W.openFor, W.unread.createdAt);
   return row(W.openFor, W.openForTip, now == null ? null : days(Math.floor((now - from) / 86400) * 86400));
 }
 
@@ -548,37 +641,76 @@ export function pwnLoanSlots({
       label: W.debt[debt],
       labelTip: W.debtTip[debt],
       tier: "amount",
-      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: "not read" }),
+      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
     },
-    { id: "due", label: "Due", labelTip: DUE_TIP, value: dueFigure(v) },
+    {
+      id: "due",
+      label: "Due",
+      labelTip: DUE_TIP,
+      value:
+        state === "unclaimed" ? (
+          <>
+            {dueFigure(v)}{" "}
+            <span className="block text-xs font-normal text-rb-500">
+              <Prov info={bookPastDueProv()}>{W.pastDue}</Prov>
+            </span>
+          </>
+        ) : (
+          dueFigure(v)
+        ),
+    },
   ];
-  const terms: PositionPanelRow[] = [
-    ...(v.credit
+  const { collateral: c, credit } = v;
+  const bundle: PositionPanelRow[] =
+    v.bundleContents && v.bundleContents.length > 0 && c?.tokenId != null
       ? [
           {
-            id: "principal",
-            label: W.principal,
-            tip: W.principalTip,
-            ...(v.credit.decimalsUnread
-              ? { value: null, unavailable: "not read" }
-              : {
-                  value: (
-                    <CreditFigure
-                      asset={v.credit}
-                      value={v.credit.amount}
-                      prov={positionCreditProv(v.credit.symbol, v.version)}
-                    />
-                  ),
-                }),
+            id: "bundle",
+            label: W.bundle,
+            tip: W.bundleTip,
+            value: null,
+            breakdown: bundleBreakdown(v.bundleContents, c.tokenId, v.createdBlock),
           },
         ]
-      : []),
-    ...(cost ? costRows(v, cost) : []),
+      : [];
+  const principalRead = credit != null && !credit.decimalsUnread;
+  const terms: PositionPanelRow[] = [
+    ...bundle,
+    {
+      id: "principal",
+      label: W.principal,
+      ...(principalRead
+        ? {
+            tip: W.principalTip,
+            value: (
+              <CreditFigure asset={credit} value={credit.amount} prov={positionCreditProv(credit.symbol, v.version)} />
+            ),
+          }
+        : { tip: credit ? W.unread.decimals : W.unread.credit, value: null, unavailable: NOT_READ }),
+    },
+    ...(cost ? costRows(v, cost) : unreadCostRows(v)),
   ];
+  const moved = v.extensionCount ?? 0;
   const dates: PositionPanelRow[] = [
     ...(time ? [time] : []),
     ...(extended && struck != null
-      ? [{ id: "extended-from", label: W.extendedFrom, tip: W.extendedFromTip, value: dueDateText(struck) }]
+      ? [
+          {
+            id: "extended-from",
+            label: W.extendedFrom,
+            tip: W.extendedFromTip,
+            value: (
+              <>
+                {dueDateText(struck)}
+                {moved > 0 && (
+                  <span className="block text-xs font-normal text-rb-500" data-prov-exempt="" data-pwn-extensions="">
+                    {W.extensions(countOf(moved, "extension"))}
+                  </span>
+                )}
+              </>
+            ),
+          },
+        ]
       : []),
   ];
   return {

@@ -10,16 +10,15 @@
 // no position card, the card menu opened from the position heading's share button; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. A PWN loan, whose cards open in place: the Lifetime flows
-// header's chevron after its heading, no ⋮; the first card's chevron in the
-// row's tools, the number in the number column; the opened card's
-// Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab. A Maple account: the event ⋮ in the
+// chevron. An Aave vault holder's page, whose cards open in place: a card's
+// chevron in the row's tools, the number in the number column; the opened
+// card's Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at
+// its row's right end on the Figures tab. Also there: the event ⋮ in the
 // header, a press on it opening the menu and leaving the card closed, T6
 // holding the "?" alone, and the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
 // Aave V3 on Ethereum, SparkLend, Fluid, Ebisu and Asymmetry, whose
-// pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
+// PWN's loans have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -40,7 +39,7 @@
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
 // and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now Maple's and Aave V4's), 5j reads that no
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now a vault holder's and Aave V4's), 5j reads that no
 // phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
@@ -74,10 +73,11 @@ const ASYMMETRY =
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 /** The page's fixture, for its rows' words. It reads nothing at an event's block, so it draws no sheet. */
 const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample";
-/** Their cards open in place: sections 2, 4 and 5e are deleted with the last
- *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
-const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
-const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
+/** Its cards open in place: sections 2, 4, 5d and 5e are deleted with the last page
+ *  whose do. The card is verify-card-tabs.mjs's, which has a sheet. */
+const HOLDER =
+  "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0";
+const HOLDER_EVENT = "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:77";
 /** The page's fixture, an open position whose overview states the drop to liquidation; read by 4i. */
 const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample";
 const FLUID = "/ethereum/fluid/19428";
@@ -262,65 +262,25 @@ if (inPart(TROVE)) {
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. PWN: Lifetime flows and the first card, 1280 ──────────
-if (inPart(PWN)) {
-  const { ctx, page, errors } = await open(1280, PWN);
-  const f1 = page.locator('[data-anatomy="F1"]').first();
-  await f1.waitFor({ timeout: 120000 }).catch(() => {});
-  const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
-  check(
-    "2a. the Lifetime flows chevron follows its heading",
-    flowsGap != null && flowsGap >= 0 && flowsGap <= 8,
-    `${flowsGap}px`,
-  );
-  // The panel's ⋮ held only Inspect provenance and left with it (ui-jobs 625).
-  const flowsHead = await f1
-    .evaluate((row) => ({
-      menu: !!row.querySelector("[data-panel-menu]"),
-      help: !!row.querySelector('[data-anatomy="F16"]'),
-    }))
-    .catch(() => null);
-  check(
-    "2b. the Lifetime flows header draws no ⋮ and no ?",
-    !!flowsHead && !flowsHead.menu && !flowsHead.help,
-    JSON.stringify(flowsHead),
-  );
-  // The bars stand behind the panel's button, collapsed by default. A press
-  // before hydration is lost: each is pressed until what it opens shows.
-  const howTo = page.locator('[data-flow-help="F16"] button').first();
-  const openView = page.locator('[data-flows-view-toggle="compact"]').first();
-  for (let i = 0; i < 10 && !(await howTo.isVisible()); i++) {
-    await openView.click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(500);
-  }
-  const modalSel = '[role="dialog"][aria-label="How to read the bars"]';
-  for (let i = 0; i < 10 && !(await page.locator(modalSel).isVisible()); i++) {
-    await howTo.click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(500);
-  }
-  const modal = await page
-    .locator(modalSel)
-    .waitFor({ state: "visible", timeout: 5000 })
-    .then(() => true)
-    .catch(() => false);
-  const stillOpen = await f1.locator("[data-flows-toggle]").getAttribute("aria-expanded");
-  check(
-    "2c. the bars' ? opens How to read the bars and the panel stays open",
-    modal && stillOpen === "true",
-    stillOpen,
-  );
-  await page.keyboard.press("Escape");
-
-  // A loan's claim draws cells: the repayment before it is the first card with a sheet.
-  const { pill, card } = await firstCard(page, /^Repaid$/);
-  await pill.waitFor({ timeout: 120000 }).catch(() => {});
-  await card.scrollIntoViewIfNeeded();
+// ── 2. A vault holder's card, opened in place, 1280 ──────────
+// 2a, 2b and 2c read the Lifetime flows panel's header, which left with the
+// last position page that drew one.
+if (inPart(HOLDER)) {
+  const { ctx, page, errors } = await open(1280, HOLDER);
+  const row = page.locator(`[data-event-id="${HOLDER_EVENT}"]`).first();
+  const card = row.locator('[data-skel-section="detail-event"]').first();
+  await row
+    .locator("[data-event-number]")
+    .first()
+    .waitFor({ timeout: 120000 })
+    .catch(() => {});
+  await card.scrollIntoViewIfNeeded().catch(() => {});
   const layout = await headerLayout(card).catch(() => null);
   // Repointed (ui-jobs 309 step 11): since ui-jobs 250 the number stands in
   // the row's number column, and every timeline card's ⋮
   // carries "View event page" (the number is plain text).
   check(
-    "2d. the first card: the chevron stands in the header, the number in the number column",
+    "2d. the card: the chevron stands in the header, the number in the number column",
     !!layout &&
       layout.chev &&
       !layout.pillInHead &&
@@ -341,7 +301,7 @@ if (inPart(PWN)) {
     })
     .catch(() => null);
   check(
-    "2e. the first card: the chevron stands in the row's tools, after the ⋮",
+    "2e. the card: the chevron stands in the row's tools, after the ⋮",
     toolsPlace != null && toolsPlace >= 0 && toolsPlace <= 12,
     `${toolsPlace}px`,
   );
@@ -353,7 +313,7 @@ if (inPart(PWN)) {
   await page.waitForTimeout(400);
   const hoverOp = await toolsOpacity(card);
   check(
-    "2f. the first card: the row's ⋮ and chevron are hidden until the row is hovered",
+    "2f. the card: the row's ⋮ and chevron are hidden until the row is hovered",
     restOp === 0 && hoverOp === 1,
     `${restOp} → ${hoverOp}`,
   );
@@ -381,7 +341,7 @@ if (inPart(PWN)) {
     }))
     .catch(() => null);
   check(
-    "2h. the first card: the opened card draws the Explanation | Figures strip, open on Explanation",
+    "2h. the card: the opened card draws the Explanation | Figures strip, open on Explanation",
     JSON.stringify(strip?.tabs) ===
       JSON.stringify([
         ["explanation", "Explanation"],
@@ -406,7 +366,7 @@ if (inPart(PWN)) {
     })
     .catch(() => null);
   check(
-    "2g. the first card: the sheet's breakdown switch stands at the right end of the tab strip",
+    "2g. the card: the sheet's breakdown switch stands at the right end of the tab strip",
     !!switchPlace && switchPlace.rightGap >= 0 && switchPlace.rightGap <= 2,
     JSON.stringify(switchPlace),
   );
@@ -453,9 +413,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. Maple: the event ⋮ in the header ──────────────────────────────
-if (inPart(MAPLE)) {
-  const { ctx, page, errors } = await open(1280, MAPLE);
+// ── 4. A vault holder: the event ⋮ in the header ──────────────────────────────
+if (inPart(HOLDER)) {
+  const { ctx, page, errors } = await open(1280, HOLDER);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -794,9 +754,8 @@ if (inPart(TROVE)) {
 }
 
 // 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
-// the chevron last. Maple's head is words since ui-jobs 367 (a transfer's
-// amount on the spine's flank), so it holds no icon either.
-for (const [name, path, strict] of [["Maple", MAPLE, true]].filter(([, path]) => inPart(path))) {
+// the chevron last.
+for (const [name, path, strict] of [["A vault holder", HOLDER, false]].filter(([, path]) => inPart(path))) {
   const { ctx, page, errors } = await open(1280, path);
   await waitHeads(page);
   const heads = await allHeads(page);
@@ -822,8 +781,8 @@ for (const [name, path, strict] of [["Maple", MAPLE, true]].filter(([, path]) =>
 // 5e. The reveal: a timeline row's tools show while the row is hovered and
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
-if (inPart(MAPLE)) {
-  const { ctx, page, errors } = await open(1280, MAPLE);
+if (inPart(HOLDER)) {
+  const { ctx, page, errors } = await open(1280, HOLDER);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
@@ -1049,6 +1008,7 @@ const SHEET_WORDS_SUBJECTS = [
   },
   {
     name: "PWN",
+    pane: true,
     path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
     id: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
     risk: ["Due date", "Default state"],
