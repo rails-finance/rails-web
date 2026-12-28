@@ -875,6 +875,23 @@ body {
     background-color: var(--spine-ground, var(--background));
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
+  /* The end disc under a closed group that is the list's last row
+     (spine-end-disc.tsx), on the line under the pill. */
+  .group-end {
+    position: relative;
+    height: calc(var(--spine-end-disc) + var(--card-pad));
+    margin-inline: var(--card-pad);
+  }
+  .group-end > .spine-disc {
+    position: absolute;
+    left: var(--spine-node-x);
+    top: 0;
+    width: var(--spine-end-disc);
+    height: var(--spine-end-disc);
+    margin-left: 0.5px;
+    transform: translateX(-50%);
+    background-color: oklch(var(--spine-disc-l) var(--spine-band-c) var(--brand-hue, 0));
+  }
   /* A closed group's lowest event number, in the number column on the
      pill's line (group-frame.tsx). From 640px only: below it the row's
      stamp holds the highest alone. */
@@ -949,7 +966,8 @@ body {
     .spine-end > span {
       left: var(--spine-phone-x);
     }
-    .group-pill-seat > .group-pill {
+    .group-pill-seat > .group-pill,
+    .group-end > .spine-disc {
       left: var(--spine-phone-x);
     }
     /* At the row's right edge, 10px above the node's line, clear of a
@@ -4457,7 +4475,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   grid-row: 1;
 }
 .pane-row > .spine-end > span,
-[data-pane-list] .group-pill-seat > .group-pill {
+[data-pane-list] :is(.group-pill-seat > .group-pill, .group-end > .spine-disc) {
   left: var(--spine-node-x);
 }
 /* A note's node above its row stands on the line, off the list's middle. */

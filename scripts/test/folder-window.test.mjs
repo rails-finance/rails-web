@@ -5,6 +5,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { drawAllMembers, openGroup, restMembers } from "../verify/lib/group-rows.mjs";
+import { drawnRows, exhaustPaging } from "../lib/timeline-draw.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js, css] = await Promise.all([
@@ -29,6 +30,7 @@ async function open({
   count = COUNT,
   sync = false,
   foot = false,
+  loose = false,
   uneven = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
@@ -39,8 +41,8 @@ async function open({
   if (sync)
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
   await page.evaluate(
-    ([n, p, k, f]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f),
-    [count, paged, at, foot],
+    ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
+    [count, paged, at, foot, loose],
   );
   const read = () =>
     page.evaluate(() => {
@@ -679,6 +681,54 @@ test("with the timeline synced, a step up from the history's foot is to the next
   await step(1);
   assert.equal((await until((r) => r.at === 2)).at, 2);
   await ctx.close();
+});
+
+test("the line ends once, at the list's last row", { skip }, async () => {
+  const ends = (page) =>
+    page.evaluate(() => {
+      const drawn = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+      const rows = drawn("[data-row-at]");
+      const [end, disc] = [drawn("[data-spine-end]"), drawn("[data-spine-end-disc]")];
+      const foot = (e) => e.getBoundingClientRect().bottom;
+      return {
+        ends: end.length,
+        discs: disc.length,
+        last: end.length > 0 && rows.every((r) => r.contains(end[0]) || foot(r) <= foot(end[0])),
+      };
+    });
+  const once = { ends: 1, discs: 1, last: true };
+  const foot = await open({ count: 6, foot: true, sync: true });
+  try {
+    await foot.page.waitForSelector("[data-spine-end]");
+    assert.deepEqual(await ends(foot.page), once, "the oldest row a closed group");
+    const group = foot.page.locator("[data-group-frame]").last();
+    assert.ok(await openGroup(foot.page, group));
+    assert.deepEqual(await ends(foot.page), once, "the same group open");
+    await foot.page.evaluate(() => window.t.filter("transfer_out"));
+    await foot.page.waitForFunction(() => !document.querySelector("[data-group-frame]"));
+    // A filtered list ends on the mark for the events it hides.
+    assert.deepEqual(await ends(foot.page), { ...once, discs: 0 }, "the group filtered out");
+  } finally {
+    await foot.ctx.close();
+  }
+  const top = await open({ count: 6, sync: true });
+  try {
+    await top.page.waitForSelector("[data-spine-end]");
+    assert.deepEqual(await ends(top.page), once, "the oldest row an event");
+  } finally {
+    await top.ctx.close();
+  }
+  const long = await open({ count: 160, foot: true, loose: true, sync: true });
+  try {
+    await long.page.waitForSelector("[data-event-id]");
+    const { drawn, loaded } = await drawnRows(long.page);
+    assert.ok(drawn < loaded, "a list drawn in part");
+    assert.equal((await ends(long.page)).ends, 0, "the line runs on past the rows drawn");
+    await exhaustPaging(long.page);
+    assert.deepEqual(await ends(long.page), once, "the same list drawn whole");
+  } finally {
+    await long.ctx.close();
+  }
 });
 
 test("a read given up on fails later: the group still offers it, and asks anew", { skip }, async () => {

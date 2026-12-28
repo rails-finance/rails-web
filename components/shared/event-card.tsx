@@ -51,8 +51,6 @@ import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
-import { usePositionCardIdentity } from "@/components/shared/position-card-edge";
-import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
 import {
@@ -96,7 +94,7 @@ import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind
 import { useHolderFacts } from "@/components/shared/holder-facts";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
-import { SPINE_DISC } from "@/lib/shared/spine-metrics";
+import { SpineEndDisc, useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { TryAgain } from "@/components/shared/try-again";
 
@@ -647,11 +645,8 @@ function EventCardView(props: EventCardProps) {
   const inTimeline = !pageMode && phoneOpen != null && (captionCtx != null || phoneCaption != null);
   // The protocol's disc at the line's oldest end: a timeline
   // row, on a page whose protocol has a brand hue and a mark.
-  const identity = usePositionCardIdentity();
-  const discOf =
-    inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
-      ? identity.protocol.id
-      : null;
+  const endDiscOf = useEndDiscOf();
+  const discOf = inTimeline ? endDiscOf : null;
   // A run that is one row, which nothing opens: its words, and the rate it
   // began and ended at.
   const whole = useContext(WholeRunContext);
@@ -1529,15 +1524,7 @@ function EventCardView(props: EventCardProps) {
               // the row closed the disc stands in a fixed slot below the
               // row's first node, whatever the height of the rows under it;
               // an open body puts it back under the body.
-              <div
-                aria-hidden
-                data-anatomy="L3.5"
-                className={`spine-end spine-end-disc${showDetail ? "" : " spine-end-slot"}`}
-              >
-                <span className="spine-disc" data-spine-node="" data-spine-end="" data-spine-end-disc={discOf}>
-                  <ProtocolGlyph id={discOf} style={{ width: SPINE_DISC, height: SPINE_DISC }} />
-                </span>
-              </div>
+              <SpineEndDisc of={discOf} className={`spine-end spine-end-disc${showDetail ? "" : " spine-end-slot"}`} />
             )}
             {/* The row's stamp, before the ⋮: the event's number (or the
                 boundary's count), its date and time, or its transaction.

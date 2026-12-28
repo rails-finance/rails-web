@@ -18,6 +18,7 @@ import { GroupHideContext } from "@/components/shared/event-card-menu";
 import { useRowColumns } from "@/components/shared/event-number-pill";
 import { useEventPane } from "@/components/shared/event-pane";
 import { GROUP_LIST_EVENT, registerGroupList } from "@/components/shared/group-list";
+import { SpineEndDisc, useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -378,8 +379,12 @@ export function GroupFrame({
   membersId,
   range,
   canClose = true,
+  isLast = false,
 }: {
   open: boolean;
+  /** The list's last row. On a timeline that ends on the protocol's disc a
+   *  closed group draws it under the pill; open, its last member does. */
+  isLast?: boolean;
   /** False where the timeline holds the group open (a permalink into it, a
    *  date filter splitting it, newer than the cut): no control closes it. */
   canClose?: boolean;
@@ -411,6 +416,8 @@ export function GroupFrame({
     return () => frame.removeEventListener("group-open", onOpen);
   }, []);
   const whole = useContext(WholeRunContext);
+  const discOf = useEndDiscOf();
+  const disc = isLast && discOf && <SpineEndDisc of={discOf} className="group-end" />;
   const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
   const words = groupMenuWords(rows, groupRangeText(ends));
   const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);
@@ -426,6 +433,7 @@ export function GroupFrame({
     return (
       <div ref={frameRef} data-group-frame="whole" className="group-frame relative rounded-xl">
         {closed}
+        {disc}
       </div>
     );
   const pill = (state: boolean) => (
@@ -484,7 +492,10 @@ export function GroupFrame({
         // The dotted stretch below the group's node runs on through the
         // frame's foot to the next row's node (spine-line.tsx), the pill on
         // it.
-        head(false)
+        <>
+          {head(false)}
+          {disc}
+        </>
       )}
     </div>
   );

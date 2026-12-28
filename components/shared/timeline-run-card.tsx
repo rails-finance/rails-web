@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 import { Calculator } from "lucide-react";
 
 import { EventCard, groupCardKey } from "@/components/shared/event-card";
+import { useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { GroupEnds } from "@/components/shared/group-ends";
 import { useGroupLate } from "@/components/shared/group-list";
 import { GROUP_SHEET_MOST, type GroupEnd } from "@/lib/shared/group-ends";
@@ -450,6 +451,7 @@ export function TimelineRunCard({
    *  line runs dotted below it where the members were not the owner's
    *  actions (mobile decision 18). */
   const actedByOwner = byOwner ?? !(adverse || spineIcon === "external");
+  const endDiscOf = useEndDiscOf();
   const legsColumn: SpineColumnProps = {
     ...(adverse
       ? {
@@ -467,7 +469,9 @@ export function TimelineRunCard({
             // is never empty (a run of batch rate changes draws their ⊜).
             { icon: spineIcon === "warning" ? ("none" as const) : spineIcon }),
     dotted: !actedByOwner,
-    isLast: !!isLast,
+    // Open, the last member ends the line; closed, the disc under the group
+    // does where the timeline has one.
+    isLast: !!isLast && !open && endDiscOf == null,
   };
   // T1's word: the shape a served folder names, else the kind ("Redemptions",
   // "Transfers"), in the run's tone.
@@ -806,6 +810,7 @@ export function TimelineRunCard({
       hide={hide}
       membersId={membersId}
       range={numberRange}
+      isLast={isLast}
       closed={
         <EventCard
           avatar={null}

@@ -2738,7 +2738,7 @@ function ChainTruthTimelineBody({
   const renderEventRow = (
     event: BaseActivityEvent,
     flatIdx: number,
-    opts?: {
+    opts: {
       inRun?: boolean;
       /** A member fetched out of a served folder is not in `displayedEvents`,
        *  so the hook has no number for it — the folder's own `ordinalFirst +
@@ -2748,22 +2748,23 @@ function ChainTruthTimelineBody({
       /** A folder member's own date prefix, since `datePrefixAt` indexes the
        *  flat displayed list and a member is not in it. */
       datePrefix?: string | null;
-      isLastMember?: boolean;
+      /** The line ends at this card (`endsLine`). */
+      isLast: boolean;
       /** The last event of its day: the card carries the day's mark. */
       mark?: boolean;
     },
   ) => (
     <EventDateContext.Provider
       key={event.id}
-      value={opts?.datePrefix !== undefined ? opts.datePrefix : datePrefixAt(flatIdx)}
+      value={opts.datePrefix !== undefined ? opts.datePrefix : datePrefixAt(flatIdx)}
     >
-      <EventDayMarkContext.Provider value={opts?.mark ? markFor(event.timestamp, event.id) : null}>
+      <EventDayMarkContext.Provider value={opts.mark ? markFor(event.timestamp, event.id) : null}>
         <EventShareProvider href={shareHrefFor(event.id)}>
           <EventCaptionContext.Provider
             value={{
               kind: event.actionLabel,
               ts: event.timestamp,
-              n: opts?.eventNumber ?? shownNumber(event),
+              n: opts.eventNumber ?? shownNumber(event),
             }}
           >
             {/* The scroll/highlight target for a `?at=` landing (and, in pinned
@@ -2776,7 +2777,7 @@ function ChainTruthTimelineBody({
             member of an expanded run re-provides null, so the run's folder
             node above it keeps the one dot. */}
             <SpineTipContext.Provider
-              value={!closed && !opts?.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
+              value={!closed && !opts.inRun && !liveHoldsTip && event.id === tipEventId ? tipSide : null}
             >
               <div
                 id={`event-${event.id}`}
@@ -2788,14 +2789,9 @@ function ChainTruthTimelineBody({
               >
                 <UnreadTokensProvider tokens={event.decimalsUnread}>
                   {renderCard(event, {
-                    eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
+                    eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
                     // Line ends only — the dot is the tip's (see `tipEventId`).
-                    // Inside an expanded run the LAST member still owns the spine
-                    // terminus so the dotted segment ends where the timeline does.
-                    isLast:
-                      opts?.isLastMember !== undefined
-                        ? opts.isLastMember
-                        : flatIdx === events.length - 1 && !bottomTerminusTaken,
+                    isLast: opts.isLast,
                   })}
                 </UnreadTokensProvider>
               </div>
@@ -2811,6 +2807,9 @@ function ChainTruthTimelineBody({
       (n, r) => n + (r.kind === "event" ? 1 : r.kind === "run" ? r.events.length : (r.matched ?? r.folder.count)),
       0,
     );
+  /** Whether the line ends at row `rowIdx`: the last of `rows`, with nothing
+   *  drawn under it. The place in `events` does not say: it holds no group. */
+  const endsLine = (rowIdx: number) => folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken;
   /** A row for `NearRows`: what stands round it, its words, and how it draws. */
   const nearRow = (rowIdx: number): NearRow => {
     const row = windowed[rowIdx];
@@ -2846,6 +2845,7 @@ function ChainTruthTimelineBody({
         const marked = opensDay(rowIdx);
         return row.kind === "event" ? (
           renderEventRow(row.event, row.flatIdx, {
+            isLast: endsLine(rowIdx),
             mark: marked,
             // Measured against the row drawn above. A folder or a
             // run above spans a range of days, so the row under
@@ -2892,13 +2892,9 @@ function ChainTruthTimelineBody({
                   tl.visibleVersionKeys.size === tl.versionOptions.length &&
                   tl.visiblePlaceKeys.size === tl.placeOptions.length
                 }
-                // A served folder has no run around it to scope its
-                // spine terminus to, so its place in the displayed list
-                // is the whole answer — suppressed where the boundary
-                // now sits below it.
                 matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
                 given={row.members}
-                isLast={folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken}
+                isLast={endsLine(rowIdx)}
                 renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
                   renderEventRow(event, row.flatIdx, {
                     inRun: true,
@@ -2908,7 +2904,7 @@ function ChainTruthTimelineBody({
                     // are not in it. The first member carries the date.
                     datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
                     mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
-                    isLastMember: isLastMember && folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken,
+                    isLast: isLastMember && endsLine(rowIdx),
                   })
                 }
               />
@@ -2925,7 +2921,7 @@ function ChainTruthTimelineBody({
               {wrapRunRow(
                 row,
                 row.spec.render(row.events, {
-                  isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
+                  isLast: endsLine(rowIdx),
                   children: row.events.map((e, k) => (
                     <MemberRow
                       key={e.id}
@@ -2935,6 +2931,8 @@ function ChainTruthTimelineBody({
                       draw={() =>
                         renderEventRow(e, row.flatIdx + k, {
                           inRun: true,
+                          // Open, the last member ends the line.
+                          isLast: k === row.events.length - 1 && endsLine(rowIdx),
                           mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
                         })
                       }
