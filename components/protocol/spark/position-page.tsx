@@ -51,6 +51,8 @@ export interface SparkPositionPageProps extends LendingPageServed, CardWaits {
   flowsRead: FlowsRead;
   readFlowsAgain: () => void;
   levels: FlowsLevelsAsk;
+  /** The live read of the account is still out. */
+  liveOut: boolean;
 }
 
 export function SparkPositionPage({
@@ -72,6 +74,7 @@ export function SparkPositionPage({
   flowsRead,
   readFlowsAgain,
   levels,
+  liveOut,
   ...page
 }: SparkPositionPageProps) {
   const fixture = usePageFixture();
@@ -111,13 +114,16 @@ export function SparkPositionPage({
                 heldDebts,
               ),
               // The Explanation names what only the events state, at the prices
-              // the flows read gives them.
+              // the flows read gives them. Where the page does not hold them all it
+              // keeps its "More", which reads them.
               standing:
                 history && history.read !== "done"
                   ? { read: history.read, ask: history.retry }
                   : flowsRead === "reading"
                     ? { read: "reading", ask: readFlowsAgain }
                     : undefined,
+              inText: "flows",
+              liveOut,
               learnMore: sparkEconomicsContent(tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

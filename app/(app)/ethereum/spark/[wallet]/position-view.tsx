@@ -656,6 +656,7 @@ export default function SparkPositionDetail({
         flowsRead={peakFlows.read}
         readFlowsAgain={readFlowsAgain}
         levels={levels}
+        liveOut={!chainSettled}
         tl={tl}
         closed={closed}
         notes={notes}

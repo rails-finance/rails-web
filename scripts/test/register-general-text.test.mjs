@@ -29,3 +29,8 @@ test("a Learn more and a receipt keep their own words", () => {
     const prov = { summary: "Each event is valued at the price of its block." };`;
   assert.deepEqual(generalSentences(src), []);
 });
+
+test("a label with this position's figure is not a sentence about every position", () => {
+  assert.deepEqual(found("<li>Redemptions: {n} at the time, {m} at the latest block&apos;s price.</li>"), []);
+  assert.equal(found("<li>Redemptions take collateral worth {n} from the riskiest loans first.</li>").length, 1);
+});

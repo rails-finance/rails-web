@@ -122,6 +122,7 @@ export function liquityForkRedemptionOutcome(
             at the latest block&apos;s price
           </>
         )}
+        .
       </span>
     </li>
   );
