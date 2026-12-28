@@ -13,6 +13,8 @@ export const MAPLE_FIRST_VIEW = {
   earnedTip:
     "What each pool's claim and everything taken out come to, less everything put in. Shares received by transfer count at the pool's rate when they arrived.",
   /** Where the page holds the whole history and it does not state the figure. */
+  earnedUnreadTip:
+    "The value of a share transfer in this position was not read, so there is no figure for what it earned.",
   earnedUnrecorded: "not recorded",
   earnedUnrecordedTip:
     "The deposits, withdrawals and transfers recorded do not account for what this wallet's shares are worth, so there is no figure for what it earned.",

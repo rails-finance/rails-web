@@ -44,7 +44,12 @@ import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { MaplePositionExplanation } from "@/components/protocol/maple/maple-position-explanation";
-import { computeMapleCardCaptions, mapleFlowSummaries, mapleLifetimeWithOpening } from "@/lib/maple/economics";
+import {
+  computeMapleCardCaptions,
+  mapleFlowSummaries,
+  mapleLifetimeWithOpening,
+  mapleTransfersUnread,
+} from "@/lib/maple/economics";
 import { useMapleFlows } from "@/hooks/useMapleFlows";
 import type { MapleLive } from "@/lib/maple/flows";
 import {
@@ -570,6 +575,7 @@ export default function MaplePositionView({
             v={view}
             flows={poolFlows}
             flowsRead={lifetimeFiguresKnown(historyWindow)}
+            transfersUnread={mapleTransfersUnread(view, lifetimeEvents, precomputedLifetime)}
             since={since}
             lives={lives}
             now={mountedNow}
