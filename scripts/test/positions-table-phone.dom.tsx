@@ -215,7 +215,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     status,
     collateralType: "wstETH",
     formerHold: { ...moved, movedTo },
-    collateral: { symbol: "wstETH", amount: AMOUNT, peakAmount: AMOUNT },
+    collateral: { symbol: "wstETH", amount: AMOUNT, peakAmount: AMOUNT, livePriceUsd: 4_000, livePriceAt: at },
     debt: { current: AMOUNT, peak: AMOUNT },
     metrics: { interestRate: 12.55 },
     activity: { lastActivityAt: at, transactionCount: "13579", redemptionCount: 1_234 },

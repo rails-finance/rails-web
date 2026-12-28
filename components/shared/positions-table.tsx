@@ -11,8 +11,8 @@
 // answer.
 //
 // A row states what the index stores: whose position it is, its two sides, its
-// status and when it last moved. Dollars are a stored value marked ≈, never a
-// live read (rails-ops decisions/0041). An ended position shows its peaks,
+// status and when it last moved. Dollars are a stored value, or an amount at a
+// price the server keeps, marked ≈ (rails-ops decisions/0041). An ended position shows its peaks,
 // named beside the amount and with no dollars (rails-ops
 // standards/lexicon.md, "Number abbreviations").
 //
@@ -68,6 +68,9 @@ export interface PositionsTableSide<T> {
     of: (row: T) => number | null | undefined;
     title: string | ((row: T) => string);
     missing: string | ((row: T) => string);
+    /** Whether the row's answer carries the figure at all; where it does not,
+     *  the side draws no dollars. Left out, every row's does. */
+    carried?: (row: T) => boolean;
   }>;
   /** What an ended position held at its height, under the side's peak name; null
    *  where the row does not record it. */
@@ -207,7 +210,8 @@ function SideCells<T>({
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
-  const valued = featureOn(side.value);
+  const stated = featureOn(side.value);
+  const valued = stated?.carried?.(row) === false ? undefined : stated;
   const lone = col === "supplied" ? alone : null;
   const held = lone ? [lone.held] : heldOn(side, row, ended);
   const label = (ended && peak?.label) || side.label;

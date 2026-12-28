@@ -14,7 +14,8 @@ import { namesNoHolder } from "./search";
 const { fetchPage, count } = ownerSearchFetch({
   param: "ownerAddress",
   toParams: (filters: LiquityV2ListFilters, page: number) => liquityV2FiltersToFetchParams(filters, page),
-  fetch: fetchTroves,
+  // The rows show the collateral in dollars at the branch's price.
+  fetch: (params) => fetchTroves({ ...params, livePrice: true }),
   read: (r): { data: TroveSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),
 });
 
