@@ -30,10 +30,10 @@ import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ExplorerChooser, PANEL_HEADING } from "@/components/nav/explorer-chooser";
-import Link from "next/link";
 import { House } from "lucide-react";
 import { FrontDoorSearch, OPEN_SEARCH_EVENT, TOGGLE_SEARCH_EVENT } from "@/components/shared/front-door-search";
 import { BrandClose } from "@/components/nav/brand-toggle";
+import { ListLink } from "@/components/shared/list-link";
 
 /** The chooser's focus target (ui-jobs 1040, one list): the current page's
  *  explorer row, else the first row. */
@@ -243,7 +243,7 @@ export function WalletPanel() {
           style={{ paddingTop: launcherTop, paddingLeft: launcherLeft }}
         >
           <BrandClose />
-          <Link
+          <ListLink
             href="/"
             onClick={close}
             className={`flex h-[38px] items-center gap-2 rounded-lg px-2.5 text-sm text-rb-600 transition-colors hover:text-foreground focus-ring dark:text-rb-300 ${CHROME_HOVER}`}
@@ -251,7 +251,7 @@ export function WalletPanel() {
           >
             <House className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             Home
-          </Link>
+          </ListLink>
         </div>
         {/* Pinned at the top: the search under its heading, the field with no
             placeholder (ui-jobs 514). */}
@@ -276,16 +276,20 @@ export function WalletPanel() {
           data-wallet-panel-legal=""
         >
           <span>© {new Date().getUTCFullYear()} Rails</span>
-          <Link
+          <ListLink
             href="/privacy"
             onClick={close}
             className="rounded-sm transition-colors hover:text-foreground focus-ring"
           >
             Privacy Policy
-          </Link>
-          <Link href="/terms" onClick={close} className="rounded-sm transition-colors hover:text-foreground focus-ring">
+          </ListLink>
+          <ListLink
+            href="/terms"
+            onClick={close}
+            className="rounded-sm transition-colors hover:text-foreground focus-ring"
+          >
             Terms of Service
-          </Link>
+          </ListLink>
         </div>
       </div>
     </div>,

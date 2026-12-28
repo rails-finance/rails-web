@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { LwNotice } from "@/components/shared/lw-attribution";
 import {
   Activity,
@@ -19,6 +18,7 @@ import { DonateModal } from "@/components/site/DonateModal";
 import { LiquityModal } from "@/components/site/LiquityModal";
 import { useIsHome } from "@/hooks/useIsHome";
 import { RailsGlyph } from "@/components/nav/rails-glyph";
+import { ListLink } from "@/components/shared/list-link";
 
 export function SiteFooter() {
   const home = useIsHome();
@@ -103,68 +103,71 @@ export function SiteFooter() {
               <h4 className="text-sm font-semibold text-foreground mb-3">Learn about Rails</h4>
               <ul className="space-y-2">
                 <li>
-                  <Link href="/" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink href="/" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
                     <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Home</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link
+                  <ListLink
                     href="/start"
                     className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}
                     data-footer-start=""
                   >
                     <Signpost className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Start here</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link href="/about" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink href="/about" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
                     <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>About</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link
+                  <ListLink
                     href="/coverage/ethereum"
                     className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}
                   >
                     <LayoutGrid className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Coverage</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link
+                  <ListLink
                     href="/about/architecture"
                     className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}
                   >
                     <DraftingCompass className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Architecture</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link href="/about/provenance" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink
+                    href="/about/provenance"
+                    className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}
+                  >
                     <ReceiptText className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Receipts</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link href="/vaults" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink href="/vaults" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
                     <Vault className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Vaults</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link href="/pulse" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink href="/pulse" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
                     <Activity className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Pulse</span>
-                  </Link>
+                  </ListLink>
                 </li>
                 <li>
-                  <Link href="/blog" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
+                  <ListLink href="/blog" className={`flex items-center gap-2 text-sm duration-150 ${NAV_LINK}`}>
                     <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Blog</span>
-                  </Link>
+                  </ListLink>
                 </li>
               </ul>
             </div>
@@ -199,18 +202,18 @@ export function SiteFooter() {
               <div className="flex flex-col md:flex-row items-center gap-4 mb-4 md:mb-0">
                 <p className="text-rb-500 text-xs">© {new Date().getUTCFullYear()} Rails</p>
                 <div className="flex gap-4">
-                  <Link
+                  <ListLink
                     href="/privacy"
                     className="text-rb-500 hover:text-blue-600 dark:hover:text-[var(--text-link)] text-xs transition-colors duration-150"
                   >
                     Privacy Policy
-                  </Link>
-                  <Link
+                  </ListLink>
+                  <ListLink
                     href="/terms"
                     className="text-rb-500 hover:text-blue-600 dark:hover:text-[var(--text-link)] text-xs transition-colors duration-150"
                   >
                     Terms of Service
-                  </Link>
+                  </ListLink>
                 </div>
               </div>
               <div className="flex items-center gap-3">

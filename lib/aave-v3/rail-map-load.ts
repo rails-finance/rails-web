@@ -68,11 +68,10 @@ export async function readAaveFamilyRail(
   try {
     const hop = await boxHop();
     if (!hop) return null;
-    const res = await fetch(`${hop.baseUrl}/api/${route}/rail/${address}?${query}`, {
-      ...railFetchCache(use),
-      headers: hop.headers,
-      signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
-    });
+    const res = await fetch(
+      `${hop.baseUrl}/api/${route}/rail/${address}?${query}`,
+      railFetchCache(use, hop.headers, SSR_FETCH_TIMEOUT_MS),
+    );
     if (res.status === 404) return { answer: AAVE_RAIL_UNSERVED, tokens: {} };
     if (!res.ok) return null;
     return await withTokens(aaveRailAnswer(await res.json(), dep));

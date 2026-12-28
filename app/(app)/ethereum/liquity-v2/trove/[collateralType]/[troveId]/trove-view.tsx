@@ -951,7 +951,6 @@ export default function TroveView({
           />
         ) : undefined
       }
-      fullScreen
       redemptions={
         flowReplayed && (savedPace || (paceSource && !fixture))
           ? {

@@ -11,7 +11,7 @@
 //   total is within n − 1 raw units of what the n events collected (proposal §3);
 // - an "unknown" event's collect entry is its principal alone, so the page's
 //   collected figures are short by those fees and say how many events;
-// - pending or failed, the answer holds no history, and no total is drawn.
+// - pending, failed or unread, the answer holds no history, and no total is drawn.
 //
 // Pure, with type imports only: scripts/test/uniswap-v4-history.test.mjs reads it.
 
@@ -41,6 +41,7 @@ export interface V4EventRow {
 export type V4HistoryState =
   | { kind: "failed"; attempts: number; error: string | null }
   | { kind: "pending"; events: number }
+  | { kind: "unread" }
   | { kind: "read"; events: V4EventRow[]; feesUnknown: number; hookDelta: boolean };
 
 export const v4EventKey = (block: number, v: Pick<V4Receipt, "txIndex" | "logIndex">): string =>
@@ -97,6 +98,8 @@ export function v4Events(h: NonNullable<UniPositionRead["history"]>): V4EventRow
 export function v4HistoryState(r: UniPositionRead): V4HistoryState | null {
   if (r.version !== "v4") return null;
   if (r.historyFailed) return { kind: "failed", attempts: r.historyFailed.attempts, error: r.historyFailed.error };
+  // With the newest events not read, none is being read either, and those before them stand in `archivedHistory`.
+  if (r.tail && !r.history) return r.archivedHistory ? null : { kind: "unread" };
   if (r.historyPending && r.historyPending > 0) return { kind: "pending", events: r.historyPending };
   if (!r.history) return null;
   const events = v4Events(r.history);

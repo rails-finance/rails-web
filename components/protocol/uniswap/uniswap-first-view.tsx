@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { Tipped } from "@/components/shared/first-view/first-view";
 import {
   NOT_READ,
   type FirstViewFigure,
@@ -23,8 +24,8 @@ import { formatDate } from "@/lib/date";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { marketPair, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import type { UniEvent } from "@/lib/uniswap/position-events";
-import { uniTotals } from "@/lib/uniswap/position-events";
+import type { UniHistory } from "@/lib/uniswap/position-events";
+import { TAIL_TOTALS, uniTotals } from "@/lib/uniswap/position-events";
 import { cardProv, lineProv, uniTotalProv, type UniReceiptContext } from "@/lib/uniswap/provenance";
 import {
   CARD_WORDS,
@@ -51,12 +52,11 @@ const ABOVE: readonly RowKey[] = ["earned", "against", "withEarned", "deposits",
 
 export function UniswapFirstView({
   c,
-  events,
+  history: { events, tail, through },
   menu,
 }: {
   c: UniReceiptContext;
-  /** Oldest first. */
-  events: readonly UniEvent[];
+  history: UniHistory;
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
 }) {
@@ -126,15 +126,40 @@ export function UniswapFirstView({
     };
   };
 
+  /** The first of the two totals says where both end. */
+  const ending = (h: FirstViewHeadline): FirstViewHeadline =>
+    through
+      ? {
+          ...h,
+          below: (
+            <>
+              <span className="block">{h.below}</span>
+              <span className="block" data-uniswap-tail-unread="">
+                <Tipped tip={TAIL_TOTALS} label={through}>
+                  {through}
+                </Tipped>
+              </span>
+            </>
+          ),
+        }
+      : h;
+
   const s = shown(p);
   const first = events[0];
   const last = events[events.length - 1];
   const where = `${versionLabel(p.version, p.protocol)}'s ${market} pool`;
   const fee = p.dynamicFee ? "whose fee is set by its hook" : `with the ${feeLabel(p)} fee`;
+  // A closed position says it at its totals.
+  const tailSaid = tail && <span data-uniswap-tail-unread=""> {tail}</span>;
+  const hookSaid = events.some((e) => e.v4?.v4.hookDelta) && (
+    <span data-v4-history-note="hook"> {V4_HISTORY.hookTotals}</span>
+  );
   const summary = closed ? (
     <>
-      This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}, and its last
-      event was on {formatDate(last.time)}.{p.uncollected > 0 && <> Some fees are still to collect.</>}
+      This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}
+      {!tail && <>, and its last event was on {formatDate(last.time)}</>}.
+      {p.uncollected > 0 && <> Some fees are still to collect.</>}
+      {hookSaid}
     </>
   ) : (
     <>
@@ -144,6 +169,8 @@ export function UniswapFirstView({
         : p.inRange
           ? "The pool's price is inside its range, so it earns a share of the swap fees."
           : `The pool's price is ${s.side} its range, so it holds only ${p.holds.base === 0 ? Q : B} and earns no fees until the price comes back.`}
+      {hookSaid}
+      {tailSaid}
     </>
   );
   const held = (t: "base" | "quote"): FirstViewFigure => ({
@@ -191,7 +218,7 @@ export function UniswapFirstView({
           label: "Status",
           tip: CARD_WORDS.closedTip,
           word: CARD_WORDS.closed,
-          date: <>Last event {formatDate(last.time)}</>,
+          date: tail ? null : <>Last event {formatDate(last.time)}</>,
           tone: "muted",
         }
       : null,
@@ -221,7 +248,7 @@ export function UniswapFirstView({
         },
     headlines: closed
       ? [
-          total("taken-out", "Taken out", totals.out, "The tokens withdrawn and the fees collected"),
+          ending(total("taken-out", "Taken out", totals.out, "The tokens withdrawn and the fees collected")),
           total("put-in", "Put in", totals.added, "The tokens put into the position's liquidity"),
         ]
       : [

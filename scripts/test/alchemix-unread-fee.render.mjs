@@ -108,6 +108,16 @@ const redemptionCtx = {
 };
 const redemption = (protocolFeeBps, collateralTakenRaw) =>
   clauses(redemptionCtx, { protocolFeeBps, collateralTakenRaw });
+/** The redemption's sentences one by one, over what its readings say. */
+const redemptionLines = (cleared, collateralTakenRaw, swept = "true") =>
+  alchemixEventClauses(
+    { ...redemptionCtx, raw: { ...redemptionCtx.raw, swept }, debtClearedFromReadings: cleared },
+    [],
+    undefined,
+    { mytSymbol: "mixUSDC", protocolFeeBps: 25, collateralTakenRaw },
+  ).map((c) => words(h("p", null, c.node)));
+const unstated = (reason) => ({ status: "unavailable", amountRaw: null, fromBlock: null, atBlock: null, reason });
+const clearedHere = (amountRaw) => ({ ...redemptionCtx.debtClearedFromReadings, amountRaw });
 const receipt = (what, raw) => {
   const { summary, formula, scaling, verify } = resolvedAtCaptureProv(what, "mixUSDC", raw, {
     chainId: 1,
@@ -131,5 +141,15 @@ process.stdout.write(
     repay: { read: repay("2500000000000000"), zero: repay("0"), unread: repay(null) },
     redemption: three((bps) => redemption(bps, "1900000000000000000")),
     redemptionUntaken: three((bps) => redemption(bps, null)),
+    redemptionLines: {
+      taken: redemptionLines(clearedHere("2000000000000000000"), "1900000000000000000"),
+      untaken: redemptionLines(clearedHere("2000000000000000000"), null),
+      none: redemptionLines(clearedHere("0"), "0"),
+      step: redemptionLines(unstated("step-between-readings"), null),
+      noPrior: redemptionLines(unstated("no-prior-reading"), null),
+      noReading: redemptionLines(unstated("no-reading-at-block"), null),
+      absent: redemptionLines(undefined, null),
+      unswept: redemptionLines(unstated("no-reading-at-block"), null, "false"),
+    },
   }),
 );

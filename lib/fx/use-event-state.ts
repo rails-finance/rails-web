@@ -58,10 +58,6 @@ function load(url: string): Promise<FxEventState | null> {
 export const isFxEventStateHeld = (ctx: FxContext, blockNumber: number, txHash: string): boolean =>
   answered.has(fxEventStateUrl(ctx, blockNumber, txHash) ?? "");
 
-function useStateAt(url: string | null): FxEventState | null {
-  return useStateAtRead(url).value;
-}
-
 /** The read and whether it has answered (a miss answers null). */
 function useStateAtRead(url: string | null): { value: FxEventState | null; settled: boolean } {
   const fixture = useFxFixtureReads();
@@ -100,13 +96,8 @@ export function fxEventStateUrl(ctx: FxContext, blockNumber?: number, txHash?: s
   return `/api/chain/fx/event-state?${q.toString()}`;
 }
 
-/** One row's before/after read; null while loading or after a miss, and the
- *  card then draws what the event states. */
-export function useFxEventState(ctx: FxContext, blockNumber?: number, txHash?: string): FxEventState | null {
-  return useStateAt(fxEventStateUrl(ctx, blockNumber, txHash));
-}
-
-/** The same read, with whether it has answered. */
+/** One row's before/after read, with whether it has answered; null while
+ *  loading or after a miss, and the card then draws what the event states. */
 export function useFxEventStateRead(
   ctx: FxContext,
   blockNumber?: number,

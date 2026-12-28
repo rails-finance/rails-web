@@ -9,7 +9,7 @@
 // over eighteen vaults) that a reader chooses to open, and a surface a reader
 // chooses is a surface a reader can link to. On the listing's own path it cost
 // a second of every page-load for a panel most readers never opened; here it
-// costs it only when it is asked for, and the loader's five-minute cache means
+// costs it only when it is asked for, and the loader's ten-minute cache means
 // a second reader in that window pays nothing.
 //
 // THE READ STATES ITS OWN BLOCK, so the rail draws no recency stamp: the
@@ -63,7 +63,7 @@ async function loadCensus(): Promise<VaultCensusRow[]> {
 
 export default async function EthereumVaultRosterPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const initialSearch = toURLSearchParams(await searchParams).toString();
-  // The loader is `unstable_cache`d for five minutes and returns a read that
+  // The loader is `unstable_cache`d for ten minutes and returns a read that
   // failed as stale rather than caching the failure; the view states which of
   // those it is holding.
   const data = await loadAaveEthereumVaultDirectory();

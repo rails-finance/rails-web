@@ -64,8 +64,34 @@ test("the receipt behind a figure not read says it was not read, with no figure 
 
 test("a redemption's words claim no fee only where the rate was read as zero", () => {
   for (const { read, zero, unread } of [shown.redemption, shown.redemptionUntaken]) {
-    assert.match(read, /redemption fee\.$/);
+    assert.match(read, /redemption fee\. The whole market:/);
     assert.doesNotMatch(zero, /redemption fee/);
-    assert.match(unread, /redemption fee, whose rate was not read\.$/);
+    assert.match(unread, /redemption fee, whose rate was not read\. The whole market:/);
   }
+});
+
+test("a redemption says what this position lost before the market's total, each under its label", () => {
+  const { taken, untaken, none, step, noPrior, noReading, absent, unswept } = shown.redemptionLines;
+  const market = "The whole market: the redemption cleared 5.00 alETH of debt across every open position at once.";
+  for (const lines of Object.values(shown.redemptionLines)) {
+    // The first line is the card's teaser and the page's title: no amount.
+    assert.match(lines[0], /^The market's Transmuter redeemed alETH when a staker claimed a matured deposit;/);
+    assert.equal(lines.at(-1), market);
+  }
+  assert.equal(
+    taken[1],
+    "This position: the redemption cleared 2.00 alETH of its earmarked debt and took 1.90 mixUSDC of its collateral, measured from its readings either side.",
+  );
+  assert.match(untaken[1], /^This position: the redemption cleared 2\.00 alETH of its earmarked debt,/);
+  assert.match(none[1], /^This position: the redemption cleared none of its debt and took none of its collateral\./);
+  // A part that cannot be stated gives the reason and no figure.
+  const unknown = "This position: the debt and collateral the redemption took";
+  for (const [lines, reason] of [
+    [step, "are not known, because something else changed the position between its two readings."],
+    [noPrior, "are not known, because it has no reading before the redemption."],
+    [noReading, "were not read."],
+    [absent, "were not read."],
+    [unswept, "were not read: the contract has not been read past this block yet."],
+  ])
+    assert.deepEqual(lines.slice(1, -1), [`${unknown} ${reason}`]);
 });

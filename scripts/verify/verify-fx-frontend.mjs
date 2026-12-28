@@ -350,7 +350,7 @@ sound("249", p249);
 check("249: the run row says what it holds", /6 tick rebalances/.test(p249.closed));
 // Each member's Explanation states this position's own change.
 const own249 =
-  p249.text.match(/This position’s debt went from [\d,.]+ to [\d,.]+ fxUSD and its collateral from/g) ?? [];
+  p249.text.match(/This position: its debt fell by [\d,.]+ fxUSD to [\d,.]+, and its collateral by/g) ?? [];
 checkRows(
   p249,
   "249: rebalance rows state this position's change",
@@ -359,8 +359,8 @@ checkRows(
 );
 checkRows(
   p249,
-  "249: the first hit's prose states 3,955.557 → 2,873.818 fxUSD and 90.4% → 88.0%",
-  /debt went\s+from 3,955\.557 to 2,873\.818 fxUSD[\s\S]{0,120}90\.4% to 88\.0%/.test(p249.text),
+  "249: the first hit's prose states a fall to 2,873.818 fxUSD and 90.4% → 88.0%",
+  /debt fell by 1,081\.7\d* fxUSD to 2,873\.818[\s\S]{0,120}90\.4% to 88\.0%/.test(p249.text),
 );
 {
   const falls = fallsAgree(p249.overview, terms);
@@ -468,10 +468,10 @@ checkRows(
   p154,
   "154: the 19 Mar 2025 pool-wide liquidation wrote off 287.882 fxUSD",
   /Debt written off/i.test(p154.text) &&
-    /ran a liquidation of the wstETH pool from its top tick down, including tick #\d+ where this position’s shares sat/.test(
+    /The whole pool: a keeper \([^)]*\) liquidated from the top tick down, including tick #\d+, where this position’s shares sat/.test(
       p154.text,
     ) &&
-    /debt went from 287\.882 to 0 fxUSD/.test(p154.text),
+    /This position: its debt fell by 287\.882 fxUSD to 0/.test(p154.text),
 );
 check(
   "154: counted among its liquidations; the call that took nothing is not",
@@ -481,7 +481,7 @@ checkRows(
   p154,
   "154 r3: the pool-wide row says the debt was written off onto the debt index",
   /debt written off/i.test(p154.text) &&
-    /Its keeper repaid 0\.028 fxUSD across the whole pool, and this position’s debt fell by 287\.882 fxUSD[\s\S]{0,160}through its debt index/.test(
+    /that repaid 0\.028 fxUSD of debt[\s\S]{0,400}fell by more than the whole run repaid[\s\S]{0,200}through its debt index/.test(
       p154.text,
     ),
 );

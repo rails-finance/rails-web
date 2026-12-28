@@ -29,13 +29,14 @@ import {
   type LiveExampleData,
 } from "./live-example";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
+import { answeredAt, oldestRead } from "@/lib/shared/answered-at";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
 
 /** Matches the route-segment `revalidate` on app/(site)/page.tsx. */
 const REVALIDATE_SECONDS = 3600;
 
-async function getJson<T>(path: string): Promise<T | null> {
+async function getJson<T>(path: string, ats: (number | null)[]): Promise<T | null> {
   if (!RAILS_API_URL) {
     console.error("live-example: RAILS_API_URL is not set");
     return null;
@@ -50,7 +51,9 @@ async function getJson<T>(path: string): Promise<T | null> {
       console.error(`live-example: ${path} -> ${res.status} ${res.statusText}`);
       return null;
     }
-    return (await res.json()) as T;
+    const body = (await res.json()) as T;
+    ats.push(answeredAt(res));
+    return body;
   } catch (err) {
     console.error(`live-example: ${path} failed`, err);
     return null;
@@ -147,13 +150,17 @@ function newestRows(newestFirst: BaseActivityEvent[]): BaseActivityEvent[] {
 }
 
 export async function getLiveExampleData(): Promise<LiveExampleData | null> {
+  const ats: (number | null)[] = [];
   const base = `/api/trove/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`;
   const [summaryRes, timelineRes, stateRes, pricesRes, dailyRes] = await Promise.all([
-    getJson<TrovesResponse>(`/api/troves?troveId=${LIVE_EXAMPLE_TROVE_ID}&collateralType=${LIVE_EXAMPLE_COLLATERAL}`),
-    getJson<FetchTroveTimelineResult>(`${base}/timeline?limit=500`),
-    getJson<TroveStateResponse>(`/api/trove/state/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`),
-    getJson<OraclePricesResponse>(`/api/oracle/liquity-v2`),
-    getJson<unknown>(`/api/liquity-v2/prices/daily?collateralType=${LIVE_EXAMPLE_COLLATERAL}`),
+    getJson<TrovesResponse>(
+      `/api/troves?troveId=${LIVE_EXAMPLE_TROVE_ID}&collateralType=${LIVE_EXAMPLE_COLLATERAL}`,
+      ats,
+    ),
+    getJson<FetchTroveTimelineResult>(`${base}/timeline?limit=500`, ats),
+    getJson<TroveStateResponse>(`/api/trove/state/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`, ats),
+    getJson<OraclePricesResponse>(`/api/oracle/liquity-v2`, ats),
+    getJson<unknown>(`/api/liquity-v2/prices/daily?collateralType=${LIVE_EXAMPLE_COLLATERAL}`, ats),
   ]);
 
   const trove = summaryRes?.data?.[0];
@@ -176,5 +183,6 @@ export async function getLiveExampleData(): Promise<LiveExampleData | null> {
     dailyObs: liquityBranchObs(dailyRes),
     // The loaded-event count, as the Trove page's counter states it.
     totalEvents: liquity.length,
+    readAt: oldestRead(ats),
   };
 }

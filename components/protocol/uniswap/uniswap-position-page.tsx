@@ -19,6 +19,7 @@ import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { AimGate } from "@/components/shared/aim-gate";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
+import { UniswapPositionFocus } from "@/components/protocol/uniswap/uniswap-focus";
 import { UniswapPositionCard } from "@/components/protocol/uniswap/uniswap-position-card";
 import { UniswapReadout } from "@/components/protocol/uniswap/uniswap-readout";
 import { UniswapV4History } from "@/components/protocol/uniswap/uniswap-v4-history";
@@ -37,7 +38,7 @@ import { poolPosition } from "@/lib/uniswap/position";
 import { marketPair } from "@/lib/shared/position-name";
 import { cardProv } from "@/lib/uniswap/provenance";
 import type { Provenance } from "@/components/shared/provenance";
-import { UnansweredLine } from "@/components/shared/unanswered-line";
+import { PositionRead, PositionUnread } from "@/components/shared/position-on-visit";
 import type { UniPositionRead, UniToken, UniswapVersion } from "@/lib/uniswap/types";
 import { POSITION_PAGE, isClosed, num } from "@/lib/uniswap/words";
 
@@ -163,21 +164,32 @@ export function poolAssets({
   ];
 }
 
-export async function UniswapPositionPage({
-  version,
-  id,
-  protocol = "uniswap",
-  chainId = 1,
-  search,
-}: {
+interface PageProps {
   version: UniswapVersion;
   id: string;
   protocol?: UniProtocol;
   chainId?: UniChainId;
   /** The page's query, for its samples. */
   search?: Search;
-}) {
+}
+
+export async function UniswapPositionPage(props: PageProps) {
+  const { version, id, protocol = "uniswap", chainId = 1, search } = props;
   if (!isPositionId(id)) notFound();
+  const x = uniExplorer(protocol, chainId, version);
+  return (
+    <PositionRead
+      read={positionAnswer(version, id, protocol, chainId, search)}
+      session={x.id as SessionProtocol}
+      home={x.route}
+      title={POSITION_PAGE.unnamed(id)}
+    >
+      <Answered {...props} />
+    </PositionRead>
+  );
+}
+
+async function Answered({ version, id, protocol = "uniswap", chainId = 1, search }: PageProps) {
   const { answer, fixture } = await positionAnswer(version, id, protocol, chainId, search);
   if (answer.kind === "not-found") notFound();
   const x = uniExplorer(protocol, chainId, version);
@@ -185,16 +197,13 @@ export async function UniswapPositionPage({
   const home = x.route;
   if (answer.kind === "error" || answer.kind === "ceiling")
     return (
-      <div className="py-8">
-        <DetailTopRow session={session} fallbackHref={home} showStamp={false} />
-        <UnansweredLine
-          ceiling={answer.kind === "ceiling"}
-          className="mt-6 text-sm text-rb-500"
-          data-position-unanswered=""
-        >
-          {POSITION_PAGE.unanswered}
-        </UnansweredLine>
-      </div>
+      <PositionUnread
+        session={session}
+        home={home}
+        title={POSITION_PAGE.unnamed(id)}
+        ceiling={answer.kind === "ceiling"}
+        why={POSITION_PAGE.unanswered}
+      />
     );
   const r = answer.data;
   const p = poolPosition(r, protocol);
@@ -263,6 +272,11 @@ export async function UniswapPositionPage({
     </div>,
   );
   // Focus (ui-jobs 557): the position is in focus when either side of its pair is.
-  // The Base and Arbitrum routes gate the page themselves (uniswap-focus.tsx).
-  return chainId === 1 ? sampled(focused(page)) : page;
+  return chainId === 1 ? (
+    sampled(focused(page))
+  ) : (
+    <UniswapPositionFocus tokens={[r.token0.address, r.token1.address]} protocol={protocol} chain={chainId}>
+      {page}
+    </UniswapPositionFocus>
+  );
 }

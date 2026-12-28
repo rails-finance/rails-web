@@ -5,7 +5,7 @@
 // (`AimGate`, as a vault or holding page is), and a wallet's rows keep the
 // positions whose tokens are in focus. A pool's native side (address(0))
 // counts as the chain's wrapped token, the address the token tables name.
-// Imported by those explorers' route pages only.
+// Drawn for those explorers only.
 
 import type { ReactNode } from "react";
 import { AimGate } from "@/components/shared/aim-gate";
@@ -28,13 +28,11 @@ export function UniswapPositionFocus({
   chain,
   children,
 }: {
-  /** Null where the read did not answer: the page is not gated. */
-  tokens: string[] | null;
+  tokens: string[];
   protocol: UniProtocol;
   chain: UniChainId;
   children: ReactNode;
 }) {
-  if (!tokens) return <>{children}</>;
   return (
     <AimGate keys={tokenKeys(tokens, protocol, chain)} chain={chain} what="This position">
       {children}

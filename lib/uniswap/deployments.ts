@@ -3,7 +3,7 @@
 // Arbitrum, and PancakeSwap V3 on Base and Arbitrum. One table per (protocol, chain): the
 // contracts a receipt names, the chain's native coin and its wrapped token,
 // and where rails-server reads a position's history: from the chain's logs, or
-// from Rails's index of the chain (Base, Ethereum's V3). The addresses match
+// from Rails's index of the chain (Base, Ethereum). The addresses match
 // rails-server's `uniswap-at-block.ts` deployments.
 //
 // The native coin is per chain: the pages make no assumption that a pool's
@@ -35,12 +35,9 @@ export interface UniDeployment {
   /** PancakeSwap's farm, which holds a staked position's NFT. */
   masterChef: string | null;
   /** Where rails-server reads a position's deposits, withdrawals and collections, and the day it
-   *  opened: "logs", whole-life logs on this chain; "index", Rails's index of the chain (Base;
-   *  Ethereum's V3 through `historyByVersion`), with the chain alone when the index does not answer. */
+   *  opened: "logs", whole-life logs on this chain; "index", Rails's index of the chain (Base,
+   *  Ethereum), with the chain alone when the index does not answer. */
   history: "logs" | "index";
-  /** A version whose history is read differently from the chain's `history` (Ethereum's V3,
-   *  indexed from 8 Dec 2026 while its V4 reads logs). Read it through `historyFor`. */
-  historyByVersion?: Partial<Record<UniswapVersion, "logs" | "index">>;
   /** Events newer than the index are read from the chain's logs and added; a whole-life logs read
    *  answers when the index is more than 64 blocks behind. */
   indexTailFromLogs?: boolean;
@@ -65,8 +62,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e",
     v4StateView: "0x7fFE42C4a5DEeA5b0feC41C94C136Cf115597227",
     masterChef: null,
-    history: "logs",
-    historyByVersion: { v3: "index" },
+    history: "index",
     indexTailFromLogs: true,
   },
   {
@@ -131,10 +127,6 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     history: "logs",
   },
 ];
-
-/** Where a version's position history is read: the deployment's per-version value, else its chain value. */
-export const historyFor = (d: UniDeployment, version: UniswapVersion): "logs" | "index" =>
-  d.historyByVersion?.[version] ?? d.history;
 
 /** "Uniswap", "PancakeSwap". */
 export const protocolName = (protocol: UniProtocol): string => (protocol === "pancakeswap" ? "PancakeSwap" : "Uniswap");

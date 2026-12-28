@@ -115,6 +115,11 @@ export function UniswapV4History({
           {V4_HISTORY.pending(h.events)}
         </p>
       )}
+      {h.kind === "unread" && (
+        <p className="mt-2 text-sm text-rb-500" data-v4-history-note="unread">
+          {V4_HISTORY.unread}
+        </p>
+      )}
       {h.kind === "failed" && (
         <p className="mt-2 text-sm text-rb-500" data-v4-history-note="failed">
           {V4_HISTORY.failed(h.attempts)}

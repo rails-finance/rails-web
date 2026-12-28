@@ -53,3 +53,37 @@ test("a closed position with an unpriced event totals its tokens and no value", 
 test("a closed position's total says which fees it leaves out", () => {
   assert.match(got.closedFeesUnknown, /Taken out.*USDC, short by the fees of 1 event/);
 });
+
+const TAIL = /Rails could not read this position's events after block [\d,]+\. Try again in a minute\./;
+
+const THROUGH =
+  /Through \d+ \w+ 20\d\d, block [\d,]+\.? Rails could not read this position's events after that block, so these totals leave out any since\./;
+
+test("with the newest events not read, the page says from which block, and against deposits is not read", () => {
+  for (const s of ["tailOpen", "tailHook", "tailOpenCollectUnread"]) {
+    assert.match(got[s], TAIL, s);
+    assert.match(got[s], /Against deposits.*?— not read/, s);
+    assert.match(got[s], /Worth now.*[\d,.]+ USDC Uncollected fees/, s);
+  }
+  assert.match(got.tailExplained, THROUGH);
+  assert.match(got.tailOpenCollectExplained, THROUGH);
+  assert.match(got.tailExplained, /Put in [\d,.]+ WETH/);
+  for (const s of ["open", "closed", "hook"]) assert.doesNotMatch(got[s], TAIL, s);
+});
+
+test("a closed position's totals say once where they end, whatever the events that were read add up to", () => {
+  for (const s of ["tailClosed", "tailClosedShort", "tailCollectUnread"]) {
+    const marks = got[s].match(/Through [^.]*block/g) ?? [];
+    // The words, and the tip's name for a screen reader.
+    assert.equal(new Set(marks).size, 1, s);
+    assert.match(got[s], /Taken out.*[\d,.]+ (WETH|USDC).*Through \d+ \w+ 20\d\d, block [\d,]+.*Put in/, s);
+    assert.match(got[s], /Put in.*8\.557 WETH and 12,324 USDC/, s);
+    assert.match(got[s], /so these totals leave out any since/, s);
+    assert.doesNotMatch(got[s], TAIL, s);
+    lacks(s, "last event was");
+    lacks(s, "Last event");
+  }
+  assert.match(got.tailClosedExplained, THROUGH);
+  assert.match(got.tailClosedExplained, /Put in 8\.557 WETH and 12,324 USDC/);
+  lacks("closed", "Through ");
+});

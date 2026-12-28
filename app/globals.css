@@ -3966,17 +3966,17 @@ html[data-dock-at] [data-strip-part-scroll] {
   overflow: hidden auto;
   scrollbar-width: thin;
 }
-/* The full-screen button closes the pane's first row, beside the steps. */
-[data-pane-place="full"] {
+/* The full-screen button ends the pane's first row, after the steps. */
+[data-pane-place] {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
-[data-pane-place="full"] > [data-pane-slot] {
+[data-pane-place] > [data-pane-slot] {
   flex: 1;
   min-width: 0;
 }
-[data-pane-place="full"] > button {
+[data-pane-place] > button {
   margin-top: 0.25rem;
 }
 /* The run of the tabs and the foot beside the timeline: from under the pane's

@@ -493,7 +493,6 @@ export function PaneSplit({
   map,
   activity,
   figureParts,
-  fullScreen = false,
 }: {
   children: ReactNode;
   /** What the Chart tab has where no flows panel is on the page to
@@ -503,8 +502,6 @@ export function PaneSplit({
   activity?: PaneActivity;
   /** The parts Figures gives a tab each; a constant. */
   figureParts?: readonly FigurePart[];
-  /** The pane has a button that fills the window with it. */
-  fullScreen?: boolean;
 }) {
   const pane = useEventPane();
   useFigureParts(pane, figureParts);
@@ -520,7 +517,7 @@ export function PaneSplit({
   const split = useRef<HTMLDivElement>(null);
   const still = pane?.still === true;
   const column = useRef<HTMLDivElement>(null);
-  const full = usePaneFull(pane, column, split, fullScreen && !still);
+  const full = usePaneFull(pane, column, split, !still);
   useLayoutEffect(() => {
     const el = split.current;
     const main = el?.closest("main");
@@ -557,7 +554,7 @@ export function PaneSplit({
           className="relative order-last mb-[calc(-1*var(--pane-run,0px))] min-w-0 self-stretch"
           {...full}
         >
-          <Pane pane={pane} map={map} activity={activity} fullScreen={fullScreen && !still} />
+          <Pane pane={pane} map={map} activity={activity} />
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
@@ -685,17 +682,7 @@ function ActivityCard({ pane, activity, seen }: { pane: EventPane; activity: Pan
   );
 }
 
-function Pane({
-  pane,
-  map,
-  activity,
-  fullScreen,
-}: {
-  pane: EventPane;
-  map?: ReactNode;
-  activity?: PaneActivity;
-  fullScreen: boolean;
-}) {
+function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
   const { held, figureTab, before, why, figures } = useFiguresCard(pane);
@@ -769,9 +756,9 @@ function Pane({
   return (
     <div ref={box} data-event-pane={tab} data-anatomy="Z3">
       <div ref={place} className="flow-root shrink-0 px-[var(--pane-pad)]">
-        <div className="h-8" data-pane-place={fullScreen ? "full" : undefined}>
+        <div className="h-8" data-pane-place="">
           <Slot name="place" pane={pane} />
-          {fullScreen && <PaneFullButton pane={pane} />}
+          {!pane.still && <PaneFullButton pane={pane} />}
         </div>
         {/* The event's word, the same whichever card is in view. */}
         <div className="flex h-13 items-baseline gap-2.5 pt-2.5">
