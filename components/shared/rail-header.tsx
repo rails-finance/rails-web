@@ -31,6 +31,7 @@ import {
   protocolForSession,
   subPageForPathname,
   type ExplorerChain,
+  type ProtocolEntry,
 } from "@/lib/shared/protocols";
 import { ProtocolIdentity } from "@/components/shared/protocol-identity";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
@@ -328,22 +329,9 @@ export function SectionsMenu({
   );
 }
 
-export function RailHeader({
-  session,
-  venue,
-  stamp = false,
-}: {
-  session: SessionProtocol;
-  venue: RailVenue;
-  /** Render the shared RecencyStamp on a row under the title (decision 0006's
-   *  freshness signal). On for listings; off where the page reads no chain
-   *  head (the info page). A node takes its place where the rows come from a
-   *  read behind the head (Aave V3's hourly refresh, ui-jobs 806). */
-  stamp?: boolean | ReactNode;
-}) {
-  const pathname = usePathname();
-  const entry = protocolForSession(session);
-  if (!entry) return null;
+/** The explorer's sections and its other launched chains (ui-jobs 854), the
+ *  open one marked. */
+export function railSections(entry: ProtocolEntry, venue: RailVenue, pathname: string | null) {
   // An explorer with no position listing redirects its own route to its first
   // sub-page (/ethereum/yearn), so that sub-page is current
   // while the redirect lands.
@@ -363,8 +351,26 @@ export function RailHeader({
         ? venue === "info"
         : x.kind === "subPage" && x.sub === litSubPage;
   const sections: Section[] = all.map((x) => ({ href: x.href, name: x.name, current: isCurrent(x) }));
-  // The same protocol on its other launched chains (ui-jobs 854).
-  const chains = explorerChains(entry, all.find(isCurrent));
+  return { sections, chains: explorerChains(entry, all.find(isCurrent)) };
+}
+
+export function RailHeader({
+  session,
+  venue,
+  stamp = false,
+}: {
+  session: SessionProtocol;
+  venue: RailVenue;
+  /** Render the shared RecencyStamp on a row under the title (decision 0006's
+   *  freshness signal). On for listings; off where the page reads no chain
+   *  head (the info page). A node takes its place where the rows come from a
+   *  read behind the head (Aave V3's hourly refresh, ui-jobs 806). */
+  stamp?: boolean | ReactNode;
+}) {
+  const pathname = usePathname();
+  const entry = protocolForSession(session);
+  if (!entry) return null;
+  const { sections, chains } = railSections(entry, venue, pathname);
   return (
     <div className="flex flex-col gap-2">
       {/* The page's largest type (rails-ops TO-DO-ui-jobs 67), set in

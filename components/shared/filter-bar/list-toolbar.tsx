@@ -90,6 +90,10 @@ export interface ListToolbarProps<F extends BaseListFilters> {
   /** Keys in the search field, for a listing whose search does more than
    *  filter (the Pendle roster's wallet row takes Enter). */
   onSearchKeyDown?: (e: ReactKeyboardEvent<HTMLInputElement>) => void;
+  /** Below sm the pills, the search, the sort and the ⋮ share one line, the pills
+   *  scrolling in what the buttons leave (ui-jobs 1285); an open search field
+   *  takes the line. */
+  oneLine?: boolean;
   /** False where the page names its subject and has nothing to search (the
    *  wallet page, ui-jobs 738): the row starts with the pills. */
   search?: boolean;
@@ -113,6 +117,7 @@ export function ListToolbar<F extends BaseListFilters>({
   nounFor,
   onSearchKeyDown,
   search = true,
+  oneLine = false,
 }: ListToolbarProps<F>) {
   // Inert until this strip's handlers are attached — including the search box,
   // which pre-hydration accepts typing into a value React then overwrites from
@@ -196,6 +201,18 @@ export function ListToolbar<F extends BaseListFilters>({
       </span>
     ) : null;
 
+  const clear = (words: ReactNode) => (
+    <button
+      type="button"
+      onClick={() => onChange(resetAll(groups, filters))}
+      className={`text-sm font-medium ${INPLACE_TEXT} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+      data-pill-clear=""
+      data-anatomy="N1.13"
+    >
+      {words}
+    </button>
+  );
+
   return (
     <div
       className="group/toolbar mb-6 flex flex-col"
@@ -204,10 +221,18 @@ export function ListToolbar<F extends BaseListFilters>({
       data-filters-open={panelOpen ? "" : undefined}
       {...ctrlWaking(hydrated)}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`flex flex-wrap items-center gap-2 ${oneLine ? "max-sm:flex-nowrap" : ""}`}>
         {/* Below sm one sideways-scrolling row with a fade at its right edge;
             from sm its pills join the wrapping row (display: contents). */}
-        <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
+        <div
+          className={`relative max-sm:min-w-0 sm:contents ${
+            !oneLine
+              ? "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+              : search && searchOpen
+                ? "max-sm:hidden"
+                : "max-sm:-ml-4 max-sm:flex-1"
+          }`}
+        >
           <div
             ref={rowRef}
             className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
@@ -244,6 +269,11 @@ export function ListToolbar<F extends BaseListFilters>({
                 inert={panelOpen}
               />
             ))}
+            {oneLine && active > 0 && (
+              <div className="flex shrink-0 items-center sm:hidden" inert={panelOpen}>
+                {clear("Reset")}
+              </div>
+            )}
             {/* Room past the last pill, so the fade never covers it. */}
             <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
           </div>
@@ -256,19 +286,15 @@ export function ListToolbar<F extends BaseListFilters>({
             left of the count's line. */}
         {active > 0 && (
           <div
-            className={`order-1 flex min-h-11 items-center sm:min-h-10 ${active < 2 ? "sm:hidden" : ""} ${PANEL_OPEN_DIM}`}
+            className={`order-1 flex min-h-11 items-center sm:min-h-10 ${oneLine ? "max-sm:hidden" : ""} ${active < 2 ? "sm:hidden" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
-            <button
-              type="button"
-              onClick={() => onChange(resetAll(groups, filters))}
-              className={`text-sm font-medium ${INPLACE_TEXT} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-              data-pill-clear=""
-              data-anatomy="N1.13"
-            >
-              <span className="sm:hidden">Reset</span>
-              <span className="max-sm:hidden">Clear all</span>
-            </button>
+            {clear(
+              <>
+                <span className="sm:hidden">Reset</span>
+                <span className="max-sm:hidden">Clear all</span>
+              </>,
+            )}
           </div>
         )}
         {/* The count, the sort and the ⋮: one group at the right that wraps
@@ -277,7 +303,7 @@ export function ListToolbar<F extends BaseListFilters>({
             beside the sort, where a 343px row cannot hold all three on one
             line. */}
         <div
-          className={`order-1 ml-auto flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
+          className={`order-1 ml-auto flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${oneLine ? `max-sm:gap-2 max-sm:[&_[data-sort-pill=named]]:w-11 max-sm:[&_[data-sort-pill=named]]:justify-center max-sm:[&_[data-sort-pill=named]]:px-0 max-sm:[&_[data-sort-pill=named]>:not(:first-child)]:hidden ${search && searchOpen ? "" : "max-sm:shrink-0"}` : ""} ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
           inert={panelOpen}
         >
           {countLine}

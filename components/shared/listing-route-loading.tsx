@@ -35,6 +35,7 @@
 import { usePathname } from "next/navigation";
 import { protocolForPathname, subPageForPathname } from "@/lib/shared/protocols";
 import { RailHeader } from "@/components/shared/rail-header";
+import { ProtocolPageHeading } from "@/components/shared/protocol-page-heading";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { ChainTruthListLoadingSkeleton } from "@/components/shared/chain-truth-list-loading-skeleton";
 import { useSkeletonSizes } from "@/hooks/useSkeletonSizes";
@@ -48,14 +49,18 @@ const ROUND = `${CONTROL} size-11 sm:size-10`;
  *  Filters button and the resting Status pill at the left, the search, sort
  *  and ⋮ at the right. Its height is the row's, set in CSS: 40px from sm, and
  *  below sm two 44px lines, the right-hand group wrapping under the pills. */
-function ToolbarPlaceholder() {
+function ToolbarPlaceholder({ oneLine }: { oneLine: boolean }) {
   return (
-    <div aria-hidden data-skel-placeholder="" className="mb-6 flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 max-sm:basis-full">
+    <div
+      aria-hidden
+      data-skel-placeholder=""
+      className={`mb-6 flex flex-wrap items-center gap-2 ${oneLine ? "max-sm:flex-nowrap" : ""}`}
+    >
+      <div className={`flex items-center gap-2 ${oneLine ? "" : "max-sm:basis-full"}`}>
         <span className={ROUND} />
         <span className={`${CONTROL} h-11 w-[130px] sm:h-10`} />
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className={`ml-auto flex items-center gap-3 ${oneLine ? "max-sm:gap-2" : ""}`}>
         <span className={ROUND} />
         <span className={ROUND} />
         <span className={ROUND} />
@@ -64,8 +69,15 @@ function ToolbarPlaceholder() {
   );
 }
 
-/** `table`: the explorer's listing draws one table, so its loading rows do too. */
-export function ListingRouteLoading({ table = false }: { table?: boolean }) {
+/** `table`: the explorer's listing draws one table, so its loading rows do too.
+ *  `pageHeading`: its listing has the position page's heading (ui-jobs 1285). */
+export function ListingRouteLoading({
+  table = false,
+  pageHeading = false,
+}: {
+  table?: boolean;
+  pageHeading?: boolean;
+}) {
   const { remembered } = useSkeletonSizes();
   // The rail header is derived from the route alone (roster data, no fetch),
   // so the REAL one renders here rather than a blank block — the title row
@@ -82,18 +94,23 @@ export function ListingRouteLoading({ table = false }: { table?: boolean }) {
       : subPageForPathname(entry, pathname)
         ? ("subPage" as const)
         : ("listing" as const);
+  const newHeading = pageHeading && venue === "listing";
   return (
     <div className="py-8">
       {entry && (
         <div className="mb-6">
-          <RailHeader session={entry.session} venue={venue} stamp={venue === "listing"} />
+          {newHeading ? (
+            <ProtocolPageHeading session={entry.session} venue={venue} title={entry.label} />
+          ) : (
+            <RailHeader session={entry.session} venue={venue} stamp={venue === "listing"} />
+          )}
         </div>
       )}
       <div aria-busy="true">
         {remembered["listing-header-extra"] != null && (
           <SkeletonBlock height={remembered["listing-header-extra"]} className="mb-6" />
         )}
-        <ToolbarPlaceholder />
+        <ToolbarPlaceholder oneLine={newHeading} />
         <ChainTruthListLoadingSkeleton table={table && venue === "listing"} />
       </div>
     </div>

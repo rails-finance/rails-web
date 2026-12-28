@@ -208,6 +208,8 @@ interface ListingPageBase<T, F extends BaseListFilters, Ext = undefined> {
    *  selection: the wallet's positions of the protocol's other kinds on a
    *  listing searched by wallet (`components/shared/holder-kinds.tsx`). */
   renderBelow?: (filters: F) => ReactNode;
+  /** The position page's heading (ui-jobs 1285). */
+  pageHeading?: boolean;
   /** A section listing's identity line (mark + word) above the h1 — for a
    *  route with no roster entry, where no RailHeader can be derived. Passed
    *  through to the presentation shell. */
@@ -271,6 +273,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   stamp,
   renderAbove,
   renderBelow,
+  pageHeading,
   identity,
   titleHidden,
   titleAs,
@@ -655,6 +658,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
           emptyNote?.(filters) ??
           undefined
         }
+        pageHeading={pageHeading}
         identity={identity}
         titleHidden={titleHidden}
         titleAs={titleAs}

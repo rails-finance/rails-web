@@ -22,6 +22,7 @@ import type { FilterDimension } from "@/components/shared/filter-bar/types";
 import type { BaseListFilters } from "@/lib/shared/list-filter";
 import type { ProtocolEntry } from "@/lib/shared/protocols";
 import { RailHeader } from "@/components/shared/rail-header";
+import { ProtocolPageHeading } from "@/components/shared/protocol-page-heading";
 import { IndexNotice } from "@/components/shared/index-notice";
 
 // Row entrance: the rows enter as one 120 ms opacity fade (`.ct-row` in
@@ -153,6 +154,9 @@ interface ChainTruthListingBase<T, F extends BaseListFilters = BaseListFilters> 
   /** Opt-in line under the empty state, for a listing whose search can name
    *  nothing it reads (Alchemix: "Search takes a full address…"). */
   emptyNote?: ReactNode;
+  /** The position page's heading in place of the rail header, and the controls
+   *  on one line of a phone (ui-jobs 1285); with `protocol` only. */
+  pageHeading?: boolean;
   /** Roster entry for the listing's protocol — renders the shared
    *  `RailHeader` (identity + sections menu, naming this listing) in place
    *  of a visible heading; `title` then lives in an sr-only h1. Omit and the
@@ -196,6 +200,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   below,
   emptyNote,
   protocol,
+  pageHeading = false,
   identity,
   titleHidden = false,
   titleAs: Title = "h1",
@@ -238,7 +243,9 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           h1 goes sr-only), while a bare identity line keeps the full title as
           the visible h1 beneath it. */}
       <div className="mb-6">
-        {protocol ? (
+        {protocol && pageHeading ? (
+          <ProtocolPageHeading session={protocol.session} venue="listing" title={title} stamp={stamp ?? true} />
+        ) : protocol ? (
           <>
             <RailHeader session={protocol.session} venue="listing" stamp={stamp ?? true} />
             <h1 className="sr-only">{title}</h1>
@@ -271,6 +278,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           countNode={filter.countNode}
           chipsLead={filter.chipsLead}
           viewMenu={filter.viewMenu}
+          oneLine={pageHeading}
           countPending={loading || refreshing}
           countFor={filter.countFor}
           nounFor={filter.nounFor}
