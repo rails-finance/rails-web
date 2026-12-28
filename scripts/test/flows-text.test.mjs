@@ -815,10 +815,15 @@ test("an amount under 0.000001 is said as that, and its tip has every digit", ()
     pricing: { row: 1, nearest: 0, today: 0, none: 0 },
   };
   const markup = renderToStaticMarkup(h(PolarisFlowsNote, { facts, stable: "USDp" }));
-  assert.match(text(h(PolarisFlowsNote, { facts, stable: "USDp" })), /earned under 0\.000001 pETH of rewards/);
-  assert.match(text(h(PolarisFlowsNote, { facts, stable: "USDp" })), /mints under 0\.000001 USDp to its holder/);
-  assert.match(markup, /aria-label="0\.00000000232 pETH"/);
-  assert.match(markup, /aria-label="0\.00000004 USDp"/);
+  // What is read aloud in place of the drawn amount.
+  const spoken = /<span class="sr-only"[^>]*>([^<]*)<\/span>/g;
+  assert.deepEqual(
+    [...markup.matchAll(spoken)].map((m) => m[1]),
+    ["0.00000000232 pETH", "0.00000004 USDp"],
+  );
+  const drawn = markup.replace(spoken, "").replace(/<[^>]+>/g, "");
+  assert.match(drawn, /earned under 0\.000001 pETH of rewards/);
+  assert.match(drawn, /mints under 0\.000001 USDp to its holder/);
   // At the floor, and in a figure with a receipt.
   const at = renderToStaticMarkup(
     h(TokenFlowsBullets, {
@@ -837,7 +842,7 @@ test("an amount under 0.000001 is said as that, and its tip has every digit", ()
       ],
     }),
   );
-  assert.match(at, /0\.000001 WETH/);
+  assert.match(at, />0\.000001 WETH/);
   assert.match(at, /under 0\.000001 WETH/);
-  assert.doesNotMatch(at, /aria-label="0\.0000009 WETH"|e-7/);
+  assert.doesNotMatch(at, /sr-only|e-7/);
 });
