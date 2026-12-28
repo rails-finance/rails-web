@@ -11,7 +11,7 @@ import type { AaveV3BaseFlowsFacts } from "@/hooks/useAaveV3BaseFlows";
 import { INTEREST_ACCRUED, INTEREST_EARNED } from "@/lib/aave-v3-base/flows";
 import { listWords } from "@/lib/shared/flows-sum";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
-import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, unpricedFlows, type FlowPhrases } from "@/lib/shared/flow-sums";
 import { formatNumber } from "@/lib/utils/format";
 
 export const AAVE_V3_BASE_PHRASES: FlowPhrases = {
@@ -51,13 +51,15 @@ export function AaveV3BaseFlowsNote({
 }): ReactNode {
   if (!facts || !timeline) return null;
   const { priced } = facts;
-  const carried = facts.between === "carried";
+  const carried = facts.between !== "store";
+  const near = priced.nearest + priced.today;
+  const noPrice = unpricedFlows(timeline);
   return (
     <ul className="space-y-2" data-aave-base-flows-note="" data-anatomy="F14">
       <FlowsBullets
         sums={flowSums(timeline)}
         phrases={AAVE_V3_BASE_PHRASES}
-        held={facts.held}
+        held={noPrice > 0 ? null : facts.held}
         lifetimeMarked={!carried}
       />
       {facts.liveFailed && stillOpen(timeline) && TODAY_NOT_COUNTED}
@@ -75,23 +77,35 @@ export function AaveV3BaseFlowsNote({
       )}
       {priced.day > 0 && (
         <ExplainBullet>
-          {nFlows(priced.day)} with no price recorded at {priced.day === 1 ? "its block takes" : "their blocks take"}{" "}
+          {nAmounts(priced.day)} with no price recorded at {priced.day === 1 ? "its block takes" : "their blocks take"}{" "}
           the oracle&apos;s price at the end of the day.
         </ExplainBullet>
       )}
-      {priced.nearest + priced.today > 0 && (
+      {near > 0 && (
         <ExplainBullet>
-          {nFlows(priced.nearest + priced.today)} with no price recorded at{" "}
-          {priced.nearest + priced.today === 1 ? "its block takes" : "their blocks take"} the nearest price on the
-          reserve.
+          {nAmounts(near)} with no price recorded at {near === 1 ? "its block takes" : "their blocks take"} the nearest
+          price in time on {near === 1 ? "its" : "their"} reserve.
         </ExplainBullet>
       )}
-      {carried && carriedBullet("The daily oracle prices did not load", "reserve")}
+      {noPrice > 0 && (
+        <ExplainBullet>
+          {nAmounts(noPrice)} {noPrice === 1 ? "has" : "have"} no price, so {noPrice === 1 ? "it is" : "they are"} left
+          out of these dollar figures.
+        </ExplainBullet>
+      )}
+      {carried &&
+        carriedBullet(
+          facts.between === "unkept"
+            ? "No daily prices are kept for this market"
+            : "The daily oracle prices did not load",
+          "reserve",
+        )}
     </ul>
   );
 }
 
-const nFlows = (k: number) => (k === 1 ? "One flow" : `${k.toLocaleString("en-US")} flows`);
+/** An event can hold two, and the server counts them one by one. */
+const nAmounts = (k: number) => (k === 1 ? "One amount" : `${k.toLocaleString("en-US")} amounts`);
 
 export function aaveV3BaseFlowsContent(brand: string): LearnMoreContent {
   return {

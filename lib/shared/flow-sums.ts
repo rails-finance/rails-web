@@ -3,7 +3,7 @@
 // line in a sentence.
 
 import type { CTokenReplayed } from "./ctoken-flows";
-import type { FlowSide, FlowTimeline } from "./flows-timeline";
+import { legEvents, type FlowSide, type FlowTimeline } from "./flows-timeline";
 import { shownPrice, shownUsd } from "./shown-usd";
 
 /** By bucket, each event's dollars as the bars value it, over those with a
@@ -33,7 +33,12 @@ export function ctokenSums(replayed: readonly Pick<CTokenReplayed, "price" | "le
 
 /** What each side is worth now, by the bars; null where today's balance or a
  *  price of it is missing. */
-export type HeldNow = { collateral: number | null; debt: number | null };
+export type HeldNow = {
+  collateral: number | null;
+  debt: number | null;
+  /** What the live read has at zero though the last event left a balance. */
+  gone?: NonNullable<FlowTimeline["live"]["gone"]>;
+};
 
 /** Null for an account that is not closed while no live read has answered
  *  (`read`): its balances are the last events'. */
@@ -41,7 +46,11 @@ export function heldNow({ live }: Pick<FlowTimeline, "live">, read: boolean): He
   const missing = (live.assets ?? []).filter((a) => a.unread || a.unpriced || a.estimated);
   if (!read && (live.collateralUsd > 0 || live.debtUsd > 0 || missing.length > 0)) return null;
   const whole = (side: FlowSide, usd: number) => (missing.some((a) => a.side === side) ? null : usd);
-  return { collateral: whole("collateral", live.collateralUsd), debt: whole("debt", live.debtUsd) };
+  return {
+    collateral: whole("collateral", live.collateralUsd),
+    debt: whole("debt", live.debtUsd),
+    ...(live.gone ? { gone: live.gone } : {}),
+  };
 }
 
 /** What a side is worth now over what its flows come to; null where a flow has
@@ -56,6 +65,16 @@ export function restOf(
   const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
   return held - total(into) + total(out);
 }
+
+/** How many of the lines' amounts have no price, interest aside. */
+export const unpricedFlows = ({ days }: Pick<FlowTimeline, "days">): number =>
+  days.reduce(
+    (n, d) =>
+      n +
+      (d.legs ?? []).reduce((k, l) => k + (l.accrual ? 0 : legEvents(l).out), 0) +
+      (d.leftOut ?? []).reduce((k, l) => k + l.events, 0),
+    0,
+  );
 
 /** A line's bucket and its words: "{}" is the amount, and words in brackets
  *  open the note on interest between events. */

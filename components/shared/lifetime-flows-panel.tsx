@@ -366,7 +366,9 @@ export function LifetimeFlowsPanel({
         )
       }
       learnMore={learnAt ? undefined : learnMore}
-      standsShort={inText != null && !standingAsk}
+      standsShort={
+        inText != null && !standingAsk && ((scrubber == null || daysOnly) && read === "reading" ? "wait" : true)
+      }
       anatomy={FLOWS_ANATOMY}
       label={pane ? "about this position" : `${title} explanation`}
       moreAt={moreAt}

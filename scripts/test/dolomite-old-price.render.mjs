@@ -45,4 +45,24 @@ const seven = {
   why: D.dolomiteEventStates(rp, o).get("e").balances.collateral[0].noPrice,
   sums: (await import("@/lib/shared/flow-sums")).flowSums(D.dolomiteFlowTimeline(near, o)),
 };
-console.log(JSON.stringify({ refused: last(null), read: last({ 0: [[day, 2100]] }), seven }));
+// A row 2 days before the store's close, whose close before it is 60 days old.
+const T = Math.floor(T0 / DAY);
+const oNear = {
+  now: T0 + 64 * DAY,
+  live: null,
+  dailyPrices: {
+    0: [
+      [T, 2000],
+      [T + 62, 3000],
+    ],
+  },
+};
+const rpNear = D.dolomiteFlowReplay([row("g", 60, "deposit", "0", "WETH", 0, 2, null)], oNear);
+const nearState = D.dolomiteEventStates(rpNear, oNear).get("g");
+const moved = {
+  row: [rpNear.replayed[0].basis, rpNear.replayed[0].price],
+  held: nearState.held.collateral,
+  price: nearState.balances.collateral[0].price,
+  old: oldPriceOf(nearState.balances.collateral),
+};
+console.log(JSON.stringify({ moved, refused: last(null), read: last({ 0: [[day, 2100]] }), seven }));

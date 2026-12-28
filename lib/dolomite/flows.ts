@@ -1028,6 +1028,9 @@ export function dolomiteEventStates(
     const before = new Map<string, number>();
     // The markets it moved whose rows have no price within 7 days.
     const noPrice = new Map<string, AssetBalance["noPrice"]>();
+    // The last row of each it moved whose price is another moment's: the
+    // balance takes the price its event took.
+    const near = new Map<string, DolomiteReplayed>();
     const moved = { collateral: false, debt: false };
     for (let k = i; k <= j; k++) {
       const r = replayed[k];
@@ -1042,6 +1045,8 @@ export function dolomiteEventStates(
         noPrice.set(r.ev.market, r.farDay != null ? { far: `from ${dayWords(r.farDay)}` } : "unread");
       if (r.price > 0 && r.basis !== "nearest" && r.basis !== "latest" && r.basis !== "none")
         lastPrice.set(r.ev.market, { usd: r.price, day: Math.floor(r.ev.ts / DAY_S), r });
+      if (r.price > 0 && (r.basis === "nearest" || r.basis === "latest")) near.set(r.ev.market, r);
+      else near.delete(r.ev.market);
     }
     const ts = replayed[j].ev.ts;
     const day = Math.floor(ts / DAY_S);
@@ -1049,7 +1054,13 @@ export function dolomiteEventStates(
     const usd: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     const usdBefore: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     for (const [m, c] of rec) {
-      const pr = noPrice.has(m) ? null : priceOf(m, ts, c.symbol, replayed[j].ev.block);
+      const at = replayed[j].ev.block;
+      const own = near.get(m);
+      const pr: ReturnType<typeof priceOf> = noPrice.has(m)
+        ? null
+        : own
+          ? { usd: own.price, block: own.priceBlock ?? null, note: dolomitePriceNote(own, at) }
+          : priceOf(m, ts, c.symbol, at);
       const p = pr?.usd ?? null;
       const prior = before.get(m);
       // A market the transaction moved stands as its rows recorded it; one it
