@@ -5,6 +5,7 @@
 // (components/shared/event-cells.tsx). The figures are the generator's
 // (lib/liquity/event-prose.ts `liquityL2`); the receipts are built here.
 
+import { EVENT_NOTES } from "@/lib/liquity/receipt-notes";
 import { collUsdAfterProv, priceNoteAt, productRow } from "@/components/protocol/liquity/read-after";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
@@ -21,7 +22,13 @@ import { formatRatio, useLiquityRatioColorClass } from "@/lib/shared/ratio-forma
 import type { RatioMode } from "@/lib/shared/preferences";
 import { fmtLtv, mcrInput, maxLtvInput, LTV_LIQUIDATION_PRICE_FORMULA } from "@/lib/liquity/ltv";
 import { fmtDebt, fmtColl, fmtUsdWhole, fmtAccrued, fmtRate, fmtRateNum } from "@/lib/liquity/figure-format";
-import { Prov, type ProvInput, type Provenance, type ProvVerify } from "@/components/shared/provenance";
+import {
+  Prov,
+  type ProvInput,
+  type Provenance,
+  type ReceiptNote,
+  type ProvVerify,
+} from "@/components/shared/provenance";
 import { usdAt } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
 import { faceRows, faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
@@ -184,20 +191,22 @@ export function useLiquityCells({
   // receipt names the previous event's log and links no transaction. A mint
   // or a burn rides the open's or the close's transaction, whose logs do.
   const carried = ctx.operation === "transferTrove" && ctx.transfer?.transferType === "transfer";
-  const carriedProv = (what: string, field: string, asset: string): Provenance => ({
+  const carriedProv = (what: string, field: string, asset: string, words: ReceiptNote): Provenance => ({
     kind: "chain",
     pclass: "indexed",
+    words,
     summary: `${what} the trove held at its previous event, carried to this row. The TroveNFT's Transfer log in this transaction moves the trove and none of its balances.`,
     contract: tmContract,
     via: `${streamVia()} · the trove's previous event · TroveUpdated log · ${field}`,
     inputs: eventInputs({ ...coords, asset }),
   });
   const collAfterProv: Provenance = carried
-    ? carriedProv(`The ${collSym} collateral`, "_coll", collSym)
+    ? carriedProv(`The ${collSym} collateral`, "_coll", collSym, EVENT_NOTES.collateralAfter)
     : {
         kind: "chain",
         pclass: "emitted",
         verify: txVerify,
+        words: EVENT_NOTES.collateralAfter,
         summary: `Collateral (${collSym}) held by the trove after this event. Every time a trove changes, the TroveManager contract writes the trove's full ${collSym} balance into its log. This is that balance as it stood after this event.`,
         contract: tmContract,
         via: `${streamVia()} · ${originSeg(stateAfter.origin?.coll, {
@@ -221,12 +230,13 @@ export function useLiquityCells({
   // keeps the plain-TroveUpdated fallback.
   const batchedDebtBefore = stateBefore.origin != null && !stateBefore.origin.debt;
   const debtAfterProv: Provenance = carried
-    ? carriedProv(`The ${debtSym} debt`, "_debt", debtSym)
+    ? carriedProv(`The ${debtSym} debt`, "_debt", debtSym, EVENT_NOTES.debtAfter)
     : batchedDebt
       ? {
           kind: "chain-derived",
           pclass: "indexed",
           verify: txVerify,
+          words: EVENT_NOTES.debtAfter,
           summary: `Trove debt (${debtSym}) after this event. This trove is in a delegate's batch, so the contract logs the trove's share of the batch and the batch's total debt. The trove's debt is that share of the total, including interest and any upfront fee.`,
           contract: tmContract,
           via: `${streamVia()} · BatchedTroveUpdated + BatchUpdated logs · _batchDebtShares ∕ total shares × batch debt · ÷10^18`,
@@ -236,6 +246,7 @@ export function useLiquityCells({
           kind: "chain",
           pclass: "emitted",
           verify: txVerify,
+          words: EVENT_NOTES.debtAfter,
           summary: `Trove debt (${debtSym}) after this event. Every time a trove changes, the TroveManager contract writes the trove's full debt into its log. This is that figure after this event, including the interest built up since the last change and any upfront fee.`,
           contract: tmContract,
           via: `${streamVia()} · ${originSeg(stateAfter.origin?.debt, {
@@ -256,6 +267,7 @@ export function useLiquityCells({
     isRedemption && troveOperation
       ? {
           kind: "derived",
+          words: EVENT_NOTES.collateralBefore,
           summary:
             "Collateral before this redemption. The collateral left after the redemption plus the collateral redeemed.",
           formula: "collateral after + collateral redeemed",
@@ -277,6 +289,7 @@ export function useLiquityCells({
       : isLiquidation && liquidation
         ? {
             kind: "derived",
+            words: EVENT_NOTES.collateralBefore,
             summary:
               "Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation.",
             formula: "collSentToSP + collRedistributed + collSurplus + collGasComp",
@@ -286,6 +299,7 @@ export function useLiquityCells({
         : isCloseRecon
           ? {
               kind: "derived",
+              words: EVENT_NOTES.collateralBefore,
               summary:
                 "Collateral before close. Closing returns all of a trove's collateral, so this is the amount the close moved.",
               formula: "|operation collateral change|",
@@ -294,6 +308,7 @@ export function useLiquityCells({
             }
           : {
               kind: "chain",
+              words: EVENT_NOTES.collateralBefore,
               summary: `Collateral (${collSym}) before this event. The balance the contract logged at the trove's previous change.`,
               contract: tmContract,
               via: `${streamVia()} · ${originSeg(
@@ -315,6 +330,7 @@ export function useLiquityCells({
     (isRedemption && troveOperation) || (isLiquidation && liquidation) || isCloseRecon
       ? {
           kind: "derived",
+          words: EVENT_NOTES.debtBefore,
           summary: `Debt (${debtSym}) before this event. The debt the trove's previous event recorded. This event logs only the debt after, so it is that plus the debt the operation removed, less the ${accrualNoun(accrual)} accrued since the previous event${redistributed > 0 ? " and the debt redistributed to the trove" : ""}.`,
           formula: `debt after + operation − accrual${redistributed > 0 ? " − redistributed debt" : ""}`,
           inputs: [
@@ -352,6 +368,7 @@ export function useLiquityCells({
         ? {
             kind: "chain-derived",
             pclass: "indexed",
+            words: EVENT_NOTES.debtBefore,
             summary: `Debt (${debtSym}) before this event. The trove's share of its delegate batch's total debt, as the contract logged it at the trove's previous change.`,
             contract: tmContract,
             via: `${streamVia()} · previous BatchedTroveUpdated + BatchUpdated logs · _batchDebtShares ∕ total shares × batch debt · ÷10^18`,
@@ -359,6 +376,7 @@ export function useLiquityCells({
           }
         : {
             kind: "chain",
+            words: EVENT_NOTES.debtBefore,
             summary: `Debt (${debtSym}) before this event. The debt the contract logged at the trove's previous change.`,
             contract: tmContract,
             via: `${streamVia()} · ${originSeg(
@@ -371,6 +389,7 @@ export function useLiquityCells({
           };
   const rateBeforeProv: Provenance = {
     kind: "chain",
+    words: EVENT_NOTES.rateBefore,
     summary: `Annual interest rate before this event. The rate the contract logged for the trove at its previous change.`,
     contract: tmContract,
     // A batched previous state's envelope names the batch's BatchUpdated —
@@ -391,6 +410,7 @@ export function useLiquityCells({
     collPrice > 0
       ? {
           kind: "chain-derived",
+          words: EVENT_NOTES.collateralUsdBefore,
           summary: `Collateral value (before) in USD. The collateral before this event times Liquity's price for ${collSym} at this block, as the rows show them.`,
           formula: "collateral × price",
           inputs: [
@@ -411,6 +431,7 @@ export function useLiquityCells({
       : undefined;
   const crAfterProv: Provenance = {
     kind: "chain-derived",
+    words: EVENT_NOTES.ltvAfter,
     summary:
       "LTV after this event. The debt divided by the collateral's dollar value, at Liquity's price for this block.",
     formula: "debt ÷ (collateral × price) × 100",
@@ -427,6 +448,7 @@ export function useLiquityCells({
   };
   const crBeforeProv: Provenance = {
     kind: "chain-derived",
+    words: EVENT_NOTES.ltvBefore,
     summary:
       "LTV before this event. The debt before this event divided by the collateral's dollar value, both at Liquity's price for this event's block, so the change from before to after is the event's alone.",
     formula: "debt ÷ (collateral × price) × 100",
@@ -482,6 +504,7 @@ export function useLiquityCells({
     accrual.source === "ledger"
       ? {
           kind: "derived",
+          words: EVENT_NOTES.accrued,
           summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. What the debt accrued, as the debt ledger states it: the rest of the debt's move once the operation, any upfront fee and any redistributed debt are taken out${accrual.batched ? ", split by the batch's rate and fee" : ""}.`,
           formula: "debt after − debt before − operation − upfront fee − redistributed debt",
           inputs: accrualRows,
@@ -489,12 +512,14 @@ export function useLiquityCells({
       : accrual.source === "logs"
         ? {
             kind: "derived",
+            words: EVENT_NOTES.accrued,
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. What the debt accrued: the rest of the debt's move once the operation, any upfront fee and any redistributed debt are taken out${accrual.batched && accrual.split ? ", split by the batch's rate and fee" : ""}.`,
             formula: "debt after − debt before − operation − upfront fee − redistributed debt",
             inputs: eventInputs(coords, accrualRows),
           }
         : {
             kind: "derived",
+            words: EVENT_NOTES.accrued,
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. Worked from the recorded debt and rate: Liquity accrues it simply, per second, over a 365-day year.`,
             formula: "recorded debt × (rate + fee) × seconds ÷ 31,536,000",
             inputs: [
@@ -517,6 +542,7 @@ export function useLiquityCells({
           kind: "chain",
           pclass: "emitted",
           verify: txVerify,
+          words: EVENT_NOTES.delegateFee,
           summary:
             "The batch's annual management fee. Charged on top of the interest rate on every trove in the batch, set by its delegate.",
           contract: tmContract,
@@ -525,6 +551,7 @@ export function useLiquityCells({
         }
       : {
           kind: "derived",
+          words: EVENT_NOTES.delegateFee,
           summary:
             "The batch's annual management fee. Charged on top of the interest rate on every trove in the batch. Carried from the batch's last BatchUpdated log, as the debt ledger reads it.",
           formula: "rate in force (rate + fee) − rate",
@@ -539,6 +566,7 @@ export function useLiquityCells({
     const yearlyFee = stateAfter.debt && batchFee ? stateAfter.debt * (batchFee.fee / 100) : 0;
     const yearlyProv = (what: "interest" | "fee", pct: number): Provenance => ({
       kind: "derived",
+      words: what === "interest" ? EVENT_NOTES.yearlyInterest : EVENT_NOTES.yearlyFee,
       summary:
         what === "interest"
           ? `A year's interest on the debt after this event at this rate (${debtSym}), before any management fee. Interest accrues simply, per second, on the recorded debt.`
@@ -630,6 +658,7 @@ export function useLiquityCells({
   const collDelta = collAfter - beforeColl;
   const collDeltaProv: Provenance = {
     kind: "derived",
+    words: EVENT_NOTES.collateralChange,
     summary: `Collateral (${collSym}) change at this event. The collateral after minus the collateral before.`,
     via: "after − before",
     formula: "after collateral − before collateral",
@@ -768,6 +797,7 @@ export function useLiquityCells({
   const ratioCanToggle = !isClose && stateAfter.debt !== 0 && isFinite(afterDisp);
   const ratioDeltaProv: Provenance = {
     kind: "derived",
+    words: EVENT_NOTES.ltvChange,
     summary: `${L2_WORDS.ltv} change at this event, in percentage points. The LTV after minus the LTV before.`,
     via: "after − before",
     formula: "LTV after − LTV before",
@@ -829,6 +859,7 @@ export function useLiquityCells({
     const sheetDebtCp = debtChangeProv(ctx, coords);
     const debtMoveProv: Provenance = {
       kind: "derived",
+      words: EVENT_NOTES.debtMoved,
       summary: `Debt (${debtSym}) this event moved. The debt after less the debt before this event, any upfront fee and any redistributed debt.`,
       formula: "debt after − debt before this event − upfront fee − redistributed debt",
       inputs: [
@@ -848,12 +879,14 @@ export function useLiquityCells({
       kind: "chain",
       pclass: "emitted",
       verify: txVerify,
+      words: EVENT_NOTES.debtPassed,
       summary: `Debt (${debtSym}) redistributed to this Trove. The debt of liquidated Troves in the branch that this event added to the Trove.`,
       contract: tmContract,
       via: "TroveOperation · _debtIncreaseFromRedist",
     };
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
+      words: EVENT_NOTES.debtBeforeWithInterest,
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
       formula: "debt at the previous event + accrual",
       inputs: [
@@ -1067,6 +1100,7 @@ export function useLiquityCells({
       row: { label: string; note?: string; kind?: "chain" | "derived" },
     ): Provenance => ({
       kind: "derived",
+      words: EVENT_NOTES.debtUsd,
       summary: `${what}, in US dollars. The debt at its $1 face.${boldLine ? ` ${boldLine}.` : ""}`,
       formula: `${row.label} × $1`,
       inputs: faceRows(debtSym, amount, row),
@@ -1210,6 +1244,7 @@ export function useLiquityCells({
     const pts = (a: number) => `${a.toFixed(2)} pts`;
     const sinceProv = (what: string, formula: string): Provenance => ({
       kind: "derived",
+      words: EVENT_NOTES.since,
       summary: `${what}. The figure after this event less the figure after the Trove's previous event.`,
       formula,
     });
@@ -1219,6 +1254,7 @@ export function useLiquityCells({
     const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const liqProv: Provenance = {
       kind: "chain-derived",
+      words: EVENT_NOTES.liquidationPrice,
       summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV${safety.mcr > 0 ? `, ${fmtLtv(100 / safety.mcr, 2)}` : ""}. The debt divided by the collateral times the Max LTV, after this event.`,
       formula: LTV_LIQUIDATION_PRICE_FORMULA,
       inputs: [
@@ -1320,6 +1356,7 @@ export function useLiquityCells({
               text: fmtLtv(100 / branch.mcr, 2),
               info: {
                 kind: "derived",
+                words: EVENT_NOTES.maxLtv,
                 summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / branch.mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
                 formula: "1 ÷ MCR",
                 inputs: [mcrInput(collSym)],
@@ -1376,6 +1413,7 @@ export function useLiquityCells({
 function usdMoveProv(sym: string, amount: number, price: number, priceNote: string): Provenance {
   return {
     kind: "chain-derived",
+    words: EVENT_NOTES.movedUsd,
     summary: `${sym} this event moved, in US dollars. The amount times Liquity's price for ${sym} at this block, as the rows show them.`,
     formula: "amount × price",
     inputs: [
@@ -1405,6 +1443,7 @@ function eventMoveUsdProv(
   const formula = redist !== 0 ? "total − before − redistribution" : "total − before";
   return {
     kind: "derived",
+    words: EVENT_NOTES.movedUsd,
     summary: liquidation
       ? `${sym} this liquidation moved, in US dollars. The balance after at Liquity's price for ${sym} at this block, less the balance before and any redistribution at the price the liquidation used.`
       : `${sym} this event moved, in US dollars. The balance after less the balance before and any redistribution, each at Liquity's price for ${sym} at this block.`,
@@ -1430,6 +1469,7 @@ function eventMoveUsdProv(
 function atPriceProv(sym: string, amount: number, price: number, when: string): Provenance {
   return {
     kind: "chain-derived",
+    words: EVENT_NOTES.heldUsd,
     summary: `${sym} held after ${when}, in US dollars. The amount times Liquity's price for ${sym} then, as the rows show them.`,
     formula: `collateral × price at ${when}`,
     inputs: [
@@ -1446,6 +1486,7 @@ function atPriceProv(sym: string, amount: number, price: number, when: string): 
 function marketMoveProv(sym: string, before: number, last: number, moved: number): Provenance {
   return {
     kind: "derived",
+    words: EVENT_NOTES.marketMove,
     summary: `Market move. The change in Liquity's price for ${sym} from the previous event to this one, on the ${sym} the Trove held between them. No ${sym} moved.`,
     formula: "before − last",
     inputs: [

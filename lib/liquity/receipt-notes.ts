@@ -103,6 +103,135 @@ export const TROVE_NOTES = note({
   },
 });
 
+/** The figures on an event of a Trove. */
+export const EVENT_NOTES = note({
+  collateralAfter: { says: "The collateral in the Trove once this event was done." },
+  collateralBefore: { says: "The collateral in the Trove just before this event." },
+  collateralChange: {
+    says: "The collateral this event moved into or out of the Trove, with any passed to it from a liquidated Trove.",
+    working: "collateral after − collateral before",
+  },
+  collateralAct: {
+    says: "The collateral this event added to the Trove or took out of it. Any passed to it from a liquidated Trove is stated separately.",
+  },
+  collateralPassed: { says: "Collateral passed to this Trove from a liquidated Trove, along with that Trove's debt." },
+  collateralLeft: {
+    says: "The collateral left once a redemption had cleared all the debt. The owner gets it by closing the Trove.",
+  },
+  collateralUsdBefore: {
+    says: "What the collateral before this event was worth, at the price Liquity used when it happened.",
+    working: "collateral before × price",
+  },
+  collateralUsdAfter: {
+    says: "What the collateral after this event was worth, at the price Liquity used when it happened.",
+    working: "collateral after × price",
+  },
+  debtAfter: {
+    says: "What the Trove owed once this event was done, with the interest up to then and any one-off fee in it.",
+  },
+  debtBefore: { says: "What the Trove owed after its previous event. Interest since then is not in it." },
+  debtBeforeWithInterest: {
+    says: "What the Trove owed just before this event, with the interest up to then in it.",
+    working: "debt at the previous event + interest since",
+  },
+  debtChange: {
+    says: "What this event added to the debt or took off it: what was borrowed, repaid or cleared, any one-off fee, and any debt passed from a liquidated Trove. Interest is not in it.",
+    working: "borrowed, repaid or cleared + one-off fee + debt passed to the Trove",
+  },
+  debtAct: {
+    says: "What the owner borrowed or repaid, with any one-off fee. Any debt passed from a liquidated Trove is stated separately.",
+    working: "borrowed or repaid + one-off fee",
+  },
+  debtMoved: {
+    says: "What this event added to the debt or took off it. Interest, any one-off fee and any debt passed from a liquidated Trove are left out.",
+    working: "debt after − debt before with interest − one-off fee − debt passed to the Trove",
+  },
+  debtPassed: { says: "Debt passed to this Trove from a liquidated Trove, along with that Trove's collateral." },
+  upfrontFee: {
+    says: "A one-off fee added to the debt when the Trove borrows, or when a rate is changed again soon after its last change.",
+  },
+  accrued: {
+    says: "What the debt grew by since the previous event: the interest, and the delegate's fee where the Trove has a delegate.",
+    working: "debt before × yearly rate and fee × the part of a year since",
+  },
+  rateAfter: {
+    says: "The yearly interest rate once this event was done. The Trove pays it until the rate next changes.",
+  },
+  rateBefore: { says: "The yearly interest rate the Trove paid before this event." },
+  delegateFee: {
+    says: "What the delegate charges each year for setting the rate. It is on top of the interest and is added to the debt.",
+  },
+  yearlyInterest: {
+    says: "What the interest would come to over a year if the debt and the rate stayed as this event left them.",
+    working: "debt after × yearly rate",
+  },
+  yearlyFee: {
+    says: "What the delegate's fee would come to over a year if the debt and the fee stayed as this event left them.",
+    working: "debt after × delegate's yearly fee",
+  },
+  ltvAfter: {
+    says: "How much of the collateral's value the Trove owed once this event was done, at the price Liquity used when it happened.",
+    working: "debt after ÷ (collateral after × price)",
+  },
+  ltvBefore: {
+    says: "How much of the collateral's value the Trove owed before this event. It uses the price at this event, so the change is the event's alone.",
+    working: "debt before ÷ (collateral before × price)",
+  },
+  ltvChange: { says: "How far this event moved the LTV.", working: "LTV after − LTV before" },
+  price: {
+    says: "The collateral's price when this event happened: the one Liquity used, from Chainlink's price feeds.",
+  },
+  redemptionResult: {
+    says: "Whether the redemption left the owner better or worse off, at the price when it happened. A redemption clears debt and takes collateral worth about the same.",
+    working: "debt cleared at one dollar each − collateral taken × price",
+  },
+  redemptionToday: {
+    says: "The same redemption at the price now: how far the collateral it took is from the debt it cleared.",
+    working: "the gap between debt cleared at one dollar each and collateral taken × price now",
+  },
+  gas: {
+    says: "What was paid to have the transaction processed, in ETH and in dollars at ETH's price then.",
+    working: "gas used × gas price",
+  },
+  gasRun: {
+    says: "What was paid to have these transactions processed, in ETH and in dollars at ETH's price at each.",
+    working: "gas used × gas price for each transaction, added up",
+  },
+  movedTo: { says: "The account the Trove went to. Its collateral and debt went with it." },
+  movedFrom: { says: "The account the Trove came from. Its collateral and debt came with it." },
+  liquidationSurplus: {
+    says: "The collateral left over after the liquidation covered the debt and the penalty. The owner can claim it.",
+  },
+  liquidationPrice: {
+    says: "The collateral price at which the Trove could be liquidated once this event was done.",
+    working: "debt after ÷ (collateral after × highest LTV allowed)",
+  },
+  maxLtv: {
+    says: "The highest LTV a Trove can reach before it can be liquidated. Each branch's was fixed when its contracts were deployed.",
+    working: "one ÷ lowest collateral ratio allowed",
+  },
+  since: {
+    says: "How far the figure moved between the previous event and this one.",
+    working: "after this event − after the previous event",
+  },
+  debtUsd: {
+    says: "The debt in dollars, with each stablecoin counted at one dollar, the value the protocol redeems it at.",
+    working: "debt × one dollar",
+  },
+  movedUsd: {
+    says: "What the collateral this event moved was worth, at the price Liquity used when it happened.",
+    working: "collateral moved × price",
+  },
+  heldUsd: {
+    says: "What the collateral held after an event was worth, at the price Liquity used at that event.",
+    working: "collateral × price",
+  },
+  marketMove: {
+    says: "How much the value of the collateral changed because its price did, between the previous event and this one.",
+    working: "collateral before × (price at this event − price at the previous event)",
+  },
+});
+
 /** The columns of Liquity V2's tables: its listing's, and its two on the
  *  wallet page. */
 export const TABLE_NOTES = note({

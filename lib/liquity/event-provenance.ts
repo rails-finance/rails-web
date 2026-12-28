@@ -9,6 +9,7 @@
 // got it: a delivery phrase + via, and copyable block / tx / asset chips
 // threaded from the event.
 
+import { EVENT_NOTES } from "@/lib/liquity/receipt-notes";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { gasWorking } from "@/lib/shared/gas-working";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
@@ -173,6 +174,7 @@ export function rateAfterProv(ctx: LiquityContext, coords?: EventCoords): Figure
       kind: "chain",
       pclass: "emitted",
       verify: changeVerify(coords),
+      words: EVENT_NOTES.rateAfter,
       summary:
         "Annual interest rate after this event — the rate the contract logged for the Trove at this event. The Trove pays interest at this rate until it next changes.",
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
@@ -209,6 +211,7 @@ export function upfrontFeeProv(
       info: {
         kind: "chain-derived",
         verify: changeVerify(coords),
+        words: EVENT_NOTES.upfrontFee,
         summary: `Upfront Borrowing Fee (${debtSym}) charged by this rate change — the delegate changed the batch's rate within 7 days of its previous change, so the protocol added a one-off fee to every Trove in the batch. No log states it per trove: it is the rest of the debt's move once the interest and management fee since the previous event are taken out. ${DIFFERENCE_NOTE}`,
         formula: "debt after − debt before − interest − management fee",
         inputs: eventInputs({ ...coords, asset: debtSym }),
@@ -225,6 +228,7 @@ export function upfrontFeeProv(
       kind: "chain",
       pclass: "emitted",
       verify: changeVerify(coords),
+      words: EVENT_NOTES.upfrontFee,
       summary: `Upfront Borrowing Fee (${debtSym}) charged by this operation — a one-off borrowing fee added to the Trove's debt.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: `${streamVia()} · ${originSeg(troveOperation.origin?.debtIncreaseFromUpfrontFee, {
@@ -257,6 +261,7 @@ export function eventPriceProv(ctx: LiquityContext, coords?: EventCoords): Figur
     info: {
       kind: "chain-derived",
       pclass: "oracle",
+      words: EVENT_NOTES.price,
       summary: `${collSym} price at this event — the price Liquity used at this block, from Chainlink's on-chain price feeds (and, for staked ETH, the token's exchange rate) combined by the rules in Liquity's PriceFeed contract.`,
       via: `${streamVia()} · ${liquityV2PriceNote(collSym)}, ${
         coords?.blockNumber != null
@@ -282,6 +287,7 @@ export function redemptionPlProv(
     value: formatExact(r.plHistoric),
     info: {
       kind: "derived",
+      words: EVENT_NOTES.redemptionResult,
       summary: `Profit or loss from this redemption. The ${debt} debt it cleared, at its $1 face, less the ${coll} it took, at Liquity's price at this block.`,
       formula: `debt cleared × $1 − ${coll} taken × price`,
       via: streamVia(),
@@ -314,6 +320,7 @@ export function redemptionTodayProv(
     value: formatExact(t.usd),
     info: {
       kind: "derived",
+      words: EVENT_NOTES.redemptionToday,
       summary: `Gain or loss at the latest block's price. The gap between the ${coll} this redemption took, at that price, and the ${debt} debt it cleared, at its $1 face.`,
       formula: `|debt cleared × $1 − ${coll} taken × ${coll} price|`,
       via: streamVia(),
@@ -345,6 +352,7 @@ export function claimableCollProv(ctx: LiquityContext, coords?: EventCoords): Fi
       kind: "chain",
       pclass: "emitted",
       verify: changeVerify(coords),
+      words: EVENT_NOTES.collateralLeft,
       summary: `Collateral (${coll}) left in the Trove after this redemption cleared all its debt. The owner can claim it by closing the Trove.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[coll.toLowerCase()] },
       via: `${streamVia()} · ${originSeg(after?.origin?.coll, field)}`,
@@ -367,6 +375,7 @@ export function eventGasProv(
   const info: Provenance = {
     kind: "chain-derived",
     pclass: "emitted",
+    words: run ? EVENT_NOTES.gasRun : EVENT_NOTES.gas,
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for — each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction — the gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
@@ -408,6 +417,7 @@ export function redistArrivalProv(
     info: {
       kind: "chain",
       verify: changeVerify(coords),
+      words: leg === "debt" ? EVENT_NOTES.debtPassed : EVENT_NOTES.collateralPassed,
       summary:
         leg === "debt"
           ? `Debt (${sym}) passed to this Trove from a liquidated Trove on the branch, applied at this event.`
@@ -468,6 +478,7 @@ export function collChangeProv(
       // and the wei scaling. Neither repeats the other.
       kind: troveOperation ? "chain" : "chain-derived",
       verify: changeVerify(coords),
+      words: actOnly ? EVENT_NOTES.collateralAct : EVENT_NOTES.collateralChange,
       summary: troveOperation
         ? actOnly
           ? ctx.operation === "adjustTrove"
@@ -526,6 +537,8 @@ export function debtChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
     info: {
       kind: troveOperation ? "chain" : "chain-derived",
       verify: changeVerify(coords),
+      // Without the operation's log the interest is in the difference too.
+      words: troveOperation ? (actOnly ? EVENT_NOTES.debtAct : EVENT_NOTES.debtChange) : undefined,
       summary: troveOperation
         ? actOnly
           ? `Debt (${debtSym}) change from the owner's act in this operation — the amount borrowed or repaid, plus any upfront fee.`
@@ -593,6 +606,7 @@ export function transferPartyProv(dir: "to" | "from", coords?: EventCoords): Pro
     kind: "chain",
     pclass: "emitted",
     verify: changeVerify(coords),
+    words: dir === "to" ? EVENT_NOTES.movedTo : EVENT_NOTES.movedFrom,
     summary:
       dir === "to"
         ? "The account the Trove passed to — the receiver the TroveNFT's Transfer log names. Ownership of the Trove is the NFT; no collateral or BOLD moved."
@@ -611,6 +625,7 @@ export function liquidationSurplusProv(ctx: LiquityContext, coords?: EventCoords
     kind: "chain",
     pclass: "emitted",
     verify: changeVerify(coords),
+    words: EVENT_NOTES.liquidationSurplus,
     summary: `Claimable collateral — the ${ctx.collateralType} the liquidation left over after covering the Trove's debt and penalty. The branch's CollSurplusPool holds it until the owner claims it.`,
     contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
     via: `${streamVia()} · Liquidation · collSurplus`,
