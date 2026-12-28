@@ -25,7 +25,7 @@ export const FIRST_VIEW_MAX_FIGURES = 4;
 export const FIRST_VIEW_MAX_NAMED_FIGURES = 6;
 
 /** The families' units that are names, capitalised in a sentence. */
-export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove"]);
+export const FIRST_VIEW_NAMED_UNITS: ReadonlySet<string> = new Set(["Trove", "LQTY stake"]);
 
 /** A figure a tip names (f(x)'s withdrawal limit, a market's LTV limit),
  *  listed under the tip's words with its receipt. `value` is the figure as it
@@ -78,9 +78,21 @@ export interface FirstViewGlance {
   /** Why there is no share, as `PositionCardHead.unavailable`: `true` reads
    *  "price unavailable" under the empty track. */
   unavailable?: true | string;
+  /** The share in figures beside the label, with its receipt: where the second
+   *  side is a part of the first and no headline states it. */
+  figure?: { value: string; info: Provenance };
   /** The mark's place on the track, 0 to 1; `null` draws none. */
   mark: number | null;
 }
+
+/** A share's figure beside a glance's label: "1.3%", "0.55%" under one, and
+ *  "<0.1%" for a smaller part than that. */
+export const glanceSharePct = (share: number): string =>
+  share === 0
+    ? "0%"
+    : share < 0.001
+      ? "<0.1%"
+      : `${share < 0.01 ? (share * 100).toPrecision(2) : (share * 100).toFixed(1)}%`;
 
 /** The glance's share from its two sides' values, `null` for a side whose
  *  total leaves an asset with no price out. With nothing owed the first side

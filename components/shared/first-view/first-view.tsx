@@ -9,7 +9,7 @@
 // lib/shared/ui-grammar.ts); the family's `FirstViewSlots` (./slots.ts)
 // carry the figures and words.
 
-import { Fragment, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
 import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, PRESSABLE_WORDS, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
@@ -133,6 +133,11 @@ export function Glance({ glance, topline }: { glance: FirstViewGlance; topline?:
         <Tipped tip={glance.tip} figures={glance.tipFigures} label={glance.label}>
           {glance.label}
         </Tipped>
+        {glance.figure && !pending && (
+          <span className="ml-2 font-semibold tabular-nums text-foreground" data-first-view-glance-share="">
+            <Prov info={glance.figure.info}>{glance.figure.value}</Prov>
+          </span>
+        )}
       </div>
       <div
         className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`}
@@ -191,6 +196,46 @@ function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   );
 }
 
+/** The sizes a headline's figure steps down to, from its own, until the figure
+ *  and its icon are on one line. */
+const HEADLINE_STEPS = [28, 26, 24, 22, 20];
+
+/** Keeps a headline's figure and icon on one line. The headlines side by side in
+ *  a `data-headline-pair` take one size, the largest at which each row fits its
+ *  column. A name too long for the last step wraps. */
+function useOneLine() {
+  const room = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const own = room.current;
+    if (!own) return;
+    const pair = own.closest<HTMLElement>("[data-headline-pair]") ?? own;
+    const fit = () => {
+      const rows = [...pair.querySelectorAll<HTMLElement>("[data-headline-row]")].map((line) => {
+        line.removeAttribute("style");
+        const box = line.closest<HTMLElement>("[data-headline-room]")!;
+        const { paddingLeft, paddingRight } = getComputedStyle(box);
+        return { line, width: box.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) };
+      });
+      if (rows.length === 0 || rows.some((r) => r.width <= 0)) return;
+      const over = () => rows.filter((r) => r.line.offsetWidth > r.width);
+      const full = parseFloat(getComputedStyle(rows[0].line).fontSize);
+      for (const size of HEADLINE_STEPS) {
+        if (over().length === 0) return;
+        if (size < full) for (const r of rows) r.line.style.fontSize = `${size}px`;
+      }
+      for (const { line, width } of over())
+        Object.assign(line.style, { whiteSpace: "normal", maxWidth: `${width}px`, flexWrap: "wrap" });
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(own);
+    // The figure's own width moves as its font loads or its amount arrives.
+    for (const part of own.querySelector("[data-headline-row]")?.children ?? []) seen.observe(part);
+    return () => seen.disconnect();
+  });
+  return room;
+}
+
 /** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
  *  dollar value under it. A side of several assets is a button (C19) that
  *  opens them (`toggle`). */
@@ -204,13 +249,14 @@ export function Headline({
   small?: boolean;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
+  const room = useOneLine();
   const figure = (
-    // An icon keeps its size where the column is narrow: it goes under the amount.
-    <span className="flex flex-col items-start [&_[data-asset-amount]]:flex-wrap [&_[data-asset-amount]]:gap-y-1 [&_img]:max-w-none [&_img]:shrink-0">
-      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span
-          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.unread ? INK.secondary : "text-foreground/90"}`}
-        >
+    <span className="flex flex-col items-start [&_img]:max-w-none [&_img]:shrink-0">
+      <span
+        data-headline-row=""
+        className={`flex w-max items-center gap-x-2.5 gap-y-1 whitespace-nowrap ${small ? "text-2xl leading-8" : "text-3xl leading-9 sm:text-4xl sm:leading-10"}`}
+      >
+        <span className={`font-bold tabular-nums ${h.unread ? INK.secondary : "text-foreground/90"}`}>
           {h.pending ? h.valueRoom : h.value}
         </span>
         {h.assets}
@@ -239,7 +285,12 @@ export function Headline({
   );
   const part = h.assetsPart;
   return (
-    <div className="min-w-0" {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}>
+    <div
+      ref={room}
+      className="min-w-0"
+      data-headline-room=""
+      {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}
+    >
       <div
         className={`text-sm ${INK.body} ${h.labelRoom ? "grid items-end before:invisible before:[grid-area:1/1] before:content-[attr(data-label-room)]" : ""}`}
         {...(h.labelRoom ? { "data-label-room": h.labelRoom } : {})}
@@ -627,7 +678,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             <div className="space-y-10">
               <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
                 <div className="min-w-0">
-                  <div className={FIRST_VIEW.headlinePair}>
+                  <div className={FIRST_VIEW.headlinePair} data-headline-pair="">
                     <Headlines headlines={headlines} />
                   </div>
                   {notice && (
