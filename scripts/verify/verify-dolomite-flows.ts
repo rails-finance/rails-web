@@ -559,9 +559,10 @@ for (const name of NAMES) {
   });
 }
 
-// A past row with no stored price near it takes the latest read's price: on
-// another basis, under "Not complete:", and out of the daily series (ui-jobs 743).
-test("a past row at the latest read's price is not complete and stays out of the series", () => {
+// A row with no stored price takes the latest read's only within 7 days of it:
+// on another basis, under "Not complete:", and out of the daily series (ui-jobs
+// 743). An older one has no price and is left out of the sums.
+test("a past row takes the latest read's price only within 7 days of it", () => {
   const f = fx("open-liquidated");
   const o = { ...opts(f), dailyPrices: {} };
   const bare = dolomiteFlowRows(
@@ -576,16 +577,26 @@ test("a past row at the latest read's price is not complete and stays out of the
       { price: 1234.5, balance: 0, supplyIndex: null, borrowIndex: null, supplyApr: null, borrowApr: null },
     ]),
   );
-  const rp = dolomiteFlowReplay(bare, { ...o, live } as typeof o);
-  const latest = rp.replayed.filter((r) => r.basis === "latest");
-  assert.ok(latest.length > 0, "some past rows at the latest read");
-  const t = dolomiteFlowTimeline(bare, { ...o, live } as typeof o)!;
+  const at = (now: number) => {
+    const with_ = { ...o, now, live } as typeof o;
+    return { rp: dolomiteFlowReplay(bare, with_), t: dolomiteFlowTimeline(bare, with_)! };
+  };
+  const last = bare[bare.length - 1].ts;
+  const soon = at(last + 5 * DAY);
+  assert.ok(soon.rp.replayed.at(-1)!.basis === "latest", "the last row, 5 days before the read");
   assert.ok(
-    t.days.flatMap((d) => d.unsure ?? []).some((u) => /latest read's price/.test(u.why)),
+    soon.t.days.flatMap((d) => d.unsure ?? []).some((u) => /latest read's price/.test(u.why)),
     "under Not complete",
   );
-  for (const l of dolomiteFocusEvents(rp)
+  for (const l of dolomiteFocusEvents(soon.rp)
     .flatMap((e) => e.legs)
     .filter((l) => l.basis))
     assert.equal(l.basis, "the latest read's price");
+  const old = at(last + 9 * DAY);
+  assert.ok(
+    old.rp.replayed.every((r) => r.basis === "none"),
+    "9 days before the read",
+  );
+  const legs = dolomiteFocusEvents(old.rp).flatMap((e) => e.legs);
+  assert.ok(legs.length > 0 && legs.every((l) => l.usd === null && l.leftOut === 1), "left out of the sums");
 });

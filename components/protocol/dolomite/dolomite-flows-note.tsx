@@ -52,12 +52,12 @@ function pricingBullets({ pricing: p }: DolomiteFlowsFacts): string[] {
     p.day > 0 &&
       `${n(p.day, "One row takes", "rows take")} the last price recorded on ${p.day === 1 ? "its" : "their"} day.`,
     p.live + p.latest > 0 &&
-      `${n(p.live + p.latest, "One row takes", "rows take")} the oracle's price at the latest block.`,
+      `${n(p.live + p.latest, "One row takes", "rows take")} a later price, the oracle's at the latest block.`,
     p.carried > 0 &&
-      `${n(p.carried, "One row has", "rows have")} no price recorded on ${p.carried === 1 ? "its day and takes" : "their day and take"} the last one before it.`,
-    p.nearest > 0 && `${n(p.nearest, "One row takes", "rows take")} the price of the nearest row that has one.`,
+      `${n(p.carried, "One row has", "rows have")} no price recorded on ${p.carried === 1 ? "its day and takes" : "their day and take"} the last one before it, within 7 days.`,
+    p.nearest > 0 && `${n(p.nearest, "One row takes", "rows take")} the nearest price on its market, within 7 days.`,
     p.none > 0 &&
-      `${n(p.none, "One row has", "rows have")} no price, so ${p.none === 1 ? "it is" : "they are"} left out of these amounts.`,
+      `${n(p.none, "One row has", "rows have")} no price within 7 days, so ${p.none === 1 ? "it is" : "they are"} left out of these amounts.`,
   ].filter((x): x is string => x !== false);
 }
 
