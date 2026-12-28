@@ -10,7 +10,9 @@ export async function openMore(page, { timeout = 3_000 } = {}) {
   if (!there) return false;
   if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   return page
-    .waitForFunction(() => document.querySelector('[data-more-toggle][aria-expanded="true"]') != null, null, { timeout })
+    .waitForFunction(() => document.querySelector('[data-more-toggle][aria-expanded="true"]') != null, null, {
+      timeout,
+    })
     .then(() => true)
     .catch(() => false);
 }
