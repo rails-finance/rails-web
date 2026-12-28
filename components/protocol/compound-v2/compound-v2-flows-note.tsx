@@ -46,7 +46,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
       {facts.unread && (
         <ExplainBullet>
           {facts.unread === "all" ? "Today's balances were not read" : "Not all of today's balances were read"}, so what
-          is held now shows “—” where one is missing.
+          is held now shows “—” where one is missing, and these amounts are not compared with it.
         </ExplainBullet>
       )}
       <PricingBullets
