@@ -189,6 +189,13 @@ const Figure = ({ line, iconSize }: { line: TowerLine; iconSize?: number }) => (
   </Prov>
 );
 
+/** A figure's small line. */
+const Small = ({ children }: { children: ReactNode }) => (
+  <span className="block text-xs font-normal text-rb-500 tabular-nums" data-prov-exempt="">
+    {children}
+  </span>
+);
+
 const NO_FIGURE = "None";
 
 /** The position's parts for its page's overview (transmuter-first-view.tsx).
@@ -234,7 +241,9 @@ export function transmuterPositionSlots({
           label: TW.paidOut,
           labelTip: W.paidOutTip(myt),
           tier: "amount",
-          value: payout ? <Figure line={payout} /> : NO_FIGURE,
+          ...(!p.claim?.claimed
+            ? { value: null, unavailable: NOT_READ }
+            : { value: payout ? <Figure line={payout} /> : NO_FIGURE }),
         }
       : {
           id: "second",
@@ -249,6 +258,8 @@ export function transmuterPositionSlots({
   const under = worth && !worth.unread ? worth.line.symbol : "the token under the vault";
   const { estimate, prov } = maturity;
   const past = p.maturity.matured === true;
+  const early = p.claim ? Math.max(0, p.maturity.maturationBlock - p.claim.blockNumber) : 0;
+  const vestsAt = <BlockRef block={p.maturity.maturationBlock} size={16} />;
   const rows: PositionPanelRow[] = claimed
     ? [
         ...(worth
@@ -267,6 +278,17 @@ export function transmuterPositionSlots({
         ...part("returned", TW.returned, W.returnedTip, exited("stake-returned")),
         ...part("fee", TW.earlyExitFee, W.feeTip, exited("stake-exit-fee")),
         ...(term ? [{ id: "term", label: W.term, tip: W.termTip, value: term }] : []),
+        {
+          id: "matures",
+          label: early ? W.wouldMature : W.matured,
+          tip: early ? W.wouldMatureTip : W.maturedTip,
+          value: (
+            <>
+              <Prov info={prov}>{vestsAt}</Prov>
+              {early ? <Small>{W.blocksEarly(block(early))}</Small> : null}
+            </>
+          ),
+        },
       ]
     : [
         {
@@ -274,17 +296,35 @@ export function transmuterPositionSlots({
           label: past ? W.matured : W.matures,
           tip: past ? W.maturedTip : W.maturesTip,
           value: (
-            <Prov info={prov}>
+            <>
+              <Prov info={prov}>{estimate ? `≈ ${formatDate(new Date(estimate.atMs))}` : vestsAt}</Prov>
               {estimate ? (
-                `≈ ${formatDate(new Date(estimate.atMs))}`
-              ) : (
-                <BlockRef block={p.maturity.maturationBlock} size={16} />
-              )}
-            </Prov>
+                <Small>
+                  <BlockRef block={p.maturity.maturationBlock} size={12} /> · {aboutDuration(estimate.seconds)}
+                </Small>
+              ) : past && p.maturity.referenceBlock != null ? (
+                <Small>
+                  {W.indexedTo} <BlockRef block={p.maturity.referenceBlock} size={12} />
+                </Small>
+              ) : null}
+            </>
           ),
-          sub: estimate ? <BlockRef block={p.maturity.maturationBlock} size={12} /> : undefined,
         },
-        ...(depositedOn ? [{ id: "since", label: W.depositedOn, tip: W.depositedOnTip, value: depositedOn }] : []),
+        {
+          id: "since",
+          label: W.depositedOn,
+          tip: W.depositedOnTip,
+          value: depositedOn ? (
+            <>
+              {depositedOn}
+              <Small>
+                <BlockRef block={p.maturity.startBlock} size={12} />
+              </Small>
+            </>
+          ) : (
+            <BlockRef block={p.maturity.startBlock} size={16} />
+          ),
+        },
       ];
   return {
     readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },

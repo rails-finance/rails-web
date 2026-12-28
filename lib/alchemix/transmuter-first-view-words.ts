@@ -22,6 +22,10 @@ export const TRANSMUTER_FIRST_VIEW = {
   matured: "Matured",
   maturesTip: "The date is an estimate from the blocks still to go. The Transmuter counts in blocks.",
   maturedTip: "The block the deposit finished vesting at.",
+  wouldMature: "Would have matured",
+  wouldMatureTip: "The block the deposit needed to reach to vest in full.",
+  blocksEarly: (n: string) => `claimed ${n} blocks before`,
+  indexedTo: "the market is indexed to",
   depositedOn: "Deposited on",
   depositedOnTip: "The day the position was opened.",
   term: "Held for",
@@ -37,6 +41,7 @@ export const TRANSMUTER_FIRST_VIEW = {
   claimedEarly:
     "{staked} went in on {since}. The claim on {at} came before it had all vested: it paid out {paid} for the {vested} that had, and returned {returned}.",
   claimedFull: "{staked} went in on {since} and vested in full. The claim on {at} paid out {paid}.",
+  claimedUnread: "{staked} went in on {since}. The claim was on {at}. What it paid out was not read.",
   claimedBare: "{staked} went in on {since}. The claim on {at} paid nothing out.",
   /** The note's lines. */
   sold: "The position is a token that can be sold until it is claimed, so its holder now need not be who deposited.",

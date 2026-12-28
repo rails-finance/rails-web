@@ -135,7 +135,7 @@ export function TransmuterFirstView({
           }
         : {}),
       headlines: ["deposited", "second"],
-      figures: claimed ? ["worth", "vested", "returned", "fee", "term"] : ["matures", "since"],
+      figures: claimed ? ["worth", "vested", "returned", "fee", "term", "matures"] : ["matures", "since"],
       note,
       foot: {
         readBlock,
@@ -149,11 +149,13 @@ export function TransmuterFirstView({
   const exited = (key: string) => lines.collateral.exited.find((l) => l.key === key);
   const paid = lines.debt.current[0];
   const words = claimed
-    ? early && exited("stake-returned") && paid
-      ? W.claimedEarly
-      : paid
-        ? W.claimedFull
-        : W.claimedBare
+    ? !p.claim?.claimed
+      ? W.claimedUnread
+      : early && exited("stake-returned") && paid
+        ? W.claimedEarly
+        : paid
+          ? W.claimedFull
+          : W.claimedBare
     : p.maturity.matured
       ? W.maturedSaid
       : !vested

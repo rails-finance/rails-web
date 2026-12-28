@@ -44,6 +44,10 @@ import { isTransmuterEvent, type BaseActivityEvent } from "@/lib/shared/types/ev
 import type { TransmuterClaimValue } from "@/lib/sources/chain/alchemix-claim-value";
 import type { AlchemixTransmuterPositionData } from "@/types/api/alchemix";
 
+// check:prov reads this.
+const PROV_EXEMPT =
+  "hands its receipts to the overview's FirstViewWithReceipts (transmuter-first-view.tsx), which holds the receipts scope its figures draw in";
+
 /** The asset under each line's vault, at its decimals. */
 const UNDERLYING_DECIMALS: Record<string, number> = { USDC: 6, WETH: 18 };
 
@@ -153,7 +157,7 @@ export function TransmuterPositionView({
             wallet: holder,
             chain: deployment.chainId,
             position: { market: named.market, id: p.nftId },
-            prefix: p.owner ? undefined : <span className="text-rb-500">{transmuterClaimedByPrefix(p)}</span>,
+            prefix: p.owner ? undefined : <span>{transmuterClaimedByPrefix(p)}</span>,
           }}
           closed={p.status === "claimed"}
           tools={false}
