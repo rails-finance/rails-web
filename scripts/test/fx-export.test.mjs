@@ -137,7 +137,7 @@ test("a long history: the newest 20 carry sentences, and the head says the table
   assert.deepEqual(asked, []);
   assert.match(
     md,
-    /The newest 20 events carry their sentences from the page; the table lists 50 of [\d,]+\. The others are left out here; the page's CSV download holds every event\./,
+    /The newest 20 events carry their sentences from the page; the table lists 50 of [\d,]+\. The rest of the history is left out here; the CSV holds every event\./,
   );
   const told = events(md).map((e) => Number(/^### ([\d,]+)/.exec(e)[1].replace(/,/g, "")));
   assert.deepEqual(

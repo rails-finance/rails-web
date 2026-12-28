@@ -421,7 +421,7 @@ function pageTable(page: AaveV4ExportPage): string[] {
   if (rows.length === 0) return [...out, "_No transaction history available._"];
   const events = rows.filter(isAaveV4Event) as AaveV4Event[];
   if (events.some(page.movesAnother))
-    out.push(`An action marked "for" an address moved that account's position. The CSV leaves it out.`, "");
+    out.push(`An action marked "for" an address moved that account's position. The CSV does not hold it.`, "");
   if (events.some((e) => e.context.data.swap))
     out.push("A swap's cells state what was given, then what was received.", "");
   out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after |${txHead()}`);

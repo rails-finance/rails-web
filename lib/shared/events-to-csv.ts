@@ -374,7 +374,12 @@ export function timelineCsvLines(events: BaseActivityEvent[], family: CsvFamily)
  *  plus a protocol block for each protocol that appears in `events`. `note`, what
  *  the list leaves out, stands under the header in the Action column. */
 export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, note?: string | null): string {
-  if (family) return [timelineCsvHeader(family), ...timelineCsvLines(events, family)].join("\r\n");
+  const under = (columns: Column[]) =>
+    note ? [columns.map((c) => (c.header === "Action" ? csvCell(note) : "")).join(",")] : [];
+  if (family)
+    return [timelineCsvHeader(family), ...under(FAMILY_COLUMNS[family]), ...timelineCsvLines(events, family)].join(
+      "\r\n",
+    );
   const columns: Column[] = [
     ...CORE_COLUMNS,
     ...(events.some(isLiquityEvent) ? LIQUITY_COLUMNS : []),
@@ -383,6 +388,5 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, not
   ];
   const header = columns.map((c) => csvCell(c.header)).join(",");
   const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
-  const lead = note ? [columns.map((c) => (c.header === "Action" ? csvCell(note) : "")).join(",")] : [];
-  return [header, ...lead, ...rows].join("\r\n");
+  return [header, ...under(columns), ...rows].join("\r\n");
 }

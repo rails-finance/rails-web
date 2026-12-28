@@ -61,7 +61,7 @@ test(
     assert.deepEqual(asked, []);
     assert.match(
       md,
-      /The newest 20 events carry their sentences from the page; the table lists 50 of [\d,]+\. The others are left out here; the page's CSV download holds every event\./,
+      /The newest 20 events carry their sentences from the page; the table lists 50 of [\d,]+\. The rest of the history is left out here; the CSV holds every event\./,
     );
     assert.equal(told(md).length, 20);
     assert.ok(told(md).every((e) => /^- \S/m.test(e)));
@@ -87,7 +87,7 @@ test("a history the page holds the newest part of keeps the timeline's numbers",
   assert.match(md, /of 1,000 events, oldest first\)$/m);
   assert.match(
     md,
-    /the table lists \d+ of 1,000\. The others are left out here; the page's CSV download holds every event\./,
+    /the table lists \d+ of 1,000\. The rest of the history is left out here; the CSV holds every event\./,
   );
   assert.match(md, /^- \*\*Events:\*\* 1,000$/m);
 });

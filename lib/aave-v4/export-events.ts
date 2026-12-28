@@ -31,8 +31,9 @@ function titleOf(e: AaveV4Event): string {
 
 /** The newest `EXPORT_SENTENCE_EVENTS` of the timeline's rows. */
 export function aaveV4ExportEvents(tl: AaveV4HeldTimeline): ExportedEvent[] {
-  return tl.rows.slice(-EXPORT_SENTENCE_EVENTS).flatMap((row) => {
-    if (!isAaveV4Event(row)) return [];
+  return tl.rows.slice(-EXPORT_SENTENCE_EVENTS).map((row): ExportedEvent => {
+    if (!isAaveV4Event(row))
+      return { n: tl.numberOf(row), timestamp: row.timestamp, title: row.actionLabel, sentences: null };
     const event = row as AaveV4Event;
     const ctx = event.context.data;
     // A collateral switch's card asks for no health factor.
@@ -46,15 +47,13 @@ export function aaveV4ExportEvents(tl: AaveV4HeldTimeline): ExportedEvent[] {
       previousRate: tl.previousRates.get(event.id),
       debtLifeInterest: tl.debtLifeInterest?.get(event.id),
     });
-    return [
-      {
-        n: tl.numberOf(event),
-        timestamp: event.timestamp,
-        title: titleOf(event),
-        sentences: aaveV4ExplanationRuns(prose).flatMap((run) => run.sentences.map((s) => s.text)),
-        notLoaded: owner != null && read.status !== "ok",
-      },
-    ];
+    return {
+      n: tl.numberOf(event),
+      timestamp: event.timestamp,
+      title: titleOf(event),
+      sentences: aaveV4ExplanationRuns(prose).flatMap((run) => run.sentences.map((s) => s.text)),
+      notLoaded: owner != null && read.status !== "ok",
+    };
   });
 }
 

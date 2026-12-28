@@ -14,16 +14,14 @@ export function skyExportEvents(
   previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>,
   notes: Set<string>,
 ): ExportedEvent[] {
-  return held.slice(-EXPORT_SENTENCE_EVENTS).flatMap((e) => {
-    if (!isSkySavingsEvent(e)) return [];
+  return held.slice(-EXPORT_SENTENCE_EVENTS).map((e): ExportedEvent => {
+    const at = { n: numberOf(e), timestamp: e.timestamp };
+    if (!isSkySavingsEvent(e)) return { ...at, title: e.actionLabel, sentences: null };
     const said = skyEventBullets(e.context.data, previousOf.get(e.id)).map((b) => sentenceWords(b, notes));
-    return [
-      {
-        n: numberOf(e),
-        timestamp: e.timestamp,
-        title: skyT1Caption(e.context.data),
-        sentences: said.some((s) => s == null) ? null : (said as string[]),
-      },
-    ];
+    return {
+      ...at,
+      title: skyT1Caption(e.context.data),
+      sentences: said.some((s) => s == null) ? null : (said as string[]),
+    };
   });
 }

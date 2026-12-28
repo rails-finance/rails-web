@@ -167,7 +167,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
         ? resp.totalActions - (resp.selfTransfersOnce === true ? 0 : pairs)
         : resp.totalEvents - Object.keys(attached).length - pairs,
     ),
-    cut: resp.cut !== undefined ? resp.cut : resp.truncated ? "newer" : null,
+    cut: resp.cut !== undefined ? resp.cut : resp.truncated && !whole ? "newer" : null,
     selfTransfers: pairs,
     attached,
   };

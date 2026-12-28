@@ -62,7 +62,9 @@ test("the timeline names the end the row cap left out, and an answer that names 
   const j = load("vault");
   const cutOf = (more) => parts({ ...j, timeline: { ...j.timeline, ...more } }).timeline.cut;
   assert.equal(cutOf({ truncated: false }), null);
-  assert.equal(cutOf({ truncated: true }), "newer");
+  assert.equal(cutOf({ truncated: true, totalEvents: j.timeline.rows.length + 1 }), "newer");
+  // A history of just the cap's length is whole.
+  assert.equal(cutOf({ truncated: true }), null);
   assert.equal(cutOf({ truncated: true, cut: "older" }), "older");
   assert.equal(cutOf({ truncated: false, cut: null }), null);
 });

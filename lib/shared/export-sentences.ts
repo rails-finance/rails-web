@@ -38,7 +38,7 @@ export function sentencesNote(carried: number, listed: number, total: number | n
       ? `Every event listed carries its sentences from the page${of && `; the table lists ${n(listed)}${of}`}.`
       : `The newest ${n(carried)} events carry their sentences from the page; the table lists ${n(listed)}${of}.`;
   if (total != null && !of) return said;
-  return `${said} ${total == null ? "Earlier events" : "The others"} are left out here${csvWhole ? "; the page's CSV download holds every event" : ""}.`;
+  return `${said} ${total == null ? "Earlier events are" : "The rest of the history is"} left out here${csvWhole ? "; the CSV holds every event" : ""}.`;
 }
 
 const MARK = "some details not loaded";

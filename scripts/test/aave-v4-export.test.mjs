@@ -114,7 +114,7 @@ test("a long history the page holds the newest part of keeps the timeline's numb
   const { md } = await copyOf("windowed", { cut: (t) => ({ ...longer(70)(t), spokeTotalEvents: 1200 }) });
   assert.match(
     md,
-    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\. The others are left out here; the page's CSV download holds every event\./,
+    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\. The rest of the history is left out here; the CSV holds every event\./,
   );
   assert.equal(told(md).length, 20);
   assert.match(told(md).at(-1), /^### 1,200 · /);
@@ -128,7 +128,7 @@ test("a long history the page holds the newest part of keeps the timeline's numb
 test("events left out and not counted: the copy gives no total and offers no whole file", opts, async () => {
   const { md, tail } = await copyOf("uncounted");
   assert.match(md, /Earlier events are left out here\. Balances/);
-  assert.doesNotMatch(md, /CSV download holds every event/);
+  assert.doesNotMatch(md, /CSV holds every event/);
   assert.match(md, /^- \*\*Peak collateral:\*\* not read — The page has not read/m);
   assert.match(
     md,
@@ -139,7 +139,7 @@ test("events left out and not counted: the copy gives no total and offers no who
   );
 });
 
-test("another account's event names it, and the copy says the CSV leaves it out", opts, async () => {
+test("another account's event names it, and the copy says the CSV does not hold it", opts, async () => {
   const other = `0x${"8".repeat(40)}`;
   const { md } = await copyOf("closed", {
     cut: (t) => ({
@@ -163,7 +163,7 @@ test("another account's event names it, and the copy says the CSV leaves it out"
     }),
   });
   assert.match(md, /^### 2 · .* · for 0x8888/m);
-  assert.match(md, /An action marked "for" an address moved that account's position\. The CSV leaves it out\./);
+  assert.match(md, /An action marked "for" an address moved that account's position\. The CSV does not hold it\./);
 });
 
 test("Base's page draws no overview: its headlines stand, and say what they cover", opts, async () => {
