@@ -29,14 +29,18 @@ const rendered = JSON.parse(
 );
 const expected = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/spine-amount-link/expected.json"), "utf8"));
 
+/** An asset's popover button names what it opens since the ticker round of
+ *  28 Dec 2026, after the capture. */
+const beforePopup = (html) => html.replaceAll(' aria-haspopup="dialog"', "");
+
 for (const name of ["liquityAdjust", "aaveWithdraw", "touch"]) {
   test(`a spine with no amountLink renders as before the prop: ${name}`, () => {
-    assert.equal(rendered[name], expected[name]);
+    assert.equal(beforePopup(rendered[name]), expected[name]);
   });
 }
 
 test("an amountLink outside Rails draws the plain amount", () => {
-  assert.equal(rendered.linkedExternal, expected.liquityAdjust);
+  assert.equal(beforePopup(rendered.linkedExternal), expected.liquityAdjust);
 });
 
 test("an amountLink wraps the amount alone, and the rest of the spine is unchanged", () => {
@@ -92,7 +96,7 @@ test("an amountLink wraps the amount alone, and the rest of the spine is unchang
       (_, side, txt) => `<span class="text-sm font-semibold whitespace-nowrap ${side}">${txt}</span>`,
     )
     .replace(` max-sm:z-30 max-sm:pointer-events-none${OPEN_Z}`, "");
-  assert.equal(plain, expected.liquityAdjust);
+  assert.equal(beforePopup(plain), expected.liquityAdjust);
 });
 
 // Below 640px a node with a linked amount stands at max-sm:z-30 in the row's
