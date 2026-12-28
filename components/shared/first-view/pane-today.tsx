@@ -13,7 +13,7 @@ import {
   useFigureTab,
   useHeldFigures,
 } from "@/components/shared/event-pane";
-import { AssetsPartBody, Figure, Glance, Headline } from "@/components/shared/first-view/first-view";
+import { AssetsPartBody, Figure, Glance, Headline, Range, Term } from "@/components/shared/first-view/first-view";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
@@ -40,7 +40,7 @@ export function PaneToday({ slots }: { slots: FirstViewSlots }) {
   return has && chosen ? <Drawn slots={slots} /> : null;
 }
 
-function Drawn({ slots: { headlines, glance, figures } }: { slots: FirstViewSlots }) {
+function Drawn({ slots: { headlines, glance, term, range, figures, more } }: { slots: FirstViewSlots }) {
   const id = useId();
   const registry = useReceiptRegistry();
   const seats = useEventPaneState((s) => s.slots);
@@ -66,12 +66,19 @@ function Drawn({ slots: { headlines, glance, figures } }: { slots: FirstViewSlot
                       </div>
                     ))}
                   </div>
-                  {glance && <Glance topline glance={glance} />}
+                  {term ? (
+                    <Term topline term={term} />
+                  ) : range ? (
+                    <Range topline range={range} />
+                  ) : (
+                    glance && <Glance topline glance={glance} />
+                  )}
                   <div className="grid grid-cols-2 gap-x-6 gap-y-6">
                     {figures.map((f) => (
                       <Figure topline key={f.label} figure={f} />
                     ))}
                   </div>
+                  {more}
                 </div>
               ) : (
                 parts

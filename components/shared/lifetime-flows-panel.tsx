@@ -87,6 +87,9 @@ export interface LifetimeFlowsPanelProps {
   unread?: string;
   /** A reload would not read it either. */
   noReload?: boolean;
+  /** The read is done and draws nothing: why, as a sentence. The Chart tab says
+   *  it, and the Explanation stands. */
+  undrawn?: string;
   /** The scrubber is drawn from the life's days while `read` is out
    *  (`FlowTimeline.daysOnly`): the charts say where it stands. */
   daysOnly?: boolean;
@@ -224,6 +227,7 @@ export function LifetimeFlowsPanel({
   again,
   unread: unreadWhat,
   noReload = false,
+  undrawn,
   daysOnly = false,
   building,
   explanation,
@@ -274,13 +278,17 @@ export function LifetimeFlowsPanel({
   // The end of the overview's summary, where the Explanation's "More" stands.
   const moreAt = useEventPaneState((s) => s.slots.more);
   const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat, noReload) : null), [unreadWhat, noReload]);
+  const undrawnParts = useMemo<PaneParts | null>(
+    () => (undrawn ? { chart: { why: undrawn }, flows: { why: undrawn } } : null),
+    [undrawn],
+  );
   const unreadLine = unreadWhat
     ? `${unreadWhat.charAt(0).toUpperCase()}${unreadWhat.slice(1)} not read.`
     : "The flow history was not read.";
   const reload = noReload ? "" : " Reload to try again.";
   const stands =
     scrubber == null
-      ? (read === "failed" && unreadParts) || READ_PARTS[read]
+      ? (read === "failed" && unreadParts) || (read === "done" && undrawnParts) || READ_PARTS[read]
       : daysOnly
         ? DAYS_PARTS[read]
         : LIFE_PARTS[life];
@@ -299,7 +307,8 @@ export function LifetimeFlowsPanel({
   const figuresHidden = compact && sections && life === "full";
   // The timeline holds back its Date pill while this reads (ui-jobs 764).
   useFlowsWaiting((scrubber == null || daysOnly) && read === "reading");
-  if (scrubber == null && (read === "done" || read === "withheld")) return null;
+  // The pane alone has a place for why nothing is drawn.
+  if (scrubber == null && ((read === "done" && !(undrawn && pane)) || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
   const chartWords = scrubber != null &&
@@ -379,9 +388,11 @@ export function LifetimeFlowsPanel({
             <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
                 ? `${unreadLine}${again ? "" : reload}`
-                : building
-                  ? flowsBuildingLine(building)
-                  : flowsWaitingLine(lifeCount)}
+                : undrawn
+                  ? undrawn
+                  : building
+                    ? flowsBuildingLine(building)
+                    : flowsWaitingLine(lifeCount)}
             </p>
           )}
         </section>

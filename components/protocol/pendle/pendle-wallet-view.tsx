@@ -16,8 +16,8 @@ import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { PendleReadNotice } from "@/components/protocol/pendle/pendle-read-notice";
-import { SyZeroApy, UnderlyingLabel, positionClosed } from "@/components/protocol/pendle/pendle-position-card";
-import { assetValues, fixedApyWithheld, ptHolding, syRateZero } from "@/lib/pendle/rules";
+import { SyZeroApy, UnderlyingLabel } from "@/components/protocol/pendle/pendle-labels";
+import { assetValues, fixedApyWithheld, positionClosed, ptHolding, syRateZero } from "@/lib/pendle/rules";
 import {
   PENDLE_CHAIN_ID,
   amountText,

@@ -33,7 +33,7 @@ import type { SectionMenuLink } from "@/components/shared/section-menu";
 import { PendleRosterTable } from "@/components/protocol/pendle/pendle-roster";
 import { PendleTokenStrip } from "@/components/protocol/pendle/pendle-token-strip";
 import { PendleMarketEvents } from "@/components/protocol/pendle/pendle-market-events";
-import { SyZeroApy, UnderlyingLabel } from "@/components/protocol/pendle/pendle-position-card";
+import { SyZeroApy, UnderlyingLabel } from "@/components/protocol/pendle/pendle-labels";
 import { explorerUrl } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
 import {

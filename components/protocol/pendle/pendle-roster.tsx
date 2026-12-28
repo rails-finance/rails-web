@@ -44,7 +44,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { lookable, useLookup } from "@/components/shared/front-door-search";
 import { PendleTokenIcon } from "@/components/protocol/pendle/pendle-token-icon";
-import { SyZeroApy } from "@/components/protocol/pendle/pendle-position-card";
+import { SyZeroApy } from "@/components/protocol/pendle/pendle-labels";
 import { ListToolbar } from "@/components/shared/filter-bar/list-toolbar";
 import type { FilterDimension } from "@/components/shared/filter-bar/types";
 import type { BaseListFilters } from "@/lib/shared/list-filter";

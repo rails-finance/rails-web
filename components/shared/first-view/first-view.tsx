@@ -40,6 +40,8 @@ import type {
   FirstViewFigure,
   FirstViewGlance,
   FirstViewOutcome,
+  FirstViewRange,
+  FirstViewTerm,
   FirstViewHeadline,
   FirstViewHistory,
   FirstViewSlots,
@@ -182,14 +184,60 @@ const OUTCOME_INK: Record<FirstViewOutcome["tone"], string> = {
 function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
   return (
     <div data-first-view-outcome={o.tone}>
+      <DatedWord of={o} ink={OUTCOME_INK[o.tone]} />
+    </div>
+  );
+}
+
+/** The day an open position runs to, in the glance's place. */
+export function Term({ term, topline }: { term: FirstViewTerm; topline?: boolean }) {
+  return (
+    <div {...(topline ? { "data-topline-term": "" } : { "data-first-view-term": "" })}>
+      <DatedWord of={term} ink="text-foreground" small={topline} />
+    </div>
+  );
+}
+
+/** A price against the position's range, in the glance's place. */
+export function Range({ range: r, topline }: { range: FirstViewRange; topline?: boolean }) {
+  const at = (x: number) => `${Math.min(1, Math.max(0, x)) * 100}%`;
+  return (
+    <div {...{ [topline ? "data-topline-range" : "data-first-view-range"]: r.inside ? "in" : "out" }}>
+      <div className={`text-sm ${INK.body}`}>
+        <Tipped tip={r.tip} label={r.label}>
+          {r.label}
+        </Tipped>
+      </div>
+      <div className={`mt-1 font-bold text-foreground ${topline ? "text-2xl" : "text-3xl"}`}>{r.word}</div>
+      {r.track && (
+        <div className="relative mt-3 h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60" aria-hidden data-range-track="">
+          <div
+            className={`absolute inset-y-0 rounded-sm ${r.inside ? "bg-blue-500" : "bg-blue-500/40"}`}
+            // A range too narrow for the track still shows.
+            style={{ left: at(r.track.from), width: at(r.track.to - r.track.from), minWidth: 3 }}
+          />
+          <div
+            className="absolute -inset-y-1 w-0.5 rounded-full bg-orange-500 dark:bg-orange-400"
+            style={{ left: `calc(${at(r.track.price)} - 1px)` }}
+          />
+        </div>
+      )}
+      <div className="mt-2 text-sm tabular-nums text-rb-500">{r.under}</div>
+    </div>
+  );
+}
+
+function DatedWord({ of: o, ink, small = false }: { of: FirstViewTerm; ink: string; small?: boolean }) {
+  return (
+    <>
       <div className={`text-sm ${INK.body}`}>
         <Tipped tip={o.tip} figures={o.tipFigures} label={o.label}>
           {o.label}
         </Tipped>
       </div>
-      <div className={`mt-1 text-3xl font-bold sm:text-4xl ${OUTCOME_INK[o.tone]}`}>{o.word}</div>
+      <div className={`mt-1 font-bold ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${ink}`}>{o.word}</div>
       {o.date && <div className="mt-1 text-sm tabular-nums text-rb-500">{o.date}</div>}
-    </div>
+    </>
   );
 }
 
@@ -612,7 +660,8 @@ function FootBlock({ block, at, takenAt }: { block: number; at?: number | null; 
 }
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, outcome, headlines, notice, summary, history, note, figures, foot, map } = slots;
+  const { heading, glance, outcome, term, range, headlines, notice, summary, history, note, figures, foot, map } =
+    slots;
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const identity = usePositionCardIdentity();
@@ -646,9 +695,17 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     </div>
                   )}
                 </div>
-                {(outcome || glance) && (
+                {(outcome || term || range || glance) && (
                   <div className={FIRST_VIEW.glanceCell}>
-                    {outcome ? <Outcome outcome={outcome} /> : glance && <Glance glance={glance} />}
+                    {outcome ? (
+                      <Outcome outcome={outcome} />
+                    ) : term ? (
+                      <Term term={term} />
+                    ) : range ? (
+                      <Range range={range} />
+                    ) : (
+                      glance && <Glance glance={glance} />
+                    )}
                   </div>
                 )}
               </div>
@@ -681,6 +738,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   ))}
                 </div>
               </div>
+              {outcome && slots.more && <div data-first-view-more="">{slots.more}</div>}
               {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
               read's block and the price strip at the left, the activity
               counters at the right. */}

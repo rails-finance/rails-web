@@ -103,9 +103,12 @@ export interface PriceBand {
   points: BandPoint[];
   /** The band's name in the tip ("Band"). */
   label: string;
-  /** The tip's line while the day's price is inside the band, and under it. */
+  /** The tip's line while the day's price is inside the band, and under it.
+   *  `above`: over it, for a band the price can leave at either end (a
+   *  Uniswap range); unset, the tip says nothing there. */
   inside: string;
   below?: string;
+  above?: string;
   /** The caption's formula in words, and the receipt's first sentence
    *  (without its full stop). */
   formula: string;

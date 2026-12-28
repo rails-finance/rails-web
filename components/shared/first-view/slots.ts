@@ -113,6 +113,27 @@ export interface FirstViewOutcome {
   tone: "muted" | "danger" | "caution";
 }
 
+/** The day an open position runs to, in the glance's place: its market's
+ *  maturity. Drawn as an outcome in the page's ink, and the position still has
+ *  a latest reading. */
+export type FirstViewTerm = Omit<FirstViewOutcome, "tone">;
+
+/** Where a price stands against the range a position works in, in the
+ *  glance's place: the word, then the range on a track with the price on it. */
+export interface FirstViewRange {
+  label: string;
+  tip?: string;
+  /** "In range", "Out of range". */
+  word: string;
+  /** The range's two ends and the price, each 0 to 1 along the track; `null`
+   *  draws no track (a range with no ends). */
+  track: { from: number; to: number; price: number } | null;
+  /** Whether the price is inside, which gives the range its colour. */
+  inside: boolean;
+  /** The ends and the price in figures. */
+  under: ReactNode;
+}
+
 /** A headline: the amount large, its asset beside it, its USD under it. */
 export interface FirstViewHeadline {
   /** `data-first-view-headline`, and the React key. */
@@ -269,6 +290,10 @@ export interface FirstViewSlots {
   glance: FirstViewGlance | null;
   /** A closed position's outcome, drawn in the glance's place. */
   outcome?: FirstViewOutcome | null;
+  /** The day an open position runs to, in the glance's place. */
+  term?: FirstViewTerm | null;
+  /** A price against the position's range, in the glance's place. */
+  range?: FirstViewRange | null;
   /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
   /** The debt where no headline states it: nothing owed, or not read. Unset
@@ -291,6 +316,10 @@ export interface FirstViewSlots {
   history?: FirstViewHistory;
   /** Two a row: up to four, or six where the family names them. */
   figures: FirstViewFigure[];
+  /** The figures past those, as the family's own table: under them in the
+   *  latest reading's Figures, and in the overview of a closed position, which
+   *  has no latest reading. */
+  more?: ReactNode;
   /** A line under the summary (the Trove's "Against holding"). */
   note?: ReactNode;
   foot: FirstViewFoot;

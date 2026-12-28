@@ -19,7 +19,16 @@ import { poolPosition } from "@/lib/uniswap/position";
 import { cardProv } from "@/lib/uniswap/provenance";
 import { uniExplorerId, type UniProtocol } from "@/lib/uniswap/deployments";
 import type { UniPositionRead } from "@/lib/uniswap/types";
-import { CARD_WORDS, cardExplainer, cardStatus, isClosed, num, rangeWord, shown } from "@/lib/uniswap/words";
+import {
+  CARD_WORDS,
+  cardExplainer,
+  cardStatus,
+  isClosed,
+  num,
+  rangeTrack,
+  rangeWord,
+  shown,
+} from "@/lib/uniswap/words";
 
 /** The range against the price, on a log scale padded around both. Uniswap's and Aerodrome's cards
  *  share it: `s` is the prices as shown (lib/uniswap/words.ts `shown`). */
@@ -42,15 +51,8 @@ export function RangeBar({
         <Prov info={rangeInfo}>{CARD_WORDS.fullRange}</Prov>
       </p>
     );
-  // A side with no bound runs to the end of the track.
-  const low = s.open === "low" ? s.high : s.low;
-  const high = s.open === "high" ? s.low : s.high;
-  const lo = Math.log(Math.min(low, s.price));
-  const hi = Math.log(Math.max(high, s.price));
-  const pad = (hi - lo) * 0.15 || 0.1;
-  const x = (v: number) => ((Math.log(v) - (lo - pad)) / (hi - lo + 2 * pad)) * 100;
-  const from = s.open === "low" ? 0 : x(s.low);
-  const to = s.open === "high" ? 100 : x(s.high);
+  const track = rangeTrack(s);
+  const [from, to, at] = [track.from * 100, track.to * 100, track.price * 100];
   return (
     <div data-range-bar={inRange ? "in" : s.side}>
       <div className="relative h-6" aria-hidden>
@@ -59,7 +61,7 @@ export function RangeBar({
           className="absolute top-1.5 h-3 rounded bg-blue-500/40"
           style={{ left: `${from}%`, width: `${Math.max(0.5, to - from)}%` }}
         />
-        <div className="absolute top-0 h-6 w-0.5 bg-foreground" style={{ left: `${x(s.price)}%` }} />
+        <div className="absolute top-0 h-6 w-0.5 bg-foreground" style={{ left: `${at}%` }} />
       </div>
       <div className="flex flex-wrap justify-between gap-x-3 text-xs tabular-nums text-rb-500">
         <span>

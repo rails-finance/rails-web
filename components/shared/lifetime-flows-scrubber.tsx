@@ -689,8 +689,9 @@ export function LifetimeFlowsScrubber({
       ? `Price: in ${priceUnit}, each day's last price; dotted where an earlier day's is carried`
       : undefined;
   const totals = useMemo(
-    () => (bars && model ? flowsTotals(bars, from > 0 ? dayStamp(dayStart(bars, 0)) : null) : null),
-    [bars, model, from],
+    () =>
+      bars && model && !timeline.totalsSaid ? flowsTotals(bars, from > 0 ? dayStamp(dayStart(bars, 0)) : null) : null,
+    [bars, model, from, timeline.totalsSaid],
   );
   const words = useMemo(
     () => (bars && model ? panelWords(model, bars, from, bin, lined) : null),

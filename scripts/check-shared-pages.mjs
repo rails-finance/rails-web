@@ -84,6 +84,25 @@ const MOVED = {
       "/ethereum/aave-v3/vaults/0xe1753f2e00940cc31213dd92013cf019dfe4ca1d/0x926bf90196781cf2161535d48af542889cac4d2e?fixture=sample",
     tabs: ["Overview"],
   },
+  "ethereum/pendle/[wallet]/[market]": {
+    file: "components/protocol/pendle/position-page.tsx",
+    component: "PendlePositionPage",
+    fixture:
+      "/ethereum/pendle/0x9e4d1e0000000000000000000000000000000001/0x9e4d1e00000000000000000000000000000000a1?fixture=sample",
+    tabs: ["Overview"],
+  },
+  "ethereum/uniswap-v3/position/[id]": {
+    file: "components/protocol/uniswap/position-page.tsx",
+    component: "UniswapPosition",
+    fixture: "/ethereum/uniswap-v3/position/900001?fixture=sample",
+    tabs: ["Overview"],
+  },
+  "ethereum/uniswap-v4/position/[id]": {
+    file: "components/protocol/uniswap/position-page.tsx",
+    component: "UniswapPosition",
+    fixture: "/ethereum/uniswap-v4/position/900004?fixture=hook",
+    tabs: ["Overview"],
+  },
   "ethereum/yearn/vaults/[vault]/[holder]": {
     file: "components/vaults/vault-holder-position-page.tsx",
     component: "VaultHolderPositionPage",

@@ -9,6 +9,8 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { dolomiteBalanceAction, DOLOMITE_BALANCE_ACTION_LABELS } from "@/lib/dolomite/balance-action";
+import { KIND_LABEL } from "@/lib/pendle/format";
+import { UNI_KIND_LABEL } from "@/lib/uniswap/event-label";
 import { isNoChangeAdjust, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
 import { polarisFilterKey } from "@/lib/polaris/row-kinds";
 import { PETH_ACTION_LEGS, PETH_EFFECT_LABELS, pethActionLegs } from "@/lib/polaris/peth-ledger";
@@ -754,6 +756,12 @@ const SKY_SAVINGS_OP_LABELS: Record<string, string> = {
   self: "Transfer to self",
 };
 
+/** Pendle: a wallet's router events in one market, by kind (lib/pendle/explorer.ts). */
+const PENDLE_OP_LABELS: Record<string, string> = KIND_LABEL;
+
+/** Uniswap: a position's events, by kind (lib/uniswap/explorer.ts). */
+const UNISWAP_OP_LABELS: Record<string, string> = UNI_KIND_LABEL;
+
 /** Lido: a wallet's stETH and wstETH transfers (lib/lido/history.ts); the
  *  rows' labels are the same table (lib/lido/words.ts, HISTORY.kind). */
 const LIDO_HISTORY_OP_LABELS: Record<string, string> = {
@@ -861,6 +869,9 @@ const PROTOCOL_OP_LABELS: Record<string, Record<string, string>> = {
   polaris: POLARIS_OP_LABELS,
   "aave-vaults": AAVE_VAULT_OP_LABELS,
   "sky-savings": SKY_SAVINGS_OP_LABELS,
+  pendle: PENDLE_OP_LABELS,
+  "uniswap-v3": UNISWAP_OP_LABELS,
+  "uniswap-v4": UNISWAP_OP_LABELS,
   "alchemix-v3": ALCHEMIX_OP_LABELS,
   "alchemix-v2": ALCHEMIX_OP_LABELS,
   // A Liquity V2 redeemer's rows by branch (lib/liquity-v2/redeemer-timeline.ts).
