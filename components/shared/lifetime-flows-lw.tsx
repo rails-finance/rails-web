@@ -73,6 +73,7 @@ import {
   type FlowsLwView,
 } from "@/components/shared/lifetime-flows-lw-axis";
 import { flowsBounds } from "@/lib/shared/flows-combined";
+import { loneDays } from "@/lib/shared/flows-series";
 import type { LineScale, PriceScale } from "@/components/shared/lifetime-flows-combined";
 import {
   DAY_S,
@@ -1085,6 +1086,19 @@ export function LifetimeFlowsLw({
         },
         pane,
       );
+      s[`lone-${k}`] = c.addSeries(
+        lib.LineSeries,
+        {
+          ...quiet,
+          lineVisible: false,
+          pointMarkersVisible: true,
+          pointMarkersRadius: 2.5,
+          crosshairMarkerVisible: false,
+          priceFormat: usd(k),
+          autoscaleInfoProvider: floor0,
+        },
+        pane,
+      );
     }
     // A side's pane keeps room over its line for its token's name.
     for (let i = 0; i < nV; i++)
@@ -1415,6 +1429,7 @@ export function LifetimeFlowsLw({
       s[`area-${k}`]?.applyOptions({ topColor: fill, bottomColor: fill, lineColor: "transparent" });
       s[`solid-${k}`]?.applyOptions({ color: hue });
       s[`dotted-${k}`]?.applyOptions({ color: hue });
+      s[`lone-${k}`]?.applyOptions({ color: hue });
     }
     if (priced) {
       const hue = colors[priced.side];
@@ -1447,11 +1462,20 @@ export function LifetimeFlowsLw({
           : { time: times[i], value: v, color: OFF };
       });
     const out: Record<string, (number | null)[]> = {};
+    const marked = (list: [number, number][]) => {
+      const vals: (number | null)[] = new Array(grid.count).fill(null);
+      for (const [ts, v] of list) {
+        const i = Math.round(logicalOf(grid, ts));
+        if (i >= 0 && i < grid.count) vals[i] = v;
+      }
+      return vals;
+    };
     for (const k of sides) {
       const l = valueLines[k];
       out[`area-${k}`] = sampleJoined(grid, l.v);
       out[`solid-${k}`] = sampleJoined(grid, l.v, (j) => l.kind[j] === "solid");
       out[`dotted-${k}`] = sampleJoined(grid, l.v, (j) => l.kind[j] === "dotted", true);
+      out[`lone-${k}`] = marked(loneDays(model, k).map(([d, v]) => [closeTs(d), v]));
     }
     if (priceLines && series.current.price) {
       const l = priceLines.line;
@@ -1461,16 +1485,16 @@ export function LifetimeFlowsLw({
       out.level = sampleRuns(grid, priceLines.level);
       out.warn = sampleRuns(grid, priceLines.warn);
       out.bandBase = sampleRuns(grid, priceLines.bandTop);
-      const dots: (number | null)[] = new Array(grid.count).fill(null);
-      for (const [ts, v] of priceLines.dots) {
-        const i = Math.round(logicalOf(grid, ts));
-        if (i >= 0 && i < grid.count) dots[i] = v;
-      }
-      out.priceDots = dots;
+      out.priceDots = marked(priceLines.dots);
       // A flat, unseen line, so the pane has a scale to stand on.
       out.spacer = new Array(grid.count).fill(0);
     }
-    for (const [name, vals] of Object.entries(out)) series.current[name]?.setData(rows(vals, name.startsWith("area-")));
+    for (const [name, vals] of Object.entries(out))
+      series.current[name]?.setData(
+        name.startsWith("lone-")
+          ? vals.map((v, i) => (v == null ? { time: times[i] } : { time: times[i], value: v }))
+          : rows(vals, name.startsWith("area-")),
+      );
     sampled.current = out;
     if (priceScale && out.price && out.priceDotted) {
       const { solid, dotted } = priceScale.pieces;
@@ -1525,7 +1549,7 @@ export function LifetimeFlowsLw({
     });
     // `sides` follows the lines.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grid, applyN, ready, valueLines, priceLines, priceScale, bounds, sendAxis]);
+  }, [grid, applyN, ready, model, valueLines, priceLines, priceScale, bounds, sendAxis]);
 
   // The scrubber: the cursor's close, the dim after it, its dots, the window.
   useEffect(() => {

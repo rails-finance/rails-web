@@ -211,6 +211,23 @@ export function flowLinePoints(model: FlowModel, series: FlowBinSeries | null): 
   return points;
 }
 
+/** The days [UTC day number, figure] whose balance is known between two that
+ *  are not, or on opening before one that is not: no line reaches them, so the
+ *  chart marks each with a dot. */
+export function loneDays(
+  model: Pick<FlowModel, "start" | "valued" | "heldUnpriced">,
+  side: FlowSide,
+): [day: number, figure: number][] {
+  const startDay = model.start / DAY_MS;
+  const unknown = (stop: number) => (model.heldUnpriced.get(stop)?.[side].length ?? 0) > 0;
+  return model.valued.flatMap((v, stop) => {
+    const joined = stop > 0 && !unknown(stop - 1) && model.valued[stop - 1][side] > 0;
+    return v[side] > 0 && !unknown(stop) && unknown(stop + 1) && !joined
+      ? [[startDay + stop, v[side]] as [number, number]]
+      : [];
+  });
+}
+
 /** The daily route's answer as binning input. */
 export function binInputFromWire(s: FlowSeries): BinInput {
   return {

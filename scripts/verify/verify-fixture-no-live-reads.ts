@@ -47,6 +47,7 @@ import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
+import { LIQUITY_V1_POOL_FIXTURE_NAMES } from "../../lib/liquity-v1/pool-page-fixture";
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { SP_PAGE_FIXTURE_NAMES } from "../../lib/liquity-v2/sp-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
@@ -218,6 +219,12 @@ const listed: FixturePage[] = [
   ...Object.entries(FORK_TROVE_FIXTURE_NAMES).flatMap(([fork, names]) => names.map((n) => forkTrovePage(fork, n))),
   ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
+  ),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.deposit.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/stability-pool", "wallet"),
+  ),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.stake.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/staking", "wallet"),
   ),
   ...Object.entries(SP_PAGE_FIXTURE_NAMES).flatMap(([dep, names]) =>
     names.flatMap((n) =>

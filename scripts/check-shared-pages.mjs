@@ -95,6 +95,18 @@ const MOVED = {
     fixture: "/ethereum/asymmetry/stability-pool/tBTC/0x5a7e00000000000000000000000000000000d0e5?fixture=asymmetry",
     tabs: [],
   },
+  "ethereum/liquity-v1/stability-pool/[wallet]": {
+    file: "components/protocol/liquity/v1-pool-position-page.tsx",
+    component: "LiquityV1PoolPositionPage",
+    fixture: "/ethereum/liquity-v1/stability-pool/0x7a70f8b1c14328d2c75bd3a9b04a1d323d2dd9d2?fixture=deposit-open",
+    tabs: [],
+  },
+  "ethereum/liquity-v1/staking/[wallet]": {
+    file: "components/protocol/liquity/v1-pool-position-page.tsx",
+    component: "LiquityV1PoolPositionPage",
+    fixture: "/ethereum/liquity-v1/staking/0xcfb4dc9f61b6d61a2d91f60551d1b6d60e406c36?fixture=stake-open",
+    tabs: [],
+  },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
@@ -209,8 +221,6 @@ const NOT_YET = [
   "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/lido/[wallet]",
-  "ethereum/liquity-v1/stability-pool/[wallet]",
-  "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/maple/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",

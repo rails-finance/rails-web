@@ -24,6 +24,8 @@ export const LANDING_ROUTES: readonly string[] = [
   "ethereum/fx/[position]",
   "ethereum/lido-lend/[positionId]",
   "ethereum/liquity-v1/[wallet]",
+  "ethereum/liquity-v1/stability-pool/[wallet]",
+  "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/llamalend/[controller]/[user]",

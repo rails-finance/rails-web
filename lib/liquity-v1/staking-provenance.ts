@@ -10,7 +10,6 @@ const INDEX_VIA = "GET /api/liquity-v1/staking/timeline";
 const WALLET_VIA = "GET /api/chain/wallet/<address>";
 
 const STAKING = { name: "Liquity V1 LQTYStaking", address: LIQUITY_V1_ADDRESSES.LQTY_STAKING };
-const FEED = { name: "Liquity V1 PriceFeed", address: LIQUITY_V1_ADDRESSES.PRICE_FEED };
 
 const ask = (method: string): ProvVerify => ({
   kind: "recompute",
@@ -90,6 +89,25 @@ export function stSumProv(what: keyof typeof SUM, surface: "detail" | "listing" 
   };
 }
 
+/** An open stake's fees over its life: what its events paid and what has come in
+ *  since the last one, from LQTYStaking's getters at the latest block. */
+export function stLifetimeNowProv(what: "lusdGain" | "ethGain", recorded: string, since: string): Provenance {
+  const { method } = GETTER[what];
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: ask(method),
+    summary: `${what === "lusdGain" ? "LUSD" : "ETH"} fees earned — the sum the stake's events paid, plus LQTYStaking's ${method} at the latest block.`,
+    contract: STAKING,
+    formula: "paid at events + since the last event",
+    inputs: [
+      { label: "paid at events", value: recorded, kind: "derived", pclass: "indexed" },
+      { label: `since the last event, ${method}`, value: since, kind: "chain", pclass: "state" },
+    ],
+    via: `${INDEX_VIA} and ${VIA} @ head`,
+  };
+}
+
 /** One touch's field, from its logs. */
 export function stTouchProv(summary: string, txHash: string, block: string): Provenance {
   return {
@@ -115,23 +133,6 @@ export function stChangeProv(txHash: string, block: string, before: string, afte
     ],
     contract: STAKING,
     source: { block, txHash },
-  };
-}
-
-/** ETH in USD at the PriceFeed, read with the stake. */
-export function stFeedProv(stale: boolean, wallet?: { block: number }): Provenance {
-  const method = stale ? "lastGoodPrice()" : "fetchPrice()";
-  return {
-    kind: "chain",
-    pclass: "oracle",
-    verify: ask(method),
-    summary: stale
-      ? "ETH in USD — the PriceFeed's lastGoodPrice() at the latest block: the price the protocol's last operation fetched."
-      : "ETH in USD — the PriceFeed's fetchPrice(), simulated at the latest block: the price Liquity V1 would liquidate and redeem at now.",
-    contract: FEED,
-    via: wallet
-      ? `${WALLET_VIA} · ${method} @ block ${wallet.block.toLocaleString("en-US")}`
-      : `${VIA} · ${method} @ head`,
   };
 }
 

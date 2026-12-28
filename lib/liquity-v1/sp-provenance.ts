@@ -122,6 +122,35 @@ export function spSumProv(what: keyof typeof SUM, surface: "detail" | "listing" 
   };
 }
 
+const SINCE = {
+  burned: "deposits(depositor).initialValue − getCompoundedLUSDDeposit(depositor)",
+  ethGain: "getDepositorETHGain(depositor)",
+  lqtyGain: "getDepositorLQTYGain(depositor)",
+} as const;
+const SINCE_NAME = {
+  burned: "LUSD used by liquidations",
+  ethGain: "ETH from liquidations",
+  lqtyGain: "LQTY earned",
+} as const;
+
+/** An open deposit's lifetime total: what its events recorded and what the pool
+ *  has done since the last one, from its getters at the latest block. */
+export function spLifetimeNowProv(what: keyof typeof SINCE, recorded: string, since: string): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: ask(SINCE[what]),
+    summary: `${SINCE_NAME[what]} — the sum the deposit's events recorded, plus what the pool's getters give since the last event, at the latest block.`,
+    contract: POOL,
+    formula: "recorded at events + since the last event",
+    inputs: [
+      { label: "recorded at events", value: recorded, kind: "derived", pclass: "indexed" },
+      { label: `since the last event, ${SINCE[what]}`, value: since, kind: "chain", pclass: "state" },
+    ],
+    via: `${INDEX_VIA} and ${VIA} @ head`,
+  };
+}
+
 /** One touch's field, from its logs. */
 export function spTouchProv(summary: string, txHash: string, block: string): Provenance {
   return {

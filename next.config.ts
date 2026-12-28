@@ -235,6 +235,8 @@ const nextConfig: NextConfig = {
           "/ethereum/ebisu/stability-pool/[collateralType]/[wallet]": ["./scripts/fixtures/liquity-v2-sp-page/**"],
           "/ethereum/asymmetry/stability-pool/[collateralType]/[wallet]": ["./scripts/fixtures/liquity-v2-sp-page/**"],
           "/ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]": ["./scripts/fixtures/liquity-v2-sp-page/**"],
+          "/ethereum/liquity-v1/stability-pool/[wallet]": ["./scripts/fixtures/liquity-v1-pool-pages/**"],
+          "/ethereum/liquity-v1/staking/[wallet]": ["./scripts/fixtures/liquity-v1-pool-pages/**"],
           "/ethereum/liquity-v1/[wallet]": ["./scripts/fixtures/liquity-v1-trove-page/**"],
           "/ethereum/ebisu/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
           "/ethereum/asymmetry/[collateralType]/[troveId]": ["./scripts/fixtures/liquity-fork-trove-page/**"],
