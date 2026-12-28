@@ -176,7 +176,7 @@ const NA = {
   "alchemix-v2": { "T2.1": NO_LEDGER },
   "alchemix-transmuter": { "T2.1": NO_LEDGER },
   "morpho-base-vaults": { "T2.1": NO_LEDGER },
-  "yearn-vaults": { "T2.1": NO_LEDGER },
+  "yearn-vaults": IN_PANE,
   "aave-vaults": { "T2.1": NO_LEDGER },
 };
 
@@ -206,12 +206,13 @@ const PANE_FAMILIES = new Set([
   "fx",
   "alchemix-v3",
   "polaris",
+  "yearn-vaults",
 ]);
 /** A pinned position whose first row draws cells and no sheet, and the label
  *  of one: Frankencoin's is a Challenge Started row. */
 const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
 /** Families whose Figures has no second row of tabs (lib/shared/figure-tabs.ts). */
-const ONE_FIGURES_TAB = new Set(["sky-savings"]);
+const ONE_FIGURES_TAB = new Set(["sky-savings", "yearn-vaults"]);
 const paneCodes = (width, family) => [
   ...["Z1", "Z2", "Z3.2", "Z3.5", "Z4"],
   ...(width < 768 ? ["Z3.3", "Z3.6", "Z3.6.1", "Z3.6.2"] : ["Z3", "Z3.1"]),

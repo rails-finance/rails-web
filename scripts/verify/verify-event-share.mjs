@@ -88,6 +88,7 @@ import { hostFetch } from "./lib/host.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import {
+  drawsPane,
   figureTabWords,
   firstPaneRow,
   isSelected,
@@ -136,16 +137,20 @@ const FAKE_ID = "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
  *  The images, the sheets and the raw Markdown route read live, and are left
  *  out by name. */
 const SAMPLES = process.env.SAMPLES === "1";
-const SAMPLE_OF = new Map(
-  [
-    ...(await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
-      .split("const NOT_YET")[0]
-      .matchAll(/^  "(?:ethereum|sepolia)\/([^/"]+)[^"]*": \{[\s\S]*?fixture:\s*"([^"]+)"/gm),
-  ].map(([, name, fixture]) => [name, fixture]),
-);
+const SAMPLE_OF = new Map();
+for (const [, name, rest, fixture] of (await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
+  .split("const NOT_YET")[0]
+  .matchAll(/^  "(?:ethereum|sepolia)\/([^/"]+)([^"]*)": \{[\s\S]*?fixture:\s*"([^"]+)"/gm)) {
+  // A family's pools and stakes are pages of their own, named beside it.
+  const pool = rest.match(/^\/(stability-pool|staking)\//)?.[1];
+  SAMPLE_OF.set(pool ? `${name} ${pool}` : name === "yearn" ? "yearn-vaults" : name, fixture);
+}
 const SAMPLE_FAMILIES = [...SAMPLE_OF.keys()].join(",");
 /** The families this file names in no block below. */
-const SAMPLE_ONLY = ["alchemix", "lido-lend", "sky-savings"];
+const SAMPLE_ONLY = [
+  ...["alchemix", "lido-lend", "sky-savings"],
+  ...[...SAMPLE_OF.keys()].filter((name) => / (stability-pool|staking)$/.test(name)),
+];
 
 // A comma-separated allowlist for a development run over a subset of the
 // families below (e.g. `FAMILIES=ebisu,seamless node scripts/verify/…`) — the
@@ -405,7 +410,7 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
  *  (`dolomite-closed`) with it. */
 const { LANDING_ROUTES } = await tsImport("../../lib/shared/event-landing.ts", import.meta.url);
 const LANDING_FAMILIES = new Set(LANDING_ROUTES.map((route) => route.split("/")[1]));
-const familyLands = (name) => LANDING_FAMILIES.has(name.replace(/-closed$/, ""));
+const familyLands = (name) => LANDING_FAMILIES.has(name.replace(/ .*|-closed$|-vaults$/, ""));
 
 /** That page: the event chosen beside the timeline, or over a phone's screen;
  *  its address on the share button; and the position's address once another
@@ -2830,7 +2835,9 @@ console.log("RESULT " + JSON.stringify({
  *  position page that takes a click; on a pinned page it is already open. */
 const vaultRowFacts = (page, eventId) =>
   page.evaluate((id) => {
-    const el = document.querySelector(`[data-event-id="${id}"] [data-row-kind]`);
+    const el = document.querySelector(
+      `:is([data-event-id="${id}"], [data-event-pane] [data-pane-body][data-prov-scope="${id}"]) [data-row-kind]`,
+    );
     if (!el) return null;
     return {
       kind: el.getAttribute("data-row-kind"),
@@ -2846,6 +2853,16 @@ const vaultRowFacts = (page, eventId) =>
 /** Open one event's card on the position page and read its raw attributes. */
 async function factsOnPositionPage(positionPath, eventId) {
   const { ctx, page } = await open(1280, `${BASE}${positionPath}`);
+  if (drawsPane(positionPath)) {
+    if (await selectRow(page, eventId)) await openPaneTab(page, "figures");
+    await paneBody(page, "figures", eventId)
+      .locator("[data-row-kind]")
+      .waitFor({ state: "attached", timeout: 15000 })
+      .catch(() => {});
+    const facts = await vaultRowFacts(page, eventId);
+    await ctx.close();
+    return facts;
+  }
   await page.waitForSelector(`[data-event-id="${eventId}"]`, { timeout: 60000 }).catch(() => {});
   await page
     .locator(`[data-event-id="${eventId}"] [role="button"]`)
@@ -2883,6 +2900,7 @@ async function idInsideACollapsedRun(positionPath) {
 async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
   if (PAUSED_FAMILIES.has(name)) return;
+  if (SAMPLES) return skipLive(`${name}: its own rows, on the live page`);
   if (!subject) {
     check(`${name} · own: the generic block found a subject to go on from`, false);
     return;
@@ -2893,13 +2911,24 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   // ── V1: the pinned card IS the timeline's card ───────────────────────
   const onPage = await factsOnPositionPage(positionPath, decodedId);
   const pinnedCtx = await open(1280, link);
-  await pinnedCtx.page
-    .waitForSelector(`[data-event-id="${decodedId}"] [data-card-tab-open]`, { timeout: 15000 })
-    .catch(() => {});
-  await showCardTab(pinnedCtx.page.locator(`[data-event-id="${decodedId}"]`).first(), "figures");
-  await pinnedCtx.page
-    .waitForSelector(`[data-event-id="${decodedId}"] [data-row-kind]`, { timeout: 15000 })
-    .catch(() => {});
+  // A landing family's address opens the position's page with the event chosen.
+  const lands = drawsPane(positionPath);
+  if (lands) {
+    await pinnedCtx.page.waitForSelector("[data-pane-selected]", { timeout: 60000 }).catch(() => {});
+    await openPaneTab(pinnedCtx.page, "figures");
+    await paneBody(pinnedCtx.page, "figures", decodedId)
+      .locator("[data-row-kind]")
+      .waitFor({ state: "attached", timeout: 15000 })
+      .catch(() => {});
+  } else {
+    await pinnedCtx.page
+      .waitForSelector(`[data-event-id="${decodedId}"] [data-card-tab-open]`, { timeout: 15000 })
+      .catch(() => {});
+    await showCardTab(pinnedCtx.page.locator(`[data-event-id="${decodedId}"]`).first(), "figures");
+    await pinnedCtx.page
+      .waitForSelector(`[data-event-id="${decodedId}"] [data-row-kind]`, { timeout: 15000 })
+      .catch(() => {});
+  }
   const onPinned = await vaultRowFacts(pinnedCtx.page, decodedId);
   await pinnedCtx.ctx.close();
   check(`${name} · own: the row's raw figures are readable on the position page`, !!onPage, JSON.stringify(onPage));
@@ -2930,6 +2959,24 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
     return;
   const runLink = `${BASE}${runFrom}/event/${encodeURIComponent(run.hidden)}`;
   const { ctx: runCtx, page: runPage, errors: runErrors } = await open(1280, runLink);
+  if (lands) {
+    // Its group is opened and its row chosen.
+    await runPage
+      .waitForSelector(`[data-event-id="${run.hidden}"] [data-pane-selected]`, { timeout: 60000 })
+      .catch(() => {});
+    check(
+      `${name} · own: an event inside a collapsed run is the row its address chooses`,
+      await isSelected(runPage, run.hidden).catch(() => false),
+      run.hidden,
+    );
+    await openPaneTab(runPage, "figures");
+    const facts = paneBody(runPage, "figures", run.hidden).locator("[data-row-kind]");
+    await facts.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+    check(`${name} · own: its figures stand in the pane`, (await facts.count()) > 0);
+    check(`${name} · own: and it raised no page error`, runErrors.length === 0, runErrors.join("; "));
+    await runCtx.close();
+    return;
+  }
   const runIds = await eventIds(runPage);
   check(
     `${name} · own: an event inside a collapsed run pins to exactly one card`,
@@ -2985,6 +3032,7 @@ const yearnVaultSubject = await verifyFamily("yearn-vaults", {
   subjectHref:
     "/ethereum/yearn/vaults/0x310b7ea7475a0b449cfd73be81522f1b88efafaa/0xe15a66b7b8e385caa6f69fd0d55984b96d7263cf",
   eventImage: "explorer",
+  linkFrom: "pane",
 });
 await verifyVaultOwn("yearn-vaults", yearnVaultSubject);
 
