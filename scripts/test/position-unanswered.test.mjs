@@ -20,7 +20,7 @@ const keyAt = (now, seconds = 60) =>
   IncrementalCache.prototype.generateCacheKey.call(
     {},
     "http://api/api/at-block/uniswap/position",
-    keptRead(seconds, now),
+    keptRead(seconds, { now }),
   );
 
 test("reads within one interval share an answer, and the next interval has another key", async () => {

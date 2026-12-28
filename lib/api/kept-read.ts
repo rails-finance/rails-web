@@ -10,8 +10,16 @@
 /** The longest a page waits for a read. */
 export const READ_WAIT_MS = 15_000;
 
-export const keptRead = (seconds: number, now = Date.now()): RequestInit => ({
+/** The interval `now` stands in, for a key. */
+export const keptInterval = (seconds: number, now = Date.now()): string =>
+  `${seconds}:${Math.floor(now / (seconds * 1000))}`;
+
+/** `signal`: the caller's limit on the wait, where it has one. */
+export const keptRead = (
+  seconds: number,
+  { now, signal = AbortSignal.timeout(READ_WAIT_MS) }: { now?: number; signal?: AbortSignal } = {},
+) => ({
   next: { revalidate: seconds },
-  headers: { "X-Rails-Kept": `${seconds}:${Math.floor(now / (seconds * 1000))}` },
-  signal: AbortSignal.timeout(READ_WAIT_MS),
+  headers: { "X-Rails-Kept": keptInterval(seconds, now) },
+  signal,
 });

@@ -8,6 +8,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { apiHop } from "@/lib/wallet/api-hop";
 
@@ -34,11 +35,9 @@ export async function liquidityHop<T>(
       const wait = Math.min(opts.waitMs, opts.deadline - Date.now());
       if (wait < 500) return { kind: "failed", error: "no time left in the read's budget" };
       // Kept a minute, as the explorers' clients keep it.
-      const keep: RequestInit = opts.noStore ? { cache: "no-store" } : { next: { revalidate: 60 } };
-      const res = await fetch(
-        `${base}${path}`,
-        createAuthFetchOptions({ ...keep, signal: AbortSignal.timeout(wait) }, opts.readerIp),
-      );
+      const signal = AbortSignal.timeout(wait);
+      const keep: RequestInit = opts.noStore ? { cache: "no-store", signal } : keptRead(60, { signal });
+      const res = await fetch(`${base}${path}`, createAuthFetchOptions(keep, opts.readerIp));
       if (res.ok) return { kind: "ok", data: (await res.json()) as T };
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (res.status === 503 && body?.error && REFUSALS.has(body.error)) return { kind: "refused", code: body.error };
