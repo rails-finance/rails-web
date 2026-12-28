@@ -10,7 +10,7 @@
 import type { FlowBucket } from "@/lib/shared/flows-timeline";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import type { LiquityV1DepositDay, LiquityV1DepositEventRow } from "@/lib/sources/api/liquity-v1-sp";
-import { tokenFlows, tokenFlowsFromDays, type TokenFlows, type TokenFlowsInput } from "./one-token-flows";
+import { BEHIND_WHY, tokenFlows, tokenFlowsFromDays, type TokenFlows, type TokenFlowsInput } from "./one-token-flows";
 import { big, depositLegs, type DepositNow } from "./sp-math";
 
 const ZERO = BigInt(0);
@@ -42,10 +42,11 @@ const BUCKETS: FlowBucket[] = [
   },
 ];
 
-/** `now` null: the pool's figures at head were not read. */
-type Opts = { open: boolean; now: DepositNow | null; nowSec: number };
+/** `now` null: the pool's figures at head were not read or, with `behind`, are of
+ *  an event the index has not. */
+type Opts = { open: boolean; now: DepositNow | null; behind?: boolean; nowSec: number };
 
-const input = ({ open, now, nowSec }: Opts): TokenFlowsInput => ({
+const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   symbol: "LUSD",
   address: TOKEN_ADDRESSES.LUSD,
   label: "LUSD deposit",
@@ -56,7 +57,7 @@ const input = ({ open, now, nowSec }: Opts): TokenFlowsInput => ({
   nowSec,
   now: now?.now ?? null,
   pending: now ? { [D.burned]: now.pendingLoss } : {},
-  sinceGap: !now ? DEPOSIT_WHY.unread : now.pendingLoss > ZERO ? DEPOSIT_WHY.since : null,
+  sinceGap: !now ? (behind ? BEHIND_WHY : DEPOSIT_WHY.unread) : now.pendingLoss > ZERO ? DEPOSIT_WHY.since : null,
 });
 
 export function spDepositFlows(rowsAsc: LiquityV1DepositEventRow[], o: Opts): TokenFlows | null {

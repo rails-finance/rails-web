@@ -9,11 +9,11 @@ export function liquityV1DepositFlowsContent(): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
-      "The bar adds up the deposit's touches in LUSD, and the line under it draws the deposit at the end of each day.",
+      "The bar adds up the deposit's events in LUSD, and the line under it draws the deposit at the end of each day.",
     stepsHeading: "How it's built:",
     steps: [
       "LUSD: deposited, less withdrawn and burned by liquidations, is the deposit.",
-      "A day whose deposit is not known is left empty: liquidations used some of it before the next touch, and the pool records how much only then.",
+      "A day whose deposit is not known is left empty: liquidations used some of it before the next event, and the pool records how much only then.",
     ],
     detailsHeading: "Key concepts:",
     details: [
@@ -23,8 +23,8 @@ export function liquityV1DepositFlowsContent(): LearnMoreContent {
         sources: [{ label: "Liquity docs", url: DOCS }],
       },
       {
-        bold: "Touch",
-        text: "an operation on the deposit (a deposit, a withdrawal or a claim). The pool writes what liquidations did to the deposit only then, and every touch pays out the ETH and LQTY gained.",
+        bold: "Event",
+        text: "an operation on the deposit (a deposit, a withdrawal or a claim). The pool writes what liquidations did to the deposit only then, and every event pays out the ETH and LQTY gained.",
       },
     ],
     links: [{ label: "Liquity docs", url: DOCS }],

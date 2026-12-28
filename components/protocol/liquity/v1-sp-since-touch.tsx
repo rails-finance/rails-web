@@ -28,9 +28,9 @@ import { exactUnits, units } from "@/lib/liquity-v1/sp-math";
 import { spFeedProv, spLiveProv, spPendingLossProv, spSumProv } from "@/lib/liquity-v1/sp-provenance";
 
 const ZERO = BigInt(0);
-const NEXT = "Before the next touch";
-const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last touch");
-const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last touch");
+const NEXT = "Before the next event";
+const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last event");
+const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last event");
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 const usd = (n: number) => `$${formatNumber(Math.abs(n))}`;
@@ -93,10 +93,10 @@ export function LiquityV1DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `ETH paid in, in USD — the ETH liquidations have paid the deposit since its last touch, times the PriceFeed's price for ETH ${atHead}.`,
+          summary: `ETH paid in, in USD — the ETH liquidations have paid the deposit since its last event, times the PriceFeed's price for ETH ${atHead}.`,
           formula: "getDepositorETHGain(depositor) × price",
           inputs: [
-            { label: "ETH paid in since last touch", value: exactUnits(eth), kind: "chain", pclass: "state" },
+            { label: "ETH paid in since last event", value: exactUnits(eth), kind: "chain", pclass: "state" },
             { label: "ETH in USD", value: String(price), kind: "chain", pclass: "oracle" },
           ],
         }
@@ -106,12 +106,12 @@ export function LiquityV1DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `Change in USD since the last touch — the ETH paid in since the last touch at the PriceFeed, less the LUSD burned, LUSD counted at $1, ${atHead}. The LQTY accrued is not valued. The depositor did nothing inside this window.`,
+          summary: `Change in USD since the last event — the ETH paid in since the last event at the PriceFeed, less the LUSD burned, LUSD counted at $1, ${atHead}. The LQTY accrued is not valued. The depositor did nothing inside this window.`,
           formula: "ETH paid in × price − burned",
           inputs: [
             { label: "ETH paid in, in USD", value: String(ethValue), kind: "chain-derived", pclass: "oracle" },
             {
-              label: "LUSD burned since last touch",
+              label: "LUSD burned since last event",
               value: exactUnits(burned),
               kind: "chain-derived",
               pclass: "state",
@@ -126,23 +126,23 @@ export function LiquityV1DepositSinceTouchRow({
         side: "collateral",
         id: "deposit",
         name: "Deposit",
-        tip: "The deposit's LUSD in the pool: what its last touch recorded and what liquidations have burned since, from the pool's getters now.",
+        tip: "The deposit's LUSD in the pool: what its last event recorded and what liquidations have burned since, from the pool's getters now.",
         icons: ["LUSD"],
         carry: [],
         rows: [
           {
             key: "last",
-            label: "At the last touch",
+            label: "At the last event",
             amount: lu(recorded, fmt(recorded), spSumProv("recorded")),
-            tip: "The LUSD the deposit held after its last touch.",
+            tip: "The LUSD the deposit held after its last event.",
           },
           ...(burned > ZERO
             ? [
                 {
                   key: "burned",
-                  label: "Burned since last touch",
+                  label: "Burned since last event",
                   amount: lu(-burned, `−${fmt(burned)}`, spPendingLossProv()),
-                  tip: "LUSD liquidations have used from the deposit since its last touch, in exchange for the ETH paid in. The next touch writes it.",
+                  tip: "LUSD liquidations have used from the deposit since its last event, in exchange for the ETH paid in. The next event writes it.",
                 },
               ]
             : []),
@@ -150,13 +150,13 @@ export function LiquityV1DepositSinceTouchRow({
         total: SHEET_NO_USD,
         after: NEXT,
         totalAmount: lu(now, fmt(now), spLiveProv("compounded")),
-        totalTip: "The deposit now: what the next touch starts from, before it moves anything.",
+        totalTip: "The deposit now: what the next event starts from, before it moves anything.",
       },
       {
         side: "debt",
         id: "gains",
         name: "Gains pending",
-        tip: "What the next touch pays out: the ETH liquidations have paid the deposit since its last touch, and the LQTY issued to it.",
+        tip: "What the next event pays out: the ETH liquidations have paid the deposit since its last event, and the LQTY issued to it.",
         icons: ["ETH", "LQTY"],
         carry: [],
         rows: [
@@ -164,9 +164,9 @@ export function LiquityV1DepositSinceTouchRow({
             ? [
                 {
                   key: "eth",
-                  label: "ETH paid in since last touch",
+                  label: "ETH paid in since last event",
                   amount: et(eth, `+${fmt(eth)}`, spLiveProv("ethGain")),
-                  tip: "The ETH liquidations have paid the deposit since its last touch. The next touch pays it out.",
+                  tip: "The ETH liquidations have paid the deposit since its last event. The next event pays it out.",
                 },
               ]
             : []),
@@ -174,9 +174,9 @@ export function LiquityV1DepositSinceTouchRow({
             ? [
                 {
                   key: "lqty",
-                  label: "LQTY issued since last touch",
+                  label: "LQTY issued since last event",
                   amount: lq(lqty, `+${fmt(lqty)}`, spLiveProv("lqtyGain")),
-                  tip: "The LQTY issued to the deposit since its last touch, the front end's share taken out. The next touch pays it, with the issuance that touch triggers.",
+                  tip: "The LQTY issued to the deposit since its last event, the front end's share taken out. The next event pays it, with the issuance that event triggers.",
                 },
               ]
             : []),
@@ -209,10 +209,10 @@ export function LiquityV1DepositSinceTouchRow({
           <Prov info={netProv} value={String(net)}>
             {signedUsd(net)}
           </Prov>{" "}
-          {sinceWords(sinceOpen)}, before the LQTY, which is not valued. The next touch writes these figures.
+          {sinceWords(sinceOpen)}, before the LQTY, which is not valued. The next event writes these figures.
         </>
       ) : (
-        "The next touch writes these figures."
+        "The next event writes these figures."
       ),
   };
 

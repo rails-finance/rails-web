@@ -69,6 +69,11 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
   const w = spFirstViewWords(S, c, liquityFamilyTerms(dep.id).branch);
   const tips = spCardTips(c, S);
   const closed = row.status === "closed";
+  // The chain has an event the index has not read: the totals are as of the last
+  // one it has, and say so.
+  const behind = !closed && live != null && now == null;
+  const lastDate = formatDate(Number(row.last_timestamp));
+  const asOf = behind ? { under: w.asOf.replace("{date}", lastDate) } : {};
   const icon = (stable: boolean, raw: bigint) =>
     tokenIcon(
       stable ? S : c,
@@ -96,7 +101,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
   const total = (what: "burned" | "yieldGain" | "collGain", echo = false): ReactNode | null => {
     const recorded = l[what];
     const symbol = what === "collGain" ? c : S;
-    if (closed) return sum(what, recorded, symbol, echo);
+    if (closed || behind) return sum(what, recorded, symbol, echo);
     if (!now) return null;
     const since = { burned: now.pendingLoss, yieldGain: now.pendingYield, collGain: now.collSinceTouch }[what];
     return fig(
@@ -111,11 +116,16 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
     return {
       label,
       tip,
-      ...(value != null ? { value: withUnit(value, what === "collGain" ? c : S) } : pending ? waits : unread),
+      ...(value != null ? { value: withUnit(value, what === "collGain" ? c : S), ...asOf } : pending ? waits : unread),
     };
   };
   const collEarned = lifeFigure(w.collEarned, w.collEarnedTip, "collGain");
   const burned = lifeFigure(w.burned, w.burnedTip, "burned");
+
+  const kept: FirstViewFigure[] =
+    l.kept > ZERO
+      ? [{ label: w.yieldKept, tip: tips.yieldKept, value: withUnit(sum("kept", l.kept, S), S), ...asOf }]
+      : [];
 
   const headlines: FirstViewHeadline[] = closed
     ? [
@@ -173,6 +183,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
           unread: w.openForUnread,
         }),
         { label: w.withdrawn, tip: w.withdrawnTip, value: withUnit(sum("withdrawn", l.withdrawn, S), S) },
+        ...kept,
         collEarned,
         burned,
       ]
@@ -187,6 +198,21 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
               : unread),
         },
         lifeFigure(w.yieldEarned, w.yieldEarnedOpenTip, "yieldGain"),
+        ...kept,
+        ...(live && live.stash > ZERO
+          ? [
+              {
+                label: w.stashed,
+                tip: w.stashedTip,
+                value: withUnit(fig(live.stash, c, spLiveProv("stash", c, undefined, dep)), c),
+              },
+              {
+                label: w.sinceEvent,
+                tip: w.sinceEventTip,
+                value: withUnit(fig(live.collSinceTouch, c, spLiveProv("collGain", c, undefined, dep)), c),
+              },
+            ]
+          : []),
         collEarned,
         burned,
       ];
@@ -254,6 +280,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
     if (closed && life?.to != null)
       said.push(n(w.openedClosed, { opened: formatDate(life.from), closed: formatDate(life.to) }));
     else if (!closed && life) said.push(n(w.opened, { opened: formatDate(life.from) }));
+    if (behind) said.push(w.indexBehind.replace("{date}", lastDate));
     if (gone == null) {
       if (!pending) said.push(w.liquidationsUnread);
     } else if (none) said.push(closed ? w.notLiquidatedClosed : w.notLiquidated);

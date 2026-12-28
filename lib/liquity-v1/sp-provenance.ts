@@ -22,17 +22,17 @@ const GETTER: Record<"compounded" | "ethGain" | "lqtyGain" | "frontEnd", { metho
   compounded: {
     method: "getCompoundedLUSDDeposit(depositor)",
     summary:
-      "Deposit now — the pool's getCompoundedLUSDDeposit(depositor) at the latest block: the LUSD recorded at the last touch, less what liquidations have burned since.",
+      "Deposit now — the pool's getCompoundedLUSDDeposit(depositor) at the latest block: the LUSD recorded at the last event, less what liquidations have burned since.",
   },
   ethGain: {
     method: "getDepositorETHGain(depositor)",
     summary:
-      "ETH pending — the pool's getDepositorETHGain(depositor) at the latest block: the ETH liquidations have paid the deposit since its last touch. The next touch pays it out.",
+      "ETH pending — the pool's getDepositorETHGain(depositor) at the latest block: the ETH liquidations have paid the deposit since its last event. The next event pays it out.",
   },
   lqtyGain: {
     method: "getDepositorLQTYGain(depositor)",
     summary:
-      "LQTY pending — the pool's getDepositorLQTYGain(depositor) at the latest block: the LQTY issued to the deposit since its last touch, the front end's share taken out. The next touch pays it, with the issuance that touch triggers.",
+      "LQTY pending — the pool's getDepositorLQTYGain(depositor) at the latest block: the LQTY issued to the deposit since its last event, the front end's share taken out. The next event pays it, with the issuance that event triggers.",
   },
   frontEnd: {
     method: "deposits(depositor)",
@@ -64,7 +64,7 @@ export function spPendingLossProv(): Provenance {
     pclass: "state",
     verify: ask("deposits(depositor) and getCompoundedLUSDDeposit(depositor)"),
     summary:
-      "LUSD burned since the last touch — the initialValue in the pool's deposits(depositor), the deposit recorded at the last touch, less its getCompoundedLUSDDeposit(depositor), both at the latest block. The next touch writes it as the touch's LUSD loss.",
+      "LUSD burned since the last event — the initialValue in the pool's deposits(depositor), the deposit recorded at the last event, less its getCompoundedLUSDDeposit(depositor), both at the latest block. The next event writes it as the event's LUSD loss.",
     contract: POOL,
     formula: "deposits(depositor).initialValue − getCompoundedLUSDDeposit(depositor)",
     via: `${VIA} @ head`,
@@ -96,16 +96,16 @@ export function spPoolShareProv(deposit: string, total: string, block: number): 
 
 const SUM = {
   deposited:
-    "LUSD deposited — the sum of every touch's top-up: its UserDepositChanged less the deposit before it, net of the loss.",
+    "LUSD deposited — the sum of every event's top-up: its UserDepositChanged less the deposit before it, net of the loss.",
   withdrawn:
-    "LUSD withdrawn — the sum of every touch's withdrawal: the deposit before it, less the loss, less its UserDepositChanged.",
+    "LUSD withdrawn — the sum of every event's withdrawal: the deposit before it, less the loss, less its UserDepositChanged.",
   burned:
-    "LUSD burned at touches — the sum of every ETHGainWithdrawn's _LUSDLoss: the deposit liquidations used, written at the next touch.",
+    "LUSD burned at events — the sum of every ETHGainWithdrawn's _LUSDLoss: the deposit liquidations used, written at the next event.",
   recorded:
-    "Deposit at the last touch — the _newDeposit of the deposit's last UserDepositChanged: the pool's deposits(depositor) after the last touch.",
-  ethGain: "ETH paid at touches — the sum of every ETHGainWithdrawn's _ETH.",
+    "Deposit at the last event — the _newDeposit of the deposit's last UserDepositChanged: the pool's deposits(depositor) after the last event.",
+  ethGain: "ETH paid at events — the sum of every ETHGainWithdrawn's _ETH.",
   lqtyGain:
-    "LQTY paid at touches — the sum of every LQTYPaidToDepositor's _LQTY: the depositor's share, the front end's taken out.",
+    "LQTY paid at events — the sum of every LQTYPaidToDepositor's _LQTY: the depositor's share, the front end's taken out.",
   frontEnd:
     "Front end — the FrontEndTagSet the pool emitted when the deposit's current life opened: the front end that takes its kickback share of the deposit's LQTY.",
 } as const;
@@ -168,7 +168,7 @@ export function spChangeProv(txHash: string, block: string, before: string, loss
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "Deposited or withdrawn — the touch's UserDepositChanged _newDeposit, less the deposit before it net of the ETHGainWithdrawn _LUSDLoss. The pool emits no amount moved.",
+      "Deposited or withdrawn — the event's UserDepositChanged _newDeposit, less the deposit before it net of the ETHGainWithdrawn _LUSDLoss. The pool emits no amount moved.",
     formula: "_newDeposit − (deposit before − _LUSDLoss)",
     inputs: [
       { label: "deposit before", value: before, kind: "derived", pclass: "indexed" },

@@ -25,12 +25,12 @@ const GETTER: Record<"stake" | "lusdGain" | "ethGain", { method: string; summary
   lusdGain: {
     method: "getPendingLUSDGain(staker)",
     summary:
-      "LUSD pending — LQTYStaking's getPendingLUSDGain(staker) at the latest block: the stake's share of the borrowing fees paid in since its last touch. The next touch pays it out.",
+      "LUSD pending — LQTYStaking's getPendingLUSDGain(staker) at the latest block: the stake's share of the borrowing fees paid in since its last event. The next event pays it out.",
   },
   ethGain: {
     method: "getPendingETHGain(staker)",
     summary:
-      "ETH pending — LQTYStaking's getPendingETHGain(staker) at the latest block: the stake's share of the redemption fees paid in since its last touch. The next touch pays it out.",
+      "ETH pending — LQTYStaking's getPendingETHGain(staker) at the latest block: the stake's share of the redemption fees paid in since its last event. The next event pays it out.",
   },
 };
 
@@ -69,12 +69,12 @@ export function stShareProv(stake: string, total: string, block: number): Proven
 }
 
 const SUM = {
-  staked: "LQTY staked — the sum of every touch's stake increase: its StakeChanged less the stake before it.",
-  unstaked: "LQTY unstaked — the sum of every touch's stake decrease: the stake before it less its StakeChanged.",
+  staked: "LQTY staked — the sum of every event's stake increase: its StakeChanged less the stake before it.",
+  unstaked: "LQTY unstaked — the sum of every event's stake decrease: the stake before it less its StakeChanged.",
   stake:
-    "Stake at the last touch — the _newStake of the stake's last StakeChanged: LQTYStaking's stakes(staker) since.",
-  lusdGain: "LUSD paid at touches — the sum of every StakingGainsWithdrawn's LUSDGain.",
-  ethGain: "ETH paid at touches — the sum of every StakingGainsWithdrawn's ETHGain.",
+    "Stake at the last event — the _newStake of the stake's last StakeChanged: LQTYStaking's stakes(staker) since.",
+  lusdGain: "LUSD paid at events — the sum of every StakingGainsWithdrawn's LUSDGain.",
+  ethGain: "ETH paid at events — the sum of every StakingGainsWithdrawn's ETHGain.",
 } as const;
 
 /** An index sum: the stake page reads it from the timeline route, a listing
@@ -125,7 +125,7 @@ export function stChangeProv(txHash: string, block: string, before: string, afte
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "Staked or unstaked — the touch's StakeChanged _newStake, less the stake before it. LQTYStaking emits no amount moved.",
+      "Staked or unstaked — the event's StakeChanged _newStake, less the stake before it. LQTYStaking emits no amount moved.",
     formula: "_newStake − stake before",
     inputs: [
       { label: "stake before", value: before, kind: "derived", pclass: "indexed" },

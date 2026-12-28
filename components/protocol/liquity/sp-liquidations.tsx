@@ -52,11 +52,11 @@ const words = (S: string) => ({
   total: "In all",
   valued: `Each gain is valued in ${S} at the price when its liquidation happened.`,
   showAll: (n: number) => `Show all ${n.toLocaleString("en-US")}`,
-  openHead: "Liquidations since last touch",
+  openHead: "Liquidations since last event",
   openFoot: "Liquidations up to the",
   openFootBlock: "latest block the index has read",
   unsettled: (c: string, n: number, of: number) =>
-    `${n.toLocaleString("en-US")} of ${of.toLocaleString("en-US")} periods between touches on the ${c} branch don't add up to the touch that closed them, so these figures aren't settled.`,
+    `${n.toLocaleString("en-US")} of ${of.toLocaleString("en-US")} periods between events on the ${c} branch don't add up to the event that closed them, so these figures aren't settled.`,
   notSettled: "Not settled: see inside",
 });
 
@@ -149,7 +149,7 @@ function totalCells(dep: SpDeployment, branch: string, s: LiquityV2DepositStretc
   const spLiqProv = spLiqProvFor(dep);
   const S = dep.stable.symbol;
   const open = s.to == null;
-  const span = open ? "since last touch" : "between the touches";
+  const span = open ? "since last event" : "between the events";
   const n = s.liquidations.length;
   const t = s.totals;
   const net = big(t.net);

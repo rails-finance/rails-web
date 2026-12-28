@@ -8,7 +8,7 @@ const DOCS = "https://docs.liquity.org/liquity-v1/faq/staking";
 export function liquityV1StakeFlowsContent(): LearnMoreContent {
   return {
     title: "About the lifetime flows",
-    intro: "The bar adds up the stake's touches in LQTY, and the line under it draws the stake at the end of each day.",
+    intro: "The bar adds up the stake's events in LQTY, and the line under it draws the stake at the end of each day.",
     stepsHeading: "How it's built:",
     steps: ["LQTY: staked, less unstaked, is the stake."],
     detailsHeading: "Key concepts:",
@@ -19,8 +19,8 @@ export function liquityV1StakeFlowsContent(): LearnMoreContent {
         sources: [{ label: "Liquity docs", url: DOCS }],
       },
       {
-        bold: "Touch",
-        text: "a stake, an unstake or a claim (an unstake of 0). Every touch pays out the fees paid in since the last one.",
+        bold: "Event",
+        text: "a stake, an unstake or a claim (an unstake of 0). Every event pays out the fees paid in since the last one.",
       },
     ],
     links: [{ label: "Liquity docs", url: DOCS }],

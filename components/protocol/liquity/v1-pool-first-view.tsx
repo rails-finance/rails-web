@@ -5,7 +5,8 @@
 // what waits to be claimed and since when. Neither owes anything, so the glance is
 // its share of the whole pool; a closed one shows how it ended in its place.
 // Lifetime figures add what the contract has done since the last event, from its
-// getters, to what the events recorded; without those getters they read "—".
+// getters, to what the events recorded; without those getters they read "—", and
+// where the index is behind the chain they are the events' alone, with their date.
 
 import type { ReactNode } from "react";
 import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
@@ -97,9 +98,11 @@ function figureOf(
   words: { label: string; tip: string },
   amount: { raw: bigint; symbol: V1SpToken; info: Provenance } | null,
   pending: boolean,
+  extra: Pick<FirstViewFigure, "under"> = {},
 ): FirstViewFigure {
   return {
     ...words,
+    ...extra,
     ...(amount
       ? {
           value: (
@@ -199,6 +202,15 @@ function slotsOf(
   };
 }
 
+/** The chain has an event the index has not read: the totals are as of the last
+ *  one it has. Null where the two agree or nothing was read. */
+function behindOf(live: unknown, now: unknown, last: string) {
+  if (live == null || now != null) return null;
+  const date = formatDate(Number(last));
+  const at = (text: string) => text.replace("{date}", date);
+  return { under: at(DEPOSIT_WORDS.asOf), said: at(DEPOSIT_WORDS.indexBehind) };
+}
+
 const openedOf = (life: DepositLife | null, closed: boolean, w: { opened: string; openedClosed: string }) => {
   if (!life) return [];
   if (!closed) return [said(w.opened, { opened: formatDate(life.from) })];
@@ -218,9 +230,11 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
   const { row, lifetime: l, live, now, pending, life } = p;
   const w = DEPOSIT_WORDS;
   const closed = row.status === "closed";
+  const behind = closed ? null : behindOf(live, now, row.last_timestamp);
+  const asOf = behind ? { under: behind.under } : {};
   const total = (what: "burned" | "ethGain" | "lqtyGain") => {
     const symbol: V1SpToken = { burned: "LUSD", ethGain: "ETH", lqtyGain: "LQTY" }[what] as V1SpToken;
-    if (closed) return { raw: l[what], symbol, info: spSumProv(what) };
+    if (closed || behind) return { raw: l[what], symbol, info: spSumProv(what) };
     if (!now) return null;
     const since = { burned: now.pendingLoss, ethGain: now.pendingEth, lqtyGain: now.pendingLqty }[what];
     return { raw: l[what] + since, symbol, info: spLifetimeNowProv(what, exactUnits(l[what]), exactUnits(since)) };
@@ -230,10 +244,11 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
   const lqty = total("lqtyGain");
   const lusd = (what: "deposited" | "withdrawn") => ({ raw: l[what], symbol: "LUSD" as const, info: spSumProv(what) });
   const ethEarned = { label: w.ethEarned, tip: w.ethEarnedTip };
-  const lqtyEarned = figureOf({ label: w.lqtyEarned, tip: w.lqtyEarnedTip }, lqty, pending);
-  const usedFigure = figureOf({ label: w.used, tip: w.usedTip }, used, pending);
+  const lqtyEarned = figureOf({ label: w.lqtyEarned, tip: w.lqtyEarnedTip }, lqty, pending, asOf);
+  const usedFigure = figureOf({ label: w.used, tip: w.usedTip }, used, pending, asOf);
 
   const summary: ReactNode[] = openedOf(life, closed, w);
+  if (behind) summary.push(behind.said);
   if (!used || !eth) {
     if (!pending) summary.push(w.liquidationsUnread);
   } else if (used.raw === ZERO) summary.push(closed ? w.notLiquidatedClosed : w.notLiquidated);
@@ -299,7 +314,7 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
               pending,
             ),
             lqtyEarned,
-            figureOf(ethEarned, eth, pending),
+            figureOf(ethEarned, eth, pending, asOf),
             usedFigure,
           ],
       summary,
@@ -318,9 +333,11 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
   const { row, lifetime: l, live, now, pending, life } = p;
   const w = STAKE_WORDS;
   const closed = row.status === "closed";
+  const behind = closed ? null : behindOf(live, now, row.last_timestamp);
+  const asOf = behind ? { under: behind.under } : {};
   const total = (what: "lusdGain" | "ethGain") => {
     const symbol: V1SpToken = what === "lusdGain" ? "LUSD" : "ETH";
-    if (closed) return { raw: l[what], symbol, info: stSumProv(what) };
+    if (closed || behind) return { raw: l[what], symbol, info: stSumProv(what) };
     if (!now) return null;
     const since = what === "lusdGain" ? now.pendingLusd : now.pendingEth;
     return { raw: l[what] + since, symbol, info: stLifetimeNowProv(what, exactUnits(l[what]), exactUnits(since)) };
@@ -329,9 +346,10 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
   const eth = total("ethGain");
   const lqty = (what: "staked" | "unstaked") => ({ raw: l[what], symbol: "LQTY" as const, info: stSumProv(what) });
   const lusdEarned = { label: w.lusdEarned, tip: w.lusdEarnedTip };
-  const ethEarned = figureOf({ label: w.ethEarned, tip: w.ethEarnedTip }, eth, pending);
+  const ethEarned = figureOf({ label: w.ethEarned, tip: w.ethEarnedTip }, eth, pending, asOf);
 
   const summary: ReactNode[] = openedOf(life, closed, w);
+  if (behind) summary.push(behind.said);
   if (lusd && eth)
     summary.push(
       said(closed ? w.earnedClosed : w.earned, {
@@ -384,9 +402,9 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
               live && { raw: live.pendingEth, symbol: "ETH", info: stLiveProv("ethGain") },
               pending,
             ),
-            figureOf(lusdEarned, lusd, pending),
+            figureOf(lusdEarned, lusd, pending, asOf),
             ethEarned,
-            figureOf({ label: w.staked, tip: w.stakedTip }, lqty("staked"), false),
+            figureOf({ label: w.staked, tip: w.stakedTip }, lqty("staked"), false, asOf),
           ],
       summary,
     },

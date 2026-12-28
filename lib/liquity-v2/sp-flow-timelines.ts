@@ -142,6 +142,8 @@ function depositBuckets(coll: string, S: string, o: { placed?: boolean; coll?: b
 type Opts = {
   open: boolean;
   now: DepositNow | null;
+  /** The chain has an event the index has not read, so today is not known. */
+  behind?: boolean;
   nowSec: number;
   /** The liquidations read, null where it gave none. Unset, a burn stands on
    *  the touch that recorded it. */
@@ -336,7 +338,15 @@ function depositTimeline(
   const heldB = units(last.stash) + (o.open ? (n ? units(n.collSinceTouch) : units(since.paid)) : 0);
   // With no read at head and the liquidations not read, today is not known.
   const unread =
-    n || !o.open ? null : placed ? openStretch?.unknown : o.liquidations !== undefined ? STRETCH_WHY.openUnread : null;
+    n || !o.open
+      ? null
+      : o.behind
+        ? STRETCH_WHY.behind
+        : placed
+          ? openStretch?.unknown
+          : o.liquidations !== undefined
+            ? STRETCH_WHY.openUnread
+            : null;
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
   if (n) {
     const burned = max0(n.pendingLoss - since.burned);
@@ -385,7 +395,7 @@ function depositTimeline(
     addresses: { [S]: dep.stable.address, [c]: spPoolOf(dep, c).collateralAddr },
     words: {
       held: "Held",
-      restBySide: { collateral: "Burned since the last touch", debt: "Paid in since the last touch" },
+      restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
       basis: {
         collateral: `Every figure is in ${S}.`,
         debt: `Every figure is in ${c}; the bar does not price ${c} in ${S}.`,
@@ -396,10 +406,10 @@ function depositTimeline(
             debt: `the ${c} left to claim after the last event, plus what each liquidation since then paid in.`,
           }
         : {
-            collateral: "the deposit recorded at its last touch; the pool records a deposit only when it is touched.",
-            debt: `the ${c} stashed at the last touch.`,
+            collateral: "the deposit recorded at its last event; the pool records a deposit only at an event.",
+            debt: `the ${c} stashed at the last event.`,
           },
-      ...(two ? { linePrices: `with the deposit in ${S} and the ${c} in ${c}, each on its own scale` } : {}),
+      ...(two ? { linePrices: `with the deposit in ${S} and the ${c} in ${c}` } : {}),
       moment: { tokensOnly: two ? ["collateral", "debt"] : ["collateral"] },
     },
   };
@@ -489,7 +499,13 @@ export function spDepositFlowsFromDays(
     o.open &&
     !(o.now && o.now.pendingLoss === ZERO && o.now.collSinceTouch === ZERO)
   ) {
-    const row = unknownRow(days[days.length - 1], today, o.now ? STRETCH_WHY.long : STRETCH_WHY.openUnread, c, S);
+    const row = unknownRow(
+      days[days.length - 1],
+      today,
+      o.now || o.behind ? STRETCH_WHY.long : STRETCH_WHY.openUnread,
+      c,
+      S,
+    );
     if (row) added.push(row);
   }
   const coll = o.liquidations === undefined || big(lastRow.coll_in) > ZERO || !o.now || o.now.pendingColl > ZERO;

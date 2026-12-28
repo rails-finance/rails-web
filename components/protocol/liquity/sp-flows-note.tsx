@@ -15,7 +15,7 @@ export function liquityV2DepositFlowsContent(
   const S = stable;
   return {
     title: "About the lifetime flows",
-    intro: `The bars add up the deposit's touches, the deposit in ${S} and the ${coll} paid in, and the line under them draws each at the end of each day.`,
+    intro: `The bars add up the deposit's events, the deposit in ${S} and the ${coll} paid in, and the line under them draws each at the end of each day.`,
     stepsHeading: "How it's built:",
     steps: [
       `${S}: deposited, plus the yield paid in, less withdrawn, burned by liquidations and the yield claimed, is the deposit.`,
@@ -29,8 +29,8 @@ export function liquityV2DepositFlowsContent(
         sources: [docs],
       },
       {
-        bold: "Touch",
-        text: "an operation on the deposit (a deposit, a withdrawal or a claim). The pool writes what liquidations and yield did to the deposit only then. A touch either claims both gains or neither: unclaimed yield joins the deposit, unclaimed collateral is stashed.",
+        bold: "Event",
+        text: "an operation on the deposit (a deposit, a withdrawal or a claim). The pool writes what liquidations and yield did to the deposit only then. An event either claims both gains or neither: unclaimed yield joins the deposit, unclaimed collateral is stashed.",
       },
     ],
     links: [docs],

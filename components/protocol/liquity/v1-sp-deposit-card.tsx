@@ -47,9 +47,9 @@ const NOUN = "Deposit";
 const MARKET = "Stability Pool";
 const ZERO = BigInt(0);
 /** Where the chain has seen a touch the index has not read. */
-const INDEX_BEHIND = "the index has not yet read the newest touch";
+const INDEX_BEHIND = "the index has not yet read the newest event";
 const PENDING_ETH_TIP =
-  "The ETH liquidations have paid the deposit since its last touch. The next touch sends it to the depositor, or to the depositor's Trove.";
+  "The ETH liquidations have paid the deposit since its last event. The next event sends it to the depositor, or to the depositor's Trove.";
 
 export interface LiquityV1DepositCardProps {
   row: LiquityV1DepositRow;
@@ -142,7 +142,7 @@ export function liquityV1DepositSlots({
         : {
             id: "deposit",
             label: "Deposit",
-            labelTip: "As of the deposit's last touch. Liquidations since then have not been taken out.",
+            labelTip: "As of the deposit's last event. Liquidations since then have not been taken out.",
             labelTipOnListing: true,
             value: closed ? null : (
               <Prov info={spSumProv("recorded", "listing")}>
@@ -269,8 +269,8 @@ export function liquityV1DepositSlots({
       menu,
       panel: [
         [
-          ...sumRow("deposited", "Deposited", "The LUSD the deposit's touches put in."),
-          ...sumRow("withdrawn", "Withdrawn", "The LUSD the deposit's touches took out."),
+          ...sumRow("deposited", "Deposited", "The LUSD the deposit's events put in."),
+          ...sumRow("withdrawn", "Withdrawn", "The LUSD the deposit's events took out."),
         ],
         sumRow(
           "burned",
@@ -310,7 +310,7 @@ export function liquityV1DepositSlots({
       id: "pending-lqty",
       label: "Pending LQTY",
       labelTip:
-        "The LQTY issued to the deposit since its last touch, the front end's share taken out. The next touch pays it, with the issuance that touch triggers.",
+        "The LQTY issued to the deposit since its last event, the front end's share taken out. The next event pays it, with the issuance that event triggers.",
       value: now ? (
         <Prov info={spLiveProv("lqtyGain")}>
           <RawFigure raw={now.pendingLqty} symbol="LQTY" />
@@ -328,11 +328,11 @@ export function liquityV1DepositSlots({
     // deposit would not add up with the chain's figures: one line says so.
     left.push(
       indexBehind
-        ? { id: "index-behind", label: "At the last touch", value: null, unavailable: INDEX_BEHIND }
+        ? { id: "index-behind", label: "At the last event", value: null, unavailable: INDEX_BEHIND }
         : {
             id: "recorded",
-            label: "At the last touch",
-            tip: "The LUSD the deposit held after its last touch.",
+            label: "At the last event",
+            tip: "The LUSD the deposit held after its last event.",
             asset: { symbol: "LUSD", address: V1_SP_TOKENS.LUSD },
             value: (
               <Prov info={spSumProv("recorded")}>
@@ -344,7 +344,7 @@ export function liquityV1DepositSlots({
     left.push({
       id: "eth-paid",
       label: "ETH paid",
-      tip: "The ETH the deposit's touches have paid out.",
+      tip: "The ETH the deposit's events have paid out.",
       asset: { symbol: "ETH", address: V1_SP_TOKENS.ETH },
       value: (
         <Prov info={spSumProv("ethGain")}>
@@ -355,7 +355,7 @@ export function liquityV1DepositSlots({
     left.push({
       id: "lqty-paid",
       label: "LQTY paid",
-      tip: "The LQTY the deposit's touches have paid the depositor.",
+      tip: "The LQTY the deposit's events have paid the depositor.",
       asset: { symbol: "LQTY", address: V1_SP_TOKENS.LQTY },
       value: (
         <Prov info={spSumProv("lqtyGain")}>
@@ -380,8 +380,8 @@ export function liquityV1DepositSlots({
   if (now)
     right.push({
       id: "burned-since",
-      label: "Burned since last touch",
-      tip: "LUSD liquidations have used from the deposit since its last touch, in exchange for the ETH pending. The next touch writes it.",
+      label: "Burned since last event",
+      tip: "LUSD liquidations have used from the deposit since its last event, in exchange for the ETH pending. The next event writes it.",
       asset: { symbol: "LUSD", address: V1_SP_TOKENS.LUSD },
       value: (
         <Prov info={spPendingLossProv()}>

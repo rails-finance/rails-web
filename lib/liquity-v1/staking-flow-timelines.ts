@@ -6,7 +6,7 @@
 import type { FlowBucket } from "@/lib/shared/flows-timeline";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import type { LiquityV1StakeDay, LiquityV1StakeEventRow } from "@/lib/sources/api/liquity-v1-staking";
-import { tokenFlows, tokenFlowsFromDays, type TokenFlows, type TokenFlowsInput } from "./one-token-flows";
+import { BEHIND_WHY, tokenFlows, tokenFlowsFromDays, type TokenFlows, type TokenFlowsInput } from "./one-token-flows";
 import { big, stakeLegs, type StakeNow } from "./staking-math";
 
 const D = { staked: "v1-st-staked", unstaked: "v1-st-unstaked" } as const;
@@ -16,9 +16,10 @@ const BUCKETS: FlowBucket[] = [
   { key: D.unstaked, label: "Unstaked", event: "Unstake", side: "collateral", dir: "out" },
 ];
 
-type Opts = { open: boolean; now: StakeNow | null; nowSec: number };
+/** `behind`: the chain has an event the index has not read. */
+type Opts = { open: boolean; now: StakeNow | null; behind?: boolean; nowSec: number };
 
-const input = ({ open, now, nowSec }: Opts): TokenFlowsInput => ({
+const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   symbol: "LQTY",
   address: TOKEN_ADDRESSES.LQTY,
   label: "LQTY stake",
@@ -28,6 +29,7 @@ const input = ({ open, now, nowSec }: Opts): TokenFlowsInput => ({
   nowSec,
   now: now?.stake ?? null,
   sinceGap: null,
+  todayGap: behind ? BEHIND_WHY : null,
 });
 
 export function stStakeFlows(rowsAsc: LiquityV1StakeEventRow[], o: Opts): TokenFlows | null {

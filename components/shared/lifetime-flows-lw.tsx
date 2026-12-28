@@ -1100,6 +1100,15 @@ export function LifetimeFlowsLw({
         pane,
       );
     }
+    // The library ends its axis at the last point with a value, so an unseen
+    // line over every cell keeps today on the chart where no figure of today
+    // was read.
+    s.edge = c.addSeries(lib.LineSeries, {
+      ...quiet,
+      lineVisible: false,
+      crosshairMarkerVisible: false,
+      autoscaleInfoProvider: () => null,
+    });
     // A side's pane keeps room over its line for its token's name.
     for (let i = 0; i < nV; i++)
       // A label the pane's edge would cut is left out.
@@ -1462,6 +1471,7 @@ export function LifetimeFlowsLw({
           : { time: times[i], value: v, color: OFF };
       });
     const out: Record<string, (number | null)[]> = {};
+    out.edge = new Array(grid.count).fill(0);
     const marked = (list: [number, number][]) => {
       const vals: (number | null)[] = new Array(grid.count).fill(null);
       for (const [ts, v] of list) {
@@ -1475,7 +1485,7 @@ export function LifetimeFlowsLw({
       out[`area-${k}`] = sampleJoined(grid, l.v);
       out[`solid-${k}`] = sampleJoined(grid, l.v, (j) => l.kind[j] === "solid");
       out[`dotted-${k}`] = sampleJoined(grid, l.v, (j) => l.kind[j] === "dotted", true);
-      out[`lone-${k}`] = marked(loneDays(model, k).map(([d, v]) => [closeTs(d), v]));
+      out[`lone-${k}`] = marked(loneDays(model, scale.points, k).map(([d, v]) => [closeTs(d), v]));
     }
     if (priceLines && series.current.price) {
       const l = priceLines.line;

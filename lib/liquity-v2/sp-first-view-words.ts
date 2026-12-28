@@ -20,6 +20,11 @@ export const spFirstViewWords = (S: string, c: string, branch = "branch") => ({
   now: "Deposit now",
   nowTip: `The ${S} in the pool now, after every liquidation so far.`,
   toClaim: `${c} to claim`,
+  /** The two parts of what is to claim, where earlier events left some. */
+  stashed: `${c} stashed`,
+  stashedTip: `The part of the ${c} to claim that earlier events left in the pool. A claim pays it out with the rest.`,
+  sinceEvent: `${c} since the last event`,
+  sinceEventTip: `The part of the ${c} to claim that liquidations have paid since the deposit's last event. An event that does not claim it adds it to the stash.`,
   yieldToClaim: `${S} yield to claim`,
   deposited: "Deposited",
   depositedTip: `All the ${S} put in over the deposit's life.`,
@@ -43,6 +48,10 @@ export const spFirstViewWords = (S: string, c: string, branch = "branch") => ({
   liquidated: `Liquidations used {burned} ${S} of it and paid {gained} ${c} in its place.`,
   notLiquidated: "No liquidation has used any of it.",
   notLiquidatedClosed: "No liquidation used any of it.",
+  /** Where the chain has an event the index has not read yet. */
+  asOf: "as of {date}",
+  indexBehind: "It has an event after {date} that is not in the totals yet.",
+  yieldKept: `${S} yield kept`,
   liquidationsUnread: "What liquidations have done to it since its last event was not read.",
   earned: `It has earned {earned} ${S} of yield.`,
   earnedClosed: `It earned {earned} ${S} of yield.`,
@@ -51,7 +60,7 @@ export const spFirstViewWords = (S: string, c: string, branch = "branch") => ({
 /** The Chart's words under its charts, and the "?" beside them. */
 export const spChartWords = (S: string, c: string) => ({
   pool: `When a ${c} Trove is liquidated, the pool repays its debt with the ${S} deposited in it. Each deposit gives its share and is paid ${c} for it.`,
-  bars: `Each token has its own scale, and neither is priced in the other.`,
+  bars: "Each token has its own scale.",
   deposit: `The ${S} bar is the deposit: what was put in and the yield that joined it, less what was withdrawn, used by liquidations and claimed.`,
   coll: `The ${c} bar is what liquidations paid in, less what was claimed.`,
   placed: `Each liquidation stands on the day it happened. The yield is added at the deposit's next event, when the pool records it.`,

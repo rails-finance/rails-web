@@ -72,9 +72,9 @@ export default function StakeView({
   const size = useMemo(() => liquityV1StakeSizeDims((e) => rowById.get(e.id)?.stake_change), [rowById]);
   const flows = useMemo(() => {
     if (!flowsReady) return null;
-    const o = { open, now, nowSec };
+    const o = { open, now, behind: live != null && now == null, nowSec };
     return whole ? stStakeFlows(whole, o) : days ? stStakeFlowsFromDays(days, o) : null;
-  }, [flowsReady, whole, days, open, now, nowSec]);
+  }, [flowsReady, whole, days, open, now, live, nowSec]);
   const flowsOver = useCallback(
     (rows: LiquityV1StakeEventRow[]) => stStakeFlows(rows, { open, now: null, nowSec }),
     [open, nowSec],

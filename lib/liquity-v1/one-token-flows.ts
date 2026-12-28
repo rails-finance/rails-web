@@ -43,6 +43,9 @@ export interface TokenDay {
   gap: string | null;
 }
 
+/** Today's reason where the chain has an event the index has not read. */
+export const BEHIND_WHY = "it has a newer event that the page has not read yet";
+
 export interface TokenFlowsInput {
   symbol: string;
   address: string;
@@ -61,6 +64,8 @@ export interface TokenFlowsInput {
   pending?: Record<string, bigint>;
   /** Why the days since the last event are not known; null where they are. */
   sinceGap: string | null;
+  /** Why today alone is not known, where the days before it are. */
+  todayGap?: string | null;
 }
 
 const sideOf = (b: FlowBucket) => (b.dir === "out" ? -1 : 1);
@@ -181,7 +186,7 @@ function tokenTimeline(
   const today = Math.floor(o.nowSec / DAY_S);
   const endDay = o.open ? Math.max(today, lastRow.day + 1) : lastRow.day + 1;
   const since = o.open && o.sinceGap ? gapRow(lastRow, today, o.sinceGap, o.symbol) : [];
-  const unread = o.open && o.now == null ? o.sinceGap : null;
+  const unread = o.open && o.now == null ? (o.sinceGap ?? o.todayGap ?? null) : null;
   const held = o.open && !unread ? units(o.now ?? lastHeld) : 0;
   const pending = Object.entries(o.pending ?? {})
     .filter(([, v]) => o.open && v > ZERO)

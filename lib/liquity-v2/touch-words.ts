@@ -1,6 +1,6 @@
-// The read-more on the word "touch" (rails-ops standards/lexicon.md, "Touch"),
-// worded for a Stability Pool deposit. One string, so the deposit page, its
-// event page and any Trove page that wants it say the same thing.
+// The read-more on the word "event" where a figure counts from a Stability Pool
+// deposit's last one (rails-ops standards/lexicon.md, "Last event"). One string,
+// so the deposit page and its events say the same thing.
 
 export const DEPOSIT_TOUCH_TIP =
-  "A touch is the depositor's own transaction on the deposit: a deposit, withdrawal or claim. Liquidations change its value without one.";
+  "The deposit's events are its depositor's transactions: a deposit, withdrawal or claim. Liquidations change its value between them.";

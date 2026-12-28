@@ -122,17 +122,56 @@ test("an LQTY stake's flows add up to the stake, with every day known", () => {
   assert.equal(t.days.some(isGap), false);
 });
 
-test("a balance known on one day only is a lone day; one a line reaches is not", () => {
-  const model = (valued, gaps) => ({
+test("an index behind the chain leaves today not known, and the stake's days before it known", () => {
+  const d = fixture("deposit-behind");
+  assert.equal(depositNow(depositLifetime(d.timeline.position), d.chain), null);
+  const s = fixture("stake-behind");
+  assert.equal(stakeNow(stakeLifetime(s.timeline.position), s.chain), null);
+  const o = { open: true, now: null, behind: true };
+  const dt = spDepositFlows(asc(d), { ...o, nowSec: d.capturedAt }).timeline;
+  const st = stStakeFlows(asc(s), { ...o, nowSec: s.capturedAt }).timeline;
+  for (const t of [dt, st]) assert.match(t.live.assets[0].unreadWhy, /newer event/);
+  assert.equal(st.days.some(isGap), false);
+});
+
+/** A side known on the days `valued` gives and not on those in `gaps`, with the
+ *  line's points at the bins ending on `ends`, a bin ending on a gap a break. */
+const drawn = (valued, gaps, ends) => ({
+  model: {
     start: 100 * 86_400_000,
     valued: valued.map((collateral) => ({ collateral, debt: 0 })),
     heldUnpriced: new Map(gaps.map((g) => [g, { collateral: ["LUSD"], debt: [] }])),
-  });
-  assert.deepEqual(loneDays(model([5, 0, 0, 7, 0], [1, 2, 4]), "collateral"), [
+  },
+  points: ends.map((e) => ({ to: 100 + e, collateral: gaps.includes(e) ? null : valued[e], debt: 0 })),
+});
+const dots = ({ model, points }) => loneDays(model, points, "collateral");
+
+test("by the day: a balance known on one day only takes a dot; one a line reaches does not", () => {
+  assert.deepEqual(dots(drawn([5, 0, 0, 7, 0], [1, 2, 4], [0, 1, 2, 3, 4])), [
     [100, 5],
     [103, 7],
   ]);
-  assert.deepEqual(loneDays(model([5, 5, 0], [2]), "collateral"), []);
+  assert.deepEqual(dots(drawn([5, 5, 0], [2], [0, 1, 2])), []);
+  assert.deepEqual(dots(drawn([5, 0, 6, 0], [3], [0, 1, 2, 3])), [], "the line steps up from the known 0");
+});
+
+test("by the week: a dot stands on the week's point, and on its day only where the week is a break", () => {
+  const days = (known) => {
+    const valued = Array.from({ length: 28 }, (_, i) => known[i] ?? 0);
+    const gaps = valued.flatMap((v, i) => (v ? [] : [i]));
+    return drawn(valued, gaps, [6, 13, 20, 27]);
+  };
+  // Day 13 closes its week, with a break in the weeks around it.
+  assert.deepEqual(dots(days({ 13: 7 })), [[113, 7]]);
+  // Known from day 11 to the week's end: one point, one dot, none on day 11.
+  assert.deepEqual(dots(days({ 11: 7, 12: 7, 13: 7 })), [[113, 7]]);
+  // A lone day inside a week whose point is known: the line has the week.
+  assert.deepEqual(dots(days({ 6: 5, 9: 6, 13: 7, 20: 7, 27: 7 })), []);
+  // A lone day in a week that ends unknown: no line is there, so its own day.
+  assert.deepEqual(dots(days({ 6: 5, 9: 6, 20: 7, 27: 7 })), [
+    [106, 5],
+    [109, 6],
+  ]);
 });
 
 test("a fixture answers only for its address, and never in production", async () => {

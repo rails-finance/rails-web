@@ -28,28 +28,33 @@ const ask = (method: string, dep: SpDeployment = LIQUITY_V2_SP): ProvVerify => (
 });
 
 const GETTER: Record<
-  "compounded" | "yieldGain" | "pendingColl" | "collGain",
+  "compounded" | "yieldGain" | "pendingColl" | "collGain" | "stash",
   { method: string; summary: (coll: string, S: string) => string }
 > = {
   compounded: {
     method: "getCompoundedBoldDeposit(depositor)",
     summary: (_c, S) =>
-      `Deposit now — the pool's getCompoundedBoldDeposit(depositor) at the latest block: the ${S} recorded at the last touch, less what liquidations have burned since.`,
+      `Deposit now — the pool's getCompoundedBoldDeposit(depositor) at the latest block: the ${S} recorded at the last event, less what liquidations have burned since.`,
   },
   yieldGain: {
     method: "getDepositorYieldGainWithPending(depositor)",
     summary: (_c, S) =>
-      `${S} yield pending — the pool's getDepositorYieldGainWithPending(depositor) at the latest block: the yield the branch's interest has paid the deposit since its last touch, the interest not yet minted included. The next touch pays it; what that touch does not claim joins the deposit.`,
+      `${S} yield pending — the pool's getDepositorYieldGainWithPending(depositor) at the latest block: the yield the branch's interest has paid the deposit since its last event, the interest not yet minted included. The next event pays it; what that event does not claim joins the deposit.`,
   },
   pendingColl: {
     method: "getDepositorCollGain(depositor) + stashedColl(depositor)",
     summary: (c) =>
-      `${c} pending — the pool's getDepositorCollGain(depositor), the ${c} liquidations have paid the deposit since its last touch, plus stashedColl(depositor), the ${c} earlier touches left unclaimed, both at the latest block.`,
+      `${c} pending — the pool's getDepositorCollGain(depositor), the ${c} liquidations have paid the deposit since its last event, plus stashedColl(depositor), the ${c} earlier events left unclaimed, both at the latest block.`,
+  },
+  stash: {
+    method: "stashedColl(depositor)",
+    summary: (c) =>
+      `${c} stashed — the pool's stashedColl(depositor) at the latest block: the ${c} earlier events left unclaimed.`,
   },
   collGain: {
     method: "getDepositorCollGain(depositor)",
     summary: (c) =>
-      `${c} paid in since last touch — the pool's getDepositorCollGain(depositor) at the latest block: the ${c} liquidations have paid the deposit since its last touch, which the next touch writes.`,
+      `${c} paid in since last event — the pool's getDepositorCollGain(depositor) at the latest block: the ${c} liquidations have paid the deposit since its last event, which the next event writes.`,
   },
 };
 
@@ -80,7 +85,7 @@ export function spPendingLossProv(branch: string, dep: SpDeployment = LIQUITY_V2
     kind: "chain-derived",
     pclass: "state",
     verify: ask("deposits(depositor) and getCompoundedBoldDeposit(depositor)", dep),
-    summary: `${dep.stable.symbol} burned since the last touch — the pool's deposits(depositor), the deposit recorded at the last touch, less its getCompoundedBoldDeposit(depositor), both at the latest block. The next touch writes it as the operation's deposit loss.`,
+    summary: `${dep.stable.symbol} burned since the last event — the pool's deposits(depositor), the deposit recorded at the last event, less its getCompoundedBoldDeposit(depositor), both at the latest block. The next event writes it as the operation's deposit loss.`,
     contract: pool(branch, dep),
     formula: "deposits(depositor) − getCompoundedBoldDeposit(depositor)",
     via: `${via(dep)} @ head`,
@@ -123,18 +128,18 @@ const SUM: Record<string, (c: string, S: string) => string> = {
   withdrawn: (_c, S) =>
     `${S} withdrawn — the sum of every DepositOperation's negative topUpOrWithdrawal on this deposit.`,
   burned: (_c, S) =>
-    `${S} burned at touches — the sum of every DepositOperation's depositLossSinceLastOperation: the deposit liquidations used, written at the next touch.`,
+    `${S} burned at events — the sum of every DepositOperation's depositLossSinceLastOperation: the deposit liquidations used, written at the next event.`,
   kept: (_c, S) =>
-    `Yield kept — the sum of every DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the ${S} yield the touches added to the deposit.`,
+    `Yield kept — the sum of every DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the ${S} yield the events added to the deposit.`,
   recorded: () =>
-    "Deposit at the last touch — the deposit before each operation, less its loss, plus its top-up or withdrawal and its yield kept, replayed from the first operation: the pool's deposits(depositor) after the last touch.",
-  yieldGain: (_c, S) => `${S} yield paid at touches — the sum of every DepositOperation's yieldGainSinceLastOperation.`,
+    "Deposit at the last event — the deposit before each operation, less its loss, plus its top-up or withdrawal and its yield kept, replayed from the first operation: the pool's deposits(depositor) after the last event.",
+  yieldGain: (_c, S) => `${S} yield paid at events — the sum of every DepositOperation's yieldGainSinceLastOperation.`,
   yieldClaimed: (_c, S) => `${S} yield claimed — the sum of every DepositOperation's yieldGainClaimed.`,
-  collGain: (c) => `${c} paid in at touches — the sum of every DepositOperation's ethGainSinceLastOperation.`,
+  collGain: (c) => `${c} paid in at events — the sum of every DepositOperation's ethGainSinceLastOperation.`,
   collClaimed: (c) =>
-    `${c} claimed — the sum of every DepositOperation's ethGainClaimed, which includes the stash from earlier touches.`,
+    `${c} claimed — the sum of every DepositOperation's ethGainClaimed, which includes the stash from earlier events.`,
   stash: (c) =>
-    `${c} stashed — the ${c} paid in at touches less what they sent, replayed from the first operation: the pool's stashedColl(depositor) after the last touch.`,
+    `${c} stashed — the ${c} paid in at events less what they sent, replayed from the first operation: the pool's stashedColl(depositor) after the last event.`,
 };
 
 /** An index sum: the deposit page reads it from the timeline route, a
@@ -225,8 +230,8 @@ export function spCompoundProv(
     kind: "chain-derived",
     pclass: "emitted",
     summary: y
-      ? `${dep.stable.symbol} yield added — the DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the yield this touch kept in the deposit.`
-      : `${branch} stashed — the DepositOperation's ethGainSinceLastOperation less its ethGainClaimed: the ${branch} this touch left in the pool for a later claim.`,
+      ? `${dep.stable.symbol} yield added — the DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the yield this event kept in the deposit.`
+      : `${branch} stashed — the DepositOperation's ethGainSinceLastOperation less its ethGainClaimed: the ${branch} this event left in the pool for a later claim.`,
     formula: y ? "yieldGainSinceLastOperation − yieldGainClaimed" : "ethGainSinceLastOperation − ethGainClaimed",
     inputs: [
       {
@@ -334,14 +339,14 @@ export function spLiqProvFor(dep: SpDeployment) {
     sum: (b: string, head: string, column: string, one: string, count: number, open = false, wrote?: string) =>
       replay(
         b,
-        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last touch" : "between the two touches"}.${wrote ? ` The touch at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
+        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last event" : "between the two events"}.${wrote ? ` The event at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
         null,
         { formula: `Σ ${one}` },
       ),
     /** The closing touch's own figures, from its DepositOperation. */
     touchLoss: (b: string, txHash: string, block: string) =>
       spTouchProv(
-        `${S} burned at the touch — the closing DepositOperation's depositLossSinceLastOperation: the deposit liquidations used since the touch before.`,
+        `${S} burned at the event — the closing DepositOperation's depositLossSinceLastOperation: the deposit liquidations used since the event before.`,
         txHash,
         block,
         b,
@@ -349,7 +354,7 @@ export function spLiqProvFor(dep: SpDeployment) {
       ),
     touchGain: (b: string, txHash: string, block: string) =>
       spTouchProv(
-        `${b} paid in at the touch — the closing DepositOperation's ethGainSinceLastOperation: the ${b} liquidations paid the deposit since the touch before.`,
+        `${b} paid in at the event — the closing DepositOperation's ethGainSinceLastOperation: the ${b} liquidations paid the deposit since the event before.`,
         txHash,
         block,
         b,
@@ -359,7 +364,7 @@ export function spLiqProvFor(dep: SpDeployment) {
     servedThru: (b: string, block: string) =>
       replay(
         b,
-        "Latest block the index has read — the newest block the index has read the branch pool's touches and liquidations to: the route's served_thru_block.",
+        "Latest block the index has read — the newest block the index has read the branch pool's events and liquidations to: the route's served_thru_block.",
         null,
         { source: { block } },
       ),
@@ -368,7 +373,7 @@ export function spLiqProvFor(dep: SpDeployment) {
       kind: "derived" as const,
       pclass: "indexed" as const,
       summary:
-        "Deposit change — the deposit after this touch less the deposit before it: the yield the touch kept less the loss since the last touch.",
+        "Deposit change — the deposit after this event less the deposit before it: the yield the event kept less the loss since the last event.",
       formula: "deposit after − deposit before",
       inputs: [
         { label: "deposit before", value: before, kind: "derived" as const, pclass: "indexed" as const },
@@ -392,7 +397,7 @@ export function spLiquidationsNoteProv(note: SpLiquidationsNote): Provenance {
   const n = note.stretch.liquidations.length;
   const to = note.stretch.to;
   if (n === 0 && to) return P.touchLoss(b, to.tx_hash, to.block_number);
-  return P.sum(b, "Net between the touches", `nets in ${S}`, `net in ${S}`, n);
+  return P.sum(b, "Net between the events", `nets in ${S}`, `net in ${S}`, n);
 }
 
 /** A Trove the deposit's transaction acted on (ui-jobs 751): the branch

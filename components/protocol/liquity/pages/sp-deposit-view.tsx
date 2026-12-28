@@ -247,13 +247,13 @@ export function SpDepositView({
   const flowsReady = (wholeAsc != null || lifeDays != null) && !chainPending && liqSettled;
   const flows = useMemo(() => {
     if (!flowsReady) return null;
-    const o = { open, now, nowSec, liquidations: liq, withdrawnAt };
+    const o = { open, now, behind: live != null && now == null, nowSec, liquidations: liq, withdrawnAt };
     return wholeAsc
       ? spDepositFlows(branch, wholeAsc, o, dep)
       : lifeDays
         ? spDepositFlowsFromDays(branch, lifeDays, o, dep)
         : null;
-  }, [flowsReady, wholeAsc, lifeDays, nowSec, open, branch, now, dep, liq, withdrawnAt]);
+  }, [flowsReady, wholeAsc, lifeDays, nowSec, open, branch, now, live, dep, liq, withdrawnAt]);
   const over = useCallback(
     (only: ReadonlySet<string>) =>
       spDepositFlows(

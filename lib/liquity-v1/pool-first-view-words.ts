@@ -8,6 +8,9 @@ const SHARED = {
   statusClosed: "Closed",
   openFor: "Open for",
   openForUnread: "The page did not read the whole history.",
+  /** Where the chain has an event the index has not read yet. */
+  asOf: "as of {date}",
+  indexBehind: "It has an event after {date} that is not in the totals yet.",
 };
 
 export const DEPOSIT_WORDS = {

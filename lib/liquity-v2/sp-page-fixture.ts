@@ -27,7 +27,7 @@ export interface SpPageFixture {
 /** The names each deployment's `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each).
  *  `sample` was read from production on 27 Dec 2026; the others are made up. */
 export const SP_PAGE_FIXTURE_NAMES: Record<SpDeploymentId, readonly string[]> = {
-  "liquity-v2": ["sample", "open", "unsettled", "unread"],
+  "liquity-v2": ["sample", "open", "unsettled", "unread", "stashed", "behind"],
   ebisu: ["ebisu"],
   asymmetry: ["asymmetry"],
   basedollar: [],

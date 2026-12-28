@@ -658,7 +658,9 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     ? { none: WORDS.unread }
     : accs.every((a) => a.lastWithAfter?.price != null)
       ? cellOf(afterCell)
-      : !multi && one.lastWithAfter?.after && one.lastWithAfter.price == null
+      : // A family that prices no row leaves `price` out; one that names it and
+        // has none for this row says so.
+        !multi && one.lastWithAfter?.after && !("price" in one.lastWithAfter)
         ? SHEET_NO_USD
         : { none: WORDS.unpriced };
   // One asset on the side: the total states its amount.

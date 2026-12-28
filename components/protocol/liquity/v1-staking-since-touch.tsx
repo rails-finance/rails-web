@@ -19,7 +19,7 @@ import { exactUnits, units } from "@/lib/liquity-v1/staking-math";
 import { stLiveProv } from "@/lib/liquity-v1/staking-provenance";
 
 const ZERO = BigInt(0);
-const NEXT = "Before the next touch";
+const NEXT = "Before the next event";
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 
@@ -53,7 +53,7 @@ export function LiquityV1StakeSinceTouchRow({
   /** The stake's one touch is its open. */
   sinceOpen: boolean;
 }) {
-  const since = sinceOpen ? "Since its open" : "Since its last touch";
+  const since = sinceOpen ? "Since its open" : "Since its last event";
   const elapsed = formatDuration(fromAt, toAt);
   const sheet: EventSheet = {
     sides: [
@@ -61,20 +61,20 @@ export function LiquityV1StakeSinceTouchRow({
         side: "collateral",
         id: "stake",
         name: "Stake",
-        tip: "A stake moves only at its touches, so it stands as the last touch left it.",
+        tip: "A stake moves only at its events, so it stands as the last event left it.",
         icons: ["LQTY"],
         carry: [],
         rows: [],
         total: SHEET_NO_USD,
         after: NEXT,
         totalAmount: fig(stake, fmt(stake), "LQTY", TOKEN_ADDRESSES.LQTY, stLiveProv("stake")),
-        totalTip: "The stake now: what the next touch starts from.",
+        totalTip: "The stake now: what the next event starts from.",
       },
       {
         side: "debt",
         id: "fees",
         name: "Fees pending",
-        tip: "What the next touch pays out: the stake's share of the borrowing fees in LUSD and the redemption fees in ETH paid in since its last touch.",
+        tip: "What the next event pays out: the stake's share of the borrowing fees in LUSD and the redemption fees in ETH paid in since its last event.",
         icons: ["LUSD", "ETH"],
         carry: [],
         rows: [
@@ -82,9 +82,9 @@ export function LiquityV1StakeSinceTouchRow({
             ? [
                 {
                   key: "lusd",
-                  label: "LUSD paid in since last touch",
+                  label: "LUSD paid in since last event",
                   amount: fig(lusd, `+${fmt(lusd)}`, "LUSD", TOKEN_ADDRESSES.LUSD, stLiveProv("lusdGain")),
-                  tip: "The stake's share of the borrowing fees paid in since its last touch.",
+                  tip: "The stake's share of the borrowing fees paid in since its last event.",
                 },
               ]
             : []),
@@ -92,9 +92,9 @@ export function LiquityV1StakeSinceTouchRow({
             ? [
                 {
                   key: "eth",
-                  label: "ETH paid in since last touch",
+                  label: "ETH paid in since last event",
                   amount: fig(eth, `+${fmt(eth)}`, "ETH", NATIVE, stLiveProv("ethGain")),
-                  tip: "The stake's share of the redemption fees paid in since its last touch.",
+                  tip: "The stake's share of the redemption fees paid in since its last event.",
                 },
               ]
             : []),
@@ -105,7 +105,7 @@ export function LiquityV1StakeSinceTouchRow({
       },
     ],
     panels: [],
-    note: "The next touch pays these fees out.",
+    note: "The next event pays these fees out.",
   };
 
   return (

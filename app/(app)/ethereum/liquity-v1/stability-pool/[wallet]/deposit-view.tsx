@@ -74,9 +74,9 @@ export default function DepositView({
   const size = useMemo(() => liquityV1SpSizeDims((e) => rowById.get(e.id)?.top_up_or_withdrawal), [rowById]);
   const flows = useMemo(() => {
     if (!flowsReady) return null;
-    const o = { open, now, nowSec };
+    const o = { open, now, behind: live != null && now == null, nowSec };
     return whole ? spDepositFlows(whole, o) : days ? spDepositFlowsFromDays(days, o) : null;
-  }, [flowsReady, whole, days, open, now, nowSec]);
+  }, [flowsReady, whole, days, open, now, live, nowSec]);
   const flowsOver = useCallback(
     (rows: LiquityV1DepositEventRow[]) => spDepositFlows(rows, { open, now: null, nowSec }),
     [open, nowSec],

@@ -3,7 +3,8 @@
 // in place of the page's reads, on a Vercel preview and in local dev only
 // (`railFixturesAllowed`). A file holds the raw answers of the timeline and the
 // head read, the address they were read for and when, which the page takes as its
-// clock. The `closed` files are made up; the others were read on 27 Dec 2026.
+// clock. The `closed` files are made up; `behind` is `open` with a newer deposit on the
+// chain; the others were read on 27 Dec 2026.
 
 import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
@@ -27,8 +28,8 @@ export interface PoolPageFixtures {
 
 /** The names each page's `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
 export const LIQUITY_V1_POOL_FIXTURE_NAMES: Record<keyof PoolPageFixtures, readonly string[]> = {
-  deposit: ["deposit-open", "deposit-closed", "deposit-unread"],
-  stake: ["stake-open", "stake-closed"],
+  deposit: ["deposit-open", "deposit-closed", "deposit-unread", "deposit-behind"],
+  stake: ["stake-open", "stake-closed", "stake-behind"],
 };
 
 export type PoolPageFixture<K extends keyof PoolPageFixtures> = PoolPageFixtures[K] & { name: string };
