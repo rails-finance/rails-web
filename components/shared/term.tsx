@@ -2,15 +2,19 @@
 
 // A marked term in a position's text: a press opens its short note
 // (lib/shared/term-notes.ts), a popover from 640px and a bottom sheet under it.
-// At most two in a section. The dotted underline shows at rest, since a phone
-// has no hover. The note is outside the text, so the copy button leaves it out.
+// At most two in a section. `data-term` holds the note's key, and the
+// accessible name says a note opens. The underline is solid and shows at rest:
+// a phone has no hover, and a dotted one is the inspector's. The note is
+// outside the text, so the copy button leaves it out.
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AnchoredPanel } from "@/components/shared/asset-popover";
+import { OutArrowed } from "@/components/shared/out-arrow";
 import { OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
-import type { TermNote } from "@/lib/shared/term-notes";
+import { TERM_NOTES, type TermKey, type TermNote } from "@/lib/shared/term-notes";
 
-export function Term({ note, children }: { note: TermNote; children: ReactNode }) {
+export function Term({ note: key, children }: { note: TermKey; children: string }) {
+  const note: TermNote = TERM_NOTES[key];
   const id = useId();
   const term = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -30,7 +34,8 @@ export function Term({ note, children }: { note: TermNote; children: ReactNode }
       <button
         ref={term}
         type="button"
-        data-term=""
+        data-term={key}
+        aria-label={`${children}, open note`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -39,7 +44,7 @@ export function Term({ note, children }: { note: TermNote; children: ReactNode }
           if (open) close();
           else setOpen(true);
         }}
-        className="focus-ring relative cursor-pointer rounded-sm underline decoration-current/45 decoration-dotted decoration-1 underline-offset-[3px] after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] hover:decoration-current"
+        className="focus-ring relative cursor-pointer rounded-sm underline decoration-current/35 decoration-1 underline-offset-[3px] after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] hover:decoration-current"
       >
         {children}
       </button>
@@ -63,8 +68,22 @@ export function Term({ note, children }: { note: TermNote; children: ReactNode }
             drop
             name="term-note"
           >
-            <p className={`${OVERLAY_HEADING} mb-1.5`}>{note.title}</p>
-            <p className="text-sm leading-relaxed">{note.text}</p>
+            <p className={OVERLAY_HEADING}>{note.title}</p>
+            {note.text.map((p) => (
+              <p key={p} className="mt-1.5 text-sm leading-relaxed">
+                {p}
+              </p>
+            ))}
+            {note.link && (
+              <a
+                href={note.link.url}
+                target="_blank"
+                rel="noopener"
+                className="link-external mt-2 inline-block text-sm"
+              >
+                <OutArrowed words={note.link.label} />
+              </a>
+            )}
           </AnchoredPanel>
         </span>
       )}

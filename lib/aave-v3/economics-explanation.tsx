@@ -6,7 +6,6 @@
 
 import type { ReactNode } from "react";
 import { Term } from "@/components/shared/term";
-import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { TowerLine, TowerSideData } from "@/lib/shared/chain-truth-economics";
 import type { AaveV3TowerData } from "@/lib/aave-v3/chain-truth-tower";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
@@ -174,7 +173,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   // where it is first said.
   let marked = false;
   const priceMoves = (usd: number): ReactNode => {
-    const words = marked ? "Price moves" : <Term note={TERM_NOTES.priceMoves()}>Price moves</Term>;
+    const words = marked ? "Price moves" : <Term note="price-moves">Price moves</Term>;
     marked = true;
     return (
       <>
@@ -361,6 +360,13 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
+  if (valued && !data.flowsPricedAtEvents && (Math.abs(collPrice) >= 0.5 || Math.abs(debtPrice) >= 0.5)) {
+    items.push(
+      <span key="price-missing">
+        Some events here have no price at their block, so their amounts are valued at the latest price.
+      </span>,
+    );
+  }
   if (debtWrittenOff > 0 && debtAdds) {
     items.push(
       <span key="debt-written-off">
@@ -386,11 +392,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   return (
     <div className="space-y-2 text-sm text-rb-500">
       <p className="leading-relaxed">
-        These figures total this{" "}
-        <Term note={TERM_NOTES.lifetimeFlows({ valued, atEvents: data.flowsPricedAtEvents === true })}>
-          position&apos;s lifetime flows
-        </Term>{" "}
-        on {label}.
+        These figures total this <Term note="lifetime-flows">position&apos;s lifetime flows</Term> on {label}.
       </p>
       {items.map((item, i) => (
         <div key={i} className="flex items-start gap-2 leading-relaxed">

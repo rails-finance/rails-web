@@ -32,7 +32,6 @@ const tower = {
 
 function Text() {
   const prose = useRef<HTMLDivElement>(null);
-  const note = { title: "Price moves", text: "What the tokens gained or lost." };
   return h(
     "div",
     { style: { width: 300, margin: 20 } },
@@ -40,7 +39,7 @@ function Text() {
       "div",
       { ref: prose, className: "text-sm leading-relaxed" },
       h("p", null, "Supplied $10K and earned $300 of interest."),
-      h("p", null, h(Term, { note, children: "Price moves" }), " added $500, leaving $10.8K supplied."),
+      h("p", null, h(Term, { note: "price-moves", children: "Price moves" }), " added $500, leaving $10.8K supplied."),
     ),
     h(CopyProse, { prose }),
     h("div", { id: "aave" }, aaveV3EconomicsExplanation(tower as never)),

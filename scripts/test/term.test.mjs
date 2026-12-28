@@ -2,6 +2,8 @@
 // pointer and keyboard, and left out of the copied text. Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { TERM_NOTES } from "../../lib/shared/term-notes.ts";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js, css] = await Promise.all([
@@ -16,7 +18,7 @@ const html = shell(css).replace("<head>", '<head><meta charset="utf-8">');
 async function open(size) {
   const { page } = await openPage(browser, { html, js });
   if (size) await page.setViewportSize(size);
-  const term = page.getByRole("button", { name: "Price moves" }).first();
+  const term = page.getByRole("button", { name: "Price moves, open note" }).first();
   await term.waitFor();
   return { page, term, focused: () => term.evaluate((el) => document.activeElement === el) };
 }
@@ -27,7 +29,7 @@ test("a press opens the note in a popover; Escape closes it and focus returns", 
   await term.focus();
   await page.keyboard.press("Enter");
   const note = page.locator("[data-term-note=popover]");
-  await note.getByText("What the tokens gained or lost.").waitFor();
+  await note.getByText("What the tokens gained or lost").waitFor();
   assert.equal(await term.getAttribute("aria-expanded"), "true");
   assert.equal(await note.evaluate((el) => document.activeElement === el), true, "the note is read out");
   await page.keyboard.press("Escape");
@@ -58,7 +60,7 @@ test("on a phone the note is a sheet, and closing it gives the term its focus", 
   const { page, term, focused } = await open({ width: 390, height: 844 });
   await term.click();
   const note = page.locator("[data-term-note=sheet]");
-  await note.getByText("What the tokens gained or lost.").waitFor();
+  await note.getByText("What the tokens gained or lost").waitFor();
   await page.keyboard.press("Escape");
   await note.waitFor({ state: "detached" });
   assert.equal(await focused(), true);
@@ -89,4 +91,17 @@ test("Aave V3: each side's sum ends in its price move, and a term is marked once
     "Borrowed $5.0K, then $500 repaid. Price moves took away $300, leaving $4.2K owed.",
   ]);
   assert.deepEqual(await text.locator("[data-term]").allInnerTexts(), ["position's lifetime flows", "Price moves"]);
+});
+
+// The type refuses a mark with no note; this finds a note nothing marks.
+test("every note in the list is marked somewhere, and holds words", () => {
+  const root = new URL("../../", import.meta.url);
+  const marked = new Set();
+  for (const dir of ["components", "lib", "app"])
+    for (const f of readdirSync(new URL(dir, root), { recursive: true }))
+      if (f.endsWith(".tsx"))
+        for (const [, key] of readFileSync(new URL(`${dir}/${f}`, root), "utf8").matchAll(/<Term note="([^"]+)"/g))
+          marked.add(key);
+  assert.deepEqual([...marked].sort(), Object.keys(TERM_NOTES).sort());
+  for (const { title, text } of Object.values(TERM_NOTES)) assert.ok(title && text.length > 0 && text.every(Boolean));
 });
