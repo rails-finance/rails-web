@@ -1,4 +1,5 @@
-// A phone never scrolls a positions table sideways, and cuts no word of a row:
+// A phone never scrolls a positions table sideways, and cuts no word of a row,
+// save the ones on trial as a table that scrolls (`phoneScroll`, SCROLLS):
 // every family's table (positions-table-phone.dom.tsx) is drawn in a browser
 // with the app's stylesheet at 360 and 390 and measured. Skipped without a
 // launchable Chromium, a failure with REQUIRE_BROWSER=1.
@@ -29,6 +30,31 @@ const measure = () => {
     text: table.querySelector("tbody").innerText,
   };
 };
+
+/** A table that scrolls, at its far end. */
+const scrolled = async () => {
+  const frame = document.querySelector("[data-dt-frame]");
+  const row = frame.querySelector("tbody > tr");
+  frame.scrollLeft = 1e5;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const lefts = (els) =>
+    [...els]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 1)
+      .map((r) => Math.round(r.left));
+  const out = {
+    more: frame.scrollLeft,
+    heights: [...frame.querySelectorAll("tbody > tr")].map((r) => r.getBoundingClientRect().height),
+    pinned: row.firstElementChild.getBoundingClientRect().left - frame.getBoundingClientRect().left,
+    cells: lefts(row.children),
+    labels: lefts(document.querySelectorAll("[data-dt-phone-label]")),
+  };
+  frame.scrollLeft = 0;
+  return out;
+};
+
+/** The families whose table scrolls sideways under 640 (ui-jobs 1290). */
+const SCROLLS = new Set(["aave-v3"]);
 
 /** The families whose rows count redemptions, and of those the ones with an
  *  interest rate too: they have no room for the transaction count, and the
@@ -62,6 +88,15 @@ test("every positions table fits a phone, with its longest names", async (t) => 
       if (process.env.TABLE_SHOTS) await page.screenshot({ path: `${process.env.TABLE_SHOTS}/${name}-${width}.png` });
       assert.equal(m.rows, 4);
       assert.match(m.text, /18 days/);
+      if (SCROLLS.has(name)) {
+        const s = await page.evaluate(scrolled);
+        assert.equal(m.over, 0, `${name} ${width}: the page is as wide as the screen`);
+        assert.ok(s.more > 0, `${name} ${width}: the table has more to its right`);
+        assert.deepEqual([...new Set(s.heights)], [56], `${name} ${width}: rows of one height`);
+        assert.equal(s.pinned, 0, `${name} ${width}: the first column stays at the edge`);
+        assert.deepEqual(s.labels, s.cells, `${name} ${width}: each heading stands over its column`);
+        continue;
+      }
       if (m.over > 0 || m.cut.length || m.past.length)
         wrong.push({ name, width, over: m.over, cut: m.cut, past: m.past.slice(0, 4) });
     }

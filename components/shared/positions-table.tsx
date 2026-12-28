@@ -19,9 +19,12 @@
 //
 // Below lg each row is a card of two or three lines, where a long name, tag or
 // amount wraps whole; from lg it gives way. Below xl a value sits under its
-// amount. The frame never scrolls, so a tip on the first row shows whole
+// amount. The frame never scrolls, so a tip on the first row shows whole, save
+// under sm in a table on trial there as one that scrolls sideways
+// (`phoneScroll`, ui-jobs 1290): one line a cell, the first column pinned
 // (scripts/test/positions-table-phone.test.mjs measures it on a phone).
 
+import { Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   DataTable,
@@ -32,6 +35,7 @@ import {
   DataTableRow,
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
+import { PhoneScroll } from "@/components/shared/data-table/phone-scroll";
 import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
@@ -117,6 +121,9 @@ export type PositionsTableTag = string | { word: string; tip: string };
 export interface PositionsTableParts<T> {
   /** Read before the table ("Aave V3 positions"). */
   caption: string;
+  /** On trial (ui-jobs 1290): under sm the table scrolls sideways in place of
+   *  the cards. */
+  phoneScroll?: true;
   /** The position's holder; null where the index names none, and the row is
    *  then named by its first tag. */
   owner: (row: T) => string | null;
@@ -172,6 +179,15 @@ const usdText = (n: number | null | undefined): string => {
   return n < 1 ? "<$1" : `≈\u00a0${usdCompact.format(n)}`;
 };
 
+/** A phone's words for dollars that are not there, which open to why. */
+function NoValue({ word, why }: { word: string; why: string }) {
+  return (
+    <RevealTip focusable wrap label={`${word}: ${why}`} tip={why} className="focus-ring rounded-sm sm:hidden">
+      <span className="tip-underline">{word}</span>
+    </RevealTip>
+  );
+}
+
 /** What an ended position held of several assets at its peaks: a count that
  *  opens to the amounts, so the row keeps its height. No one asset leads, since
  *  ranking them takes a price. */
@@ -210,6 +226,7 @@ function SideCells<T>({
   status,
   alone,
   recorded,
+  scroll,
 }: {
   row: T;
   side: PositionsTableSide<T>;
@@ -220,6 +237,8 @@ function SideCells<T>({
   alone: PositionsTableAlone | null;
   /** The row records a peak on one of its sides. */
   recorded: boolean;
+  /** The table scrolls sideways on a phone (`phoneScroll`). */
+  scroll: boolean;
 }) {
   const { ended } = status;
   const peak = featureOn(side.peak);
@@ -248,6 +267,13 @@ function SideCells<T>({
   let value: ReactNode = null;
   const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
   const missing = typeof valued?.missing === "function" ? valued.missing(row) : valued?.missing;
+  // A side of several assets has no total where one of them has no price.
+  const whyNone =
+    usd === undefined
+      ? "Not loaded."
+      : held.length > 1
+        ? "At least one of these assets had no price when this listing last refreshed."
+        : missing;
   if (lone) value = <span data-alone="">{lone.words}</span>;
   else if (ended)
     value = <span title={peak?.title ?? "The highest balance this position recorded in each asset."}>{label}</span>;
@@ -257,7 +283,14 @@ function SideCells<T>({
         title={usd === undefined ? "Not loaded." : usd === null ? missing : usdTitle}
         {...{ [valued.keptPrice ? "data-kept-price-usd" : "data-stored-usd"]: usd ?? "none" }}
       >
-        {usdText(usd)}
+        {scroll && usd == null && whyNone ? (
+          <>
+            <NoValue word={usd === undefined ? "Not loaded" : "No price"} why={whyNone} />
+            <span className="max-sm:hidden">{usdText(usd)}</span>
+          </>
+        ) : (
+          usdText(usd)
+        )}
       </span>
     );
 
@@ -268,25 +301,31 @@ function SideCells<T>({
         valign="middle"
         data-col={col}
         data-dt-stack-hidden={alone && !lone ? "" : undefined}
-        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0!`}
+        className={`${lone ? "max-lg:basis-full" : "max-lg:basis-[calc(50%-6px)]"} max-lg:self-start xl:w-px xl:pr-0! ${scroll ? "max-sm:min-w-44" : ""}`}
       >
         {held.length === 0 ? (
           <span className="text-rb-500" title={noFigure}>
-            <span aria-hidden className={unstated ? undefined : "max-lg:hidden"}>
+            <span aria-hidden className={unstated ? undefined : scroll ? "sm:max-lg:hidden" : "max-lg:hidden"}>
               —
             </span>
-            <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
+            <span
+              aria-hidden
+              className={`${unstated ? "block text-xs xl:hidden" : "lg:hidden"} ${scroll ? "max-sm:hidden" : ""}`}
+            >
               {unstated ? label : side.empty}
             </span>
             <span className="sr-only">{noFigure ? `${label}: ${noFigure}` : "None"}</span>
           </span>
         ) : (
-          <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
+          <span
+            className={`block whitespace-nowrap tabular-nums ${scroll ? "max-sm:flex max-sm:items-center max-sm:gap-2" : ""}`}
+            data-peak-side={ended ? held.length : undefined}
+          >
             <span className="flex items-center gap-2" title={ended ? undefined : held.map((a) => a.symbol).join(", ")}>
               <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
               {held.length === 1 ? (
                 <span
-                  className="min-w-0 max-lg:whitespace-normal lg:max-w-[150px] lg:truncate xl:max-w-[200px]"
+                  className={`min-w-0 ${scroll ? "max-sm:max-w-32 max-sm:truncate sm:max-lg:whitespace-normal" : "max-lg:whitespace-normal"} lg:max-w-[150px] lg:truncate xl:max-w-[200px]`}
                   title={held[0].note ? `${heldText(held[0])}. ${held[0].note}` : heldText(held[0])}
                 >
                   {heldText(held[0])}
@@ -303,7 +342,7 @@ function SideCells<T>({
               <span>
                 {value}
                 {!ended && !lone && (
-                  <span aria-hidden className={value ? undefined : "lg:hidden"}>
+                  <span aria-hidden className={`${value ? "" : "lg:hidden"} ${scroll ? "max-sm:hidden" : ""}`}>
                     {value ? ` ${side.word}` : side.label}
                   </span>
                 )}
@@ -357,6 +396,8 @@ function MeasureCell({
 /** The count is the first column to go as the table narrows; a phone draws
  *  neither it nor the redemptions. */
 const COUNT_FROM = "max-xl:hidden";
+/** The same where a phone scrolls to it. */
+const COUNT_SCROLLED = "sm:max-xl:hidden";
 
 const REDEMPTIONS = "Redemptions";
 const count = (n: number) => n.toLocaleString("en-US");
@@ -374,6 +415,23 @@ function Redemptions({ n }: { n: number | null | undefined }) {
       <Icon name="triangle" size={12} />
       <span className="font-semibold">{count(n)}</span>
     </span>
+  );
+}
+
+/** A phone's mark on a row whose amounts are from before its last event; the
+ *  words open on a press. */
+function ChangedMark({ words, block }: { words: string; block: number }) {
+  const said = `${words[0].toUpperCase()}${words.slice(1)}, at block ${count(block)}. The amounts are from before that.`;
+  return (
+    <RevealTip
+      focusable
+      wrap
+      label={said}
+      tip={said}
+      className="focus-ring -m-2 rounded-full p-2 text-rb-500 sm:hidden"
+    >
+      <Clock size={13} aria-hidden data-row-changed-mark="" />
+    </RevealTip>
   );
 }
 
@@ -397,6 +455,7 @@ function Name({
   at,
   wallet,
   noun = "Position",
+  mark,
 }: {
   owner: string | null;
   tags: { word: string; tip: string }[];
@@ -408,7 +467,11 @@ function Name({
   /** On the holder's own page: the tags alone name the row. */
   wallet: boolean;
   noun?: string;
+  /** Set where the table scrolls sideways on a phone: the name over its tags
+   *  and this mark, no status or age. */
+  mark?: ReactNode;
 }) {
+  const scroll = mark !== undefined;
   const name = useEnsName(owner);
   const pills = wallet || owner ? tags : tags.slice(1);
   // Three short tags take a second line where one does not hold them.
@@ -424,7 +487,11 @@ function Name({
   ));
   const link = {
     title: name ? `${name} · ${owner}` : (owner ?? undefined),
-    className: wallet ? "flex min-w-0 flex-wrap items-center gap-2" : name || !owner ? "min-w-0 truncate" : "shrink-0",
+    className: wallet
+      ? "flex min-w-0 flex-wrap items-center gap-2"
+      : name || !owner
+        ? `min-w-0 truncate ${scroll ? "max-w-full" : ""}`
+        : "shrink-0",
     "data-wallet-label": name ? "name" : owner ? "address" : undefined,
   };
   const label = wallet
@@ -432,22 +499,37 @@ function Name({
       ? drawn
       : noun
     : (name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word));
+  const named = href ? (
+    <DataTableRowLink href={href} {...link}>
+      {label}
+    </DataTableRowLink>
+  ) : (
+    <span {...link}>{label}</span>
+  );
   return (
     // A phone's line takes what fits of these whole, and the rest wrap under it.
     <span
-      className={`flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
+      className={`flex min-w-0 items-center gap-x-2 gap-y-1 ${scroll ? "sm:max-lg:flex-wrap" : "max-lg:flex-wrap"} lg:overflow-x-clip ${wraps ? "lg:flex-wrap" : ""}`}
     >
       {owner && <Facehash address={owner} size={20} />}
-      {href ? (
-        <DataTableRowLink href={href} {...link}>
-          {label}
-        </DataTableRowLink>
+      {scroll ? (
+        <span className="max-sm:flex max-sm:max-w-22 max-sm:min-w-0 max-sm:flex-col max-sm:items-start max-sm:gap-1 sm:contents">
+          {named}
+          <span className="max-sm:flex max-sm:max-w-full max-sm:items-center max-sm:gap-1.5 sm:contents">
+            {!wallet && drawn}
+            {mark}
+          </span>
+        </span>
       ) : (
-        <span {...link}>{label}</span>
+        <>
+          {named}
+          {!wallet && drawn}
+        </>
       )}
-      {!wallet && drawn}
       {/* On a phone the status and the age close the first line, in place of their cells. */}
-      <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 lg:hidden">
+      <span
+        className={`ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-rb-500 lg:hidden ${scroll ? "max-sm:hidden" : ""}`}
+      >
         <PastLiquidations n={past} />
         <StatusDot tone={status.tone} />
         <span className={status.word === "Open" ? "sr-only" : undefined}>{status.word}</span>
@@ -493,8 +575,10 @@ export function PositionsTable<T>({
   const pastOf = featureOn(parts.pastLiquidations);
   const activityOf = featureOn(parts.lastActivity);
   const changed = featureOn(parts.changedSince);
+  const scroll = parts.phoneScroll === true;
+  const countFrom = scroll ? COUNT_SCROLLED : COUNT_FROM;
   const noted = [...parts.sides, risk, measure].flatMap((c) => (c?.note ? [{ label: c.label, note: c.note }] : []));
-  return (
+  const table = (
     <>
       <HeadingNotes notes={noted} className="lg:hidden" />
       <DataTable
@@ -502,7 +586,9 @@ export function PositionsTable<T>({
         stacked
         stackBelow="lg"
         compact
-        className="overflow-visible!"
+        phoneScroll={scroll}
+        className={scroll ? "sm:overflow-visible!" : "overflow-visible!"}
+        data-dt-frame=""
         tableClassName="text-sm"
         data-positions-table=""
         // A row's receipts are on its position's page. The listings mount no receipts scope; the wallet page does.
@@ -519,7 +605,7 @@ export function PositionsTable<T>({
             <DataTableHeader
               label={<TipLabel text={transactions.label} tip={transactions.tip} />}
               align="right"
-              className={COUNT_FROM}
+              className={countFrom}
             />
           )}
           {redemptionsOf && <DataTableHeader label={REDEMPTIONS} align="right" className={redemptionsFrom} />}
@@ -550,7 +636,7 @@ export function PositionsTable<T>({
                 <DataTableCell
                   rowHeader
                   valign="middle"
-                  className="max-lg:pr-0! lg:h-12 lg:w-[32%] lg:max-w-0 xl:w-[27%]"
+                  className={`${scroll ? "dt-phone-pin max-sm:pl-4 sm:max-lg:pr-0!" : "max-lg:pr-0!"} lg:h-12 lg:w-[32%] lg:max-w-0 xl:w-[27%]`}
                 >
                   <Name
                     owner={owner}
@@ -563,6 +649,11 @@ export function PositionsTable<T>({
                     at={at}
                     wallet={wallet}
                     noun={parts.noun}
+                    mark={
+                      !scroll ? undefined : changed && movedAt != null ? (
+                        <ChangedMark words={changed.words} block={movedAt} />
+                      ) : null
+                    }
                   />
                 </DataTableCell>
                 {parts.sides.map((side, i) => (
@@ -574,6 +665,7 @@ export function PositionsTable<T>({
                     status={status}
                     alone={alone}
                     recorded={recorded}
+                    scroll={scroll}
                   />
                 ))}
                 {risk && <MeasureCell label={risk.label} figure={risk.of(row)} col="risk" half={measure != null} />}
@@ -586,7 +678,7 @@ export function PositionsTable<T>({
                     data-col="transactions"
                     data-dt-stack-hidden=""
                     data-prov-exempt=""
-                    className={`whitespace-nowrap tabular-nums ${COUNT_FROM}`}
+                    className={`whitespace-nowrap tabular-nums ${countFrom} ${scroll ? "max-sm:min-w-28" : ""}`}
                   >
                     {countText(transactions.of(row))}
                   </DataTableCell>
@@ -624,12 +716,12 @@ export function PositionsTable<T>({
                     data-dt-stack-hidden={movedAt == null ? "" : undefined}
                     className="text-rb-500 max-lg:basis-full max-lg:text-left"
                   >
-                    <span className="whitespace-nowrap max-lg:hidden">
+                    <span className={`whitespace-nowrap ${scroll ? "sm:max-lg:hidden" : "max-lg:hidden"}`}>
                       {at == null ? "—" : <MountedAge from={at} suffix=" ago" short />}
                     </span>
                     {movedAt != null && (
                       <span
-                        className="block text-[11px] leading-tight lg:whitespace-nowrap"
+                        className={`block text-[11px] leading-tight lg:whitespace-nowrap ${scroll ? "max-sm:hidden" : ""}`}
                         data-row-changed-after={movedAt}
                       >
                         {changed?.words}
@@ -644,4 +736,16 @@ export function PositionsTable<T>({
       </DataTable>
     </>
   );
+  if (!scroll) return table;
+  const columns = [
+    { label: "Position" },
+    ...parts.sides.map((s) => ({ label: s.label })),
+    risk && { label: risk.label },
+    measure && { label: measure.label },
+    transactions && { label: transactions.label, right: true },
+    redemptionsOf && { label: REDEMPTIONS, right: true },
+    { label: "Status" },
+    activityOf && { label: "Last activity" },
+  ].filter((c) => c !== undefined);
+  return <PhoneScroll columns={columns}>{table}</PhoneScroll>;
 }

@@ -108,7 +108,10 @@ export function RevealTip({
     }
     const b = bubbleRef.current;
     if (!b) return;
-    if (b.getBoundingClientRect().top < 8) setBelow(true);
+    // A phone's table that scrolls sideways clips what stands above its first row.
+    const frame = b.closest("[data-dt-frame]");
+    const clip = frame && getComputedStyle(frame).overflowY !== "visible" ? frame.getBoundingClientRect().top : 0;
+    if (b.getBoundingClientRect().top < Math.max(8, clip)) setBelow(true);
     if (align === "end") {
       // Opening leftward: shift right by however far it would run past the left edge.
       const under = 8 - b.getBoundingClientRect().left;

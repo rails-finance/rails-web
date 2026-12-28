@@ -31,6 +31,7 @@ const debt = side("debtBalanceRaw");
 
 export const AAVE_V3_POSITIONS_TABLE: PositionsTableParts<AaveV3PositionRow> = {
   caption: "Aave V3 positions",
+  phoneScroll: true,
   owner: (r) => r.wallet,
   tags: (r) => [ETHEREUM_CARD_DEPLOYMENT.marketLabel(r.market)],
   sides: [
