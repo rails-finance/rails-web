@@ -6,7 +6,6 @@
 // (liquity-cells.tsx). A Trove owes BOLD alone, and each row holds its whole
 // debt.
 
-import { EVENT_NOTES } from "@/lib/liquity/receipt-notes";
 import { useMemo } from "react";
 import type { ReadAfter } from "@/components/shared/chart-after";
 import type { Provenance } from "@/components/shared/provenance";
@@ -45,7 +44,6 @@ export const collUsdAfterProv = (sym: string, coll: number, price: number, block
   price > 0
     ? {
         kind: "chain-derived",
-        words: EVENT_NOTES.collateralUsdAfter,
         summary: `Collateral value (after) in USD. The collateral after this event times Liquity's price for ${sym} at this block, as the rows show them.`,
         formula: "collateral × price",
         inputs: [
@@ -63,7 +61,6 @@ export const collUsdAfterProv = (sym: string, coll: number, price: number, block
     : {
         // No price and no collateral: the zero under a dollar receipt.
         kind: "derived",
-        words: EVENT_NOTES.collateralUsdAfter,
         summary: `Collateral value (after) in USD. The Trove holds no ${sym} after this event.`,
         inputs: [{ label: "collateral", value: `0 ${sym}`, kind: "chain", note: "after" }],
       };

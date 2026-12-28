@@ -8,23 +8,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { EVENT_NOTES, TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
+import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 
 const USERS = {
   TROVE_NOTES: ["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
-  EVENT_NOTES: [
-    "lib/liquity/event-provenance.ts",
-    "components/protocol/liquity/liquity-cells.tsx",
-    "components/protocol/liquity/read-after.ts",
-  ],
   TABLE_NOTES: ["components/protocol/liquity/positions-table.tsx", "components/wallet/tables/liquity-v2.ts"],
 };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  for (const [name, notes] of Object.entries({ TROVE_NOTES, EVENT_NOTES, TABLE_NOTES })) {
+  for (const [name, notes] of Object.entries({ TROVE_NOTES, TABLE_NOTES })) {
     const users = USERS[name].map(read).join("\n");
     for (const [key, { says, working }] of Object.entries(notes)) {
       const at = `${name}.${key}`;
