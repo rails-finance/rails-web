@@ -7,7 +7,7 @@
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { QueuedExportRequest } from "@/lib/shared/queued-export";
-import type { ExportPage } from "@/lib/shared/export-page";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { aaveV3PositionToMarkdown, type AaveV3PositionMarkdownArgs } from "@/lib/aave-v3/position-to-markdown";
 
 export function aaveV3Exports({
@@ -35,7 +35,12 @@ export function aaveV3Exports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => aaveV3PositionToMarkdown({ ...markdownArgs, page: page?.(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, generatedAt: new Date() };
+      return page
+        ? fitExportPage(page(), (held) => aaveV3PositionToMarkdown({ ...args, page: held }))
+        : aaveV3PositionToMarkdown(args);
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

@@ -43,6 +43,8 @@ export interface ExportPage {
   /** How many of its events `told` carries, and the newest one's number among
    *  them alone; null where they do not follow on from one another. */
   carried: { events: number; last: number | null };
+  /** The most rows its table lists. */
+  most: number;
 }
 
 /** One event's word on the timeline and its sentences; null for an event the family draws no card for. */
@@ -86,6 +88,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     numberOf: tl.eventNumberOf,
     told,
     carried: { events: counted.length, last },
+    most: MARKDOWN_EVENT_ROWS,
   };
 }
 
@@ -95,6 +98,18 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
 export function heldTimeline(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): HeldTimeline {
   const at = history?.numbers ?? new Map(events.map((e, i) => [e.id, i + 1]));
   return { sortedEvents: events, eventNumberOf: (e) => at.get(e.id) ?? 0 };
+}
+
+/** The bytes a copy stays under. */
+const EXPORT_BYTES = 40_000;
+
+/** The copy `build` writes, its table listing fewer of the newest rows where long sentences leave no room for all. */
+export function fitExportPage(page: ExportPage, build: (page: ExportPage) => string): string {
+  const bytes = (md: string) => new TextEncoder().encode(md).length;
+  let md = build(page);
+  for (let most = page.most - 10; most >= EXPORT_SENTENCE_EVENTS && bytes(md) >= EXPORT_BYTES; most -= 10)
+    md = build({ ...page, most });
+  return md;
 }
 
 /** The page draws its overview, which then states the position. */
@@ -107,7 +122,7 @@ export function exportPageHead(
   history: MarkdownHistoryScope | undefined,
 ): { of: string; events: string } {
   if (!page) return { of: "", events: "" };
-  const listed = Math.min(page.rows.length, MARKDOWN_EVENT_ROWS);
+  const listed = Math.min(page.rows.length, page.most);
   const total = markdownTotalEvents(page.rows, history);
   // A group's events are not among them, and can be newer.
   const { events: carried, last } = page.carried;

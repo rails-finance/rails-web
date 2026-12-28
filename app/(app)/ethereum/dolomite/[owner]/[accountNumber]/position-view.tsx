@@ -39,6 +39,8 @@ import {
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { fitExportPage, readExportPage } from "@/lib/shared/export-page";
+import { tellDolomiteEvent } from "@/lib/dolomite/export-events";
 import { fetchDolomiteChainPosition, type DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
@@ -269,16 +271,19 @@ export default function DolomitePositionView({
   const exports: PositionCardExports | null = liveView
     ? {
         buildMarkdown: () =>
-          dolomitePositionToMarkdown({
-            owner,
-            accountNumber,
-            view: cardView ?? liveView,
-            chain,
-            events: dolomiteEvents,
-            lastLife,
-            history: markdownHistoryScope(historyWindow, dolomiteEvents),
-            generatedAt: new Date(),
-          }),
+          fitExportPage(readExportPage(tl, tellDolomiteEvent(siblingsByTx)), (page) =>
+            dolomitePositionToMarkdown({
+              owner,
+              accountNumber,
+              view: cardView ?? liveView,
+              chain,
+              events: dolomiteEvents,
+              lastLife,
+              history: markdownHistoryScope(historyWindow, dolomiteEvents),
+              page,
+              generatedAt: new Date(),
+            }),
+          ),
         events: dolomiteEvents,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         csvFilename: `dolomite-${owner.slice(0, 10)}-${accountNumber.slice(0, 8)}-activity.csv`,

@@ -30,6 +30,7 @@ export function probeCopy<Saved>(
     copied,
     mount(saved: Saved) {
       const { element, path, params } = page(saved);
+      history.replaceState(null, "", path);
       const within = [
         [AppRouterContext.Provider, router],
         [PathnameContext.Provider, path],
