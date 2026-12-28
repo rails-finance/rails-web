@@ -407,7 +407,18 @@ export interface AaveV4InterestPnl {
    *  rather than a confusing blank. May be true with `assets` filled (a position
    *  that's partly aggregator-opened, partly indexed). */
   unattributed: boolean;
+  /** The page does not hold the older events, so no interest is worked out:
+   *  the principal would run short, and a balance they opened would read as
+   *  one that came with no event. */
+  olderLeftOut?: boolean;
 }
+
+export const V4_INTEREST_NOT_COUNTED: AaveV4InterestPnl = {
+  assets: [],
+  netUsd: null,
+  unattributed: false,
+  olderLeftOut: true,
+};
 
 // Below this token threshold an interest leg is treated as zero — share-rounding
 // and dust make sub-threshold figures meaningless. A leg more negative than this

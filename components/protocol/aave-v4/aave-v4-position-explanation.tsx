@@ -105,7 +105,7 @@ function openBullets(
   });
 
   // Its tokens would stand in for the dollars while the prices are out.
-  const interest = spoke.oracleRead ? interestBullet(spoke.interestPnl) : null;
+  const interest = spoke.oracleRead || spoke.interestPnl?.olderLeftOut ? interestBullet(spoke.interestPnl) : null;
 
   let lead: ReactNode;
   if (supplyOnly) {

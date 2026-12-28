@@ -43,6 +43,7 @@ export function interestBullet(
   receipts: { supply: Provenance; debt: Provenance } = { supply: SUPPLY_INTEREST_PROV, debt: BORROW_INTEREST_PROV },
 ): ReactNode | null {
   if (!pnl) return null;
+  if (pnl.olderLeftOut) return positionNodes("interest_older");
   if (!pnl.assets.length) return pnl.unattributed ? positionNodes("interest_unknown") : null;
   const side = (key: "supply" | "debt"): ReactNode | null => {
     const held = pnl.assets

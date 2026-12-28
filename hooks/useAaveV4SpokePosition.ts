@@ -32,6 +32,7 @@ import {
   buildSpokeCards,
   groupBySpoke,
   computeAaveV4InterestPnl,
+  V4_INTEREST_NOT_COUNTED,
   computeAaveV4InterestSinceZero,
   resolveFallbackCollateral,
   liquidationBuffer,
@@ -286,9 +287,7 @@ export function useAaveV4SpokePosition({
       : [];
     return {
       ...patched,
-      // With older events not on the page the principal is short, and a balance
-      // they opened would read as one that came with no event.
-      interestPnl: wholeSpoke ? computeAaveV4InterestPnl(patchedReserves, chainTruthPrices) : null,
+      interestPnl: wholeSpoke ? computeAaveV4InterestPnl(patchedReserves, chainTruthPrices) : V4_INTEREST_NOT_COUNTED,
       // The interest inside today's balances, for the card's "incl." lines:
       // since each balance last started from zero, on this spoke's rows.
       interestSinceZero: computeAaveV4InterestSinceZero(

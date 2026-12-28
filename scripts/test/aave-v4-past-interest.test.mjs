@@ -13,7 +13,7 @@ globalThis.React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { v4PastInterest, v4LifetimeInterest, v4InterestAtEvents } = require("../../lib/aave-v4/past-interest.ts");
 const { priceKeyFor } = require("../../lib/aave/prices.ts");
-const { computeAaveV4InterestPnl } = require("../../lib/aave-v4/spoke-cards.ts");
+const { computeAaveV4InterestPnl, V4_INTEREST_NOT_COUNTED } = require("../../lib/aave-v4/spoke-cards.ts");
 const { interestBullet } = require("../../components/protocol/aave-v4/aave-v4-position-lines.tsx");
 const { AaveV4FlowsText } = require("../../components/protocol/aave-v4/aave-v4-flows-text.tsx");
 
@@ -141,6 +141,10 @@ test("a balance with no event of its own is blamed only for its own interest", (
   assert.match(bullet(v4InterestAtEvents(pnl, reserves, all, null, false)), unread);
   assert.match(bullet(computeAaveV4InterestPnl(reserves, {})), unread);
   assert.match(bullet(computeAaveV4InterestPnl([came], all)), /cannot be worked out/);
+  assert.equal(
+    bullet(V4_INTEREST_NOT_COUNTED),
+    "Interest so far is not counted: it needs every event, and this page holds only the newest.",
+  );
 });
 
 const timeline = {
