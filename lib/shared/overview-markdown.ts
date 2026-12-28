@@ -91,8 +91,9 @@ function line(label: Element | null, name: string, value: string): string {
   return `- **${name}:** ${value}${tip ? ` — ${tip}` : ""}`;
 }
 
-/** The overview's lines, or null where the page draws none. */
-export function overviewMarkdown(root: Element | null): string[] | null {
+/** The overview's lines, or null where the page draws none. `moreApart`: the
+ *  text under More is written after them, so a note that holds it leaves it out. */
+export function overviewMarkdown(root: Element | null, moreApart = false): string[] | null {
   if (!root) return null;
   const lines: string[] = [];
   const pending = (el: Element) => el.querySelector("[data-first-view-pending]") != null;
@@ -124,6 +125,7 @@ export function overviewMarkdown(root: Element | null): string[] | null {
     const el = root.querySelector(`[data-first-view-${part}]`);
     const paragraphs = part === "note" && el?.querySelector("p") ? [...el.querySelectorAll("p")] : el ? [el] : [];
     for (const p of paragraphs) {
+      if (moreApart && p.closest("[data-more-pane]")) continue;
       const said = saidBy(p);
       if (said) lines.push("", said);
     }

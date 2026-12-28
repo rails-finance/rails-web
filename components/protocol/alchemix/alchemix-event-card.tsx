@@ -47,16 +47,9 @@ import {
   alchemixOwnerGas,
   alchemixExplainerTeaser,
   alchemixLearnMoreFor,
-  type AlchemixCardProse,
 } from "./alchemix-event-explainer";
-import {
-  collateralTakenRaw,
-  useAlchemixUnderlying,
-  useLineEventInBlock,
-  useReadingBefore,
-} from "@/lib/alchemix/readings-before";
-import { redemptionNet } from "@/lib/alchemix/redemption-net";
-import { lineProtocolFeeStep } from "@/lib/alchemix/lines";
+import { useAlchemixUnderlying, useLineEventInBlock, useReadingBefore } from "@/lib/alchemix/readings-before";
+import { alchemixCardProse } from "@/lib/alchemix/card-prose";
 
 const WAD = 1e18;
 
@@ -142,22 +135,7 @@ export function AlchemixEventCard({
   const before = useReadingBefore(lead.context.data.stateAtBlockFromReading?.blockNumber);
   const unit = useAlchemixUnderlying();
   const lineEventInBlock = useLineEventInBlock(lead.blockNumber);
-  const isRedemption = lead.context.data.eventType === "redemption";
-  // The fee in force at this card's block (lib/alchemix/protocol-fee.ts).
-  const feeStep = lineProtocolFeeStep(lead.context.data.chainId, lead.context.data.lineKey, lead.blockNumber);
-  const feeBps = feeStep?.bps ?? null;
-  const prose: AlchemixCardProse = {
-    underlyingDecimals,
-    mytSymbol,
-    protocolFeeBps: feeBps,
-    collateralTakenRaw: isRedemption ? collateralTakenRaw(lead, before) : null,
-    readingBefore: before,
-    lineEventInBlock,
-    redemptionNet: isRedemption
-      ? redemptionNet(lead, before, unit?.decimals ?? null, feeBps, feeStep?.read ?? null)
-      : null,
-    underlyingSymbol: unit?.symbol ?? null,
-  };
+  const prose = alchemixCardProse(lead, { mytSymbol, underlyingDecimals, before, unit, lineEventInBlock });
 
   const coordsFor = (leg: AlchemistEvent): AlchemixCoords => {
     const ctx = leg.context.data;
