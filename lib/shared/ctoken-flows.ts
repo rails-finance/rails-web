@@ -803,15 +803,17 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
       if (open && read === null) return null;
       if (!(was > DUST)) return 0;
       if (o.liveFailed) return null;
-      return read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+      return read ?? grownAt(l.indexes, market, side, was, index, o.now);
     };
-    const estimated = (read: number | null | undefined) => !(read && read > 0);
+    const estimated = (read: number | null | undefined) => read == null;
+    const gone = (was: number, read: number | null | undefined) => read === 0 && was > DUST;
     return {
       market,
       symbol,
       supply: now("collateral", r.supply, r.supplyIndex, live?.supply),
       debt: now("debt", r.debt, r.debtIndex, live?.debt),
       estimated: { collateral: estimated(live?.supply), debt: estimated(live?.debt) },
+      gone: { collateral: gone(r.supply, live?.supply), debt: gone(r.debt, live?.debt) },
     };
   });
   const named = new Set(l.last.map((r) => r.market));
@@ -824,6 +826,7 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
       supply: x.supply === null ? null : 0,
       debt: x.debt === null ? null : 0,
       estimated: { collateral: false, debt: false },
+      gone: { collateral: false, debt: false },
     }));
   return [...known, ...others];
 }
@@ -1145,6 +1148,9 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
       debtUsd += usd;
     }
   }
+  const gone = held.flatMap((h) =>
+    (["collateral", "debt"] as const).filter((s) => h.gone[s]).map((side) => ({ side, symbol: h.symbol })),
+  );
   const todayPrices: Record<string, number> = {};
   for (const m of byMarket.keys()) {
     const p = todayPrice(m) ?? dailyPrices[m]?.at(-1)?.[1];
@@ -1154,7 +1160,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   return {
     buckets,
     days,
-    live: { collateralUsd: cents(collateralUsd), debtUsd: cents(debtUsd), assets },
+    live: { collateralUsd: cents(collateralUsd), debtUsd: cents(debtUsd), assets, ...(gone.length ? { gone } : {}) },
     todayPrices,
     dailyPrices,
     seriesCarry: true,

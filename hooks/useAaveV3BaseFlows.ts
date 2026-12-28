@@ -132,8 +132,8 @@ export interface AaveV3BaseFlowsFacts {
   /** What each side is worth now, by the bars. */
   held: HeldNow | null;
   /** "store": days between events at the daily store's price; "carried":
-   *  the store did not answer, so each reserve keeps its last event's price. */
-  between: "store" | "carried";
+   *  the store did not answer, so each reserve keeps its last event's price; "unkept": this market has none. */
+  between: "store" | "carried" | "unkept";
   /** Debt the Pool wrote off that no row states. */
   writtenOff: { symbol: string; amount: number }[];
   /** "route": the server replayed every row the Base box holds, `events` of
@@ -407,7 +407,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
         ...route.facts,
         liveFailed: live == null && p.chainFailed === true,
         held: timeline && heldNow(timeline, live != null),
-        between: dailyPrices ? "store" : "carried",
+        between: dailyPrices ? "store" : p.noDailyStore ? "unkept" : "carried",
         writtenOff: aaveBaseWrittenOff(route, opts).map((w) => ({ symbol: w.symbol, amount: w.amount })),
         source: "route",
         events: route.totalEvents,
@@ -434,12 +434,12 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       interestRows: replay.replayed.filter((r) => r.legs.some((l) => isAaveBaseInterest(l.bucket))).length,
       liveFailed: live == null && p.chainFailed === true,
       held: timeline && heldNow(timeline, live != null),
-      between: dailyPrices ? "store" : "carried",
+      between: dailyPrices ? "store" : p.noDailyStore ? "unkept" : "carried",
       writtenOff: replay.writtenOff.map((w) => ({ symbol: w.symbol, amount: w.amount })),
       source: "page",
       events: replay.replayed.length,
     };
-  }, [replay, live, p.chainFailed, timeline, dailyPrices, route, routeReady, opts]);
+  }, [replay, live, p.chainFailed, p.noDailyStore, timeline, dailyPrices, route, routeReady, opts]);
   const state: FlowsRead = p.pending
     ? "reading"
     : unscaled.length > 0

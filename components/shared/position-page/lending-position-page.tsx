@@ -42,6 +42,12 @@ export interface LendingPageServed
   overview: ReactNode;
 }
 
+/** What a page whose text states today's balances is given besides (`inText`). */
+export interface TextPageServed extends LendingPageServed {
+  /** The live read has neither answered nor ended. */
+  liveOut: boolean;
+}
+
 export interface LendingPositionPageProps
   extends LendingPageServed,
     Omit<PositionTimeline, keyof LendingPageServed | "liveWindow" | "loadOlder">,

@@ -85,6 +85,16 @@ test("every balance read: today's figures, and the line to today", () => {
   assert.equal(x.prices[0][0], day0 + 40);
 });
 
+test("a balance read as zero is zero, with no estimate, though the last event left some", () => {
+  const { t } = chart({ live: live({ supply: 0 }, { debt: 41 }) });
+  assert.equal(t.live.collateralUsd, 0);
+  assert.deepEqual(t.live.gone, [{ side: "collateral", symbol: "DAI" }]);
+  assert.deepEqual(
+    t.live.assets.map((a) => [a.symbol, a.estimated]),
+    [["USDC", undefined]],
+  );
+});
+
 test("one balance not read: its side ends at its last event, and the rest runs to today", () => {
   const x = chart({ live: live({ supply: null, exchangeRate: null }, { debt: 41 }) });
   assert.ok(Number.isNaN(x.collateral.now));

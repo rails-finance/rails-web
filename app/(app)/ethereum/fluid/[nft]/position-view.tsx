@@ -455,6 +455,7 @@ export default function FluidPositionView({
   return (
     <LandingRowContext.Provider value={landingRow}>
       <FluidPositionPage
+        liveOut={!chainSettled}
         nftId={nftId}
         view={view}
         chain={chain}

@@ -183,6 +183,7 @@ export default function LidoLendPositionView({
   return (
     <LidoLendPricesContext value={fixturePrices ?? null}>
       <LidoLendPositionPage
+        liveOut={live == null && !liveFailed}
         marketId={market.id}
         account={account}
         open={open}

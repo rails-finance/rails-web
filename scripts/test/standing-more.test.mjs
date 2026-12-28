@@ -42,3 +42,22 @@ test("a summary that mounts again keeps the button, and what it opened", { skip 
   await page.click("[data-summary] button");
   assert.deepEqual(await read(), { buttons: [["More", "c"]], summary: "It holds 1 WETH. More", shown: false });
 });
+
+test(
+  "a chart drawn before the live read decides nothing: the text is counted once the read is in",
+  { skip },
+  async () => {
+    for (const [added, more] of [
+      [10, 0],
+      [11, 1],
+    ]) {
+      const { page } = await openPage(browser, { html: shell(".hidden{display:none}"), js });
+      await page.evaluate(() => window.t.text());
+      await page.waitForSelector("[data-more-wait]", { state: "attached" });
+      const stands = () => page.evaluate(() => window.t.stands());
+      assert.deepEqual(await stands(), { waits: 1, more: 0, open: false, out: "reading" });
+      await page.evaluate((n) => window.t.live(n), added);
+      assert.deepEqual(await stands(), { waits: 0, more, open: more === 0, out: null });
+    }
+  },
+);

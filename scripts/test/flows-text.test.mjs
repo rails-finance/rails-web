@@ -24,7 +24,7 @@ const { AAVE_V3_BASE_FLOW_BUCKETS } = await get("lib/aave-v3-base/flows.ts");
 const { dolomiteFlowBuckets } = await get("lib/dolomite/flows.ts");
 const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
 const { ctokenFlowBuckets, CT } = await get("lib/shared/ctoken-flows.ts");
-const { flowSums, heldNow, tokensNow, tokenSums } = await get("lib/shared/flow-sums.ts");
+const { flowSums, heldNow, tokensNow, tokenSums, unpricedFlows } = await get("lib/shared/flow-sums.ts");
 const { MORPHO_SIDES } = await get("components/protocol/morpho/morpho-flows-note.tsx");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
@@ -85,7 +85,7 @@ test("events at another moment's price, and with none", () => {
   const say = (p) => text(h(Fragment, null, h(PricingBullets, { carried: null, ...p })));
   assert.equal(
     say({ nearest: 1, noFigure: 2 }),
-    "One event with no price recorded at its block takes the nearest price in time on its market.\n2 events have no price within 7 days, so they are left out of these amounts.",
+    "One event with no price recorded at its block takes the nearest price on its market, within 7 days.\n2 events have no price within 7 days, so they are left out of these amounts.",
   );
   assert.equal(say({ nearest: 0, noFigure: 0 }), "");
 });
@@ -269,4 +269,40 @@ test("the chart's prices, beside amounts in tokens", () => {
     "One event has no collateral price on its day, so the chart takes the nearest within 7 days.\n2 events have no collateral price within 7 days, so the chart has no USDC figure for them.",
   );
   assert.equal(say({ nearest: 0, noFigure: 0 }), "");
+});
+
+test("Aave V3 on Base: an amount with no price is named, and closes no sum", () => {
+  const leg = (bucket, usd) => ({ bucket, usd, amount: 1, symbol: "WETH" });
+  const timeline = {
+    days: [{ day: 1, cum: { deposited: 100 }, legs: [leg("deposited", 100), leg("deposited", null)] }],
+    live: { collateralUsd: 900, debtUsd: 0, assets: [] },
+  };
+  assert.equal(unpricedFlows(timeline), 1);
+  const facts = {
+    between: "unkept",
+    priced: { block: 1, day: 0, nearest: 1, today: 0 },
+    writtenOff: [],
+    held: { collateral: 900, debt: 0 },
+  };
+  assert.equal(
+    text(h(AaveV3BaseFlowsNote, { facts, timeline })).replaceAll("&#x27;", "'"),
+    [
+      "Over its lifetime, this position supplied $100.",
+      "One amount with no price recorded at its block takes the nearest price in time on its reserve.",
+      "One amount has no price, so it is left out of these dollar figures.",
+      "No daily prices are kept for this market, so the days between events keep the price of the reserve's latest event.",
+    ].join("\n"),
+  );
+});
+
+test("a balance the live read has at zero is a figure, and the change is not called a price move", () => {
+  const held = heldNow(
+    { live: { collateralUsd: 0, debtUsd: 0, assets: [], gone: [{ side: "collateral", symbol: "DAI" }] } },
+    true,
+  );
+  assert.equal(held.collateral, 0);
+  assert.equal(
+    text(h(FlowsBullets, { sums: { [CT.supplied]: 100 }, phrases: CTOKEN_PHRASES, held, lifetimeMarked: false })),
+    "Over its lifetime, this position supplied $100.\nAt the latest block it holds no DAI, though the last event here left some, so these amounts are not compared with what it holds now.",
+  );
 });

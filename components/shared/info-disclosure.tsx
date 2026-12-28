@@ -3,6 +3,7 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "@/components/shared/use-escape-close";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { proseText } from "@/lib/shared/drawn-words";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 
@@ -289,8 +290,9 @@ export interface InfoTabsDisclosureProps {
    *  there as the words "More" and "Less" with the chevron, in place of the
    *  (i) row. */
   moreAt?: HTMLElement | null;
-  /** With `moreAt`: text of `SHORT_WORDS` or fewer stands open, with no "More". */
-  standsShort?: boolean;
+  /** With `moreAt`: text of `SHORT_WORDS` or fewer stands open, with no "More".
+   *  "wait" while its read is out: bars stand in its place, and neither is drawn. */
+  standsShort?: boolean | "wait";
 }
 
 /** The most words that stand under a summary with no "More". */
@@ -327,19 +329,27 @@ export function InfoTabsDisclosure({
   moreAt,
   standsShort,
 }: InfoTabsDisclosureProps) {
-  // Counted as the copy button reads them (drawn-words.ts), before paint, and
-  // again as the text changes: a price landing can add a sentence.
+  // Counted once its words are in, as the copy button reads them (drawn-words.ts),
+  // before paint. The choice then stands: a live read landing can add a
+  // sentence, and must not close the text or take the "More" away.
   const moreRef = useRef<HTMLDivElement>(null);
-  const [short, setShort] = useState(false);
+  const [short, setShort] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     const el = moreRef.current;
     if (!standsShort || !moreAt || !el) return setShort(false);
-    const count = () => setShort(proseText(el).split(/\s+/).length <= SHORT_WORDS);
-    count();
-    const changes = new MutationObserver(count);
+    setShort(null);
+    if (standsShort === "wait") return;
+    const count = () => {
+      const words = proseText(el).split(/\s+/).filter(Boolean).length;
+      if (words > 0) setShort(words <= SHORT_WORDS);
+      return words > 0;
+    };
+    if (count()) return;
+    const changes = new MutationObserver(() => count() && changes.disconnect());
     changes.observe(el, { childList: true, characterData: true, subtree: true });
     return () => changes.disconnect();
   }, [standsShort, moreAt, tabs.length]);
+  const undecided = moreAt != null && !!standsShort && short === null;
   const paneId = useId();
   const open = tabs.find((t) => t.key === openTab) ?? null;
   const openIndex = open ? tabs.indexOf(open) : -1;
@@ -366,7 +376,7 @@ export function InfoTabsDisclosure({
 
   return (
     <div className={className}>
-      {moreAt && first && short ? null : moreAt && first ? (
+      {moreAt && first && (short || undecided) ? null : moreAt && first ? (
         createPortal(
           <button
             ref={(el) => {
@@ -488,6 +498,12 @@ export function InfoTabsDisclosure({
             {rowExtra}
           </div>
         </>
+      )}
+      {undecided && standsShort === "wait" && (
+        <div className="pt-2" data-more-wait="">
+          <SkeletonBar width="100%" height={28} className="flex" />
+          <SkeletonBar width="60%" height={28} className="flex" />
+        </div>
       )}
       {keepMounted ? (
         // All tab contents stay in the DOM; the pane chrome (and the footer)
