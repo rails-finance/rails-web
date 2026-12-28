@@ -7,6 +7,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { MORPHO_SIDES } from "@/components/protocol/morpho/morpho-flows-note";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { ChartPriceBullets, TOKENS_ESTIMATED, TokenFlowsBullets } from "@/components/shared/flows-text";
+import { formatFlowToken } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { LidoLendFlowsNoteFacts } from "@/hooks/useLidoLendFlows";
 import { LIDO_LEND_FLOW_PRICE_DAYS } from "@/lib/lido-lend/flows";
@@ -28,6 +29,7 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
         ]}
         lifetimeMarked={roles.borrower && !roles.settled}
       />
+      {facts.unrated && <UnratedShares {...facts.unrated} />}
       {facts.supplyBlock != null && (
         <ExplainBullet>
           What it supplies now is as of block {facts.supplyBlock.toLocaleString("en-US")}, the latest its vault shares
@@ -52,6 +54,19 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
         </>
       )}
     </ul>
+  );
+}
+
+/** What the amounts leave out where the vault's rate was not stored. */
+function UnratedShares({ rows, into, out }: { rows: number; into: number; out: number }) {
+  const shares = (v: number, way: string) =>
+    v > 0 && `${formatFlowToken(v, { symbol: "vault shares", scale: 0 })} ${way}`;
+  return (
+    <ExplainBullet data-vault-unrated="">
+      The amounts leave out {[shares(into, "received"), shares(out, "given up")].filter(Boolean).join(" and ")}: the
+      vault&apos;s rate was not stored for {rows === 1 ? "that event" : `those ${rows} events`}, so{" "}
+      {rows === 1 ? "it has" : "they have"} no WETH value. Interest around {rows === 1 ? "it" : "them"} is estimated.
+    </ExplainBullet>
   );
 }
 
