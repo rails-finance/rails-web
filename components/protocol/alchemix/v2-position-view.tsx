@@ -59,9 +59,10 @@ const Worth = ({ line }: { line: TowerLine }) => (
 /** Under the summary: the vault shares, why the totals do not add up to the
  *  debt, and where the collateral went. */
 function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coords: AlchemixV2Coords }) {
-  const shares = p.collateral.filter((c) => c.underlying && !c.readStale && c.shares.raw !== "0");
+  const shares = p.collateral.filter((c) => !c.readStale && c.shares.raw !== "0");
   // Several vaults over one token: the headline adds them up, so each says its worth.
-  const added = new Set(shares.map((c) => c.underlying!.address)).size < shares.length;
+  const under = shares.flatMap((c) => (c.underlying ? [c.underlying.address] : []));
+  const added = new Set(under).size < under.length;
   const { sweptTo, sweepTxHash } = p.closure;
   return (
     <div className="space-y-1 text-sm text-ink-body" data-alchemix-v2-note="">
@@ -87,7 +88,7 @@ function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coo
                   >
                     {formatCompact(Number(c.shares.raw) / 10 ** c.yieldToken.decimals)} {c.yieldToken.symbol} shares
                   </Prov>
-                  {added && <Worth line={v2WorthLine(c, c.underlying!, p, coords)} />}
+                  {added && c.underlying && <Worth line={v2WorthLine(c, c.underlying, p, coords)} />}
                 </span>
               )),
             },
