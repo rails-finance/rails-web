@@ -363,6 +363,7 @@ const SPARK_FLOW_VERB: Partial<Record<AaveV3LifetimeFlow, string>> = {
   withdrawn:
     "withdrew (a transfer to the Spark WETH gateway included: the gateway withdraws it as ETH in the same transaction)",
   repaid: "repaid",
+  "used to repay": "used to repay debt in the same asset, burning its spTokens in place of tokens from the wallet",
   "liquidated collateral":
     "lost in liquidations (the Spark treasury's fee included: an spToken transfer to the treasury in the liquidation's transaction)",
   "liquidated debt": "had cleared in liquidations",

@@ -122,6 +122,15 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     data.debt.exited.filter((l) => l.flowLabel === "Repaid by a debt swap"),
     valued,
   );
+  // And what the position's own supply repaid: the supply side's "Used to repay".
+  const debtRepaidFromSupply = sumScalar(
+    data.collateral.exited.filter((l) => l.flowLabel === "Used to repay"),
+    valued,
+  );
+  const repaidBy = [
+    { usd: debtRepaidFromSupply, words: "from its own supply" },
+    { usd: debtRepaidBySwap, words: "by debt swaps" },
+  ].filter((p) => p.usd > 0);
   const interest = data.debt.interest && data.debt.interest.amount > 0 ? data.debt.interest : null;
   // Interest over the life: what is still owed on top of the principal, and
   // what the lanes no longer held (or held beside others) accrued and repaid.
@@ -156,6 +165,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   const OUT_WORDS: Record<string, string> = {
     Withdrawn: "withdrawn",
     "Sold to repay": "sold to repay debt",
+    "Used to repay": "used to repay debt",
     "Withdrawn and swapped": "withdrawn and swapped to the wallet",
     "Swapped to another asset": "swapped into another asset",
     "Sent to another account": "sent to another account",
@@ -198,21 +208,22 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
 
   const items: ReactNode[] = [];
 
-  if (collSupplied > 0 && collAdds) {
+  const collIn = [
+    { v: collSupplied, verb: "supplied", after: "" },
+    { v: collSwappedIn, verb: "bought", after: " with collateral swaps" },
+    { v: collReceived, verb: "received", after: " by transfer" },
+  ].filter((p) => p.v > 0);
+  if (collIn.length > 0 && collAdds) {
     // Deposited + received + earned − out = held now, as one sum.
     items.push(
       <span key="coll-flow">
-        {lead("Supplied")} <Fig>{fmt(collSupplied, valued, collSym)}</Fig>
-        {collSwappedIn > 0 && (
-          <>
-            , bought <Fig>{fmt(collSwappedIn, valued, collSym)}</Fig> with collateral swaps
-          </>
-        )}
-        {collReceived > 0 && (
-          <>
-            , received <Fig>{fmt(collReceived, valued, collSym)}</Fig> by transfer
-          </>
-        )}
+        {collIn.map((p, i) => (
+          <span key={p.verb}>
+            {i === 0 ? lead(`${p.verb[0].toUpperCase()}${p.verb.slice(1)}`) : `, ${p.verb}`}{" "}
+            <Fig>{fmt(p.v, valued, collSym)}</Fig>
+            {p.after}
+          </span>
+        ))}
         {collEarned > 0 && (
           <>
             {" "}
@@ -290,15 +301,21 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
         {debtRepaid > 0 && (
           <>
             , then <Fig>{fmt(debtRepaid, valued, debtSym)}</Fig> repaid
-            {debtRepaidBySwap > 0 ? (
-              debtRepaidBySwap >= debtRepaid - 0.005 ? (
-                <> by debt swaps</>
-              ) : (
-                <>
-                  {" "}
-                  (<Fig>{fmt(debtRepaidBySwap, valued, debtSym)}</Fig> of it by debt swaps)
-                </>
-              )
+            {repaidBy.length === 1 && repaidBy[0].usd >= debtRepaid - 0.005 ? (
+              <> {repaidBy[0].words}</>
+            ) : repaidBy.length > 0 ? (
+              <>
+                {" "}
+                (
+                {repaidBy.map((p, i) => (
+                  <span key={p.words}>
+                    {i > 0 && " and "}
+                    <Fig>{fmt(p.usd, valued, debtSym)}</Fig> {i === 0 && "of it "}
+                    {p.words}
+                  </span>
+                ))}
+                )
+              </>
             ) : null}
           </>
         )}
@@ -321,7 +338,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (currentColl > 0 && collSupplied <= 0 && collAdds) {
+  if (currentColl > 0 && collIn.length === 0 && collAdds) {
     items.push(
       <span key="current">
         The position currently holds <Fig>{fmt(currentColl, valued, collSym)}</Fig> supplied.
@@ -442,7 +459,8 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
   const shows = (flag: boolean) => data == null || flag;
   const exitedLabels = new Set((data?.collateral.exited ?? []).map((l) => l.flowLabel ?? "Withdrawn"));
   const hasPriceChange = !!(data?.collateral.priceChange || data?.debt.priceChange);
-  const hasOtherOut = [...exitedLabels].some((l) => l !== "Withdrawn");
+  const hasUsedToRepay = exitedLabels.has("Used to repay");
+  const hasOtherOut = [...exitedLabels].some((l) => l !== "Withdrawn" && l !== "Used to repay");
   const hasSwapIn = (data?.collateral.received ?? []).some((l) => l.flowLabel === "Swapped in");
   const hasSwapRepaid = (data?.debt.exited ?? []).some((l) => l.flowLabel === "Repaid by a debt swap");
   const hasLiquidated = (data?.collateral.liquidated.length ?? 0) > 0 || (data?.debt.liquidated.length ?? 0) > 0;
@@ -477,6 +495,14 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
             {
               bold: "Other ways out",
               text: `${opts.swaps === false ? "collateral" : "collateral swapped into another asset, sold in a repay with collateral, withdrawn and swapped, or"} sent to another account as an ${opts.token ?? "aToken"} transfer has a separate row. A transfer to the WETH gateway counts as withdrawn: the gateway withdraws it as ETH in the same transaction.`,
+            },
+          ]
+        : []),
+      ...(shows(hasUsedToRepay)
+        ? [
+            {
+              bold: "Used to repay",
+              text: `a debt can be repaid with what is supplied of the same asset, with no tokens from the wallet. One repayment then lowers both sides: it is in "Used to repay" on the supply side and in "Repaid" on the debt side.`,
             },
           ]
         : []),

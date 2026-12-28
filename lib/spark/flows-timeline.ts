@@ -29,10 +29,10 @@ import {
   flowSeriesTimeline,
   focusEventsFromLegs,
   unitPriced,
-  withATokenRepayLeg,
   type FlowEventLeg,
   type StatedBalance,
 } from "@/lib/aave-v3/flows-timeline";
+import { withATokenRepayLeg } from "@/lib/aave-v3/chain-truth-tower";
 
 /** SparkLend's treasury on Ethereum: an spToken transfer to it inside a
  *  liquidation is the liquidation protocol fee (rails-server
