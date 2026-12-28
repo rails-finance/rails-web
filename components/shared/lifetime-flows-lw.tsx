@@ -1100,15 +1100,6 @@ export function LifetimeFlowsLw({
         pane,
       );
     }
-    // The library ends its axis at the last point with a value, so an unseen
-    // line over every cell keeps today on the chart where no figure of today
-    // was read.
-    s.edge = c.addSeries(lib.LineSeries, {
-      ...quiet,
-      lineVisible: false,
-      crosshairMarkerVisible: false,
-      autoscaleInfoProvider: () => null,
-    });
     // A side's pane keeps room over its line for its token's name.
     for (let i = 0; i < nV; i++)
       // A label the pane's edge would cut is left out.
@@ -1190,6 +1181,16 @@ export function LifetimeFlowsLw({
         pricePane,
       );
     }
+    // The library ends its axis at the last point with a value, so an unseen
+    // line over every cell keeps today on the chart where no figure of today
+    // was read. Added last: a pane's scale takes the format of its first
+    // series, and with no value pane this line shares the tip's.
+    s.edge = c.addSeries(lib.LineSeries, {
+      ...quiet,
+      lineVisible: false,
+      crosshairMarkerVisible: false,
+      autoscaleInfoProvider: () => null,
+    });
     series.current = s;
     // A mark per value pane, on its first side's area.
     const mv = valuePanes.map((ks, i) => {
