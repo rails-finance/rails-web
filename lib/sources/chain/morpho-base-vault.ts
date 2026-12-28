@@ -519,8 +519,8 @@ const shapeAssetAddress = (shape: MorphoBaseVaultHolderShape | null): string | n
 export interface LoadMorphoBaseVaultOptions {
   /** The chain the vault is on; Base where omitted. */
   chainId?: MetaMorphoChainId;
-  /** Read at this block instead of asking the node for its head. */
-  blockNumber?: bigint;
+  /** Read at this block, one read's number and timestamp, instead of the head. */
+  block?: { number: bigint; timestamp: bigint | null };
   /** Leave `holder.shape` null: the caller has already read it, at this block. */
   skipHolderShape?: boolean;
 }
@@ -547,7 +547,8 @@ export async function loadMorphoBaseVault(
     // ONE block read; everything after it is pinned to it. A caller reading
     // several vaults as one page pins the block itself and passes it in, so the
     // vaults it stacks are one reading rather than several.
-    const blockNumber = opts.blockNumber ?? (await client.getBlockNumber());
+    const block = opts.block ?? (await client.getBlock());
+    const blockNumber = block.number;
 
     const scalars = [
       "name",
@@ -737,8 +738,8 @@ export async function loadMorphoBaseVault(
 
     // The illiquid test (ui-jobs 540) over the same reads, at the same block,
     // each market accrued to it and each hot market's rate at target:
-    // lib/vaults/illiquid.ts. A queue with a leg unread, or a rate that did
-    // not answer, is left untested.
+    // lib/vaults/illiquid.ts. A queue with a leg unread, a rate that did
+    // not answer, or a block with no time, leaves it untested.
     let liquidity: VaultLiquidity | undefined;
     try {
       const reads = ids.map((id, i) => ({
@@ -747,8 +748,8 @@ export async function loadMorphoBaseVault(
         market: ok(legReads[i * 3 + 1]) as MarketTuple | undefined,
         position: ok(legReads[i * 3 + 2]) as PositionTuple | undefined,
       }));
-      if (reads.every((r) => r.params && r.market && r.position)) {
-        const timestamp = Number((await client.getBlock({ blockNumber })).timestamp);
+      if (block.timestamp && reads.every((r) => r.params && r.market && r.position)) {
+        const timestamp = Number(block.timestamp);
         const marketReads = reads.map((r) => ({ id: r.id, read: { params: r.params!, market: r.market! } }));
         const borrowRates = await readBorrowRates(
           client,
