@@ -28,6 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { OutOfSentence } from "@/components/shared/in-sentence";
 import { OVERLAY_HEADING, RESET_LINK } from "@/lib/shared/ui-grammar";
 
 type MobileSheetMode = "modal" | "live";
@@ -351,8 +352,10 @@ export function MobileSheet({
             </button>
           </>
         )}
-        {header}
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        <OutOfSentence>
+          {header}
+          <div className="min-h-0 overflow-y-auto">{children}</div>
+        </OutOfSentence>
       </div>
     </div>,
     document.body,

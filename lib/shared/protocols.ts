@@ -1588,6 +1588,12 @@ export function protocolForPathname(pathname: string | null): ProtocolEntry | un
   return PROTOCOLS.find((p) => pathname === p.href || pathname.startsWith(p.href + "/"));
 }
 
+/** The explorer's first page: its own route, or the sub-page that route
+ *  redirects to. */
+export function firstPageHref(entry: Pick<ProtocolEntry, "href" | "redirects" | "subPages">): string {
+  return entry.redirects?.includes("route") ? (entry.subPages[0]?.href ?? entry.href) : entry.href;
+}
+
 /** The sub-page of `entry` whose route holds `pathname` (its own route or one
  *  nested under it), or undefined when the pathname is on none of them. */
 export function subPageForPathname(entry: ProtocolEntry, pathname: string | null): SubPageEntry | undefined {
