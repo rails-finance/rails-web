@@ -126,8 +126,8 @@ export interface RunAggregate {
   /** Resolve the icon under a different symbol — a receipt token wearing its
    *  underlying's mark (see TokenChipIcon's iconOverride). */
   iconSymbol?: string;
-  /** The token's address, for its icon, where the family knows it: native ETH
-   *  and WETH differ by this alone. Never taken from the symbol. */
+  /** The token's address, for its icon; with the name "ETH", NATIVE draws
+   *  native ETH's mark. */
   address?: string;
   /** Subject of the Σ receipt, e.g. "Collateral seized". */
   provWhat: string;
