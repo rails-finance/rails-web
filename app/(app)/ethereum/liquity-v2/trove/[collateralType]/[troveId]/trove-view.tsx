@@ -84,6 +84,7 @@ import type { TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
+import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { troveExportEvents } from "@/lib/liquity/trove-export-events";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
@@ -488,11 +489,13 @@ export default function TroveView({
   });
   // A retry of that read, from the timeline's cut-page notice.
   const [flowRetry, setFlowRetry] = useState(0);
+  /** That read, for the CSV: its rows, or null where it failed. */
+  const flowRead = useRef<Promise<WholeHistoryFetch | null> | null>(null);
   useEffect(() => {
     if (totalEvents == null) return;
     let cancelled = false;
     setFlowHistory({ events: null, read: "reading", capped: null });
-    (async () => {
+    flowRead.current = (async () => {
       const seen = new Map<string, BaseActivityEvent>();
       try {
         for (let offset = 0; offset < FLOW_HISTORY_PAGES * 1_000; offset += 1_000) {
@@ -500,13 +503,15 @@ export default function TroveView({
           for (const e of page.events ?? []) seen.set(e.id, e);
           if (!page.pagination?.hasMore) {
             if (!cancelled) setFlowHistory({ events: [...seen.values()], read: "done", capped: null });
-            return;
+            return { events: [...seen.values()], missing: 0 };
           }
         }
         if (!cancelled) setFlowHistory({ events: null, read: "failed", capped: [...seen.values()] });
+        return { events: [...seen.values()], missing: Math.max(1, totalEvents - seen.size) };
       } catch (err) {
         console.warn("Lifetime flows history not read:", err);
         if (!cancelled) setFlowHistory({ events: null, read: "failed", capped: null });
+        return null;
       }
     })();
     return () => {
@@ -542,6 +547,13 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
+  // The CSV waits for that read. One that failed is read again for the next press.
+  const wholeHistory = async (): Promise<WholeHistoryFetch> => {
+    const got = await flowRead.current;
+    if (got) return { ...got, events: [...got.events].sort(compareEventsInOrder) };
+    setFlowRetry((n) => n + 1);
+    throw new Error("The Trove's whole history was not read");
+  };
   // The "Against holding" line's inputs (components/trove/use-trove-against-holding.ts):
   // ownership over the whole history, and BOLD's head price where the page
   // reads one; a fixture page reads none, so BOLD stands at its face. Kept
@@ -884,6 +896,7 @@ export default function TroveView({
           debtInFront: troveData.isZombie ? null : queue.debtInFront,
           trovesAhead: queue.trovesAhead,
           events: tl.sortedEvents,
+          fetchAllEvents: totalEvents == null ? undefined : wholeHistory,
           csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
           reading: queue.loading,
           page: () => {

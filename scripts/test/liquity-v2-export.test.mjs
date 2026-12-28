@@ -92,6 +92,33 @@ test("a history the page holds the newest part of keeps the timeline's numbers",
   assert.match(md, /^- \*\*Events:\*\* 1,000$/m);
 });
 
+test("the CSV holds every event where the page holds the newest part; unread, the press says so", opts, async () => {
+  const all = (await copyOf("redemptions")).events;
+  const { ctx, page } = await open("redemptions", { events: all.slice(-30), hasMore: true, totalEvents: all.length });
+  const press = async () => {
+    if (!(await page.getByText("Download CSV").first().isVisible()))
+      await page.getByRole("button", { name: /share/i }).first().click();
+    const saved = page.waitForEvent("download", { timeout: 3000 }).catch(() => null);
+    await page.getByText("Download CSV").first().click();
+    const file = await saved;
+    return (
+      file &&
+      readFileSync(await file.path(), "utf8")
+        .trim()
+        .split("\n").length - 1
+    );
+  };
+  const said = page.getByText("The whole history could not be loaded, so nothing was downloaded. Try again.");
+  assert.equal(await press(), null, "the read failed");
+  assert.equal(await said.isVisible(), true);
+  await page.evaluate((x) => window.probe.answer(x), all);
+  // The press after a failure takes the read that failure started.
+  await press();
+  assert.equal(await press(), all.length);
+  assert.equal(await said.count(), 0);
+  await ctx.close();
+});
+
 for (const name of ["sample", "closed", "liquidated", "redeemed", "shutdown"])
   test(`${name}: the copy stays under the ceiling and states its events`, opts, async () => {
     const { md, asked } = await copyOf(name);

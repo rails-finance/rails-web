@@ -3,11 +3,13 @@
 // `ExportMenu` (components/shared/export-menu.tsx); the Trove's Markdown is
 // lib/liquity/trove-to-markdown.ts.
 
+import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { troveToMarkdown, type TroveExportPage, type TroveMarkdownArgs } from "@/lib/liquity/trove-to-markdown";
 
 export function troveExports({
   csvFilename,
+  fetchAllEvents,
   reading,
   page,
   ...markdownArgs
@@ -16,6 +18,8 @@ export function troveExports({
   page: () => TroveExportPage;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
+  /** The whole history for the CSV, where the page holds part of it. */
+  fetchAllEvents?: () => Promise<WholeHistoryFetch>;
   /** The debt in front is still being read. */
   reading?: boolean;
 }): PositionCardExports {
@@ -23,6 +27,7 @@ export function troveExports({
     buildMarkdown: () => troveToMarkdown({ ...markdownArgs, page: page(), generatedAt: new Date() }),
     events: markdownArgs.events,
     csvFilename,
+    fetchAllEvents,
     reading,
     ariaLabel: "Export this Trove",
   };
