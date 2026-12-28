@@ -138,7 +138,7 @@ function glanceOf(
       ...(p.pending ? { pending: true } : { unavailable: NOT_READ }),
     };
   const info = prov(exactUnits(held), exactUnits(p.pool.totalRaw), p.pool.block);
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : glanceSharePct(share);
+  const part = glanceSharePct(share);
   return {
     label: w.glance,
     tip: w.glanceTip(part, `${formatCompact(units(p.pool.totalRaw))} ${symbol}`),
@@ -374,7 +374,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
       glance: glanceOf(live?.stake ?? null, p, "LQTY", w, stShareProv),
       headlines: closed
         ? [
-            headline("staked", { label: w.staked, tip: w.stakedTip }, lqty("staked"), { muted: true }),
+            headline("staked", { label: w.putIn, tip: w.putInTip }, lqty("staked"), { muted: true }),
             headline("lusd-earned", lusdEarned, lusd, { muted: true }),
           ]
         : [
@@ -410,7 +410,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
             ),
             figureOf(lusdEarned, lusd, pending, asOf),
             ethEarned,
-            figureOf({ label: w.putIn, tip: w.stakedTip }, lqty("staked"), false, asOf),
+            figureOf({ label: w.putIn, tip: w.putInTip }, lqty("staked"), false, asOf),
           ],
       summary,
     },

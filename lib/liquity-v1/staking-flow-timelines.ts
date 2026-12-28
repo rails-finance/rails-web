@@ -12,7 +12,7 @@ import { big, stakeLegs, type StakeNow } from "./staking-math";
 const D = { staked: "v1-st-staked", unstaked: "v1-st-unstaked" } as const;
 
 const BUCKETS: FlowBucket[] = [
-  { key: D.staked, label: "Staked", event: "Stake", side: "collateral", dir: "in" },
+  { key: D.staked, label: "Put in", event: "Stake", side: "collateral", dir: "in" },
   { key: D.unstaked, label: "Unstaked", event: "Unstake", side: "collateral", dir: "out" },
 ];
 
@@ -24,7 +24,7 @@ const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   address: TOKEN_ADDRESSES.LQTY,
   label: "LQTY stake",
   heldBasis: "the stake after its last event; only the staker's events move it.",
-  inflow: "Staked",
+  inflow: "Put in",
   buckets: BUCKETS,
   open,
   nowSec,

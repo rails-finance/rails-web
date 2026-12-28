@@ -673,7 +673,7 @@ export interface FlowWords {
    *  not the index's daily prices. */
   linePrices?: string;
   /** The Totals' word for what came in, where the page does not call it
-   *  "Deposited" (a stake's "Staked"). */
+   *  "Deposited" (a stake's "Put in"). */
   inflow?: string;
   /** How the Totals' Deposited and Borrowed price each flow, where it is not
    *  "each at the oracle price at its block". */
