@@ -81,6 +81,9 @@ async function headerAt(page, y) {
       glass: document.documentElement.hasAttribute("data-site-stuck"),
       // The glass's ground: none at rest, so the page shows through.
       ground: el ? getComputedStyle(el, "::before").backgroundColor : null,
+      // The "work in progress" strip stands above the header on a page that
+      // carries one (Ebisu, Asymmetry): at rest the header starts at its foot.
+      wip: Math.max(0, Math.round(document.querySelector("[data-work-in-progress]")?.getBoundingClientRect().bottom ?? 0)),
     };
   }, SITE_HEADER);
 }
@@ -310,7 +313,7 @@ console.log("[the site header as the page scrolls]");
     const far = await headerAt(p, 3000);
     console.log("   ", width, JSON.stringify({ run, top, far }));
     check(/^\d+px$/.test(run), `position page @${width}: the header's run ends at the first sticky head (${run})`);
-    check(top.top === 0, `position page @${width}: the header stands at the top at rest (${top.top})`);
+    check(top.top === top.wip, `position page @${width}: the header stands at the top at rest, below any work-in-progress strip (${top.top}, strip foot ${top.wip})`);
     check(
       far.bottom != null && far.bottom <= 0,
       `position page @${width}: scrolled down, the sticky head below has pushed the header off (bottom ${far.bottom})`,
