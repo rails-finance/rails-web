@@ -47,14 +47,14 @@ type Column = {
 
 /** RFC-4180 field escaping: wrap in quotes and double any embedded quote when
  *  the value contains a comma, quote, or newline. */
-function escapeCsv(value: string | number | undefined | null): string {
+export function csvCell(value: string | number | undefined | null): string {
   if (value == null) return "";
   const s = typeof value === "number" ? toPlainDecimal(value) : value;
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
-function isoDate(ts: number): string {
+export function isoDate(ts: number): string {
   if (!ts) return "";
   return new Date(ts * 1000).toISOString();
 }
@@ -359,14 +359,14 @@ const FAMILY_COLUMNS: Record<CsvFamily, Column[]> = {
 
 /** The header line of a family's file (no line end). */
 export function timelineCsvHeader(family: CsvFamily): string {
-  return FAMILY_COLUMNS[family].map((c) => escapeCsv(c.header)).join(",");
+  return FAMILY_COLUMNS[family].map((c) => csvCell(c.header)).join(",");
 }
 
 /** A family's data lines for these events (no line ends). An amount in a
  *  token whose decimals did not load reads "not loaded". */
 export function timelineCsvLines(events: BaseActivityEvent[], family: CsvFamily): string[] {
   const columns = FAMILY_COLUMNS[family];
-  return events.map((e) => columns.map((c) => escapeCsv(c.get(e))).join(","));
+  return events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
 }
 
 /** Serialize an activity timeline to a CSV string (CRLF line endings, header
@@ -380,7 +380,7 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily): st
     ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
     ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
   ];
-  const header = columns.map((c) => escapeCsv(c.header)).join(",");
-  const rows = events.map((e) => columns.map((c) => escapeCsv(c.get(e))).join(","));
+  const header = columns.map((c) => csvCell(c.header)).join(",");
+  const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
   return [header, ...rows].join("\r\n");
 }

@@ -20,7 +20,9 @@ import { useAlchemistPosition, type AlchemistPositionProps } from "@/hooks/useAl
 import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
 import { alchemixLifeOf } from "@/lib/alchemix/life";
 import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
+import { alchemixMoved } from "@/lib/alchemix/moved";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { levelsRead } from "@/lib/shared/health-read-gate";
@@ -95,7 +97,17 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
                     name={name}
                   />
                 ),
-                exports: { off: "No exports on this card yet.", standard: "S57" },
+                exports: {
+                  ...positionExports({
+                    title: identityText(),
+                    status: ended ? "Closed" : "Open",
+                    wallet: position.owner,
+                    tl: state.tl,
+                    csvFilename: `alchemix-${lineKey}-${tokenId}.csv`,
+                    moved: alchemixMoved,
+                  }),
+                  reading: livePending,
+                },
               }}
               identityText={identityText}
               name={name}

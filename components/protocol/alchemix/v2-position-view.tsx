@@ -33,6 +33,8 @@ import { v2SharesProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenanc
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { alchemixMoved } from "@/lib/alchemix/moved";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { isAlchemixV2Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -224,7 +226,14 @@ export function AlchemixV2PositionView({
                     ) : null}
                   </FirstViewMenuRows>
                 ),
-                exports: { off: "No exports on this card yet.", standard: "S57" },
+                exports: positionExports({
+                  title: identityText(),
+                  status: V2_WORDS.status,
+                  wallet: p.account,
+                  tl,
+                  csvFilename: `alchemix-v2-${p.lineKey}-${p.account}.csv`,
+                  moved: alchemixMoved,
+                }),
               }}
               identityText={identityText}
               name={name}

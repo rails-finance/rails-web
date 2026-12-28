@@ -42,7 +42,7 @@ import {
 import { depositLifetime, depositNow, depositNowFromChain, priceUnits } from "@/lib/liquity-v2/sp-math";
 import type { SpPageFixture } from "@/lib/liquity-v2/sp-page-fixture";
 import { spFeedProv } from "@/lib/liquity-v2/sp-provenance";
-import { SP_FIRST_READ, SP_WHOLE_LIFE_READ, spTimelineEvent } from "@/lib/liquity-v2/sp-timeline-events";
+import { SP_FIRST_READ, SP_WHOLE_LIFE_READ, spMoved, spTimelineEvent } from "@/lib/liquity-v2/sp-timeline-events";
 import { liquityV2SpSizeDims } from "@/lib/liquity-v2/timeline-size";
 import { boldPriceReason, boldStripAsset, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import { Prov } from "@/components/shared/provenance";
@@ -55,6 +55,7 @@ import {
   withdrawalDateProv,
   type BranchShutdownState,
 } from "@/lib/shared/liquity-family-shutdown";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
@@ -361,7 +362,17 @@ export function SpDepositView({
             name={positionName(name).text}
           />
         ),
-        exports: { off: "No exports on this card yet.", standard: "S57" },
+        exports: {
+          ...positionExports({
+            title: identityText(),
+            status: open ? w.statusOpen : w.statusClosed,
+            wallet: depositor,
+            tl,
+            csvFilename: `${dep.id}-stability-pool-${branch}-${depositor}.csv`,
+            moved: (e) => spMoved(rowById.get(e.id)!, S, coll.symbol),
+          }),
+          reading: lifePending || chainPending,
+        },
       }}
       identityText={identityText}
       name={positionName(name).text}

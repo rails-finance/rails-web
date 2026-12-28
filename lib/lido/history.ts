@@ -7,6 +7,7 @@
 //
 // Pure, with no imports through `@/`: the unit tests read it.
 
+import type { MovedAmount } from "../shared/moved-amount";
 import type { BaseActivityEvent } from "../shared/types/event-shape";
 
 export type LidoHistoryToken = "steth" | "wsteth";
@@ -180,6 +181,15 @@ export function parseEventRowId(id: string): LidoHistoryEventKey | null {
   if (txIndex > INDEX_MAX || logIndex > INDEX_MAX) return null;
   return { token: m[1] as LidoHistoryToken, block: Number(m[2]), txIndex, logIndex };
 }
+
+/** What a row moved, for the exports: the wallet's side of the transfer. */
+export const lidoMoved = (row: Pick<LidoHistoryRow, "token" | "amount" | "direction">): MovedAmount[] => [
+  {
+    symbol: row.token === "steth" ? "stETH" : "wstETH",
+    exact: weiExact(row.amount),
+    ...(row.direction === "self" ? {} : { sign: row.direction === "in" ? ("+" as const) : ("-" as const) }),
+  },
+];
 
 /** The row as the shared timeline reads it; the card draws from the row by id. */
 export function historyEvent(

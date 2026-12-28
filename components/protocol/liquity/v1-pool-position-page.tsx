@@ -24,6 +24,8 @@ import { big, priceUnits, units } from "@/lib/liquity-v1/sp-math";
 import { spFeedProv } from "@/lib/liquity-v1/sp-provenance";
 import type { AfterRead } from "@/lib/shared/after-event";
 import { NATIVE } from "@/lib/shared/asset-roster";
+import type { MovedAmount } from "@/lib/shared/moved-amount";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import type { TimelineSizeDim } from "@/lib/shared/timeline-size";
@@ -58,6 +60,8 @@ export interface LiquityV1PoolPositionPageProps<Row extends PoolRow>
     "row" | "open" | "total" | "waiting" | "whole" | "listed" | "lifePending" | "lifeFailed" | "flowsReady"
   >;
   events: BaseActivityEvent[];
+  /** What an event moved, for the exports. */
+  moved: (row: Row) => MovedAmount[];
   size: TimelineSizeDim[];
   flows: TokenFlows | null;
   /** The same flows over these events alone. */
@@ -94,6 +98,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
   words: w,
   reads,
   events,
+  moved,
   size,
   flows,
   flowsOver,
@@ -104,6 +109,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
 }: LiquityV1PoolPositionPageProps<Row>) {
   const { row, open, total, whole, listed, lifePending } = reads;
   const olderCount = Math.max(0, total - listed.length);
+  const rowById = useMemo(() => new Map(listed.map((r) => [r.event_key, r])), [listed]);
   const flowFocus = useFlowFocusValue(useFlowFocusRoot(flows?.focus ?? NO_FOCUS), flows?.timeline ?? null);
   const tl = useTimelineEvents(events, {
     storageKey: `${storeKey}-${wallet}`,
@@ -189,7 +195,17 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
             name={positionName(name).text}
           />
         ),
-        exports: { off: "No exports on this card yet.", standard: "S57" },
+        exports: {
+          ...positionExports({
+            title: identityText(),
+            status: open ? w.statusOpen : w.statusClosed,
+            wallet,
+            tl,
+            csvFilename: `${storeKey}-${wallet}.csv`,
+            moved: (e) => moved(rowById.get(e.id)!),
+          }),
+          reading: lifePending,
+        },
       }}
       identityText={identityText}
       name={positionName(name).text}

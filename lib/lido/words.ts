@@ -441,6 +441,8 @@ export const LIDO_LEARN_MORE: LearnMoreContent = {
 /** The wallet's history (lib/lido/history.ts, components/protocol/lido/lido-history.tsx). */
 export const HISTORY = {
   hidden: "This wallet's transfers are not read yet.",
+  /** In the exports, where the page offers to read them again. */
+  notRead: "Rails did not answer for this wallet's transfers.",
   /** On the page of an event older than the capped list. */
   older: "This transfer is older than the list, so it is shown last.",
   /** Over a fixture's page (lib/lido/history-fixture.ts). */

@@ -6,6 +6,7 @@ import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapt
 import { formatDateLong } from "@/lib/date";
 import { explorerUrl } from "@/lib/shared/chains";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { movedSigned, type MovedAmount } from "@/lib/shared/moved-amount";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventId, eventLabel } from "./event-label";
 import { PENDLE_CHAIN_ID, legToken, marketName, shortAddress, symbolOf, units } from "./format";
@@ -27,6 +28,19 @@ export function pendleActivity(row: PendleTimelineRow, wallet: string): BaseActi
     etherscanUrl: explorerUrl(PENDLE_CHAIN_ID, "tx", row.txHash),
   };
 }
+
+/** What a router event moved, for the exports: every leg on the wallet's side. */
+export const pendleMoved = (
+  row: PendleTimelineRow,
+  tokens: PendleMarketTokens,
+  meta: Record<string, PendleTokenMeta>,
+): MovedAmount[] => [
+  ...row.legs.flatMap((l) => {
+    const tok = legToken(l.leg, l.token, tokens, meta);
+    return movedSigned(tok ? symbolOf(tok) : l.leg.toUpperCase(), l.amount, tok?.decimals);
+  }),
+  ...(row.partial ? [{ symbol: "Another leg", exact: null, unrecorded: true as const }] : []),
+];
 
 /** The rows as the timeline takes them, oldest first as the server sends them:
  *  their ids do not order two events of one block, so the order given does. */

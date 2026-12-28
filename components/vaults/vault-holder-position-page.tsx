@@ -25,13 +25,19 @@ import { morphoHolderTerms } from "@/components/vaults/morpho-holder-terms";
 import { yearnHolderTerms } from "@/components/vaults/yearn-holder-terms";
 import { vaultFlowsExplanation } from "@/components/vaults/vault-flows-explanation";
 import { VaultHolderFirstView, checkedOf } from "@/components/vaults/vault-holder-first-view";
-import { vaultHolderNotice } from "@/components/vaults/vault-holder-notice";
+import { vaultHistoryNotRead, vaultHolderNotice } from "@/components/vaults/vault-holder-notice";
 import { vaultReadAfter } from "@/components/vaults/vault-read-after";
 import { VaultTimelineRow } from "@/components/vaults/vault-timeline-row";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { AAVE_VAULT_TIMELINE_KEY, aaveVaultTimelineRuns, vaultEventToActivity } from "@/lib/aave-vaults/timeline-runs";
+import {
+  AAVE_VAULT_TIMELINE_KEY,
+  aaveVaultTimelineRuns,
+  vaultEventToActivity,
+  vaultMoved,
+} from "@/lib/aave-vaults/timeline-runs";
 import { vaultFlowsContent } from "@/lib/shared/learn-more-content";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import { boundaryFromVaultDrawn } from "@/lib/shared/timeline-boundary";
@@ -179,7 +185,15 @@ export function VaultHolderPositionPage({
             )}
           </FirstViewMenuRows>
         ),
-        exports: { off: "No exports on this card yet.", standard: "S57" },
+        exports: positionExports({
+          title: identityText(),
+          status: open ? "Open" : HOLDER_WORDS.closed,
+          wallet: holder,
+          tl,
+          csvFilename: `${terms.session}-vault-${vault.address}-${holder}.csv`,
+          moved: (e) => vaultMoved(byId.get(e.id)!, vault.symbol, asset.symbol, d.withheld != null),
+          historyNotRead: vaultHistoryNotRead(d, terms.maxRows),
+        }),
       }}
       identityText={identityText}
       name={name}
