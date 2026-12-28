@@ -201,6 +201,8 @@ export function MorphoBasePositionSection({
     lltv: pos.lltv,
     open: morphoViewFromSweep(pos, wallet, chain).status === "open",
     live: flowLive,
+    // The page draws this section once its live read is in or has failed.
+    liveSettled: true,
     risk: morphoRisk(live),
   });
 

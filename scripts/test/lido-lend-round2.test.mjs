@@ -25,13 +25,16 @@ const {
   fixtureRail,
 } = await import("../../lib/lido-lend/fixtures.ts");
 const { vaultAssetsOf, vaultTotalAssets } = await import("../../lib/lido-lend/vault.ts");
-const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices } = await import("../../lib/lido-lend/flows.ts");
+const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices, lidoLendVaultSupply } = await import(
+  "../../lib/lido-lend/flows.ts"
+);
 const { lidoLendUnlockWords, LIDO_MATURING_RULE, LIDO_MATURED_LINE } = await import("../../lib/lido-lend/words.ts");
 const { lidoLendAgainstHolding } = await import("../../lib/lido-lend/against-holding.ts");
 const { againstHoldingReceipt } = await import("../../lib/shared/against-holding.ts");
 const { morphoRailAnswer } = await import("../../lib/morpho/rail-map-answer.ts");
 const { buildMorphoRailModel, morphoRailGroups, morphoSlotMarks } = await import("../../lib/morpho/rail-map.ts");
 const { lidoLendSummary } = await import("../../lib/lido-lend/rows.ts");
+const { morphoFlowReplay, MO } = await import("../../lib/morpho/flows.ts");
 
 const E18 = BigInt("1000000000000000000");
 const rowsOf = (a) => fixtureTimeline(a).rows;
@@ -81,6 +84,81 @@ test("an account that lends directly and through the vault has one supply", () =
     assert.ok(Math.abs(both[i + 1].supplyBefore - e.supplyBefore - 3) < 1e-9);
     assert.ok(Math.abs(both[i + 1].supplyAfter - e.supplyAfter - 3) < 1e-9);
   });
+});
+
+/** A direct supply of `weth` just after row `at` of a vault depositor's history. */
+const lendAfter = (at, weth, before = 0) => ({
+  ...at,
+  id: `direct-${at.block}`,
+  block: at.block + 1,
+  tx: `0xdirect${at.block}`,
+  row: {
+    ...at.row,
+    side: "lend",
+    src: "supply",
+    tx: `0xdirect${at.block}`,
+    block_number: String(at.block + 1),
+    supply: (E18 * BigInt(weth)).toString(),
+    supply_value_before: (E18 * BigInt(before)).toString(),
+    supply_value_after: (E18 * BigInt(before + weth)).toString(),
+    ssh_after: "3",
+  },
+});
+const totalsOf = (events) => {
+  const sum = {};
+  for (const r of morphoFlowReplay(events, REPLAY).replayed)
+    for (const l of r.legs) sum[l.bucket] = (sum[l.bucket] ?? 0) + l.amount;
+  return sum;
+};
+const REPLAY = {
+  loanSymbol: "WETH",
+  collSymbol: "wstETH",
+  loanAddress: null,
+  collAddress: null,
+  lltv: 0.9,
+  now: 2e9,
+  live: null,
+};
+
+test("interest is earned once across both ways of supplying, with one vault row's rate missing or not", () => {
+  const vault = flowRows(A.holder).filter((f) => f.row.side === "vault");
+  const alone = totalsOf(lidoLendFlowEvents(vault, M));
+  const both = totalsOf(lidoLendFlowEvents([...vault, lendAfter(vault[0], 3)], M));
+  assert.ok(Math.abs(both[MO.supplied] - alone[MO.supplied] - 3) < 1e-9, "the direct supply is new money");
+  assert.ok(Math.abs((both[MO.earned] ?? 0) - (alone[MO.earned] ?? 0)) < 1e-9, "a switch of path earns nothing");
+  // No rate on the first later row: the row before's stands, and no balance is lost.
+  const bare = { tsa_tx_end: null, tss_tx_end: null, vault_supply_tx_end: null, vault_core_shares_tx_end: null };
+  const rows = [
+    vault[0],
+    {
+      ...vault[0],
+      id: "bare",
+      block: vault[0].block + 1,
+      tx: "0xbare",
+      row: {
+        ...vault[0].row,
+        ...bare,
+        tx: "0xbare",
+        vsh_after: (BigInt(vault[0].row.vsh_after) * BigInt(2)).toString(),
+      },
+    },
+  ];
+  const kept = lidoLendFlowEvents([...rows, lendAfter(rows[1], 3)], M);
+  assert.ok(kept.every((e) => e.supplyBefore != null && e.supplyAfter != null));
+  assert.ok(Math.abs(kept.at(-1).supplyAfter - kept.at(-2).supplyAfter - 3) < 1e-9);
+});
+
+test("a vault depositor's supply now is one block's: the index's, with any direct supply", () => {
+  const vault = (raw, value) => ({ shares: { raw, n: 0 }, value });
+  const at = (p) => lidoLendVaultSupply({ lend: null, vault: null, totalsBlock: 100, ...p });
+  assert.equal(at({}), undefined);
+  // A closed vault side leaves the direct supply to the head read.
+  assert.equal(at({ vault: vault("0", null), lend: { supplied: { n: 3 } } }), undefined);
+  assert.deepEqual(at({ vault: vault("5", { n: 2 }), lend: { supplied: { n: 3 } } }), { amount: 5, block: 100 });
+  assert.deepEqual(at({ vault: vault("5", { n: 2 }) }), { amount: 2, block: 100 });
+  assert.equal(at({ vault: vault("5", null) }), null);
+  assert.equal(at({ vault: vault("5", { n: 2 }), lend: { supplied: null } }), null);
+  assert.equal(at({ vault: vault("5", { n: 2 }), totalsBlock: null }), null);
 });
 
 test("the vault position's value is its shares at the vault's rate", () => {

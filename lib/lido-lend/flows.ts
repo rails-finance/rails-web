@@ -14,6 +14,7 @@ import type { LidoLendTimelineRow } from "../shared/types/event-shape";
 import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
 import { big, lidoLendActor } from "./view";
 import { vaultAssetsOf } from "./vault";
+import type { LidoLendPositionSummary } from "./rows";
 
 /** At most this many UTC days' oracle reads for one page's flows; the rest
  *  take the nearest price within 7 days, else none, and the panel's note counts
@@ -76,6 +77,19 @@ function vaultValue(r: LidoLendTimelineRow, shares: bigint, m: LidoLendMarket): 
   return a == null ? null : Number(a) / 10 ** m.loan.decimals;
 }
 
+/** What a vault depositor supplies, at the index's sealed block: the vault
+ *  shares and any direct supply, both at that block's totals, so one amount
+ *  never joins two blocks. Undefined for an account holding no vault shares,
+ *  whose supply is the head read's; null where a figure is missing. */
+export function lidoLendVaultSupply(
+  p: Pick<LidoLendPositionSummary, "vault" | "lend" | "totalsBlock">,
+): { amount: number; block: number } | null | undefined {
+  if (!p.vault || big(p.vault.shares.raw) === ZERO) return undefined;
+  const direct = p.lend ? p.lend.supplied : { n: 0 };
+  if (!p.vault.value || !direct || p.totalsBlock == null) return null;
+  return { amount: p.vault.value.n + direct.n, block: p.totalsBlock };
+}
+
 /** The rows that move a balance, oldest first, as Morpho's replay events.
  *  `prices` maps a block to its UTC day's price (`morphoDayPriceMap`). */
 export function lidoLendFlowEvents(
@@ -98,6 +112,14 @@ export function lidoLendFlowEvents(
   // A supply row states its side alone, so each takes the other side's last
   // balance with it: the replay reads one supply for the account.
   const held: Record<"lend" | "vault", number | null> = { lend: 0, vault: 0 };
+  // A vault row with no rate takes the last row's, so the direct supply's rows
+  // after it keep a whole balance; the next row with one states what it earned.
+  let rate: LidoLendTimelineRow | null = null;
+  const vaultAt = (r: LidoLendTimelineRow, shares: bigint): number | null => {
+    const own = vaultValue(r, shares, m);
+    if (own != null) rate = r;
+    return own ?? (rate ? vaultValue(rate, shares, m) : null);
+  };
   const lent = (side: "lend" | "vault", ev: MorphoFlowEvent) => {
     const other = held[side === "lend" ? "vault" : "lend"];
     const whole = (v: number | null) => (v == null || other == null ? null : v + other);
@@ -183,8 +205,8 @@ export function lidoLendFlowEvents(
           collDelta: 0,
           debtBefore: null,
           debtAfter: null,
-          supplyBefore: vaultValue(r, after - moved, m),
-          supplyAfter: vaultValue(r, after + keep, m),
+          supplyBefore: vaultAt(r, after - moved),
+          supplyAfter: vaultAt(r, after + keep),
           assetsDelta: human(moved, VAULT_SHARE_DECIMALS) ?? 0,
           loanRepaid: 0,
           price: null,
@@ -199,8 +221,8 @@ export function lidoLendFlowEvents(
           collDelta: 0,
           debtBefore: null,
           debtAfter: null,
-          supplyBefore: vaultValue(r, after + settled, m),
-          supplyAfter: vaultValue(r, after, m),
+          supplyBefore: vaultAt(r, after + settled),
+          supplyAfter: vaultAt(r, after),
           assetsDelta: -(human(settled, VAULT_SHARE_DECIMALS) ?? 0),
           loanRepaid: 0,
           price: null,

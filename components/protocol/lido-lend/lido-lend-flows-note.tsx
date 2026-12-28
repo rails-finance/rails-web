@@ -28,6 +28,12 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
         ]}
         lifetimeMarked={roles.borrower && !roles.settled}
       />
+      {facts.supplyBlock != null && (
+        <ExplainBullet>
+          What it supplies now is as of block {facts.supplyBlock.toLocaleString("en-US")}, the latest its vault shares
+          were valued at.
+        </ExplainBullet>
+      )}
       {facts.todayUnread && TOKENS_ESTIMATED}
       {roles.borrower && (
         <>
