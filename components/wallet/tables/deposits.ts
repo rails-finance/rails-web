@@ -19,9 +19,9 @@ interface TouchedRow {
   last_timestamp: string | number;
 }
 
-export const heldOf = (symbol: string, raw: Raw, note?: string): HeldAsset[] => {
+export const heldOf = (symbol: string, raw: Raw, note?: string, address: string | null = null): HeldAsset[] => {
   const amount = scaled(String(raw), 18);
-  return amount > 0 ? [{ symbol, address: null, amount, note }] : [];
+  return amount > 0 ? [{ symbol, address, amount, note }] : [];
 };
 export const atBlock = (block: number) => `At block ${block.toLocaleString("en-US")}.`;
 export const READ_FAILED = "The chain read behind this figure failed. Reload the page to try again.";
@@ -60,6 +60,8 @@ export const inside = (o: {
 export const pending = (o: {
   label: string;
   symbol: (p: WalletPosition) => string;
+  /** The token's address, for its icon: native ETH's, on Liquity V1. */
+  address?: string;
   now: (p: WalletPosition) => { raw: bigint; block: number } | null;
   paid: (p: WalletPosition) => Raw;
   peak: { label: string; title: string };
@@ -73,11 +75,11 @@ export const pending = (o: {
   held: (p) => {
     const now = o.now(p);
     return now
-      ? heldOf(o.symbol(p), now.raw, atBlock(now.block))
-      : [{ symbol: o.symbol(p), address: null, amount: null, note: READ_FAILED }];
+      ? heldOf(o.symbol(p), now.raw, atBlock(now.block), o.address)
+      : [{ symbol: o.symbol(p), address: o.address ?? null, amount: null, note: READ_FAILED }];
   },
   value: o.value,
-  peak: { ...o.peak, held: (p) => heldOf(o.symbol(p), o.paid(p)) },
+  peak: { ...o.peak, held: (p) => heldOf(o.symbol(p), o.paid(p), undefined, o.address) },
 });
 
 /** An amount in a column of its own; none of it draws "—". */

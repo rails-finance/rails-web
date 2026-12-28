@@ -6,6 +6,7 @@ import { LIQUITY_V1_POSITIONS_TABLE } from "@/components/protocol/liquity-v1/pos
 import { depositNowFromChain } from "@/lib/liquity-v1/sp-math";
 import { stakeNowFromChain } from "@/lib/liquity-v1/staking-math";
 import { ratioLabel } from "@/lib/shared/card-vocab";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountOf, atBlock, depositParts, inside, partUsd, pending } from "./deposits";
 import { cardOf, overWallet, risk, valued, walletUsd, type WalletTable } from "./parts";
@@ -67,6 +68,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
         pending({
           label: "Pending ETH",
           symbol: () => "ETH",
+          address: NATIVE,
           now: (p) => {
             const now = depositNow(p);
             return now && { raw: now.pendingEth, block: now.block };
@@ -110,6 +112,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
         pending({
           label: "Pending ETH",
           symbol: () => "ETH",
+          address: NATIVE,
           now: (p) => {
             const now = stakeNow(p);
             return now && { raw: now.pendingEth, block: now.block };

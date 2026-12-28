@@ -70,6 +70,7 @@ import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
 import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
 import { compoundV2WithLiveDebts } from "@/lib/compound-v2/live-view";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -418,14 +419,13 @@ export default function CompoundV2PositionView({
 
   // The top row's price dropdown: the on-chain oracle price of each
   // market the account currently touches. Deduped by the underlying token
-  // (the two WBTC markets share one asset; cETH keys on its own market).
+  // (the two WBTC markets share one asset; cETH's is native ETH).
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     if (!view || view.status !== "open") return [];
     const seen = new Set<string>();
     const out: LatestPriceAsset[] = [];
     for (const r of [...view.supplies, ...view.borrows]) {
-      const cat = COMPOUND_V2_MARKET_BY_KEY[r.market];
-      const address = (cat?.underlying ?? cat?.ctoken ?? r.market).toLowerCase();
+      const address = (compoundV2Underlying(r.market) ?? r.market).toLowerCase();
       if (seen.has(address)) continue;
       seen.add(address);
       const p = view.priceByMarket?.[r.market];
