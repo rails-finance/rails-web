@@ -126,7 +126,13 @@ for (const [name, found, says] of [
   if (found === "unread") {
     // The refresh is the page's request to the router, answered in full.
     const again = page
-      .waitForResponse((r) => r.request().headers().rsc === "1" && r.url().includes("/wallet/"), { timeout: 30_000 })
+      .waitForResponse(
+        (r) => {
+          const h = r.request().headers();
+          return h.rsc === "1" && !h["next-router-prefetch"] && r.url().includes("/wallet/");
+        },
+        { timeout: 30_000 },
+      )
       .then((r) => r.finished().then(() => r.ok()))
       .catch(() => false);
     await line.getByRole("button").click();

@@ -109,3 +109,9 @@ test("a listing that failed is named before the other reads land, and where they
     assert.doesNotMatch(words(html), /Rails found/);
   }
 });
+
+test("a failed trades read is named where the liquidity positions are not read", () => {
+  const [kind, says] = line(got.tradesAlone);
+  assert.equal(kind, "unread");
+  assert.match(says, /^CoW Protocol trades on Ethereum could not be read\..*Try again/);
+});

@@ -27,6 +27,9 @@ export interface WalletElsewhere {
   notRead: { id: string; name: string; href: string }[];
 }
 
+/** The trades read by name, where it failed. */
+export const COW_TRADES_READ = "CoW Protocol trades on Ethereum";
+
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
 export function walletElsewhere(
@@ -79,7 +82,7 @@ export function walletElsewhere(
       words: count(cow.entry.summary.trades, "trade"),
       open: false,
     });
-  if (cow.failed) unread.push("CoW Protocol trades on Ethereum");
+  if (cow.failed) unread.push(COW_TRADES_READ);
   return { rows, unread, notRead };
 }
 
@@ -108,7 +111,7 @@ export function walletFound(
       ...partial,
       ...failedLiquidity(sources),
       ...sources.filter((s) => s.state === "ok" && s.v4Unread).map((s) => `Uniswap V4 on ${s.chainName}`),
-      ...(cow.failed ? ["CoW Protocol trades on Ethereum"] : []),
+      ...(cow.failed ? [COW_TRADES_READ] : []),
     ]),
   ];
   if (unread.length > 0 || sources.some((s) => s.state === "ceiling")) return { found: null, unread };

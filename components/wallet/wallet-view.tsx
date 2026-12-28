@@ -62,7 +62,7 @@ import {
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
 import { TryAgain } from "@/components/shared/try-again";
-import { FOUND_LINE, namesElsewhere, walletFound } from "@/lib/wallet/elsewhere";
+import { COW_TRADES_READ, FOUND_LINE, namesElsewhere, walletFound } from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
 import type { readCowWallet } from "@/lib/sources/api/cow";
@@ -361,6 +361,17 @@ function FailedReads({ unread, notRead }: { unread: string[]; notRead: UnreadExp
   );
 }
 
+/** The same where the liquidity read failed or was not made: the trades read is
+ *  named once it is known to have failed. */
+function FailedReadsAlone({
+  cow,
+  unread,
+  notRead,
+}: { cow: Promise<CowRead> | null } & Parameters<typeof FailedReads>[0]) {
+  const failed = cow != null && use(cow).failed;
+  return <FailedReads unread={failed ? [...unread, COW_TRADES_READ] : unread} notRead={notRead} />;
+}
+
 /** What stands under the address of a wallet with no protocol to draw (W3): what
  *  the reads found, or the ones that failed. The page draws `FailedReads` with the
  *  listings that failed until the liquidity and the trades land, and where they
@@ -625,6 +636,11 @@ export function WalletView({
   // and names the ones that failed.
   const finds = !chosen && !read.error && all.length === 0 && cow != null && liquidity != null;
   const partial = read.trailPartial ?? missing;
+  const failedAlone = (
+    <Suspense fallback={<FailedReads unread={partial} notRead={notRead} />}>
+      <FailedReadsAlone cow={cow} unread={partial} notRead={notRead} />
+    </Suspense>
+  );
   // The liquidity positions (W9), below the protocol sections: drawn, like the trades, with
   // neither Kind nor Status chosen.
   const liquiditySection = (named: boolean) =>
@@ -807,7 +823,7 @@ export function WalletView({
                         </p>
                       )
                     ) : (
-                      <LiquidityBoundary fallback={<FailedReads unread={partial} notRead={notRead} />}>
+                      <LiquidityBoundary fallback={failedAlone}>
                         {finds ? (
                           <Suspense fallback={partial.length > 0 && <FailedReads unread={partial} notRead={notRead} />}>
                             <Found
@@ -819,7 +835,7 @@ export function WalletView({
                             />
                           </Suspense>
                         ) : (
-                          <FailedReads unread={partial} notRead={notRead} />
+                          failedAlone
                         )}
                       </LiquidityBoundary>
                     )}

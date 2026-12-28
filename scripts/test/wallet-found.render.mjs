@@ -69,6 +69,7 @@ process.stdout.write(
     failed: await page("read-failed"),
     listingWaits: await page("trades", listingFailed, { liquidity: new Promise(() => {}) }, true),
     listingAlone: await page("trades", (s) => ({ ...listingFailed(s), liquidity: null })),
+    tradesAlone: await page("trades", (s) => ({ ...s, cow: null, cowFailed: true, liquidity: null })),
     nothing: await page("trades", (s) => ({ ...s, cow: null })),
   }),
 );
