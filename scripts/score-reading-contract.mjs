@@ -150,7 +150,8 @@ function readMain() {
     blockTexts.push({
       text: t,
       inCard: !!b.closest("[data-position-card-shell]"),
-      inEventRow: !!b.closest("[data-event-number], [data-group-frame], [data-spine-row]"),
+      // A row carries `data-event-id` in every layout; its number draws in none beside a pane.
+      inEventRow: !!b.closest("[data-event-id], [data-group-frame]"),
     });
   }
 

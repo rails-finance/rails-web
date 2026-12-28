@@ -34,6 +34,7 @@ import { countLineText, parseCountLine, NAMES_THE_CAP } from "../lib/timeline-dr
 import { enGb } from "./lib/date.mjs";
 import { closeAxis, openAxis } from "./lib/timeline-pills.mjs";
 import { drawsPane, paneEndNumbers } from "./lib/event-pane.mjs";
+import { rowCensus } from "./lib/row-numbers.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
 const WALLET = (process.env.WALLET ?? "0xee7ca610d896c53ffe716b801c05748efd902954").toLowerCase();
@@ -259,8 +260,10 @@ async function main() {
     // numbers.
     // Beside a pane a row draws no number: the pane states the selected row's,
     // so the first and the last row drawn are selected and read.
-    const pane = drawsPane(PAGE_PATH);
-    await page.waitForSelector(pane ? "[data-pane-card]" : "[data-event-number]", { timeout: 30_000 }).catch(() => {});
+    // Read off the rows once drawn, as well as the address, so a page that
+    // gains a pane before `drawsPane` lists it still reads its ends.
+    const pane = (await rowCensus(page)).paneRows > 0 || drawsPane(PAGE_PATH);
+    if (!pane) await page.waitForSelector("[data-event-number]", { timeout: 30_000 }).catch(() => {});
     const badges = await page.evaluate(() => [
       ...[...document.querySelectorAll("[data-event-number]")].map((el) =>
         Number(el.getAttribute("data-event-number")),

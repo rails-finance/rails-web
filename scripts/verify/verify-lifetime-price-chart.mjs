@@ -148,6 +148,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 import { answerFrom, isBlockRead, keepAnswers } from "./lib/saved-block-reads.mjs";
 import {
   drawsPane,
@@ -2708,9 +2709,14 @@ async function checkChangeRows(page, tag, pg, width) {
       .join(" ")
       .slice(0, 200),
   );
+  // "No event number" is read only where the page's event rows draw theirs:
+  // beside a pane no row does (scripts/verify/lib/row-numbers.mjs).
+  const numbers = numberAbsence(await rowCensus(page));
   check(
-    `${tag}: each row wears the governance badge and no event number`,
-    st.rows.every((r) => r.badge === "governance" && !r.numbered),
+    numbers.readable
+      ? `${tag}: each row wears the governance badge and no event number`
+      : `${tag}: each row wears the governance badge (no event number not read: ${numbers.why})`,
+    st.rows.every((r) => r.badge === "governance" && (!numbers.readable || !r.numbered)),
     JSON.stringify(st.rows.slice(0, 2)),
   );
   // Open the row holding the fixture's change (else the newest) and read its lines.

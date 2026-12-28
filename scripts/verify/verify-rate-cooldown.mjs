@@ -24,6 +24,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 
 const COOLDOWN = 7 * 86_400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -136,7 +137,8 @@ for (const s of list) {
   if (s.want === "none") assert(!exp, "the idle Trove's timeline holds no running cooldown");
   const page = await context.newPage();
   await page.goto(BASE + s.path, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("[data-market-notes], [data-event-number], [data-event-id]", { timeout: 60_000 });
+  // The rows first, so an absence below is read on a drawn timeline.
+  await page.waitForSelector("[data-event-id]", { timeout: 60_000 });
   const row = page.locator('[data-note-item="rate-cooldown"]');
   if (!exp) {
     outside++;
@@ -170,7 +172,11 @@ for (const s of list) {
   const left = (await row.locator("[data-rate-cooldown-left]").innerText()).trim();
   assert(/^(\d+d( \d+h)?|\d+h( \d+m)?|\d+m|under 1m)$/.test(left), `time left "${left}"`);
   assert((await row.locator("[data-spine-cooldown-glyph]").count()) === 1, "the hourglass node");
-  assert((await row.locator("[data-event-number]").count()) === 0, "no event number");
+  // Read only where the page's event rows draw their numbers: beside a pane
+  // no row does (scripts/verify/lib/row-numbers.mjs).
+  const numbers = numberAbsence(await rowCensus(page));
+  if (numbers.readable) assert((await row.locator("[data-event-number]").count()) === 0, "no event number");
+  else console.log(`    not read: no event number — ${numbers.why}`);
   const notesRoot = page.locator("[data-market-notes]");
   const notes = (await notesRoot.count()) ? await notesRoot.first().getAttribute("data-market-notes") : null;
   assert(notes == null || notes === "0", `left out of the notes count (data-market-notes=${notes})`);
