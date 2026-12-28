@@ -16,7 +16,8 @@ const ROOT = pathToFileURL(REPO + "/").href;
 const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
 const { nearSharePrices, vaultFlowTimeline, vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
 const { buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
-const { sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
+const { priceAt } = await import(ROOT + "lib/shared/price-series.ts");
+const { heldAloneWords, sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
 const { VAULT_HOLDER_FIXTURES, vaultHolderFixturePath } = await import(ROOT + "lib/vaults/holder-fixture.ts");
 const load = (name) =>
   JSON.parse(fs.readFileSync(path.join(REPO, "scripts/fixtures/vault-holder", `${name}.json`), "utf8"));
@@ -317,4 +318,53 @@ test("the page's Explanation counts the transfers whose share price was not read
     /The share price was not read for 1 transfer, which takes the nearest one read within 7 days\. 1 transfer has no share price read within 7 days and is left out\./,
   );
   assert.ok(!/was not read for/.test(said.open.explanation));
+});
+
+test("a day takes the nearest share price read within 7 days, and at 8 the holding has a gap", () => {
+  const D = 86_400;
+  const row = (i, day, delta, after) => ({
+    id: `0x${i}:0`,
+    txHash: `0x${i}`,
+    blockNumber: 1000 + i,
+    timestamp: day * D + 60,
+    logIndex: 0,
+    kind: "deposit",
+    counterparty: null,
+    sharesDelta: delta,
+    balanceAfter: after,
+    assets: String(Number(delta) * 1_000_000 * i),
+    sharePriceAtBlock: String(1_000_000 * i),
+  });
+  const t = vaultFlowTimeline([row(2, 116, "50", "150"), row(1, 100, "100", "100")], {
+    assetSymbol: "USDC",
+    shareSymbol: "vUSDC",
+    shareDecimals: 0,
+    assetDecimals: 6,
+    blockNumber: 9000,
+    blockTimestamp: 120 * D,
+    sharesRaw: "150",
+    claimRaw: "300000000",
+    vaultAddress: "0xv",
+    chainId: 1,
+    sharePriceNow: 2,
+  });
+  const m = buildFlowModel(t);
+  const g = 10 ** t.unit.scale;
+  const held = (day) => {
+    const at = sideSumRows(stateAt(m, day - 100).collateral, t.unit).total;
+    return at.none ?? Math.round(at.dollars / g);
+  };
+  // 107 is 7 days after the first price, 109 is 7 before the second, 108 is 8 from both.
+  assert.deepEqual([held(100), held(107), held(109), held(116)], [100, 100, 200, 300]);
+  assert.equal(held(108), "No USDC figure: vUSDC has no price within 7 days.");
+  assert.deepEqual(
+    m.heldAt[8].map((h) => [h.symbol, h.amount, h.unpriced]),
+    [["vUSDC", 100, true]],
+  );
+  assert.equal(heldAloneWords(stateAt(m, 8).collateral.bar[0]), "100.00 held, no price within 7 days");
+  assert.equal(heldAloneWords(stateAt(m, 7).collateral.bar[0]), null);
+  // The share price's line has the same gap.
+  const share = t.shareLine.series;
+  assert.equal(priceAt(share, 108), null);
+  assert.deepEqual([priceAt(share, 107).point[1], priceAt(share, 109).point[1]], [1, 2]);
 });

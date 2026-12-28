@@ -138,7 +138,7 @@ import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
-import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
+import { heldAloneWords, listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
 import { noteMoment } from "@/lib/shared/note-moment";
 import {
   barMost,
@@ -1396,6 +1396,8 @@ export function CombinedFlows({
   const priceOnlyHelp = over ? readAloneHelp(priceHelp) : priceHelp;
   const aloneHelp = lifetimeFlowsStackContent({ events: marks, charts: { value: false, price: priceBrief } });
 
+  const heldAlone = hasDebt ? null : heldAloneWords(readHead.collateral.bar[0]);
+
   const barsBlock = (
     <div className="relative" data-flow-combined-bars={outside ? "outside" : "inside"} data-anatomy="F3">
       {!split && oldPrice}
@@ -1445,6 +1447,16 @@ export function CombinedFlows({
           data-anatomy="F3.4"
         >
           {noClose}
+        </p>
+      )}
+      {/* On one bar: over two it would cover the other. */}
+      {heldAlone && !noClose && !outside && (
+        <p
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm dark:border-rb-700"
+          data-flow-held-alone=""
+          data-anatomy="F3.5"
+        >
+          {heldAlone}
         </p>
       )}
     </div>
