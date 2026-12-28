@@ -28,7 +28,8 @@ export const drawnBullets = (body, teaser = null) =>
 /** Whether a drawn card names all a copied title does; the card spaces its parts by layout. */
 export const headSays = (card, title) => {
   const bare = (s) => s.replace(/\s/g, "");
-  return bare(drawnText(card)).includes(bare(title));
+  const drawn = bare(drawnText(card));
+  return title.split(" · ").every((part) => drawn.includes(bare(part)));
 };
 
 /** The event with other data. */

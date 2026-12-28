@@ -18,6 +18,16 @@ import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
 import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesDollars,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import { compoundV2HasSeizeShare } from "@/lib/compound-v2/asset-catalog";
 import {
   markdownFirstTimestamp,
@@ -41,6 +51,8 @@ export interface CompoundV2PositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
 
 /** Oracle USD for one leg; null when this market isn't priced. */
@@ -58,14 +70,18 @@ function tokenWithUsd(view: CompoundV2PositionView, market: string, amount: numb
 }
 
 export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArgs): string {
-  const { wallet, view, chain, events, generatedAt } = args;
+  const { wallet, view, chain, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const live = chain && !chain.chainStale ? chain : null;
   const lines: string[] = [];
 
   lines.push(`# Compound V2 (Ethereum) position`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `Balances are the replayed cToken events upgraded to the contracts' live reads where taken ` +
       `(supply = exact cTokens × exchangeRateStored, debt = borrowBalanceStored), ` +
       `USD is Compound's own oracle (getUnderlyingPrice — three markets carry a stored constant with no feed), ` +
@@ -74,8 +90,12 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
   );
   lines.push("");
   lines.push(`- **Wallet:** ${wallet}`);
-  lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  if (view.liquidationCount > 0) {
+  // A drawn overview states the outcome, which is the last life's.
+  const status = drawn && view.status !== "open" ? "closed" : view.status;
+  lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
+  if (drawn) {
+    if (view.liquidationCount > 1) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  } else if (view.liquidationCount > 0) {
     lines.push(
       `- **Liquidations:** ${view.liquidationCount}` +
         (view.status === "open"
@@ -85,7 +105,10 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
   }
   lines.push("");
 
-  if (view.status !== "open") {
+  if (drawn) lines.push(...exportPageOverview(drawn));
+  if (drawn && view.status !== "open") {
+    lines.push(...peaksNotDrawn(drawn, view.peakSupplies, view.peakBorrows));
+  } else if (view.status !== "open") {
     // Unwound: the headline is what each market held at its height (chain-state
     // token amounts only — the oracle prices the PRESENT, not history).
     for (const p of view.peakSupplies) {
@@ -109,13 +132,16 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
         const amount = r.current ?? r.principal;
         const basis =
           r.current != null
-            ? "cTokens × exchangeRateStored, incl. accrued interest"
-            : "replayed deposit principal, ex-interest";
+            ? // The page's copy says this once, in its head.
+              drawn
+              ? ""
+              : " (cTokens × exchangeRateStored, incl. accrued interest)"
+            : " (replayed deposit principal, ex-interest)";
         const m = live?.markets.find((x) => x.market === r.market);
         const entered = m?.entered;
         const disabled = m?.collateralDisabled;
         lines.push(
-          `- **${r.symbol} (${r.cSymbol}):** ${tokenWithUsd(view, r.market, amount, r.symbol)} (${basis})` +
+          `- **${r.symbol} (${r.cSymbol}):** ${tokenWithUsd(view, r.market, amount, r.symbol)}${basis}` +
             (entered === false
               ? " — NOT entered as collateral: backs no borrowing"
               : disabled === true
@@ -136,9 +162,11 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
           continue;
         }
         const basis = r.live
-          ? "live borrowBalanceStored, interest included"
-          : "emitted accountBorrows at the last borrow/repay/liquidation event; interest since then not included";
-        lines.push(`- **${r.symbol} (${r.cSymbol}):** ${tokenWithUsd(view, r.market, r.amount, r.symbol)} (${basis})`);
+          ? drawn
+            ? ""
+            : " (live borrowBalanceStored, interest included)"
+          : " (emitted accountBorrows at the last borrow/repay/liquidation event; interest since then not included)";
+        lines.push(`- **${r.symbol} (${r.cSymbol}):** ${tokenWithUsd(view, r.market, r.amount, r.symbol)}${basis}`);
       }
       lines.push("");
     }
@@ -148,18 +176,21 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
     if (live) {
       lines.push(`## Live risk (at block ${live.blockNumber})`);
       lines.push("");
-      lines.push(
-        `- **Account liquidity (the Comptroller's getAccountLiquidity):** ` +
-          (live.shortfallUsd > 0
-            ? `shortfall ${usd(live.shortfallUsd)} — the account is liquidatable now`
-            : `${usd(live.liquidityUsd)}, the room left to borrow`),
-      );
-      if (live.collateralCapacityUsd == null || live.debtValueUsd == null) {
+      if (!drawn || !statesDollars(drawn, "Account liquidity"))
+        lines.push(
+          `- **Account liquidity (the Comptroller's getAccountLiquidity):** ` +
+            (live.shortfallUsd > 0
+              ? `shortfall ${usd(live.shortfallUsd)} — the account is liquidatable now`
+              : `${usd(live.liquidityUsd)}, the room left to borrow`),
+        );
+      if (drawn) {
+        if (live.collateralCapacityUsd != null) lines.push(`- **Capacity line:** ${usd(live.collateralCapacityUsd)}`);
+      } else if (live.collateralCapacityUsd == null || live.debtValueUsd == null) {
         lines.push(
           `- **Liquidation line used:** — (a balance, debt, exchange rate, price or collateral factor it needs was not read)`,
         );
       }
-      if (live.healthReplica != null) {
+      if (!drawn && live.healthReplica != null) {
         lines.push(
           `- **Liquidation line used:** ${num((1 / live.healthReplica) * 100, 1)}% (debt ÷ CF-weighted capacity — Rails's name for a ratio Compound's docs do not state; client arithmetic mirroring the Comptroller's walk, NOT a contract figure; the account liquidity above is the authoritative judgement. 100% is the shortfall line — one collateral factor, so the borrow limit IS the liquidation line)`,
         );
@@ -203,11 +234,15 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
   lines.push(`- **Transactions:** ${view.txCount}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
   const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { suffix: ", all markets" });
   out.push(heading);
@@ -240,7 +275,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const supplied = d.supplyAfter != null ? amt(parseFloat(d.supplyAfter)) : "—";
     const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${cAfter} | ${debtAfter} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${cAfter} | ${debtAfter} |${txTail(e)}`,
     );
   });
   out.push("");

@@ -106,15 +106,7 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
 
   if (drawn) lines.push(...exportPageOverview(drawn));
   if (drawn && view.status !== "open") {
-    lines.push(
-      ...peaksNotDrawn(drawn, [
-        ...view.peakSupplies.map((p) => ({
-          what: `Peak supplied (${p.symbol})`,
-          figure: `${amt(p.amount)} ${p.symbol}`,
-        })),
-        ...view.peakBorrows.map((p) => ({ what: `Peak debt (${p.symbol})`, figure: `${amt(p.amount)} ${p.symbol}` })),
-      ]),
-    );
+    lines.push(...peaksNotDrawn(drawn, view.peakSupplies, view.peakBorrows));
   } else if (view.status !== "open") {
     // Unwound: the headline is what each market held at its height (chain-state
     // token amounts only — the oracle prices the PRESENT, not history).

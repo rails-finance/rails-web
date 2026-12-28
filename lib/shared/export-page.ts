@@ -12,6 +12,7 @@ import {
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -60,6 +61,14 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   };
 }
 
+/** The events a page of groups holds outside them, oldest first, each at its
+ *  place in the whole history: what its copy lists, whatever stretch or filter
+ *  its timeline stands on. */
+export function heldTimeline(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): HeldTimeline {
+  const at = history?.numbers ?? new Map(events.map((e, i) => [e.id, i + 1]));
+  return { sortedEvents: events, eventNumberOf: (e) => at.get(e.id) ?? 0 };
+}
+
 /** The page draws its overview, which then states the position. */
 export const drawsOverview = (page: ExportPage | undefined): page is ExportPage =>
   page != null && page.overview.length > 0;
@@ -71,7 +80,11 @@ export function exportPageHead(
 ): { of: string; events: string } {
   if (!page) return { of: "", events: "" };
   const listed = Math.min(page.rows.length, MARKDOWN_EVENT_ROWS);
-  const said = sentencesNote(page.told.length, listed, markdownTotalEvents(page.rows, history));
+  const total = markdownTotalEvents(page.rows, history);
+  // A group's events are not among them, and can be newer.
+  const newest = page.told[0]?.n + page.told.length - 1 === total;
+  const among = history?.folderMembers && !newest ? " outside collapsed groups" : "";
+  const said = sentencesNote(page.told.length, listed, total, true, among);
   return { of: `of [this Rails page](${page.url}) `, events: said ? `${said} ` : "" };
 }
 
@@ -92,10 +105,30 @@ export const exportPageOverview = (page: ExportPage): string[] => [
 export const exportPageEvents = (page: ExportPage | undefined): string[] =>
   page ? [...sentencesMarkdown(page.told), ...notesMarkdown(page.notes, TERM_NOTES)] : [];
 
+export interface Peak {
+  symbol: string;
+  amount: number;
+}
+
 /** A closed position's largest balances over its whole history that the
  *  overview, whose peaks are the last life's, does not state. */
-export function peaksNotDrawn(page: ExportPage, peaks: readonly { what: string; figure: string }[]): string[] {
-  const left = peaks.filter((p) => !page.overview.some((line) => line.includes(` ${p.figure}`)));
-  if (left.length === 0) return [];
-  return ["## Largest balances over the whole history", "", ...left.map((p) => `- **${p.what}:** ${p.figure}`), ""];
+export function peaksNotDrawn(page: ExportPage, supplies: readonly Peak[], borrows: readonly Peak[]): string[] {
+  const stated = page.overview.flatMap((line) =>
+    [...line.matchAll(/([\d,]+(?:\.\d+)?) (\S+?)(?=[\s,;.]|$)/g)].map(([, n, symbol]) => ({
+      symbol,
+      amount: Number(n.replace(/,/g, "")),
+    })),
+  );
+  const left = (peaks: readonly Peak[], what: string) =>
+    peaks
+      .filter(
+        (p) => !stated.some((s) => s.symbol === p.symbol && Math.abs(s.amount - p.amount) <= Math.abs(p.amount) * 1e-6),
+      )
+      .map((p) => `- **${what} (${p.symbol}):** ${amt(p.amount)} ${p.symbol}`);
+  const lines = [...left(supplies, "Peak supplied"), ...left(borrows, "Peak debt")];
+  return lines.length ? ["## Largest balances over the whole history", "", ...lines, ""] : [];
 }
+
+/** The overview states a dollar figure under this label. */
+export const statesDollars = (page: ExportPage, label: string): boolean =>
+  page.overview.some((line) => line.startsWith(`- **${label}:** `) && /^[−-]?\$\d/.test(line.slice(label.length + 8)));
