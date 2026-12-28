@@ -25,7 +25,7 @@ import { useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-deb
 import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-price-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
-import { centsOf } from "@/lib/shared/shown-usd";
+import { heldTotal } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import {
   addDecimal,
@@ -250,7 +250,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
     // leaves the group's row with no dollar figure ("—"), never a partial sum.
     const usdKnown = rs.every((r) => r.usd?.cents != null);
     const usdSome = rs.some((r) => r.usd != null);
-    if (usdKnown) for (const r of rs) usd = centsOf(usd + (r.usd!.cents as number));
+    if (usdKnown) usd = heldTotal(rs.map((r) => r.usd!.cents as number));
     out.push({
       key: `group-${symbol || "row"}${move ? `-${move}-${wentOut ? "out" : "in"}` : ""}`,
       label,
@@ -291,7 +291,7 @@ function sumFigure(
     return sum && { ...sum, ...about, info: sumProv(what, over, sum.approx != null) };
   }
   if (present.some((f) => f!.cents == null)) return noGroupFigure(what);
-  const total = present.reduce((a, f) => centsOf(a + (f!.cents as number)), 0);
+  const total = heldTotal(present.map((f) => f!.cents as number));
   const text = sheetUsd(total, total > 0 && present.some((f) => String(f!.text).startsWith("+")));
   return { text, ...about, cents: total };
 }

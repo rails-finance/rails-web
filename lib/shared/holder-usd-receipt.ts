@@ -106,7 +106,7 @@ export function holderUsdReceipt(opts: {
   const dust = digits == null && unrounded > 0 && products.every((p) => p === 0);
   const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : dust ? unrounded : cents(total);
   const many = legs.length > 1;
-  const shownNote = opts.shownAs && `${digits != null ? "" : "to the cent, "}shown as ${opts.shownAs(usd)}`;
+  const shownNote = opts.shownAs && `${digits != null || dust ? "" : "to the cent, "}shown as ${opts.shownAs(usd)}`;
   const inputs: ProvInput[] = legs.flatMap((l, i) => {
     const rows: ProvInput[] = [
       ...(l.before ?? []),

@@ -34,6 +34,11 @@ export const shownUsd = (amount: number, price: number): number => cents(shownAm
  *  product before rounding where that comes to $0.00 for an amount above zero,
  *  so the figure prints as "< $0.01". */
 export const heldUsd = (amount: number, price: number): number => shownUsd(amount, price) || amount * price;
+/** Several held figures as one: the sum of their cents, or of the figures
+ *  themselves where every one is under half a cent, as their receipt adds them. */
+export const heldTotal = (values: number[]): number =>
+  cents(values.reduce((s, v) => s + cents(v), 0)) ||
+  (values.every((v) => v >= 0) ? values.reduce((s, v) => s + v, 0) : 0);
 /** The same product in a numeraire other than the dollar (a Compound V2
  *  liquidation in the oracle's ETH years), to six decimal places. */
 export const shownEth = (amount: number, price: number): number =>
