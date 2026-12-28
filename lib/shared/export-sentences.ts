@@ -6,6 +6,17 @@ import { fmtUtc } from "@/lib/shared/position-markdown";
 /** The newest events that carry their sentences; the table lists more. */
 export const EXPORT_SENTENCE_EVENTS = 20;
 
+/** The bytes a copy stays under. */
+const EXPORT_BYTES = 40_000;
+
+/** The copy `build` writes with a table of `most` rows, or of fewer of the newest where long sentences leave no room for all. */
+export function fitRows(most: number, build: (most: number) => string): string {
+  let md = build(most);
+  for (let n = most - 10; n >= EXPORT_SENTENCE_EVENTS && new TextEncoder().encode(md).length >= EXPORT_BYTES; n -= 10)
+    md = build(n);
+  return md;
+}
+
 export interface ExportedEvent {
   /** The timeline's number; null for a row it draws without one. */
   n: number | null;

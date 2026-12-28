@@ -5,6 +5,7 @@
 
 import {
   EXPORT_SENTENCE_EVENTS,
+  fitRows,
   notesMarkdown,
   sentencesMarkdown,
   sentencesNote,
@@ -108,16 +109,9 @@ export function heldTimeline(events: BaseActivityEvent[], history: MarkdownHisto
   return { sortedEvents: events, eventNumberOf: (e) => at.get(e.id) ?? 0 };
 }
 
-/** The bytes a copy stays under. */
-const EXPORT_BYTES = 40_000;
-
-/** The copy `build` writes, its table listing fewer of the newest rows where long sentences leave no room for all. */
+/** The copy `build` writes, its table fitted (`fitRows`). */
 export function fitExportPage(page: ExportPage, build: (page: ExportPage) => string): string {
-  const bytes = (md: string) => new TextEncoder().encode(md).length;
-  let md = build(page);
-  for (let most = page.most - 10; most >= EXPORT_SENTENCE_EVENTS && bytes(md) >= EXPORT_BYTES; most -= 10)
-    md = build({ ...page, most });
-  return md;
+  return fitRows(page.most, (most) => build({ ...page, most }));
 }
 
 /** The page draws its overview, which then states the position. */

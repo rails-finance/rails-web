@@ -11,7 +11,13 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
-import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
+import {
+  fitRows,
+  notesMarkdown,
+  sentencesMarkdown,
+  sentencesNote,
+  type ExportedEvent,
+} from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import { movedByEvent, type MovedAmount } from "@/lib/shared/moved-amount";
 import { NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
@@ -134,14 +140,14 @@ function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput
   };
 }
 
-function markdown(p: PositionExportsInput): string {
+function markdown(p: PositionExportsInput, most: number): string {
   const { tl, adds } = p;
   const moved = p.listed ?? p.moved ?? movedByEvent;
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
   const chain = Object.values(CHAINS).find((c) => c.slug === pathname.split("/")[1]);
-  const rows = held.slice(-MARKDOWN_EVENT_ROWS);
+  const rows = held.slice(-most);
   const cut = cutSentence(p);
   const total = `${tl.olderCountIsFloor ? "at least " : ""}${n(tl.olderCount + held.length)}`;
   const listed = n(rows.length);
@@ -195,7 +201,7 @@ function markdown(p: PositionExportsInput): string {
     out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
-        `| ${tl.eventNumberOf(e)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
+        `| ${tl.eventNumberOf(e) || "—"} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
           `${cell(amounts(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
       );
     out.push("");
@@ -231,7 +237,7 @@ export function positionExports(p: PositionExportsInput): PositionExports {
   const scopeNote = [cutSentence(p), whole && CSV_WHOLE, p.historyNotRead].filter(Boolean).join(" ");
   let got: WholeHistory | null = null;
   return {
-    buildMarkdown: () => markdown(p),
+    buildMarkdown: () => fitRows(MARKDOWN_EVENT_ROWS, (most) => markdown(p, most)),
     buildCsv: () => csv(got ? { ...p, ...wholeList(got.events), moved: got.moved ?? p.moved } : p),
     ...(whole
       ? {

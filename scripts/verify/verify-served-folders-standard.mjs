@@ -17,7 +17,7 @@
 //   S2  the default page: zero `/timeline/folder` reads through load and
 //       settle, and no folder drawn open
 //       Beside a pane every folder is one row there, with no pill and no event
-//   S3  opening one folder by click makes exactly one folder read and draws
+//   S3  opening one folder by click makes one folder read and draws
 //       that folder's members: every one up to GROUP_MEMBER_BATCH (50), and of
 //       a larger folder the ones near the window, at most twice as many, with
 //       the frame stating the whole count in `data-group-members`.
@@ -403,7 +403,7 @@ async function runOpened(id, { ctx, page, reads, errors }) {
     : NaN;
   const clickReads = reads.length - before;
   check(
-    id("S3 opening one folder makes exactly one folder read and draws the members near the window"),
+    id("S3 opening one folder makes one folder read and draws the members near the window"),
     before === 0 &&
       expanded &&
       clickReads === 1 &&
