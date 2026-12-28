@@ -323,7 +323,7 @@ function spPoolGlance(p: SpDepositFirstViewProps, w: ReturnType<typeof spFirstVi
     };
   const S = dep.stable.symbol;
   const info = spPoolShareProv(row.collateral_type, exactUnits(live.now), exactUnits(pool.totalRaw), pool.block, dep);
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : glanceSharePct(share);
+  const part = glanceSharePct(share);
   const total = `${formatCompact(units(pool.totalRaw))} ${S}`;
   return {
     label: w.glance,
