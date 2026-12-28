@@ -43,6 +43,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
         whyGiven={facts.estimated || facts.unread != null}
         lifetimeMarked={!carried}
       />
+      {facts.estimated && !facts.unread && TODAY_ESTIMATED}
       {facts.unread && (
         <ExplainBullet>
           {facts.unread === "all" ? "Today's balances were not read" : "Not all of today's balances were read"}, so what

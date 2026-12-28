@@ -350,6 +350,7 @@ export default function MoonwellPositionView({
   return (
     <UnseenDebtProvider debts={cardView ? unlistedOf(cardView, live, history) : []}>
       <MoonwellPositionPage
+        liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}
         overview={

@@ -97,22 +97,33 @@ test("Aave V3: each side's sum ends in its price move, and a term is marked once
 });
 
 test(
-  "text of sixty words or fewer stands open with no More; longer text keeps it, as the text changes",
+  "text of sixty words or fewer stands open with no More, longer text has it: chosen once the read is in, and kept",
   { skip },
   async () => {
     const { page } = await open({ width: 1280, height: 800 });
     const pane = page.locator("#standing [data-more-pane]");
     const more = page.locator("#standing [data-more-toggle]");
     const words = (n) => page.evaluate((n) => window.words(n), n);
+    const reading = (on) => page.evaluate((on) => window.reading(on), on);
+    const waits = page.locator("#standing [data-more-wait]");
+    const seen = async () => ({ open: await pane.isVisible(), more: await more.count(), waits: await waits.count() });
+    await waits.waitFor();
+    assert.deepEqual(await seen(), { open: false, more: 0, waits: 1 });
+    await reading(false);
     await page.locator('#standing [data-more-pane="shown"]').waitFor();
-    assert.equal(await pane.isVisible(), true);
-    assert.equal(await more.count(), 0);
+    assert.deepEqual(await seen(), { open: true, more: 0, waits: 0 });
     await words(61);
+    await pane.getByText(Array(61).fill("word").join(" "), { exact: true }).waitFor();
+    assert.deepEqual(await seen(), { open: true, more: 0, waits: 0 });
+    await reading(true);
+    await waits.waitFor();
+    await reading(false);
     await more.waitFor();
-    assert.equal(await pane.isVisible(), false);
     await words(60);
-    await more.waitFor({ state: "detached" });
-    assert.equal(await pane.isVisible(), true);
+    await page.waitForFunction(
+      () => document.querySelector("#standing [data-more-pane]").textContent.split(" ").length === 60,
+    );
+    assert.deepEqual(await seen(), { open: false, more: 1, waits: 0 });
   },
 );
 

@@ -196,7 +196,7 @@ test("Liquity V1's gas line reads right for one transaction and for several", ()
 test("Compound V2 keeps the reason of the rows it did ask about", () => {
   const facts = { priced: 5, nearest: 10, nearestWhy: "stored", ethEra: 0, sums: {}, fixed: [], between: "store" };
   const say = (notAsked) => text(CompoundV2FlowsNote({ facts: { ...facts, notAsked } }));
-  assert.match(say(0), /^•?\s*10 events with no price recorded at their blocks take the nearest price in time/);
+  assert.match(say(0), /^•?\s*10 events with no price recorded at their blocks take the nearest price on their market/);
   assert.match(say(3), /with no price recorded or asked for at their blocks .* 3 of those 10 events/);
   assert.match(say(10), /10 events not priced at their blocks .* any of those 10 events/);
 });

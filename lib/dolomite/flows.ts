@@ -461,7 +461,7 @@ function pricesFor(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): RowPrice[] 
     return {
       price: read.usd,
       basis: read.from === "live" ? "latest" : read.from === "store" && read.day < day ? "carried" : "nearest",
-      ...(read.from === "store" ? { priceDay: read.day } : {}),
+      priceDay: read.day,
       ...(read.block != null ? { priceBlock: read.block } : {}),
     };
   });
@@ -1040,8 +1040,14 @@ export function dolomiteEventStates(
       rec.set(r.ev.market, { symbol: r.ev.symbol, bal: r.ev.after, ts: r.ev.ts });
       if (r.basis === "none")
         noPrice.set(r.ev.market, r.farDay != null ? { far: `from ${dayWords(r.farDay)}` } : "unread");
-      if (r.price > 0 && r.basis !== "nearest" && r.basis !== "latest" && r.basis !== "none")
-        lastPrice.set(r.ev.market, { usd: r.price, day: Math.floor(r.ev.ts / DAY_S), r });
+      // Dated by its own day, so a balance stands on the price its event took
+      // until a newer one is read.
+      if (r.price > 0 && r.basis !== "none")
+        lastPrice.set(r.ev.market, {
+          usd: r.price,
+          day: r.priceDay ?? Math.floor(r.ev.ts / DAY_S),
+          r,
+        });
     }
     const ts = replayed[j].ev.ts;
     const day = Math.floor(ts / DAY_S);

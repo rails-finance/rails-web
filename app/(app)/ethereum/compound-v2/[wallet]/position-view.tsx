@@ -524,6 +524,7 @@ export default function CompoundV2PositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <CompoundV2PositionPage
+        liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}
         overview={

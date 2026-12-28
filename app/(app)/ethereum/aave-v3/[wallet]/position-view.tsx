@@ -750,6 +750,7 @@ export default function AaveV3PositionDetail({
     <V3PoolProvider pool={poolIdentity}>
       <UnseenDebtProvider debts={unlisted}>
         <AaveV3PositionPage
+          liveOut={!chainSettled}
           wallet={wallet}
           market={market}
           heading={topRow}

@@ -35,8 +35,9 @@ const tower = {
 function Standing() {
   const [at, setAt] = useState<HTMLElement | null>(null);
   const [n, setN] = useState(60);
+  const [reading, setReading] = useState(true);
   const [openTab, setOpenTab] = useState<string | null>(null);
-  useEffect(() => void Object.assign(window, { words: setN }), []);
+  useEffect(() => void Object.assign(window, { words: setN, reading: setReading }), []);
   const content = h("p", null, Array(n).fill("word").join(" "));
   return h(
     "div",
@@ -48,7 +49,7 @@ function Standing() {
       onOpenTabChange: setOpenTab,
       keepMounted: true,
       moreAt: at,
-      standsShort: true,
+      standsShort: reading ? "wait" : true,
     }),
   );
 }

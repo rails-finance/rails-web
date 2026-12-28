@@ -363,6 +363,7 @@ export default function DolomitePositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <DolomitePositionPage
+        liveOut={!chainSettled}
         owner={owner}
         accountNumber={accountNumber}
         heading={topRow}
