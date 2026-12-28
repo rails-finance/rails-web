@@ -62,7 +62,7 @@ if (inPart("fixtures")) {
     const settled = signedAmount(f.life.psmAtSettle, s.stable);
     check(
       `1. ${name}: the bullet states each share at the price it settled at (${f.life.psmAtSettle.toFixed(4)})`,
-      text.includes(`PSM shares: ${settled} to equity at the settling feeds`),
+      text.includes(`Priced at each event, the market’s trades changed its equity by ${settled}`),
       text || "no bullet",
     );
     const today = s.chain ? signedAmount(f.psmNow, s.stable) : null;
@@ -70,7 +70,7 @@ if (inPart("fixtures")) {
       today
         ? `2. ${name}: and the summed legs at the latest block's price (${f.psmNow.toFixed(4)})`
         : `2. ${name}: with no live read it states no figure at the latest block's price`,
-      today ? text.includes(`, ${today} at the latest block’s feed price`) : text !== "" && !/latest block/.test(text),
+      today ? text.includes(`, and at the price now by ${today}`) : text !== "" && !/price now/.test(text),
       text || "no bullet",
     );
     check(

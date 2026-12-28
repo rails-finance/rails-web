@@ -121,8 +121,8 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
     [replay, timeline, p.stable],
   );
   const facts = useMemo(
-    () => (replay && ok && storeSettled ? polarisFlowFacts(replay, live, daily) : null),
-    [replay, ok, live, storeSettled, daily],
+    () => (replay && ok && storeSettled ? polarisFlowFacts(replay, live, daily, p.open) : null),
+    [replay, ok, live, storeSettled, daily, p.open],
   );
   const read: FlowsRead =
     rows == null || now == null || !p.chainSettled || !storeSettled

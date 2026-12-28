@@ -55,6 +55,11 @@ const { alchemixFlowBuckets, alchemixFlowEvents, alchemixFlowFacts, alchemixFlow
 const { LLAMALEND_SIDES, LlamalendFlowsNote } = await get("components/protocol/llamalend/llamalend-flows-note.tsx");
 const { llamalendFlowBuckets, llamalendFlowEvents, llamalendFlowFacts, llamalendFlowReplay } =
   await get("lib/llamalend/flows.ts");
+const { POLARIS_SIDES, PolarisFlowsNote } = await get("components/protocol/polaris/polaris-flows-note.tsx");
+const { polarisFlowBuckets, polarisFlowFacts, polarisFlowLive, polarisFlowRows, replayPolaris, PL_COLL_KEYS, PF } =
+  await get("lib/polaris/flows.ts");
+const { buildPolarisTimeline } = await get("lib/sources/api/polaris-timeline.ts");
+const { POLARIS_2026_08 } = await get("lib/polaris/deployments.ts");
 const { pendleExplanation } = await get("components/protocol/pendle/pendle-flows-explanation.tsx");
 const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
 const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
@@ -231,6 +236,7 @@ const TOKEN_FAMILIES = {
   Maple: [{ supply: MAPLE_SIDE }, mapleFlowBuckets()],
   Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
   "Alchemix V3": [ALCHEMIX_SIDES, alchemixFlowBuckets()],
+  Polaris: [POLARIS_SIDES, polarisFlowBuckets(new Set(Object.values(PF)))],
   // What leaves the bands is a line of the collateral's in the other token.
   LlamaLend: [
     {
@@ -753,4 +759,36 @@ test("Alchemix V3's Learn more states the market's redemption fee and the block 
   assert.match(fee(1, "eth-alusd"), /fee is 0\.25% of the shares a redemption takes, .* at block 26,405,306 on 13 Nov/);
   assert.match(fee(8453, "base-alusdb"), /charges no redemption fee now, .* at block 56,868,319/);
   assert.match(fee(1, "unknown"), /redemption fee was not read\.$/);
+});
+
+/** A Polaris sample's text. */
+function polarisText(name, { daily = null } = {}) {
+  const j = JSON.parse(
+    readFileSync(new URL(`../fixtures/polaris-position-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const { events } = buildPolarisTimeline(POLARIS_2026_08, j.rows, j.market, j.id, j.totalEvents);
+  const live = polarisFlowLive(j.chain);
+  const rp = replayPolaris(polarisFlowRows(events), live, j.now);
+  const open = j.chain ? j.chain.isOpen : true;
+  const facts = polarisFlowFacts(rp, live, daily, open);
+  return text(h(PolarisFlowsNote, { facts, stable: j.market === "goldp" ? "GOLDp" : "USDp" }));
+}
+
+test("Polaris: each side in its token, with what has built up since the last event", () => {
+  const open = polarisText("sample");
+  assert.match(
+    open,
+    /and 318 USDp cleared by the market&#x27;s trades, leaving 198 USDp owed\.\nThe daily prices did not come/,
+  );
+  assert.doesNotMatch(polarisText("sample", { daily: [[20000, 1]] }), /daily prices/);
+  assert.match(polarisText("settled"), /and minted 5\.9K USDp of gains to its holder;/);
+  assert.match(
+    polarisText("liquidated"),
+    /144 pETH taken by a liquidation and 12\.8 pETH left for the holder to claim\./,
+  );
+  assert.match(polarisText("unread"), /was not read, so what has built up since the last event is not counted\./);
+  // A debt under zero is not minted until the next event.
+  assert.doesNotMatch(polarisText("owed"), /minted|\bowed/);
+  for (const n of ["sample", "gold", "settled", "repaid", "liquidated", "unread", "owed"])
+    assert.doesNotMatch(polarisText(n), /unexplained/, n);
 });

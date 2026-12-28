@@ -45,6 +45,12 @@ export const TERM_NOTES = {
       "Anyone holding the token borrowed can put it in the Transmuter and be paid in vault shares. Those shares come from every open position on the market, and each one's debt is cleared in return. A redemption takes shares worth the debt it clears, plus the market's redemption fee where it charges one.",
     ],
   },
+  "polaris-market-trades": {
+    title: "The market's trades",
+    text: [
+      "Anyone can mint the market's stablecoin with pETH, or redeem it for pETH, at its peg stability module. Every open position takes a share of each trade: a mint adds pETH and debt to it, and a redemption takes pETH and clears debt. The share is written into the position at its next event.",
+    ],
+  },
   "soft-liquidation": {
     title: "Soft liquidation",
     text: [

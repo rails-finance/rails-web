@@ -1,15 +1,54 @@
-// The Lifetime flows panel's Explanation bullets and "?" for a Polaris CDP
+// The Lifetime flows panel's text and "?" for a Polaris CDP
 // (lib/polaris/flows.ts; rails-ops reference/lifetime-flows-scrubber.md,
-// "Polaris"). Brief bullets (explanation-copy-charter §4): one group, the
-// replay's mechanics behind "More about the sums".
+// "Polaris").
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { ExplainBullet, ExplainGroup, ExplainMore, Fig } from "@/components/shared/explain-groups";
-import type { PolarisFlowFacts } from "@/lib/polaris/flows";
-import { NEAR_DAYS } from "@/lib/shared/near-price";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { ChartPriceBullets, TokenFlowsBullets } from "@/components/shared/flows-text";
+import { PETH_SYMBOL, PF, type PolarisFlowFacts } from "@/lib/polaris/flows";
 import { POLARIS_DOC_LINKS } from "@/lib/polaris/docs-links";
+import type { TokenSide } from "@/lib/shared/flow-sums";
 import { POLARIS_LIQ_CONSTANTS } from "./polaris-liquidation-forensics";
+
+/** A position's lines: its pETH, and the market's stablecoin. */
+export const POLARIS_SIDES = {
+  collateral: {
+    into: [
+      [PF.deposited, "deposited {}"],
+      [PF.reward, "earned {} of rewards"],
+      [PF.psmCollIn, "gained {} from [the market's trades|polaris-market-trades]"],
+      [PF.collRedistIn, "took in {} from liquidated positions"],
+    ],
+    out: [
+      [PF.withdrawn, "{} withdrawn"],
+      [PF.psmCollOut, "{} taken by [the market's trades|polaris-market-trades]"],
+      [PF.collLiquidated, "{} taken by a liquidation"],
+      [PF.collRedistOut, "{} passed to other positions at a liquidation"],
+      [PF.surplus, "{} left for the holder to claim"],
+    ],
+    word: "held",
+    grows: false,
+  },
+  debt: {
+    into: [
+      [PF.borrowed, "borrowed {}"],
+      [PF.interest, "accrued {} of interest"],
+      [PF.psmDebtIn, "took on {} from [the market's trades|polaris-market-trades]"],
+      [PF.settled, "minted {} of gains to its holder"],
+      [PF.debtRedistIn, "took on {} from liquidated positions"],
+    ],
+    out: [
+      [PF.repaid, "{} repaid"],
+      [PF.stability, "{} cleared by stability gains"],
+      [PF.psmDebtOut, "{} cleared by [the market's trades|polaris-market-trades]"],
+      [PF.debtLiquidated, "{} cleared by a liquidation"],
+      [PF.debtRedistOut, "{} passed to other positions at a liquidation"],
+    ],
+    word: "owed",
+    grows: false,
+  },
+} as const satisfies Record<string, Pick<TokenSide, "into" | "out" | "word" | "grows">>;
 
 export interface PolarisFlowsNoteProps {
   facts: PolarisFlowFacts | null;
@@ -17,78 +56,38 @@ export interface PolarisFlowsNoteProps {
   stable: string;
 }
 
-const touches = (k: number) => (
-  <>
-    <Fig>{k.toLocaleString("en-US")}</Fig> event{k === 1 ? "" : "s"}
-  </>
-);
-
 export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): ReactNode {
-  const p = facts?.pricing;
-  const unpriced = p ? p.nearest + p.today : 0;
+  if (!facts) return null;
+  const { now, pricing: p } = facts;
   return (
-    <div data-polaris-flows-note="" data-anatomy="F14">
-      <ExplainGroup title="How it counts">
-        <ExplainBullet>In {stable} at the market&apos;s feed price: a testnet has no market price</ExplainBullet>
-        <ExplainBullet>Interest is written into the debt at each event</ExplainBullet>
-        <ExplainBullet>
-          PSM shares{facts && facts.psmRows > 0 ? <>, at {touches(facts.psmRows)}</> : null}: each mint and redemption
-          moves every position pro rata
+    <ul className="space-y-2" data-polaris-flows-note="" data-anatomy="F14">
+      <TokenFlowsBullets
+        sums={facts.sums}
+        sides={[
+          { ...POLARIS_SIDES.collateral, symbol: PETH_SYMBOL, now: now?.collateral },
+          { ...POLARIS_SIDES.debt, symbol: stable, now: now?.debt },
+        ]}
+        lifetimeMarked={false}
+      />
+      {now == null && (
+        <ExplainBullet data-today-estimated="">
+          What the position holds and owes now was not read, so what has built up since the last event is not counted.
         </ExplainBullet>
+      )}
+      <ChartPriceBullets nearest={p.nearest + p.today} noFigure={p.none} unit={stable} at="block" />
+      {facts.between === "carried" && (
         <ExplainBullet>
-          Escrow <Fig>{POLARIS_LIQ_CONSTANTS.gasComp.label}</Fig> held apart, on no line; each card&apos;s ledger states
-          it
+          The daily prices did not come back, so between events the chart keeps the price of the latest one.
         </ExplainBullet>
-        {facts && facts.settledRows > 0 && (
-          <ExplainBullet>Minted to the holder at {touches(facts.settledRows)}</ExplainBullet>
-        )}
-        {facts?.liquidated && (
-          <ExplainBullet>Liquidated took the whole position; Surplus is the owner&apos;s remainder</ExplainBullet>
-        )}
-        {unpriced > 0 && (
-          <ExplainBullet>
-            {touches(unpriced)} with no stored feed price {unpriced === 1 ? "takes" : "take"} the nearest within{" "}
-            {NEAR_DAYS} days
-          </ExplainBullet>
-        )}
-        {p != null && p.none > 0 && (
-          <ExplainBullet>
-            {touches(p.none)} {p.none === 1 ? "has" : "have"} no {stable} figure for the pETH moved: no feed price is
-            stored within {NEAR_DAYS} days
-          </ExplainBullet>
-        )}
-      </ExplainGroup>
-      <ExplainMore title="More about the sums">
-        <ul className="space-y-1">
-          <ExplainBullet>
-            Each event states collateral and debt; every part&apos;s line meets those figures
-          </ExplainBullet>
-          <ExplainBullet>Interest, reward pETH, PSM shares and stability gains build up between events</ExplainBullet>
-          <ExplainBullet>Each side runs in a line from one event to what the next wrote in</ExplainBullet>
-          {facts?.pendingToday && (
-            <ExplainBullet>Today adds what built up since the last event, as the next would</ExplainBullet>
-          )}
-          <ExplainBullet>
-            {facts?.between === "carried"
-              ? "Between events, pETH keeps its latest event's price: the daily store did not answer"
-              : "Between events, pETH takes the feed's price at each day's close"}
-          </ExplainBullet>
-          <ExplainBullet>Today&apos;s pETH takes the feed price at the latest block, as the card does</ExplainBullet>
-          {facts?.liquidated && (
-            <ExplainBullet>
-              The liquidator&apos;s compensation is inside Liquidated on the collateral side
-            </ExplainBullet>
-          )}
-        </ul>
-      </ExplainMore>
-    </div>
+      )}
+    </ul>
   );
 }
 
 export function polarisFlowsContent(stable: string): LearnMoreContent {
   return {
     title: "About the lifetime flows",
-    intro: `The bars add up every change Polaris made to the position, in ${stable}; the line draws what it held and owed each day.`,
+    intro: `The bars add up every change Polaris made to the position, and the line draws what it held and owed each day. A testnet has no market price, so the chart is in ${stable}, at the price the market's feed gives for pETH.`,
     stepsHeading: "How it's built:",
     steps: [
       "Collateral = deposited + reward pETH + PSM shares added − withdrawn − PSM shares taken − liquidated, plus Market move.",
@@ -96,13 +95,23 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
     ],
     detailsHeading: "Key concepts:",
     details: [
-      { bold: "Interest", text: "accrues continuously at the market's algorithmic rate." },
+      {
+        bold: "Interest",
+        text: "accrues continuously at the market's algorithmic rate. Each event writes what has built up into the debt.",
+      },
       { bold: "Reward pETH", text: "the position's share of the bonding curve's rewards." },
       {
         bold: "PSM shares",
-        text: "an event writes in the net since the last one, so its two sides can move opposite ways.",
+        text: "each mint and redemption at the market's peg stability module moves every position by its share. An event writes in the net since the last one, so its two sides can move opposite ways.",
       },
-      { bold: "Gas compensation escrow", text: "returns at the close, or goes to the liquidator." },
+      {
+        bold: "Gas compensation escrow",
+        text: `${POLARIS_LIQ_CONSTANTS.gasComp.label} is held apart from the collateral. It returns at the close, or goes to the liquidator.`,
+      },
+      {
+        bold: "Prices",
+        text: "each event takes the feed's price at its block, a day between two events the price at that day's close, and today the price at the latest block.",
+      },
       {
         bold: "Minted to the holder",
         text: "where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.",

@@ -101,21 +101,25 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
         •
       </span>
       <span className="min-w-0">
-        PSM shares:{" "}
+        Priced at each event, the market&rsquo;s trades changed its equity by{" "}
         <Prov info={effectProv} value={formatExact(lifetime.psmEffectAtSettle)}>
           {signed(lifetime.psmEffectAtSettle)}
-        </Prov>{" "}
-        to equity at the settling feeds
+        </Prov>
         {todayEffect != null && todayProv && (
           <>
-            ,{" "}
+            , and at the price now by{" "}
             <Prov info={todayProv} value={formatExact(todayEffect)}>
               {signed(todayEffect)}
-            </Prov>{" "}
-            at the latest block&rsquo;s feed price
+            </Prov>
           </>
         )}
-        {lifetime.psmRowsUnpriced > 0 && <>, {lifetime.psmRowsUnpriced} rows not yet priced</>}
+        {lifetime.psmRowsUnpriced > 0 && (
+          <>
+            , leaving out {lifetime.psmRowsUnpriced === 1 ? "one event" : `${lifetime.psmRowsUnpriced} events`} with no
+            price
+          </>
+        )}
+        .
       </span>
     </li>
   );
