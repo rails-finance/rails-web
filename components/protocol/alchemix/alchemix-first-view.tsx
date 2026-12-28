@@ -14,6 +14,7 @@ import { alchemixChip } from "@/components/protocol/alchemix/alchemix-position-c
 import {
   type CardFigure,
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   lifeUnread,
@@ -302,7 +303,13 @@ export function AlchemixFirstView({
     endedSummary: () => {
       if (!life?.ending || life.to == null)
         return fillNodes(life ? W.ended.undated : W.ended.unread, { market: sym }, NAME);
-      const on = (day: string) => endedOn(day, life, life.reopenedAfter != null ? W.openForLastTip : W.openForTip);
+      const on = (day: string) =>
+        endedOn(
+          day,
+          life,
+          life.reopenedAfter != null ? W.openForLastTip : W.openForTip,
+          life.reopenedAfter != null && LAST_OPENING,
+        );
       const liquidatedOn = lastLiquidation != null ? formatDate(lastLiquidation) : "—";
       const text =
         life.liquidations.length > 0

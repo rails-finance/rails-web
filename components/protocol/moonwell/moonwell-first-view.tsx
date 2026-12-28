@@ -230,7 +230,7 @@ export function MoonwellFirstView({
       ? aaveFamilyFirstViewSlots({
           card,
           empty: emptySides(v),
-          words: last ? sinceOpened(W, last.from) : W,
+          words: last ? sinceOpened(W) : W,
           hook: "moonwell-first-view",
           noun,
           protocol: { icon: "moonwell", name: "Moonwell" },

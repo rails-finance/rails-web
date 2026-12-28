@@ -222,7 +222,7 @@ export function AaveV4FirstView({
       ...(!unseen && spoke.supplyingSymbols.length === 0 ? ["supplied"] : []),
       ...(spoke.borrowingSymbols.length === 0 ? ["debt"] : []),
     ],
-    words: last && r.told ? sinceOpened(W, r.told.from) : W,
+    words: last && r.told ? sinceOpened(W) : W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
     protocol: { icon: "aave-v4", name: "Aave V4" },

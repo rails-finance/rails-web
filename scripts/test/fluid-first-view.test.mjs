@@ -130,7 +130,7 @@ test("Liquidated where the latest life holds a liquidation, its owner's closing 
   lacks("ownerClosed", "For the owner");
   assert.equal(got.lives.ownerClosed.endedBy, "owner");
   assert.equal(got.lives.ownerClosed.liquidations, 10);
-  has("reopened", "Since it was last opened on 26 Oct 2024, the most it held was 34.27 ETH");
+  has("reopened", "after it was last opened. In that time the most it held was 34.27 ETH");
   assert.equal(got.lives.reopened.earlier, null);
 });
 

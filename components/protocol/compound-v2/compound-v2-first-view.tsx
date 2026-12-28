@@ -284,7 +284,7 @@ export function CompoundV2FirstView({
       ? aaveFamilyFirstViewSlots({
           card,
           empty: emptySides(v),
-          words: lastPeaks && r.told ? sinceOpened(W, r.told.from) : W,
+          words: lastPeaks && r.told ? sinceOpened(W) : W,
           hook: "compound-v2-first-view",
           noun,
           protocol: { icon: "compound-v2", name: "Compound V2" },

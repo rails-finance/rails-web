@@ -334,7 +334,8 @@ export function FxOverview({
         : liquidated
           ? W.ended.liquidatedThenClosed
           : W.ended.closed;
-      const on = (day: string) => endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip);
+      const on = (day: string) =>
+        endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip, told.reopened && W.lastOpening);
       const liquidatedOn = told.liquidatedAt ? formatDate(told.liquidatedAt) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
@@ -342,7 +343,6 @@ export function FxOverview({
           market,
           ended: on(told.to ? formatDate(told.to) : "—"),
           liquidated: told.endedByLiquidation ? on(liquidatedOn) : liquidatedOn,
-          opened: formatDate(told.from),
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.normalizedSymbol) : W.unstated,
           debt: told.peakDebt != null ? said(told.peakDebt, DEBT) : W.unstated,
         },

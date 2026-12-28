@@ -28,6 +28,7 @@ import {
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import {
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   NO_FIGURE_WHY,
@@ -417,11 +418,11 @@ export function MorphoFirstView({
             closedAt ? formatDate(closedAt) : "—",
             life?.to != null ? life : null,
             reopened ? W.openForLastTip : W.openForTip,
+            reopened != null && LAST_OPENING,
           ),
           liquidated: seizedAt ? formatDate(seizedAt) : "—",
           coll: peakColl,
           debt: peakDebt,
-          opened: reopened ? formatDate(reopened.from) : "—",
         },
         "Morpho's overview summary",
       ),

@@ -19,6 +19,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import {
   type CardFigure,
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   lifeUnread,
@@ -361,9 +362,8 @@ function endedSummary(
     `${how} ${life.reopened ? W.sinceReopened(most) : most}`,
     {
       market: m.label,
-      ended: endedOn(on(life.to), life, life.reopened ? W.openForLastTip : W.openForTip),
+      ended: endedOn(on(life.to), life, life.reopened ? W.openForLastTip : W.openForTip, life.reopened && LAST_OPENING),
       liquidated: on(lastLiquidation),
-      opened: formatDate(life.from),
       coll: life.peakCollateral != null ? said(life.peakCollateral, m.collateral.symbol) : W.unstated,
       debt: life.peakDebt != null ? said(life.peakDebt, L) : W.unstated,
       supplied: life.peakSupplied != null ? said(life.peakSupplied, L) : W.unstated,

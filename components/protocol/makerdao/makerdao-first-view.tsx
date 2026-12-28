@@ -20,6 +20,7 @@ import {
 import { makerVaultNote } from "@/components/protocol/makerdao/makerdao-vault-lines";
 import {
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   openSpan,
@@ -256,7 +257,8 @@ export function MakerdaoFirstView({
         {
           ilk: v.ilk,
           // A liquidated vault's sentence says how long it was open in its own words.
-          ended: ((day: string) => (v.status === "liquidated" ? day : endedOn(day, life, W.openForTip)))(
+          ended: ((day: string) =>
+            v.status === "liquidated" ? day : endedOn(day, life, W.openForTip, life?.reopened && LAST_OPENING))(
             ending ? formatDate(ending.at) : (ended ?? "—"),
           ),
           seized: ended ?? "—",

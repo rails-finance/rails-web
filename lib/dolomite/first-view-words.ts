@@ -23,9 +23,6 @@ export const DOLOMITE_FIRST_VIEW = {
     closedNoDebt: "This account on Dolomite was closed on {ended}. At its peak it supplied {supplied}.",
     liquidated:
       "This account on Dolomite was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
-    closedLast: "This account on Dolomite was closed on {ended}, counted from when it last started again from nothing.",
-    liquidatedLast:
-      "This account on Dolomite was liquidated on {ended}, counted from when it last started again from nothing.",
     closedUnread: "This account on Dolomite was closed on {ended}.",
     liquidatedUnread: "This account on Dolomite was liquidated on {ended}.",
   },

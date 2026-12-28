@@ -348,7 +348,8 @@ export function LlamalendFirstView({
         : liquidated
           ? W.ended.liquidatedThenClosed
           : W.ended.repaid;
-      const on = (day: string) => endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip);
+      const on = (day: string) =>
+        endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip, told.reopened && W.lastOpening);
       const liquidatedOn = lastLiquidation != null ? formatDate(lastLiquidation) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
@@ -356,7 +357,6 @@ export function LlamalendFirstView({
           market: v.marketLabel,
           ended: on(told.to ? formatDate(told.to) : "—"),
           liquidated: told.endedByLiquidation ? on(liquidatedOn) : liquidatedOn,
-          opened: formatDate(told.from),
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.collateralSymbol) : W.unstated,
           debt: told.peakDebt != null ? said(told.peakDebt, v.borrowedSymbol) : W.unstated,
         },

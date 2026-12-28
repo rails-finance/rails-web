@@ -26,6 +26,8 @@ const out = JSON.parse(
 test("a closed position's day says how long it was open, and says so where the opening is not read", () => {
   assert.deepEqual(out, {
     said: "17 Nov 2025, after 22 months",
+    again: "17 Nov 2025, 22 months after it was last opened",
+    undated: "17 Nov 2025 (opening not read)",
     day: "17 Nov 2025, after less than a day",
     unread: "17 Nov 2025 (opening not read)",
     notEnded: "17 Nov 2025",

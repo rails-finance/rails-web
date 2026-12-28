@@ -59,7 +59,7 @@ test("LlamaLend: a closed position states its latest loan", () => {
   has("llRepaid", "was closed on 15 Jun 2024, after 65 days , its debt repaid. The most it held was 387.41 wstETH");
   has("llRepaid", "7.5K crvUSD");
   lacks("llRepaid", "Collateral seized");
-  has("llSeveral", "On its last loan, opened on 1 Apr 2024, the most it held was 141.5K crvUSD");
+  has("llSeveral", "after its last loan was opened, its debt repaid. In that time the most it held was 141.5K crvUSD");
   has("llLiquidated", "was liquidated on 6 Dec 2025, after 4 months .");
   has("llLiquidated", "16.32 WETH , 56.5K crvUSD");
   // The partial liquidation's row states no debt after it: the loan owed at
@@ -140,10 +140,10 @@ test("f(x): a bar while a read is out, and why where it failed", () => {
 });
 
 test("f(x): a closed position states its latest loan", () => {
-  has("fxClosed", "On its last loan, opened on 29 Sep 2026, the most it held was 0.04 WBTC");
+  has("fxClosed", "after its last loan was opened. In that time the most it held was 0.04 WBTC");
   has("fxClosed", "0.00000215 WBTC");
   lacks("fxClosed", "Collateral seized");
-  has("fxLiquidated", "was liquidated on 3 Feb 2025, after 14 days . On its last loan, opened on 20 Jan 2025");
+  has("fxLiquidated", "was liquidated on 3 Feb 2025, 14 days after its last loan was opened. In that time the most");
   has("fxLiquidated", "0.15 stETH Debt cleared");
   // 369.81 repaid and 1.23 written off.
   has("fxLiquidated", "371.05 fxUSD");

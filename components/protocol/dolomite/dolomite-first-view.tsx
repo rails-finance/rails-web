@@ -183,7 +183,7 @@ export function DolomiteFirstView({
               ? { ...card, outcome: { ...card.outcome, dates: [{ at: liquidatedAt }] } }
               : card,
           empty: emptySides(v),
-          words: last ? sinceOpened(W, last.from) : W,
+          words: last ? sinceOpened(W) : W,
           hook: "dolomite-first-view",
           noun: POSITION_NOUN.dolomite,
           protocol: { icon: "dolomite", name: "Dolomite" },

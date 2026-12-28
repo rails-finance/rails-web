@@ -25,14 +25,8 @@ export const COMPOUND_V2_FIRST_VIEW = {
     closedNoDebt: "This account on Compound V2 was closed on {ended}. At its peak it supplied {supplied}.",
     liquidated:
       "This account on Compound V2 was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
-    /** An account that emptied and filled again: its peaks are the whole
-     *  history's, so the sentence names none. */
-    closedLast:
-      "This account on Compound V2 was closed on {ended}, counted from when it last started again from nothing.",
-    liquidatedLast:
-      "This account on Compound V2 was liquidated on {ended}, counted from when it last started again from nothing.",
-    /** The history not read: whether the peaks are the last life's is not
-     *  known, so the sentence names none. */
+    /** Without peaks: they are the whole history's on an account that emptied
+     *  and filled again, or the history is not read. */
     closedUnread: "This account on Compound V2 was closed on {ended}.",
     liquidatedUnread: "This account on Compound V2 was liquidated on {ended}.",
   },

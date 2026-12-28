@@ -13,6 +13,7 @@ import {
   FirstViewWithReceipts,
   firstToLastFigure,
   liquidationNote,
+  LAST_OPENING,
   endedOn,
   type CardFigure,
   NO_FIGURE_WHY,
@@ -186,7 +187,9 @@ function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
 const closedOn = (p: AaveFamilyFirstViewProps, day: string): ReactNode =>
   !p.life && closedFigures(p).length > 0
     ? day
-    : endedOn(day, p.life, p.life && p.life.opened > 1 ? p.words.openForLastTip(p.life.opened) : p.words.openForTip);
+    : p.life && p.life.opened > 1
+      ? endedOn(day, p.life, p.words.openForLastTip(p.life.opened), LAST_OPENING)
+      : endedOn(day, p.life, p.words.openForTip);
 
 /** How a closed account ended, in words: from its last life, else from the
  *  liquidations and the last event the page knows. */
@@ -305,7 +308,6 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
         {
           ended: p.life === undefined ? p.closedOn(ended ?? "—") : closedOn(p, day(how?.ended)),
           liquidated: day(how?.liquidated),
-          opened: day(p.life?.from),
           supplied: said?.[closedColl] ?? coll,
           debt: said?.[closedDebt] ?? debt,
         },

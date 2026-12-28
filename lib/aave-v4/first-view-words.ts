@@ -32,8 +32,6 @@ export const aaveV4FirstViewWords = (spoke: string) =>
       closed: `This position on Aave V4 (${spoke} spoke) was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
       closedNoDebt: `This position on Aave V4 (${spoke} spoke) was closed on {ended}. At its peak it supplied {supplied}.`,
       liquidated: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
-      closedLast: `This position on Aave V4 (${spoke} spoke) was closed on {ended}, counted from when it last started again from nothing.`,
-      liquidatedLast: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}, counted from when it last started again from nothing.`,
       closedUnread: `This position on Aave V4 (${spoke} spoke) was closed on {ended}.`,
       liquidatedUnread: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}.`,
     },

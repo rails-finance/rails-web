@@ -25,6 +25,7 @@ import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import {
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   lastLifePeaks,
@@ -411,8 +412,8 @@ export function CompoundFirstView({
             ? W.lastPeaks(liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread, borrowedAtPeak)
             : told?.reopened
               ? liquidated
-                ? W.ended.liquidatedLast
-                : W.ended.closedLast
+                ? W.ended.liquidatedUnread
+                : W.ended.closedUnread
               : liquidated
                 ? W.ended.liquidated
                 : borrowedAtPeak
@@ -421,8 +422,8 @@ export function CompoundFirstView({
         ),
         {
           market: v.marketLabel,
-          opened: last ? formatDate(last.from) : "—",
-          ended: ((day: string) => (reading && !life ? day : endedOn(day, life, W.openForTip)))(
+          ended: ((day: string) =>
+            reading && !life ? day : endedOn(day, life, W.openForTip, life?.reopened && LAST_OPENING))(
             closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
           ),
           liquidated: absorbedAt != null ? formatDate(absorbedAt) : "—",

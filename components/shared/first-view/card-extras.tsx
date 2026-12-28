@@ -158,6 +158,9 @@ const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, th
 /** A lower figure where there is nothing to state an amount of. */
 export const NoAmount = () => <span className="text-rb-500">None</span>;
 
+/** The opening a reopened position's days count from (`endedOn`'s `last`). */
+export const LAST_OPENING = "it was last opened";
+
 /** How long a closed position had been open, with its receipt: `tip` says which
  *  two events it is counted between. */
 export function openSpan({ from, to }: { from: number; to: number }, tip: string): ReactNode {
@@ -175,13 +178,24 @@ export function openSpan({ from, to }: { from: number; to: number }, tip: string
 }
 
 /** The day a position closed, for the sentence that says so, with how long it
- *  had been open: "27 Dec 2026, after 21 days". Null `life`: the page has not
- *  read its opening. A life no event ended (`to` null) has the day alone. */
-export function endedOn(day: ReactNode, life: { from: number; to: number | null } | null, tip: string): ReactNode {
-  if (!life) return <>{day} (opening not read)</>;
+ *  had been open: "27 Dec 2026, after 21 days". `last` words the opening the days
+ *  count from where the position had an earlier life: "27 Dec 2026, 21 days after
+ *  it was last opened". Null `life`, or one with no date: the page has not read
+ *  its opening. A life no event ended (`to` null) has the day alone. */
+export function endedOn(
+  day: ReactNode,
+  life: { from: number; to: number | null } | null,
+  tip: string,
+  last: string | false | undefined = false,
+): ReactNode {
+  if (!life || life.from <= 0) return <>{day} (opening not read)</>;
   if (life.to == null) return day;
   const span = { from: life.from, to: life.to };
-  return (
+  return last ? (
+    <>
+      {day}, {openSpan(span, tip)} after {last}
+    </>
+  ) : (
     <>
       {day}, after {openSpan(span, tip)}
     </>

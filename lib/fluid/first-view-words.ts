@@ -73,9 +73,14 @@ export const FLUID_FIRST_VIEW = {
     liquidatedUnread: "This position on Fluid ({market}) ended on {ended} after a liquidation.",
     closedUndated: "This position on Fluid ({market}) is closed. Its opening was not read.",
   },
-  /** An ended summary where the NFT was emptied before and funded again. */
+  /** An ended summary where the NFT was emptied before and funded again:
+   *  the sentence before says how long the last one was open, where its
+   *  opening is `dated`. */
   sinceReopened: (text: string, dated: boolean) =>
-    text.replace("The most it held", `Since it was last opened${dated ? " on {opened}" : ""}, the most it held`),
+    text.replace(
+      "The most it held",
+      dated ? "In that time the most it held" : "Since it was last opened, the most it held",
+    ),
   openForTip: "From the event that opened the position to the event that emptied it.",
   openForLastTip: "From the event that last opened the position to the event that emptied it.",
   interest: "Interest paid",

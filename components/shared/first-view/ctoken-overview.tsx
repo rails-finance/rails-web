@@ -9,6 +9,7 @@
 
 import type { ReactNode } from "react";
 import {
+  LAST_OPENING,
   endedOn,
   lastLifePeaks,
   lifePending,
@@ -42,7 +43,7 @@ export type CTokenLifeWords = Record<
   | "seizedTip"
   | "suppliedTerm",
   string
-> & { ended: { closedLast?: string; liquidatedLast?: string; closedUnread?: string; liquidatedUnread?: string } };
+> & { ended: { closedUnread?: string; liquidatedUnread?: string } };
 
 /** The last life the status and the note are told by, and the status. */
 export interface CTokenLifeRead {
@@ -101,7 +102,7 @@ export function ctokenUnpriced(
 export const ctokenClosedOn =
   (r: CTokenLifeRead, W: CTokenLifeWords) =>
   (day: ReactNode): ReactNode =>
-    r.reading && !r.life ? day : endedOn(day, r.life, W.openForTip);
+    r.reading && !r.life ? day : endedOn(day, r.life, W.openForTip, r.life?.reopened && LAST_OPENING);
 
 /** A closed account's figures from its last life: the
  *  interest it paid and earned, and what liquidations seized. A bar while
@@ -155,13 +156,11 @@ export function ctokenClosedFigures(
   ];
 }
 
-/** The words of an account whose peaks are since it was last opened. */
-export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(
-  W: W,
-  from: number,
-) {
+/** The words of an account whose peaks are since it was last opened: the
+ *  sentence before says how long that was (`ctokenClosedOn`). */
+export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(W: W) {
   const { closedUnread, liquidatedUnread } = W.ended;
-  const since = `Since it was last opened, on ${formatDate(from)}, it supplied at most {supplied}`;
+  const since = "In that time it supplied at most {supplied}";
   return {
     ...W,
     ended: {
@@ -219,7 +218,6 @@ export function ctokenOverviewSlots(
       : slots.outcome;
   // The peaks are the whole history's (the index's), save with `lastPeaks`.
   const again = told?.reopened === true;
-  const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
   const closedOn = ctokenClosedOn(r, W);
   const ended: FirstViewSlots = {
@@ -230,10 +228,10 @@ export function ctokenOverviewSlots(
       ? lifeUnread(slots, fillNodes(bare, { ended: closedOn(outcome.date ?? "—") }, name), W.unread)
       : {}),
     ...(again && lastPeaks ? { headlines: lastLifePeaks(slots.headlines) } : {}),
-    ...(again && !lastPeaks && last
+    ...(again && !lastPeaks && bare
       ? {
           headlines: wholeHistoryPeaks(slots.headlines),
-          summary: fillNodes(last, { ended: closedOn(outcome.date ?? "—") }, name),
+          summary: fillNodes(bare, { ended: closedOn(outcome.date ?? "—") }, name),
         }
       : {}),
     ...notes,

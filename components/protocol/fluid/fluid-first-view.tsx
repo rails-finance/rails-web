@@ -21,6 +21,7 @@ import { AmountUnread } from "@/components/shared/not-loaded";
 import {
   type CardFigure,
   cardFirstViewSlots,
+  LAST_OPENING,
   endedOn,
   FirstViewWithReceipts,
   lifeUnread,
@@ -391,7 +392,8 @@ export function FluidFirstView({
             : told.peakDebt === 0
               ? W.ended.closedNoDebt
               : W.ended.closed;
-      const on = (day: string) => endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip);
+      const on = (day: string) =>
+        endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip, told.reopened && LAST_OPENING);
       const liquidatedOn = told.liquidatedAt ? formatDate(told.liquidatedAt) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
@@ -399,7 +401,6 @@ export function FluidFirstView({
           market,
           ended: on(told.to ? formatDate(told.to) : "—"),
           liquidated: told.endedBy !== "owner" ? on(liquidatedOn) : liquidatedOn,
-          opened: formatDate(told.from),
           coll: peakSaid(told.peakCollateral, coll, told.unread.supply),
           debt: peakSaid(told.peakDebt, debt, told.unread.borrow),
         },
