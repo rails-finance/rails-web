@@ -57,10 +57,15 @@ test("a price stays on one line on a phone, its note on the next", { skip }, asy
     return {
       price: lines("103,618.55 USDC"),
       note: lines("market oracle"),
+      // Whether each chip's dot is inside its clip: pETH's note fits beside it.
+      dots: [...row.querySelectorAll("[data-price-dot]")].map(
+        (d) => d.getBoundingClientRect().right <= d.parentElement.parentElement.getBoundingClientRect().right + 4,
+      ),
       over: document.documentElement.scrollWidth - innerWidth,
     };
   });
   assert.equal(at.price?.length, 1, JSON.stringify(at));
   assert.ok(at.note[0] > at.price[0], JSON.stringify(at));
+  assert.deepEqual(at.dots, [true, false], JSON.stringify(at));
   assert.ok(at.over <= 0, JSON.stringify(at));
 });
