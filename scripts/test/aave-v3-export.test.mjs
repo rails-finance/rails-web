@@ -82,10 +82,7 @@ test("the account's read did not answer: the overview says so and no figure stan
 
 test("events inside groups are counted, numbered past and not said to be listed", opts, async () => {
   const { md } = await copyOf("notes-groups");
-  assert.match(
-    md,
-    /the table lists 13 of 23\. The others are left out here; the page's CSV download holds every event\./,
-  );
+  assert.match(md, /the table lists 13 of 23\. The rest of the history is left out here; the CSV holds every event\./);
   assert.match(told(md).at(-1), /^### 23 · /);
   // Seven market notes: the newest six are written out.
   assert.match(md, /The newest 6 of 7 notes are listed\./);

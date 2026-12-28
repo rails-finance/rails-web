@@ -73,7 +73,7 @@ test("a long history the page holds the newest part of keeps the timeline's numb
   );
   assert.match(
     md,
-    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\. The others are left out here; the page's CSV download holds every event\./,
+    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\. The rest of the history is left out here; the CSV holds every event\./,
   );
   assert.equal(told(md).length, 20);
   assert.match(told(md).at(-1), /^### 1,200 · /);
@@ -84,7 +84,7 @@ test("a long history the page holds the newest part of keeps the timeline's numb
 
 test("older events not counted: the copy gives no total and no first date", opts, async () => {
   const { md } = await copyOf("closed", (t) => ({ events: longer(t.events, 30), cutoffBlock: 25_000_000 }), "cut");
-  assert.match(md, /Earlier events are left out here; the page's CSV download holds every event\./);
+  assert.match(md, /Earlier events are left out here; the CSV holds every event\./);
   assert.match(md, /the earlier events are neither listed nor summarised here/);
   assert.doesNotMatch(md, /\*\*First captured activity/);
 });

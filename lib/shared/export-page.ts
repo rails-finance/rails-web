@@ -51,7 +51,7 @@ export interface ExportPage {
   most: number;
 }
 
-/** One event's word on the timeline and its sentences; null for an event the family draws no card for. */
+/** One event's word on the timeline and its sentences; null for an event the family cannot word, which keeps its place. */
 export type TellEvent = (e: BaseActivityEvent, notes: Set<string>) => Omit<ExportedEvent, "n" | "timestamp"> | null;
 
 /** What the page says and holds, read at the press. */
@@ -67,13 +67,12 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   const counted: number[] = [];
   const rows = tl.drawn?.rows ?? newest;
   const from = tl.sortedEvents.length > newest.length ? rows.findIndex((e) => e.id === newest[0].id) : 0;
-  const told = rows.slice(from).flatMap((e) => {
-    const said = tell(e, notes);
-    if (!said) return [];
+  const told = rows.slice(from).map((e): ExportedEvent => {
+    const said = tell(e, notes) ?? { title: e.actionLabel, sentences: null };
     const n = tl.eventNumberOf(e);
     if (events.has(e.id)) counted.push(n);
     if (events.has(e.id) || added(e)) numbers.push(n);
-    return [{ n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said }];
+    return { n: tl.drawn?.unnumbered?.has(e.id) ? null : n, timestamp: e.timestamp, ...said };
   });
   const before = rows
     .slice(

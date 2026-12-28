@@ -93,6 +93,6 @@ test("older events not counted: the copy gives no total and no first date", opts
     (t) => ({ initialEvents: longer(t.events, 30), initialCutoffBlock: 25_000_000 }),
     "cut",
   );
-  assert.match(md, /Earlier events are left out here; the page's CSV download holds every event\./);
+  assert.match(md, /Earlier events are left out here; the CSV holds every event\./);
   assert.doesNotMatch(md, /\*\*First captured activity/);
 });

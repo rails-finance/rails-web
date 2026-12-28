@@ -21,7 +21,6 @@ export const tellDolomiteEvent =
       eventClauses(dolomiteEventSlots(ctx, coords, siblings.get(e.txHash) ?? [e], e)),
       notes,
     );
-    if (!sentences) return null;
     // Its explanation says another address made the move, and not which.
     const by = dolomiteActedBy(ctx, e.wallet);
     return { title: `${dolomiteRowCaption(e)}${by ? ` ${W.sep} ${W.by} ${shortAddr(by)}` : ""}`, sentences };
