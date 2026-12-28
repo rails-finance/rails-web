@@ -95,6 +95,8 @@ export interface ServedFolderLeg {
    *  `symbol` null it is drawn and filed nowhere: a Liquity fork Trove's
    *  collateral and debt, which the page offers no asset filter for. */
   displaySymbol?: string;
+  /** `displaySymbol` has a mark, and the header draws it: Maple's pool shares. */
+  drawnMark?: true;
   /** The token's address, where `asset` is another kind of key and the family
    *  knows it (a Compound V2 market's underlying; native ETH's sentinel). */
   address?: string;
@@ -448,7 +450,7 @@ export function legAsAggregate(
     value,
     digits: shiftDecimal(leg.amount, leg.decimals ?? 0),
     symbol: shown,
-    ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
+    ...(leg.displaySymbol && leg.symbol && !leg.drawnMark ? { iconSymbol: leg.symbol } : {}),
     ...(legAddress(leg) ? { address: legAddress(leg) } : {}),
     provWhat: leg.provWhat,
     ...(note ? { provNote: note } : {}),
