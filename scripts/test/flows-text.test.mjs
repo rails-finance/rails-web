@@ -50,6 +50,9 @@ const { mapleNoteFacts } = await get("hooks/useMapleFlows.ts");
 const { ALCHEMIX_SIDES, AlchemixFlowsNote } = await get("components/protocol/alchemix/alchemix-flows-note.tsx");
 const { alchemixFlowBuckets, alchemixFlowEvents, alchemixFlowFacts, alchemixFlowReplay } =
   await get("lib/alchemix/flows.ts");
+const { LLAMALEND_SIDES, LlamalendFlowsNote } = await get("components/protocol/llamalend/llamalend-flows-note.tsx");
+const { llamalendFlowBuckets, llamalendFlowEvents, llamalendFlowFacts, llamalendFlowReplay } =
+  await get("lib/llamalend/flows.ts");
 const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
 const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
 const { pwnFlowLoan } = await get("hooks/usePwnFlows.ts");
@@ -224,6 +227,17 @@ const TOKEN_FAMILIES = {
   Maple: [{ supply: MAPLE_SIDE }, mapleFlowBuckets()],
   Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
   "Alchemix V3": [ALCHEMIX_SIDES, alchemixFlowBuckets()],
+  // What leaves the bands is a line of the collateral's in the other token.
+  LlamaLend: [
+    {
+      ...LLAMALEND_SIDES,
+      bands: {
+        into: LLAMALEND_SIDES.bands.into,
+        out: LLAMALEND_SIDES.bands.out.filter(([k]) => !LLAMALEND_SIDES.collateral.out.some(([c]) => c === k)),
+      },
+    },
+    llamalendFlowBuckets(),
+  ],
 };
 for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
   test(`${family}: every line of the bars has words, on its side`, () => {
@@ -607,4 +621,58 @@ test("Alchemix V3: the vault's shares and the token borrowed, with the market's 
   assert.match(unread["open-redeemed"], /holds and owes now was not read/);
   assert.doesNotMatch(unread["open-redeemed"], /leaving/);
   assert.doesNotMatch(unread["closed-self-liquidated"], /not read/);
+});
+
+/** Each recorded LlamaLend position's text, by name; `stored`: with what the
+ *  server keeps of its bands at each event. */
+function llamalendTexts({ stored = true, read = true } = {}) {
+  const json = (n) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${n}.json`, import.meta.url), "utf8"));
+  const at = json("llamalend-stored").fixtures;
+  return Object.fromEntries(
+    json("llamalend-flows").fixtures.map((f) => {
+      const events = f.events.map((e) => {
+        const v = stored && e.context ? at[f.name][e.blockNumber] : null;
+        if (!v) return e;
+        const raw = {
+          ...e.context.data.raw,
+          priceAtBlock: v.price,
+          stateCollateralAtBlock: v.coll,
+          stateBorrowedAtBlock: v.borrowed,
+          stateDebtAtBlock: v.debt,
+        };
+        return { ...e, context: { ...e.context, data: { ...e.context.data, raw } } };
+      });
+      const prices = new Map(Object.entries(f.prices).map(([b, v]) => [Number(b), v]));
+      const states = new Map(
+        Object.entries(f.states).map(([b, s]) => [Number(b), { coll: BigInt(s.coll), debt: BigInt(s.debt) }]),
+      );
+      const rp = llamalendFlowReplay(llamalendFlowEvents(events, prices, states), {
+        collSymbol: f.collSymbol,
+        debtSymbol: f.debtSymbol,
+        now: 2e9,
+        open: f.status === "open",
+        live: read ? f.live : null,
+      });
+      return [f.name, text(h(LlamalendFlowsNote, { ...f, facts: llamalendFlowFacts(rp) }))];
+    }),
+  );
+}
+
+test("LlamaLend: what soft liquidation sold, what it received, and a liquidation in both tokens", () => {
+  const t = llamalendTexts();
+  assert.match(
+    t["liquidated-twice"],
+    /20\.1 WETH sold in soft liquidation and 16\.3 WETH seized in liquidations\.\nIt borrowed .* cleared by liquidations\.\nIn soft liquidation it received 57K crvUSD for the collateral sold; .* and 57K crvUSD seized in liquidations\.$/,
+  );
+  // The live read's trades since the last event are in the sums, so they close.
+  assert.match(t["open-in-bands"], /leaving 7\.42 WETH as collateral\./);
+  assert.match(t["bought-back"], /received before one closing repayment is an estimate/);
+  for (const [name, words] of Object.entries(t)) assert.doesNotMatch(words, /unexplained|not read|not recorded/, name);
+  const bare = llamalendTexts({ stored: false });
+  assert.match(bare["liquidated-twice"], /not recorded, .*\nLiquidations also took 56,527\.306 crvUSD/);
+  assert.doesNotMatch(bare["open-interest"], /not recorded/);
+  const unread = llamalendTexts({ read: false });
+  assert.match(unread["open-interest"], /holds and owes now was not read in full/);
+  assert.doesNotMatch(unread["open-interest"], /leaving|Later/);
+  assert.doesNotMatch(unread["closed-repaid"], /not read/);
 });

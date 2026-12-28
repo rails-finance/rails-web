@@ -169,11 +169,14 @@ export function TokenFlowsBullets({
   sides,
   lifetimeMarked,
   subject = "this position",
+  lead,
 }: {
   sums: FlowSums;
   sides: readonly TokenSide[];
   lifetimeMarked: boolean;
   subject?: string;
+  /** Opens the first sentence, for a side told after the others. */
+  lead?: string;
 }) {
   const marked = new Set<string>();
   const drawn = sides.filter((s) => s.into.some(([b]) => sums[b] !== undefined));
@@ -191,8 +194,8 @@ export function TokenFlowsBullets({
     );
     return (
       <ExplainBullet key={s.symbol + s.word}>
-        {i > 0 ? (
-          "It"
+        {i > 0 || lead ? (
+          (i === 0 && lead) || "It"
         ) : (
           <>
             Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, {subject}

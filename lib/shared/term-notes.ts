@@ -45,6 +45,12 @@ export const TERM_NOTES = {
       "Anyone holding the token borrowed can put it in the Transmuter and be paid in vault shares. Those shares come from every open position on the market, and each one's debt is cleared in return. A redemption takes shares worth the debt it clears, plus the market's redemption fee where it charges one.",
     ],
   },
+  "soft-liquidation": {
+    title: "Soft liquidation",
+    text: [
+      "The collateral is spread over a range of prices. While the market's price is inside that range, the collateral is sold as the price falls and bought back as it rises. Each round trip loses a little, and no event records it: the amounts are the difference between one event's balance and the next.",
+    ],
+  },
   settlements: {
     title: "Settlements",
     text: [
