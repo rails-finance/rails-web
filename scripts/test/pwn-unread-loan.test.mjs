@@ -47,6 +47,12 @@ test("a claim whose time was not read says so", () => {
   assert.match(shown.noClaimTime.time.why, /time of the lender's claim was not read/);
 });
 
+test("a deadline not read leaves the time a repaid loan ran, and says what a claim's wait lacks", () => {
+  assert.equal(shown.noDue.time.text, "10 days");
+  assert.equal(shown.noDueClaimed.time.unread, "not read");
+  assert.match(shown.noDueClaimed.time.why, /deadline was not read/);
+});
+
 test("extensions are counted, and a passed deadline says it waits for the claim", () => {
   assert.match(shown.extended["extended-from"].text, /moved later by three extensions/);
   assert.match(shown.unclaimed.due.text, /passed unpaid, and not yet claimed by the lender/);
