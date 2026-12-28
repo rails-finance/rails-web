@@ -13,6 +13,9 @@
 // plus the type and symbol that pick one row out of it) and the number is
 // counted off the API.
 //
+// AN OLDER ROW IS READ IN FIRST (lib/reach-row.mjs): up to 12 more page reads
+// an event, so up to 48 for two events on each of the two protocols.
+//
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run against a dev server:  BASE=http://localhost:3021 node scripts/verify/verify-historic-usd-pills.mjs
 
