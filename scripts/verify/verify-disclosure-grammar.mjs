@@ -108,7 +108,9 @@ function check(name, ok, detail = "") {
 // or FAIL on what it reads.
 if (!shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR))
   console.log(
-    pausedReason("skipped a fork's cards opened in place: the head's words (5a, 5d, 5e) and a redemption's (5b, 5b2)"),
+    pausedReason(
+      "skipped a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)",
+    ),
   );
 
 const browser = await chromium.launch();

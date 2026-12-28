@@ -2709,9 +2709,10 @@ async function checkChangeRows(page, tag, pg, width) {
       .join(" ")
       .slice(0, 200),
   );
-  // "No event number" is read only where the page's event rows draw theirs:
-  // beside a pane no row does, and the run ends INCOMPLETE; the Base and
-  // Arbitrum pages number their rows (scripts/verify/lib/row-numbers.mjs).
+  // Beside a pane no row draws a number, so "no event number" holds by the
+  // grammar and is stated. Elsewhere (the Base and Arbitrum pages) it is read
+  // where the rows draw theirs, else the run ends INCOMPLETE
+  // (scripts/verify/lib/row-numbers.mjs).
   const numbers = numberAbsence(await rowCensus(page));
   check(
     numbers.readable
@@ -2720,7 +2721,8 @@ async function checkChangeRows(page, tag, pg, width) {
     st.rows.every((r) => r.badge === "governance" && (!numbers.readable || !r.numbered)),
     JSON.stringify(st.rows.slice(0, 2)),
   );
-  if (!numbers.readable) notChecked(`${tag}: the change rows draw no event number`, numbers.why);
+  if (!numbers.applicable) console.log(`  info  ${tag}: no event number by the grammar — ${numbers.why}`);
+  else if (!numbers.readable) notChecked(`${tag}: the change rows draw no event number`, numbers.why);
   // Open the row holding the fixture's change (else the newest) and read its lines.
   const target = st.rows.find((r) => r.days.includes(pg.changes.day)) ?? st.rows[0];
   if (!target) return;

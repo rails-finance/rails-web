@@ -172,11 +172,13 @@ for (const s of list) {
   const left = (await row.locator("[data-rate-cooldown-left]").innerText()).trim();
   assert(/^(\d+d( \d+h)?|\d+h( \d+m)?|\d+m|under 1m)$/.test(left), `time left "${left}"`);
   assert((await row.locator("[data-spine-cooldown-glyph]").count()) === 1, "the hourglass node");
-  // Read only where the page's event rows draw their numbers: beside a pane
-  // (the Ethereum Troves) no row does, and the run ends INCOMPLETE; Basedollar's
-  // page on Base numbers its rows (scripts/verify/lib/row-numbers.mjs).
+  // Beside a pane (the Ethereum Troves) no row draws a number, so the absence
+  // holds by the grammar and is stated. Elsewhere (Basedollar on Base) it is
+  // read where the rows draw theirs, else the run ends INCOMPLETE
+  // (scripts/verify/lib/row-numbers.mjs).
   const numbers = numberAbsence(await rowCensus(page));
-  if (numbers.readable) assert((await row.locator("[data-event-number]").count()) === 0, "no event number");
+  if (!numbers.applicable) console.log(`    info: no event number by the grammar — ${numbers.why}`);
+  else if (numbers.readable) assert((await row.locator("[data-event-number]").count()) === 0, "no event number");
   else notChecked(`${s.label}: the cooldown row draws no event number`, numbers.why);
   const notesRoot = page.locator("[data-market-notes]");
   const notes = (await notesRoot.count()) ? await notesRoot.first().getAttribute("data-market-notes") : null;

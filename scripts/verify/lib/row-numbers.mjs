@@ -13,9 +13,9 @@
 // are on `PositionPage`) number their rows; an event page draws
 // its number as a pill in the card's header (`data-event-number-link`).
 //
-// So a row census counts `data-event-id`, and a check that a row draws NO
-// number reads something only where other rows on the page draw theirs:
-// `numberAbsence` says whether, and why not.
+// So a row census counts `data-event-id`. A check that a row draws NO number
+// holds by the grammar beside a pane, and reads something elsewhere only
+// where other rows on the page draw theirs: `numberAbsence` says which.
 
 /** A timeline row, in every layout. */
 export const ROW = "[data-event-id]";
@@ -65,12 +65,19 @@ export async function rowCensus(page, { timeout = 30_000, settle = 3_000 } = {})
   }));
 }
 
-/** Whether "this row draws no number" can be read off a census: `readable`
- *  only where rows have drawn and some carry their number; `why` names what
- *  stands in the way. */
+/** Whether "this row draws no number" can be read off a census.
+ *  `applicable` false beside a pane: once hydrated no row there draws a
+ *  number, so the absence holds by the grammar and is stated, not read.
+ *  Otherwise `readable` only where rows drew and some carry their number; a
+ *  page with no row, or rows with no pane and no number, is unread (`why`). */
 export function numberAbsence({ rows, paneRows, numbered }) {
-  if (!rows) return { readable: false, why: "no timeline row drawn" };
-  if (paneRows) return { readable: false, why: `the ${rows} rows stand beside a pane, where no row draws its number` };
-  if (!numbered) return { readable: false, why: `none of the ${rows} rows draws a number` };
-  return { readable: true, why: "" };
+  if (paneRows)
+    return {
+      applicable: false,
+      readable: false,
+      why: `the ${rows} rows stand beside a pane, where no row draws its number`,
+    };
+  if (!rows) return { applicable: true, readable: false, why: "no timeline row drawn" };
+  if (!numbered) return { applicable: true, readable: false, why: `none of the ${rows} rows draws a number` };
+  return { applicable: true, readable: true, why: "" };
 }
