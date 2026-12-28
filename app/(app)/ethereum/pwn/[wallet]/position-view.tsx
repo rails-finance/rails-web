@@ -21,10 +21,7 @@ import { isPwnEvent } from "@/lib/shared/types/event-shape";
 import { fetchPwnPositions } from "@/lib/api/fetch-pwn-positions";
 import { fetchPwnTimeline } from "@/lib/api/fetch-pwn-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
-import {
-  TIMELINE_WINDOW_ROWS,
-  type TimelineOpeningBalance,
-} from "@/lib/shared/timeline-opening-balance";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
 import { POSITION_NOUN, positionNounOne } from "@/lib/shared/protocols";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
