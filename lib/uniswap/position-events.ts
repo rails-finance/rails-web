@@ -60,6 +60,8 @@ export interface UniEvent {
   raw: { base: string; quote: string };
   /** The fees in `paid`; null where one reading of the block cannot split them. */
   fees: Amounts | null;
+  /** `fees`, raw. */
+  feesRaw: { base: string; quote: string } | null;
   price: UniEventPrice | null;
   /** The position after the event. `holds` null where the price that splits
    *  the liquidity between the two tokens is not known. */
@@ -268,6 +270,7 @@ export function uniHistory(r: UniPositionRead, natives?: readonly string[]): Uni
       paid: e.paid && pair(...e.paid),
       raw: rawPair(...(e.kind === "collect" ? (e.paid ?? [ZERO, ZERO]) : ([e.a0, e.a1] as [bigint, bigint]))),
       fees: e.fees && pair(...e.fees),
+      feesRaw: e.fees && rawPair(...e.fees),
       price: p && { value: p.priceAt(null, p.sqrt), sqrt: p.sqrt, at: how, ...from },
       after: {
         liquidity: held.toString(),

@@ -6,6 +6,7 @@
 // not read is "not read".
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
@@ -55,7 +56,11 @@ export interface PositionExports {
 const n = (v: number) => v.toLocaleString("en-US");
 const events = (v: number) => `${n(v)} event${v === 1 ? "" : "s"}`;
 
-const cell = (s: string) => s.replace(/\|/g, "\\|");
+const cell = (s: string) => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
+
+/** Text for a CSV cell. A token's symbol is whatever its contract answers, so a
+ *  cell a spreadsheet would run as a formula is marked as text. */
+const textCell = (s: string) => (/^(\s*[=+\-@]|[\t\r])/.test(s) ? `'${s}` : s);
 
 function amountWords(a: MovedAmount): string {
   const what = `${a.symbol}${a.as ? ` ${a.as}` : ""}`;
@@ -74,13 +79,13 @@ export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" |
   if (uncounted && typeof uncounted === "object") return uncounted.said;
   if (uncounted === "newer")
     return (
-      `This list is cut short: it holds the oldest ${events(held)}. The newer ones were not read, and nothing counts ` +
-      `them. The numbers are places in the whole history.`
+      `This list is cut short: it holds the oldest ${events(held)}. The newer ones were not read. ` +
+      `The numbers are places in the whole history.`
     );
   if (uncounted === "older")
     return (
-      `This list is cut short: it holds the newest ${events(held)}. The older ones were not read, and nothing counts ` +
-      `them. The numbers count from the oldest event listed and are not places in the whole history.`
+      `This list is cut short: it holds the newest ${events(held)}. The older ones were not read. ` +
+      `The numbers count from the oldest event listed and are not places in the whole history.`
     );
   if (tl.olderCount <= 0) return null;
   const least = tl.olderCountIsFloor;
@@ -97,6 +102,7 @@ function markdown(p: PositionExportsInput): string {
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
+  const chain = Object.values(CHAINS).find((c) => c.slug === pathname.split("/")[1]);
   const rows = held.slice(-MARKDOWN_EVENT_ROWS);
   const cut = cutSentence(p);
   const total = `${tl.olderCountIsFloor ? "at least " : ""}${n(tl.olderCount + held.length)}`;
@@ -114,15 +120,16 @@ function markdown(p: PositionExportsInput): string {
     "",
     `> Snapshot of [this Rails page](${origin}${pathname}${search}) taken ${fmtUtc(Date.now() / 1000)}` +
       `${block ? `, its figures read at block ${n(Number(block))}` : ""}. ` +
-      `"${NOT_READ}" marks a figure the page has no answer for: it is not zero. Not financial advice.`,
+      `"${NOT_READ}" marks a figure the page has no answer for. Not financial advice.`,
     "",
+    ...(chain ? [`- **Network:** ${chain.name}`] : []),
     `- **Status:** ${p.status}`,
     ...(p.wallet ? [`- **Wallet:** ${p.wallet}`] : []),
     "",
     "## Overview",
     "",
     ...(overviewMarkdown(document.querySelector("[data-first-view-stack]")) ?? [
-      `The overview is ${NOT_READ}: this page does not draw it.`,
+      "This page does not draw an overview.",
     ]),
     ...(p.tables?.() ?? []),
     "",
@@ -161,7 +168,9 @@ function csv(p: PositionExportsInput): string {
     e.txHash,
     e.etherscanUrl,
   ]);
-  return [CSV_HEAD, ...lead, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  return [CSV_HEAD, ...lead, ...rows]
+    .map((r) => r.map((v) => csvCell(typeof v === "string" ? textCell(v) : v)).join(","))
+    .join("\r\n");
 }
 
 /** The ⋮'s export rows for the page. Both files are built at the press. */

@@ -96,7 +96,7 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
           csvFilename: `pendle-${market}-${wallet}.csv`,
           moved: (e) => pendleMoved(byId.get(e.id)!, t, meta),
           uncounted: data.truncated ? "newer" : null,
-          listNote: `The list holds what Pendle's routers did. ${marketName(t)} tokens moved any other way are not in it.`,
+          listNote: "The list holds router events only.",
         }),
       }}
       identityText={identityText}

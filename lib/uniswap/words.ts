@@ -348,6 +348,8 @@ export interface PoolRow {
   now: string;
   /** A fact with no past side by nature (a change, a setting): its past cell stays blank. */
   single?: true;
+  /** The empty cell was not read, where a figure could stand. */
+  unread?: true;
   /** One line under the label, up to eight words, lower case: why a figure moved or a cell is empty. */
   note?: string;
 }
@@ -537,6 +539,7 @@ export function readoutTable(p: PoolPosition): PoolTable {
             then: null,
             now: "—",
             single: true,
+            unread: true,
             note:
               p.v4History?.kind === "failed"
                 ? V4_HISTORY.rowFailed(p.v4History.attempts)
@@ -605,7 +608,9 @@ export function readoutTable(p: PoolPosition): PoolTable {
   const pool: PoolRow[] = [
     ...priceRows(p),
     ...(b
-      ? tokenRows("pool", B, Q, b, p.pool30d.balancesThen)
+      ? tokenRows("pool", B, Q, b, p.pool30d.balancesThen).map((row) =>
+          row.then === null && p.priceThen !== null ? { ...row, unread: true as const } : row,
+        )
       : [
           {
             key: "balances",

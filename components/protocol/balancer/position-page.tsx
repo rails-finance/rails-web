@@ -38,7 +38,6 @@ import {
 } from "@/lib/balancer/position-events";
 import type { BalShareValues } from "@/lib/balancer/types";
 import { CARD_WORDS, EVENT_WORDS, LABEL, OVERVIEW } from "@/lib/balancer/words";
-import { NOT_READ } from "@/lib/shared/overview-markdown";
 import { positionExports } from "@/lib/shared/position-exports";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -141,7 +140,7 @@ export function BalancerPosition({
           csvFilename: `${session}-${pool}-${wallet}.csv`,
           moved: (e) => balMoved(byId.get(e.id)!, r),
           uncounted: r.transfers.complete ? null : { said: EVENT_WORDS.exportCut },
-          tables: () => thenNowMarkdown(balancerTable(c), NOT_READ),
+          tables: () => thenNowMarkdown(balancerTable(c), "no figure"),
         }),
       }}
       identityText={identityText}

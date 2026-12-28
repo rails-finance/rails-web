@@ -183,3 +183,23 @@ test("V4: an event whose fees are not known leaves the totals short, and says so
   const day = timeline.days.find((d) => d.day === Math.floor(h.events[i].time / DAY));
   assert.match(day.unsure.map((u) => u.why).join(" "), /fees are not known/);
 });
+
+test("the exports take a fee's every digit", async () => {
+  const { uniMoved } = await import("../../lib/uniswap/explorer.ts");
+  const r = load("sample");
+  const last = r.history.collect.at(-1);
+  const weth = BigInt(last.amount0) > BigInt(last.amount1) ? "amount0" : "amount1";
+  last[weth] = (BigInt(last[weth]) + 123456789012345678901n).toString();
+  const e = uniHistory(r).events.at(-1);
+  assert.equal(e.feesRaw.base, last[weth]);
+  // Fees alone are what the event paid, said once.
+  const paid = uniMoved(e, poolPosition(r));
+  assert.equal(paid.length, 2);
+  assert.equal(paid[0].exact.replace(".", ""), last[weth]);
+  // Beside withdrawn tokens they are their own part.
+  const both = uniMoved(uniHistory(r).events.at(-2), poolPosition(r));
+  assert.deepEqual(
+    both.slice(2).map((a) => a.exact),
+    ["0.0241", "88.3"],
+  );
+});

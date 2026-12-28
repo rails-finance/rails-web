@@ -2,6 +2,7 @@
 // builder over an overview drawn by hand and events made here.
 import { positionExports, type PositionExportsInput } from "@/lib/shared/position-exports";
 import { exactText, overviewMarkdown } from "@/lib/shared/overview-markdown";
+import { thenNowMarkdown } from "@/components/shared/then-now-table";
 import { recordFigure } from "@/lib/shared/drawn-figures";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -23,6 +24,37 @@ const event = (i: number): BaseActivityEvent =>
 
 (window as unknown as { probe: unknown }).probe = {
   exactText,
+  thenNow: () =>
+    thenNowMarkdown(
+      {
+        then: "1 Nov",
+        now: "Now",
+        groups: [
+          {
+            title: "T",
+            rows: [
+              { id: "a", label: "A", then: null, now: "1", unread: true, info: null },
+              { id: "b", label: "B", then: null, now: "—", info: null },
+              { id: "c", label: "C", then: null, now: "—", single: true, unread: true, info: null },
+            ],
+          },
+        ],
+      },
+      "no figure",
+    ),
+  odd: () => {
+    const symbols = ['=HYPERLINK("x")', "+A", "-A", "@A", "", 'A,"B"\nC|D'];
+    const sortedEvents = symbols.map((_, i) => event(i + 1));
+    const made = positionExports({
+      title: "T",
+      status: "Open",
+      wallet: null,
+      tl: { sortedEvents, eventNumberOf: (e) => sortedEvents.indexOf(e) + 1, olderCount: 0, olderCountIsFloor: false },
+      csvFilename: "t.csv",
+      moved: (e) => [{ symbol: symbols[sortedEvents.indexOf(e)], exact: "5", sign: "-" }],
+    });
+    return { md: made.buildMarkdown(), csv: made.buildCsv() };
+  },
   overview(html: string, figures: Record<string, { exact: string; symbol: string | null }>) {
     const root = document.getElementById("root")!;
     root.innerHTML = html;

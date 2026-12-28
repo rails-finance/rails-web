@@ -98,3 +98,24 @@ check("a history not read is not an empty one", async () => {
   assert.match(note, /not read/);
   assert.match((await run("files", 0, 0, false)).md, /## Events \(none\)/);
 });
+
+check("a table cell not read is told from one with no figure", async () => {
+  const lines = await run("thenNow");
+  assert.deepEqual(lines.slice(-3), ["| A | not read | 1 |", "| B | no figure | no figure |", "| C |  | not read |"]);
+});
+
+check("a token's symbol is no formula, and breaks no cell or row", async () => {
+  const { md, csv } = await run("odd");
+  const rows = csv.split("\r\n");
+  assert.equal(rows.length, 7);
+  assert.ok(rows[1].includes(`"'=HYPERLINK(""x"") -5"`), rows[1]);
+  for (const [i, lead] of [
+    [2, ",'+A -5,"],
+    [3, ",'-A -5,"],
+    [4, ",'@A -5,"],
+    [5, ",' -5,"],
+  ])
+    assert.ok(rows[i].includes(lead), rows[i]);
+  assert.ok(rows[6].includes('"A,""B""\nC|D -5"'), rows[6]);
+  assert.match(md, /\| 6 \|.*\| −5 A,"B" C\\\|D \|/);
+});
