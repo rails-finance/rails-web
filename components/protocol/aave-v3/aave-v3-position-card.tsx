@@ -25,6 +25,7 @@ import { fallText } from "@/lib/shared/price-fall";
 import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { positionName } from "@/lib/shared/position-name";
+import type { LagStated } from "@/lib/aave-family/index-lag";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -105,7 +106,7 @@ export interface AaveV3ReserveAmount {
   read?: ReserveRead;
 }
 
-export interface AaveV3PositionView {
+export interface AaveV3PositionView extends LagStated {
   wallet: string;
   /** core | prime | etherfi — which Pool this cross-collateralised account is on. */
   market: string;
@@ -156,12 +157,6 @@ export interface AaveV3PositionView {
   /** A listing row whose account has an event after `indexBlock`: the newest
    *  event's block (ui-jobs 806 follow-up). */
   changedAfterIndex?: number;
-  /** The position page holds the balances back: the event tail has an event
-   *  after `indexBlock` and the Pool read has not answered yet (ui-jobs 806). */
-  figuresHeld?: boolean;
-  /** The Pool read failed while the event tail is ahead of the index: the
-   *  balances shown are the index's, and the card names both blocks. */
-  indexTrails?: { indexBlock: number; tailBlock: number };
   /** rails-server's head read and the block it read at, where it answered the page's read. */
   readBy?: PositionHeadStamp & { block: number };
   /** The position page's live health factor (the Pool's getUserAccountData,

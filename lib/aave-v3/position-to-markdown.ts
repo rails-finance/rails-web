@@ -13,6 +13,7 @@
 // exact values than over rounded display strings.
 
 import type { CaptureSource } from "@/lib/shared/capture-source";
+import { laterEventLine } from "@/lib/aave-family/index-lag";
 import { formatDate } from "@/lib/date";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import {
@@ -127,7 +128,7 @@ function sideLines(view: AaveV3PositionView, reserves: AaveV3ReserveAmount[], la
   const total = sideUsd(view, reserves);
   const live = reserves.filter((r) => r.amount > 0 || r.decimalsUnread);
   if (live.length === 0) {
-    out.push(`- **${label}:** none`);
+    out.push(`- **${label}:** ${view.figuresHeld ? "not read yet" : "none"}`);
     return out;
   }
   out.push(`- **${label}:** ${total != null ? usd(total) + " (on-chain oracle)" : "see per-reserve amounts"}`);
@@ -183,6 +184,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
     `- **Status:** ${view.status === "unread" ? "Not loaded (no state recorded yet)" : view.status[0].toUpperCase() + view.status.slice(1)}`,
   );
   lines.push(`- **Wallet:** ${wallet}`);
+  lines.push(...laterEventLine(view));
   lines.push(`- **Market:** ${marketName} (one cross-collateralised account per wallet × market)`);
   // The overview tells of one.
   if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
