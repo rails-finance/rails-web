@@ -522,7 +522,7 @@ test("Maker: a vault seized more than once says how many times in Collateral sei
 test("Maker: a vault used again after a liquidation tells its later life, the liquidation dated in the note", () => {
   const before = "This vault was liquidated before, on 22 Dec 2025.";
   // Closed by its owner, whatever the index calls it.
-  has("makerReopened", "This ETH-A vault was closed on 21 Jan 2026. At its peak it held 5.00 5 ETH against 1.0K");
+  has("makerReopened", "This ETH-A vault was closed on 21 Jan 2026. At its peak it held 5.00 ETH against 1.0K");
   has("makerReopened", "held at any of its events since it was last opened.");
   has("makerReopened", "Closed 21 Jan 2026");
   has("makerReopened", "20 days");
@@ -530,7 +530,7 @@ test("Maker: a vault used again after a liquidation tells its later life, the li
   lacks("makerReopened", "Collateral seized");
   // Liquidated again: the later liquidation's figures, the earlier one's date.
   has("makerReopenedSeized", "was liquidated on 21 Jan 2026");
-  has("makerReopenedSeized", "at its peak held 5.00 5 ETH against 1.0K");
+  has("makerReopenedSeized", "at its peak held 5.00 ETH against 1.0K");
   lacks("makerReopenedSeized", "Liquidations seized it");
   has("makerReopenedSeized", "took to auction since it was last opened.");
   has("makerReopenedSeized", "took off it since it was last opened.");
@@ -1224,7 +1224,7 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   const bars = (k) => (got[k].html.match(/data-first-view-pending=""/g) ?? []).length;
   assert.match(got.v4Live.html, /data-aave-v4-first-view=""/);
   has("v4Live", "a debt worth 80% of the collateral: a health factor of 1.");
-  has("v4Live", "This position on Aave V4 (Main spoke) holds 1.00 1 WETH of collateral");
+  has("v4Live", "This position on Aave V4 (Main spoke) holds 1.00 WETH of collateral");
   has("v4Live", "Its health factor is 1.60 and its borrow APY is 5.13%");
   has("v4Live", "$1.25K");
   // The health factor and the liquidation price say in their tips how each is
@@ -1250,9 +1250,9 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
     assert.match(got[k].html, /data-first-view-headline="debt"/, k);
   }
   has("v4AllFailed", "holds an unpriced amount of collateral and an unpriced amount of debt.");
-  has("v4DebtUnpriced", "1,000 USDC of debt.");
+  has("v4DebtUnpriced", "1.0K USDC of debt.");
   has("v4RepaidFailed", "Outcome Closed 11 Jan 2026");
-  has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 1 WETH and owes nothing.");
+  has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 WETH and owes nothing.");
   lacks("v4Supplier", "At a glance");
   has("v4Survivor", "Its borrowing ended in a liquidation on 6 Jan 2026.");
   has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
@@ -1483,7 +1483,7 @@ test("Aave V3, SparkLend: a debt only the read finds is counted in the headline 
   // The debt alone: its amount and its dollars.
   for (const name of ["aaveUnlisted", "sparkUnlisted"]) {
     has(name, "12.0K 12,000 USDC $12,000.00 The Pool reads");
-    has(name, "of collateral and 12.0K 12,000 USDC of debt.");
+    has(name, "of collateral and 12.0K USDC of debt.");
   }
   // With no price for it, both debts in their tokens and no dollars; the Pool's health factor counts both.
   for (const name of ["aaveUnlistedUnpriced", "sparkUnlistedUnpriced"]) {

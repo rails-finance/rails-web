@@ -19,6 +19,7 @@ import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-pos
 import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
+import type { ReachAnswer } from "@/lib/liquity-v2/redemption-reach";
 import type { WalletCounts } from "@/lib/wallet/summary-counts";
 import type { WalletElsewhere } from "@/lib/wallet/elsewhere";
 
@@ -40,6 +41,11 @@ export interface PageFixture {
   /** What a Liquity V2 page's branch read answers (useLiquityV2BranchCcr).
    *  Unset, no branch settles. */
   branchCcr?: LiquityV2BranchCcrResponse;
+  /** What a Liquity V2 Trove's Redemptions tab reads (ui-jobs 1233): the
+   *  branch's redemptions a day (/api/liquity-v2/redemption-pace), the highest
+   *  rate each day, and BOLD's price (/api/liquity-v2/bold-prices/daily).
+   *  Unset, the page has no such tab. */
+  redemptions?: { pace: unknown; rates: ReachAnswer; price: [number, number, ...unknown[]][] };
   /** What the wallet's summary read answers (useWalletTrail). Unset, the address
    *  menu lists no positions. */
   walletCounts?: WalletCounts;

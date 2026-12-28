@@ -15,32 +15,38 @@
 // Rows are roster-derived (`protocolsForChain`), never hardcoded: a new
 // explorer lands here by being added to `lib/shared/protocols`.
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CHAINS } from "@/lib/shared/chains";
-import { launchedChains, protocolForPathname, type ProtocolEntry } from "@/lib/shared/protocols";
+import { firstPageHref, launchedChains, protocolForPathname, type ProtocolEntry } from "@/lib/shared/protocols";
 import { shownExplorers } from "@/lib/shared/explorer-rank";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ScopeNote } from "@/components/shared/asset-scope-note";
 import { useScopedRoster } from "@/lib/shared/explorer-scope";
+import { notifyUrlChanged } from "@/lib/shared/use-url-search-params";
 import { useBetaNote } from "@/lib/shared/beta-context";
 import { BetaBadge, TestnetBadge } from "@/components/shared/beta-badge";
 
 // Row states (Miles 13 Nov 2026, ui-jobs 661):
 //   rest    → text-foreground on a transparent border; hover → the border turns
 //             blue-500, NAV_BUTTON's hover, the text unchanged
-//   current → muted + semibold, not clickable (you can't navigate to here)
+//   within  → semibold, on any page of the protocol but its first (a position,
+//             the markets, the listing filtered); a link to that first page
+//   current → muted + semibold, not clickable: the first page as it opens
 const ROW_REST = "font-medium text-foreground hover:border-blue-500";
+const ROW_WITHIN = "font-semibold text-foreground hover:border-blue-500";
 const ROW_CURRENT = "font-semibold text-rb-500 pointer-events-none";
 
 /** One explorer row: icon chip and label, navigating to the listing. */
 function ExplorerRow({
   entry,
-  isActive,
+  current,
   onNavigate,
 }: {
   entry: ProtocolEntry;
-  isActive: boolean;
+  /** The reader is on the protocol's first page ("page"), or elsewhere in it. */
+  current: "page" | "true" | undefined;
   onNavigate: () => void;
 }) {
   const beta = useBetaNote(entry.id);
@@ -49,10 +55,11 @@ function ExplorerRow({
     <Link
       href={entry.href}
       data-switcher-explorer=""
-      aria-current={isActive ? "page" : undefined}
-      onClick={isActive ? undefined : onNavigate}
+      aria-current={current}
+      prefetch={current ? false : undefined}
+      onClick={current === "page" ? undefined : onNavigate}
       className={`flex min-w-0 items-center gap-2.5 rounded-lg border border-transparent px-[7px] py-[11px] text-sm transition-colors focus-ring ${
-        isActive ? ROW_CURRENT : ROW_REST
+        current === "page" ? ROW_CURRENT : current ? ROW_WITHIN : ROW_REST
       }`}
     >
       <ProtocolIcon id={entry.id} className="h-5 w-5 shrink-0" />
@@ -68,7 +75,12 @@ export const PANEL_HEADING = "text-sm font-semibold text-rb-500";
 
 export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   const activeEntry = protocolForPathname(pathname);
+  const atFirst = activeEntry != null && pathname === firstPageHref(activeEntry) && search === "";
+  // The row's link takes a filtered listing to the plain one on the same page,
+  // where the listing reads its address only when told (`useUrlSearchParams`).
+  useEffect(() => notifyUrlChanged(), [search]);
   const roster = useScopedRoster();
   const { filtering } = roster;
   const chains = launchedChains()
@@ -91,7 +103,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
               <ExplorerRow
                 key={entry.id}
                 entry={entry}
-                isActive={activeEntry?.id === entry.id}
+                current={activeEntry?.id !== entry.id ? undefined : atFirst ? "page" : "true"}
                 onNavigate={onNavigate}
               />
             ))}

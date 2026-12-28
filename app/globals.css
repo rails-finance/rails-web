@@ -3955,6 +3955,19 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
   overflow: hidden auto;
   scrollbar-width: thin;
 }
+/* The full-screen button closes the pane's first row, beside the steps. */
+[data-pane-place="full"] {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+[data-pane-place="full"] > [data-pane-slot] {
+  flex: 1;
+  min-width: 0;
+}
+[data-pane-place="full"] > button {
+  margin-top: 0.25rem;
+}
 /* The run of the tabs and the foot beside the timeline: from under the pane's
    place line to the end of the column, which keeps their height free under the
    pane. */
@@ -3997,6 +4010,65 @@ body:has([data-event-dock]) [data-strip-part-scroll] {
 }
 [data-pane-base] > [data-pane-head] {
   height: calc(var(--pane-base-h) - var(--pane-foot-h));
+}
+/* The pane filling the window (components/shared/pane-full.tsx): over every part
+   of the page, under what a press opens. */
+[data-pane-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1rem 2rem 0;
+  background-color: var(--background);
+}
+[data-pane-full] > [data-event-pane]:has(+ [data-pane-foot-rail]) {
+  position: relative;
+  top: 0;
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  margin-bottom: 0;
+}
+[data-pane-full] > [data-pane-foot-rail] {
+  position: static;
+}
+[data-pane-full] [data-pane-base]::before {
+  display: none;
+}
+[data-pane-full] [data-swipe-card="figures"] > * {
+  max-width: 56rem;
+  margin-inline: auto;
+}
+/* The redemptions chart takes the card's height, its readout beside it. */
+[data-pane-full] [data-swipe-card="activity"],
+[data-pane-full] [data-pane-slot="activity"]:not([hidden]),
+[data-pane-full] [data-pane-activity] {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  min-height: 0;
+}
+[data-pane-full] [data-swipe-card="activity"] {
+  flex: 0 0 100%;
+}
+[data-pane-full] [data-redemption-reach] {
+  display: grid;
+  flex: 1;
+  grid-template: auto minmax(18rem, 1fr) / minmax(0, 1fr) 23rem;
+  column-gap: 2rem;
+}
+[data-pane-full] [data-redemption-reach] > h3 {
+  grid-column: 1 / -1;
+}
+[data-pane-full] [data-redemption-reach-box] {
+  position: absolute;
+  inset: 0;
+  height: auto !important;
+}
+[data-pane-full] [data-reach-readout] {
+  align-self: start;
 }
 /* The pane's foot stands at the bottom of the window. */
 [data-pane-foot] {

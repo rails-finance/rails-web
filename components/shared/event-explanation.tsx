@@ -5,6 +5,7 @@
 // stands over the cards, in the pane's `title` slot (event-pane.tsx).
 
 import type { ReactNode } from "react";
+import { InSentence } from "@/components/shared/in-sentence";
 
 export function EventExplanation({
   aside,
@@ -22,7 +23,7 @@ export function EventExplanation({
       data-prov-exempt=""
     >
       <div className="min-w-0 flex-1 text-sm text-ink-body" data-explanation-body="">
-        {children}
+        <InSentence>{children}</InSentence>
       </div>
       {aside && <div className="-mt-1.5 flex min-h-8 shrink-0 items-center">{aside}</div>}
     </div>

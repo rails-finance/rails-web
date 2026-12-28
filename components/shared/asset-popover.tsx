@@ -26,9 +26,19 @@
 //   • a card can be a link or a toggle: a click on the trigger or inside the
 //     panel never reaches it.
 
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { createPortal } from "react-dom";
+import { OutOfSentence, Ticker, tickerWord, useInSentence } from "@/components/shared/in-sentence";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { provInspector } from "@/components/shared/provenance";
 import { tipYieldsToTrace } from "@/lib/shared/tip-yields";
@@ -41,7 +51,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import { BoldPopoverPrice } from "@/components/assets/bold-live-price";
 import Link from "next/link";
-import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { FOOT_LINK, PRESSABLE_WORDS } from "@/lib/shared/ui-grammar";
 import { usePathname } from "next/navigation";
 import { PriceUnitMark } from "@/components/assets/price-unit-mark";
 import { fmtChange, PriceSparkline } from "@/components/assets/price-sparkline";
@@ -100,57 +110,98 @@ export function AssetPopover({
   children,
 }: AssetPopoverProps) {
   const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement>(null);
   const panelId = useId();
   const pageChain = useChainId();
   const chain = chainId ?? pageChain;
   const contract = address ?? getTokenContract(symbol, chain);
-  const label = WORDS.about(symbol);
+  const label = WORDS.about(tickerWord(symbol, contract) ?? symbol);
   // Inside another control (the position card's breakdown button) the icon
   // opens nothing: a button may not sit in a button.
   const quiet = useContext(QuietTipsContext);
 
+  // In a sentence the ticker is the trigger.
+  const inSentence = useInSentence();
+  const word = inSentence ? (tickerWord(symbol, contract) ?? children) : null;
+
   const close = () => setOpen(false);
+  const press = (e: SyntheticEvent) => {
+    // Inside a figure the inspector can pick, the click traces it.
+    if (tipYieldsToTrace(triggerRef.current, provInspector.getArmed())) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen((o) => !o);
+  };
+  const trigger = {
+    "aria-haspopup": "dialog" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? panelId : undefined,
+    "data-asset-popover": symbol,
+    "data-prov-hidden": "",
+    onClick: press,
+  };
+  const panel = open && (
+    // The panel renders in a portal, but its events still pass through
+    // the card's React handlers: this stops them here.
+    <span className="contents" onClick={(e) => e.stopPropagation()}>
+      <AnchoredPanel id={panelId} label={label} anchor={() => triggerRef.current} onClose={close}>
+        <AssetPanelBody
+          symbol={symbol}
+          name={name}
+          figure={figure}
+          contract={contract}
+          chain={chain}
+          price={price}
+          priceSource={priceSource}
+        />
+      </AnchoredPanel>
+    </span>
+  );
+  if (inSentence)
+    return (
+      <Ticker>
+        {quiet ? (
+          word
+        ) : (
+          <>
+            {/* A span, since a line can break before and after a <button>
+                whatever stands next to it: the ticker would part from its
+                figure, or the full stop from the ticker. */}
+            <span
+              ref={triggerRef}
+              role="button"
+              tabIndex={0}
+              // The ticker is its name, so the sentence reads as written.
+              aria-description={label}
+              className={`rounded-sm focus-ring ${PRESSABLE_WORDS}`}
+              {...trigger}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") press(e);
+              }}
+            >
+              {word}
+            </span>
+            {panel}
+          </>
+        )}
+      </Ticker>
+    );
   if (quiet) return <span className={`inline-flex items-center ${className ?? ""}`}>{children}</span>;
 
   return (
     <span className="inline-flex items-center">
       <button
-        ref={triggerRef}
+        ref={(el) => {
+          triggerRef.current = el;
+        }}
         type="button"
         aria-label={label}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        data-asset-popover={symbol}
-        data-prov-hidden=""
+        {...trigger}
         className={`inline-flex cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${className ?? ""}`}
-        onClick={(e) => {
-          // Inside a figure the inspector can pick, the click traces it.
-          if (tipYieldsToTrace(triggerRef.current, provInspector.getArmed())) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen((o) => !o);
-        }}
       >
         {children}
       </button>
-      {open && (
-        // The panel renders in a portal, but its events still pass through
-        // the card's React handlers: this stops them here.
-        <span className="contents" onClick={(e) => e.stopPropagation()}>
-          <AnchoredPanel id={panelId} label={label} anchor={() => triggerRef.current} onClose={close}>
-            <AssetPanelBody
-              symbol={symbol}
-              name={name}
-              figure={figure}
-              contract={contract}
-              chain={chain}
-              price={price}
-              priceSource={priceSource}
-            />
-          </AnchoredPanel>
-        </span>
-      )}
+      {panel}
     </span>
   );
 }
@@ -547,7 +598,7 @@ export function AnchoredPanel({
           : {}),
       }}
     >
-      {children}
+      <OutOfSentence>{children}</OutOfSentence>
     </div>,
     document.body,
   );
