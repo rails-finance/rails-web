@@ -92,6 +92,8 @@ export interface FxExportPage {
   url: string;
   /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts). */
   overview: string[];
+  /** The text under its "More" (`moreMarkdown`). */
+  more: string[];
   notes: string[];
   /** Each row's read as the page holds it (`useFxHeldReads`). */
   held: (ctx: FxContext, blockNumber: number, txHash: string) => FxHeldRead;
@@ -174,7 +176,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     );
   lines.push("");
 
-  if (drawn) lines.push("## Overview", "", ...drawn, "");
+  if (drawn) lines.push("## Overview", "", ...drawn, "", ...(args.page?.more ?? []));
   lines.push(
     "## What the figures cover",
     "",

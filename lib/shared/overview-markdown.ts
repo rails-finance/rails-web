@@ -27,9 +27,9 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
   return symbol && !dollar && !rest.trimStart().startsWith(symbol) ? `${figure} ${symbol}` : figure;
 }
 
-/** Not part of what a value says: its icons, its tips, its buttons. */
 /** An asset with no mark draws its initial, which is its icon. */
 const ICON = "svg,img,[role=img]";
+/** Not part of what a value says: its icons, its tips, its buttons. */
 const SKIP = `${NOT_WORDS},${ICON},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
 
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
@@ -120,6 +120,35 @@ export function overviewMarkdown(root: Element | null): string[] | null {
     }
   }
   return lines;
+}
+
+/** The text the page holds under the overview's "More", open or not, as Markdown
+ *  lines: what it says of the position, then the parts on reading the chart
+ *  (`data-about-chart`). Empty where the page has no "More". */
+export function moreMarkdown(root: Element | null): string[] {
+  if (!root?.querySelector("[data-standing-more]")) return [];
+  const about: string[] = [];
+  const chart: string[] = [];
+  const pane = root.querySelector("[data-more-pane]");
+  for (const el of pane?.querySelectorAll("p,li,h4") ?? []) {
+    if (el.parentElement?.closest("p,li") || el.closest("[data-standing-read]")) continue;
+    const said = saidBy(el).replace(/^[•◦›] ?/, "");
+    if (!said) continue;
+    const at = el.closest("[data-about-chart]") ? chart : about;
+    if (el.matches("h4")) at.push(`### ${said}`, "");
+    else if (el.matches("li")) at.push(`- ${said}`);
+    else at.push(said, "");
+  }
+  const out = ["## More", ""];
+  if (about.length + chart.length === 0)
+    return pane == null || pane.querySelector("[data-standing-read]")
+      ? [...out, "The page had not loaded the text under More when this was copied.", ""]
+      : [];
+  out.push("The page shows the text below when the reader presses More under the overview.", "");
+  if (about.length) out.push(...about, "");
+  if (chart.length)
+    out.push("### Reading the chart", "", "These paragraphs explain the page's bars and chart.", "", ...chart);
+  return out;
 }
 
 /** The notes the overview's marked words open (components/shared/term.tsx), in the order met. */

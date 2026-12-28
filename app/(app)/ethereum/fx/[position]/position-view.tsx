@@ -54,7 +54,7 @@ import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-r
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oracleLegAtProv, snapOraclePriceProv } from "@/lib/fx/event-provenance";
 import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
-import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
 
 // check:prov reads this (ui-jobs 874).
@@ -368,6 +368,7 @@ export default function FxPositionView({
             page: {
               url: `${origin}${pathname}`,
               overview: overviewMarkdown(drawn) ?? [],
+              more: moreMarkdown(drawn),
               notes: overviewNotes(drawn),
               held,
               blockPeers,
