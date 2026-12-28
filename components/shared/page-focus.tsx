@@ -17,6 +17,11 @@ import { markPage } from "@/lib/shared/page-marks";
 /** How long after its last scroll the page counts as still. */
 const STILL_MS = 100;
 
+/** Whether the browser scrolls to a part before it says the part has the focus.
+ *  In Safari a page found away from its last scroll event is one that a scroll
+ *  has just begun to move. */
+const scrollsFirst = () => /Chrom(e|ium)\//.test(navigator.userAgent);
+
 const HEADER = "[data-site-header], [data-profile-frame], [data-stack-row]";
 
 const placeOf = (el: Element) => (el.closest(HEADER) ? "header" : el.closest("[data-swipe-card]") ? "card" : null);
@@ -42,6 +47,7 @@ export function PageFocus() {
     let place: string | null = null;
     let el: Element | null = null;
     let release: (() => void) | undefined;
+    const first = scrollsFirst();
     let stood = window.scrollY;
     let scrolledAt = -Infinity;
     let byKey = false;
@@ -66,7 +72,7 @@ export function PageFocus() {
       const was = place;
       mark(to, target);
       if (to === was) return;
-      const moved = window.scrollY !== stood;
+      const moved = first && window.scrollY !== stood;
       if (!moved && !byKey) return;
       cancelAnimationFrame(frame);
       window.clearTimeout(wait);
