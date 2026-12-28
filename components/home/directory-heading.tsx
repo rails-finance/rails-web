@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { countedChainNames } from "@/lib/home/counted-protocols";
+import { ReadTimeLine } from "@/components/shared/read-time-line";
 
 // The home directory's heading (S10, ui-jobs 507; wording ui-jobs 1040): the roster counted,
 // "Explore N positions across Ethereum DeFi", at the home sections' heading size on the
@@ -18,7 +19,7 @@ const FIGURES_NOTE = "directory-figures-note";
  *  3.77:1 on the off-white canvas where the logo value is 2.82:1. */
 const COUNT_GREEN = "text-[#43912F] dark:text-[#52A83A]";
 
-export function DirectoryHeading({ total }: { total: number | null }) {
+export function DirectoryHeading({ total, readAt = null }: { total: number | null; readAt?: number | null }) {
   const figure = total === null ? null : total.toLocaleString("en-US");
   return (
     <div className="mx-auto max-w-7xl px-4 pb-8" data-anatomy="S10">
@@ -43,6 +44,7 @@ export function DirectoryHeading({ total }: { total: number | null }) {
           How the figures are counted
         </span>
       )}
+      {figure && <ReadTimeLine at={readAt} verb="Counted" className="mt-2" />}
     </div>
   );
 }

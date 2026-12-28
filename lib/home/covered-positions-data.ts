@@ -73,6 +73,7 @@ import type { CoveredPositions } from "./covered-positions";
 import { CENSUS_ENDPOINT, fetchCensusCount, type RosterCount, type RosterState } from "./census-leg";
 import { COUNT_DEADLINE_MS, countLeg } from "./count-slot";
 import { COUNTED_PROTOCOLS } from "./counted-protocols";
+import { answeredAt, oldestRead } from "@/lib/shared/answered-at";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
 
@@ -195,6 +196,9 @@ function readTotal(json: TotalEnvelope): number | null {
  */
 type Leg = { total: number; pending: string | null; everyRow: boolean };
 
+/** Told each answer the count is made from, for its time. */
+type Note = (res: Response) => void;
+
 /** The Ethereum listings, which leave out the contracts that are not wallets
  *  (lib/shared/listed-contracts.ts), so the count is of what they show. */
 const ETHEREUM_IDS = new Set(COUNTED_PROTOCOLS.filter((p) => p.chainId === MAINNET_CHAIN_ID).map((p) => p.id));
@@ -204,6 +208,7 @@ async function fetchTotal(
   path: string,
   status: string | null,
   signal: AbortSignal,
+  note: Note,
   everyRow = false,
 ): Promise<Leg | null> {
   // limit=1 — only `total` is read; the row is the smallest page the API will
@@ -225,6 +230,7 @@ async function fetchTotal(
       console.error(`covered-positions: ${id} ${path} [${status ?? "all-time"}] -> ${res.status} ${res.statusText}`);
       return null;
     }
+    note(res);
     const json = (await res.json()) as TotalEnvelope;
     const total = readTotal(json);
     if (total === null) {
@@ -263,18 +269,20 @@ async function fetchTotal(
  * suppresses the figure instead of publishing a negative or nonsense closed
  * count.
  */
-async function fetchRosterCount(id: string, path: string, deadline: AbortSignal): Promise<RosterState> {
+async function fetchRosterCount(id: string, path: string, deadline: AbortSignal, note: Note): Promise<RosterState> {
   let [open, allTime] = await Promise.all([
-    countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal)),
-    countLeg(deadline, (signal) => fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal)),
+    countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal, note)),
+    countLeg(deadline, (signal) => fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal, note)),
   ]);
   if (open === null || allTime === null) return null;
   // The closed count is a difference, so both totals are over the same rows: where
   // rails-server answered one of them with every row, the other is asked that way.
   if (open.everyRow !== allTime.everyRow) {
     if (open.everyRow)
-      allTime = await countLeg(deadline, (signal) => fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal, true));
-    else open = await countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal, true));
+      allTime = await countLeg(deadline, (signal) =>
+        fetchTotal(id, path, ALL_TIME_STATUS[id] ?? null, signal, note, true),
+      );
+    else open = await countLeg(deadline, (signal) => fetchTotal(id, path, "open", signal, note, true));
     if (open === null || allTime === null) return null;
   }
   // Both legs read the same coverage row; either saying "not yet" is enough.
@@ -296,16 +304,20 @@ function assertRosterCovered(): string[] | null {
 }
 
 /** One counted explorer's roster, by whichever kind of endpoint it has. */
-function fetchExplorerCount(id: string, deadline: AbortSignal): Promise<RosterState> {
+function fetchExplorerCount(id: string, deadline: AbortSignal, note: Note): Promise<RosterState> {
   const census = CENSUS_ENDPOINT[id];
   if (census) {
     return countLeg(deadline, (signal) =>
-      fetchCensusCount(id, `${RAILS_API_URL}${census}`, (url) =>
-        fetchWithRetry(url, createAuthFetchOptions({ next: { revalidate: REVALIDATE_SECONDS } }), { signal }),
-      ),
+      fetchCensusCount(id, `${RAILS_API_URL}${census}`, async (url) => {
+        const res = await fetchWithRetry(url, createAuthFetchOptions({ next: { revalidate: REVALIDATE_SECONDS } }), {
+          signal,
+        });
+        note(res);
+        return res;
+      }),
     );
   }
-  return fetchRosterCount(id, LISTING_ENDPOINT[id], deadline);
+  return fetchRosterCount(id, LISTING_ENDPOINT[id], deadline, note);
 }
 
 /**
@@ -334,7 +346,9 @@ export async function getCoveredPositions(): Promise<CoveredPositions | null> {
   }
 
   const deadline = AbortSignal.timeout(COUNT_DEADLINE_MS);
-  const counts = await Promise.all(COUNTED_PROTOCOLS.map((p) => fetchExplorerCount(p.id, deadline)));
+  const ats: (number | null)[] = [];
+  const note: Note = (res) => void ats.push(answeredAt(res));
+  const counts = await Promise.all(COUNTED_PROTOCOLS.map((p) => fetchExplorerCount(p.id, deadline, note)));
 
   const rosters: RosterCount[] = [];
   for (const [i, c] of counts.entries()) {
@@ -355,5 +369,6 @@ export async function getCoveredPositions(): Promise<CoveredPositions | null> {
     openPositions,
     closedPositions,
     protocolCount: rosters.length,
+    readAt: oldestRead(ats),
   };
 }
