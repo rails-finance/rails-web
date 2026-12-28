@@ -129,11 +129,21 @@ export interface PwnPositionView {
 /** A fungible amount in `asset` in the compact form ("2.5K"), or "Not
  *  loaded" where its decimals did not load (the amount has no known scale).
  *  `iconSize` 16 in a panel row. */
-function FungibleAmount({ asset, value, iconSize }: { asset: PwnAsset; value: number; iconSize?: number }) {
+function FungibleAmount({
+  asset,
+  value,
+  exact,
+  iconSize,
+}: {
+  asset: PwnAsset;
+  value: number;
+  exact?: string;
+  iconSize?: number;
+}) {
   return asset.decimalsUnread ? (
     <TokenAmountNotLoaded address={asset.address} label={asset.symbol} />
   ) : (
-    <AssetAmount value={value} symbol={asset.symbol} address={asset.address} iconSize={iconSize} />
+    <AssetAmount value={value} exact={exact} symbol={asset.symbol} address={asset.address} iconSize={iconSize} />
   );
 }
 
@@ -365,7 +375,7 @@ export function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost 
   const c = v.credit!;
   return (
     <Prov info={loanCostProv(v, cost)}>
-      <FungibleAmount asset={c} value={cost.total} />
+      <FungibleAmount asset={c} value={cost.total} exact={cost.accrual?.totalExact} />
     </Prov>
   );
 }

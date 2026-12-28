@@ -401,6 +401,8 @@ export interface FolderRegisterEntry {
   /** While an opened folder's members are read, say so in words ("Reading 12
    *  deposits…") above the skeleton. Unset draws the skeleton alone. */
   readingLine?: boolean;
+  /** The row names each token after its amount, as the family's event rows do. */
+  namesTokens?: boolean;
   /** TimelineRunCard's `effectivePrice`: false where the run card states no
    *  effective price (a Compound V3 absorb). */
   effectivePrice?: boolean;

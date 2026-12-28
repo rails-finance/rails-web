@@ -60,14 +60,21 @@ export async function copies(entry, prefix) {
       const pane = await underMore(page);
       const before = await page.evaluate(() => window.probe.asked.length);
       await page.getByRole("button", { name: "Share and export" }).first().click();
-      // The menu's rows move once after it opens: a press begun before that ends on another row.
-      await page.waitForTimeout(400);
       await page.getByText("Copy as Markdown for LLMs").first().click();
       await page.waitForFunction(() => window.probe.copied.length > 0);
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-${name}.md`, md);
       assert.deepEqual(asked, [], "nothing is asked for at the press");
+      // The overview's sentences say their figures as drawn, each token once.
+      const said = md
+        .split(/^## /m)[0]
+        .split("\n")
+        .filter((l) => !l.startsWith("- "));
+      assert.deepEqual(
+        said.filter((l) => /\d\.\d{7,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
+        [],
+      );
       assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));
       assert.deepEqual(missing(md, pane), []);
       assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);

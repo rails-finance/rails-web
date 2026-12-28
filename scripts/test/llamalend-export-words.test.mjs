@@ -18,6 +18,14 @@ test("the copied sentences equal the page's, for every kind of event and each wa
   });
 });
 
+test("a self-liquidation out of soft-liquidation says so, by its log or by its read", () => {
+  assert.ok(got.softSelf.length > 0);
+  assert.deepEqual(
+    got.softSelf.filter((s) => !/soft-liquidation/.test(s)),
+    [],
+  );
+});
+
 test("a title reads as the card's head, the liquidator included", () => {
   assert.ok(got.by > 0);
   assert.deepEqual(got.unnamed, []);
