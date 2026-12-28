@@ -13,7 +13,7 @@ const { claimSentences } = await import("@/components/protocol/liquity-family/co
 const { InSentence } = await import("@/components/shared/in-sentence");
 const { liquityEventProseHeld } = await import("@/lib/liquity/event-prose-held");
 const { isGroupedExplanation } = await import("@/components/protocol/liquity/liquity-event-explainer");
-const { troveExportEvents } = await import("@/lib/liquity/trove-export-events");
+const { troveExportEvents, troveExportUnread } = await import("@/lib/liquity/trove-export-events");
 const { liquityTroveHistory } = await import("@/lib/liquity/event-prose-position");
 const { liquityFlowTimeline, liquityFocusEvents, liquityV2FlowEvents } = await import("@/lib/shared/liquity-flows");
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
@@ -37,6 +37,7 @@ const drawn = (first, body) => [
 ];
 
 const rows = [];
+const unread = [];
 const kinds = new Set();
 for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   const saved = JSON.parse(readFileSync(DIR + f, "utf8"));
@@ -71,7 +72,15 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
         coords: { txHash: event.txHash, blockNumber: event.blockNumber },
         eventId: event.id,
       };
-      const [said] = troveExportEvents(events.slice(0, i + 1), () => i + 1, held, null).slice(-1);
+      const upTo = events.slice(0, i + 1);
+      // The page's read of the surplus is in, unclaimed.
+      const [said] = troveExportEvents(upTo, () => i + 1, held, { creditTx: event.txHash, claimed: null }).slice(-1);
+      const [out] = troveExportEvents(upTo, () => i + 1, held, null).slice(-1);
+      if (out.sentences.length !== said.sentences.length)
+        unread.push({
+          left: said.sentences.filter((s) => !out.sentences.includes(s)),
+          head: troveExportUnread([event], null, true),
+        });
       rows.push({
         id: `${f} ${i + 1} ${event.context.data.operation}${held.model ? "" : ", no replay"}`,
         page: drawn(isGroupedExplanation(prose) ? null : h(LiquityExplainerTeaser, at), h(LiquityEventExplainer, at)),
@@ -110,5 +119,13 @@ process.stdout.write(
     empty: rows.filter((r) => r.page.length === 0).map((r) => r.id),
     differ: rows.filter((r) => JSON.stringify(r.page) !== JSON.stringify(r.words)).slice(0, 3),
     claims,
+    unread,
+    heads: [troveExportUnread([], null, true), troveExportUnread([], null, false)],
+    other: troveExportEvents(
+      [{ id: "x", timestamp: 1, txHash: "0x1", actionLabel: "Vote", context: { protocol: "other", data: {} } }],
+      () => 1,
+      { model: null, shutdownAt: null },
+      null,
+    ),
   }),
 );

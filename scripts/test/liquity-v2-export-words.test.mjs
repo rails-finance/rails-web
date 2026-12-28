@@ -46,3 +46,22 @@ test("a claimed surplus says what its card says, alone and with another Trove's"
   );
   for (const { page, words } of got.claims) assert.deepEqual(words, page);
 });
+
+test("with the surplus not read, the sentences on it are left out and the head says so", () => {
+  assert.ok(got.unread.length > 0);
+  for (const { left, head } of got.unread) {
+    assert.match(left[0], /^The borrower can claim the .* of collateral left/);
+    assert.equal(head.length, 1);
+    assert.match(head[0], /^Whether the collateral left after the liquidation was claimed wasn't read/);
+  }
+});
+
+test("before the page's running totals are ready, the head says so", () => {
+  const [ready, before] = got.heads;
+  assert.deepEqual(ready, []);
+  assert.match(before[0], /^The Trove's running totals weren't ready when this was copied/);
+});
+
+test("a row of another family keeps its place, and says its sentences could not be copied", () => {
+  assert.deepEqual(got.other, [{ n: 1, timestamp: 1, title: "Vote", sentences: null }]);
+});

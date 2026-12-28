@@ -36,7 +36,7 @@ export function eventCopyMarkdown(
     e.sheet === undefined
       ? ["The page states no figures for this event."]
       : e.sheet === null
-        ? ["The page did not hold this event's figures when this was copied."]
+        ? ["The page had not loaded this event's figures when this was copied."]
         : sheetMarkdown(e.sheet);
   const out = [
     `# ${e.title}, ${e.position}`,

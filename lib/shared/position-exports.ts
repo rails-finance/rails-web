@@ -104,23 +104,23 @@ export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" |
   const held = tl.sortedEvents;
   if (uncounted && typeof uncounted === "object") return `${uncounted.said} ${heldSentence(held)}`;
   if (uncounted === "newer")
-    return `${heldSentence(held)} Newer events may be missing. The numbers are places in the whole history.`;
+    return `${heldSentence(held)} Later events may be missing. The numbers are places in the whole history.`;
   if (uncounted === "older")
     return (
-      `${heldSentence(held)} Older events may be missing. ` +
+      `${heldSentence(held)} Earlier events may be missing. ` +
       `The numbers count from the oldest event listed and are not places in the whole history.`
     );
   if (tl.olderCount <= 0) return null;
   const least = tl.olderCountIsFloor;
   return (
-    `${heldSentence(held, tl.olderCount + held.length, least)} Older events are left out. ` +
+    `${heldSentence(held, tl.olderCount + held.length, least)} Earlier events are left out. ` +
     (least
       ? "The numbers count from that least total, so an event can stand later in the whole history than its number."
       : "The numbers are places in the whole history.")
   );
 }
 
-const CSV_WHOLE = "The CSV downloads every event.";
+const CSV_WHOLE = "The CSV holds every event.";
 
 /** A history held whole, each event at its place in it. */
 function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput, "tl" | "uncounted"> {
@@ -178,7 +178,7 @@ function markdown(p: PositionExportsInput): string {
   out.push(`## Events (${heading})`, "");
   if (cut) out.push(cut, "");
   if (rows.length < held.length)
-    out.push(p.whole ? CSV_WHOLE : `The CSV lists all ${n(held.length)} events the page holds.`, "");
+    out.push(p.whole ? CSV_WHOLE : `The CSV has all ${n(held.length)} events the page holds.`, "");
   if (p.listNote) out.push(p.listNote, "");
   if (rows.length > 0) {
     const amounts = (e: BaseActivityEvent): MovedAmount[] => {

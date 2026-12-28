@@ -215,13 +215,13 @@ export function exportScopeNote(
   if (round)
     return (
       `The figures cover the ${events.length.toLocaleString("en-US")} events this page holds round its event. ` +
-      `The Markdown snapshot lists the most recent ${listed} of them; the CSV downloads every event.`
+      `The Markdown snapshot lists the most recent ${listed} of them; the CSV holds every event.`
     );
   if (scope.totalEvents == null) {
     return (
       `The summary of everything before this page's window did not load, so the figures cover only the ` +
       `${events.length.toLocaleString("en-US")} events in view. The Markdown snapshot lists the most recent ` +
-      `${listed}; the CSV downloads every event.`
+      `${listed}; the CSV holds every event.`
     );
   }
   const total = scope.totalEvents.toLocaleString("en-US");

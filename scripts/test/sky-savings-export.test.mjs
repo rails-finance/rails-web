@@ -111,10 +111,10 @@ test("a long history: the newest 20 carry sentences, and the head says what is l
   const { md } = await copyOf("long", longer);
   assert.match(
     md,
-    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,000\. The others are left out here\./,
+    /The newest 20 events carry their sentences from the page; the table lists 50 of 1,000\. The rest of the history is left out here\./,
   );
-  assert.doesNotMatch(md, /CSV download holds every event/);
-  assert.match(md, /Holds 60 of 1,000 events, .* Older events are left out\./);
+  assert.doesNotMatch(md, /CSV holds every event/);
+  assert.match(md, /The list holds 60 of 1,000 events, .* Earlier events are left out\./);
   assert.deepEqual(
     numbers(md),
     Array.from({ length: 20 }, (_, i) => 981 + i),

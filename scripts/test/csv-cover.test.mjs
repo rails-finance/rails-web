@@ -26,19 +26,21 @@ const row = (i) => ({
 
 test("the count, the total where it is known, and the first and last dates in any order", () => {
   const rows = [row(2), row(0), row(1)];
-  assert.equal(heldSentence(rows, 3412), "Holds 3 of 3,412 events, 4 Mar 2025 to 6 Mar 2025.");
-  assert.equal(heldSentence(rows, 13, true), "Holds 3 of at least 13 events, 4 Mar 2025 to 6 Mar 2025.");
-  assert.equal(heldSentence(rows), "Holds 3 events, 4 Mar 2025 to 6 Mar 2025.");
-  assert.equal(heldSentence([row(0)]), "Holds 1 event, 4 Mar 2025.");
-  assert.equal(heldSentence([], 9), "Holds 0 of 9 events.");
+  assert.equal(heldSentence(rows, 3412), "The list holds 3 of 3,412 events, 4 Mar 2025 to 6 Mar 2025.");
+  assert.equal(heldSentence(rows, 13, true), "The list holds 3 of at least 13 events, 4 Mar 2025 to 6 Mar 2025.");
+  assert.equal(heldSentence(rows), "The list holds 3 events, 4 Mar 2025 to 6 Mar 2025.");
+  assert.equal(heldSentence([row(0)]), "The list holds 1 event, 4 Mar 2025.");
+  assert.equal(heldSentence([], 9), "The list holds 0 of 9 events.");
 });
 
 test("the note stands alone under the header, and a whole list has none", () => {
-  const lines = eventsToCsv([row(0)], undefined, "Holds 1 of 2 events, 4 Mar 2025. Newer events are left out.").split(
-    "\r\n",
-  );
+  const lines = eventsToCsv(
+    [row(0)],
+    undefined,
+    "The list holds 1 of 2 events, 4 Mar 2025. Later events are left out.",
+  ).split("\r\n");
   assert.equal(lines.length, 3);
-  assert.equal(lines[1], ',,"Holds 1 of 2 events, 4 Mar 2025. Newer events are left out.",,,,,,');
+  assert.equal(lines[1], ',,"The list holds 1 of 2 events, 4 Mar 2025. Later events are left out.",,,,,,');
   assert.equal(eventsToCsv([row(0)]).split("\r\n").length, 2);
 });
 
@@ -53,4 +55,10 @@ test("Token Flows names the side its signs are counted from, and stays plain whe
   for (const family of ["aave-v3", "spark", "maple", "compound-v2"])
     assert.ok(timelineCsvHeader(family).includes(",Token Flows (+ to the wallet),"), family);
   assert.ok(timelineCsvHeader("compound-v3").includes(",Token Flows,"));
+});
+
+test("a family's file carries the note too, in its Action column", () => {
+  const lines = eventsToCsv([], "maple", "The list holds 0 of 9 events.").split("\r\n");
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].split(",")[2], "The list holds 0 of 9 events.");
 });

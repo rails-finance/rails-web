@@ -59,7 +59,7 @@ export default function LidoLendPositionView({
   const total = timeline?.totalEvents ?? events.length;
   const cut = timeline?.cut ?? null;
   const cutNote = (rows: BaseActivityEvent[]) =>
-    `${heldSentence(rows, total)} ${cut === "newer" ? "Newer" : "Older"} events are left out.`;
+    `${heldSentence(rows, total)} ${cut === "newer" ? "Later" : "Earlier"} events are left out.`;
   const tl = useTimelineEvents(events, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `lido-lend-${market.id}-${account}`,
