@@ -131,14 +131,15 @@ export interface AaveEconomicsResult {
    *  scarred the life before it (the scar is the triangle, not the ending). */
   lastAction: string;
   /** Largest the spoke's combined collateral ever was at a SINGLE moment, in
-   *  USD at current prices — the running token balances across all reserves,
-   *  summed and priced at every event, maxed over the timeline. This is a real
+   *  USD — the running token balances across all reserves,
+   *  summed at every event with each reserve at the price its last event by
+   *  then carried, maxed over the timeline. This is a real
    *  high-water mark: unlike Σ(per-asset peak) it never exceeds a value the
    *  portfolio actually held, since per-asset peaks can occur at different times
    *  (and would sum to a moment that never existed). Event-derived history —
    *  the chain overlay deliberately doesn't recompute it. */
   peakSupplyUsd: number;
-  /** Peak combined debt at a single moment, in USD at current prices. See
+  /** Peak combined debt at a single moment, in USD. See
    *  `peakSupplyUsd`. */
   peakDebtUsd: number;
   /** Each peak's rows: the amounts held at it and each reserve's price, the
@@ -371,33 +372,53 @@ export interface AaveSpokeCardInfo {
 
 /** Per-asset realized interest for the position, derived as
  *  `chain-state current balance − net principal moved`. Token figures are
- *  exact (no rate needed); USD is the token figure at the current price. */
+ *  exact (no rate needed); USD is the token figure at the current price, which
+ *  the Ethereum page replaces with the prices it built up at
+ *  (lib/aave-v4/past-interest.ts). */
 export interface AaveV4AssetInterest {
   symbol: string;
   /** Supply interest earned, in underlying tokens (≥ 0 in normal operation). */
   supplyInterest: number;
   /** Borrow interest paid, in underlying tokens (≥ 0 in normal operation). */
   borrowInterest: number;
-  supplyInterestUsd: number;
-  borrowInterestUsd: number;
+  /** Null where a part of it has no dollars; the gap says why. */
+  supplyInterestUsd: number | null;
+  borrowInterestUsd: number | null;
+  supplyGap?: AaveV4InterestGap;
+  borrowGap?: AaveV4InterestGap;
 }
+
+/** Why an asset's interest has no dollars: the prices it built up at were not
+ *  read, or none stands within 7 days of its events, or the asset has no price
+ *  now, or the side's events do not account for its balances. */
+export type AaveV4InterestGap = "not-read" | "no-near" | "no-price" | "unaccounted";
 
 export interface AaveV4InterestPnl {
   /** Assets with a non-dust, reliable interest figure on at least one leg. */
   assets: AaveV4AssetInterest[];
   /** Σ supplyInterestUsd − Σ borrowInterestUsd across reliable assets — the
-   *  net carry ("Total Earnings" analogue). Negative = paid more than earned. */
-  netUsd: number;
-  /** True when at least one priced asset produced a usable figure. */
-  hasData: boolean;
+   *  net carry ("Total Earnings" analogue). Negative = paid more than earned.
+   *  Null where one has no dollars. */
+  netUsd: number | null;
   /** True when the position holds a chain-state balance whose principal isn't in
    *  the event record — a position opened via a swap aggregator / transfer-in
    *  (CowSwap / 1inch / Pendle) that skipped the standard Supply/Borrow event.
    *  Interest can't be computed for that leg; the UI surfaces a one-line reason
-   *  rather than a confusing blank. May be true alongside hasData (a position
+   *  rather than a confusing blank. May be true with `assets` filled (a position
    *  that's partly aggregator-opened, partly indexed). */
   unattributed: boolean;
+  /** The page does not hold the older events, so no interest is worked out:
+   *  the principal would run short, and a balance they opened would read as
+   *  one that came with no event. */
+  olderLeftOut?: boolean;
 }
+
+export const V4_INTEREST_NOT_COUNTED: AaveV4InterestPnl = {
+  assets: [],
+  netUsd: null,
+  unattributed: false,
+  olderLeftOut: true,
+};
 
 // Below this token threshold an interest leg is treated as zero — share-rounding
 // and dust make sub-threshold figures meaningless. A leg more negative than this
@@ -443,7 +464,7 @@ function legInterest(current: number | undefined, netPrincipal: number, grossIn:
  * that have been through `patchReservesWithChain` (so `currentSupplied` /
  * `currentBorrowed` are populated); without the chain overlay it returns null.
  *
- * Caveat surfaced to callers via `hasData`: the principal legs are
+ * The principal legs are
  * event-derived, so a leg that comes out implausibly negative (missed
  * deposit/repay events) is dropped rather than shown.
  */
@@ -457,8 +478,7 @@ export function computeAaveV4InterestPnl(
   if (!hasChainTruth) return null;
 
   const assets: AaveV4AssetInterest[] = [];
-  let netUsd = 0;
-  let hasData = false;
+  let netUsd: number | null = 0;
   let unattributed = false;
 
   for (const r of reserves) {
@@ -483,23 +503,33 @@ export function computeAaveV4InterestPnl(
 
     if (supplyInterest === 0 && borrowInterest === 0) continue;
     // No price source, no USD interest leg (RULE: Rails never invents a price —
-    // lib/aave-v4/unpriced.ts). The carry this reserve earned is real but has no
-    // dollar value to state, so it contributes nothing here instead of a figure
-    // priced at a dollar a unit. The `unattributed` flag above is about
-    // principal, not price, so it is raised before this point.
-    if (price == null) continue;
+    // lib/aave-v4/unpriced.ts): the asset keeps its tokens, and the net, which
+    // would leave it out, has no figure.
+    if (price == null) {
+      netUsd = null;
+      const gap = "no-price" as const;
+      assets.push({
+        symbol: r.symbol,
+        supplyInterest,
+        borrowInterest,
+        supplyInterestUsd: supplyInterest > 0 ? null : 0,
+        borrowInterestUsd: borrowInterest > 0 ? null : 0,
+        ...(supplyInterest > 0 && { supplyGap: gap }),
+        ...(borrowInterest > 0 && { borrowGap: gap }),
+      });
+      continue;
+    }
 
     const supplyInterestUsd = supplyInterest * price;
     const borrowInterestUsd = borrowInterest * price;
-    netUsd += supplyInterestUsd - borrowInterestUsd;
-    if (price > 0) hasData = true;
+    if (netUsd != null) netUsd += supplyInterestUsd - borrowInterestUsd;
 
     assets.push({ symbol: r.symbol, supplyInterest, borrowInterest, supplyInterestUsd, borrowInterestUsd });
   }
 
   // Nothing reliable to show and no gap to explain → let callers render nothing.
   if (assets.length === 0 && !unattributed) return null;
-  return { assets, netUsd, hasData, unattributed };
+  return { assets, netUsd, unattributed };
 }
 
 /** Per side, USD of the interest since each balance last started from zero,
@@ -598,7 +628,7 @@ export function computeAaveV4InterestSinceZero(
       face: "compact",
       via: "the spoke's rows and its read now · Σ (row before − previous row after) + (spoke balance now − last row after) · the oracle read's prices",
       caveat:
-        "Each reserve's interest is the interest added since its balance last started from zero: each row's before less the previous row's after, and the balance the spoke reports now less the last row's after. The Lifetime flows count the interest of the whole life.",
+        "Each reserve's interest is the interest added since its balance last started from zero: each row's before less the previous row's after, and the balance the spoke reports now less the last row's after. The Lifetime flows count the interest of the whole life, each stretch at its price then.",
     });
     return got && got.prov ? { usd: got.usd, since, prov: got.prov } : null;
   };
@@ -684,8 +714,8 @@ export function calculateAaveEconomics(
   // Populated from the historic price plumbed on each event's context
   // (ctx.price / ctx.collateralPrice / ctx.debtPrice, sourced from the MV's
   // at-or-before lookup). The peaks below are valued from this map so a settled
-  // record stays fixed in the money of its era; current prices are only a
-  // fallback for reserves whose events carry no historic price.
+  // record stays fixed in the money of its era; a moment holding a reserve with
+  // no such price yet is passed over.
   const reservePrice = new Map<string, number>();
   // The block each reserve's price was read at: its last priced event's.
   const reservePriceBlock = new Map<string, number>();

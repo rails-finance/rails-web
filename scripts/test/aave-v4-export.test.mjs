@@ -170,5 +170,10 @@ test("Base's page draws no overview: its headlines stand, and say what they cove
   const { md } = await copyOf("windowed", { base: true });
   assert.ok(section(md, "Headlines").length > 40);
   assert.ok(told(md).length > 0);
-  assert.match(md, /The counts and peaks cover the newest 14 events alone\./);
+  assert.match(
+    md,
+    /The counts and peaks cover the newest 14 events alone, and the interest is left out because it needs every event\./,
+  );
+  // Its older deposits would read as a balance that came with no event.
+  assert.doesNotMatch(md, /interest carry|Interest over its life|swap aggregator/);
 });

@@ -18,6 +18,7 @@ import { AAVE_V4_HEALTH_SOURCE } from "@/lib/aave-v4/flows-health";
 import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { oraclePriceSource, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4AgainstHolding } from "@/lib/aave-v4/against-holding";
+import { v4LifetimeInterest, v4PastInterest } from "@/lib/aave-v4/past-interest";
 import type { PricedAt } from "@/lib/shared/against-holding";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 
@@ -134,6 +135,18 @@ export function useAaveV4SpokeFlows({
     liveHf,
     liveLevels,
   });
+  // The interest up to each balance's last event, at the prices it built up at.
+  const past = useMemo(() => (flowSeries ? v4PastInterest(flowSeries) : null), [flowSeries]);
+  const interest = useMemo(
+    () =>
+      v4LifetimeInterest({
+        reserves,
+        prices,
+        past: priceRead === "answered" ? past : null,
+        complete: historyComplete && sharesMatch,
+      }),
+    [reserves, prices, past, priceRead, historyComplete, sharesMatch],
+  );
   const reading: FlowsRead = flowsFailed ? "failed" : flowSeries ? "done" : "reading";
-  return { totals, figures, holding, liqNet, read: reading, timeline: flowTimeline };
+  return { totals, figures, holding, liqNet, read: reading, timeline: flowTimeline, past, interest };
 }

@@ -893,3 +893,32 @@ export function liqRatioProv(collSymbol: string, debtSymbol: string): Provenance
 // (interestPnl), a figure the card does not print; these are its receipts.
 export const SUPPLY_INTEREST_PROV = interestProv("Earned interest on the supplies");
 export const BORROW_INTEREST_PROV = interestProv("Accrued interest on the debt");
+
+/** The same on Ethereum, where the day rows give the prices it built up at
+ *  (lib/aave-v4/past-interest.ts). */
+const interestAtEventsProv = (what: string): Provenance => {
+  const at = interestProv(what);
+  return {
+    ...at,
+    summary: `${what} — the balance the spoke reports now less the amounts the position's events put in. Each stretch between two events is valued at the oracle price of the day that ended it, or the nearest within 7 days, and what has built up since the last event at the price now.`,
+  };
+};
+export const INTEREST_AT_EVENTS_PROVS = {
+  supply: interestAtEventsProv("Earned interest on the supplies"),
+  debt: interestAtEventsProv("Accrued interest on the debt"),
+};
+
+/** The same in tokens, where a part of a side's interest has no dollars. */
+const interestTokensProv = (what: string): Provenance => {
+  const at = interestProv(what);
+  return {
+    ...at,
+    summary: `${what} — the balance of each token the spoke reports now less the amounts the position's events put in. It is in tokens because a part of it could not be valued in dollars.`,
+    via: "the spoke's balance − the amounts the position's events put in",
+    inputs: at.inputs?.filter((i) => i.label !== "price"),
+  };
+};
+export const INTEREST_TOKENS_PROVS = {
+  supply: interestTokensProv("Earned interest on the supplies"),
+  debt: interestTokensProv("Accrued interest on the debt"),
+};

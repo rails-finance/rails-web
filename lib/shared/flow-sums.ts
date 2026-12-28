@@ -166,8 +166,11 @@ export interface FlowPhrases {
   debtOut: readonly FlowPhrase[];
   /** The collateral earns nothing, so a price move alone closes its sum. */
   collIdle?: true;
-  /** No line states the interest, so the price moves close each sum with it. */
-  interestInRest?: true;
+  /** No line states the interest, so the price moves close each sum with it;
+   *  "named" where a line does, and price moves alone close it. */
+  interestInRest?: "joined" | "named";
+  /** The debt side's, where the two differ. */
+  debtInterestInRest?: "joined" | "named";
   /** What the debt grows by, for a debt counted at a fixed price, which no
    *  price move closes: "stability fees". */
   debtGrows?: string;

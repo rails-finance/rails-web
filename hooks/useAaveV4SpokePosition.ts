@@ -32,6 +32,7 @@ import {
   buildSpokeCards,
   groupBySpoke,
   computeAaveV4InterestPnl,
+  V4_INTEREST_NOT_COUNTED,
   computeAaveV4InterestSinceZero,
   resolveFallbackCollateral,
   liquidationBuffer,
@@ -286,7 +287,7 @@ export function useAaveV4SpokePosition({
       : [];
     return {
       ...patched,
-      interestPnl: computeAaveV4InterestPnl(patchedReserves, chainTruthPrices),
+      interestPnl: wholeSpoke ? computeAaveV4InterestPnl(patchedReserves, chainTruthPrices) : V4_INTEREST_NOT_COUNTED,
       // The interest inside today's balances, for the card's "incl." lines:
       // since each balance last started from zero, on this spoke's rows.
       interestSinceZero: computeAaveV4InterestSinceZero(
