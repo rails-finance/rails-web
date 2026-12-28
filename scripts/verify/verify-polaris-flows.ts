@@ -360,7 +360,7 @@ test("between two rows each side slopes to what the next row wrote in before its
         const st = stateAt(m, day - startDay);
         assert.ok(near(st.debt.now / G, debt, 1e-9), `${f.name} ${day}: debt after ${a.row.id}`);
         // No store in the fixtures: a quiet day keeps the row's price.
-        assert.ok(near(st.collateral.now / G, coll * a.price, 1e-9), `${f.name} ${day}: collateral after ${a.row.id}`);
+        assert.ok(near(st.collateral.now / G, coll * a.price!, 1e-9), `${f.name} ${day}: collateral after ${a.row.id}`);
         // The legs stay on their row: the cumulative lines do not move between rows.
         const lines = (s: typeof st.debt) => s.sources.filter((x) => !x.key.endsWith("-market"));
         const before = stateAt(m, Math.floor(a.row.ts / DAY) - startDay);
@@ -414,7 +414,7 @@ test("after the last row each side slopes to the live read, and the line's last 
       const coll = last.coll + k * (live.entireColl - last.coll);
       assert.ok(near(st.debt.now / G, debt, 1e-9), `${f.name} ${day}: debt toward the live read`);
       assert.ok(
-        near(st.collateral.now / G, coll * last.price, 1e-9),
+        near(st.collateral.now / G, coll * last.price!, 1e-9),
         `${f.name} ${day}: collateral toward the live read`,
       );
     }
@@ -611,4 +611,86 @@ test("a unit model's Held/Owed receipts stay in its token (ui-jobs 743)", () => 
   let read = 0;
   for (const name of NAMES) read += assertUnitReceipts(model(fx(name)), name);
   assert.ok(read > 0, "receipts read");
+});
+
+// The feed's price removed from real rows: an event takes the nearest one
+// within 7 days, or none (lib/shared/near-price.ts).
+test("an event with no feed price takes the nearest within 7 days, else it has no figure", () => {
+  const f = fx("closed-repaid");
+  const rows = polarisFlowRows(events(f));
+  const collOf = (rp: PolarisReplay, i: number) => rp.replayed[i].legs.filter((l) => PL_COLL_KEYS.has(l.bucket));
+  const i = replay(f).replayed.findIndex((r, k) => k > 0 && r.legs.some((l) => l.bucket === PF.deposited));
+  assert.ok(i > 0, "a deposit after the first row");
+  const unprice = (keep: (k: number) => number | null) => rows.map((r, k) => ({ ...r, price: keep(k) }));
+  const at = rows[i].ts;
+  const o = { stable: "USDp", now: f.now, open: false, live: null };
+
+  // One other row's price, moved to a distance: 7 days on is near, 9 is not.
+  const other = i - 1;
+  const shift = (days: number) =>
+    unprice((k) => (k === other ? 2000 : null)).map((r, k) => (k <= other ? { ...r, ts: at - days * DAY } : r));
+  const near7 = replayPolaris(shift(7), null, f.now);
+  assert.equal(near7.replayed[i].priceFrom, "nearest");
+  assert.equal(near7.replayed[i].price, 2000);
+  assert.equal(near7.replayed[i].near, Math.floor((at - 7 * DAY) / DAY));
+  const far = replayPolaris(shift(9), null, f.now);
+  assert.equal(far.replayed[i].priceFrom, "none");
+  assert.equal(far.replayed[i].price, null);
+  assert.ok(polarisFlowFacts(far, null).pricing.none > 0, "the note counts it");
+  const t = polarisFlowTimeline(far, o)!;
+  const day = t.days.find((d) => d.day === Math.floor(at / DAY))!;
+  const leg = day.legs!.find((l) => l.bucket === collOf(far, i)[0].bucket && l.usd == null)!;
+  assert.equal(leg.price, null);
+  assert.ok(leg.amount! > 0 && leg.symbol === "pETH", "the token amount stays");
+  assert.ok(
+    day.unsure!.some((u) => u.why.includes("within 7 days")),
+    "and the reason",
+  );
+  assert.ok(buildFlowModel(t), "the panel still draws");
+  const card = polarisFocusEvents(far, "USDp")[i];
+  assert.equal(card.legs.find((l) => l.bucket === leg.bucket)!.usd, null);
+  assert.ok(Number.isNaN(card.sides!.collateral.after), "never 0");
+
+  // The store's close of a near day counts, and an unpriced event leaves its day's.
+  const store: [number, number][] = [[Math.floor(at / DAY), 1234]];
+  const kept = replayPolaris(
+    unprice(() => null),
+    null,
+    f.now,
+    store,
+  );
+  assert.equal(kept.replayed[i].price, 1234);
+  const series = polarisFlowTimeline(kept, { ...o, daily: store })!.dailyPrices!.coll;
+  assert.equal(series.find(([d]) => d === store[0][0])![1], 1234 * kept.grain);
+  const none = replayPolaris(
+    unprice(() => null),
+    null,
+    f.now,
+  );
+  const gaps = polarisFlowTimeline(none, o)!.dailyPrices!.coll;
+  assert.ok(gaps.length > 0 && gaps.every(([, p]) => Number.isNaN(p)), "a day with none is a gap");
+});
+
+test("today's price reaches back 7 days, and with no live read the last one is named with its day", () => {
+  const f = fx("busiest");
+  const live = polarisFlowLive(f.chain)!;
+  const rows = polarisFlowRows(events(f));
+  const last = rows.length - 1;
+  const lone = rows.map((r) => ({ ...r, price: null }));
+  const from = (days: number) => replayPolaris(lone, live, rows[last].ts + days * DAY).replayed[last];
+  assert.equal(from(5).priceFrom, "today");
+  assert.equal(from(5).price, live.price);
+  assert.equal(from(9).priceFrom, "none");
+  // The last row unpriced, no live read: the newest price there is, dated.
+  const one = rows.map((r, k) => ({ ...r, price: k === last ? null : r.price }));
+  const o = { stable: "USDp", now: f.now, open: true, live: null };
+  const t = polarisFlowTimeline(replayPolaris(one, null, f.now), o)!;
+  assert.ok(near(t.live.collateralUsd, replay(f).replayed[last].coll * one[last - 1].price! * replay(f).grain, 1e-9));
+  assert.ok(t.live.unsure!.some((u) => u.why.includes("its current price was not read")));
+  // No price at all: no figure, never 0 as a price.
+  const bare = polarisFlowTimeline(replayPolaris(lone, null, f.now), o)!;
+  assert.equal(bare.live.assets!.find((a) => a.side === "collateral")!.unpriced, true);
+  assert.equal(bare.todayPrices!.coll, undefined);
+  const st = stateAt(buildFlowModel(bare)!, buildFlowModel(bare)!.liveStop);
+  assert.ok(st.collateral.bar[0]?.unpriced?.length, "the held bar draws no figure");
 });
