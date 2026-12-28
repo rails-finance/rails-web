@@ -174,6 +174,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
         name: "Gains paid",
         tip: TIPS.gains,
         icons: ["ETH", "LQTY"],
+        iconAddresses: { ETH: NATIVE },
         carry: gainCarry,
         before: undefined,
         rows: gainRows,

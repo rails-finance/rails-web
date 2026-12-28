@@ -158,6 +158,7 @@ export function LiquityV1DepositSinceTouchRow({
         name: "Gains pending",
         tip: "What the next event pays out: the ETH liquidations have paid the deposit since its last event, and the LQTY issued to it.",
         icons: ["ETH", "LQTY"],
+        iconAddresses: { ETH: NATIVE },
         carry: [],
         rows: [
           ...(eth > ZERO
