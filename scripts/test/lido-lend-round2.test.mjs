@@ -188,7 +188,14 @@ test("a vault move with no rate is carried in the chart, marked, and left out of
   assert.match(marks[0].why, /^The vault's rate was not stored for its shares moved on .* valued at the rate of /);
   // With none at all, shares never pass for WETH.
   const [none] = lidoLendFlowEvents([rows[1]], M);
-  assert.deepEqual([none.supplyAfter, none.assetsDelta, none.carriedRate.ts], [null, 0, null]);
+  assert.deepEqual([none.supplyAfter, none.carriedRate.ts], [0, null]);
+  // The direct supply's rows then keep their own balances and interest.
+  const direct = lendAfter(rows[1], 3);
+  const later = lendAfter({ ...rows[1], block: direct.block + 1 }, 1, 4);
+  const alone = morphoFlowReplay(lidoLendFlowEvents([rows[1], direct, later], M), REPLAY);
+  const without = lidoLendFlowSums(alone.replayed);
+  assert.deepEqual([without.sums[MO.supplied], without.sums[MO.earned], without.unrated.noRate], [4, 1, true]);
+  assert.equal(unrated.noRate, false);
   assert.equal(lidoLendFlowSums(morphoFlowReplay([one], REPLAY).replayed).unrated, null);
 });
 
@@ -336,6 +343,11 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
     indexed: inVault({ n: 20.1 }, { lend: { supplied: { n: 3 } }, borrow: { collateral: { n: 0 }, debt: { n: 2 } } }),
   });
   assert.deepEqual([mixed.tokens[0].symbol, mixed.tokens[0].held, mixed.tokens[0].owed], ["WETH", 23.1, 2]);
+  // An event after the balances' block.
+  assert.equal(
+    lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault({ n: 20.1 }, { totalsBlock: 1 }) }),
+    null,
+  );
   // A closed vault side leaves the head's balances.
   const closed = lidoLendAgainstHolding({
     ...input,

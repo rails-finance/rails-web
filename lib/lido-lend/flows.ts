@@ -95,13 +95,14 @@ export function lidoLendVaultSupply(
  *  rate moved, and those rows' shares. */
 export function lidoLendFlowSums(replayed: readonly MorphoReplayed[]): {
   sums: FlowSums;
-  unrated: { rows: number; into: number; out: number } | null;
+  unrated: { rows: number; into: number; out: number; noRate: boolean } | null;
 } {
-  const unrated = { rows: 0, into: 0, out: 0 };
+  const unrated = { rows: 0, into: 0, out: 0, noRate: false };
   const stated = replayed.map((r) => {
     const carried = r.ev.carriedRate;
     if (!carried) return r;
     unrated.rows++;
+    if (carried.ts == null) unrated.noRate = true;
     if (carried.shares > 0) unrated.into += carried.shares;
     else unrated.out -= carried.shares;
     return { legs: r.legs.filter((l) => l.bucket === MO.earned || l.bucket === MO.supplyLoss) };
@@ -133,17 +134,19 @@ export function lidoLendFlowEvents(
   const held: Record<"lend" | "vault", number | null> = { lend: 0, vault: 0 };
   // The chart needs a balance on every row, so a vault row with no rate takes
   // the last row's, else the first one's after it, and says so (`carriedRate`).
+  // With no rate on any row the shares count as nothing, the direct supply stands
+  // alone, and no chart is drawn (`unrated.noRate`).
   const rated = (f: LidoLendFlowRow) => f.row.side === "vault" && vaultValue(f.row, ZERO, m) != null;
   let last = sorted.find(rated) ?? null;
   const vaultMove = (f: LidoLendFlowRow, before: bigint, after: bigint) => {
     const own = rated(f);
     if (own) last = f;
-    const at = (shares: bigint) => (last ? vaultValue(last.row, shares, m) : null);
+    const at = (shares: bigint) => (last ? vaultValue(last.row, shares, m) : 0);
     const shares = human(after - before, VAULT_SHARE_DECIMALS) ?? 0;
     return {
       supplyBefore: at(before),
       supplyAfter: at(after),
-      assetsDelta: last ? shares : 0,
+      assetsDelta: shares,
       ...(own ? {} : { carriedRate: { shares, ts: last?.ts ?? null } }),
     };
   };
